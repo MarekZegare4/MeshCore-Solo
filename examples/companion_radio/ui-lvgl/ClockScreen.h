@@ -234,6 +234,7 @@ static void wheelEvent(lv_event_t* e) {
 static lv_obj_t* wheel(lv_obj_t* parent, uint8_t n, int sel, lv_event_cb_t cb, uintptr_t which, uint8_t base = 0) {
   if (!s_nums[0][0]) for (int i = 0; i < 60; i++) snprintf(s_nums[i], sizeof(s_nums[i]), "%02d", i);
   Wheel* w = (Wheel*)lv_malloc(sizeof(Wheel));
+  LV_ASSERT_MALLOC(w);   // as LVGL's own widgets (LV_USE_ASSERT_MALLOC)
   *w = { n, (int32_t)(sel % n) * 256, 0, 0, base };
   lv_obj_t* o = lv_obj_create(parent);
   styleSurface(o, theme::SURFACE);

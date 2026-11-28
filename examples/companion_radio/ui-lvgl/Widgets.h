@@ -836,6 +836,7 @@ static void choiceSetOptions(lv_obj_t* c, const char* opts) {
   lv_free(ch->opts);
   size_t n = strlen(opts);
   ch->opts = (char*)lv_malloc(n + 1);
+  LV_ASSERT_MALLOC(ch->opts);   // as LVGL's own widgets (LV_USE_ASSERT_MALLOC)
   memcpy(ch->opts, opts, n + 1);
   ch->count = 1;
   for (const char* p = opts; *p; p++) if (*p == '\n') ch->count++;
@@ -927,6 +928,7 @@ static lv_obj_t* choiceCreate(lv_obj_t* parent, const char* opts, int sel, const
     lv_obj_set_style_pad_ver(c, 8, 0);
   }
   Choice* ch = (Choice*)lv_malloc(sizeof(Choice));
+  LV_ASSERT_MALLOC(ch);
   memset(ch, 0, sizeof(*ch));
   snprintf(ch->title, sizeof(ch->title), "%s", title ? title : "");
   ch->value = label(c, "", THEME_FONT_BODY, theme::VALUE);

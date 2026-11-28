@@ -15,6 +15,7 @@
 // (compass_decl_x10) turns magnetic north into true, as the maps are.
 
 #include <math.h>
+#include <new>
 #include <stdint.h>
 #include <string.h>
 #include "MagCal.h"
@@ -109,7 +110,9 @@ public:
   // minimum -- for a device turned off its USB cable, or a screen that just
   // shows how far it's got. `saved` (optional) then stores the prefs.
   bool start(bool automatic = false, void (*saved)() = nullptr) {
-    if (!_col) _col = new magcal::Collector();
+    // nothrow: built without exceptions a plain new aborts (a restart) when
+    // the 4.8 KB isn't there, instead of the caller's "no memory".
+    if (!_col) _col = new (std::nothrow) magcal::Collector();
     if (!_col) return false;
     _col->reset();
     _cells = 0;
