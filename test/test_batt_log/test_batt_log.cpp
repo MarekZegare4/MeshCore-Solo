@@ -71,6 +71,24 @@ TEST(BattLog, EstimateFromTheDrainSinceUnplugged) {
   EXPECT_NEAR(e.minutes_left / 60.0, 8.0, 1.5);     // ~40 % left at 5 %/h
 }
 
+// A level rising on battery (it recovers after an unplug) is a negative rate,
+// rounded to the nearest tenth like a falling one -- not cut towards zero.
+TEST(BattLog, RisingLevelIsANegativeRate) {
+  uicore::BattLog<64> log;
+  unsigned long now = 0;
+  for (int m = 0; m <= 120; m++) {
+    const int pct = 40 + 10 * m / 120;
+    int mv = 3000;
+    while (battery::percent(mv, 0) < pct) mv++;
+    log.tick(now, mv, false);
+    now += 60000;
+  }
+  auto e = log.estimate(0);
+  ASSERT_TRUE(e.ok);
+  EXPECT_NEAR(e.pct_per_h_x10 / 10.0, -5.0, 1.0);
+  EXPECT_EQ(e.minutes_left, 0u);   // no drain, no time left to give
+}
+
 TEST(BattLog, SpanText) {
   char b[16];
   uicore::spanText(45, b, sizeof(b)); EXPECT_STREQ(b, "45 min");

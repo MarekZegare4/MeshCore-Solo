@@ -19,6 +19,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <math.h>
 #include "StatusHistory.h"
 #include "Battery.h"
 
@@ -72,7 +73,7 @@ struct BattLog {
     double whole;
     if (settled < first && fit(settled, step, low_mv, window_min, whole) && whole < slope) slope = whole;
     e.ok = true;
-    e.pct_per_h_x10 = (int)(-slope * 600 + 0.5);
+    e.pct_per_h_x10 = (int)lround(-slope * 600);   // negative while rising (after an unplug): rounded both ways
     const int pct_now = battery::percent(mv.at(mv.n - 1), low_mv);
     if (slope < -0.0005) {   // under 0.03 %/h is no drain worth a figure
       const double m = pct_now / -slope;
