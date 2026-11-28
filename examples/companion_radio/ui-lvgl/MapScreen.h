@@ -882,6 +882,21 @@ void UITask::buildMap() {
   lv_obj_add_event_cb(body, onMapClick, LV_EVENT_CLICKED, NULL);   // a marker, hit-tested
   _map_area = body;
 
+  buildMapLayers(body);
+  buildMapControls(body);
+  mapPlaceBottom();
+
+  layoutNow(body);
+  mapview::s_mark_count = 0;   // the previous markers went with the previous screen
+  rebuildMapMarkers();
+  layoutMap();
+  navmap::s_ready = true;
+}
+
+// The map's layers, bottom up: the tile grid, the vector names, the markers
+// (with the nav trail, own position, SOS rings and packet flows), the
+// download frames.
+void UITask::buildMapLayers(lv_obj_t* body) {
   for (int i = 0; i < mapview::GRID_COLS * mapview::GRID_ROWS; i++) {
     lv_obj_t* cell = lv_obj_create(body);
     lv_obj_remove_style_all(cell);
@@ -935,8 +950,12 @@ void UITask::buildMap() {
   mapview::s_sig_n = 0;
 
   areaBuildLayer(body);   // download frame / area outlines, over the tiles (MapAreas.h)
+}
 
-  // Controls
+// The map's controls: back / zoom / tools or download buttons, the centre
+// button, the top pills (download, packet flow legend), the bottom-left pill
+// (credit, scale bar, zoom), the hint, and the nav and route bars.
+void UITask::buildMapControls(lv_obj_t* body) {
   lv_obj_t* back = mapButton(body, LV_SYMBOL_LEFT, onBack);
   lv_obj_align(back, LV_ALIGN_TOP_LEFT, 6, 6);
   lv_obj_align(mapButton(body, LV_SYMBOL_PLUS, onMapZoomIn), LV_ALIGN_TOP_RIGHT, -6, 6);
@@ -1014,13 +1033,6 @@ void UITask::buildMap() {
   if (_map_nav) buildNavControls(body);
   _route_bar = _route_lbl = nullptr;
   if (_route_pick || _route_show) buildRouteBar(body);
-  mapPlaceBottom();
-
-  layoutNow(body);
-  mapview::s_mark_count = 0;   // the previous markers went with the previous screen
-  rebuildMapMarkers();
-  layoutMap();
-  navmap::s_ready = true;
 }
 
 // Places tiles and markers for the current centre / zoom; queues tiles that

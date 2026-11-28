@@ -545,6 +545,8 @@ private:
   void showScanPopup();
   void refreshScanPopup();
   void buildMap();
+  void buildMapLayers(lv_obj_t* body);     // MapScreen.h: buildMap()'s pieces
+  void buildMapControls(lv_obj_t* body);
   void layoutMap();
   void layoutMapMarks(double left, double top, int w, int h);
   void mapLoop();
