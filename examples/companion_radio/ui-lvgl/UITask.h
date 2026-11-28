@@ -663,6 +663,10 @@ private:
   uint32_t _wake_since_ms = 0;   // when the top button went down
   uint32_t autoOffMillis() const;
   uint32_t idleMillis(uint32_t lv_next);
+  void pollButtons();             // loop()'s pieces (UITask.cpp)
+  void autoSleep();
+  void debugProbes();
+  void pollScreen();
   bool cpuNeeded();
   bool dozeOk();
   void checkLowBattery();

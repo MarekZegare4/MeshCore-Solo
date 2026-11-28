@@ -256,6 +256,49 @@ void UITask::loop() {
   drainCoreEvents();
   sampleHistory();
 
+  pollButtons();
+  autoSleep();
+
+  _core->loop();
+  drainCoreEvents();
+  sosTick();
+  prefsFlush();
+  usbPoll();
+  debugProbes();
+#ifdef PIN_BUZZER
+  _buzzer.loop();
+  if (soundctl::tick(_prefs, _buzzer, isClientConnected(), rtc_clock.getCurrentTime()) && !_asleep) refreshStatusBar();
+  // The alarm melody repeats until dismissed or the ring window ends.
+  if (_core->clock.isRinging() && !_buzzer.isPlaying()) playMelody(soundctl::MEL_ALARM);
+#endif
+  checkLowBattery();
+  mapDownloadTick();   // a map download keeps running on any screen, and asleep
+  wifiClockTick();
+  otaTick();           // so does a firmware update
+  coverageTick();      // and a coverage upload
+  trailJournalTick();   // the live trail's copy on the card, once a minute
+  routeImportTick();   // a GPX read in the background goes to its slot
+  if ((int32_t)(millis() - _next_trackback_ms) >= 0) {   // following a route or the trail back, on any screen
+    _next_trackback_ms = millis() + 1000;
+    navPollRoute();   // the map and bar keep up
+  }
+
+  uint32_t lv_next = 0;
+  if (!_asleep) {
+    pollScreen();
+    lvport::cpuSlow(!cpuNeeded());
+    styleBatchEnd();   // a screen built this pass: its style refreshes, once (Widgets.h)
+    lv_next = lv_timer_handler();
+  } else if ((int32_t)(millis() - _next_doze_ms) >= 0) {   // the screen off: doze on battery
+    _next_doze_ms = millis() + 2000;
+    lvport::cpuDoze(dozeOk());
+  }
+  styleBatchEnd();   // (asleep: built by a message or an alarm, not drawn yet)
+  lvport::idle(idleMillis(lv_next));
+}
+
+// The buttons: USER (side) and WAKE (top) on the L2, the page's on the sim.
+void UITask::pollButtons() {
   // USER (BOOT, side) button: Home's clock page; held and let go, mutes / unmutes, also with the
   // screen off, which it doesn't wake. WAKE (top) button: screen on at once, off on letting
   // go (a press that silenced the alarm, took a screenshot or woke the screen doesn't
@@ -334,7 +377,11 @@ void UITask::loop() {
     else if (quickPanelOpen()) quickPanelClose(true);
     else if (!_asleep && !locked()) goHome();
   }
+}
 
+// The screen off after the auto-off time (sooner when locked); asleep, a tap
+// wakes it if Tap to wake is on.
+void UITask::autoSleep() {
   if (_asleep) {
     // Tap to wake (off: the top button only). An I2C read on the touch panel.
     if (_tap_wake && (int32_t)(millis() - _next_touch_poll_ms) >= 0) {
@@ -349,12 +396,10 @@ void UITask::loop() {
     if (locked() && (aoff == 0 || aoff > LOCK_OFF_MS)) aoff = LOCK_OFF_MS;
     if (aoff > 0 && lv_display_get_inactive_time(NULL) > aoff && !_core->clock.isRinging() && !otaBusy() && !flashlightOn() && !_core->sos.counting()) sleep();
   }
+}
 
-  _core->loop();
-  drainCoreEvents();
-  sosTick();
-  prefsFlush();
-  usbPoll();
+// Build-flag experiments and reports (UI_HEAP_REPORT, LCD_READ_TEST, UI_PERF_TEST).
+void UITask::debugProbes() {
 #if defined(UI_HEAP_REPORT) && defined(ESP32)
   // -D UI_HEAP_REPORT: internal / PSRAM heap once, 20 s after boot.
   static bool heap_done = false;
@@ -390,87 +435,63 @@ void UITask::loop() {
 #if defined(UI_PERF_TEST) && defined(ESP32)
   perfWalk();   // PerfTest.h
 #endif
-#ifdef PIN_BUZZER
-  _buzzer.loop();
-  if (soundctl::tick(_prefs, _buzzer, isClientConnected(), rtc_clock.getCurrentTime()) && !_asleep) refreshStatusBar();
-  // The alarm melody repeats until dismissed or the ring window ends.
-  if (_core->clock.isRinging() && !_buzzer.isPlaying()) playMelody(soundctl::MEL_ALARM);
-#endif
-  checkLowBattery();
-  mapDownloadTick();   // a map download keeps running on any screen, and asleep
-  wifiClockTick();
-  otaTick();           // so does a firmware update
-  coverageTick();      // and a coverage upload
-  trailJournalTick();   // the live trail's copy on the card, once a minute
-  routeImportTick();   // a GPX read in the background goes to its slot
-  if ((int32_t)(millis() - _next_trackback_ms) >= 0) {   // following a route or the trail back, on any screen
-    _next_trackback_ms = millis() + 1000;
-    navPollRoute();   // the map and bar keep up
-  }
+}
 
-  uint32_t lv_next = 0;
-  if (!_asleep) {
-    if ((int32_t)(millis() - _next_status_ms) >= 0) {
-      _next_status_ms = millis() + 1000;
-      refreshStatusBar();
-      refreshLock();
-      if (_screen == SCR_HOME) refreshHome();
-      if (s_chats_stale && !_nav_overlay) refreshChats();   // a row was held when it came
-      refreshDiag();
-      refreshCompass();
-      refreshGps();
-      refreshBattCurve();
-      if (quickPanelOpen()) quickPanelRefresh();
-    }
-    if (sosViewOpen()) sosPoll();
-    else if (locked()) lockPoll();
-    else if (_screen == SCR_HOME) { homeSwipePoll(); homeMapLoop(); }
-    else if (_screen == SCR_GALLERY) galleryTick();
-    if ((_screen == SCR_NEARBY || _screen == SCR_NODE) && (int32_t)(millis() - _next_nearby_ms) >= 0) {
-      // Scan results trickle in over a few seconds: poll fast while scanning.
-      _next_nearby_ms = millis() + (_scanning ? 250 : 2000);
-      if (_scanning && (int32_t)(millis() - _scan_until_ms) >= 0) _scanning = false;
-      if (_screen == SCR_NEARBY) {
-        refreshNearbyList();
-        if (_scan_overlay) refreshScanPopup();
-      } else {
-        refreshNode();
-      }
-    }
-    fillTick();
-    if (_screen == SCR_MAP) mapLoop();
-    if (_screen == SCR_WIFI) pollWifiScan();
-    if (_screen == SCR_STORAGE) pollStorage();
-    if (_screen == SCR_ADMIN) adminPoll();
-    if (_screen == SCR_ROUTE && (int32_t)(millis() - _next_route_ms) >= 0) {
-      _next_route_ms = millis() + 200;
-      routePoll();
-    }
-    roomPoll();
-    if (_screen == SCR_CLOCK && (int32_t)(millis() - _next_clock_ms) >= 0) {
-      _next_clock_ms = millis() + 100;   // stopwatch tenths
-      refreshClock();
-    }
-    if (_screen == SCR_MELODY && (int32_t)(millis() - _next_clock_ms) >= 0) {
-      _next_clock_ms = millis() + 30;    // the playing note's highlight keeps up
-      refreshMelody();
-    }
-    if (_screen == SCR_THREAD && (int32_t)(millis() - _next_thread_check_ms) >= 0) {
-      _next_thread_check_ms = millis() + 500;
-      uint32_t sig = threadSignature();
-      if (_thread_dirty || sig != _thread_sig) refreshThread();
-      else if ((int32_t)(millis() - _next_thread_ages_ms) >= 0) refreshThreadAges();
-      messagePopupTick();
-    }
-    lvport::cpuSlow(!cpuNeeded());
-    styleBatchEnd();   // a screen built this pass: its style refreshes, once (Widgets.h)
-    lv_next = lv_timer_handler();
-  } else if ((int32_t)(millis() - _next_doze_ms) >= 0) {   // the screen off: doze on battery
-    _next_doze_ms = millis() + 2000;
-    lvport::cpuDoze(dozeOk());
+// The open screen's own refreshes, each at its pace; the status bar and the
+// open pages' readings once a second. Only with the screen on.
+void UITask::pollScreen() {
+  if ((int32_t)(millis() - _next_status_ms) >= 0) {
+    _next_status_ms = millis() + 1000;
+    refreshStatusBar();
+    refreshLock();
+    if (_screen == SCR_HOME) refreshHome();
+    if (s_chats_stale && !_nav_overlay) refreshChats();   // a row was held when it came
+    refreshDiag();
+    refreshCompass();
+    refreshGps();
+    refreshBattCurve();
+    if (quickPanelOpen()) quickPanelRefresh();
   }
-  styleBatchEnd();   // (asleep: built by a message or an alarm, not drawn yet)
-  lvport::idle(idleMillis(lv_next));
+  if (sosViewOpen()) sosPoll();
+  else if (locked()) lockPoll();
+  else if (_screen == SCR_HOME) { homeSwipePoll(); homeMapLoop(); }
+  else if (_screen == SCR_GALLERY) galleryTick();
+  if ((_screen == SCR_NEARBY || _screen == SCR_NODE) && (int32_t)(millis() - _next_nearby_ms) >= 0) {
+    // Scan results trickle in over a few seconds: poll fast while scanning.
+    _next_nearby_ms = millis() + (_scanning ? 250 : 2000);
+    if (_scanning && (int32_t)(millis() - _scan_until_ms) >= 0) _scanning = false;
+    if (_screen == SCR_NEARBY) {
+      refreshNearbyList();
+      if (_scan_overlay) refreshScanPopup();
+    } else {
+      refreshNode();
+    }
+  }
+  fillTick();
+  if (_screen == SCR_MAP) mapLoop();
+  if (_screen == SCR_WIFI) pollWifiScan();
+  if (_screen == SCR_STORAGE) pollStorage();
+  if (_screen == SCR_ADMIN) adminPoll();
+  if (_screen == SCR_ROUTE && (int32_t)(millis() - _next_route_ms) >= 0) {
+    _next_route_ms = millis() + 200;
+    routePoll();
+  }
+  roomPoll();
+  if (_screen == SCR_CLOCK && (int32_t)(millis() - _next_clock_ms) >= 0) {
+    _next_clock_ms = millis() + 100;   // stopwatch tenths
+    refreshClock();
+  }
+  if (_screen == SCR_MELODY && (int32_t)(millis() - _next_clock_ms) >= 0) {
+    _next_clock_ms = millis() + 30;    // the playing note's highlight keeps up
+    refreshMelody();
+  }
+  if (_screen == SCR_THREAD && (int32_t)(millis() - _next_thread_check_ms) >= 0) {
+    _next_thread_check_ms = millis() + 500;
+    uint32_t sig = threadSignature();
+    if (_thread_dirty || sig != _thread_sig) refreshThread();
+    else if ((int32_t)(millis() - _next_thread_ages_ms) >= 0) refreshThreadAges();
+    messagePopupTick();
+  }
 }
 
 // How long loop() may sleep: nothing is due before then. Not at all while the
