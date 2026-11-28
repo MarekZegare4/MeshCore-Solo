@@ -545,7 +545,6 @@ void UITask::refreshThread() {
   _thread_dirty = false;
   _thread_sig = threadSignature();
   _next_thread_ages_ms = millis() + 2000;   // the ages are written below
-  const MessageHistory& h = _core->history;
   int total = 0;
   int n = loadThreadPage(total);
   if (n == 0 && _thread_skip > 0) {   // the page went away (history trimmed)
@@ -554,82 +553,94 @@ void UITask::refreshThread() {
   }
   ContactInfo tc;
   bool room = !_thread_is_channel && MessageHistory::contactByPrefix(_thread_key, tc) && tc.type == ADV_TYPE_ROOM;
+  if (!patchThread(n, total, room)) rebuildThread(n, total, room);
+}
 
-  // Which message entry i is, and the delivery state its bubble shows.
-  auto keyOf = [&](int i) {
-    uint32_t ts = _thread_is_channel ? s_th_ch[i].timestamp : s_th_dm[i].timestamp;
-    const char* t = _thread_is_channel ? s_th_ch[i].text : s_th_dm[i].text;
-    uint32_t k = 2166136261u ^ ts;
-    for (; *t; t++) k = (k ^ (uint8_t)*t) * 16777619u;
-    return k;
-  };
-  auto stateOf = [&](int i) -> uint32_t {
-    if (_thread_is_channel) return s_th_ch[i].relay_status | (uint32_t)s_th_ch[i].path_len << 8;
-    return s_th_dm[i].outgoing ? 0x100u | h.dmEffectiveStatus(s_th_dm[i]) | (uint32_t)s_th_dm[i].attempt << 16 : 0;
-  };
-  // Entry i's bubble (at the list's end) and its menu / position slots.
-  auto build = [&](int i) {
-    MsgMeta& m = s_msg_meta[i];
-    const char* st = NULL; uint32_t col = theme::TEXT_MUTED;
-    int nrel = 0;
-    lv_obj_t* age = nullptr;
-    lv_obj_t* row;
-    if (_thread_is_channel) {
-      const ChHistEntry& e = s_th_ch[i];
-      // Channel text is "Sender: body"; our own posts are filed as "Me: body".
-      char from[40] = "";
-      const char* body = e.text;
-      const char* sep = strstr(e.text, ": ");
-      if (sep && sep - e.text < (int)sizeof(from)) {
-        memcpy(from, e.text, sep - e.text);
-        from[sep - e.text] = '\0';
-        body = sep + 2;
-      }
-      bool own = strcmp(from, "Me") == 0;
-      // Own posts: once a repeater echoed it, how many distinct repeaters did
-      // (markChannelRelayed), or a check if that's unknown; nothing before --
-      // no echo is normal.
-      if (own && e.relay_status == ACK_OK) {
-        nrel = e.path_len & 63;
-        st = LV_SYMBOL_OK; col = theme::OK;
-      } else if (own) st = "";
-      int loc = own ? -1 : noteMsgLocation(i, body, from);
-      m = { i, true, own, loc, "" };
-      if (!own) textfit::copy(m.from, sizeof(m.from), from);
-      row = bubble(_thread_list, own ? NULL : from, body, own, e.timestamp, st, col, loc >= 0, true, nrel, &age);
-    } else {
-      const DmHistEntry& e = s_th_dm[i];
-      if (e.outgoing) {
-        switch (h.dmEffectiveStatus(e)) {
-          case ACK_OK:      st = LV_SYMBOL_OK; col = theme::OK; break;
-          case ACK_FAIL:    st = LV_SYMBOL_CLOSE; col = theme::FAIL; break;
-          case ACK_PENDING: {   // a dot per send, as ui-new: grows with each auto-resend
-            static char dots[9];
-            int k = e.attempt + 1 < 8 ? e.attempt + 1 : 8;
-            memset(dots, '.', k); dots[k] = '\0';
-            st = dots;
-            break;
-          }
-          default:          st = ""; break;
-        }
-      }
-      // A room post is filed "Author: text": shown under its author.
-      char who[33] = "";
-      const char* text = e.text;
-      if (!e.outgoing && room) text = contactctl::splitRoomPost(e.text, who, sizeof(who));
-      else if (!e.outgoing) contactName(_thread_key, who, sizeof(who));
-      int loc = e.outgoing ? -1 : noteMsgLocation(i, text, who);
-      m = { i, false, false, loc, "" };
-      textfit::copy(m.from, sizeof(m.from), who);
-      row = bubble(_thread_list, room && !e.outgoing ? who : NULL, text, e.outgoing, e.timestamp, st, col,
-                   loc >= 0, !e.outgoing, 0, &age);   // nothing to show for our own DM
+// Which message entry i of the loaded page is.
+uint32_t UITask::threadRowKey(int i) const {
+  uint32_t ts = _thread_is_channel ? s_th_ch[i].timestamp : s_th_dm[i].timestamp;
+  const char* t = _thread_is_channel ? s_th_ch[i].text : s_th_dm[i].text;
+  uint32_t k = 2166136261u ^ ts;
+  for (; *t; t++) k = (k ^ (uint8_t)*t) * 16777619u;
+  return k;
+}
+
+// The delivery state entry i's bubble shows.
+uint32_t UITask::threadRowState(int i) const {
+  const MessageHistory& h = _core->history;
+  if (_thread_is_channel) return s_th_ch[i].relay_status | (uint32_t)s_th_ch[i].path_len << 8;
+  return s_th_dm[i].outgoing ? 0x100u | h.dmEffectiveStatus(s_th_dm[i]) | (uint32_t)s_th_dm[i].attempt << 16 : 0;
+}
+
+static void olderMessagesText(char* t, int sz, int left) {
+  snprintf(t, sz, LV_SYMBOL_UP "  Older messages (%d)", left);
+}
+
+// Entry i's bubble (at the list's end) and its menu / position slots.
+void UITask::buildThreadRow(int i, bool room) {
+  const MessageHistory& h = _core->history;
+  MsgMeta& m = s_msg_meta[i];
+  const char* st = NULL; uint32_t col = theme::TEXT_MUTED;
+  int nrel = 0;
+  lv_obj_t* age = nullptr;
+  lv_obj_t* row;
+  if (_thread_is_channel) {
+    const ChHistEntry& e = s_th_ch[i];
+    // Channel text is "Sender: body"; our own posts are filed as "Me: body".
+    char from[40] = "";
+    const char* body = e.text;
+    const char* sep = strstr(e.text, ": ");
+    if (sep && sep - e.text < (int)sizeof(from)) {
+      memcpy(from, e.text, sep - e.text);
+      from[sep - e.text] = '\0';
+      body = sep + 2;
     }
-    s_th_rows[i] = { keyOf(i), stateOf(i), row, age };
-  };
-  auto olderText = [&](char* t, int sz) { snprintf(t, sz, LV_SYMBOL_UP "  Older messages (%d)", total - _thread_skip - n); };
+    bool own = strcmp(from, "Me") == 0;
+    // Own posts: once a repeater echoed it, how many distinct repeaters did
+    // (markChannelRelayed), or a check if that's unknown; nothing before --
+    // no echo is normal.
+    if (own && e.relay_status == ACK_OK) {
+      nrel = e.path_len & 63;
+      st = LV_SYMBOL_OK; col = theme::OK;
+    } else if (own) st = "";
+    int loc = own ? -1 : noteMsgLocation(i, body, from);
+    m = { i, true, own, loc, "" };
+    if (!own) textfit::copy(m.from, sizeof(m.from), from);
+    row = bubble(_thread_list, own ? NULL : from, body, own, e.timestamp, st, col, loc >= 0, true, nrel, &age);
+  } else {
+    const DmHistEntry& e = s_th_dm[i];
+    if (e.outgoing) {
+      switch (h.dmEffectiveStatus(e)) {
+        case ACK_OK:      st = LV_SYMBOL_OK; col = theme::OK; break;
+        case ACK_FAIL:    st = LV_SYMBOL_CLOSE; col = theme::FAIL; break;
+        case ACK_PENDING: {   // a dot per send, as ui-new: grows with each auto-resend
+          static char dots[9];
+          int k = e.attempt + 1 < 8 ? e.attempt + 1 : 8;
+          memset(dots, '.', k); dots[k] = '\0';
+          st = dots;
+          break;
+        }
+        default:          st = ""; break;
+      }
+    }
+    // A room post is filed "Author: text": shown under its author.
+    char who[33] = "";
+    const char* text = e.text;
+    if (!e.outgoing && room) text = contactctl::splitRoomPost(e.text, who, sizeof(who));
+    else if (!e.outgoing) contactName(_thread_key, who, sizeof(who));
+    int loc = e.outgoing ? -1 : noteMsgLocation(i, text, who);
+    m = { i, false, false, loc, "" };
+    textfit::copy(m.from, sizeof(m.from), who);
+    row = bubble(_thread_list, room && !e.outgoing ? who : NULL, text, e.outgoing, e.timestamp, st, col,
+                 loc >= 0, !e.outgoing, 0, &age);   // nothing to show for our own DM
+  }
+  s_th_rows[i] = { threadRowKey(i), threadRowState(i), row, age };
+}
 
-  // The same page as built, with messages added at the end (the oldest
-  // dropping off the top) and delivery marks changed: patch it.
+// The same page as built, with messages added at the end (the oldest dropping
+// off the top) and delivery marks changed: patched in place. False when it
+// isn't that page (built whole instead).
+bool UITask::patchThread(int n, int total, bool room) {
   int kept = -1;   // bubbles still shown, after `drop` gone from the top
   int drop = 0;
   if (s_th_rows_newest && s_th_rows_n > 0 && n > 0 && _thread_skip == 0 && (total > n) == (s_older_lbl != nullptr)) {
@@ -637,7 +648,7 @@ void UITask::refreshThread() {
       int m = s_th_rows_n - drop;
       if (m > n) continue;
       bool same = true;
-      for (int r = 0; r < m && same; r++) same = s_th_rows[drop + r].key == keyOf(r);
+      for (int r = 0; r < m && same; r++) same = s_th_rows[drop + r].key == threadRowKey(r);
       if (same) kept = m;
     }
     drop--;
@@ -651,7 +662,7 @@ void UITask::refreshThread() {
     memmove(s_th_rows, s_th_rows + drop, kept * sizeof(ThreadRow));
     memmove(s_msg_meta, s_msg_meta + drop, kept * sizeof(MsgMeta));
     for (int r = 0; r < kept; r++) {
-      if (s_th_rows[r].state == stateOf(r)) {   // unchanged: its slots, and a fresh age
+      if (s_th_rows[r].state == threadRowState(r)) {   // unchanged: its slots, and a fresh age
         const ChHistEntry* ce = _thread_is_channel ? &s_th_ch[r] : nullptr;
         char meta[32];
         fmtMsgAge(meta, sizeof(meta), rtc_clock.getCurrentTime(), ce ? ce->timestamp : s_th_dm[r].timestamp, _prefs);
@@ -661,34 +672,39 @@ void UITask::refreshThread() {
         continue;
       }
       lv_obj_t* old = s_th_rows[r].row;   // a delivery mark changed: that bubble anew, in its place
-      build(r);
+      buildThreadRow(r, room);
       lv_obj_move_to_index(s_th_rows[r].row, lv_obj_get_index(old));
       lv_obj_delete(old);
     }
-    for (int r = kept; r < n; r++) build(r);
-    if (s_older_lbl) { char t[40]; olderText(t, sizeof(t)); setText(s_older_lbl, t); }
+    for (int r = kept; r < n; r++) buildThreadRow(r, room);
+    if (s_older_lbl) { char t[40]; olderMessagesText(t, sizeof(t), total - _thread_skip - n); setText(s_older_lbl, t); }
     s_th_rows_n = s_msg_meta_n = s_msg_loc_n = n;
     if (n > kept && at_end) {   // new messages: down to them
       layoutNow(_thread_list);
       lv_obj_scroll_to_y(_thread_list, LV_COORD_MAX, LV_ANIM_OFF);
     }
-    return;
+    return true;
   }
+  return false;
+}
 
+// The page built whole: the "Older" button, the bubbles oldest first with the
+// "New" divider, "Newer" when paged back; scrolled to its end or top.
+void UITask::rebuildThread(int n, int total, bool room) {
   lv_obj_clean(_thread_list);
   s_th_rows_n = 0;
   s_older_lbl = nullptr;
   if (total > _thread_skip + n) {
     char t[40];
-    olderText(t, sizeof(t));
+    olderMessagesText(t, sizeof(t), total - _thread_skip - n);
     pageButton(_thread_list, t, 1);
     s_older_lbl = lv_obj_get_child(lv_obj_get_child(_thread_list, -1), 0);
   }
   s_new_div = nullptr;
   for (int i = 0; i < n; i++) {   // oldest first
-    if (_thread_new >= 0 && _thread_skip + n - 1 - i == _thread_new) { _thread_new_key = keyOf(i); _thread_new_on = true; }
-    if (_thread_new_on && !s_new_div && keyOf(i) == _thread_new_key && (i > 0 || s_older_lbl)) s_new_div = newDivider(_thread_list);
-    build(i);
+    if (_thread_new >= 0 && _thread_skip + n - 1 - i == _thread_new) { _thread_new_key = threadRowKey(i); _thread_new_on = true; }
+    if (_thread_new_on && !s_new_div && threadRowKey(i) == _thread_new_key && (i > 0 || s_older_lbl)) s_new_div = newDivider(_thread_list);
+    buildThreadRow(i, room);
   }
   _thread_new = -1;
   s_th_rows_n = s_msg_meta_n = s_msg_loc_n = n;

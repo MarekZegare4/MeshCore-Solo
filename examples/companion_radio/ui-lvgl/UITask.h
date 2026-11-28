@@ -593,6 +593,11 @@ private:
   void reopenThreadIfUnread();
   bool threadInView() const;   // a thread on a lit, unlocked screen
   void refreshThread();
+  uint32_t threadRowKey(int i) const;     // ThreadView.h: refreshThread()'s pieces
+  uint32_t threadRowState(int i) const;
+  void buildThreadRow(int i, bool room);
+  bool patchThread(int n, int total, bool room);
+  void rebuildThread(int n, int total, bool room);
   void refreshThreadAges();
   uint32_t threadSignature() const;
   void buildClock();
