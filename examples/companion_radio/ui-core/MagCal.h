@@ -210,7 +210,7 @@ private:
     double V[3][3], w[3];
     eigSym3(M, V, w);
     if (w[0] <= 0 || w[1] <= 0 || w[2] <= 0) return false;   // not an ellipsoid
-    const double r = pow(w[0] * w[1] * w[2], -1.0 / 6);      // the mean radius: kept as the field
+    const double r = 1.0 / sqrt(cbrt(w[0] * w[1] * w[2]));   // the mean radius (det^-1/6): kept as the field
     for (int i = 0; i < 3; i++)
       for (int j = 0; j < 3; j++) {
         double a = 0;

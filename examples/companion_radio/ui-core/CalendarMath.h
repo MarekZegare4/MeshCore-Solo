@@ -7,9 +7,32 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <time.h>
 
 namespace calmath {
+
+// The ints of a date or time typed as "2026-11-14 12:30:05": what
+// sscanf(s, "%d-%d-%d %d:%d:%d") reads, for one-character separators (`seps`,
+// one after each int but the last; ' ' takes any blank, as in a scanf format),
+// without the scanf family in the build (~1.7 KB on the nRF52). The count read.
+inline int scanInts(const char* s, const char* seps, int* out, int max) {
+  int n = 0;
+  while (n < max) {
+    char* e;
+    const long v = strtol(s, &e, 10);   // skips leading blanks, as %d
+    if (e == s) break;
+    out[n++] = (int)v;
+    s = e;
+    const char sep = seps[n - 1];
+    if (n == max || !sep) break;
+    if (sep != ' ') {
+      if (*s != sep) break;
+      s++;
+    }
+  }
+  return n;
+}
 
 // Names, as the rest of the UI (English).
 inline const char* monthAbbr(int mon) {   // 0 = January, as tm_mon

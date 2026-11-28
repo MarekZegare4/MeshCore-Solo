@@ -10,6 +10,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <ctype.h>
+#include <stdlib.h>
 
 namespace lettering {
 static const int LOGO_W = 128, LOGO_H = 13;
@@ -121,20 +122,26 @@ static inline void soloVersion(char* out, size_t n) {
   out[len] = '\0';
 }
 
-// The build date as digits, "2026-09-26": build.sh gives "26-Sep-2026",
-// __DATE__ "Sep 26 2026". Anything else is passed through.
-static inline void buildDate(char* out, size_t n) {
+// A build date as digits, "2026-09-26": build.sh gives "26-Sep-2026",
+// __DATE__ "Sep 26 2026" ("Nov  8 2026" for one-digit days). Anything else is
+// passed through.
+static inline void dateDigits(const char* d, char* out, size_t n) {
   static const char MON[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
-  const char* d = FIRMWARE_BUILD_DATE;
   int day = 0, year = 0, mon = 0;
   char m[4] = "";
-  if (sscanf(d, "%d-%3s-%d", &day, m, &year) != 3 && sscanf(d, "%3s %d %d", m, &day, &year) != 3) {
-    snprintf(out, n, "%s", d);
-    return;
+  char* e;
+  if (isdigit((unsigned char)d[0])) {            // 26-Sep-2026
+    day = (int)strtol(d, &e, 10);
+    if (*e == '-' && strlen(e) > 5 && e[4] == '-') { memcpy(m, e + 1, 3); year = (int)strtol(e + 5, &e, 10); }
+  } else if (strlen(d) > 4 && d[3] == ' ') {     // Sep 26 2026
+    memcpy(m, d, 3);
+    day = (int)strtol(d + 4, &e, 10);
+    year = (int)strtol(e, &e, 10);
   }
-  const char* f = strstr(MON, m);
-  mon = f && m[0] ? (int)(f - MON) / 3 + 1 : 0;
+  const char* f = m[0] && day && year ? strstr(MON, m) : nullptr;
+  mon = f && (f - MON) % 3 == 0 ? (int)(f - MON) / 3 + 1 : 0;
   if (mon) snprintf(out, n, "%04d-%02d-%02d", year, mon, day);
   else snprintf(out, n, "%s", d);
 }
+static inline void buildDate(char* out, size_t n) { dateDigits(FIRMWARE_BUILD_DATE, out, n); }
 }  // namespace lettering

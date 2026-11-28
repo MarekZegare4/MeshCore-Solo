@@ -1,6 +1,15 @@
 #include "EnvironmentSensorManager.h"
 
 #include <Wire.h>
+#include <math.h>
+
+// The barometric altitude from a pressure already read (the BMP180 datasheet's
+// formula, as the Adafruit readAltitude()s): theirs read the pressure a second
+// time and work in double, which links the soft double pow (~3.4 KB on the
+// nRF52) for a value sent as a float.
+static inline __attribute__((unused)) float pressureAltitude(float hpa, float sea_hpa) {
+  return 44330.0f * (1.0f - powf(hpa / sea_hpa, 0.1903f));
+}
 
 #if ENV_PIN_SDA && ENV_PIN_SCL
 #define TELEM_WIRE &Wire1  // Use Wire1 as the I2C bus for Environment Sensors
@@ -283,8 +292,9 @@ static void query_bme280(uint8_t ch, uint8_t, CayenneLPP& lpp) {
   if (BME280.takeForcedMeasurement()) {
     lpp.addTemperature(ch, BME280.readTemperature());
     lpp.addRelativeHumidity(ch, BME280.readHumidity());
-    lpp.addBarometricPressure(ch, BME280.readPressure() / 100);
-    lpp.addAltitude(ch, BME280.readAltitude(TELEM_BME280_SEALEVELPRESSURE_HPA));
+    const float hpa = BME280.readPressure() / 100;
+    lpp.addBarometricPressure(ch, hpa);
+    lpp.addAltitude(ch, pressureAltitude(hpa, TELEM_BME280_SEALEVELPRESSURE_HPA));
   }
 }
 #endif
@@ -296,8 +306,9 @@ static uint8_t init_bmp280(TwoWire*, uint8_t addr) {
 }
 static void query_bmp280(uint8_t ch, uint8_t, CayenneLPP& lpp) {
   lpp.addTemperature(ch, BMP280.readTemperature());
-  lpp.addBarometricPressure(ch, BMP280.readPressure() / 100);
-  lpp.addAltitude(ch, BMP280.readAltitude(TELEM_BMP280_SEALEVELPRESSURE_HPA));
+  const float hpa = BMP280.readPressure() / 100;
+  lpp.addBarometricPressure(ch, hpa);
+  lpp.addAltitude(ch, pressureAltitude(hpa, TELEM_BMP280_SEALEVELPRESSURE_HPA));
 }
 #endif
 
@@ -440,8 +451,9 @@ static uint8_t init_bmp085(TwoWire* wire, uint8_t) {
 }
 static void query_bmp085(uint8_t ch, uint8_t, CayenneLPP& lpp) {
   lpp.addTemperature(ch, BMP085.readTemperature());
-  lpp.addBarometricPressure(ch, BMP085.readPressure() / 100);
-  lpp.addAltitude(ch, BMP085.readAltitude(TELEM_BMP085_SEALEVELPRESSURE_HPA * 100));
+  const float hpa = BMP085.readPressure() / 100.0f;
+  lpp.addBarometricPressure(ch, hpa);
+  lpp.addAltitude(ch, pressureAltitude(hpa, TELEM_BMP085_SEALEVELPRESSURE_HPA));
 }
 #endif
 

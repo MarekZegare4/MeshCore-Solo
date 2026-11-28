@@ -70,9 +70,9 @@ bool MyMesh::handleCliCommand(const char* command, char* reply, int n) {
     uint32_t now = getRTCClock()->getCurrentTime();
     if (command[0] == 't' && command[4]) {
       const char* a = &command[5];
-      int y, mo, d, h, mi, s = 0;
+      int v[6] = { 0, 0, 0, 0, 0, 0 };   // y, mo, d, h, mi, s
       uint32_t t = 0;
-      if (sscanf(a, "%d-%d-%d %d:%d:%d", &y, &mo, &d, &h, &mi, &s) >= 5) t = utcFromLocal(_prefs, y, mo, d, h, mi, s);
+      if (calmath::scanInts(a, "-- ::", v, 6) >= 5) t = utcFromLocal(_prefs, v[0], v[1], v[2], v[3], v[4], v[5]);
       else if (strspn(a, "0123456789") == strlen(a) && *a) t = (uint32_t)strtoul(a, nullptr, 10);
       if (t < 1700000000UL) {
         snprintf(reply, n, "Error, give YYYY-MM-DD HH:MM (local time) or seconds since 1970 (UTC)");

@@ -1,6 +1,7 @@
 #include "MyMesh.h"
 #include "MsgExpand.h"
 #include "ui-core/BotCommands.h"
+#include "ui-core/CalendarMath.h"   // scanInts: the CLI's typed date and time
 #include <mecp_text.h>   // GeoUtils.h reads MECP; named in a .cpp so the library finder links lib/mecp
 #include "GeoUtils.h"
 #include "Features.h"
@@ -313,7 +314,7 @@ bool MyMesh::getCADEnabled() const {
 
 int MyMesh::calcRxDelay(float score, uint32_t air_time) const {
   if (_prefs.rx_delay_base <= 0.0f) return 0;
-  return (int)((pow(_prefs.rx_delay_base, 0.85f - score) - 1.0) * air_time);
+  return (int)((powf(_prefs.rx_delay_base, 0.85f - score) - 1.0f) * air_time);
 }
 
 uint32_t MyMesh::getRetransmitDelay(const mesh::Packet *packet) {
