@@ -85,6 +85,9 @@ public:
   void onSosRunning(bool running) override;
   int battPercent() override;
   bool cliCommand(const char* command, char* reply, int n) override;
+#ifdef SOLO_TEST_HOOKS
+  bool testCommand(const char* command, char* reply, int n);   // TestCommands.h
+#endif
   // A screen opened by its name, for the tools that drive the UI (the sim's
   // pages and tests, hwtest's "idle"): the plain ones, each the same everywhere.
   // False for a name it doesn't know (the caller's own: map, gps, a page).

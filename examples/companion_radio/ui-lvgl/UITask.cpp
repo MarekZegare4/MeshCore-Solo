@@ -1642,7 +1642,7 @@ static void onOpenSchemaPage(lv_event_t* e);   // Radio > Advanced
 
 #include "ThreadView.h"
 
-#include "SdBench.h"        // test builds: sdbench (SettingsPages.h's CLI)
+#include "TestCommands.h"   // test builds: their CLI commands (cliCommand asks it first)
 bool UITask::showScreenNamed(const char* name) {
   struct { const char* n; void (UITask::*fn)(); } static const SCREENS[] = {
     { "home", &UITask::showHome }, { "chats", &UITask::showChats }, { "contacts", &UITask::showContacts },

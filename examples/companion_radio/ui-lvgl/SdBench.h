@@ -5,7 +5,7 @@
 // current map layer's tiles as the map reads them. Tells the card, the driver
 // and the file system apart. Blocks the loop for a few seconds.
 //
-// Single-TU fragment: included by ui-lvgl/UITask.cpp (SettingsPages.h's CLI).
+// Single-TU fragment: included by ui-lvgl/TestCommands.h (the test builds' CLI).
 
 #if defined(SOLO_TEST_HOOKS) && defined(SEEED_WIO_TRACKER_L2)
 #include <dirent.h>
