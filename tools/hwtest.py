@@ -1885,6 +1885,25 @@ def flashed_envs():
         return {}
 
 
+NRFUTIL = os.path.expanduser("~/.platformio/packages/tool-adafruit-nrfutil/adafruit-nrfutil.py")
+
+
+def serial_dfu(pkg, port):
+    """The nRF52 bootloader up without its UF2 drive: the same image over its CDC port."""
+    # The bootloader comes up on the app's port name; never another port (the
+    # other device plugged in).
+    if port not in candidate_ports() or not pkg.exists() or not os.path.exists(NRFUTIL):
+        sys.exit("No UF2 drive appeared and no serial DFU to fall back on: is this an nRF52 board?")
+    print(f"No UF2 drive: serial DFU on {port}...")
+    r = subprocess.run([os.path.join(os.path.dirname(PIO), "python"), NRFUTIL,
+                        "dfu", "serial", "-pkg", str(pkg), "-p", port, "-b", "115200", "--singlebank"],
+                       capture_output=True, text=True, timeout=300)
+    if r.returncode or "Device programmed" not in r.stdout:
+        tail = (r.stdout + r.stderr).strip().splitlines()[-2:]
+        sys.exit("Serial DFU failed (" + " / ".join(tail) + ").\n"
+                 "The bootloader takes one DFU per reset: power the board off and on, then again.")
+
+
 def flash(env, port, release, switch=False):
     board = probe(port)[0]
     key = device_key(port)
@@ -1900,7 +1919,11 @@ def flash(env, port, release, switch=False):
     if uf2.exists():
         before = uf2_volumes()
         vol = None
-        for attempt in range(3):   # a touch right after the port was closed is sometimes missed
+        # A touch reaches the app, which restarts into the bootloader; the drive
+        # can take a while to mount. Touched again, the port is the bootloader's
+        # own, and it then stays with no drive (seen three times, 2026-11-27/28):
+        # so again only while the app still answers, else over serial DFU.
+        for attempt in range(3):
             print(f"Bootloader on {port} (1200-baud touch)..." if not attempt else "  again...")
             try:
                 s = serial.Serial(port, 1200)
@@ -1908,21 +1931,22 @@ def flash(env, port, release, switch=False):
                 s.close()
             except serial.SerialException:
                 pass
-            end = time.time() + 10
+            end = time.time() + 25
             while not vol and time.time() < end:
                 vol = next(iter(uf2_volumes() - before), None) or next(iter(uf2_volumes()), None)
                 time.sleep(0.5)
-            if vol:
-                break
+            if vol or (port in candidate_ports() and not probe(port)):
+                break   # the drive, or the bootloader without one
             time.sleep(1)
-        if not vol:
-            sys.exit("No UF2 drive appeared: is this an nRF52 board?")
-        print(f"Copying firmware.uf2 to {vol}...")
-        try:
-            with open(uf2, "rb") as src, open(os.path.join(vol, "firmware.uf2"), "wb") as dst:
-                dst.write(src.read())
-        except OSError:
-            pass   # the bootloader restarts the board as soon as it has it all
+        if vol:
+            print(f"Copying firmware.uf2 to {vol}...")
+            try:
+                with open(uf2, "rb") as src, open(os.path.join(vol, "firmware.uf2"), "wb") as dst:
+                    dst.write(src.read())
+            except OSError:
+                pass   # the bootloader restarts the board as soon as it has it all
+        else:
+            serial_dfu(out / "firmware.zip", port)
     else:
         print(f"Uploading to {port}...")
         r = subprocess.run([PIO, "run", "-e", env, "-t", "upload", "--upload-port", port],

@@ -204,6 +204,11 @@ hwtest notes the env it flashed on each device (by its public key, in
 wrong one still boots -- an e-ink build on the OLED L1 waits out a 10 s panel
 timeout three times at start and on every refresh.
 
+On an nRF52 it touches the port at 1200 baud and copies the UF2; it touches
+again only while the app still answers (a touch on the bootloader's own port
+left it without its drive), and a bootloader up without the drive gets the
+same build over serial DFU (adafruit-nrfutil, the board's port only).
+
 Each test puts back what it changed: a setting flipped is set back, a waypoint
 or route it added is deleted, a trail it recorded cleared (it won't start on a
 device that holds a trail). Screenshots, a log of each walk and `report.json`
