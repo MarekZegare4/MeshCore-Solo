@@ -26,6 +26,7 @@
 #   variants/sim/build_wasm.sh debug       # -O0 -g, easier to debug in devtools
 #   SIM_UI=lvgl variants/sim/build_wasm.sh            # the L2 (web/lvgl.html)
 #   SIM_EINK=landscape variants/sim/build_wasm.sh     # the L1 E-ink, also portrait
+#   SIM_TEST_HOOKS=1 variants/sim/build_wasm.sh       # with the test hooks, as <name>_test.js
 #
 # Requires emsdk 6.0.9 (pinned; see variants/sim/tools/emsdk/ -- installed by
 # this same task, see the Phase 2 report for the exact activation command).
@@ -231,6 +232,15 @@ fi
 # (KEY_* codes up to 0xF3 compared as plain `char` throughout UIScreen.h/
 # KeyboardWidget.h/PopupMenu.h) -- without it keyboard input compiles but
 # silently never matches.
+# SIM_TEST_HOOKS=1: the test hooks in too (ui-core/TestHooks.h through
+# sim_cli(): a fake fix, follow, open <screen> ...), for screenshots of a
+# screen in a set state. Its own files (<name>_test.js), so the site's
+# sync-wasm.sh never picks one up: ?build=<name>_test loads it.
+if [ "${SIM_TEST_HOOKS:-}" = "1" ]; then
+  DEFINES+=(-DSOLO_TEST_HOOKS)
+  OUT_NAME="${OUT_NAME}_test"
+fi
+
 COMMON_FLAGS=(-std=c++17 -funsigned-char "${OPT_FLAGS[@]}" "${DEFINES[@]}" "${INCLUDES[@]}")
 
 # Compile each source to its own object file, one em++ invocation per file,

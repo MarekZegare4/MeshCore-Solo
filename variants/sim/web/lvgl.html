@@ -89,7 +89,12 @@
   </div>
 
   <script src="build/meshcore_sim.js"></script>
-  <script src="build/meshcore_sim_lvgl.js"></script>
+  <!-- ?l2=meshcore_sim_lvgl_test loads another build of the L2 (SIM_TEST_HOOKS=1: the test hooks in). -->
+  <script>
+    document.write('<script src="build/' +
+      (new URLSearchParams(location.search).get('l2') || 'meshcore_sim_lvgl').replace(/[^\w]/g, '') +
+      '.js"><\/script>');
+  </script>
   <script src="build/repeater/meshcore_sim_repeater.js" onerror="window.MeshCoreSimRepeater = null"></script>
   <script src="build/room_server/meshcore_sim_room_server.js" onerror="window.MeshCoreSimRoomServer = null"></script>
   <script>
