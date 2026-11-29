@@ -71,7 +71,7 @@ protected:
 public:
   #if ENV_INCLUDE_GPS
   EnvironmentSensorManager(LocationProvider &location): _location(&location){};
-  LocationProvider* getLocationProvider() { return _location; }
+  LocationProvider* getLocationProvider() override { return _location; }
   void setGpsKeepAwake(bool on) override { _gps_keep_awake = on; }
   bool consumeGpsWakeEvent() override { bool w = _gps_just_woke; _gps_just_woke = false; return w; }
   bool isGpsDutySleeping() const override {

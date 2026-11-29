@@ -101,7 +101,7 @@ public:
     return str ? (uint16_t)(strlen(str) * getCharWidth()) : 0;
   }
 
-  void endFrame() {
+  void endFrame() override {
 #ifdef SIM_DISPLAY_QUIET
     return;   // the native tests (test/test_firmware_*): no frames in their output
 #endif

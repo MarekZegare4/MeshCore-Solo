@@ -672,5 +672,5 @@ public:
   // if the target can't be resolved (no such channel / contact).
   bool sendLocationShare(int32_t lat, int32_t lon);
 
-  void shutdown(bool restart = false);
+  void shutdown(bool restart = false) override;
 };

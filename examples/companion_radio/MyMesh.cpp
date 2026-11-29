@@ -2974,13 +2974,11 @@ void MyMesh::checkCLIRescueCmd() {
       }
       if(file){
 
-        // get file content
-        int file_size = file.available();
-        uint8_t buffer[file_size];
-        file.read(buffer, file_size);
-
-        // print hex
-        mesh::Utils::printHex(Serial, buffer, file_size);
+        // print it as hex, a piece at a time (a whole file on the stack
+        // overflows it: the contacts alone are tens of KB)
+        uint8_t buffer[64];
+        int got;
+        while ((got = file.read(buffer, sizeof(buffer))) > 0) mesh::Utils::printHex(Serial, buffer, got);
         Serial.print("\n");
 
         file.close();
