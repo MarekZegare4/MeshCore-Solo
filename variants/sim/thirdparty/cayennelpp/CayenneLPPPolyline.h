@@ -10,12 +10,9 @@
 #ifndef CAYENNELPPPOLYLINE_H
 #define CAYENNELPPPOLYLINE_H
 
+#include <stdint.h>   // uint8_t ... (upstream only on ESP-IDF: Arduino brings it, and so did macOS's libc++; Linux's libstdc++ doesn't)
 #include <utility>
 #include <vector>
-// ESP-IDF framework
-#if !defined(ARDUINO) && defined(IDF_VER)
-#include <stdint.h>
-#endif
 
 struct DeltaCoord;
 

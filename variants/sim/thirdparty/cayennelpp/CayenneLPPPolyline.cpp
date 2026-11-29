@@ -10,7 +10,8 @@
 #ifndef ARDUINO
 #include "CayenneLPPPolyline.h"
 
-#include <cmath>
+#include <algorithm>
+#include <cmath>   // std::abs etc. throughout: a bare abs() can be int abs(int)
 #include <map>
 
 const double scaleFactor = 10000.0;
@@ -68,7 +69,7 @@ std::vector<uint8_t> CayenneLPPPolyline::encode(const std::vector<Point>& coords
     for (auto it = coords2.begin()+1; it != coords2.end() && m_buffer.size() < m_maxSize; ++it) {
         // Latitude -/+ 90
         // Longitude -/+ 180
-        if (abs(it->first) > 90.0 || abs(it->second) > 180.0) {
+        if (std::abs(it->first) > 90.0 || std::abs(it->second) > 180.0) {
             break;
         }
 
@@ -154,14 +155,14 @@ void CayenneLPPPolyline::push(double lat, double lon, bool optimize) {
     const double dLon = (lon - m_prevLon) + m_errLon;
 
     // Round values
-    const int32_t roundLat = round(dLat);
-    const int32_t roundLon = round(dLon);
+    const int32_t roundLat = std::round(dLat);
+    const int32_t roundLon = std::round(dLon);
 
     // Ignore items with zero delta
-    if ((abs(roundLat) < 1) && (abs(roundLon) < 1)) {
+    if ((std::abs(roundLat) < 1) && (std::abs(roundLon) < 1)) {
         ++m_stats.removedCoords;
     // Delta fits into one nibble, push it
-    } else if (abs(roundLat) < 8 && abs(roundLon) < 8) {
+    } else if (std::abs(roundLat) < 8 && std::abs(roundLon) < 8) {
         writeDelta(roundLat, roundLon, optimize);
     // Delta is too big for one nibble. Compute intermediates.
     } else {
@@ -170,7 +171,7 @@ void CayenneLPPPolyline::push(double lat, double lon, bool optimize) {
         // Push intermediate. This is a simplified solution.
         // A more sophisticated computation can be found her: https://www.movable-type.co.uk/scripts/latlong.html
         // Please check the Intermediate point section.
-        const double divisor = ceil(std::max(abs(dLat/7.0), abs(dLon/7.0)));
+        const double divisor = std::ceil(std::max(std::abs(dLat/7.0), std::abs(dLon/7.0)));
         push(m_prevLat + dLat / divisor, m_prevLon + dLon / divisor, optimize);
         // Push original lat/lon after intermediate.
         push(lat, lon, optimize);
@@ -186,8 +187,8 @@ void CayenneLPPPolyline::push(double lat, double lon, bool optimize) {
 }
 
 void CayenneLPPPolyline::pushFirst(double lat, double lon, uint8_t factor) {
-    const int32_t roundLat = round(lat);
-    const int32_t roundLon = round(lon);
+    const int32_t roundLat = std::round(lat);
+    const int32_t roundLon = std::round(lon);
 
     writeHeader(roundLat, roundLon, factor);
 
@@ -219,9 +220,9 @@ void CayenneLPPPolyline::writeDelta(int8_t lat, int8_t lon, bool optimize) {
     // Check if the sum of this and next delta is within range
     const int8_t dLat = prevDelta.dLat + currDelta.dLat;
     const int8_t dLon = prevDelta.dLon + currDelta.dLon;
-    if (optimize && m_buffer.size() > 8 && abs(dLat) < 8 && abs(dLon) < 8) {
+    if (optimize && m_buffer.size() > 8 && std::abs(dLat) < 8 && std::abs(dLon) < 8) {
         // Check if previous delta only differs slightly from straight line to current delta
-        const double distance = abs(dLat * -1.0 * prevDelta.dLon + prevDelta.dLat * dLon) / sqrt(dLat * dLat + dLon * dLon);
+        const double distance = std::abs(dLat * -1.0 * prevDelta.dLon + prevDelta.dLat * dLon) / std::sqrt(dLat * dLat + dLon * dLon);
         if (distance < 0.5) {
             ((DeltaCoord&)m_buffer.back()).dLat = dLat;
             ((DeltaCoord&)m_buffer.back()).dLon = dLon;
@@ -285,7 +286,7 @@ double CayenneLPPPolyline::distance(const Point& point, const Point& lineStart, 
     double dLon = lineEnd.second - lineStart.second;
 
     // Normalise
-    const double mag = sqrt(dLat * dLat + dLon * dLon);
+    const double mag = std::sqrt(dLat * dLat + dLon * dLon);
     if (mag > 0.0) {
         dLat /= mag; dLon /= mag;
     }
@@ -304,7 +305,7 @@ double CayenneLPPPolyline::distance(const Point& point, const Point& lineStart, 
     const double ax = pvx - dsx;
     const double ay = pvy - dsy;
 
-    return sqrt(ax * ax + ay * ay);
+    return std::sqrt(ax * ax + ay * ay);
 }
 
 #endif
