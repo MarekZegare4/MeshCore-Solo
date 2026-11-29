@@ -41,6 +41,11 @@
 //                              <answered>,<failed>,<next in s>,<routes found>"
 //   path found <i>             "> <times>,<out hops>,<back hops>|<out>|<back as a route>"
 //   path use <i> [back]        route i (or its way back turned round) into the list
+//   admin start <key hex>      remote admin (ui-core/AdminSession.h) of a contact, as Tools > Admin
+//                              opens it; then admin login <password>|run <tab> <row>|set <text>|
+//                              value <v>|step <dir>|send|cancel|end, as its screen drives it
+//   admin                      "> <state>,<outcome>,<value>,<freq>,<bw>,<sf>,<cr>|<text>|<reply>",
+//                              the outcome taken as the screen takes it (AdminSession's enums)
 //   gpx <file> [max points]    (the sim) a GPX file imported into a route slot as the L2 imports
 //                              one off its card (ui-core/GpxImport.h): "> <result>,<slot>,<points>,
 //                              <heights 0/1>,<stray dm>,<name>" (result: gpximport::Result)
@@ -144,6 +149,36 @@ inline ContactInfo* contactByHex(const char* hex) {
   return len && (*hex == '\0' || *hex == ' ') ? the_mesh.lookupContactByPubKey(key, len) : nullptr;
 }
 
+// "admin ...": the remote admin session, driven as its screen drives it.
+inline void adminCmd(AdminSession& s, const char* a, char* reply, int n) {
+  auto ok = [&](bool b, const char* err) { snprintf(reply, n, b ? "OK" : "Error, %s", err); };
+  int tab = 0, row = 0, d = 0;
+  float v = 0;
+  if (!*a) {
+    const AdminSession::Outcome o = s.take();
+    snprintf(reply, n, "> %d,%d,%g,%.3f,%g,%d,%d|%s|%s", (int)s.state(), (int)o, s.value, s.radio_freq, s.radio_bw,
+             (int)s.radio_sf, (int)s.radio_cr, s.text(), s.reply());
+    return;
+  }
+  if (!strncmp(a, "start ", 6)) {
+    ContactInfo* c = contactByHex(a + 6);
+    if (c) s.start(*c);
+    return ok(c != nullptr, "no such contact");
+  }
+  if (!strncmp(a, "login ", 6)) return ok(s.login(a + 6), "not sent");
+  if (sscanf(a, "run %d %d", &tab, &row) == 2) {
+    if (tab < 0 || tab >= admin::TAB_COUNT || row < 0 || row >= admin::rowCount(tab)) return ok(false, "no such field");
+    return ok(s.run(admin::field(tab, row)), "not ready");
+  }
+  if (!strncmp(a, "set ", 4)) return ok(s.sendSet(a + 4), "not sent");
+  if (sscanf(a, "value %f", &v) == 1) { s.value = v; return ok(true, ""); }
+  if (sscanf(a, "step %d", &d) == 1) { s.stepValue(d); return ok(true, ""); }
+  if (!strcmp(a, "send")) return ok(s.sendValue(), "not sent");
+  if (!strcmp(a, "cancel")) { s.cancelWait(); return ok(true, ""); }
+  if (!strcmp(a, "end")) { s.end(); return ok(true, ""); }
+  ok(false, "admin start|login|run|set|value|step|send|cancel|end");
+}
+
 // "path ...": the path editor, driven as its screen drives it.
 inline void pathCmd(PathEditor& r, const char* a, char* reply, int n) {
   auto ok = [&](bool b, const char* err) { snprintf(reply, n, b ? "OK" : "Error, %s", err); };
@@ -221,6 +256,10 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     return true;
   }
 #endif
+  if (!strcmp(cmd, "admin") || !strncmp(cmd, "admin ", 6)) {
+    adminCmd(core.admin, cmd[5] ? cmd + 6 : cmd + 5, reply, n);
+    return true;
+  }
   if (!strcmp(cmd, "path") || !strncmp(cmd, "path ", 5)) {
     pathCmd(core.route, cmd[4] ? cmd + 5 : cmd + 4, reply, n);
     return true;
