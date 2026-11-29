@@ -18,13 +18,14 @@ static inline int _sim_b64_val(unsigned char c) {
 
 inline unsigned int decode_base64(const unsigned char input[], unsigned int inputLength, unsigned char output[]) {
   unsigned int out_len = 0;
-  int val = 0, bits = -8;
+  unsigned int val = 0;   // the bits not yet out: at most 14 kept (unbounded it overflowed)
+  int bits = -8;
   for (unsigned int i = 0; i < inputLength; i++) {
     unsigned char c = input[i];
     if (c == '=') break;
     int v = _sim_b64_val(c);
     if (v < 0) continue;   // skip whitespace/invalid characters
-    val = (val << 6) + v;
+    val = ((val << 6) | (unsigned int)v) & 0x3FFF;
     bits += 6;
     if (bits >= 0) {
       output[out_len++] = (unsigned char)((val >> bits) & 0xFF);
