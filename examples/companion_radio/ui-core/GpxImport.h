@@ -147,14 +147,21 @@ static Result readGpx(FILE* f, Pt*& pts, int& n, char* name, size_t name_n) {
   return OK;
 }
 
-// Douglas-Peucker ranks (metres, the ends +inf), into `rank`; as the site's.
-static bool rankPoints(const Pt* pts, int n, float* rank) {
+// Douglas-Peucker ranks (metres, the ends +inf), into `rank`, and into `seq`
+// when each point was ranked: the ends first, a point always after the one
+// that split its span (its parent), so sorting by rank and then by seq keeps
+// the parent first where a child, capped, ranks the same. As the site's and
+// tools/route.py.
+static bool rankPoints(const Pt* pts, int n, float* rank, int* seq) {
   struct Span { int a, b; float cap; };
   Span* stack = bigAlloc<Span>(n + 2);
   if (!stack) return false;
   const float kx = cosf(pts[0].lat * 1e-6f * (float)M_PI / 180.0f) * 0.11132f, ky = 0.110574f;
   for (int i = 0; i < n; i++) rank[i] = 0;
   rank[0] = rank[n - 1] = INFINITY;
+  int ranked = 0;
+  seq[0] = ranked++;
+  seq[n - 1] = ranked++;
   int sp = 0;
   stack[sp++] = { 0, n - 1, INFINITY };
   while (sp) {
@@ -176,6 +183,7 @@ static bool rankPoints(const Pt* pts, int n, float* rank) {
     float d = sqrtf(best);
     if (d > s.cap) d = s.cap;   // never above its parent: kept in order
     rank[bi] = d;
+    seq[bi] = ranked++;   // every point between the ends splits one span
     stack[sp++] = { s.a, bi, d };   // at most one more span than taken: n + 2 holds them
     stack[sp++] = { bi, s.b, d };
   }
@@ -220,9 +228,14 @@ static Result prepare(const char* path, const char* fallback_name, int max_point
   } else {
     float* rank = bigAlloc<float>(n);
     int* order = bigAlloc<int>(n);
-    if (!rank || !order || !rankPoints(pts, n, rank)) { free(rank); free(order); free(keep); free(pts); return NO_MEMORY; }
+    int* seq = bigAlloc<int>(n);
+    if (!rank || !order || !seq || !rankPoints(pts, n, rank, seq)) {
+      free(rank); free(order); free(seq); free(keep); free(pts);
+      return NO_MEMORY;
+    }
     for (int i = 0; i < n; i++) order[i] = i;
-    std::sort(order, order + n, [&](int a, int b) { return rank[a] > rank[b]; });
+    std::sort(order, order + n, [&](int a, int b) { return rank[a] != rank[b] ? rank[a] > rank[b] : seq[a] < seq[b]; });
+    free(seq);
     memset(keep, 0, n);
     for (int i = 0; i < want; i++) keep[order[i]] = 1;
     out.dev_m = rank[order[want]];

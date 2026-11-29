@@ -41,6 +41,9 @@
 //                              <answered>,<failed>,<next in s>,<routes found>"
 //   path found <i>             "> <times>,<out hops>,<back hops>|<out>|<back as a route>"
 //   path use <i> [back]        route i (or its way back turned round) into the list
+//   gpx <file> [max points]    (the sim) a GPX file imported into a route slot as the L2 imports
+//                              one off its card (ui-core/GpxImport.h): "> <result>,<slot>,<points>,
+//                              <heights 0/1>,<stray dm>,<name>" (result: gpximport::Result)
 //
 // The frontends add their own (ui-new/UITask.cpp: ui, btn down|up, screen on|off;
 // ui-lvgl/SettingsPages.h: ui, screen on|off, and on the L2 sdbench -- the SD card's
@@ -53,6 +56,10 @@
 #include <helpers/ArduinoSerialInterface.h>   // g_serial_tx
 #ifdef ESP32
   #include <esp_heap_caps.h>
+#endif
+
+#if FEAT_ROUTES && defined(SIM_PLATFORM)
+  #include "GpxImport.h"
 #endif
 
 extern uint32_t g_loop_passes, g_loop_busy_us;   // main.cpp
@@ -196,6 +203,24 @@ inline void pathCmd(PathEditor& r, const char* a, char* reply, int n) {
 template <typename Core>
 inline bool handle(Core& core, const char* cmd, char* reply, int n) {
   (void)core;
+#if FEAT_ROUTES && defined(SIM_PLATFORM)
+  if (!strncmp(cmd, "gpx ", 4)) {
+    char file[160];
+    int max_points = 0;
+    if (sscanf(cmd + 4, "%159s %d", file, &max_points) < 1) { snprintf(reply, n, "Error, gpx <file> [max points]"); return true; }
+    const char* base = strrchr(file, '/');
+    gpximport::Prepared p;
+    gpximport::Result r = gpximport::prepare(file, base ? base + 1 : file, max_points, p);
+    const int count = p.count, ele = p.ele, dev_dm = (int)lroundf(p.dev_m * 10);
+    char name[ROUTE_NAME_LEN];
+    snprintf(name, sizeof(name), "%s", p.name);
+    int slot = -1;
+    if (r == gpximport::OK) r = gpximport::write(p, slot);
+    else p.release();
+    snprintf(reply, n, "> %d,%d,%d,%d,%d,%s", (int)r, slot, count, ele, dev_dm, name);
+    return true;
+  }
+#endif
   if (!strcmp(cmd, "path") || !strncmp(cmd, "path ", 5)) {
     pathCmd(core.route, cmd[4] ? cmd + 5 : cmd + 4, reply, n);
     return true;

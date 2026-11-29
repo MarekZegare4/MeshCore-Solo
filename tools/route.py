@@ -75,13 +75,17 @@ def length(pts):
 
 
 def rank_points(pts):
-    """Douglas-Peucker ranks in metres (the ends: inf); the indices by rank, highest first."""
+    """Douglas-Peucker ranks in metres (the ends: inf); the indices by rank, highest first.
+    Points are listed as ranked (a point after the one that split its span), and
+    the sort is stable: where a child, capped, ranks as its parent, the parent
+    comes first -- as the device's (ui-core/GpxImport.h) and the site's."""
     n = len(pts)
     k = math.cos(math.radians(pts[0][0]))
     X = [p[1] * k * 111320 for p in pts]
     Y = [p[0] * 110574 for p in pts]
     rank = [0.0] * n
     rank[0] = rank[-1] = math.inf
+    ranked = [0, n - 1] if n > 1 else [0]
     stack = [(0, n - 1, math.inf)]
     while stack:
         a, b, cap = stack.pop()
@@ -99,9 +103,10 @@ def rank_points(pts):
                 best, bi = d, i
         d = min(math.sqrt(best), cap)
         rank[bi] = d
+        ranked.append(bi)
         stack.append((a, bi, d))
         stack.append((bi, b, d))
-    order = sorted(range(n), key=lambda i: -rank[i])
+    order = sorted(ranked, key=lambda i: -rank[i])
     return rank, order
 
 
