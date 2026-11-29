@@ -29,7 +29,7 @@ extern "C" void sim_radio_set_snr(float snr);
 
 namespace fw {
 
-static const uint8_t CMD_GET_CONTACTS = 4, CMD_ADD_UPDATE_CONTACT = 9, CMD_REMOVE_CONTACT = 15, CMD_RUN_CLI = 66;
+static const uint8_t CMD_APP_START = 1, CMD_GET_CONTACTS = 4, CMD_ADD_UPDATE_CONTACT = 9, CMD_REMOVE_CONTACT = 15, CMD_RUN_CLI = 66;
 static const uint8_t RESP_OK = 0, RESP_ERR = 1, RESP_CONTACT = 3, RESP_END_OF_CONTACTS = 4, RESP_CLI_REPLY = 29;
 static const uint8_t ADV_CHAT = 1, ADV_REPEATER = 2, ADV_ROOM = 3;
 static const char* DATA = ".pio/sim_test_data";   // SIM_FS_DIR
@@ -96,13 +96,19 @@ inline std::vector<std::string> split(const std::string& s, char sep) {
   return v;
 }
 
+// The time skipped so far (pass()), on top of the host's clock.
+inline uint64_t& skipped_ms() { static uint64_t ms = 0; return ms; }
 // The clock on by ms, the firmware's loop running through it as it would.
 inline void pass(uint32_t ms, uint32_t step = 100) {
   for (uint32_t t = 0; t < ms; t += step) {
     sim_skip_ms(step);
+    skipped_ms() += step;
     loop();
   }
 }
+// The device's clock (the sim's RTC: the host's, plus what was skipped),
+// unless a test set it.
+inline uint32_t deviceTime() { return (uint32_t)(time(nullptr) + skipped_ms() / 1000); }
 
 // A contact (ADV_CHAT, ADV_REPEATER, ADV_ROOM) added as the app adds one, its
 // key key0 then 0x41, 0x42 ... (so "dm <key0>414243" names it), with a stored
@@ -158,6 +164,33 @@ inline void hear(const Frame& p, float snr = 8) {
   sim_radio_set_snr(snr);
   sim_radio_inject_rx(p.data(), (int)p.size());
   for (int i = 0; i < 5; i++) loop();
+}
+
+// A contact with all an app sends: flags (bit 0 favourite), a position
+// (1e-6 degrees, 0,0 none) and when it was last changed.
+inline uint8_t addContactFull(uint8_t key0, const char* name, uint8_t type, uint8_t flags, int32_t lat_e6,
+                              int32_t lon_e6, uint32_t lastmod) {
+  Frame f{ CMD_ADD_UPDATE_CONTACT };
+  for (int i = 0; i < 32; i++) f.push_back(i ? (uint8_t)(0x40 + i) : key0);
+  f.push_back(type);
+  f.push_back(flags);
+  f.push_back(0xFF);
+  f.insert(f.end(), 64, 0);
+  char nm[32] = {};
+  snprintf(nm, sizeof(nm), "%s", name);
+  f.insert(f.end(), nm, nm + 32);
+  f.insert(f.end(), 4, 0);   // last advert
+  for (uint32_t v : { (uint32_t)lat_e6, (uint32_t)lon_e6, lastmod })
+    for (int b = 0; b < 4; b++) f.push_back((uint8_t)(v >> (8 * b)));
+  const Frame r = ask(f);
+  return r.empty() ? 0xFF : r[0];
+}
+
+// The device's public key (CMD_APP_START's answer).
+inline Frame devicePub() {
+  Frame f{ CMD_APP_START, 0, 0, 0, 0, 0, 0, 0, 't', 'e', 's', 't' };
+  const Frame r = ask(f);
+  return r.size() >= 4 + 32 && r[0] == 5 ? Frame(r.begin() + 4, r.begin() + 36) : Frame{};
 }
 
 inline void removeContact(uint8_t key0) {

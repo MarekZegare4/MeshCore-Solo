@@ -16,6 +16,7 @@
 #include <Packet.h>
 #include <Utils.h>
 #include <helpers/TxtDataHelpers.h>
+#include <helpers/AdvertDataHelpers.h>
 
 #include <functional>
 #include <map>
@@ -73,6 +74,43 @@ public:
     Frame f{ CMD_REMOVE_CONTACT };
     f.insert(f.end(), _id.pub_key, _id.pub_key + PUB_KEY_SIZE);
     ask(f);
+  }
+
+  // A direct message to the device, as a companion sends one (TXT_MSG,
+  // plain), timed `ts` by its clock (the device's now by default).
+  void dm(const std::string& text, uint32_t ts = 0) {
+    knowDevice();
+    std::vector<uint8_t> d(5);
+    if (!ts) ts = deviceTime();
+    memcpy(d.data(), &ts, 4);
+    d[4] = TXT_TYPE_PLAIN << 2;
+    d.insert(d.end(), text.begin(), text.end());
+    send(PAYLOAD_TYPE_TXT_MSG, d.data(), d.size());
+  }
+
+  // An advert heard straight (a zero-hop flood): this node's name, type and,
+  // unless both are 0, position.
+  void advert(uint8_t type, double lat = 0, double lon = 0) {
+    uint8_t app[MAX_ADVERT_DATA_SIZE];
+    AdvertDataBuilder b = lat || lon ? AdvertDataBuilder(type, _name.c_str(), lat, lon) : AdvertDataBuilder(type, _name.c_str());
+    const uint8_t app_len = b.encodeTo(app);
+    mesh::Packet p;
+    p.header = (PAYLOAD_TYPE_ADVERT << PH_TYPE_SHIFT) | ROUTE_TYPE_FLOOD;
+    p.path_len = 0;
+    int len = 0;
+    memcpy(&p.payload[len], _id.pub_key, PUB_KEY_SIZE); len += PUB_KEY_SIZE;
+    const uint32_t ts = deviceTime() + ++_sent;
+    memcpy(&p.payload[len], &ts, 4); len += 4;
+    uint8_t* sig = &p.payload[len]; len += SIGNATURE_SIZE;
+    memcpy(&p.payload[len], app, app_len); len += app_len;
+    p.payload_len = len;
+    uint8_t msg[PUB_KEY_SIZE + 4 + MAX_ADVERT_DATA_SIZE];
+    memcpy(msg, _id.pub_key, PUB_KEY_SIZE);
+    memcpy(msg + PUB_KEY_SIZE, &ts, 4);
+    memcpy(msg + PUB_KEY_SIZE + 4, app, app_len);
+    _id.sign(sig, msg, PUB_KEY_SIZE + 4 + app_len);
+    uint8_t raw[MAX_TRANS_UNIT + 8];
+    hear(Frame(raw, raw + p.writeTo(raw)));
   }
 
   // Runs the device `ms` on, answering every packet of its to this node; the
@@ -139,6 +177,14 @@ public:
   }
 
 private:
+  // The device's key, for a message it didn't start (a login does it too).
+  void knowDevice() {
+    const Frame k = devicePub();
+    if (k.size() != PUB_KEY_SIZE || !memcmp(_dev_pub, k.data(), PUB_KEY_SIZE)) return;
+    memcpy(_dev_pub, k.data(), PUB_KEY_SIZE);
+    _id.calcSharedSecret(_secret, _dev_pub);
+  }
+
   // A packet to the device, heard straight (direct, no hops).
   void send(uint8_t type, const uint8_t* data, size_t len) {
     mesh::Packet p;

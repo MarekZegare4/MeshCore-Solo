@@ -46,6 +46,10 @@
 //                              value <v>|step <dir>|send|cancel|end, as its screen drives it
 //   admin                      "> <state>,<outcome>,<value>,<freq>,<bw>,<sf>,<cr>|<text>|<reply>",
 //                              the outcome taken as the screen takes it (AdminSession's enums)
+//   nearby <filter> <sort> <row> [lat,lon]   the Nearby list (ui-core/NearbyModel.h) built as its
+//                              screen builds it -- filter and sort its enums, a rank origin
+//                              optional: "> <rows>|<name>,<type>,<dist m or -1>,<fav>,<live>,
+//                              <verified>,<sos>,<contact>,<has key>,<has prefix>" for that row
 //   gpx <file> [max points]    (the sim) a GPX file imported into a route slot as the L2 imports
 //                              one off its card (ui-core/GpxImport.h): "> <result>,<slot>,<points>,
 //                              <heights 0/1>,<stray dm>,<name>" (result: gpximport::Result)
@@ -63,6 +67,8 @@
   #include <esp_heap_caps.h>
 #endif
 
+#include <new>
+#include "NearbyModel.h"
 #if FEAT_ROUTES && defined(SIM_PLATFORM)
   #include "GpxImport.h"
 #endif
@@ -235,9 +241,35 @@ inline void pathCmd(PathEditor& r, const char* a, char* reply, int n) {
   ok(false, "path open|add|rm|up|down|clear|tonode|pin|trace|probe|stop|save|link|disc|found|use");
 }
 
+// "nearby ...": the list rebuilt for each ask (on the heap only while it's
+// asked: a test build of a small board has no 3 KB to keep for it).
+template <typename Core>
+inline void nearbyCmd(Core& core, const char* a, char* reply, int n) {
+  int filter = 0, sort = 0, row = 0;
+  double lat = 0, lon = 0;
+  const int got = sscanf(a, "%d %d %d %lf,%lf", &filter, &sort, &row, &lat, &lon);
+  if (got != 3 && got != 5) { snprintf(reply, n, "Error, nearby <filter> <sort> <row> [lat,lon]"); return; }
+  NearbyModel* m = new (std::nothrow) NearbyModel();
+  if (!m) { snprintf(reply, n, "Error, no memory"); return; }
+  m->bindModel(&core, core.prefs());
+  m->setFilter((uint8_t)filter);
+  m->setSortMode((uint8_t)sort);
+  if (got == 5) m->setRankOrigin((int32_t)lround(lat * 1e6), (int32_t)lround(lon * 1e6));
+  m->refreshModel();
+  int o = snprintf(reply, n, "> %d|", m->count());
+  if (row >= 0 && row < m->count()) {
+    const NearbyModel::Entry& e = m->at(row);
+    snprintf(reply + o, n - o, "%s,%d,%ld,%d,%d,%d,%d,%d,%d,%d", e.name, (int)e.type,
+             e.dist_km < 0 ? -1L : (long)lroundf(e.dist_km * 1000), (int)e.fav, (int)e.is_live, (int)e.live_verified,
+             (int)e.is_sos, (int)(e.contact_idx >= 0), (int)e.has_key, (int)e.has_prefix);
+  }
+  delete m;
+}
+
 template <typename Core>
 inline bool handle(Core& core, const char* cmd, char* reply, int n) {
   (void)core;
+  if (!strncmp(cmd, "nearby ", 7)) { nearbyCmd(core, cmd + 7, reply, n); return true; }
 #if FEAT_ROUTES && defined(SIM_PLATFORM)
   if (!strncmp(cmd, "gpx ", 4)) {
     char file[160];
