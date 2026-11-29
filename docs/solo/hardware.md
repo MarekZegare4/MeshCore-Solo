@@ -117,6 +117,19 @@ Settings › Display has a few settings of its own:
 The panel refreshes only when what it shows changes. Times are shown to the
 minute (no seconds counting up), and clock seconds are hidden by default.
 
+## GAT562 Mesh Tracker Pro
+
+- **Buttons**: the five-way joystick moves and selects; the key marked
+  **SOS** is Back (it doesn't send an SOS: that's Tools › SOS).
+- **GPS**: an L76K, its power switched by the firmware, so GPS off in
+  Settings cuts it.
+- **No buzzer** and no QSPI flash, so the build has no sounds and no
+  Keep messages.
+
+The board's schematic is in the maker's
+[GAT562-family](https://github.com/gat-iot/GAT562-family) repository; the
+build is `solo-<version>-GAT562-Mesh-Tracker-Pro.uf2`.
+
 ## Simpson
 
 A DIY board by [sim1988son](https://github.com/sim1988son), an extended
