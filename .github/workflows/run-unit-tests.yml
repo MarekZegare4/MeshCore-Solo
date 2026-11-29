@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - dev
   pull_request:
   workflow_dispatch:
 
@@ -21,6 +22,12 @@ jobs:
 
       - name: Run Unit Tests
         run: pio test -e native -e native_kiss_modem -vv
+
+      # The whole companion firmware on the sim board (variants/sim), driven
+      # over its serial frames and radio (test/firmware/Harness.h); run in a
+      # shuffled order, as the tests don't lean on each other's.
+      - name: Run Firmware Tests
+        run: pio test -e native_firmware -a "--gtest_shuffle" -vv
 
       - name: Upload Test Results
         # Upload test results even if the test step failed.
