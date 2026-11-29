@@ -1,105 +1,13 @@
-#include <gtest/gtest.h>
+#include "../firmware/Harness.h"
 
-#include <filesystem>
-#include <fstream>
 #include <set>
-#include <sstream>
-#include <string>
-#include <vector>
 
-// The settings console (ui-core/SettingsCli.h) on the whole firmware:
-// examples/companion_radio/main.cpp on the sim board, the ui-new frontend,
-// spoken to with companion frames as the app, the configurator and
-// tools/hwtest.py speak to it (env:native_firmware, variants/sim/platformio.ini).
-// The tests share one device, as hwtest's do: each puts back what it changed.
+// The settings console (ui-core/SettingsCli.h) on the whole firmware
+// (test/firmware/Harness.h): what the configurator and hwtest ask of it.
 
-void setup();
-void loop();
-extern "C" int sim_frame_send(const uint8_t* f, int len);
-extern "C" int sim_frame_recv(uint8_t* out, int cap);
+using namespace fw;
 
-static const uint8_t CMD_ADD_UPDATE_CONTACT = 9, CMD_REMOVE_CONTACT = 15, CMD_RUN_CLI = 66;
-static const uint8_t RESP_OK = 0, RESP_ERR = 1, RESP_CLI_REPLY = 29;
-static const char* DATA = ".pio/sim_test_data";   // SIM_FS_DIR
-
-using Frame = std::vector<uint8_t>;
-
-// One frame to the firmware; every frame it writes until `done` says the
-// last has come (or 50 loops have gone by).
-template <typename Done>
-static std::vector<Frame> roundTrip(const Frame& f, Done done) {
-  std::vector<Frame> got;
-  if (!sim_frame_send(f.data(), (int)f.size())) return got;
-  for (int i = 0; i < 50; i++) {
-    loop();
-    static uint8_t out[65536];   // SimSerialInterface's
-    const int n = sim_frame_recv(out, sizeof(out));
-    for (int at = 0; at + 2 <= n;) {
-      const int len = out[at] | out[at + 1] << 8;
-      got.emplace_back(out + at + 2, out + at + 2 + len);
-      at += 2 + len;
-      if (done(got.back())) return got;
-    }
-  }
-  return got;
-}
-
-static Frame cliFrame(const std::string& cmd) {
-  Frame f{ CMD_RUN_CLI };
-  f.insert(f.end(), cmd.begin(), cmd.end());
-  return f;
-}
-static std::string text(const Frame& f) { return std::string(f.begin() + 1, f.end()); }
-
-// A console command; its reply, or "(none)".
-static std::string cli(const std::string& cmd) {
-  if (1 + cmd.size() > 176) return "(longer than a frame)";   // MAX_FRAME_SIZE
-  auto got = roundTrip(cliFrame(cmd), [](const Frame& r) { return !r.empty() && r[0] == RESP_CLI_REPLY; });
-  return !got.empty() && got.back()[0] == RESP_CLI_REPLY ? text(got.back()) : "(none)";
-}
-// "get <key>" without its "> ".
-static std::string get(const std::string& key) {
-  const std::string r = cli("get " + key);
-  return r.compare(0, 2, "> ") ? "(" + r + ")" : r.substr(2);
-}
-static bool startsWith(const std::string& s, const std::string& p) { return !s.compare(0, p.size(), p); }
-
-static std::vector<std::string> split(const std::string& s, char sep) {
-  std::vector<std::string> v;
-  std::string part;
-  std::istringstream in(s);
-  while (std::getline(in, part, sep)) v.push_back(part);
-  if (!s.empty() && s.back() == sep) v.push_back("");
-  return v;
-}
-
-// A chat contact (or a room) added as the app adds one; the frame's code back.
-static uint8_t addContact(uint8_t key0, const char* name, uint8_t type = 1) {
-  Frame f{ CMD_ADD_UPDATE_CONTACT };
-  for (int i = 0; i < 32; i++) f.push_back(i ? (uint8_t)(0x40 + i) : key0);
-  f.push_back(type);   // ADV_TYPE_CHAT 1, ADV_TYPE_ROOM 3
-  f.push_back(0);      // flags
-  f.push_back(0xFF);   // no path yet
-  f.insert(f.end(), 64, 0);
-  char nm[32] = {};
-  snprintf(nm, sizeof(nm), "%s", name);
-  f.insert(f.end(), nm, nm + 32);
-  f.insert(f.end(), 4, 0);   // last advert
-  auto got = roundTrip(f, [](const Frame&) { return true; });
-  return got.empty() ? 0xFF : got[0][0];
-}
-static void removeContact(uint8_t key0) {
-  Frame f{ CMD_REMOVE_CONTACT };
-  for (int i = 0; i < 32; i++) f.push_back(i ? (uint8_t)(0x40 + i) : key0);
-  roundTrip(f, [](const Frame&) { return true; });
-}
-
-static std::string prefsFile() {
-  std::ifstream in(std::string(DATA) + "/prefs.json");
-  std::stringstream s;
-  s << in.rdbuf();
-  return s.str();
-}
+static std::string prefsFile() { return readFile("/prefs.json"); }
 
 // ── The key list ────────────────────────────────────────────────────────────
 
@@ -565,10 +473,4 @@ TEST(SettingsCli, SetIsSaved) {
   EXPECT_EQ(prefsFile().find("zapisane-od-razu"), std::string::npos);
 }
 
-int main(int argc, char** argv) {
-  std::filesystem::remove_all(DATA);   // a first boot each run
-  setup();
-  for (int i = 0; i < 20; i++) loop();
-  ::testing::InitGoogleTest(&argc, argv);
-  return RUN_ALL_TESTS();
-}
+FIRMWARE_TEST_MAIN()

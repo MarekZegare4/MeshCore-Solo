@@ -1,0 +1,143 @@
+#pragma once
+// The native tests on the whole firmware (env:native_firmware,
+// variants/sim/platformio.ini): examples/companion_radio/main.cpp on the sim
+// board with the ui-new frontend and the test hooks (-D SOLO_TEST_HOOKS, as
+// tools/hwtest.py --flash builds), spoken to with companion frames as the app,
+// the configurator and hwtest speak to it. One device per test program: the
+// tests in it share it, so each puts back what it changed.
+//
+// A test program's main() is FIRMWARE_TEST_MAIN(): a first boot each run (its
+// files in .pio/sim_test_data wiped), then the tests.
+
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+void setup();
+void loop();
+extern "C" int sim_frame_send(const uint8_t* f, int len);
+extern "C" int sim_frame_recv(uint8_t* out, int cap);
+extern "C" void sim_skip_ms(uint32_t ms);
+
+namespace fw {
+
+static const uint8_t CMD_ADD_UPDATE_CONTACT = 9, CMD_REMOVE_CONTACT = 15, CMD_RUN_CLI = 66;
+static const uint8_t RESP_OK = 0, RESP_ERR = 1, RESP_CLI_REPLY = 29;
+static const char* DATA = ".pio/sim_test_data";   // SIM_FS_DIR
+static const int MAX_FRAME = 176;                 // MAX_FRAME_SIZE
+
+using Frame = std::vector<uint8_t>;
+
+// One frame to the firmware; every frame it writes until `done` says the
+// last has come (or 50 loops have gone by).
+template <typename Done>
+inline std::vector<Frame> roundTrip(const Frame& f, Done done) {
+  std::vector<Frame> got;
+  if (!sim_frame_send(f.data(), (int)f.size())) return got;
+  for (int i = 0; i < 50; i++) {
+    loop();
+    static uint8_t out[65536];   // SimSerialInterface's
+    const int n = sim_frame_recv(out, sizeof(out));
+    for (int at = 0; at + 2 <= n;) {
+      const int len = out[at] | out[at + 1] << 8;
+      got.emplace_back(out + at + 2, out + at + 2 + len);
+      at += 2 + len;
+      if (done(got.back())) return got;
+    }
+  }
+  return got;
+}
+// The first frame back.
+inline Frame ask(const Frame& f) {
+  auto got = roundTrip(f, [](const Frame&) { return true; });
+  return got.empty() ? Frame{} : got[0];
+}
+
+inline Frame cliFrame(const std::string& cmd) {
+  Frame f{ CMD_RUN_CLI };
+  f.insert(f.end(), cmd.begin(), cmd.end());
+  return f;
+}
+inline std::string text(const Frame& f) { return std::string(f.begin() + 1, f.end()); }
+
+// A console command; its reply, or "(none)".
+inline std::string cli(const std::string& cmd) {
+  if (1 + (int)cmd.size() > MAX_FRAME) return "(longer than a frame)";
+  auto got = roundTrip(cliFrame(cmd), [](const Frame& r) { return !r.empty() && r[0] == RESP_CLI_REPLY; });
+  return !got.empty() && got.back()[0] == RESP_CLI_REPLY ? text(got.back()) : "(none)";
+}
+// "get <key>" without its "> ".
+inline std::string get(const std::string& key) {
+  const std::string r = cli("get " + key);
+  return r.compare(0, 2, "> ") ? "(" + r + ")" : r.substr(2);
+}
+// A hook's "> a,b,..." answer without its "> ".
+inline std::string hook(const std::string& cmd) {
+  const std::string r = cli(cmd);
+  return r.compare(0, 2, "> ") ? "(" + r + ")" : r.substr(2);
+}
+inline bool startsWith(const std::string& s, const std::string& p) { return !s.compare(0, p.size(), p); }
+
+inline std::vector<std::string> split(const std::string& s, char sep) {
+  std::vector<std::string> v;
+  std::string part;
+  std::istringstream in(s);
+  while (std::getline(in, part, sep)) v.push_back(part);
+  if (!s.empty() && s.back() == sep) v.push_back("");
+  return v;
+}
+
+// The clock on by ms, the firmware's loop running through it as it would.
+inline void pass(uint32_t ms, uint32_t step = 100) {
+  for (uint32_t t = 0; t < ms; t += step) {
+    sim_skip_ms(step);
+    loop();
+  }
+}
+
+// A contact (a chat 1, a room 3) added as the app adds one, its key key0 then
+// 0x41, 0x42 ... (so "dm <key0>414243" names it); the frame's code back.
+inline uint8_t addContact(uint8_t key0, const char* name, uint8_t type = 1) {
+  Frame f{ CMD_ADD_UPDATE_CONTACT };
+  for (int i = 0; i < 32; i++) f.push_back(i ? (uint8_t)(0x40 + i) : key0);
+  f.push_back(type);
+  f.push_back(0);      // flags
+  f.push_back(0xFF);   // no path yet
+  f.insert(f.end(), 64, 0);
+  char nm[32] = {};
+  snprintf(nm, sizeof(nm), "%s", name);
+  f.insert(f.end(), nm, nm + 32);
+  f.insert(f.end(), 4, 0);   // last advert
+  const Frame r = ask(f);
+  return r.empty() ? 0xFF : r[0];
+}
+inline void removeContact(uint8_t key0) {
+  Frame f{ CMD_REMOVE_CONTACT };
+  for (int i = 0; i < 32; i++) f.push_back(i ? (uint8_t)(0x40 + i) : key0);
+  ask(f);
+}
+
+inline std::string readFile(const std::string& path) {
+  std::ifstream in(std::string(DATA) + path);
+  std::stringstream s;
+  s << in.rdbuf();
+  return s.str();
+}
+
+inline int run(int argc, char** argv) {
+  std::filesystem::remove_all(DATA);   // a first boot each run
+  setup();
+  for (int i = 0; i < 20; i++) loop();
+  ::testing::InitGoogleTest(&argc, argv);
+  return RUN_ALL_TESTS();
+}
+
+}  // namespace fw
+
+#define FIRMWARE_TEST_MAIN() \
+  int main(int argc, char** argv) { return fw::run(argc, argv); }
