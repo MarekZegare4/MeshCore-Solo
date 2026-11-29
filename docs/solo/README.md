@@ -38,7 +38,7 @@ These docs mark the differences with notes like this:
 
 | Group | Devices | Controls |
 | ----- | ------- | -------- |
-| **Joystick** | Wio Tracker L1 (OLED / e-ink), GAT562 30S, Heltec V3/V4 with a joystick | Four directions, Enter, Back |
+| **Joystick** | Wio Tracker L1 (OLED / e-ink), GAT562 30S and Mesh Tracker Pro, Heltec V3/V4 with a joystick | Four directions, Enter, Back |
 | **One button** | Heltec V3/V4 on its own, GAT562 Watch13 | Click, double click, hold ([One button](./one-button.md)) |
 | **Keyboard** | M5Stack Cardputer ADV, T-Echo Lite + KeyShield, any board with a CardKB | Keys; arrows or their Fn combinations for the directions |
 | **Touch** | Wio Tracker L2 | Taps, swipes and holds; two side buttons |
