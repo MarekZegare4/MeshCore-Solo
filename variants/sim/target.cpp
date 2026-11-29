@@ -32,7 +32,13 @@ ColorVal UIColor::corp_blue = 1;
 
 // SimSensorManager's methods (see that header's comment on why they're
 // defined here rather than inline).
+#ifdef SOLO_TEST_HOOKS
+#include <helpers/ArduinoSerialInterface.h>
+SerialTxStats g_serial_tx;   // SimSerialInterface's frames, for the "usb" hook
+#endif
+
 LocationProvider* SimSensorManager::getLocationProvider() {
+  if (_front) return _front;
   return &sim_location_provider();
 }
 

@@ -2,6 +2,9 @@
 
 #include <helpers/BaseSerialInterface.h>
 #include <string.h>
+#ifdef SOLO_TEST_HOOKS
+  #include <helpers/ArduinoSerialInterface.h>   // SerialTxStats g_serial_tx (target.cpp): the "usb" hook
+#endif
 
 // BaseSerialInterface stub for the native sim build: no companion app can
 // connect over BLE/USB in Phase 1 (there's no real transport), so this
@@ -20,6 +23,10 @@ public:
   // out, for the commands a client sends over USB (the site's Tools page). Not
   // "connected", so no app pushes arrive here.
   size_t writeFrame(const uint8_t src[], size_t len) override {
+#ifdef SOLO_TEST_HOOKS
+    g_serial_tx.frames++;
+    if (len > MAX_FRAME_SIZE || _out_len + 2 + len > sizeof(_out)) g_serial_tx.cut++;
+#endif
     if (len > MAX_FRAME_SIZE || _out_len + 2 + len > sizeof(_out)) return 0;
     _out[_out_len++] = len & 0xFF;
     _out[_out_len++] = len >> 8;

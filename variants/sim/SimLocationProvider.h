@@ -32,7 +32,7 @@ public:
   long getAltitude() override { return _alt_mm; }
   long satellitesCount() override { return _valid ? 8 : 0; }
   bool isValid() override { return _valid; }
-  long getTimestamp() override { return _valid ? (long)time(NULL) : 0; }
+  long getTimestamp() override { return _valid ? (long)_sim_time() : 0; }
   void reset() override { _valid = false; }
   void begin() override { }
   void stop() override { }

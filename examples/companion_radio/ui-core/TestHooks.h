@@ -78,7 +78,17 @@ public:
 
 inline FakeLocation& fake() { static FakeLocation f; return f; }
 
-#if ENV_INCLUDE_GPS
+#if ENV_INCLUDE_GPS && defined(SIM_PLATFORM)
+// The sim's sensor manager takes a provider to put in front of its own (the
+// native tests, test/test_firmware_*).
+inline bool install(SimSensorManager& s) {
+  LocationProvider* p = s.getLocationProvider();
+  if (p == &fake()) return true;
+  fake().real = p;
+  s.setLocationFront(&fake());
+  return true;
+}
+#elif ENV_INCLUDE_GPS
 // The sensor manager's provider pointer is protected: reached through a
 // member pointer named in a derived class, which C++ allows.
 struct SensorsPeek : EnvironmentSensorManager {

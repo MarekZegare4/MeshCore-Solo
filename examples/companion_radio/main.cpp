@@ -528,6 +528,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE int sim_frame_send(const uint8_t* f, int len) {
 extern "C" EMSCRIPTEN_KEEPALIVE int sim_frame_recv(uint8_t* out, int cap) {
   return (int)sim_serial_interface.takeOut(out, (size_t)cap);
 }
+// Sim tests: the clock moved on by ms at once (millis(), the RTC, a fix's time).
+extern "C" EMSCRIPTEN_KEEPALIVE void sim_skip_ms(uint32_t ms) { _sim_skipped_ms() += ms; }
 #endif
 
 #if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)

@@ -37,9 +37,11 @@
 class SimSensorManager : public SensorManager {
   static float& envTemperatureRef() { static float t = 21.0f; return t; }
   bool _gps = false;   // the "gps" setting, as a real board's GPS switch: the UI's toggle needs it
+  LocationProvider* _front = nullptr;   // a test build's fake fix in front of the sim's (TestHooks.h)
 
 public:
   LocationProvider* getLocationProvider() override;
+  void setLocationFront(LocationProvider* p) { _front = p; }
   bool querySensors(uint8_t requester_permissions, CayenneLPP& telemetry) override;
 
   int getNumSettings() const override { return 1; }

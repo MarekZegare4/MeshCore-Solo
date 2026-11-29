@@ -18,6 +18,7 @@
 // Arduino String implementation at all.
 
 #include <cstdint>
+#include <ctime>
 #include <cstdlib>
 #include <cmath>
 #include <chrono>
@@ -38,17 +39,26 @@ inline uint32_t _sim_millis_start_epoch_ms() {
   return t0;
 }
 
+// Time a test has skipped ahead (sim_skip_ms() in main.cpp): on top of the
+// real clock in millis(), micros() and the wall clock (_sim_time()), so a
+// native test (test/test_firmware_*) passes minutes at once while code that
+// waits on millis() still sees it move.
+inline uint64_t& _sim_skipped_ms() { static uint64_t ms = 0; return ms; }
+
 inline unsigned long millis() {
   uint32_t now = (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(
       std::chrono::steady_clock::now().time_since_epoch()).count();
-  return (unsigned long)(now - _sim_millis_start_epoch_ms());
+  return (unsigned long)(now - _sim_millis_start_epoch_ms() + (uint32_t)_sim_skipped_ms());
 }
 
 inline unsigned long micros() {
   uint64_t now = (uint64_t)std::chrono::duration_cast<std::chrono::microseconds>(
       std::chrono::steady_clock::now().time_since_epoch()).count();
-  return (unsigned long)now;
+  return (unsigned long)(now + _sim_skipped_ms() * 1000);
 }
+
+// The wall clock in seconds (the RTC, a GPS fix's time), skips included.
+inline time_t _sim_time() { return time(NULL) + (time_t)(_sim_skipped_ms() / 1000); }
 
 // Real delay(); MyMesh.cpp:2848 and UITask.cpp:2619's one-shot pre-reboot/
 // pre-shutdown pauses get their own SIM_PLATFORM branch that skips calling
