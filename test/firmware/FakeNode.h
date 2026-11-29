@@ -2,8 +2,10 @@
 // A node on the air for the native firmware tests (Harness.h): a real key
 // pair, so it decrypts what the device sends it and answers as a repeater
 // does (examples/simple_repeater/MyMesh.cpp) -- a login (ANON_REQ ->
-// RESPONSE) and CLI commands (TXT_MSG, TXT_TYPE_CLI_DATA, both ways). Its
-// answers are heard straight, zero hops.
+// RESPONSE), CLI commands (TXT_MSG, TXT_TYPE_CLI_DATA, both ways) and a
+// path discovery (a flooded telemetry REQ, answered with a PATH return: the
+// way the flood came, `route`, and the reply flooded back by `back`). Its
+// answers are heard straight, zero hops; a path return as if relayed by `back`.
 //
 //   FakeNode node(7, "Hill");            // keys from seed 7
 //   node.add();                          // a contact, as the app adds one
@@ -34,6 +36,12 @@ public:
   std::vector<std::string> commands;              // the commands it got, in order
   std::vector<std::string> logins;                // the passwords tried
   std::function<std::string(const std::string&)> handler;   // in place of `replies` when set
+  // A path discovery's answer: the repeaters' hashes (hash_size bytes each)
+  // the flood came to it by, from the device on, and those its reply came
+  // back by, from this node on (as the reply's own path grows).
+  std::vector<uint8_t> route, back;
+  uint8_t hash_size = 1;
+  int discoveries = 0;                            // the discovery floods it got
 
   explicit FakeNode(uint32_t seed, const char* name) : _name(name) {
     struct Seeded : mesh::RNG {
@@ -173,10 +181,37 @@ public:
       send(PAYLOAD_TYPE_TXT_MSG, r.data(), r.size());
       return true;
     }
+    if (type == PAYLOAD_TYPE_REQ) {
+      if (p.payload_len < 2 + CIPHER_MAC_SIZE || p.payload[0] != _id.pub_key[0]) return false;
+      knowDevice();
+      if (p.payload[1] != _dev_pub[0]) return false;
+      uint8_t data[MAX_PACKET_PAYLOAD + 1] = {};
+      const int n = mesh::Utils::MACThenDecrypt(_secret, data, &p.payload[2], p.payload_len - 2);
+      if (n < 5 || data[4] != REQ_TELEMETRY || !p.isRouteFlood()) return false;
+      discoveries++;
+      if (!answer) return true;
+      // As a repeater answers a flooded request (simple_repeater's
+      // onPeerDataRecv): a path return of the flood's path, the response
+      // riding on it -- the request's tag, then telemetry (LPP: voltage).
+      std::vector<uint8_t> d;
+      d.push_back(pathLen(route));
+      d.insert(d.end(), route.begin(), route.end());
+      d.push_back(PAYLOAD_TYPE_RESPONSE);
+      d.insert(d.end(), data, data + 4);
+      const uint8_t lpp[] = { 1, 0x74, 0x01, (uint8_t)(++_sent) };   // no two answers alike
+      d.insert(d.end(), lpp, lpp + sizeof(lpp));
+      send(PAYLOAD_TYPE_PATH, d.data(), d.size(), &back);
+      return true;
+    }
     return false;
   }
 
 private:
+  static const uint8_t REQ_TELEMETRY = 0x03;   // REQ_TYPE_GET_TELEMETRY_DATA
+  uint8_t pathLen(const std::vector<uint8_t>& hashes) const {
+    return (uint8_t)(((hash_size - 1) << 6) | (hashes.size() / hash_size));
+  }
+
   // The device's key, for a message it didn't start (a login does it too).
   void knowDevice() {
     const Frame k = devicePub();
@@ -185,11 +220,16 @@ private:
     _id.calcSharedSecret(_secret, _dev_pub);
   }
 
-  // A packet to the device, heard straight (direct, no hops).
-  void send(uint8_t type, const uint8_t* data, size_t len) {
+  // A packet to the device, heard straight (direct, no hops), or with `flood`
+  // a flood relayed by those repeaters.
+  void send(uint8_t type, const uint8_t* data, size_t len, const std::vector<uint8_t>* flood = nullptr) {
     mesh::Packet p;
-    p.header = (type << PH_TYPE_SHIFT) | ROUTE_TYPE_DIRECT;
+    p.header = (type << PH_TYPE_SHIFT) | (flood ? ROUTE_TYPE_FLOOD : ROUTE_TYPE_DIRECT);
     p.path_len = 0;
+    if (flood) {
+      p.path_len = pathLen(*flood);
+      memcpy(p.path, flood->data(), flood->size());
+    }
     p.payload[0] = _dev_pub[0];
     p.payload[1] = _id.pub_key[0];
     p.payload_len = 2 + mesh::Utils::encryptThenMAC(_secret, &p.payload[2], data, (int)len);

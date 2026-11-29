@@ -110,13 +110,21 @@ inline void pass(uint32_t ms, uint32_t step = 100) {
 // unless a test set it.
 inline uint32_t deviceTime() { return (uint32_t)(time(nullptr) + skipped_ms() / 1000); }
 
+// A test contact's key: key0, then 0x41, 0x42 ...
+inline Frame testKey(uint8_t key0) {
+  Frame k;
+  for (int i = 0; i < 32; i++) k.push_back(i ? (uint8_t)(0x40 + i) : key0);
+  return k;
+}
+
 // A contact (ADV_CHAT, ADV_REPEATER, ADV_ROOM) added as the app adds one, its
 // key key0 then 0x41, 0x42 ... (so "dm <key0>414243" names it), with a stored
 // route (out_path_len and its bytes) or none (0xFF); the frame's code back.
 inline uint8_t addContact(uint8_t key0, const char* name, uint8_t type = ADV_CHAT, uint8_t path_len = 0xFF,
                           const Frame& path = {}) {
   Frame f{ CMD_ADD_UPDATE_CONTACT };
-  for (int i = 0; i < 32; i++) f.push_back(i ? (uint8_t)(0x40 + i) : key0);
+  const Frame key = testKey(key0);
+  f.insert(f.end(), key.begin(), key.end());
   f.push_back(type);
   f.push_back(0);      // flags
   f.push_back(path_len);
@@ -137,11 +145,12 @@ struct Contact {
   uint8_t type = 0, flags = 0, path_len = 0xFF;
   Frame path;   // the stored route's bytes
 };
-inline Contact contact(uint8_t key0) {
+// A contact by its whole key (a FakeNode's), as the app reads it.
+inline Contact contact(const uint8_t* key) {
   Contact c;
   auto got = roundTrip({ CMD_GET_CONTACTS }, [](const Frame& r) { return !r.empty() && r[0] == RESP_END_OF_CONTACTS; });
   for (const Frame& r : got) {
-    if (r.size() < 1 + 32 + 3 + 64 || r[0] != RESP_CONTACT || r[1] != key0 || r[2] != 0x41) continue;
+    if (r.size() < 1 + 32 + 3 + 64 || r[0] != RESP_CONTACT || memcmp(&r[1], key, 32) != 0) continue;
     c.found = true;
     c.type = r[33];
     c.flags = r[34];
@@ -151,6 +160,7 @@ inline Contact contact(uint8_t key0) {
   }
   return c;
 }
+inline Contact contact(uint8_t key0) { return contact(testKey(key0).data()); }
 
 // Everything the radio sent since the last ask, each a whole packet.
 inline std::vector<Frame> sent() {
@@ -171,7 +181,8 @@ inline void hear(const Frame& p, float snr = 8) {
 inline uint8_t addContactFull(uint8_t key0, const char* name, uint8_t type, uint8_t flags, int32_t lat_e6,
                               int32_t lon_e6, uint32_t lastmod) {
   Frame f{ CMD_ADD_UPDATE_CONTACT };
-  for (int i = 0; i < 32; i++) f.push_back(i ? (uint8_t)(0x40 + i) : key0);
+  const Frame key = testKey(key0);
+  f.insert(f.end(), key.begin(), key.end());
   f.push_back(type);
   f.push_back(flags);
   f.push_back(0xFF);
@@ -195,7 +206,8 @@ inline Frame devicePub() {
 
 inline void removeContact(uint8_t key0) {
   Frame f{ CMD_REMOVE_CONTACT };
-  for (int i = 0; i < 32; i++) f.push_back(i ? (uint8_t)(0x40 + i) : key0);
+  const Frame key = testKey(key0);
+  f.insert(f.end(), key.begin(), key.end());
   ask(f);
 }
 

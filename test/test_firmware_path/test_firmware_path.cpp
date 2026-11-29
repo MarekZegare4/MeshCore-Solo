@@ -1,4 +1,4 @@
-#include "../firmware/Harness.h"
+#include "../firmware/FakeNode.h"
 
 #include <cstring>
 
@@ -7,7 +7,8 @@
 // screen drives it: the list edited, saved and read back as the app reads the
 // contact, a stored route loaded, and traces answered by hand -- the TRACE the
 // radio sent taken off the air, its SNRs filled in as the repeaters on the way
-// would, and heard back.
+// would, and heard back; a discovery answered by a node on the air
+// (FakeNode.h).
 //
 // Keys are key0 then 0x41, 0x42 ... (Harness.h), so with 1-byte hashes a
 // repeater's hash is its key0.
@@ -386,6 +387,151 @@ TEST_F(Path, DiscoverTriesThenGivesUp) {
   EXPECT_EQ(d.done, 2);
   EXPECT_EQ(d.found, 0);
   EXPECT_NE(path("use 0"), "OK");
+}
+
+// A node on the air for discovery (a real key: its reply is decrypted).
+static FakeNode& far() {
+  static FakeNode n(21, "Far");
+  static bool added = n.add(ADV_CHAT) == RESP_OK;
+  EXPECT_TRUE(added);
+  return n;
+}
+
+struct Found { int times = -1, out = -1, back = -1; std::string out_text, back_text; };
+static Found found(int i) {
+  Found f;
+  const std::string r = hook("path found " + std::to_string(i));
+  sscanf(r.c_str(), "%d,%d,%d", &f.times, &f.out, &f.back);
+  const size_t a = r.find('|'), b = r.find('|', a + 1);
+  if (b != std::string::npos) { f.out_text = r.substr(a + 1, b - a - 1); f.back_text = r.substr(b + 1); }
+  return f;
+}
+
+// Runs the discovery out, its floods answered by `far()`; `between` called
+// before each one it gets after the first.
+static void discoverAll(const std::function<void(int)>& between = nullptr) {
+  FakeNode& n = far();
+  int seen = n.discoveries;
+  for (int t = 0; t < 400 && disc().discovering; t++) {
+    n.serve(250);
+    editor();
+    if (n.discoveries != seen && between) between(n.discoveries);
+    seen = n.discoveries;
+  }
+}
+
+TEST_F(Path, DiscoverFindsTheWay) {
+  FakeNode& n = far();
+  n.answer = true;
+  n.route = { R1, R2 };
+  n.back = { R2, R1 };
+  const int asked = n.discoveries;
+  ASSERT_EQ(path("open " + n.hex()), "OK");
+  ASSERT_EQ(path("disc 1"), "OK");
+  discoverAll();
+  EXPECT_EQ(n.discoveries, asked + 1) << "one flood for one try";
+  Disc d = disc();
+  EXPECT_EQ(d.discovering, 0);
+  EXPECT_EQ(d.done, 1);
+  EXPECT_EQ(d.answered, 1);
+  ASSERT_EQ(d.found, 1);
+  Found f = found(0);
+  EXPECT_EQ(f.times, 1);
+  EXPECT_EQ(f.out, 2);
+  EXPECT_EQ(f.back, 2);
+  EXPECT_EQ(f.out_text, "Hill > Tower");
+  EXPECT_EQ(f.back_text, "Hill > Tower") << "the way back turned round: the same way";
+  EXPECT_EQ(contact(n.key()).path_len, 0xFF) << "not taken as the route: the user picks";
+
+  ASSERT_EQ(path("use 0"), "OK");
+  Editor e = editor();
+  EXPECT_EQ(e.names, "Hill;Tower");
+  EXPECT_EQ(e.edited, 1);
+  ASSERT_EQ(path("save"), "OK");
+  Contact c = contact(n.key());
+  EXPECT_EQ(c.path_len, 0x02);
+  EXPECT_EQ(c.path, (Frame{ R1, R2 }));
+  n.add(ADV_CHAT);   // no route again
+}
+
+TEST_F(Path, DiscoverCountsEachWay) {
+  FakeNode& n = far();
+  n.answer = true;
+  n.route = { R1, R2 };
+  n.back = { R2, R1 };
+  const int asked = n.discoveries;
+  ASSERT_EQ(path("open " + n.hex()), "OK");
+  ASSERT_EQ(path("disc 3"), "OK");
+  discoverAll([&](int got) {
+    if (got == asked + 2) { n.route = { R3 }; n.back = { R2, R1 }; }   // the third try another way
+  });
+  EXPECT_EQ(n.discoveries, asked + 3);
+  Disc d = disc();
+  EXPECT_EQ(d.done, 3);
+  EXPECT_EQ(d.answered, 3);
+  ASSERT_EQ(d.found, 2) << "the same way twice is one route";
+  Found f = found(0);
+  EXPECT_EQ(f.times, 2);
+  EXPECT_EQ(f.out_text, "Hill > Tower");
+  f = found(1);
+  EXPECT_EQ(f.times, 1);
+  EXPECT_EQ(f.out, 1);
+  EXPECT_EQ(f.back, 2);
+  EXPECT_EQ(f.out_text, "Barn");
+  EXPECT_EQ(f.back_text, "Hill > Tower") << "back by another way, turned round as a route from here";
+
+  ASSERT_EQ(path("use 1 back"), "OK");
+  EXPECT_EQ(editor().names, "Hill;Tower") << "the way back as the list";
+  ASSERT_EQ(path("use 1"), "OK");
+  EXPECT_EQ(editor().names, "Barn");
+}
+
+TEST_F(Path, DiscoverDropsALateReply) {
+  FakeNode& n = far();
+  n.answer = true;
+  n.route = { R1 };
+  n.back = { R1 };
+  ASSERT_EQ(path("open " + n.hex()), "OK");
+  ASSERT_EQ(path("disc 1"), "OK");
+  std::vector<Frame> held;
+  for (int t = 0; t < 400 && disc().waiting; t++) {
+    pass(250);
+    for (const Frame& f : sent()) held.push_back(f);
+    editor();
+  }
+  ASSERT_EQ(disc().waiting, 0) << "timed out";
+  ASSERT_FALSE(held.empty());
+  const int asked = n.discoveries;
+  for (const Frame& f : held) n.take(f);   // answered only now
+  EXPECT_EQ(n.discoveries, asked + 1);
+  pass(2000);
+  editor();
+  Disc d = disc();
+  EXPECT_EQ(d.answered, 0);
+  EXPECT_EQ(d.found, 0) << "a reply after the try ended is dropped";
+}
+
+TEST_F(Path, DiscoveredHopNotAContact) {
+  FakeNode& n = far();
+  n.answer = true;
+  n.route = { R1, 0x5A };
+  n.back = { 0x5A, R1 };
+  hashBytes(2);
+  n.hash_size = 1;   // a mesh on 1-byte hashes, whatever this device sends
+  ASSERT_EQ(path("open " + n.hex()), "OK");
+  ASSERT_EQ(path("disc 1"), "OK");
+  discoverAll();
+  ASSERT_EQ(disc().found, 1);
+  EXPECT_EQ(found(0).out_text, "Hill > ?5A");
+  ASSERT_EQ(path("use 0"), "OK");
+  Editor e = editor();
+  EXPECT_EQ(e.names, "Hill;?5A");
+  EXPECT_EQ(e.can_save, 1);
+  ASSERT_EQ(path("save"), "OK");
+  Contact c = contact(n.key());
+  EXPECT_EQ(c.path_len, 0x02) << "1-byte hashes: all the unknown hop has";
+  EXPECT_EQ(c.path, (Frame{ R1, 0x5A }));
+  n.add(ADV_CHAT);
 }
 
 FIRMWARE_TEST_MAIN()
