@@ -443,6 +443,114 @@ TEST(SettingsCli, Melodies) {
   EXPECT_EQ(get("melody.1"), was);
 }
 
+// ── Waypoints, chats, battery curve, repeater scopes ───────────────────────
+
+// "wpts", "get/set wpt.N": added one past the last, replaced, deleted (those
+// after move up), up to the store's capacity.
+TEST(SettingsCli, Waypoints) {
+  ASSERT_TRUE(startsWith(cli("wpts"), "> 0/")) << cli("wpts");
+  const int cap = std::stoi(cli("wpts").substr(4));
+  EXPECT_EQ(cli("get wpt.1"), "Error, no waypoints");
+  EXPECT_EQ(cli("set wpt.2 50.1,19.9 X"), "Error, wpt.1 to wpt.1");
+  EXPECT_EQ(cli("set wpt.1 50.06143,19.93658 Schronisko"), "OK");
+  EXPECT_EQ(cli("get wpt.1"), "> 50.061430,19.936580 Schronisko");
+  EXPECT_EQ(cli("set wpt.2 -33.856784,151.215297 Opera"), "OK");
+  EXPECT_EQ(cli("wpts"), "> 2/" + std::to_string(cap));
+  EXPECT_EQ(cli("get wpt.2"), "> -33.856784,151.215297 Opera");
+  EXPECT_EQ(cli("get wpt.3"), "Error, wpt.1 to wpt.2");
+  EXPECT_EQ(cli("set wpt.1 nowhere"), "Error, set wpt.N <lat>,<lon> <label>");
+  // Degrees with a decimal point, as a shared position carries them (the
+  // same parser skips "5,6" in a message's text).
+  EXPECT_EQ(cli("set wpt.1 50,19 X"), "Error, set wpt.N <lat>,<lon> <label>");
+  EXPECT_EQ(cli("set wpt.1 49.2,20.0 Szczyt"), "OK");   // replaced in place
+  EXPECT_EQ(cli("get wpt.1"), "> 49.200000,20.000000 Szczyt");
+  EXPECT_EQ(cli("set wpt.1"), "OK");   // deleted: Opera moves up
+  EXPECT_EQ(cli("get wpt.1"), "> -33.856784,151.215297 Opera");
+  EXPECT_EQ(cli("set wpt.2"), "Error, no wpt.2");
+  EXPECT_EQ(cli("get wpt.x"), "Unknown command");
+  for (int i = 2; i <= cap; i++) ASSERT_EQ(cli("set wpt." + std::to_string(i) + " 50.0," + std::to_string(i) + ".0 P" + std::to_string(i)), "OK") << i;
+  EXPECT_EQ(cli("set wpt." + std::to_string(cap + 1) + " 50.0,1.0 more"), "Error, full (" + std::to_string(cap) + ")");
+  while (cli("wpts") != "> 0/" + std::to_string(cap)) ASSERT_EQ(cli("set wpt.1"), "OK");
+}
+
+// The configurator's Chats tab: "send" as from the keyboard, "hist list"
+// the conversations newest first, "hist <conv> <j> [<off>]" a message (its
+// text from a byte on), "hist read" its unread to 0.
+TEST(SettingsCli, ChatHistory) {
+  EXPECT_EQ(cli("hist list 0"), "> end");
+  EXPECT_EQ(cli("send ch 0"), "Error, no text");
+  EXPECT_EQ(cli("send ch 0 Cześć wszystkim"), "OK");
+  std::string l = cli("hist list 0");
+  ASSERT_TRUE(startsWith(l, "> ch|0|Public|1|0|")) << l;
+  std::string m = cli("hist ch 0 0");
+  std::vector<std::string> f = split(m, '|');   // > count, ts, o<ack>, bytes, text
+  ASSERT_EQ(f.size(), 5u) << m;
+  EXPECT_EQ(f[0], "> 1");
+  EXPECT_EQ(f[1], l.substr(l.rfind('|') + 1));   // the conversation's last ts
+  EXPECT_EQ(f[2][0], 'o');
+  EXPECT_EQ(f[4], "Me: Cześć wszystkim");
+  EXPECT_EQ(std::stoi(f[3]), (int)f[4].size());
+  // From byte 4 on; from the middle of "ś" the text starts at what's there.
+  EXPECT_EQ(split(cli("hist ch 0 0 4"), '|')[4], "Cześć wszystkim");
+  EXPECT_EQ(cli("hist ch 0 1"), "> 1|none");
+  EXPECT_EQ(cli("hist ch 1 0"), "> 0|none");
+
+  ASSERT_EQ(addContact(0xA1, "Alice"), RESP_OK);
+  const unsigned long later = std::stoul(l.substr(l.rfind('|') + 1)) + 60;   // a minute on: newer than the channel's
+  EXPECT_TRUE(startsWith(cli("time " + std::to_string(later)), "> "));   // the clock as now set
+  EXPECT_EQ(cli("send dm a1414243 Hej Alice"), "OK");
+  l = cli("hist list 0");   // the newest conversation first
+  ASSERT_TRUE(startsWith(l, "> dm|a1414243|Alice|1|0|")) << l;
+  EXPECT_TRUE(startsWith(cli("hist list 1"), "> ch|0|Public|"));
+  EXPECT_EQ(cli("hist list 2"), "> end");
+  m = cli("hist dm a1414243 0");
+  EXPECT_EQ(split(m, '|')[4], "Hej Alice") << m;
+  EXPECT_EQ(cli("hist read dm a1414243"), "OK");
+  EXPECT_EQ(cli("hist read ch 0"), "OK");
+  EXPECT_EQ(cli("hist read dm 00000000"), "Error, no such contact");
+  EXPECT_EQ(cli("send dm 00000000 x"), "Error, no such contact");
+  EXPECT_EQ(cli("hist read xx"), "Error, hist read ch <idx> | dm <key hex8>");
+  EXPECT_EQ(cli("hist dm a14142zz 0"), "Error, hist ch <idx> | dm <key hex8> <n> [<from byte>]");
+  EXPECT_EQ(cli("hist ch 999 0"), "Error, hist ch <idx> | dm <key hex8> <n> [<from byte>]");
+  EXPECT_EQ(cli("hist ch 0 x"), "Error, hist <conv> <n> [<from byte>]");
+  removeContact(0xA1);
+}
+
+// "batt.curve": eleven rising mV values or builtin; one set by hand is the
+// curve's source from then on.
+TEST(SettingsCli, BatteryCurve) {
+  const std::string was = get("batt.curve");
+  EXPECT_EQ(get("batt.curve.src"), was == "builtin" ? "builtin" : get("batt.curve.src"));
+  const std::string c = "3000,3300,3500,3600,3680,3740,3800,3870,3950,4060,4180";
+  EXPECT_EQ(cli("set batt.curve " + c), "OK");
+  EXPECT_EQ(get("batt.curve"), c);
+  EXPECT_EQ(get("batt.curve.src"), "manual");
+  EXPECT_EQ(cli("set batt.curve 3000, 3300 ,3500,3600,3680,3740,3800,3870,3950,4060,4190"), "OK");   // spaces round commas
+  EXPECT_EQ(get("batt.curve"), "3000,3300,3500,3600,3680,3740,3800,3870,3950,4060,4190");
+  const std::string err = cli("set batt.curve 1");
+  EXPECT_TRUE(startsWith(err, "Error, set batt.curve <11 mV values")) << err;
+  for (const char* bad : { "3000,3300,3500,3600,3680,3740,3800,3870,3950,4060",          // ten
+                           "3000,3300,3500,3600,3680,3740,3800,3870,3950,4060,4180,4200", // twelve
+                           "3000,3300,3200,3600,3680,3740,3800,3870,3950,4060,4180",      // falls
+                           "1000,3300,3500,3600,3680,3740,3800,3870,3950,4060,4180",      // below the range
+                           "3000,3300,3500,3600,3680,3740,3800,3870,3950,4060,4180x" })
+    EXPECT_EQ(cli(std::string("set batt.curve ") + bad), err) << bad;
+  EXPECT_EQ(get("batt.curve"), "3000,3300,3500,3600,3680,3740,3800,3870,3950,4060,4190");
+  EXPECT_EQ(cli("set batt.curve builtin"), "OK");
+  EXPECT_EQ(get("batt.curve"), "builtin");
+  EXPECT_EQ(get("batt.curve.src"), "builtin");
+  EXPECT_EQ(cli("get batt.curvex"), "Unknown command");
+  if (was != "builtin") cli("set batt.curve " + was);
+}
+
+// With no scopes set up (Settings > Radio), there's nothing to pick.
+TEST(SettingsCli, RepeaterScopesNoneSetUp) {
+  EXPECT_EQ(get("repeater.scopes"), "none");
+  EXPECT_EQ(cli("set repeater.scopes hills"), "Error, scopes: none set up (Settings > Radio)");
+  EXPECT_EQ(cli("set repeater.scopes none"), "OK");
+  EXPECT_EQ(get("repeater.scopes"), "none");
+}
+
 // ── Saved ───────────────────────────────────────────────────────────────────
 
 // What's set is in the settings file at once, not at the next save.
