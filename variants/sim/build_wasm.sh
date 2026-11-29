@@ -84,6 +84,7 @@ SRCS=(
   src/helpers/BaseChatMesh.cpp
   src/helpers/ClientACL.cpp
   src/helpers/CommonCLI.cpp
+  src/helpers/CommonRadioPrefs.cpp
   src/helpers/ConfigSerializer.cpp
   src/helpers/DynamicConfigSerializer.cpp
   src/helpers/DeviceDiag.cpp
