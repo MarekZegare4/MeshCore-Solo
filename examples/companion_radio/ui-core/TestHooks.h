@@ -9,6 +9,10 @@
 //                              screen, the trail and the route guide see it
 //   gps off                    the real receiver again
 //   guide                      the route guide, "> state,slot,left m,off m,label"
+//   target <lat>,<lon>|off     the Locator's target a spot there (RAM: not saved), or none
+//   compass                    Tools › Compass as its screens show it (ui-core/CompassView.h):
+//                              "> <status>,<heading>,<from compass>,<goal>,<goal deg>,<goal m>,
+//                              <turn>|<turn text>|<source>" (status: compassview::Status)
 //                              (state 0 off, 1 on route, 2 off route, 3 finished)
 //   follow <slot> [reversed]   follow a planned route, as Routes > Follow does
 //   follow off                 stop following
@@ -69,6 +73,7 @@
 
 #include <new>
 #include "NearbyModel.h"
+#include "CompassView.h"
 #if FEAT_ROUTES && defined(SIM_PLATFORM)
   #include "GpxImport.h"
 #endif
@@ -417,6 +422,25 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     if (h.chHistCount() == 0) { snprintf(reply, n, "> none"); return true; }
     const ChHistEntry& e = h.chAtPos(h.chHistPosNewest(0));
     snprintf(reply, n, "> %d,%s", (int)e.ch_idx, e.text);
+    return true;
+  }
+  if (!strncmp(cmd, "target ", 7)) {
+    const char* a = cmd + 7;
+    if (!strcmp(a, "off")) { core.locator.clearTarget(); snprintf(reply, n, "OK"); return true; }
+    char* e;
+    const double la = strtod(a, &e);
+    const double lo = *e == ',' ? strtod(e + 1, nullptr) : 1000;
+    if (e == a || la < -90 || la > 90 || lo < -180 || lo > 180) { snprintf(reply, n, "Error, target <lat>,<lon> or target off"); return true; }
+    core.locator.setTarget(0, nullptr, lround(la * 1e6), lround(lo * 1e6), "test");
+    snprintf(reply, n, "OK");
+    return true;
+  }
+  if (!strcmp(cmd, "compass")) {
+    const compassview::State st = compassview::read(core);
+    char turn[24];
+    compassview::turnText(turn, sizeof(turn), st);
+    snprintf(reply, n, "> %d,%d,%d,%d,%d,%ld,%d|%s|%s", (int)st.status, st.heading, (int)st.from_compass, (int)st.goal,
+             st.goal_deg, lroundf(st.goal_km * 1000.0f), st.turn, turn, compassview::sourceText(st));
     return true;
   }
   if (!strcmp(cmd, "guide")) {

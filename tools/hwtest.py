@@ -1205,6 +1205,41 @@ def t_coverage_crash(d, out):
     return f"{name}: {c.split(',')[0]} rows kept through the hang"
 
 
+@test("compass")
+def t_compass(d, out):
+    """Walked north-east with a fake fix, a target 1.2 km off at 84 degrees: the
+    compass shows 044 NE and the target 40 degrees to the right (ui-core/
+    CompassView.h, the same on every screen), with a screenshot of it."""
+    need_hooks(d)
+    if not d.knows("compass"):
+        raise Skip("no compass state in this build")
+    opener = "open" if d.knows("open home") else "idle"
+    b, g = math.radians(44), math.radians(84)
+    with Walk(d, out, "compass") as w:
+        try:
+            for m in range(0, 65, 5):
+                w.put(m * math.cos(b), m * math.sin(b))
+                time.sleep(1.1)
+            n0, e0 = 60 * math.cos(b), 60 * math.sin(b)
+            la, lo = offset(LAT0, LON0, n0 + 1200 * math.cos(g), e0 + 1200 * math.sin(g))
+            check(d.cli.run(f"target {la:.6f},{lo:.6f}") == "OK", "target refused")
+            check(d.cli.run(f"{opener} compass") == "OK", f"{opener} compass refused")
+            time.sleep(1.5)
+            parts = d.cli.get("compass").split("|")
+            v = [int(x) for x in parts[0].split(",")]
+            status, heading, _, goal, goal_deg, goal_m, turn = v
+            check(status == 0, f"no heading: status {status}")
+            check(abs(heading - 44) <= 2, f"heading {heading}, not 44")
+            check(goal == 1 and abs(goal_deg - 84) <= 2, f"the target at {goal_deg} deg (goal {goal}), not 84")
+            check(abs(goal_m - 1200) <= 30, f"the target {goal_m} m off, not 1200")
+            check(abs(turn - 40) <= 3 and parts[1].endswith("right"), f"turn {turn} \"{parts[1]}\", not 40 right")
+            img = shot(d, out, "compass.png")
+        finally:
+            d.cli.run("target off")
+            d.cli.run(f"{opener} home")
+    return f"{heading} deg, target {turn} deg right at {goal_m} m" + (f", {out / 'compass.png'}" if img else "")
+
+
 @test("trackback")
 def t_trackback(d, out):
     """A trail recorded on an L (400 m north, 200 m east), then Track back:
