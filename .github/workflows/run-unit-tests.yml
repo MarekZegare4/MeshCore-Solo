@@ -29,6 +29,11 @@ jobs:
       - name: Run Firmware Tests
         run: pio test -e native_firmware -a "--gtest_shuffle" -vv
 
+      # The same under ASan + UBSan, and LeakSanitizer (Linux only): a bad
+      # read or write, undefined behaviour or a leak fails it.
+      - name: Run Firmware Tests (sanitizers)
+        run: pio test -e native_firmware_sanitize -vv
+
       - name: Upload Test Results
         # Upload test results even if the test step failed.
         if: always()
