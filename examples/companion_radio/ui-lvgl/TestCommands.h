@@ -136,8 +136,13 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
       if (!strncmp(line, "Backtrace", 9) && strstr(line, "0x")) bt = 1;
       if (!strncmp(line, "  ", 2)) {
         ev++;
-        const char* w = strstr(line, " KB  ");
-        snprintf(last, sizeof(last), "%s", w ? w + 5 : line);
+        // "  <s> s  <time>  <heap> KB  <PSRAM> KB  <what>" (CrashLog.h's dump): past both columns
+        const char* w = line;
+        for (int col = 0; col < 2 && w; col++) {
+          w = strstr(w, " KB  ");
+          if (w) w += 5;
+        }
+        snprintf(last, sizeof(last), "%s", w ? w : line);
         last[strcspn(last, "\r\n")] = '\0';
       }
     }
