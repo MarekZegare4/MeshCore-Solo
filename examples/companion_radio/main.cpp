@@ -53,7 +53,10 @@ static void pumpRadioDuringDisplayBusyWait(void*) {
   // Real files under ./sim_data/ (relative to the process's cwd) so
   // NodePrefs/contacts/identity genuinely round-trip across process
   // restarts -- see SimFS.h.
-  SimFS sim_fs("./sim_data");
+  #ifndef SIM_FS_DIR
+    #define SIM_FS_DIR "./sim_data"   // the native tests: their own (variants/sim/platformio.ini)
+  #endif
+  SimFS sim_fs(SIM_FS_DIR);
   DataStore store(sim_fs, rtc_clock);
 #endif
 
@@ -511,8 +514,12 @@ void loop() {
 #endif
 }
 
-#if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
-#include <emscripten.h>
+#if defined(SIM_PLATFORM)
+#ifdef __EMSCRIPTEN__
+  #include <emscripten.h>
+#else
+  #define EMSCRIPTEN_KEEPALIVE   // the native tests (test/test_firmware_*) call these directly
+#endif
 // Sim tests: a companion frame to the firmware (handled on the next loop), and
 // the frames it wrote since, each as [len_lo len_hi payload].
 extern "C" EMSCRIPTEN_KEEPALIVE int sim_frame_send(const uint8_t* f, int len) {

@@ -49,6 +49,8 @@ public:
 private:
   uint8_t _in[MAX_FRAME_SIZE + 1];
   size_t  _in_len = 0;
-  uint8_t _out[4096];
+  // A host that reads everything: room for the longest burst one command
+  // writes before the next loop ("optsall": a frame per settings key, ~30 KB).
+  uint8_t _out[65536];
   size_t  _out_len = 0;
 };

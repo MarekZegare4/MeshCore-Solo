@@ -102,6 +102,9 @@ public:
   }
 
   void endFrame() {
+#ifdef SIM_DISPLAY_QUIET
+    return;   // the native tests (test/test_firmware_*): no frames in their output
+#endif
     printf("\n===== SimDisplayDriver frame #%d =====\n", _frame_no++);
     printf("+");
     for (int c = 0; c < COLS; c++) printf("-");
