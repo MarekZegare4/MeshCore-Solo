@@ -60,6 +60,7 @@ protected:
     ASSERT_EQ(addContact(R3, "Barn", ADV_REPEATER), RESP_OK);
   }
   void SetUp() override {
+    ASSERT_EQ(addContact(DEST, "Dest"), RESP_OK);   // no route stored, not pinned, whatever a test before saved
     hashBytes(1);
     sent();   // whatever went out before
   }
