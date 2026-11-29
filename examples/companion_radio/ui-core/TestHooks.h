@@ -27,6 +27,20 @@
 //                              radio runs it (not saved); alone: "> <set>,<armed>,<asleep %>,
 //                              <watchdog soft>,<hard>,<packets received>"
 //   txpre <symbols>            send with this preamble (an older node's 16) until the radio is set again
+//   path open <key hex>        the path editor (ui-core/PathEditor.h) on a contact, named by its
+//                              key's first bytes, as Nodes > Path opens it
+//   path                       the editor as its screen shows it, poll()ed first as the screen's
+//                              pass does: "> <state>,<fail>,<hops>,<to node>,<edited>,<stored>,
+//                              <pinned>,<too long>,<can save>,<trace width>,<links>,<reached>|
+//                              <hop name>;<hop name>..." (state and fail: PathEditor's enums)
+//   path add <key hex>|rm <i>|up <i>|down <i>|clear   the list, as the screen edits it
+//   path tonode|pin 0|1        trace on to the node / keep the route
+//   path trace|probe|stop|save
+//   path link <k>              link k of the last result, "> <out SNR x4>,<back SNR x4>"
+//   path disc <tries>|stop     path discovery; alone: "> <discovering>,<waiting>,<try>,<done>,
+//                              <answered>,<failed>,<next in s>,<routes found>"
+//   path found <i>             "> <times>,<out hops>,<back hops>|<out>|<back as a route>"
+//   path use <i> [back]        route i (or its way back turned round) into the list
 //
 // The frontends add their own (ui-new/UITask.cpp: ui, btn down|up, screen on|off;
 // ui-lvgl/SettingsPages.h: ui, screen on|off, and on the L2 sdbench -- the SD card's
@@ -111,9 +125,81 @@ inline bool install(SensorManager&) { return false; }   // a board with no GPS (
 // The board's own provider, for code that needs its concrete type (the sky view).
 inline LocationProvider* real(LocationProvider* p) { return p == &fake() ? fake().real : p; }
 
+// A contact by the first bytes of its key, written in hex; null if none.
+inline ContactInfo* contactByHex(const char* hex) {
+  uint8_t key[PUB_KEY_SIZE];
+  int len = 0;
+  while (len < PUB_KEY_SIZE && isxdigit((unsigned char)hex[0]) && isxdigit((unsigned char)hex[1])) {
+    char b[3] = { hex[0], hex[1], 0 };
+    key[len++] = (uint8_t)strtoul(b, nullptr, 16);
+    hex += 2;
+  }
+  return len && (*hex == '\0' || *hex == ' ') ? the_mesh.lookupContactByPubKey(key, len) : nullptr;
+}
+
+// "path ...": the path editor, driven as its screen drives it.
+inline void pathCmd(PathEditor& r, const char* a, char* reply, int n) {
+  auto ok = [&](bool b, const char* err) { snprintf(reply, n, b ? "OK" : "Error, %s", err); };
+  if (!*a) {
+    r.poll();
+    int o = snprintf(reply, n, "> %d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d|", (int)r.state(), (int)r.failure(), r.count(),
+                     (int)r.toNode(), (int)r.edited(), (int)r.hasStoredPath(), (int)r.pinned(), (int)r.tooLong(),
+                     (int)r.canSave(), (int)r.traceWidth(), r.links(), r.reached());
+    for (int i = 0; i < r.count() && o < n; i++) o += snprintf(reply + o, n - o, "%s%s", i ? ";" : "", r.hop(i).name);
+    return;
+  }
+  int i = 0, d = 0;
+  if (!strncmp(a, "open ", 5)) {
+    ContactInfo* c = contactByHex(a + 5);
+    return ok(c && r.open(c->id.pub_key), "no such contact");
+  }
+  if (!strncmp(a, "add ", 4)) {
+    ContactInfo* c = contactByHex(a + 4);
+    return ok(c && r.addRepeater(c->id.pub_key), "not added");
+  }
+  if (sscanf(a, "rm %d", &i) == 1) { r.remove(i); return ok(true, ""); }
+  if (sscanf(a, "up %d", &i) == 1) return ok(r.move(i, -1), "can't move");
+  if (sscanf(a, "down %d", &i) == 1) return ok(r.move(i, 1), "can't move");
+  if (!strcmp(a, "clear")) { r.clear(); return ok(true, ""); }
+  if (sscanf(a, "tonode %d", &d) == 1) { r.setToNode(d != 0); return ok(true, ""); }
+  if (sscanf(a, "pin %d", &d) == 1) { snprintf(reply, n, "> %d", (int)r.setPinned(d != 0)); return; }
+  if (!strcmp(a, "trace")) return ok(r.trace(), "not sent");
+  if (!strcmp(a, "probe")) return ok(r.probe(), "not sent");
+  if (!strcmp(a, "stop")) { r.cancelTrace(); return ok(true, ""); }
+  if (!strcmp(a, "save")) return ok(r.save(), "not saved");
+  if (sscanf(a, "link %d", &i) == 1) {
+    int16_t out = 0, back = 0;
+    if (!r.linkSnrX4(i, out, back)) return ok(false, "no such link");
+    snprintf(reply, n, "> %d,%d", out, back);
+    return;
+  }
+  if (!strcmp(a, "disc")) {
+    snprintf(reply, n, "> %d,%d,%d,%d,%d,%d,%d,%d", (int)r.discovering(), (int)r.discoverWaiting(), r.discoverTry(),
+             r.discoverDone(), r.discoverAnswered(), (int)r.discoverFailed(), r.discoverNextIn(), r.foundCount());
+    return;
+  }
+  if (!strcmp(a, "disc stop")) { r.stopDiscover(); return ok(true, ""); }
+  if (sscanf(a, "disc %d", &d) == 1) return ok(r.discover(d), "not sent");
+  if (sscanf(a, "found %d", &i) == 1) {
+    if (i < 0 || i >= r.foundCount()) return ok(false, "no such route");
+    const PathEditor::Found& f = r.found(i);
+    char out[64], back[64];
+    r.foundText(i, false, out, sizeof(out));
+    r.foundText(i, true, back, sizeof(back), true);
+    snprintf(reply, n, "> %d,%d,%d|%s|%s", f.times, PathEditor::foundHops(f, false), PathEditor::foundHops(f, true), out, back);
+    return;
+  }
+  if (sscanf(a, "use %d", &i) == 1) return ok(r.useFound(i, strstr(a, " back") != nullptr), "no such route");
+  ok(false, "path open|add|rm|up|down|clear|tonode|pin|trace|probe|stop|save|link|disc|found|use");
+}
+
 template <typename Core>
 inline bool handle(Core& core, const char* cmd, char* reply, int n) {
   (void)core;
+  if (!strcmp(cmd, "path") || !strncmp(cmd, "path ", 5)) {
+    pathCmd(core.route, cmd[4] ? cmd + 5 : cmd + 4, reply, n);
+    return true;
+  }
   if (!strncmp(cmd, "gps ", 4)) {
     const char* a = cmd + 4;
     if (!install(sensors)) { snprintf(reply, n, "Error, no GPS on this board"); return true; }

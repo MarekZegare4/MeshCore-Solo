@@ -202,8 +202,12 @@ public:
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#define SIM_RADIO_EXPORT EMSCRIPTEN_KEEPALIVE
+#else
+#define SIM_RADIO_EXPORT __attribute__((used))   // the native tests (test/test_firmware_*) call these
+#endif
 
-// JS-facing ether bridge. `radio_driver` is a file-scope global defined in
+// JS-facing ether bridge (and the native tests' radio). `radio_driver` is a file-scope global defined in
 // variants/sim/target.cpp (one instance per compiled module -- see
 // target.h's `extern SimRadio radio_driver;`), so these two functions
 // always operate on THIS module instance's own radio, never any other's.
@@ -216,18 +220,17 @@ public:
 // whatever the host page's ether loop explicitly wires together by
 // shuttling bytes from one instance's poll_tx into another's inject_rx.
 //
-// `inline` (not just EMSCRIPTEN_KEEPALIVE'd) because this header is
+// `inline` (not just exported) because this header is
 // included from several .cpp translation units (via target.h) -- without
 // it, each would emit its own non-inline definition and the link would
 // fail with duplicate symbols, same reasoning as sim_fs_mount_idbfs() in
 // SimFS.h.
 extern SimRadio radio_driver;
 
-extern "C" inline EMSCRIPTEN_KEEPALIVE int sim_radio_poll_tx(uint8_t* out_buf, int max_len) {
+extern "C" inline SIM_RADIO_EXPORT int sim_radio_poll_tx(uint8_t* out_buf, int max_len) {
   return radio_driver.pollTx(out_buf, max_len);
 }
-extern "C" inline EMSCRIPTEN_KEEPALIVE void sim_radio_inject_rx(const uint8_t* data, int len) {
+extern "C" inline SIM_RADIO_EXPORT void sim_radio_inject_rx(const uint8_t* data, int len) {
   radio_driver.injectRx(data, len);
 }
-extern "C" inline EMSCRIPTEN_KEEPALIVE void sim_radio_set_snr(float snr) { radio_driver.setLinkSnr(snr); }
-#endif
+extern "C" inline SIM_RADIO_EXPORT void sim_radio_set_snr(float snr) { radio_driver.setLinkSnr(snr); }

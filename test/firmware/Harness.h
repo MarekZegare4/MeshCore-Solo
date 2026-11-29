@@ -23,11 +23,15 @@ void loop();
 extern "C" int sim_frame_send(const uint8_t* f, int len);
 extern "C" int sim_frame_recv(uint8_t* out, int cap);
 extern "C" void sim_skip_ms(uint32_t ms);
+extern "C" int sim_radio_poll_tx(uint8_t* out, int max_len);
+extern "C" void sim_radio_inject_rx(const uint8_t* data, int len);
+extern "C" void sim_radio_set_snr(float snr);
 
 namespace fw {
 
-static const uint8_t CMD_ADD_UPDATE_CONTACT = 9, CMD_REMOVE_CONTACT = 15, CMD_RUN_CLI = 66;
-static const uint8_t RESP_OK = 0, RESP_ERR = 1, RESP_CLI_REPLY = 29;
+static const uint8_t CMD_GET_CONTACTS = 4, CMD_ADD_UPDATE_CONTACT = 9, CMD_REMOVE_CONTACT = 15, CMD_RUN_CLI = 66;
+static const uint8_t RESP_OK = 0, RESP_ERR = 1, RESP_CONTACT = 3, RESP_END_OF_CONTACTS = 4, RESP_CLI_REPLY = 29;
+static const uint8_t ADV_CHAT = 1, ADV_REPEATER = 2, ADV_ROOM = 3;
 static const char* DATA = ".pio/sim_test_data";   // SIM_FS_DIR
 static const int MAX_FRAME = 176;                 // MAX_FRAME_SIZE
 
@@ -100,15 +104,19 @@ inline void pass(uint32_t ms, uint32_t step = 100) {
   }
 }
 
-// A contact (a chat 1, a room 3) added as the app adds one, its key key0 then
-// 0x41, 0x42 ... (so "dm <key0>414243" names it); the frame's code back.
-inline uint8_t addContact(uint8_t key0, const char* name, uint8_t type = 1) {
+// A contact (ADV_CHAT, ADV_REPEATER, ADV_ROOM) added as the app adds one, its
+// key key0 then 0x41, 0x42 ... (so "dm <key0>414243" names it), with a stored
+// route (out_path_len and its bytes) or none (0xFF); the frame's code back.
+inline uint8_t addContact(uint8_t key0, const char* name, uint8_t type = ADV_CHAT, uint8_t path_len = 0xFF,
+                          const Frame& path = {}) {
   Frame f{ CMD_ADD_UPDATE_CONTACT };
   for (int i = 0; i < 32; i++) f.push_back(i ? (uint8_t)(0x40 + i) : key0);
   f.push_back(type);
   f.push_back(0);      // flags
-  f.push_back(0xFF);   // no path yet
-  f.insert(f.end(), 64, 0);
+  f.push_back(path_len);
+  Frame p = path;
+  p.resize(64, 0);
+  f.insert(f.end(), p.begin(), p.end());
   char nm[32] = {};
   snprintf(nm, sizeof(nm), "%s", name);
   f.insert(f.end(), nm, nm + 32);
@@ -116,6 +124,42 @@ inline uint8_t addContact(uint8_t key0, const char* name, uint8_t type = 1) {
   const Frame r = ask(f);
   return r.empty() ? 0xFF : r[0];
 }
+
+// A contact as the app reads it back (CMD_GET_CONTACTS).
+struct Contact {
+  bool found = false;
+  uint8_t type = 0, flags = 0, path_len = 0xFF;
+  Frame path;   // the stored route's bytes
+};
+inline Contact contact(uint8_t key0) {
+  Contact c;
+  auto got = roundTrip({ CMD_GET_CONTACTS }, [](const Frame& r) { return !r.empty() && r[0] == RESP_END_OF_CONTACTS; });
+  for (const Frame& r : got) {
+    if (r.size() < 1 + 32 + 3 + 64 || r[0] != RESP_CONTACT || r[1] != key0 || r[2] != 0x41) continue;
+    c.found = true;
+    c.type = r[33];
+    c.flags = r[34];
+    c.path_len = r[35];
+    const int bytes = c.path_len == 0xFF ? 0 : (c.path_len & 63) * ((c.path_len >> 6) + 1);
+    c.path.assign(r.begin() + 36, r.begin() + 36 + bytes);
+  }
+  return c;
+}
+
+// Everything the radio sent since the last ask, each a whole packet.
+inline std::vector<Frame> sent() {
+  std::vector<Frame> v;
+  uint8_t b[256];
+  for (int n; (n = sim_radio_poll_tx(b, sizeof(b))) > 0;) v.emplace_back(b, b + n);
+  return v;
+}
+// A packet heard, at this SNR, handled by the next loops.
+inline void hear(const Frame& p, float snr = 8) {
+  sim_radio_set_snr(snr);
+  sim_radio_inject_rx(p.data(), (int)p.size());
+  for (int i = 0; i < 5; i++) loop();
+}
+
 inline void removeContact(uint8_t key0) {
   Frame f{ CMD_REMOVE_CONTACT };
   for (int i = 0; i < 32; i++) f.push_back(i ? (uint8_t)(0x40 + i) : key0);
