@@ -9,11 +9,12 @@
 //                              screen, the trail and the route guide see it
 //   gps off                    the real receiver again
 //   guide                      the route guide, "> state,slot,left m,off m,label"
-//   target <lat>,<lon>|off     the Locator's target a spot there (RAM: not saved), or none
-//   compass                    Tools › Compass as its screens show it (ui-core/CompassView.h):
-//                              "> <status>,<heading>,<from compass>,<goal>,<goal deg>,<goal m>,
-//                              <turn>|<turn text>|<source>" (status: compassview::Status)
 //                              (state 0 off, 1 on route, 2 off route, 3 finished)
+//   target <lat>,<lon>|off     the Locator's target a spot there (RAM: not saved), or none
+//   compass.view               Tools › Compass as its screens show it (ui-core/CompassView.h):
+//                              "> <status>,<heading>,<from compass>,<goal>,<goal deg>,<goal m>,
+//                              <turn>|<turn text>|<source>" (status: compassview::Status);
+//                              not "compass", the magnetometer's own command on a board with one
 //   follow <slot> [reversed]   follow a planned route, as Routes > Follow does
 //   follow off                 stop following
 //   guidesave <ms>             the guide saves progress at most this often (2 min; till a restart)
@@ -435,7 +436,7 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     snprintf(reply, n, "OK");
     return true;
   }
-  if (!strcmp(cmd, "compass")) {
+  if (!strcmp(cmd, "compass.view")) {
     const compassview::State st = compassview::read(core);
     char turn[24];
     compassview::turnText(turn, sizeof(turn), st);

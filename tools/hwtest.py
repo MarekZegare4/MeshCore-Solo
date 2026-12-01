@@ -1209,11 +1209,15 @@ def t_coverage_crash(d, out):
 def t_compass(d, out):
     """Walked north-east with a fake fix, a target 1.2 km off at 84 degrees: the
     compass shows 044 NE and the target 40 degrees to the right (ui-core/
-    CompassView.h, the same on every screen), with a screenshot of it."""
+    CompassView.h, the same on every screen), with a screenshot of it. A board
+    with no GPS to fake but a calibrated magnetometer (the C6): the screen's
+    heading is the magnetometer's, as its own `compass` command gives it."""
     need_hooks(d)
-    if not d.knows("compass"):
+    if not d.knows("compass.view"):
         raise Skip("no compass state in this build")
     opener = "open" if d.knows("open home") else "idle"
+    if d.cli.run("gps off").startswith("Error"):
+        return compass_mag(d, out, opener)
     b, g = math.radians(44), math.radians(84)
     with Walk(d, out, "compass") as w:
         try:
@@ -1225,7 +1229,7 @@ def t_compass(d, out):
             check(d.cli.run(f"target {la:.6f},{lo:.6f}") == "OK", "target refused")
             check(d.cli.run(f"{opener} compass") == "OK", f"{opener} compass refused")
             time.sleep(1.5)
-            parts = d.cli.get("compass").split("|")
+            parts = d.cli.get("compass.view").split("|")
             v = [int(x) for x in parts[0].split(",")]
             status, heading, _, goal, goal_deg, goal_m, turn = v
             check(status == 0, f"no heading: status {status}")
@@ -1238,6 +1242,29 @@ def t_compass(d, out):
             d.cli.run("target off")
             d.cli.run(f"{opener} home")
     return f"{heading} deg, target {turn} deg right at {goal_m} m" + (f", {out / 'compass.png'}" if img else "")
+
+
+def compass_mag(d, out, opener):
+    """The compass test on a board with a magnetometer and no GPS: the screen
+    shows the magnetometer's heading (left lying still), no goal without a fix."""
+    m = re.search(r"heading (-|\d+)", d.cli.run("compass"))
+    if not m or m.group(1) == "-":
+        raise Skip("the magnetometer gives no heading (not calibrated?)")
+    try:
+        check(d.cli.run(f"{opener} compass") == "OK", f"{opener} compass refused")
+        time.sleep(1.5)
+        parts = d.cli.get("compass.view").split("|")
+        status, heading, from_compass, goal = (int(x) for x in parts[0].split(",")[:4])
+        mag = int(re.search(r"heading (\d+)", d.cli.run("compass")).group(1))
+        check(status == 0 and from_compass == 1 and parts[2] == "Compass",
+              f"not the magnetometer's heading: status {status}, from compass {from_compass}, \"{parts[2]}\"")
+        diff = (heading - mag + 540) % 360 - 180
+        check(abs(diff) <= 3, f"the screen's heading {heading}, the magnetometer's {mag}")
+        check(goal == 0, "a goal without a fix")
+        img = shot(d, out, "compass.png")
+    finally:
+        d.cli.run(f"{opener} home")
+    return f"{heading} deg from the magnetometer ({mag})" + (f", {out / 'compass.png'}" if img else "")
 
 
 @test("trackback")

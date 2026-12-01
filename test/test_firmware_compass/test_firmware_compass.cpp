@@ -23,7 +23,7 @@ static std::ostream& operator<<(std::ostream& o, const Compass& c) {
 
 static Compass compass() {
   Compass c;
-  const auto parts = split(hook("compass"), '|');
+  const auto parts = split(hook("compass.view"), '|');
   if (parts.size() < 3) return c;
   sscanf(parts[0].c_str(), "%d,%d,%d,%d,%d,%ld,%d", &c.status, &c.heading, &c.from_compass, &c.goal, &c.goal_deg,
          &c.goal_m, &c.turn);
