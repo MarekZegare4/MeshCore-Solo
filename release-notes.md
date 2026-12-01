@@ -11,12 +11,18 @@
 - **Map views and zoom** on every map (Trail, Nodes, Home's mini map, L2 Map tools):
   - **View: All / Trail / People / Waypoints** chooses what the map fits in, and it's kept. **All** now always includes your waypoints.
   - **Up / Down** zoom in steps down to a set scale (100 m to 50 km across). On one-button boards: Zoom in / Zoom out in the menu.
+- **A new compass** (Tools > Compass), on every screen:
+  - Where there's room (the L2, the 4.2" and 4.26" e-ink, the Sharp) a **dial** that turns under a fixed pointer, the degrees in large digits beside it. On the OLED and the 2.13" e-ink a **tape** across the screen, with the heading under a pointer in the middle.
+  - With **somewhere to go** (the next bend of a route you follow or of Track back, else the Locator's target) it shows where it lies and how far: "40° right", "ahead" within 10°, "1.2 km". On the L2 a green arc runs from the pointer to it: turn until the dot is under the pointer.
+  - The heading comes from a calibrated compass where the board has one, else from the course you walk. Without one it says why: waiting for a GPS fix, the GPS off, or move to set the heading.
 - **Your marker is an arrow** on the maps, pointing the way you're heading (from the course you walk). A cross when there's no heading yet.
 - **The battery curve learnt from your own cell** (L1, L2 and the other nRF52 boards): let the device run down from full to the low-battery shutdown in one go, without USB, and it learns how your battery empties. The time left then follows your cell, and gets better with each run. On by default: Settings > Power > **Learn battery**. On the L2 the points of the curve can also be set by hand in 0.01 V steps.
 - **Configurator:**
   - **Live view**: the device's screen in the browser, and you can use it from there: the keys, the button, or the L2's touch.
   - **Every setting** is now in it and in `tools/console.py`: SOS, the bot, alarm, coverage map, GPIO, repeater, screen, keyboard, chat list, power saving, sounds per chat, Home's fields and favourites, radio presets, the lock PIN, WiFi (L2), and more. Settings a board has no use for are left out.
   - Much faster: all settings read in one go; an L2 screenshot in about a third of the time.
+  - **Chats**: your channels and conversations in the browser over USB, read from the history the device keeps, and new messages sent from there. Nothing is taken from the phone's queue, so the app still gets every message; opening a chat marks it read, as on the device. Over USB or Bluetooth only, never from a remote console.
+- **New board: GAT562 Mesh Tracker Pro** (experimental): joystick, GPS, no buzzer. See [Hardware](https://github.com/MarekZegare4/MeshCore-Solo/blob/main/docs/solo/hardware.md#gat562-mesh-tracker-pro). Thanks to Tyler Wilcox.
 
 **L2**
 - **The Gallery shows a trail or route on the map** when you tap it, before Load or Follow: dashed, with the card at the bottom. The same from Map tools and after a GPX import.
@@ -31,12 +37,20 @@
 - **`!buzz`** is no longer cut short by the message's own sound, and the reply says how long ("Buzzing 5 s").
 - **`set dutycycle` did nothing** (#67): the console said OK and the airtime limit stayed as it was. Now it is set (e.g. 10 % for the EU 869.4–869.65 MHz band). Thanks to GHOSTEMANE.
 - **Location requests with GPS power saving** (#68): a contact allowed to ask for your location got none while the GPS slept between fixes. Now it gets the last fix from the GPS, if it is younger than two sleep periods plus two minutes; never a typed position. Thanks to GHOSTEMANE.
-- **A GPS that couldn't be switched on** (#72): when the GPS module said nothing in the first seconds after the start (one had got stuck silent, and a restart or power off didn't clear it, as its power stays on), switching the GPS on did nothing at all. Now the device holds it off for a second, wakes it and listens again ("Looking for the GPS..."), also by itself at the start when the GPS was left on; "No GPS found" if it still says nothing. `gps diag` in the console tells how the GPS answered.
+- **A GPS that couldn't be switched on** (#72): when the GPS module said nothing in the first seconds after the start (one had got stuck silent, and a restart or power off didn't clear it, as its power stays on), switching the GPS on did nothing at all. Now the device holds it off for a second, wakes it and listens again ("Looking for the GPS..."), also by itself at the start when the GPS was left on; "No GPS found" if it still says nothing. `gps diag` in the console tells how the GPS answered. On the L1, "No GPS found" now says what brings a wedged module back: the power switch off, then on.
+- **Polish (and other) letters cut in half** at the end of names fitted into a shorter field: waypoint labels, live-share and SOS names, route and GPX names, the bot log, toasts, message history, path hops, Home's conversations. A channel reply's @[nick] could put half a letter into the message sent. Names are now cut on a whole character.
+- **A contact added from the app without a position** got a random one (whatever was in memory), and could show up on the map somewhere odd.
+- **Admin commands with a long value** reached the node cut short. The editor now stops where the command still fits.
+- **Messages lost when the flash filled up** mid-save: the history believed it had kept them. Now a message counts as saved only once it is read back from the flash, and the rest is tried again.
+- **L2: the contact list to the app** took seconds with the screen off (over 30 s for 112 contacts); now about a second.
+- **GPX routes simplified** on the L2 and on the website could come out slightly different from the same file, one straying further than shown. They are now the same.
+- **Channel names sent to the app** could carry leftover bytes after the name.
+- **Rescue console:** `cat` of a large file restarted the device.
 
 **Notes**
 - No settings are reset. New options start at their defaults: Signal bars On, map View All, Learn battery On.
 - **Solo 2.3 and older don't understand an MECP SOS:** they show it as a plain message, with no alert or pin. Update the devices in your group together.
-- The configurator needs Solo 2.4 on the device for the new settings and the live view's controls.
+- The configurator needs Solo 2.4 on the device for the new settings, the live view's controls and Chats.
 - **ProMicro:** without a CardKB it runs on [one button](https://github.com/MarekZegare4/MeshCore-Solo/blob/main/docs/solo/one-button.md), a push button from P1.00 to GND (not tested on hardware).
 - **Not tested on hardware this time:** the GAT562 Watch13, the M5Stack Cardputer ADV, the T-Echo Lite + KeyShield and the Simpson. Reports are welcome.
 - L2 updates over WiFi from Settings > Firmware update once this release is published.
