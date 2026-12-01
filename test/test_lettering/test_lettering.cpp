@@ -36,6 +36,31 @@ TEST(Lettering, BuildAndVersion) {
   EXPECT_STREQ(b, "v2.4.0");
 }
 
+// A stroke's edge, as drawn (SLANT added), doesn't step out for one row and
+// back: the v's left stroke did on the row before the slant's last step. The
+// 1's flag is the one shape that does it on purpose (its tip, then the stem).
+TEST(Lettering, NoOneRowJog) {
+  using namespace lettering;
+  for (const PixGlyph& g : GLYPHS) {
+    for (int side = 0; side < 2; side++) {
+      int e[LOGO_H];
+      for (int i = 0; i < LOGO_H; i++) {
+        const char* r = g.rows[i];
+        const char* first = strchr(r, '#');
+        const char* last = strrchr(r, '#');
+        e[i] = first ? (int)((side ? last : first) - r) + SLANT[i] : -1;
+      }
+      for (int i = 1; i + 1 < LOGO_H; i++) {
+        if (e[i - 1] < 0 || e[i] < 0 || e[i + 1] < 0) continue;
+        if (g.c == '1' && side == 0 && i == 2) continue;
+        EXPECT_FALSE(e[i - 1] == e[i + 1] && e[i] != e[i - 1])
+            << "'" << g.c << "' " << (side ? "right" : "left") << " edge, row " << i << ": " << e[i - 1] << ", "
+            << e[i] << ", " << e[i + 1];
+      }
+    }
+  }
+}
+
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
