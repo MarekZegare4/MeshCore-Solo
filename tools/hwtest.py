@@ -1859,7 +1859,7 @@ def t_chats(d, out):
         if r == "end":
             break
         f = r.split("|")
-        check(len(f) >= 6 and f[0] in ("ch", "dm"), f"hist list {k}: {r!r}")
+        check(len(f) >= 6 and f[0] in ("ch", "dm", "rm"), f"hist list {k}: {r!r}")
         convs.append({"kind": f[0], "id": f[1], "name": "|".join(f[2:-3]),
                       "count": int(f[-3]), "unread": int(f[-2]), "ts": int(f[-1])})
     else:

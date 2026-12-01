@@ -411,6 +411,17 @@ TEST(SettingsCli, ChatHistory) {
   ASSERT_TRUE(startsWith(l, "> dm|a1414243|Alice|1|0|")) << l;
   EXPECT_TRUE(startsWith(cli("hist list 1"), "> ch|0|Public|"));
   EXPECT_EQ(cli("hist list 2"), "> end");
+  // A room server's conversation is "rm": its own group on the Chats tab.
+  ASSERT_EQ(addContact(0xB2, "Club", ADV_ROOM), RESP_OK);
+  EXPECT_TRUE(startsWith(cli("time " + std::to_string(later + 60)), "> "));
+  EXPECT_EQ(cli("send rm b2414243 Hello club"), "OK");
+  l = cli("hist list 0");
+  ASSERT_TRUE(startsWith(l, "> rm|b2414243|Club|1|0|")) << l;
+  EXPECT_EQ(split(cli("hist rm b2414243 0"), '|')[4], "Hello club");
+  EXPECT_EQ(cli("hist read rm b2414243"), "OK");
+  EXPECT_TRUE(startsWith(cli("hist list 1"), "> dm|a1414243|Alice|"));
+  EXPECT_EQ(cli("hist list 3"), "> end");
+  removeContact(0xB2);
   m = cli("hist dm a1414243 0");
   EXPECT_EQ(split(m, '|')[4], "Hej Alice") << m;
   EXPECT_EQ(cli("hist read dm a1414243"), "OK");

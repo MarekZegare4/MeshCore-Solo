@@ -838,10 +838,12 @@ static bool waypoints(UiCore& core, const char* cmd, char* reply, int n) {
 // The conversations, for the configurator's Messages card -- read from the
 // history the device keeps (never the app's offline queue: what the phone
 // hasn't fetched stays for it). A conversation is "ch <idx>" or "dm <first 4
-// bytes of the key, 8 hex>"; messages are numbered newest first from 0.
+// bytes of the key, 8 hex>" ("rm <hex8>" the same, for a room server's);
+// messages are numbered newest first from 0.
 //   "hist list <k>"  the k-th conversation with history, newest first:
-//                    "> ch|<idx>|<name>|<count>|<unread>|<last ts>" or
-//                    "> dm|<hex8>|<name>|<count>|<unread>|<last ts>"; "> end"
+//                    "> ch|<idx>|<name>|<count>|<unread>|<last ts>",
+//                    "> dm|<hex8>|<name>|<count>|<unread>|<last ts>", or "> rm|..."
+//                    for a room server (its posts "<author>: <text>"); "> end"
 //   "hist <conv> <j> [<off>]"  message j: "> <count>|<ts>|<i|o><ack 0-3>|<bytes>|<text>",
 //                    the text from byte off on, cut where the frame ends (on a
 //                    character); the rest by asking again from where it stopped
@@ -865,7 +867,7 @@ static const char* parseConv(const char* s, bool& dm, int& ch, uint8_t key[4]) {
     dm = false;
     return *e ? e + 1 : e;
   }
-  if (!strncmp(s, "dm ", 3) && parseHex8(s + 3, key)) { dm = true; return s[11] ? s + 12 : s + 11; }
+  if ((!strncmp(s, "dm ", 3) || !strncmp(s, "rm ", 3)) && parseHex8(s + 3, key)) { dm = true; return s[11] ? s + 12 : s + 11; }
   return nullptr;
 }
 static void textFrom(const char* t, int off, char* out, int room) {   // cut on a character
@@ -912,7 +914,7 @@ static bool chatHistory(UiCore& core, const char* cmd, char* reply, int n) {
       if (dup || seen++ != want) continue;
       ContactInfo ci_;
       const bool known = MessageHistory::contactByPrefix(d->prefix, ci_);
-      snprintf(reply, n, "> dm|%02x%02x%02x%02x|%s|%d|%d|%lu", d->prefix[0], d->prefix[1], d->prefix[2], d->prefix[3],
+      snprintf(reply, n, "> %s|%02x%02x%02x%02x|%s|%d|%d|%lu", known && ci_.type == ADV_TYPE_ROOM ? "rm" : "dm", d->prefix[0], d->prefix[1], d->prefix[2], d->prefix[3],
                known ? ci_.name : "?", h.dmHistCountForContact(d->prefix), known ? core.dmUnread(ci_.id.pub_key) : 0,
                (unsigned long)d->timestamp);
       return true;
