@@ -21,7 +21,7 @@
   - **Live view**: the device's screen in the browser, and you can use it from there: the keys, the button, or the L2's touch.
   - **Every setting** is now in it and in `tools/console.py`: SOS, the bot, alarm, coverage map, GPIO, repeater, screen, keyboard, chat list, power saving, sounds per chat, Home's fields and favourites, radio presets, the lock PIN, WiFi (L2), and more. Settings a board has no use for are left out.
   - Much faster: all settings read in one go; an L2 screenshot in about a third of the time.
-  - **Chats**: your channels and conversations in the browser over USB, read from the history the device keeps, and new messages sent from there. Nothing is taken from the phone's queue, so the app still gets every message; opening a chat marks it read, as on the device. Over USB or Bluetooth only, never from a remote console.
+- **Chats on the website**, a page of their own next to the configurator: your direct messages, channels and room servers in the browser over USB, read from the history the device keeps, and new messages sent from there. Nothing is taken from the phone's queue, so the app still gets every message; opening a chat marks it read, as on the device. A device used before connects by itself.
 - **New board: GAT562 Mesh Tracker Pro** (experimental): joystick, GPS, no buzzer. See [Hardware](https://github.com/MarekZegare4/MeshCore-Solo/blob/main/docs/solo/hardware.md#gat562-mesh-tracker-pro). Thanks to Tyler Wilcox.
 
 **L2**
@@ -50,7 +50,7 @@
 **Notes**
 - No settings are reset. New options start at their defaults: Signal bars On, map View All, Learn battery On.
 - **Solo 2.3 and older don't understand an MECP SOS:** they show it as a plain message, with no alert or pin. Update the devices in your group together.
-- The configurator needs Solo 2.4 on the device for the new settings, the live view's controls and Chats.
+- The configurator needs Solo 2.4 on the device for the new settings, the live view's controls; Chats needs it too.
 - **ProMicro:** without a CardKB it runs on [one button](https://github.com/MarekZegare4/MeshCore-Solo/blob/main/docs/solo/one-button.md), a push button from P1.00 to GND (not tested on hardware).
 - **Not tested on hardware this time:** the GAT562 Watch13, the M5Stack Cardputer ADV, the T-Echo Lite + KeyShield and the Simpson. Reports are welcome.
 - L2 updates over WiFi from Settings > Firmware update once this release is published.
