@@ -93,7 +93,7 @@ Questions and feedback: the [Solo firmware thread](https://discord.com/channels/
 
 ## Contributors
 
-Big thanks to [vanous](https://github.com/vanous), [marczykm](https://github.com/marczykm), [tchellow](https://github.com/tchellow), [3urobeat](https://github.com/3urobeat), [pmow](https://github.com/pmow) and [sim1988son](https://github.com/sim1988son).
+Big thanks to [vanous](https://github.com/vanous), [marczykm](https://github.com/marczykm), [tchellow](https://github.com/tchellow), [3urobeat](https://github.com/3urobeat), [pmow](https://github.com/pmow), [sim1988son](https://github.com/sim1988son), [Blake-Latchford](https://github.com/Blake-Latchford), [GHOSTEMANE](https://github.com/GHOSTEMANE) and [tywilly](https://github.com/tywilly).
 
 RX power save is timed after [IoTThinks](https://github.com/IoTThinks)' [PowerSaving firmware](https://github.com/IoTThinks/MeshCore/tree/PowerSaving-v18).
 
