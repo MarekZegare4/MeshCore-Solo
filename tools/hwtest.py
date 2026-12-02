@@ -1966,6 +1966,34 @@ def serial_dfu(pkg, port):
                  "The bootloader takes one DFU per reset: power the board off and on, then again.")
 
 
+def esp_upload_port(port):
+    """Where esptool finds an ESP32: a board on its own USB-JTAG port (the C6) is
+    reset into download mode there; one whose app has a USB CDC port of its own
+    (TinyUSB, the L2) restarts into the ROM's USB-JTAG on a 1200-baud touch --
+    under another port name, its serial the same MAC with colons. Found by that,
+    so no other board plugged in is taken for it."""
+    info = next((p for p in serial.tools.list_ports.comports() if p.device == port), None)
+    if not info or "JTAG" in (info.product or "") or not info.serial_number:
+        return port
+    sn = info.serial_number.upper()
+    want = ":".join(sn[i:i + 2] for i in range(0, len(sn), 2)) if len(sn) == 12 else sn
+    print(f"Download mode on {port} (1200-baud touch)...")
+    try:
+        s = serial.Serial(port, 1200)
+        time.sleep(0.1)
+        s.close()
+    except PORT_GONE:
+        pass
+    end = time.time() + 10
+    while time.time() < end:
+        for p in serial.tools.list_ports.comports():
+            if (p.serial_number or "").upper() == want and "JTAG" in (p.product or ""):
+                time.sleep(0.5)
+                return p.device
+        time.sleep(0.25)
+    sys.exit(f"The board on {port} didn't come up in download mode (no USB-JTAG port with serial {want}).")
+
+
 def flash(env, port, release, switch=False):
     board = probe(port)[0]
     key = device_key(port)
@@ -2010,8 +2038,9 @@ def flash(env, port, release, switch=False):
         else:
             serial_dfu(out / "firmware.zip", port)
     else:
-        print(f"Uploading to {port}...")
-        r = subprocess.run([PIO, "run", "-e", env, "-t", "upload", "--upload-port", port],
+        up = esp_upload_port(port)
+        print(f"Uploading to {up}...")
+        r = subprocess.run([PIO, "run", "-e", env, "-t", "upload", "--upload-port", up],
                            cwd=ROOT, capture_output=True, text=True, env=pio_env(release)[0])
         if r.returncode:
             print(r.stdout[-3000:], r.stderr[-2000:])
