@@ -6,7 +6,7 @@
   - A **shared waypoint** goes as `MECP/3/C08 lat,lon name`, a **one-off position** as `MECP/3/P05 lat,lon`. Live position sharing stays on `[LOC]`, as it's sent every few minutes.
   - MECP messages from anyone are **shown in words**, e.g. "MAYDAY: Injury, At GPS coordinates". A distress beacon or a MAYDAY counts as an SOS (alert, pin on the map, Navigate), a position as a position. A received `B02` acknowledges your SOS.
   - Solo's own `[SOS]`, `[WAY]` and `[LOC]` are still read, so older devices' messages work as before. See [Location messages](https://github.com/MarekZegare4/MeshCore-Solo/blob/main/docs/solo/location-messages.md#mecp).
-  - The decoder and encoder are by Blake Latchford (#64, #65, #66).
+  - The decoder and encoder are by @Blake-Latchford (#64, #65, #66).
 - **Signal bars (#60)** in the status bar: how well repeaters near you were heard in the last 10 minutes. Empty until the first repeater is heard, then grey (on the L2) when the last one is older. Status > Radio (L2: Diag > Live) names the repeater and its SNR. Nothing is sent for it. Settings > Display > **Signal bars**.
 - **Map views and zoom** on every map (Trail, Nodes, Home's mini map, L2 Map tools):
   - **View: All / Trail / People / Waypoints** chooses what the map fits in, and it's kept. **All** now always includes your waypoints.
@@ -22,7 +22,7 @@
   - **Every setting** is now in it and in `tools/console.py`: SOS, the bot, alarm, coverage map, GPIO, repeater, screen, keyboard, chat list, power saving, sounds per chat, Home's fields and favourites, radio presets, the lock PIN, WiFi (L2), and more. Settings a board has no use for are left out.
   - Much faster: all settings read in one go; an L2 screenshot in about a third of the time.
 - **Chats on the website**, a page of their own next to the configurator: your direct messages, channels and room servers in the browser over USB, read from the history the device keeps, and new messages sent from there. Nothing is taken from the phone's queue, so the app still gets every message; opening a chat marks it read, as on the device. A device used before connects by itself.
-- **New board: GAT562 Mesh Tracker Pro** (experimental): joystick, GPS, no buzzer. See [Hardware](https://github.com/MarekZegare4/MeshCore-Solo/blob/main/docs/solo/hardware.md#gat562-mesh-tracker-pro). Thanks to Tyler Wilcox.
+- **New board: GAT562 Mesh Tracker Pro** (experimental): joystick, GPS, no buzzer. See [Hardware](https://github.com/MarekZegare4/MeshCore-Solo/blob/main/docs/solo/hardware.md#gat562-mesh-tracker-pro). By @tywilly (#73).
 
 **L2**
 - **The Gallery shows a trail or route on the map** when you tap it, before Load or Follow: dashed, with the card at the bottom. The same from Map tools and after a GPX import.
@@ -35,8 +35,8 @@
 - **L2 memory after the map**: the map's tile cache now leaves about 1 MB of PSRAM free (it took all but ~200 KB).
 - **L2 did not start on its own** when plugged in after the battery had run down or after Power off: it needed the reset button. It now starts within 30 s of USB power coming.
 - **`!buzz`** is no longer cut short by the message's own sound, and the reply says how long ("Buzzing 5 s").
-- **`set dutycycle` did nothing** (#67): the console said OK and the airtime limit stayed as it was. Now it is set (e.g. 10 % for the EU 869.4–869.65 MHz band). Thanks to GHOSTEMANE.
-- **Location requests with GPS power saving** (#68): a contact allowed to ask for your location got none while the GPS slept between fixes. Now it gets the last fix from the GPS, if it is younger than two sleep periods plus two minutes; never a typed position. Thanks to GHOSTEMANE.
+- **`set dutycycle` did nothing** (#67): the console said OK and the airtime limit stayed as it was. Now it is set (e.g. 10 % for the EU 869.4–869.65 MHz band). By @GHOSTEMANE (#69).
+- **Location requests with GPS power saving** (#68): a contact allowed to ask for your location got none while the GPS slept between fixes. Now it gets the last fix from the GPS, if it is younger than two sleep periods plus two minutes; never a typed position. By @GHOSTEMANE (#70, #71).
 - **A GPS that couldn't be switched on** (#72): when the GPS module said nothing in the first seconds after the start (one had got stuck silent, and a restart or power off didn't clear it, as its power stays on), switching the GPS on did nothing at all. Now the device holds it off for a second, wakes it and listens again ("Looking for the GPS..."), also by itself at the start when the GPS was left on; "No GPS found" if it still says nothing. `gps diag` in the console tells how the GPS answered. On the L1, "No GPS found" now says what brings a wedged module back: the power switch off, then on.
 - **Polish (and other) letters cut in half** at the end of names fitted into a shorter field: waypoint labels, live-share and SOS names, route and GPX names, the bot log, toasts, message history, path hops, Home's conversations. A channel reply's @[nick] could put half a letter into the message sent. Names are now cut on a whole character.
 - **A contact added from the app without a position** got a random one (whatever was in memory), and could show up on the map somewhere odd.
@@ -46,6 +46,8 @@
 - **GPX routes simplified** on the L2 and on the website could come out slightly different from the same file, one straying further than shown. They are now the same.
 - **Channel names sent to the app** could carry leftover bytes after the name.
 - **Rescue console:** `cat` of a large file restarted the device.
+
+**Thanks** to @Blake-Latchford, @GHOSTEMANE and @tywilly for their pull requests in this release.
 
 **Notes**
 - No settings are reset. New options start at their defaults: Signal bars On, map View All, Learn battery On.
