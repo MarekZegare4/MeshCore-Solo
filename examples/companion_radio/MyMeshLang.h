@@ -9,10 +9,11 @@
 //   0 INFO   -> [sub] [ver] [state] [max_size:4] [per_frame]
 //               [id] [count:4] [size:4] [made_at:4] [code:8] [name...]
 //               state 0: packs here; 1: a board without them (English only);
-//               2: the firmware takes them but the flash has no "lang"
-//               partition yet (one USB update with the full image brings it).
+//               2: the firmware takes them but has nowhere to keep one (ESP32:
+//               no "lang" partition yet, one USB update with the full image
+//               brings it; nRF52: the QSPI flash did not start).
 //               id 0: no pack on the device.
-//   1 BEGIN  [size:4]            -> [sub]          (erases the slot: ~1 s)
+//   1 BEGIN  [size:4]            -> [sub]          (ESP32 erases the slot: ~1 s)
 //   2 DATA   [offset:4] [bytes]  -> OK             (in order: offset = bytes so far)
 //   3 END                        -> [sub] [id]     (checked whole, then shown)
 //   4 DELETE                     -> OK             (English; ui_lang kept)

@@ -523,15 +523,6 @@ def language_rows(errors):
     return langs
 
 
-def text_pool(rows):
-    pool = b""
-    offs = []
-    for h, texts in rows:
-        offs.append(len(pool))
-        pool += b"".join(t.encode("utf-8") + b"\0" for t in texts)
-    return pool, offs
-
-
 def build_tables():
     """Returns (header text, errors, stats)."""
     errors = []
@@ -565,10 +556,10 @@ def build_tables():
             for l in lits:
                 out.append("    " + l)
             out.append("    ;")
-            out.append('  static const Lang L = { %d, "%s", %s, %d, H, O, T, %s };'
+            out.append('  static const Lang L = { %d, "%s", %s, %d, H, O, T, %s, nullptr };'
                        % (lid, code, c_literal(name.encode("utf-8")), len(rows), RULE_ENUM[rule]))
         else:
-            out.append('  static const Lang L = { %d, "%s", %s, 0, nullptr, nullptr, "", %s };'
+            out.append('  static const Lang L = { %d, "%s", %s, 0, nullptr, nullptr, "", %s, nullptr };'
                        % (lid, code, c_literal(name.encode("utf-8")), RULE_ENUM[rule]))
         out.append("  return &L;")
         out.append("}")
@@ -615,9 +606,42 @@ RULE_INDEX = ["one", "one01", "slavic", "east", "czech", "none"]   # i18n/I18n.h
 PACK_SLOT = 128 * 1024   # i18n/LangPack.h's SLOT_SIZE: the largest pack
 
 
+LFS_BLOCK = 4096   # the LittleFS block of nRF52's QSPI flash, where a pack is a file
+
+
+def lfs_block_starts(limit):
+    """Where each block's data starts in a LittleFS file, up to limit: block
+    i > 0 begins with ctz(i) + 1 pointers of its own (littlefs's CTZ list)."""
+    starts, at, i = [0], LFS_BLOCK, 1
+    while at < limit:
+        starts.append(at)
+        at += LFS_BLOCK - 4 * (((i & -i).bit_length() - 1) + 1)
+        i += 1
+    return starts
+
+
+def paged_pool(rows, base):
+    """The texts, one after another, with none crossing a block of the file it lies in (the
+    pack at 0, its text at base): padded with NULs to the next block where one
+    would. nRF52 reads a pack where its file lies, a block at a time; ESP32
+    reads the padding as nothing."""
+    starts = lfs_block_starts(base + 2 * PACK_SLOT)
+    pool, offs, k = bytearray(), [], 0
+    for h, texts in rows:
+        data = b"".join(t.encode("utf-8") + b"\0" for t in texts)
+        pos = base + len(pool)
+        while k < len(starts) and starts[k] <= pos:
+            k += 1
+        if k < len(starts) and pos + len(data) > starts[k]:
+            pool += bytes(starts[k] - pos)
+        offs.append(len(pool))
+        pool += data
+    return bytes(pool), offs
+
+
 def make_pack(lid, code, rule, name, rows, stamp):
     """The pack's bytes (i18n/LangPack.h has the layout)."""
-    pool, offs = text_pool(rows)
+    pool, offs = paged_pool(rows, 64 + 8 * len(rows))
     code_b, name_b = code.encode("utf-8"), name.encode("utf-8")
     if len(code_b) > 7 or len(name_b) > 31:
         raise SystemExit("%s: code or name too long for the pack header" % code)

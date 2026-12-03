@@ -696,8 +696,8 @@ private:
   bool isValidClientRepeatFreq(uint32_t f) const;
 #if FEAT_ROUTES
   void handleRouteCommand(const uint8_t* frame, size_t len);   // MyMeshRoutes.h
-  void handleLangCommand(const uint8_t* frame, size_t len);    // MyMeshLang.h
 #endif
+  void handleLangCommand(const uint8_t* frame, size_t len);    // MyMeshLang.h
 #ifdef ENABLE_SCREENSHOT
   void handleScreenshotRequest(bool rle, bool may_skip);
   void shotPump();   // a colour screen's live frame, a band a loop (MyMeshScreenshot.h)

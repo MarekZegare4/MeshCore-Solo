@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstring>
+#include <string>
+#include <vector>
 
 // UI translations (examples/companion_radio/i18n/I18n.h): the lookup, plural
 // forms, the CLI's English scope, and that the compiler's key hashes match
@@ -161,4 +164,133 @@ TEST(I18nPack, Refused) {
   EXPECT_FALSE(i18n::pack::parse(p.data(), (uint32_t)p.size(), L));
   p = tinyPack(); memcpy(&p[0], "\0\0\0\0", 4);                           // marked old
   EXPECT_FALSE(i18n::pack::parse(p.data(), (uint32_t)p.size(), L));
+}
+
+// A pack as nRF52 keeps it: a file on the QSPI flash's LittleFS, read where
+// its blocks lie (I18n.h's Pages). The file is laid out here as littlefs 1.7
+// writes one: block i > 0 begins with ctz(i) + 1 pointers, to blocks i - 1,
+// i - 2, i - 4 ...; the blocks anywhere on the device.
+namespace {
+const uint32_t BS = 4096, DEVICE_BLOCKS = 64;
+
+struct Row { uint32_t h; std::string en, text; };
+std::vector<Row> manyRows(int n) {
+  std::vector<Row> r;
+  for (int i = 0; i < n; i++) {
+    Row w;
+    w.en = "Row number " + std::to_string(i);
+    w.text = "Wiersz numer " + std::to_string(i) + std::string(i % 23, '.');
+    w.h = i18n::fnv1aRt(w.en.c_str());
+    w.text += '\0';
+    r.push_back(w);
+  }
+  Row pl;   // a plural: its three forms one after another
+  pl.en = "%d node";
+  pl.text = std::string("%d w\xC4\x99ze\xC5\x82") + '\0' + "%d w\xC4\x99z\xC5\x82y" + '\0' + "%d w\xC4\x99z\xC5\x82\xC3\xB3w" + '\0';
+  pl.h = i18n::fnv1a("%d node");
+  r.push_back(pl);
+  std::sort(r.begin(), r.end(), [](const Row& a, const Row& b) { return a.h < b.h; });
+  return r;
+}
+
+// As tools/i18n.py's paged_pool(): a text that would cross a block of the
+// file starts the next one (padded = false: as it comes, across blocks).
+std::vector<uint8_t> blockPack(const std::vector<Row>& rows, bool padded) {
+  const uint32_t count = (uint32_t)rows.size(), base = 64 + 8 * count;
+  std::vector<uint32_t> starts = { 0 };
+  for (uint32_t at = BS, i = 1; at < base + 256 * 1024; i++) { starts.push_back(at); at += BS - 4 * (__builtin_ctz(i) + 1); }
+  std::string pool;
+  std::vector<uint32_t> offs;
+  size_t k = 0;
+  for (const Row& r : rows) {
+    const uint32_t pos = base + (uint32_t)pool.size();
+    while (k < starts.size() && starts[k] <= pos) k++;
+    if (padded && pos + r.text.size() > starts[k]) pool.append(starts[k] - pos, '\0');
+    offs.push_back((uint32_t)pool.size());
+    pool += r.text;
+  }
+  const uint32_t size = base + (uint32_t)pool.size();
+  std::vector<uint8_t> p(size, 0);
+  memcpy(&p[0], "SLNG", 4);
+  i18n::pack::wr32(&p[8], size);
+  p[12] = 1; p[13] = 1; p[14] = i18n::PL_SLAVIC;
+  i18n::pack::wr32(&p[16], count);
+  memcpy(&p[24], "pl", 2);
+  memcpy(&p[32], "Polski", 6);
+  for (uint32_t i = 0; i < count; i++) {
+    i18n::pack::wr32(&p[64 + 4 * i], rows[i].h);
+    i18n::pack::wr32(&p[64 + 4 * count + 4 * i], offs[i]);
+  }
+  memcpy(&p[base], pool.data(), pool.size());
+  i18n::pack::wr32(&p[4], i18n::pack::crc32(&p[8], size - 8));
+  return p;
+}
+
+// The file written as littlefs does, into blocks spread over the device;
+// returns its head (the block of its last byte).
+uint32_t writeFile(std::vector<uint8_t>& dev, const std::vector<uint8_t>& file) {
+  dev.assign(BS * DEVICE_BLOCKS, 0xFF);
+  std::vector<uint32_t> phys;
+  uint32_t pos = 0;
+  for (uint32_t i = 0; pos < file.size(); i++) {
+    const uint32_t b = 2 + (i * 37) % (DEVICE_BLOCKS - 2);   // not in order; 0 and 1 are the superblock's
+    phys.push_back(b);
+    uint8_t* blk = &dev[b * BS];
+    uint32_t off = 0;
+    if (i) for (uint32_t k = 0; k <= (uint32_t)__builtin_ctz(i); k++, off += 4) i18n::pack::wr32(blk + off, phys[i - (1u << k)]);
+    const uint32_t n = std::min<uint32_t>(BS - off, (uint32_t)file.size() - pos);
+    memcpy(blk + off, &file[pos], n);
+    pos += n;
+  }
+  return phys.back();
+}
+}
+
+TEST(I18nPack, ReadInBlocks) {
+  const std::vector<Row> rows = manyRows(1500);
+  const std::vector<uint8_t> file = blockPack(rows, true);
+  ASSERT_GT(file.size(), 8 * BS);   // a pack of many blocks, its tables across them too
+  std::vector<uint8_t> dev;
+  const uint32_t head = writeFile(dev, file);
+  i18n::Pages P;
+  ASSERT_TRUE(i18n::pack::pagesOf(P, dev.data(), BS, DEVICE_BLOCKS, head, (uint32_t)file.size()));
+  EXPECT_GT(P.n, 8);
+  for (uint32_t pos = 0; pos < file.size(); pos += 97) EXPECT_EQ(*i18n::at(P, pos), file[pos]) << pos;
+  i18n::Lang L = {};
+  uint32_t stamp = 1;
+  ASSERT_TRUE(i18n::pack::parse(P, (uint32_t)file.size(), L, &stamp));
+  EXPECT_EQ(L.pages, &P);
+  EXPECT_EQ(L.count, rows.size());
+  EXPECT_STREQ(L.name, "Polski");
+  EXPECT_EQ(stamp, 0u);
+  i18n::activeRef() = &L;
+  for (const Row& r : rows) EXPECT_STREQ(i18n::tr(r.en.c_str()), r.text.c_str()) << r.en;
+  EXPECT_STREQ(TRP("%d node", "%d nodes", 1), "%d w\xC4\x99ze\xC5\x82");
+  EXPECT_STREQ(TRP("%d node", "%d nodes", 3), "%d w\xC4\x99z\xC5\x82y");
+  EXPECT_STREQ(TRP("%d node", "%d nodes", 5), "%d w\xC4\x99z\xC5\x82\xC3\xB3w");
+  EXPECT_STREQ(TR("not in the pack"), "not in the pack");
+  i18n::activeRef() = nullptr;
+}
+
+TEST(I18nPack, BlocksRefused) {
+  const std::vector<Row> rows = manyRows(1500);
+  std::vector<uint8_t> dev;
+  i18n::Pages P;
+  i18n::Lang L = {};
+  // a text across a block: as ESP32 reads it, sound; in blocks, refused
+  const std::vector<uint8_t> loose = blockPack(rows, false);
+  ASSERT_TRUE(i18n::pack::parse(loose.data(), (uint32_t)loose.size(), L));
+  uint32_t head = writeFile(dev, loose);
+  ASSERT_TRUE(i18n::pack::pagesOf(P, dev.data(), BS, DEVICE_BLOCKS, head, (uint32_t)loose.size()));
+  EXPECT_FALSE(i18n::pack::parse(P, (uint32_t)loose.size(), L));
+  // a block pointer off the device, and a file bigger than the blocks a Pages holds
+  const std::vector<uint8_t> file = blockPack(rows, true);
+  head = writeFile(dev, file);
+  EXPECT_FALSE(i18n::pack::pagesOf(P, dev.data(), BS, DEVICE_BLOCKS, DEVICE_BLOCKS, (uint32_t)file.size()));
+  EXPECT_FALSE(i18n::pack::pagesOf(P, dev.data(), BS, DEVICE_BLOCKS, head, 200 * 1024));
+  // a byte changed in a later block: the crc, read across the blocks, sees it
+  ASSERT_TRUE(i18n::pack::pagesOf(P, dev.data(), BS, DEVICE_BLOCKS, head, (uint32_t)file.size()));
+  ASSERT_TRUE(i18n::pack::parse(P, (uint32_t)file.size(), L));
+  const_cast<uint8_t*>(i18n::at(P, (uint32_t)file.size() - 100))[0] ^= 1;
+  EXPECT_FALSE(i18n::pack::parse(P, (uint32_t)file.size(), L));
 }

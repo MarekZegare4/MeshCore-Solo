@@ -13,9 +13,9 @@ Usage:
     uv run tools/langpack.py --port /dev/cu.usbmodem1101 info
 
 Firmware side: examples/companion_radio/MyMeshLang.h and i18n/LangPack.h.
-Needs a firmware with language packs on an ESP32 board, flashed once over USB
-with the full image (the "lang" partition comes with it); nRF52 boards have
-no packs yet.
+Needs a firmware with language packs: an ESP32 board flashed once over USB
+with the full image (the "lang" partition comes with it), or an nRF52 board
+with QSPI flash (the L1s, Watch13, T-Echo Lite), where the pack is a file.
 """
 
 import argparse
@@ -31,7 +31,7 @@ CMD_LANG = 0x7C
 INFO, BEGIN, DATA, END, DELETE, ABORT = range(6)
 RESP_OK = 0
 STATES = {0: "takes packs", 1: "English only (this board takes no packs)",
-          2: "no \"lang\" partition: flash the full image over USB once"}
+          2: "no room for packs (ESP32: no \"lang\" partition, flash the full image over USB once)"}
 
 
 def dev_info(dev):

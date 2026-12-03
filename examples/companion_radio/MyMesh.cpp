@@ -80,8 +80,8 @@
 #define CMD_RUN_CLI_COMMAND           66  // v14+
 #if FEAT_ROUTES
 #define CMD_ROUTE                      0x7D   // planned routes: list, upload, delete (Solo; MyMeshRoutes.h)
-#define CMD_LANG                       0x7C   // language packs: info, upload, delete (Solo; MyMeshLang.h)
 #endif
+#define CMD_LANG                       0x7C   // language packs: info, upload, delete (Solo; MyMeshLang.h)
 #ifdef ENABLE_SCREENSHOT
 #define CMD_GET_SCREENSHOT             0x7E   // Request screenshot from display (Solo; 66 is upstream's CLI)
 #endif

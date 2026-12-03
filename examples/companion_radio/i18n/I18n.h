@@ -61,6 +61,39 @@ inline int pluralForm(uint8_t rule, unsigned long n) {
   }
 }
 
+// A pack that lies in a LittleFS file, memory-mapped (nRF52's QSPI flash):
+// its bytes fill blocks, and every block but the first begins with LittleFS's
+// own pointers to the blocks before it (its CTZ skip-list). at() finds where
+// a byte of the file is, as littlefs's lfs_ctz_index() does. No text crosses
+// a block (tools/i18n.py pads them; LangPack.h checks), so a text is one
+// pointer as anywhere else; the tables are read a word at a time, and a word
+// never crosses a block (blocks and their pointers are whole words).
+struct Pages {
+  static const int MAX = 40;        // blocks: a 128 KB pack in 4 KB blocks, with room
+  const uint8_t* block[MAX];        // each block in memory, in the file's order
+  uint32_t size;                    // the block size
+  uint8_t  n;
+  uint32_t hashes, offsets, text;   // where they start in the file
+};
+// Which block of the file pos is in, and pos made the offset in that block.
+inline uint32_t blockOf(uint32_t block_size, uint32_t& pos) {
+  const uint32_t b = block_size - 8;
+  uint32_t i = pos / b;
+  if (i) {
+    i = (pos - 4 * ((uint32_t)__builtin_popcount(i - 1) + 2)) / b;
+    pos -= b * i + 4 * (uint32_t)__builtin_popcount(i);
+  }
+  return i;
+}
+// Where byte pos of the file is (nullptr: past its blocks); room: the bytes
+// from there to the end of its block.
+inline const uint8_t* at(const Pages& P, uint32_t pos, uint32_t* room = nullptr) {
+  const uint32_t i = blockOf(P.size, pos);
+  if (room) *room = P.size - pos;
+  return i < P.n ? P.block[i] + pos : nullptr;
+}
+inline uint32_t word(const Pages& P, uint32_t pos) { return *(const uint32_t*)at(P, pos); }
+
 struct Lang {
   uint8_t         id;      // NodePrefs::ui_lang (i18n/languages.txt: fixed for good)
   const char*     code;    // "pl"
@@ -70,6 +103,7 @@ struct Lang {
   const uint32_t* offsets; // into text
   const char*     text;    // a plural's forms follow one another, each ending in \0
   uint8_t         plural;  // PluralRule
+  const Pages*    pages;   // a pack in blocks: the three above are read through it
 };
 
 // FNV-1a, 32-bit. C++11 constexpr (L1 builds with gnu++11): one return.
@@ -98,11 +132,12 @@ struct English {
 inline const char* find(uint32_t h) {
   const Lang* L = activeRef();
   if (!L || englishDepth() > 0) return nullptr;
+  const Pages* P = L->pages;
   int lo = 0, hi = (int)L->count - 1;
   while (lo <= hi) {
     int mid = (lo + hi) >> 1;
-    uint32_t m = L->hashes[mid];
-    if (m == h) return L->text + L->offsets[mid];
+    uint32_t m = P ? word(*P, P->hashes + 4 * mid) : L->hashes[mid];
+    if (m == h) return P ? (const char*)at(*P, P->text + word(*P, P->offsets + 4 * mid)) : L->text + L->offsets[mid];
     if (m < h) lo = mid + 1; else hi = mid - 1;
   }
   return nullptr;
@@ -162,7 +197,7 @@ inline const Lang*& packRef() { static const Lang* P = nullptr; return P; }
 // The languages there are: English first (no table: id 0, count 0), any built
 // in (a test build), then the pack -- in place of a built-in one of its id.
 inline const Lang* const* languages(int* n) {
-  static const Lang EN = { 0, "en", "English", 0, nullptr, nullptr, "", PL_ONE };
+  static const Lang EN = { 0, "en", "English", 0, nullptr, nullptr, "", PL_ONE, nullptr };
   static const Lang* const BUILT[] = { &EN I18N_GEN_LANGS };
   static const Lang* L[sizeof(BUILT) / sizeof(BUILT[0]) + 1];
   const Lang* P = packRef();

@@ -2600,7 +2600,7 @@ inline const Lang* lang_pl() {
     "Formatuj\000"
     "Ostatnia minuta\000"
     ;
-  static const Lang L = { 1, "pl", "Polski", 2042, H, O, T, PL_SLAVIC };
+  static const Lang L = { 1, "pl", "Polski", 2042, H, O, T, PL_SLAVIC, nullptr };
   return &L;
 }
 #define I18N_GEN_PL , ::i18n::gen::lang_pl()

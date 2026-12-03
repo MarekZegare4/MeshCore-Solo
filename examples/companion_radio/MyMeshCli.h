@@ -302,7 +302,11 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
 #if I18N_PACKS
     i18n::pack::Packs& P = i18n::pack::packs();
     const i18n::Lang* L = P.active();
+#if I18N_PACK_FILES
+    if (!P.available()) snprintf(reply, n, "> No flash for a language pack");
+#else
     if (!P.available()) snprintf(reply, n, "> No language pack partition: flash the full image over USB once");
+#endif
     else if (command[4]) {
       if (!P.remove()) snprintf(reply, n, "Error, no language pack");
       else { if (_listener) _listener->onLanguagePack(); snprintf(reply, n, "OK"); }
