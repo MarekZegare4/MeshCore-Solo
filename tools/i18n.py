@@ -27,7 +27,7 @@ MACROS = {"TR": False, "TRN": False, "TRC": True, "TRCN": True, "TRP": False}   
 CALL_RE = re.compile(r"\b(TRCN|TRC|TRN|TRP|TR)\s*\(")
 # Like xgettext --keyword: in these files, these macros' first two arguments
 # are texts (a literal, or nullptr). SettingsSchema.h's rows: label and hint.
-KEYWORDS = {"SettingsSchema.h": re.compile(r"^\s*(IDX|SW|MAP|MAPF|FLAGBIT)\s*\(", re.M)}
+KEYWORDS = {"SettingsSchema.h": re.compile(r"^\s*(IDX|SW|MAP|MAPB|MAPF|FLAGBIT)\s*\(", re.M)}
 PLURALS = {"one": 2, "one01": 2, "slavic": 3, "east": 3, "czech": 3, "none": 1}
 RULE_ENUM = {"one": "PL_ONE", "one01": "PL_ONE01", "slavic": "PL_SLAVIC", "east": "PL_EAST", "czech": "PL_CZECH", "none": "PL_NONE"}
 FMT_RE = re.compile(r"%(?:%|[-+ #0]*(?:\d+|\*)?(?:\.(?:\d+|\*))?(?:hh|h|ll|l|z|j|t|L)?[diouxXeEfgGcspn])")

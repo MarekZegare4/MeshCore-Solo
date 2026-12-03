@@ -237,7 +237,7 @@ class SettingsScreen : public UIScreen {
     if (isBar(st)) {
       display.setCursor(2, y);
       display.print(label);
-      renderBar(display, valCol(display), y, settings::get(*p, st) + 1, st.count);
+      renderBar(display, valCol(display), y, settings::get(*p, st) + 1, settings::choices(*p, st));
       return 0;
     }
     if (!st.option) {   // a switch
@@ -1092,7 +1092,7 @@ public:
       const settings::Setting& st = settings::ALL[_selected - SCHEMA_ITEM];
       if (isBar(st)) {
         const int v = settings::get(*p, st) + (left ? -1 : 1);
-        if (v < 0 || v >= st.count) return true;
+        if (v < 0 || v >= settings::choices(*p, st)) return true;
         settings::set(*p, st, (uint8_t)v);
         if (st.changed) st.changed(_task->core());
       } else {

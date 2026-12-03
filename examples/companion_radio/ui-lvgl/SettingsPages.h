@@ -642,9 +642,10 @@ void UITask::schemaRow(lv_obj_t* card, int i) {
   // it lost UTC+8 .. +14, and a zone set from the app showed as UTC-12.
   char opts[320];
   int o = 0;
-  for (uint8_t k = 0; k < st.count && o < (int)sizeof(opts) - 16; k++) {
+  const uint8_t nopts = settings::choices(*_prefs, st);
+  for (uint8_t k = 0; k < nopts && o < (int)sizeof(opts) - 16; k++) {
     if (k) opts[o++] = '\n';
-    st.option(k, opts + o, sizeof(opts) - o, *_prefs);
+    settings::option(*_prefs, st, k, opts + o, sizeof(opts) - o);
     o += strlen(opts + o);
   }
   opts[o] = '\0';

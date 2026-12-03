@@ -521,6 +521,29 @@ TEST(CompanionCli, GpsPeriod) {
   EXPECT_EQ(get("gps"), "off");
 }
 
+// A period none of the menu's steps has ("gps period 2m") reads back as it is,
+// as one more choice in its place, not as the nearest step ("1 min").
+TEST(CompanionCli, GpsPeriodOffTheMenuShowsAsItIs) {
+  EXPECT_EQ(cli("gps period 2m"), "OK");
+  EXPECT_EQ(get("gps.interval"), "2 min");
+  std::vector<std::string> f = split(cli("opts gps.interval"), '|');
+  ASSERT_EQ(f.size(), 10u) << cli("opts gps.interval");   // page, label, value, 6 steps + 2 min
+  EXPECT_EQ(f[2], "2 min");
+  EXPECT_EQ(f[4], "1 min");
+  EXPECT_EQ(f[5], "2 min");
+  EXPECT_EQ(f[6], "5 min");
+  EXPECT_EQ(cli("set gps.interval 2 min"), "OK");   // chosen again: stays
+  EXPECT_EQ(cli("gps period"), "> 120");
+  EXPECT_EQ(cli("gps period 90"), "OK");
+  EXPECT_EQ(get("gps.interval"), "90 s");
+  EXPECT_EQ(cli("set gps.interval 5 min"), "OK");   // a step: the extra choice goes
+  EXPECT_EQ(cli("gps period"), "> 300");
+  EXPECT_EQ(split(cli("opts gps.interval"), '|').size(), 9u);
+  EXPECT_EQ(cli("set gps.interval 2 min"), "Error, one of: Always on, 1 min, 5 min, 15 min, 30 min, 1 h");
+  EXPECT_EQ(cli("gps period 0"), "OK");
+  EXPECT_EQ(cli("gps off"), "OK");
+}
+
 // "gps on" / "gps off" are the device's own GPS switch (Settings), not the
 // test build's fake fix ("fakegps").
 TEST(CompanionCli, GpsOnOffIsTheSwitch) {

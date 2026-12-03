@@ -95,8 +95,18 @@ struct Setting {
   const int32_t* values;  // stored value per index; nullptr: the index itself
   uint8_t     size;       // field bytes (1, 2, 4), or FLOAT_X100
   uint8_t     bit;        // nonzero: a switch over this bit of a uint8_t field
+  uint8_t     any;        // a table of steps over a value that may hold others: see extraAt()
 };
 static const uint8_t FLOAT_X100 = 0x84;   // size: a float, values in hundredths
+
+// A table setting (any = 1) whose field holds a value none of its steps has --
+// set from the console or the app ("gps period 2m", an auto-off time) -- shows
+// that value as one more choice, in its place among the others, instead of as
+// the nearest step. option(CURRENT) labels it: at() gives the labeller the
+// value, which option() below puts in s_raw just before the call.
+static const uint8_t CURRENT = 0xFF;
+static int32_t s_raw = 0;
+static int32_t at(const int32_t* table, uint8_t v) { return v == CURRENT ? s_raw : table[v]; }
 
 // ── Value labels ──────────────────────────────────────────────────────────────
 #ifndef TRAIL_FIXED_MIN_DELTA_M
@@ -137,30 +147,34 @@ static void optBrightness(uint8_t v, char* b, int n, const NodePrefs&) {
   static const char* L[5] = { TRN("Lowest"), TRN("Low"), TRN("Medium"), TRN("High"), TRN("Max") };
   snprintf(b, n, "%s", i18n::tr(L[v < 5 ? v : 2]));
 }
-// Seconds -> "30 s" / "2 min" / "1 h"; 0 reads as `zero`.
+// Seconds -> "30 s" / "2 min" / "1 h", in the largest unit that holds it
+// whole ("90 s", "90 min"); 0 reads as `zero`.
 static void fmtSecs(char* b, int n, int32_t s, const char* zero) {
   if (s == 0) snprintf(b, n, "%s", i18n::tr(zero));
-  else if (s < 60) snprintf(b, n, TR("%ld s"), (long)s);
-  else if (s < 3600) snprintf(b, n, TR("%ld min"), (long)(s / 60));
+  else if (s < 60 || s % 60) snprintf(b, n, TR("%ld s"), (long)s);
+  else if (s < 3600 || s % 3600) snprintf(b, n, TR("%ld min"), (long)(s / 60));
   else snprintf(b, n, TR("%ld h"), (long)(s / 3600));
 }
 static const int32_t AUTO_OFF[] = { 5, 15, 30, 60, 120, 300, 0 };
-static void optAutoOff(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, AUTO_OFF[v], TRN("Never")); }
+static void optAutoOff(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, at(AUTO_OFF, v), TRN("Never")); }
 static const int32_t GPS_DUTY[] = { 0, 60, 300, 900, 1800, 3600 };
-static void optGpsDuty(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, GPS_DUTY[v], TRN("Always on")); }
+static void optGpsDuty(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, at(GPS_DUTY, v), TRN("Always on")); }
 static const int32_t LOW_BATT[] = { 0, 3000, 3100, 3200, 3300, 3400, 3500 };
 static void optLowBatt(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (LOW_BATT[v] == 0) snprintf(b, n, "%s", TR("Off"));
-  else snprintf(b, n, "%ld.%ld V", (long)(LOW_BATT[v] / 1000), (long)(LOW_BATT[v] % 1000 / 100));
+  const int32_t mv = at(LOW_BATT, v);
+  if (mv == 0) snprintf(b, n, "%s", TR("Off"));
+  else if (mv % 100) snprintf(b, n, "%ld.%02ld V", (long)(mv / 1000), (long)(mv % 1000 / 10));
+  else snprintf(b, n, "%ld.%ld V", (long)(mv / 1000), (long)(mv % 1000 / 100));
 }
 static const int32_t TZ[] = { -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0,
                               1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 };
 static void optTz(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (TZ[v] == 0) snprintf(b, n, "UTC"); else snprintf(b, n, "UTC%+ld", (long)TZ[v]);
+  const int32_t h = at(TZ, v);
+  if (h == 0) snprintf(b, n, "UTC"); else snprintf(b, n, "UTC%+ld", (long)h);
 }
 // The same steps as ui-new's Tools > Auto-Advert.
 static const int32_t AUTO_ADVERT[] = { 0, 30, 60, 120, 300, 600, 1800, 3600 };
-static void optAutoAdvert(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, AUTO_ADVERT[v], TRN("Off")); }
+static void optAutoAdvert(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, at(AUTO_ADVERT, v), TRN("Off")); }
 static const int32_t INVERTED[] = { 1, 0 };   // switch over a field stored as "off" flag
 static void optResend(uint8_t v, char* b, int n, const NodePrefs&) {
   if (v == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, TR("%u more"), (unsigned)v);
@@ -184,7 +198,7 @@ static void optMsgAlert(uint8_t v, char* b, int n, const NodePrefs&) {
 }
 #ifdef EINK_FONT_SCALE
 static const int32_t TEXT_SCALE[] = { 1, 2, 3, 4, 5 };
-static void optTextScale(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%ldx", (long)TEXT_SCALE[v]); }
+static void optTextScale(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%ldx", (long)at(TEXT_SCALE, v)); }
 #endif
 #ifdef STATUS_ICON_SCALE
 static void optIconScale(uint8_t v, char* b, int n, const NodePrefs&) {
@@ -229,7 +243,7 @@ static void optAutoAdd(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b
 // autoadd_max_hops: 0 = any, 1 = direct only, N = up to N-1 hops.
 static const int32_t MAX_HOPS[] = { 0, 1, 2, 3, 4, 6, 9 };
 static void optMaxHops(uint8_t v, char* b, int n, const NodePrefs&) {
-  int32_t h = MAX_HOPS[v];
+  int32_t h = at(MAX_HOPS, v);
   if (h == 0) snprintf(b, n, "%s", TR("Any"));
   else if (h == 1) snprintf(b, n, "%s", TR("Direct"));
   else snprintf(b, n, TRP("%ld hop", "%ld hops", h - 1), (long)(h - 1));
@@ -237,15 +251,21 @@ static void optMaxHops(uint8_t v, char* b, int n, const NodePrefs&) {
 static void optHashSize(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, TRP("%d byte", "%d bytes", v + 1), v + 1); }
 static const int32_t INT_THRESH[] = { 0, 8, 10, 12, 14, 16, 20 };
 static void optIntThresh(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (INT_THRESH[v] == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, "%ld dB", (long)INT_THRESH[v]);
+  const int32_t db = at(INT_THRESH, v);
+  if (db == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, "%ld dB", (long)db);
 }
 static const int32_t RX_DELAY[] = { 0, 200, 500, 1000, 2000 };   // rx_delay_base, x100
 static void optRxDelay(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (RX_DELAY[v] == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, "%ld", (long)(RX_DELAY[v] / 100));
+  const int32_t d = at(RX_DELAY, v);
+  if (d == 0) snprintf(b, n, "%s", TR("Off"));
+  else if (d % 100) snprintf(b, n, "%ld.%02ld", (long)(d / 100), (long)(d % 100));
+  else snprintf(b, n, "%ld", (long)(d / 100));
 }
 static const int32_t AIRTIME[] = { 0, 50, 100, 200, 300, 500, 900 };   // airtime_factor, x100
 static void optAirtime(uint8_t v, char* b, int n, const NodePrefs&) {
-  snprintf(b, n, "%ld.%ld x", (long)(AIRTIME[v] / 100), (long)(AIRTIME[v] % 100 / 10));
+  const int32_t a = at(AIRTIME, v);
+  if (a % 10) snprintf(b, n, "%ld.%02ld x", (long)(a / 100), (long)(a % 100));
+  else snprintf(b, n, "%ld.%ld x", (long)(a / 100), (long)(a % 100 / 10));
 }
 
 // The repeater's filters, as its screens show them (RepeaterControl.h).
@@ -255,7 +275,8 @@ static void optRptYield(uint8_t v, char* b, int n, const NodePrefs&) { rptctl::f
 static const int32_t RPT_SNR[] = { NodePrefs::REPEAT_SNR_DISABLED, -20, -19, -18, -17, -16, -15, -14, -13, -12, -11,
                                    -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
 static void optRptSnr(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (v == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, "%ld", (long)RPT_SNR[v]);
+  const int32_t db = at(RPT_SNR, v);
+  if (db == NodePrefs::REPEAT_SNR_DISABLED) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, "%ld", (long)db);
 }
 static void optRptNet(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? TR("Custom") : TR("Current")); }
 
@@ -359,11 +380,14 @@ static void applyRptNetwork(UiCore& c)   { if (c.prefs()) rptctl::setUseProfile(
 #define NP_SIZE(f) (uint8_t)sizeof(((NodePrefs*)0)->f)
 #define COUNT_OF(a) (uint8_t)(sizeof(a) / sizeof(a[0]))
 // Index fields (uint8_t index), switches, and fields holding values[index].
-#define IDX(label, hint, sec, f, count, opt, chg) { label, hint, sec, NP_OFF(f), count, opt, chg, nullptr, 1, 0 }
-#define SW(label, hint, sec, f, chg)             { label, hint, sec, NP_OFF(f), 2, nullptr, chg, nullptr, 1, 0 }
-#define MAP(label, hint, sec, f, vals, opt, chg) { label, hint, sec, NP_OFF(f), COUNT_OF(vals), opt, chg, vals, NP_SIZE(f), 0 }
-#define MAPF(label, hint, sec, f, vals, opt)     { label, hint, sec, NP_OFF(f), COUNT_OF(vals), opt, nullptr, vals, FLOAT_X100, 0 }
-#define FLAGBIT(label, hint, sec, f, mask)       { label, hint, sec, NP_OFF(f), 2, nullptr, nullptr, nullptr, 1, mask }
+// MAP: steps over a value that may hold others (shown as they are, see
+// extraAt); MAPB: a fixed set (a flag stored inverted, a rotation, a language).
+#define IDX(label, hint, sec, f, count, opt, chg) { label, hint, sec, NP_OFF(f), count, opt, chg, nullptr, 1, 0, 0 }
+#define SW(label, hint, sec, f, chg)             { label, hint, sec, NP_OFF(f), 2, nullptr, chg, nullptr, 1, 0, 0 }
+#define MAP(label, hint, sec, f, vals, opt, chg) { label, hint, sec, NP_OFF(f), COUNT_OF(vals), opt, chg, vals, NP_SIZE(f), 0, 1 }
+#define MAPB(label, hint, sec, f, vals, opt, chg) { label, hint, sec, NP_OFF(f), COUNT_OF(vals), opt, chg, vals, NP_SIZE(f), 0, 0 }
+#define MAPF(label, hint, sec, f, vals, opt)     { label, hint, sec, NP_OFF(f), COUNT_OF(vals), opt, nullptr, vals, FLOAT_X100, 0, 1 }
+#define FLAGBIT(label, hint, sec, f, mask)       { label, hint, sec, NP_OFF(f), 2, nullptr, nullptr, nullptr, 1, mask, 0 }
 static const Setting ALL[] = {
 #ifndef TRAIL_FIXED_MIN_DELTA_M   // else every sample past a fixed jitter gate is kept
   IDX("Point spacing", "Between trail points", SEC_TRAIL, trail_min_delta_idx,
@@ -402,7 +426,7 @@ static const Setting ALL[] = {
   // or configurator offers it.
 #if FEAT_BRIGHTNESS_SETTING
 #if I18N_HAS_LANGS   // a build with a language besides English
-  MAP("Language", nullptr, SEC_DISPLAY, ui_lang, LANGS, optLanguage, applyLanguage),
+  MAPB("Language", nullptr, SEC_DISPLAY, ui_lang, LANGS, optLanguage, applyLanguage),
 #endif
   IDX("Brightness", nullptr, SEC_DISPLAY, display_brightness, 5, optBrightness, applyBrightness),
 #endif
@@ -439,9 +463,9 @@ static const Setting ALL[] = {
   IDX("Summer time", "An hour ahead, changed by itself", SEC_TIME, dst_rule, NodePrefs::DST_COUNT, optDst, nullptr),
   SW("12-hour clock", "AM / PM instead of 24 h", SEC_TIME, clock_12h, nullptr),
 #if FEAT_CLOCK_SECONDS_SETTING   // not on e-ink: no redraw every second
-  MAP("Clock seconds", "On the home clock", SEC_TIME, clock_hide_seconds, INVERTED, nullptr, nullptr),
+  MAPB("Clock seconds", "On the home clock", SEC_TIME, clock_hide_seconds, INVERTED, nullptr, nullptr),
 #endif
-  MAP("Time from GPS", "Off: a fix leaves the clock as it is", SEC_TIME, gps_time_off, INVERTED, nullptr, applyGpsTime),
+  MAPB("Time from GPS", "Off: a fix leaves the clock as it is", SEC_TIME, gps_time_off, INVERTED, nullptr, applyGpsTime),
 
   SW("Imperial units", "Miles and feet", SEC_UNITS, units_imperial, nullptr),
 
@@ -554,7 +578,7 @@ static const Setting ALL[] = {
 
   // PG_MORE: rows the frontends draw themselves, here for the console.
 #if FEAT_DISPLAY_ROTATION_SETTING && defined(DISPLAY_ROTATION)
-  MAP("Rotation", "The screen turned round", SEC_SCREEN, display_rotation, ROTATION, optRotation, applyDisplay),
+  MAPB("Rotation", "The screen turned round", SEC_SCREEN, display_rotation, ROTATION, optRotation, applyDisplay),
 #endif
 #if FEAT_JOYSTICK_ROTATION_SETTING
   IDX("Joystick", "Its directions turned by", SEC_SCREEN, joystick_rotation, 4, optJoystick, nullptr),
@@ -576,7 +600,7 @@ static const Setting ALL[] = {
 #if defined(CARDKB_I2C)
   IDX("CardKB", "The external keyboard's layout", SEC_KEYBOARD, keyboard_cardkb_compact, 2, optCardKb, nullptr),
 #endif
-  MAP("Direct messages", nullptr, SEC_CHATS, dm_show_all, INVERTED, optAllFav, nullptr),
+  MAPB("Direct messages", nullptr, SEC_CHATS, dm_show_all, INVERTED, optAllFav, nullptr),
   IDX("Channels", nullptr, SEC_CHATS, ch_fav_only, 2, optAllFav, nullptr),
   IDX("Rooms", nullptr, SEC_CHATS, room_fav_only, 2, optAllFav, nullptr),
   // The clock's three fields (L2: Home; L1: the clock page and lock screen).
@@ -640,6 +664,7 @@ static int indexOf(uint16_t offset) {
 #undef IDX
 #undef SW
 #undef MAP
+#undef MAPB
 #undef MAPF
 #undef FLAGBIT
 #undef COUNT_OF
@@ -668,35 +693,78 @@ static void writeRaw(NodePrefs& p, const Setting& s, int32_t v) {
   else f[0] = (uint8_t)v;
 }
 
-// Current index. A stored value outside the table reads as the nearest entry
-// (e.g. an auto-off time set on another frontend).
+// Where the field's value goes among the choices when it is none of the
+// table's steps (any = 1): after the steps below it. -1: it is one of them,
+// or the setting shows no other values.
+static int extraAt(const NodePrefs& p, const Setting& s) {
+  if (!s.values || !s.any) return -1;
+  const int32_t raw = readRaw(p, s);
+  int below = 0;
+  for (uint8_t i = 0; i < s.count; i++) {
+    if (s.values[i] == raw) return -1;
+    if (s.values[i] < raw) below++;
+  }
+  return below;
+}
+// How many choices there are now: the steps, and the field's own value when
+// it is none of them.
+static uint8_t choices(const NodePrefs& p, const Setting& s) {
+  return (uint8_t)(s.count + (extraAt(p, s) >= 0 ? 1 : 0));
+}
+// Choice k as the step it is (an index into values), or CURRENT.
+static uint8_t entry(const NodePrefs& p, const Setting& s, uint8_t k) {
+  const int x = extraAt(p, s);
+  if (x < 0 || k < x) return k;
+  return k == x ? CURRENT : (uint8_t)(k - 1);
+}
+// Step i (an index into values) as a choice.
+static uint8_t choiceOf(const NodePrefs& p, const Setting& s, uint8_t i) {
+  const int x = extraAt(p, s);
+  return (uint8_t)(x >= 0 && i >= x ? i + 1 : i);
+}
+// Choice k's label.
+static const char* option(const NodePrefs& p, const Setting& s, uint8_t k, char* buf, int n) {
+  const uint8_t e = entry(p, s, k);
+  if (e == CURRENT) s_raw = readRaw(p, s);
+  s.option(e, buf, n, p);
+  return buf;
+}
+
+// The current choice. A value no step has is its own choice (any = 1), or
+// reads as the nearest step (a fixed set, a list index out of range).
 static uint8_t get(const NodePrefs& p, const Setting& s) {
   int32_t raw = readRaw(p, s);
   if (!s.values && s.count == 2 && !s.option) return raw != 0;   // a switch: any non-zero is on (advert_loc_policy 2 from the app)
   if (!s.values) return raw >= 0 && raw < s.count ? (uint8_t)raw : 0;
+  const int x = extraAt(p, s);
+  if (x >= 0) return (uint8_t)x;
   uint8_t best = 0;
   int32_t best_d = INT32_MAX;
   for (uint8_t i = 0; i < s.count; i++) {
     int32_t d = s.values[i] > raw ? s.values[i] - raw : raw - s.values[i];
     if (d < best_d) { best_d = d; best = i; }
   }
-  return best;
+  return choiceOf(p, s, best);
 }
+// Choice v; the field's own value, chosen, stays as it is.
 static void set(NodePrefs& p, const Setting& s, uint8_t v) {
-  if (v >= s.count) return;
-  writeRaw(p, s, s.values ? s.values[v] : v);
+  if (v >= choices(p, s)) return;
+  const uint8_t e = entry(p, s, v);
+  if (e == CURRENT) return;
+  writeRaw(p, s, s.values ? s.values[e] : e);
 }
 // The current value as text ("UTC+2", "3.4 V"); a switch as `on` / `off`.
 static const char* text(const NodePrefs& p, const Setting& s, char* buf, int n,
                         const char* on = nullptr, const char* off = nullptr) {
   uint8_t v = get(p, s);
-  if (s.option) s.option(v, buf, n, p);
+  if (s.option) option(p, s, v, buf, n);
   else snprintf(buf, n, "%s", v ? (on ? on : TR("On")) : (off ? off : TR("Off")));
   return buf;
 }
-// One step along the values, wrapping; then the setting's side effect.
+// One step along the choices, wrapping; then the setting's side effect.
 static void step(NodePrefs& p, const Setting& s, int dir, UiCore& core) {
-  set(p, s, (uint8_t)((get(p, s) + s.count + dir) % s.count));
+  const uint8_t n = choices(p, s);
+  set(p, s, (uint8_t)((get(p, s) + n + dir) % n));
   if (s.changed) s.changed(core);
 }
 

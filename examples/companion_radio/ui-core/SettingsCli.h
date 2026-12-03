@@ -694,8 +694,8 @@ static bool parse(const NodePrefs& p, const settings::Setting& st, const char* v
     return false;
   }
   char buf[24];
-  for (int i = 0; i < st.count; i++) {
-    st.option((uint8_t)i, buf, sizeof(buf), p);
+  for (int i = 0; i < settings::choices(p, st); i++) {
+    settings::option(p, st, (uint8_t)i, buf, sizeof(buf));
     if (sameText(v, buf)) { index = i; return true; }
   }
   char* end;
@@ -708,7 +708,7 @@ static bool parse(const NodePrefs& p, const settings::Setting& st, const char* v
   }
   // A table: one of its stored values (one between would read back as another).
   int32_t raw = (int32_t)(st.size == settings::FLOAT_X100 ? d * 100 + (d < 0 ? -0.5 : 0.5) : d);
-  for (int i = 0; i < st.count; i++) if (st.values[i] == raw) { index = i; return true; }
+  for (int i = 0; i < st.count; i++) if (st.values[i] == raw) { index = settings::choiceOf(p, st, (uint8_t)i); return true; }
   return false;
 }
 
@@ -717,8 +717,8 @@ static void choices(const NodePrefs& p, const settings::Setting& st, char* out, 
   if (!st.option) { snprintf(out, n, "on, off"); return; }
   int o = 0;
   char buf[24];
-  for (int i = 0; i < st.count && o < n - 1; i++) {
-    st.option((uint8_t)i, buf, sizeof(buf), p);
+  for (int i = 0; i < settings::choices(p, st) && o < n - 1; i++) {
+    settings::option(p, st, (uint8_t)i, buf, sizeof(buf));
     o += snprintf(out + o, n - o, "%s%s", i ? ", " : "", buf);
   }
 }
@@ -1091,8 +1091,8 @@ static void opts(NodePrefs* p, const Key& k, char* reply, int n) {
   int o = snprintf(reply, n, "> %s/%s|%s|%s", settings::pageTitle(settings::sectionPage(st.section)),
                    settings::sectionTitle(st.section), st.label, settings::text(*p, st, buf, sizeof(buf), "on", "off"));
   if (!st.option) { snprintf(reply + o, n - o, "|on|off"); return; }
-  for (int v = 0; v < st.count && o < n - 1; v++) {
-    st.option((uint8_t)v, buf, sizeof(buf), *p);
+  for (int v = 0; v < settings::choices(*p, st) && o < n - 1; v++) {
+    settings::option(*p, st, (uint8_t)v, buf, sizeof(buf));
     if (o + 1 + (int)strlen(buf) >= n - 5) { snprintf(reply + o, n - o, "|..."); break; }   // room for "|..." too
     o += snprintf(reply + o, n - o, "|%s", buf);
   }
