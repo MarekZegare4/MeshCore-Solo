@@ -559,7 +559,7 @@ def t_routes(d, out):
 
 @test("lang-pack")
 def t_lang_pack(d, out):
-    """A language pack (Polish, made from po/pl.po) put on: the screen in it, the console English; then put back as it was."""
+    """A language pack (Polish, made from po/pl.po) put on: the screen in it, the console English; then the device as it was (its own pack made again from its .po)."""
     try:
         info = langpack.dev_info(d.dev)
     except DeviceError as e:
@@ -567,6 +567,11 @@ def t_lang_pack(d, out):
     if info["state"] != 0:
         raise Skip(langpack.describe(info))
     had = info["id"]
+    if had and info["code"] != "pl":   # its pack can't be read back: put back from its .po, if there is one
+        try:
+            had_data = langpack.make(info["code"])
+        except SystemExit:
+            raise Skip(f"it has a {info['code']} pack, which this test would replace for good")
     lang_was = d.cli.get("get display.language") if had else None
     data = langpack.make("pl")
     t0 = time.time()
@@ -582,11 +587,17 @@ def t_lang_pack(d, out):
               f"opts: {d.cli.run('opts display.language')!r}")
         shot(d, out, "lang-pl.png")
     finally:
-        if not had:   # it had none: off again, and the language it showed
+        if not had:   # it had none: off again
             langpack.delete(d.dev)
+        else:         # its own pack back, and the language it showed
+            if info["code"] != "pl":
+                langpack.put(d.dev, had_data)
+            d.cli.put("set display.language " + lang_was)
     if not had:
         check(langpack.dev_info(d.dev)["id"] == 0, "the pack didn't come off")
-    return f"{len(data)} bytes in {secs:.1f} s" + ("" if not had else ", left on (it had a pack)")
+    else:
+        check(d.cli.get("get display.language") == lang_was, f"display.language isn't {lang_was} again")
+    return f"{len(data)} bytes in {secs:.1f} s" + ("" if not had else f", its {info['code']} pack put back")
 
 
 def shot_raw(d, rle=False):

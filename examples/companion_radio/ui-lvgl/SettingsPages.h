@@ -671,11 +671,14 @@ void UITask::applyLanguage() {
   if (_screen == SCR_SETTINGS_NAV) rebuildSoon(&UITask::rebuildSchemaSettings);
 }
 
-// A language pack came or went (the configurator): Home, built again, so no
-// widget is left with the replaced pack's texts (a button matrix keeps the
-// pointers it was given; LangPack.h keeps that pack readable until the next).
+// A language pack came or went (the configurator, the console: never inside
+// an LVGL event): Home, built again in the language now, its popups closed.
+// No widget keeps a pointer into a pack (segmented() copies its texts), so
+// this is for the language shown, not for safety.
 void UITask::languagePackChanged() {
-  rebuildSoon(&UITask::showHome);
+  if (_nav_overlay) navClosePopup();
+  pickerClose();
+  showHome();
 }
 
 void UITask::rebuildSchemaSettings() {

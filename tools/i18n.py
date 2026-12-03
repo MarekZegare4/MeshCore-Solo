@@ -556,10 +556,10 @@ def build_tables():
             for l in lits:
                 out.append("    " + l)
             out.append("    ;")
-            out.append('  static const Lang L = { %d, "%s", %s, %d, H, O, T, %s, nullptr };'
+            out.append('  static const Lang L = { %d, "%s", %s, %d, H, O, T, %s, sizeof(T) - 1, nullptr };'
                        % (lid, code, c_literal(name.encode("utf-8")), len(rows), RULE_ENUM[rule]))
         else:
-            out.append('  static const Lang L = { %d, "%s", %s, 0, nullptr, nullptr, "", %s, nullptr };'
+            out.append('  static const Lang L = { %d, "%s", %s, 0, nullptr, nullptr, "", %s, 0, nullptr };'
                        % (lid, code, c_literal(name.encode("utf-8")), RULE_ENUM[rule]))
         out.append("  return &L;")
         out.append("}")

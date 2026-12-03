@@ -77,6 +77,11 @@ TEST(LangPack, PutOnIsShown) {
   EXPECT_STREQ(TR("Sound"), "Sound");
   EXPECT_EQ(cli("set display.language pl"), "OK");   // by its code too
   EXPECT_EQ(i18n::activeId(), 1);
+  EXPECT_EQ(cli("set display.language 0"), "OK");    // and by its place, as any list
+  EXPECT_EQ(i18n::activeId(), 0);
+  EXPECT_EQ(cli("set display.language 1"), "OK");
+  EXPECT_EQ(i18n::activeId(), 1);
+  EXPECT_NE(cli("set display.language 2"), "OK");
 }
 
 // A second pack replaces the first: the new texts, and the old pack's texts

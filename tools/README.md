@@ -175,7 +175,7 @@ uv run tools/route.py delete 2                              # route 2 of the lis
 
 The screen in another language: ESP32 boards flashed once over USB with the
 full image, which brings the `lang` partition, and nRF52 boards with QSPI
-flash (the L1s, Watch13, T-Echo Lite), where the pack is a file. The pack is made from
+flash (the L1s, Watch13, GAT562 30S), where the pack is a file. The pack is made from
 `examples/companion_radio/i18n/po/<code>.po`; see
 [docs/solo/developer/i18n.md](../docs/solo/developer/i18n.md).
 

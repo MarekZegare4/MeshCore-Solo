@@ -704,7 +704,8 @@ static bool parse(const NodePrefs& p, const settings::Setting& st, const char* v
   double d = strtod(v, &end);
   if (end == v || *end) return false;
   if (!st.values) {   // a list: its index
-    if (d < 0 || d >= st.count || d != (int)d) return false;
+    const int n = st.size == settings::LANG_LIST ? settings::choices(p, st) : st.count;   // Language: the languages there are
+    if (d < 0 || d >= n || d != (int)d) return false;
     index = (int)d;
     return true;
   }

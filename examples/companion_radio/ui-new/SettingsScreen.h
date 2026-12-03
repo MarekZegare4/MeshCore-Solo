@@ -711,6 +711,7 @@ public:
     _edit_pos = _edit_ble_pin = false;
     _edit_lock_pass = false;
     _lock_pass_first[0] = '\0';
+    buildSections();   // rows that come and go (Language, with a pack put on or taken off)
     if (!keep) resetList();
     _editor.freq.active = false;
     _clock_ed.active = false;

@@ -1062,15 +1062,24 @@ static int32_t s_settings_y = 0;                    // Settings' scroll, kept wh
 // lv_buttonmatrix does by default: a swipe starting on a screen's tabs (to
 // scroll the list under them back up) switched the tab.
 // `map` holds English (TRN): the button matrix keeps the pointers it is given,
-// so the translated ones go in an array of its own, freed with it.
+// so the translated texts are copied into a block of its own, freed with it --
+// never a pointer into a language pack, which a later pack replaces.
 static lv_obj_t* segmented(lv_obj_t* parent, const char** map, int sel, int w, int h,
                            uint32_t item = theme::SURFACE_2) {
   lv_obj_t* m = lv_buttonmatrix_create(parent);
   int n = 0;
   while (map[n] && map[n][0]) n++;
-  const char** tm = (const char**)lv_malloc((n + 1) * sizeof(const char*));
-  for (int i = 0; i < n; i++) tm[i] = strcmp(map[i], "\n") ? i18n::tr(map[i]) : map[i];
-  tm[n] = "";
+  size_t len = 1;
+  for (int i = 0; i < n; i++) len += strlen(strcmp(map[i], "\n") ? i18n::tr(map[i]) : map[i]) + 1;
+  const char** tm = (const char**)lv_malloc((n + 1) * sizeof(const char*) + len);
+  char* text = (char*)(tm + n + 1);
+  for (int i = 0; i < n; i++) {
+    const char* t = strcmp(map[i], "\n") ? i18n::tr(map[i]) : map[i];
+    tm[i] = text;
+    text += strlen(strcpy(text, t)) + 1;
+  }
+  *text = '\0';
+  tm[n] = text;
   lv_buttonmatrix_set_map(m, tm);
   lv_obj_add_event_cb(m, [](lv_event_t* e) { lv_free(lv_event_get_user_data(e)); }, LV_EVENT_DELETE, tm);
   lv_buttonmatrix_set_button_ctrl_all(m, (lv_buttonmatrix_ctrl_t)(LV_BUTTONMATRIX_CTRL_CHECKABLE | LV_BUTTONMATRIX_CTRL_CLICK_TRIG));

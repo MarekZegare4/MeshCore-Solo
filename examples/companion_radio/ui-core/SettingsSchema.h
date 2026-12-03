@@ -429,10 +429,10 @@ static const Setting ALL[] = {
 
   // A row a board has no use for is left out here, so no frontend, console
   // or configurator offers it.
-#if FEAT_BRIGHTNESS_SETTING
 #if I18N_HAS_LANGS || I18N_PACKS   // a language besides English, built in or as a pack
   { "Language", nullptr, SEC_DISPLAY, NP_OFF(ui_lang), 0, optLanguage, applyLanguage, nullptr, LANG_LIST, 0, 0 },
 #endif
+#if FEAT_BRIGHTNESS_SETTING
   IDX("Brightness", nullptr, SEC_DISPLAY, display_brightness, 5, optBrightness, applyBrightness),
 #endif
 #if !defined(AUTO_OFF_MILLIS) || AUTO_OFF_MILLIS != 0   // 0: the screen never goes off by itself

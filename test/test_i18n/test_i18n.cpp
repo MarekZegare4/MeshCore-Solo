@@ -294,3 +294,31 @@ TEST(I18nPack, BlocksRefused) {
   const_cast<uint8_t*>(i18n::at(P, (uint32_t)file.size() - 100))[0] ^= 1;
   EXPECT_FALSE(i18n::pack::parse(P, (uint32_t)file.size(), L));
 }
+
+// A plural in the firmware whose row in the pack has one text (the pack made
+// when it was no plural): English, never the next row or past the pack.
+TEST(I18nPack, FewerFormsIsEnglish) {
+  const std::vector<Row> rows = manyRows(1500);
+  for (bool blocks : { false, true }) {
+    const std::vector<uint8_t> file = blockPack(rows, true);
+    std::vector<uint8_t> dev;
+    i18n::Pages P;
+    i18n::Lang L = {};
+    if (blocks) {
+      const uint32_t head = writeFile(dev, file);
+      ASSERT_TRUE(i18n::pack::pagesOf(P, dev.data(), BS, DEVICE_BLOCKS, head, (uint32_t)file.size()));
+      ASSERT_TRUE(i18n::pack::parse(P, (uint32_t)file.size(), L));
+    } else {
+      ASSERT_TRUE(i18n::pack::parse(file.data(), (uint32_t)file.size(), L));
+    }
+    i18n::activeRef() = &L;
+    for (const Row& r : rows) {
+      if (r.en == "%d node") continue;
+      EXPECT_STREQ(i18n::trp(r.en.c_str(), "many", 1), r.text.c_str());
+      EXPECT_STREQ(i18n::trp(r.en.c_str(), "many", 2), "many") << r.en;   // the last row too
+      EXPECT_STREQ(i18n::trp(r.en.c_str(), "many", 5), "many") << r.en;
+    }
+    EXPECT_STREQ(TRP("%d node", "%d nodes", 5), "%d w\xC4\x99z\xC5\x82\xC3\xB3w");
+    i18n::activeRef() = nullptr;
+  }
+}

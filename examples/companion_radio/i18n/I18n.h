@@ -103,6 +103,7 @@ struct Lang {
   const uint32_t* offsets; // into text
   const char*     text;    // a plural's forms follow one another, each ending in \0
   uint8_t         plural;  // PluralRule
+  uint32_t        text_len;// a row's texts end where the next row's start, the last one here
   const Pages*    pages;   // a pack in blocks: the three above are read through it
 };
 
@@ -129,28 +130,53 @@ struct English {
   English& operator=(const English&) = delete;
 };
 
-inline const char* find(uint32_t h) {
-  const Lang* L = activeRef();
-  if (!L || englishDepth() > 0) return nullptr;
+inline uint32_t offsetOf(const Lang* L, uint32_t i) {
+  return L->pages ? word(*L->pages, L->pages->offsets + 4 * i) : L->offsets[i];
+}
+inline const char* textAt(const Lang* L, uint32_t off) {
+  return L->pages ? (const char*)at(*L->pages, L->pages->text + off) : L->text + off;
+}
+// The active language's row for h: where its texts start in the text, and
+// where the next row's do. False: none (or English is on).
+inline bool row(uint32_t h, const Lang*& L, uint32_t& off, uint32_t& end) {
+  L = activeRef();
+  if (!L || englishDepth() > 0) return false;
   const Pages* P = L->pages;
   int lo = 0, hi = (int)L->count - 1;
   while (lo <= hi) {
     int mid = (lo + hi) >> 1;
     uint32_t m = P ? word(*P, P->hashes + 4 * mid) : L->hashes[mid];
-    if (m == h) return P ? (const char*)at(*P, P->text + word(*P, P->offsets + 4 * mid)) : L->text + L->offsets[mid];
+    if (m == h) {
+      off = offsetOf(L, mid);
+      end = (uint32_t)mid + 1 < L->count ? offsetOf(L, mid + 1) : L->text_len;
+      return true;
+    }
     if (m < h) lo = mid + 1; else hi = mid - 1;
   }
-  return nullptr;
+  return false;
+}
+inline const char* find(uint32_t h) {
+  const Lang* L;
+  uint32_t off, end;
+  return row(h, L, off, end) ? textAt(L, off) : nullptr;
 }
 inline const char* lookup(uint32_t h, const char* en) {
   const char* t = find(h);
   return t ? t : en;
 }
+// The form for n, its forms one after another in the row. A row with fewer
+// forms than the rule has (a pack made when the text was no plural) is
+// English: a step never leaves the row.
 inline const char* plural(uint32_t h, const char* one, const char* many, unsigned long n) {
-  const char* t = find(h);
-  if (!t) return n == 1 ? one : many;
-  for (int k = pluralForm(activeRef()->plural, n); k > 0; k--) t += strlen(t) + 1;
-  return t;
+  const Lang* L;
+  uint32_t off, end;
+  if (!row(h, L, off, end)) return n == 1 ? one : many;
+  for (int k = pluralForm(L->plural, n); k > 0; k--) {
+    off += (uint32_t)strnlen(textAt(L, off), end - off) + 1;
+    if (off >= end) return n == 1 ? one : many;
+  }
+  const char* t = textAt(L, off);
+  return *t ? t : n == 1 ? one : many;   // not the padding after a row
 }
 
 // A symbol (or any fixed prefix) and a translated text in one buffer, alive to
@@ -197,7 +223,7 @@ inline const Lang*& packRef() { static const Lang* P = nullptr; return P; }
 // The languages there are: English first (no table: id 0, count 0), any built
 // in (a test build), then the pack -- in place of a built-in one of its id.
 inline const Lang* const* languages(int* n) {
-  static const Lang EN = { 0, "en", "English", 0, nullptr, nullptr, "", PL_ONE, nullptr };
+  static const Lang EN = { 0, "en", "English", 0, nullptr, nullptr, "", PL_ONE, 0, nullptr };
   static const Lang* const BUILT[] = { &EN I18N_GEN_LANGS };
   static const Lang* L[sizeof(BUILT) / sizeof(BUILT[0]) + 1];
   const Lang* P = packRef();

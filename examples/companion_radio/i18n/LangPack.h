@@ -27,7 +27,7 @@
 // text, not an erased sector, until its screen is built again. The slot is
 // erased only when the next pack goes there.
 //
-// nRF52 with QSPI flash (the L1s, Watch13, T-Echo Lite): a file on the
+// nRF52 with QSPI flash (the L1s, Watch13, GAT562 30S): a file on the
 // flash's LittleFS, /lang.pack, read through the QSPI's XIP window where its
 // blocks lie (I18n.h's Pages: no text crosses a block, as tools/i18n.py lays
 // the pack out). An upload is written to /lang.new and renamed when whole;
@@ -106,6 +106,7 @@ inline bool parse(Pages& P, uint32_t avail, Lang& L, uint32_t* stamp = nullptr) 
   if (count && (text_len == 0 || *at(P, size - 1) != 0)) return false;   // the last text ends in the pack
   for (uint32_t i = 0; i < count; i++) {
     if (word(P, P.offsets + 4 * i) >= text_len) return false;
+    if (i && word(P, P.offsets + 4 * i) <= word(P, P.offsets + 4 * (i - 1))) return false;   // rows in order: one ends where the next starts
     if (i && word(P, P.hashes + 4 * i) <= word(P, P.hashes + 4 * (i - 1))) return false;   // sorted, as the search needs
   }
   // In blocks: every text ends in its own (the last byte of each is a NUL)
@@ -120,6 +121,7 @@ inline bool parse(Pages& P, uint32_t avail, Lang& L, uint32_t* stamp = nullptr) 
   L.code = (const char*)(p + 24);
   L.name = (const char*)(p + 32);
   L.count = count;
+  L.text_len = text_len;
   if (P.n == 1) {   // one piece: read as a built-in table
     L.hashes = (const uint32_t*)(p + P.hashes);
     L.offsets = (const uint32_t*)(p + P.offsets);

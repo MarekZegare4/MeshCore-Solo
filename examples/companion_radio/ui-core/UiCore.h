@@ -650,8 +650,6 @@ public:
     admin.onReply(pub_key, text);
     _host->onAdminStateChanged();
   }
-  // A contact / channel went away (deleted here, from the app, or evicted):
-  // drop every pref keyed on it, then let the frontend refresh.
   // A language pack put on (or taken off) the device: the language picked
   // anew from the prefs (MyMeshLang.h set them), and the screen built again
   // so nothing keeps showing the texts of the pack it replaced.
@@ -660,6 +658,8 @@ public:
     if (_host) _host->languagePackChanged();
   }
 
+  // A contact / channel went away (deleted here, from the app, or evicted):
+  // drop every pref keyed on it, then let the frontend refresh.
   void onContactRemoved(const uint8_t* pub_key) override {
     if (pub_key) {
       clearDMUnread(pub_key);
