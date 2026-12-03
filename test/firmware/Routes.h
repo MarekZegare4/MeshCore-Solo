@@ -65,7 +65,7 @@ inline std::string gpsAt(double north, double east) {
   double la, lo;
   offset(north, east, la, lo);
   char cmd[64];
-  snprintf(cmd, sizeof(cmd), "gps %.6f,%.6f", la, lo);
+  snprintf(cmd, sizeof(cmd), "fakegps %.6f,%.6f", la, lo);
   return cli(cmd);
 }
 

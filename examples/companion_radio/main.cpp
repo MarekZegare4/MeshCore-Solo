@@ -15,6 +15,11 @@
 static bool g_sim_ready = false;
 #endif
 
+#if defined(ENABLE_WIFI_INTERFACE) && defined(ENABLE_ESP_MDNS)
+#define HAS_ESP_MDNS
+#include <ESPmDNS.h>
+#endif
+
 #ifdef DISPLAY_HAS_BUSY_PUMP
 // Run from the e-ink driver's BUSY-pin wait (DisplayDriver::setBusyPumpFn(),
 // wired in setup() below) so packets landing during a refresh are pulled off
@@ -315,7 +320,14 @@ void setup() {
 
 // add bluetooth interface
 #if defined(BLE_PIN_CODE)
-  bluetooth_interface.begin(BLE_NAME_PREFIX, the_mesh.getNodePrefs()->node_name, the_mesh.getBLEPin());
+  // `set ble.name`: the whole name, no prefix; empty = the prefix + node name
+  const char* ble_prefix = BLE_NAME_PREFIX;
+  char* ble_name = the_mesh.getNodePrefs()->node_name;
+  if (the_mesh.getNodePrefs()->ble_name[0]) {
+    ble_prefix = "";
+    ble_name = the_mesh.getNodePrefs()->ble_name;
+  }
+  bluetooth_interface.begin(ble_prefix, ble_name, the_mesh.getBLEPin());
   interface_manager.addInterface(InterfaceType::Bluetooth, &bluetooth_interface);
 #endif
 
@@ -373,6 +385,36 @@ void setup() {
 #if defined(ETHERNET_ENABLED)
   ethernet_interface.begin();
   interface_manager.addInterface(InterfaceType::Ethernet, &ethernet_interface);
+#endif
+
+#ifdef HAS_ESP_MDNS
+  const char* nodeName = the_mesh.getNodeName();
+
+  // "meshcore_" prefix + sanitized node name, capped at 63 chars (max DNS label length)
+  char mdnsName[64];
+  const size_t prefixLen = snprintf(mdnsName, sizeof(mdnsName), "meshcore_");
+  size_t pos = prefixLen;
+  for (size_t i = 0; nodeName[i] != '\0' && pos < sizeof(mdnsName) - 1; ++i) {
+    const char c = nodeName[i];
+    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+        (c >= '0' && c <= '9') || c == '-' || c == '_') {
+      mdnsName[pos++] = c;
+    }
+  }
+  mdnsName[pos] = '\0';
+
+  if (!MDNS.begin(mdnsName)) {
+    WIFI_DEBUG_PRINTLN("mDNS failed to start!");
+  } else {
+    MDNS.addService("meshcore", "tcp", TCP_PORT);
+    MDNS.addServiceTxt("meshcore", "tcp", "node-name", nodeName);
+    MDNS.addServiceTxt("meshcore", "tcp", "firmware-version", FIRMWARE_VERSION);
+    char protocol[12];
+    snprintf(protocol, sizeof(protocol), "%d", (int)FIRMWARE_VER_CODE);
+    MDNS.addServiceTxt("meshcore", "tcp", "protocol-version", (const char*)protocol);
+    MDNS.addServiceTxt("meshcore", "tcp", "build-date", __DATE__);
+    MDNS.addServiceTxt("meshcore", "tcp", "build-time", __TIME__);
+  }
 #endif
 
 // add hardware serial interface

@@ -39,6 +39,7 @@ protected:
   unsigned long _marquee_next_at = 0;
   DisplayDriver(int w, int h) { _w = w; _h = h; }
   void setDimensions(int w, int h) { _w = w; _h = h; }
+  void setLogicalSize(int w, int h) { setDimensions(w, h); }   // upstream's name for it (NV3001B)
 
   // Registered via setBusyPumpFn() below; drivers whose underlying vendor
   // library exposes a hook for its blocking hardware wait (e.g. GxEPD2's
@@ -54,9 +55,12 @@ public:
   virtual bool isOn() = 0;
   virtual bool isEink() { return false; } // default to non-eink, override in eink drivers
   virtual void forceFullRefresh() {} // next refresh will be full for eink
+  virtual void setBusyHook(void (*hook)()) {} // eink: hook is called repeatedly while waiting for panel refresh
   virtual void turnOn() = 0;
+  virtual void turnOn(int max_partial) { turnOn(); }
   virtual void turnOff() = 0;
   virtual void showPoweredOff() {} // e-ink: a panel keeps its last frame, so leave it saying so
+  virtual void turnOff(bool blank) { turnOff(); }
   virtual void clear() = 0;
   virtual void startFrame(ColorVal bkg = UIColor::window_bkg) = 0;
   virtual void setTextSize(int sz) = 0;

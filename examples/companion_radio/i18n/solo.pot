@@ -3,52 +3,52 @@ msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 
-#: examples/companion_radio/NodePrefs.h:264
+#: examples/companion_radio/NodePrefs.h:270
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:762
 msgid "Latin"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:264
+#: examples/companion_radio/NodePrefs.h:270
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:762
 msgid "Cyrillic"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:264
+#: examples/companion_radio/NodePrefs.h:270
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:762
 msgid "Greek"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:333
+#: examples/companion_radio/NodePrefs.h:339
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:326
 msgid "Once"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:333
+#: examples/companion_radio/NodePrefs.h:339
 msgid "Daily"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:333
+#: examples/companion_radio/NodePrefs.h:339
 msgid "Weekdays"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:333
+#: examples/companion_radio/NodePrefs.h:339
 msgid "Weekends"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:702
+#: examples/companion_radio/NodePrefs.h:712
 msgid "Arrive"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:702
+#: examples/companion_radio/NodePrefs.h:712
 msgid "Leave"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:702
+#: examples/companion_radio/NodePrefs.h:712
 msgid "Both"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:744
 #: examples/companion_radio/NodePrefs.h:754
+#: examples/companion_radio/NodePrefs.h:764
 #: examples/companion_radio/ui-core/RepeaterControl.h:75
 #: examples/companion_radio/ui-core/RepeaterControl.h:78
 #: examples/companion_radio/ui-core/RepeaterControl.h:81
@@ -109,24 +109,24 @@ msgstr ""
 msgid "Off"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:744
+#: examples/companion_radio/NodePrefs.h:754
 msgid "7d"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:744
+#: examples/companion_radio/NodePrefs.h:754
 msgid "30d"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:744
+#: examples/companion_radio/NodePrefs.h:754
 msgid "90d"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:754
+#: examples/companion_radio/NodePrefs.h:764
 #: examples/companion_radio/ui-lvgl/SosScreen.h:41
 msgid "0-hop"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:754
+#: examples/companion_radio/NodePrefs.h:764
 #: examples/companion_radio/ui-lvgl/QuickScreen.h:186
 #: examples/companion_radio/ui-lvgl/SosScreen.h:41
 msgid "Flood"

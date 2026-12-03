@@ -77,6 +77,7 @@ SRCS=(
   src/helpers/ConfigSerializer.cpp
   src/helpers/DynamicConfigSerializer.cpp
   src/helpers/CommonRadioPrefs.cpp
+  src/helpers/CommonGpsPrefs.cpp
   src/helpers/DeviceDiag.cpp
   src/helpers/IdentityStore.cpp
   src/helpers/RegionMap.cpp

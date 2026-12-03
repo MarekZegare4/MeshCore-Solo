@@ -190,6 +190,10 @@ so its documentation applies:
 | `get radio.fem.rxgain`, `set radio.fem.rxgain on` | Heltec V4 only: the extra receive amplifier in front of the radio, `on` / `off` |
 | `get name`, `set name …` | The device name |
 | `get pin`, `set pin 123456` | The Bluetooth PIN, `0` for a random one; used from the next start |
+| `get ble.name`, `set ble.name …`, `set ble.name` | The Bluetooth name the phone sees, whole (no `MeshCore-` in front); empty for the default; used from the next start |
+| `gps`, `gps on`, `gps off`, `gps period 5m` | The GPS: its state; on, off (Settings › GPS); the pause between fixes (`s`, `m`, `h`, at most a day, `0` always on; Settings › Power › GPS power saving), which turns it on |
+| `gps fix`, `gps once`, `gps sync`, `gps firstfix 2m`, `gps fix_stats`, `gps diag` | The last fix; one fix now; the clock from the next fix; how long to search before the first fix (`0` no limit); time to fix; what the receiver sent |
+| `get adc.multiplier`, `set adc.multiplier 1.5` | Battery voltage scale, on the boards that have one (`0` the board's own) |
 | `get tz.offset`, `set tz.offset 1` | Time zone, in hours from UTC (the winter one when summer time is on) |
 | `clock`, `time 2026-11-14 12:30`, `time 1794655800` | The local date and time; set it as local time or as seconds since 1970 (UTC), back too |
 | `get lat`, `set lat …`, `get lon`, `set lon …` | The fixed position |

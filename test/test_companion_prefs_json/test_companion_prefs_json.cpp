@@ -66,6 +66,7 @@ void fill(NodePrefs& p) {
   text(p.locator_label, sizeof(p.locator_label));
   text(p.sos_ack, sizeof(p.sos_ack));
   text(p.sos_msg, sizeof(p.sos_msg));
+  text(p.ble_name, sizeof(p.ble_name));
   for (auto& m : p.custom_msgs) text(m, sizeof(m));
   for (int i = 0; i < NodePrefs::USER_RADIO_PRESET_MAX; i++) {
     auto& r = p.user_radio_presets[i];
@@ -74,7 +75,7 @@ void fill(NodePrefs& p) {
   }
   p.airtime_factor = 1.5f; p.freq = 869.618f; p.bw = 62.5f; p.rx_delay_base = 2.25f;
   p.tx_delay_factor = 0.75f; p.direct_tx_delay_factor = 0.125f;
-  p.repeater_freq = 433.875f; p.repeater_bw = 125.0f;
+  p.repeater_freq = 433.875f; p.repeater_bw = 125.0f; p.adc_multiplier = 1.875f;
   p.client_repeat = 1;   // a flag in the file (as upstream's "disable")
 }
 

@@ -37,6 +37,11 @@ public:
   // From RadioLib's SX1262::setFrequency(): RADIOLIB_CHECK_RANGE(freq, 150.0f, 960.0f, ...).
   void getFreqBounds(float& min_mhz, float& max_mhz) const override { min_mhz = 150.0f; max_mhz = 960.0f; }
 
+  bool lastRxHadCRC() override {
+    bool crc = true;
+    ((CustomSX1262 *)_radio)->getLoRaRxHeaderInfo(NULL, &crc);
+    return crc;
+  }
   // Duty-cycling, BUSY high is the chip asleep: asking it anything would wake
   // it deaf, and it can't be hearing a packet then anyway.
   bool isReceivingPacket() override {
@@ -81,6 +86,7 @@ public:
     return (int)(100 * sleep_us / (rx_us + sleep_us));
   }
 
+  bool supportsRxBoostedGain() const override { return true; }
   bool setRxBoostedGainMode(bool en) override {
     _wd_rx_boosted_gain = en;
     return ((CustomSX1262 *)_radio)->setRxBoostedGainMode(en) == RADIOLIB_ERR_NONE;

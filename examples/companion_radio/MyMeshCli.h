@@ -186,6 +186,57 @@ bool MyMesh::handleCliCommand(const char* command, char* reply, int n) {
 }
 
 // CommonRadioPrefs::handleCommand's keys, over this firmware's NodePrefs.
+#if ENV_INCLUDE_GPS == 1
+// "<n>[s|m|h|d]", seconds by default (as upstream's `gps period`).
+static bool cliDuration(const char* text, uint32_t& seconds) {
+  char* end;
+  unsigned long v = strtoul(text, &end, 10);
+  unsigned long mult = *end == 'm' ? 60 : *end == 'h' ? 3600 : *end == 'd' ? 86400 : 1;
+  if (mult > 1 || *end == 's') end++;
+  if (end == text || *end || v > 86400UL / mult) return false;
+  seconds = (uint32_t)(v * mult);
+  return true;
+}
+
+// Upstream's GPS commands (CommonGpsPrefs::handleCommand). On/off and the
+// period go through the sensor manager's settings, as the device's own
+// Settings do -- it keeps a live consumer's hold on the GPS (trail, live
+// share), which setting the provider directly would break. The rest
+// (status, fix, once, firstfix, guard, fence, sync) is upstream's own.
+bool MyMesh::cliGpsCommand(const char* command, char* reply, int n) {
+  if (memcmp(command, "gps", 3) != 0 || (command[3] != 0 && command[3] != ' ')) return false;
+  const bool have = sensors.getLocationProvider() != nullptr;
+  const bool on = strcmp(command, "gps on") == 0, off = strcmp(command, "gps off") == 0;
+  if (on || off) {
+    if (!have) { snprintf(reply, n, "Error, gps toggle not found"); return true; }
+    _prefs.gps_enabled = on ? 1 : 0;
+    applyGpsPrefs();
+    savePrefs();
+    snprintf(reply, n, "OK");
+    return true;
+  }
+  if (memcmp(command, "gps period ", 11) == 0) {
+    uint32_t sec;
+    if (!cliDuration(&command[11], sec)) snprintf(reply, n, "Error, invalid gps period");
+    else if (!have) snprintf(reply, n, "Error, gps provider not found");
+    else {
+      _prefs.gps_interval = sec;
+      _prefs.gps_enabled = 1;   // as upstream: setting a period turns the GPS on
+      applyGpsPrefs();
+      savePrefs();
+      snprintf(reply, n, "OK");
+    }
+    return true;
+  }
+  char buf[160];   // upstream's replies are up to 160 bytes
+  buf[0] = 0;
+  if (!_prefs.getGpsPrefs()->handleCommand(command, sensors, buf)) return false;
+  snprintf(reply, n, "%s", buf);
+  if (_prefs.isDirty()) savePrefs();
+  return true;
+}
+#endif
+
 bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
   if (strcmp(command, "get radio") == 0) {
     char freq[16], bw[16];
@@ -247,6 +298,42 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
   }
   if (strcmp(command, "gps diag") == 0) {   // issue #72: how and when the GPS answered
     sensors.formatGpsDiag(reply, n);
+    return true;
+  }
+#if ENV_INCLUDE_GPS == 1
+  if (cliGpsCommand(command, reply, n)) return true;
+#endif
+  if (strcmp(command, "get ble.name") == 0) {
+    if (_prefs.ble_name[0]) snprintf(reply, n, "> %s", _prefs.ble_name);
+    else snprintf(reply, n, "> %s%s", BLE_NAME_PREFIX, _prefs.node_name);
+    return true;
+  }
+  if (strcmp(command, "set ble.name") == 0 || memcmp(command, "set ble.name ", 13) == 0) {
+    const char* name = command[12] ? &command[13] : "";   // empty: back to the default
+    if (*name && !AdvertDataParser::isValidName(name)) { snprintf(reply, n, "Error, bad chars"); return true; }
+    StrHelper::strncpy(_prefs.ble_name, name, sizeof(_prefs.ble_name));
+    savePrefs();
+    if (*name) snprintf(reply, n, "> BLE name is now %s (reboot to apply)", _prefs.ble_name);
+    else snprintf(reply, n, "> BLE name reset to %s%s (reboot to apply)", BLE_NAME_PREFIX, _prefs.node_name);
+    return true;
+  }
+  if (memcmp(command, "set adc.multiplier ", 19) == 0) {
+    char* end;
+    float mult = strtof(&command[19], &end);
+    if (end == &command[19] || !(mult >= 0.0f && mult <= 10.0f)) snprintf(reply, n, "Error, must be from 0 to 10");
+    else if (!board.setAdcMultiplier(mult)) snprintf(reply, n, "Error: unsupported");
+    else {
+      _prefs.adc_multiplier = mult;
+      savePrefs();
+      if (mult == 0.0f) snprintf(reply, n, "OK - using default board multiplier");
+      else snprintf(reply, n, "OK - multiplier set to %s", StrHelper::ftoa3(mult));
+    }
+    return true;
+  }
+  if (strcmp(command, "get adc.multiplier") == 0) {
+    float mult = board.getAdcMultiplier();
+    if (mult == 0.0f) snprintf(reply, n, "Error: unsupported");
+    else snprintf(reply, n, "> %s", StrHelper::ftoa3(mult));
     return true;
   }
   if (strcmp(command, "get dutycycle") == 0) {

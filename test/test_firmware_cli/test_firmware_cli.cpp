@@ -502,4 +502,48 @@ TEST(SettingsCli, LanguageLeavesTheConsoleEnglish) {
   EXPECT_EQ(i18n::activeId(), 0);
 }
 
+// ── Upstream's companion commands (MeshCore 1.19) ───────────────────────────
+
+// "gps period": the pause between acquisitions, in the prefs as "int" and
+// upstream's "period"; setting one turns the GPS on, as upstream's does.
+TEST(CompanionCli, GpsPeriod) {
+  EXPECT_EQ(cli("gps period 5m"), "OK");
+  EXPECT_EQ(cli("gps period"), "> 300");
+  EXPECT_NE(prefsFile().find("period:300"), std::string::npos) << prefsFile();
+  EXPECT_NE(prefsFile().find("en:1"), std::string::npos) << prefsFile();
+  EXPECT_EQ(cli("gps period 2x"), "Error, invalid gps period");
+  EXPECT_EQ(cli("gps period 2d"), "Error, invalid gps period");   // more than a day
+  EXPECT_EQ(cli("gps period"), "> 300");
+  EXPECT_EQ(cli("gps period 0"), "OK");
+  EXPECT_EQ(cli("gps period"), "> 0 (continuous)");
+  EXPECT_EQ(cli("gps off"), "OK");
+  EXPECT_NE(prefsFile().find("en:0"), std::string::npos) << prefsFile();
+  EXPECT_EQ(get("gps"), "off");
+}
+
+// "gps on" / "gps off" are the device's own GPS switch (Settings), not the
+// test build's fake fix ("fakegps").
+TEST(CompanionCli, GpsOnOffIsTheSwitch) {
+  EXPECT_EQ(cli("gps on"), "OK");
+  EXPECT_EQ(get("gps"), "on");
+  EXPECT_EQ(cli("gps off"), "OK");
+  EXPECT_EQ(get("gps"), "off");
+}
+
+TEST(CompanionCli, BleName) {
+  EXPECT_EQ(cli("set ble.name Szlak"), "> BLE name is now Szlak (reboot to apply)");
+  EXPECT_EQ(cli("get ble.name"), "> Szlak");
+  EXPECT_NE(prefsFile().find("ble_name:\"Szlak\""), std::string::npos) << prefsFile();
+  EXPECT_EQ(cli("set ble.name a:b"), "Error, bad chars");
+  EXPECT_TRUE(startsWith(cli("set ble.name"), "> BLE name reset to "));
+  EXPECT_EQ(cli("get ble.name").find("Szlak"), std::string::npos);
+}
+
+// The sim's board has no battery ADC to scale.
+TEST(CompanionCli, AdcMultiplierUnsupported) {
+  EXPECT_EQ(cli("get adc.multiplier"), "Error: unsupported");
+  EXPECT_EQ(cli("set adc.multiplier 1.5"), "Error: unsupported");
+  EXPECT_EQ(cli("set adc.multiplier 11"), "Error, must be from 0 to 10");
+}
+
 FIRMWARE_TEST_MAIN()

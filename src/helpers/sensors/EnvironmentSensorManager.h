@@ -20,21 +20,23 @@ protected:
   uint8_t      next_available_channel = TELEM_CHANNEL_SELF + 1;
 
   bool     gps_detected = false;
-  bool     gps_active = false;           // physically powered on right now
   uint32_t gps_update_interval_sec = 1;
 
   #if ENV_INCLUDE_GPS
   LocationProvider* _location;
-  bool     gps_master_enabled = false;   // user's on/off intent (Settings/bot/CLI) -- distinct
-                                          // from gps_active, which duty-cycling now flips on its own
-  // Duty-cycling: while enabled, GPS sleeps for gps_duty_sleep_sec between
-  // acquisitions instead of running continuously. 0 = disabled (today's
-  // always-on behaviour). Skipped entirely while _gps_keep_awake is held by
-  // a live consumer (background trail/live-share/locator, or a screen that
-  // needs a fresh reading right now) -- see setGpsKeepAwake().
-  uint32_t gps_duty_sleep_sec = 0;
+  // GPS power saving: the provider's periodic acquisition does the cycling,
+  // its period (setGpsPeriod(): the "gps_interval" setting, `gps period`) the
+  // pause between acquisitions, 0 = always on. While a live consumer holds
+  // _gps_keep_awake (background trail / live share / locator, or a screen that
+  // needs a fresh reading now) the provider runs continuously: its period is
+  // kept in _gps_period_saved and set to 0, and put back after. The user's
+  // on/off is the provider's isGpsOn(), whether it is powered right now its
+  // isActive().
   bool     _gps_keep_awake = false;
-  uint32_t _gps_duty_phase_until = 0;
+  bool     _gps_period_held = false;     // the period is in _gps_period_saved, the provider's is 0
+  uint32_t _gps_period_saved = 0;
+  uint32_t gpsPause() const { return _gps_period_held ? _gps_period_saved : _location->getGpsPeriod(); }
+  bool     _gps_was_active = false;      // isActive() at the last loop(), for _gps_just_woke
   bool     _gps_just_woke = false;       // one-shot; consumed by UITask to reset locator state
   uint32_t _gps_search_until = 0;        // searchGps(): listening for a module not heard at the start (0: not)
   bool     _gps_on_when_found = false;   // saved as on: switched on when the search hears it
@@ -47,10 +49,11 @@ protected:
   static const uint32_t GPS_LATE_SEARCH_MS = 30000;   // after the start's 5 s, for a GPS saved as on
   // The last fix taken from the receiver, kept apart from node_lat/lon (which
   // the app, `set lat/lon` and the device can overwrite with a typed position):
-  // lets telemetry give the position out while the GPS naps between
-  // duty-cycle fixes -- see gpsFixFresh(). Call after node_* hold the fix.
+  // telemetry gives the position out while it is recent, also while the GPS
+  // sleeps between acquisitions -- see gpsFixFresh().
   double   _gps_fix_lat = 0, _gps_fix_lon = 0, _gps_fix_alt = 0;
   uint32_t _gps_last_fix_ms = 0;
+  unsigned long _gps_fix_acquired = 0;   // the provider's LastFix::acquiredAt of the fix noted
   bool     _gps_fix_seen = false;
   void     noteGpsFix() {
     _gps_fix_lat = node_lat; _gps_fix_lon = node_lon; _gps_fix_alt = node_altitude;
@@ -58,14 +61,10 @@ protected:
   }
   bool     gpsFixFresh() const;
   uint32_t gpsFixWindowMs() const;
-  void gpsDutyCycleLoop();
+  void applyGpsKeepAwake();
   void start_gps();
   void stop_gps();
   void initBasicGPS();
-  #ifdef RAK_BOARD
-  void rakGPSInit();
-  bool gpsIsAwake(uint8_t ioPin);
-  #endif
   #endif
 
 public:
@@ -75,7 +74,7 @@ public:
   void setGpsKeepAwake(bool on) override { _gps_keep_awake = on; }
   bool consumeGpsWakeEvent() override { bool w = _gps_just_woke; _gps_just_woke = false; return w; }
   bool isGpsDutySleeping() const override {
-    return gps_master_enabled && gps_duty_sleep_sec > 0 && !_gps_keep_awake && !gps_active;
+    return _location->isGpsOn() && gpsPause() > 0 && !_gps_period_held && !_location->isActive();
   }
   bool isGPSDetected() const override { return gps_detected; }
   bool searchGps(uint32_t ms) override;

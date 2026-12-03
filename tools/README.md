@@ -278,7 +278,7 @@ from [`ui-core/TestHooks.h`](../examples/companion_radio/ui-core/TestHooks.h):
 | `key <up\|down\|left\|right\|enter\|cancel\|next\|prev\|select\|home\|menu> [long]` | A key press (held, with `long`), waking the screen first as a real one does. Not on the L2 |
 | `btn down`, `btn up` | The one button of a one-button board pressed, let go: gestures timed as for the real one |
 | `ui` | `> <screen>\|<banner or ->\|<locked 0/1>\|<display on/off>\|<banners so far>`; Home with its page, `home/tools`; the count tells a new banner from one still up with the same text |
-| `gps <lat>,<lon>[,<alt m>]`, `gps off` | A GPS fix there for every screen, the trail and the route guide; the real receiver again |
+| `fakegps <lat>,<lon>[,<alt m>]`, `fakegps off` | A GPS fix there for every screen, the trail and the route guide; the real receiver again |
 | `follow <slot> [reversed]`, `follow off` | Follow a planned route (as Routes › Follow), stop |
 | `guide` | `> <state>,<slot>,<m left>,<m off>,<header>`: state 0 off, 1 on the route, 2 off it, 3 finished |
 | `trail on\|off\|clear`, `trail` | Record the trail, stop, empty it; `> <recording 0/1>,<points>` |

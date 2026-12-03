@@ -73,7 +73,7 @@ class Nearby : public ::testing::Test {
 protected:
   static void SetUpTestSuite() {
     ASSERT_EQ(cli("set autoadd 1"), "OK");   // heard nodes aren't made contacts: they stay "heard"
-    ASSERT_EQ(cli("gps 49.25,19.95"), "OK");
+    ASSERT_EQ(cli("fakegps 49.25,19.95"), "OK");
     pass(2000);
   }
   void TearDown() override {

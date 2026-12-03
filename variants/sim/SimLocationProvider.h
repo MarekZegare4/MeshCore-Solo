@@ -37,7 +37,7 @@ public:
   void begin() override { }
   void stop() override { }
   void loop() override { }
-  bool isEnabled() override { return _valid; }
+  bool isActive() override { return _valid; }
   void sendSentence(const char* sentence) override { }
 
   void set(float lat_deg, float lon_deg, float alt_m = 0.0f) {

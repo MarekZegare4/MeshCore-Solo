@@ -45,7 +45,7 @@ struct Walk {
   }
   ~Walk() {
     cli("follow off");
-    cli("gps off");
+    cli("fakegps off");
     if (slot >= 0) ask({ CMD_ROUTE, R_DELETE, (uint8_t)slot });
   }
   // "ui": "> screen|alert|locked|display|seq".
@@ -56,7 +56,7 @@ struct Walk {
     double la, lo;
     offset(north, east, la, lo);
     char cmd[64];
-    snprintf(cmd, sizeof(cmd), "gps %.6f,%.6f", la, lo);
+    snprintf(cmd, sizeof(cmd), "fakegps %.6f,%.6f", la, lo);
     ASSERT_EQ(cli(cmd), "OK");
   }
   // ms of time going by, a banner noted whenever a new one shows.
@@ -240,12 +240,12 @@ TEST(Routes, FollowErrors) {
 }
 
 TEST(Routes, FakeFixRefusesBadPositions) {
-  EXPECT_EQ(cli("gps 91,0"), "Error, out of range");
-  EXPECT_EQ(cli("gps 0,181"), "Error, out of range");
-  EXPECT_EQ(cli("gps nowhere"), "Error, gps <lat>,<lon>[,<alt m>] or gps off");
-  EXPECT_EQ(cli("gps 49.2,19.9x"), "Error, gps <lat>,<lon>[,<alt m>] or gps off");
-  EXPECT_EQ(cli("gps 49.2319,19.9817,1500"), "OK");
-  EXPECT_EQ(cli("gps off"), "OK");
+  EXPECT_EQ(cli("fakegps 91,0"), "Error, out of range");
+  EXPECT_EQ(cli("fakegps 0,181"), "Error, out of range");
+  EXPECT_EQ(cli("fakegps nowhere"), "Error, fakegps <lat>,<lon>[,<alt m>] or fakegps off");
+  EXPECT_EQ(cli("fakegps 49.2,19.9x"), "Error, fakegps <lat>,<lon>[,<alt m>] or fakegps off");
+  EXPECT_EQ(cli("fakegps 49.2319,19.9817,1500"), "OK");
+  EXPECT_EQ(cli("fakegps off"), "OK");
 }
 
 // ── Track back ──────────────────────────────────────────────────────────────

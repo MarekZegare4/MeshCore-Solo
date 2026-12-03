@@ -177,10 +177,6 @@ void WioTrackerL2Board::stayOffUnlessPlugged() {
 void WioTrackerL2Board::begin() {
   stayOffUnlessPlugged();   // first: before the 3 s wait for a serial monitor below
 
-  // GNSS UART: NMEA arrives at ~500 B/s and the main loop can stall for
-  // hundreds of ms on SD tile decodes; the 256-byte default overflowed
-  Serial1.setRxBufferSize(1024);
-
   uint32_t t0 = millis();
   while (!Serial && millis() - t0 < 3000) { delay(50); }
   MESH_DEBUG_PRINTLN("WioTrackerL2Board: ESP32Board init");

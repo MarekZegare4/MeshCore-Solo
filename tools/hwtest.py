@@ -826,14 +826,14 @@ def t_gps(d, out):
     need_hooks(d)
     lat, lon = 49.2319, 19.9817
     try:
-        d.cli.put(f"gps {lat},{lon},1500")
+        d.cli.put(f"fakegps {lat},{lon},1500")
         time.sleep(1.5)
-        r = d.cli.run("gps 91,0")
+        r = d.cli.run("fakegps 91,0")
         check(r.startswith("Error"), f"91 N taken: {r!r}")
-        r = d.cli.run("gps nowhere")
+        r = d.cli.run("fakegps nowhere")
         check(r.startswith("Error"), f"a bad position taken: {r!r}")
     finally:
-        d.cli.put("gps off")
+        d.cli.put("fakegps off")
 
 
 LAT0, LON0 = 49.25, 19.95
@@ -868,7 +868,7 @@ class Walk:
     def __exit__(self, *exc):
         (self.out / f"{self.name}.txt").write_text("\n".join(self.log) + "\n\nalerts: " + ", ".join(self.alerts) + "\n")
         self.d.cli.run("follow off")
-        self.d.cli.run("gps off")
+        self.d.cli.run("fakegps off")
         if self.slot is not None:
             try:
                 self.d.dev.ask(bytes([route.CMD_ROUTE, route.DELETE, self.slot]), 0)
@@ -878,7 +878,7 @@ class Walk:
 
     def put(self, north, east):
         la, lo = offset(LAT0, LON0, north, east)
-        self.d.cli.put(f"gps {la:.6f},{lo:.6f}")
+        self.d.cli.put(f"fakegps {la:.6f},{lo:.6f}")
 
     def follow(self, reversed=False):
         self.d.cli.put(f"follow {self.slot}" + (" reversed" if reversed else ""))
@@ -1168,7 +1168,7 @@ def t_coverage_crash(d, out):
     try:
         d.cli.put("cov auto off")
         d.cli.get("cov home 0,0 0")
-        d.cli.put(f"gps {LAT0},{LON0}")
+        d.cli.put(f"fakegps {LAT0},{LON0}")
         time.sleep(2.5)
         d.cli.put("cov on")
         for _ in range(20):
@@ -1196,7 +1196,7 @@ def t_coverage_crash(d, out):
     finally:
         d.cli.run("cov off")
         d.cli.run("cov clear")
-        d.cli.run("gps off")
+        d.cli.run("fakegps off")
         la, lo, rr = home0.split(",")
         d.cli.run(f"cov home {la},{lo} {rr}")
         d.cli.run("cov auto " + ("on" if auto else "off"))
@@ -1216,7 +1216,7 @@ def t_compass(d, out):
     if not d.knows("compass.view"):
         raise Skip("no compass state in this build")
     opener = "open" if d.knows("open home") else "idle"
-    if d.cli.run("gps off").startswith("Error"):
+    if d.cli.run("fakegps off").startswith("Error"):
         return compass_mag(d, out, opener)
     b, g = math.radians(44), math.radians(84)
     with Walk(d, out, "compass") as w:
@@ -1354,7 +1354,7 @@ def t_coverage(d, out):
     made, auto = None, st["auto"]
     try:
         d.cli.put("cov auto off")
-        d.cli.put(f"gps {LAT0},{LON0}")
+        d.cli.put(f"fakegps {LAT0},{LON0}")
         time.sleep(2.5)
         st = cov_state(d)
         if st["home"]:
@@ -1384,7 +1384,7 @@ def t_coverage(d, out):
         d.cli.run("cov off")
         if made:
             d.cli.run(f"cov rm {made}")
-        d.cli.run("gps off")
+        d.cli.run("fakegps off")
         d.cli.run("cov auto " + ("on" if auto else "off"))
     return f"a row recorded, {made} finished, deleted"
 
@@ -1406,7 +1406,7 @@ def t_coverage_home(d, out):
     a = (int(LAT0 * 1e6), int(LON0 * 1e6))
     b = (int((LAT0 + 0.02) * 1e6), a[1])   # ~2.2 km north
     def fix(p):
-        d.cli.put(f"gps {p[0] / 1e6:.6f},{p[1] / 1e6:.6f}")
+        d.cli.put(f"fakegps {p[0] / 1e6:.6f},{p[1] / 1e6:.6f}")
         time.sleep(2.5)
     def rows_at_least(k, secs):
         for _ in range(secs):
@@ -1457,7 +1457,7 @@ def t_coverage_home(d, out):
     finally:
         d.cli.run("cov off")
         d.cli.run("cov clear")
-        d.cli.run("gps off")
+        d.cli.run("fakegps off")
         la, lo, rr = home0.split(",")
         d.cli.run(f"cov home {la},{lo} {rr}")
         d.cli.run("cov auto " + ("on" if auto else "off"))

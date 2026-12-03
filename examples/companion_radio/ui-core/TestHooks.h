@@ -5,9 +5,9 @@
 // has none of this, so nothing here is reachable over Bluetooth on a device
 // people carry. `ver` says "+test" on such a build.
 //
-//   gps <lat>,<lon>[,<alt m>]  a fix there, as the GPS would give it: every
-//                              screen, the trail and the route guide see it
-//   gps off                    the real receiver again
+//   fakegps <lat>,<lon>[,<alt m>]  a fix there, as the GPS would give it:
+//                              every screen, the trail and the route guide see it
+//   fakegps off                the real receiver again
 //   guide                      the route guide, "> state,slot,left m,off m,label"
 //                              (state 0 off, 1 on route, 2 off route, 3 finished)
 //   target <lat>,<lon>|off     the Locator's target a spot there (RAM: not saved), or none
@@ -107,7 +107,32 @@ public:
   void begin() override  { real->begin(); }
   void stop() override   { real->stop(); }
   void loop() override   { real->loop(); }
-  bool isEnabled() override { return real->isEnabled(); }
+  bool isActive() override { return real->isActive(); }
+  // The GPS's power and cycling are the board's provider's.
+  bool isGpsOn() const override { return real->isGpsOn(); }
+  void setGpsOn(bool on) override { real->setGpsOn(on); }
+  void setGpsPeriod(uint32_t s) override { real->setGpsPeriod(s); }
+  uint32_t getGpsPeriod() const override { return real->getGpsPeriod(); }
+  void setFirstFixTimeout(uint32_t s) override { real->setFirstFixTimeout(s); }
+  uint32_t getFirstFixTimeout() const override { return real->getFirstFixTimeout(); }
+  bool startOnce() override { return real->startOnce(); }
+  uint32_t getAcquisitionAge() const override { return real->getAcquisitionAge(); }
+  bool hasHardwareEnableState() const override { return real->hasHardwareEnableState(); }
+  bool isHardwareEnabled() const override { return real->isHardwareEnabled(); }
+  bool detect(uint32_t ms) override { return real->detect(ms); }
+  GpsGuard* getGuard() override { return real->getGuard(); }
+  bool getClockOffset(long& o) override { return real->getClockOffset(o); }
+  bool applyTimeNow() override { return real->applyTimeNow(); }
+  FixStats getFixStats() const override { return real->getFixStats(); }
+  // A fake fix is a fresh one each time it is read: the sensor manager
+  // notes a fix by its acquiredAt.
+  LastFix getLastFix() const override {
+    if (!on) return real->getLastFix();
+    LastFix f;
+    f.valid = true; f.latitude = lat; f.longitude = lon; f.altitude = alt_mm;
+    f.satellites = 9; f.timestamp = real->getTimestamp(); f.acquiredAt = millis(); f.fixMode = 3;
+    return f;
+  }
   void formatDiagnostics(char* out, size_t n) override {
     if (on) snprintf(out, n, "fake fix (test build)");
     else real->formatDiagnostics(out, n);
@@ -302,16 +327,16 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     pathCmd(core.route, cmd[4] ? cmd + 5 : cmd + 4, reply, n);
     return true;
   }
-  if (!strncmp(cmd, "gps ", 4)) {
-    const char* a = cmd + 4;
+  if (!strncmp(cmd, "fakegps ", 8)) {   // not "gps ...": those are upstream's GPS commands
+    const char* a = cmd + 8;
     if (!install(sensors)) { snprintf(reply, n, "Error, no GPS on this board"); return true; }
     if (!strcmp(a, "off")) { fake().on = false; snprintf(reply, n, "OK"); return true; }
     char* e;
     const double la = strtod(a, &e);
-    if (e == a || *e != ',') { snprintf(reply, n, "Error, gps <lat>,<lon>[,<alt m>] or gps off"); return true; }
+    if (e == a || *e != ',') { snprintf(reply, n, "Error, fakegps <lat>,<lon>[,<alt m>] or fakegps off"); return true; }
     const char* b = e + 1;
     const double lo = strtod(b, &e);
-    if (e == b || (*e && *e != ',')) { snprintf(reply, n, "Error, gps <lat>,<lon>[,<alt m>] or gps off"); return true; }
+    if (e == b || (*e && *e != ',')) { snprintf(reply, n, "Error, fakegps <lat>,<lon>[,<alt m>] or fakegps off"); return true; }
     const double al = *e ? strtod(e + 1, nullptr) : 0;
     if (la < -90 || la > 90 || lo < -180 || lo > 180) { snprintf(reply, n, "Error, out of range"); return true; }
     fake().lat = lround(la * 1e6);

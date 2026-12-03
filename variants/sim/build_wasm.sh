@@ -86,6 +86,7 @@ SRCS=(
   src/helpers/ClientACL.cpp
   src/helpers/CommonCLI.cpp
   src/helpers/CommonRadioPrefs.cpp
+  src/helpers/CommonGpsPrefs.cpp
   src/helpers/ConfigSerializer.cpp
   src/helpers/DynamicConfigSerializer.cpp
   src/helpers/DeviceDiag.cpp

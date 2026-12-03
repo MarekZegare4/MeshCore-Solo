@@ -27,6 +27,9 @@ public:
   void blocksEnd() { wire->setClock(restoreClk); }
   void sendBlock(uint8_t page, uint8_t col, uint8_t len);
 };
+#if defined(PIN_OLED_CS) != defined(PIN_OLED_DC)
+  #error "SPI OLED requires both PIN_OLED_CS and PIN_OLED_DC"
+#endif
 
 class SSD1306Display : public DisplayDriver {
   SSD1306Paged display;
@@ -51,7 +54,11 @@ class SSD1306Display : public DisplayDriver {
 #endif
 public:
   SSD1306Display(RefCountedDigitalPin* peripher_power=NULL) : DisplayDriver(128, 64), 
+#if defined(PIN_OLED_CS) && defined(PIN_OLED_DC)
+      display(128, 64, &SPI, PIN_OLED_DC, PIN_OLED_RESET, PIN_OLED_CS),
+#else
       display(128, 64, &Wire, PIN_OLED_RESET),
+#endif
       _peripher_power(peripher_power)
   {
     _isOn = false; 

@@ -47,7 +47,7 @@ protected:
   void TearDown() override {
     cli("follow off");
     cli("target off");
-    cli("gps off");
+    cli("fakegps off");
     if (slot >= 0) ask({ CMD_ROUTE, R_DELETE, (uint8_t)slot });
     pass(1100);
   }
@@ -63,7 +63,7 @@ TEST_F(CompassTest, NoFixNoHeading) {
   snprintf(cmd, sizeof(cmd), "target %.6f,%.6f", la, lo);
   ASSERT_EQ(cli(cmd), "OK");
   ASSERT_EQ(compass().status, OK);
-  cli("gps off");
+  cli("fakegps off");
   pass(1100);
   const Compass c = compass();
   EXPECT_TRUE(c.status == NO_FIX || c.status == GPS_OFF) << c;

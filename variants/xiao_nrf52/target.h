@@ -12,6 +12,7 @@
 #ifdef DISPLAY_CLASS
   #include <helpers/ui/NullDisplayDriver.h>
   #include <helpers/ui/MomentaryButton.h>
+
   extern DISPLAY_CLASS display;
   extern MomentaryButton user_btn;
 #endif

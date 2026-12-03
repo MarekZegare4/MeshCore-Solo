@@ -6,6 +6,7 @@
 #include <time.h>
 #include <helpers/ConfigSerializer.h>
 #include <helpers/DynamicConfigSerializer.h>
+#include <helpers/CommonGpsPrefs.h>
 
 // Firmware's own boot-default radio params — used both as the companion's
 // initial freq/sf/bw/cr (MyMesh.cpp) and, here, as the seed for a never-
@@ -180,6 +181,11 @@ struct NodePrefsFields {
   // 1 = the user switched Bluetooth off: it stays off after a reboot or
   // hibernate (main.cpp). USB keeps working either way.
   uint8_t  ble_off;
+  // The Bluetooth name the phone sees; empty = BLE_NAME_PREFIX + node name
+  // (upstream's `set ble.name`). Applied at the next start.
+  char     ble_name[32];
+  // Battery ADC multiplier, 0 = the board's default (upstream's `set adc.multiplier`).
+  float    adc_multiplier;
 #ifdef ENABLE_WIFI_INTERFACE
   // The app over WiFi (TCP), upstream's: an empty SSID uses the build's WIFI_SSID.
   char wifi_ssid[33];
@@ -500,6 +506,10 @@ struct NodePrefsFields {
   // ── GPS, trail & location sharing ─────────────────────────────────────
   uint8_t  gps_enabled;      // GPS enabled flag (0=disabled, 1=enabled)
   uint32_t gps_interval;     // GPS duty-cycle sleep window in seconds (0 = disabled, GPS stays continuous)
+  // Upstream's `gps firstfix` / `gps fence` / `gps guard`: -1 = the build's default.
+  int32_t  gps_first_fix;    // limit of an acquisition before the first fix, s (0 = none)
+  int32_t  gps_fence;        // GPS_GUARD fence, metres (0 = off)
+  uint8_t  gps_guard;        // GPS_GUARD on/off
   // Global measurement system for every distance/speed shown in the UI
   // (Nearby, Trail, navigate-to-point). 0=metric (default), 1=imperial.
   uint8_t  units_imperial;
@@ -910,7 +920,12 @@ class NodePrefs : public NodePrefsFields, public ConfigSerializer {
     s.def("hash_mode", path_hash_mode); s.def("multi_ack", multi_acks);
   }
   void gpsKeys(Section& s) {
-    s.def("en", gps_enabled); s.def("int", gps_interval); s.def("adv_loc", advert_loc_policy);
+    // Upstream's "period" is the pause between acquisitions, which "int" has
+    // always held here: both are written, "period" read last so a file from
+    // upstream firmware gives its period, not its read cadence.
+    s.def("en", gps_enabled); s.def("int", gps_interval); s.def("period", gps_interval);
+    s.def("adv_loc", advert_loc_policy);
+    s.def("ffix", gps_first_fix); s.def("fence", gps_fence); s.def("guard", gps_guard);
   }
   void repeatKeys(Section& s) {   // upstream keeps "disable", the inverse
     uint8_t off = client_repeat ? 0 : 1;
@@ -926,6 +941,7 @@ class NodePrefs : public NodePrefsFields, public ConfigSerializer {
     s.def("tel_base", telemetry_mode_base); s.def("tel_loc", telemetry_mode_loc);
     s.def("tel_env", telemetry_mode_env);
     s.def("tz_offset", tz_offset_hours);
+    s.def("ble_name", ble_name, sizeof(ble_name)); s.def("adc_mult", adc_multiplier);
   }
 
   // ── this firmware's ("solo") ──
@@ -1092,6 +1108,37 @@ class NodePrefs : public NodePrefsFields, public ConfigSerializer {
   FemPrefs fem;
   DynamicConfigSerializer custom;
 
+  // Upstream's GPS CLI (CommonGpsPrefs::handleCommand) on these fields. The
+  // keys are in gpsKeys(); a change marks NodePrefs dirty.
+  class GpsPrefs : public CommonGpsPrefs {
+    NodePrefs* _p;
+  protected:
+    void structure() override { }
+  public:
+    GpsPrefs(NodePrefs* p) : _p(p) { }
+    bool isGpsEnabled() const override { return _p->gps_enabled != 0; }
+    void setGpsEnabled(bool en) override { _p->gps_enabled = en ? 1 : 0; _p->markDirty(); }
+    uint32_t getGpsPeriod() const override { return _p->gps_interval; }
+    void setGpsPeriod(uint32_t sec) override { _p->gps_interval = sec; _p->markDirty(); }
+    bool getFirstFixTimeout(uint32_t& sec) const override {
+      if (_p->gps_first_fix < 0) return false;
+      sec = (uint32_t)_p->gps_first_fix;
+      return true;
+    }
+    void setFirstFixTimeout(uint32_t sec) override { _p->gps_first_fix = (int32_t)sec; _p->markDirty(); }
+    bool getGuardFence(uint32_t& m) const override {
+      if (_p->gps_fence < 0) return false;
+      m = (uint32_t)_p->gps_fence;
+      return true;
+    }
+    void setGuardFence(uint32_t m) override { _p->gps_fence = (int32_t)m; _p->markDirty(); }
+    bool getGuardEnabled(bool& en) const override { en = _p->gps_guard != 0; return true; }
+    void setGuardEnabled(bool en) override { _p->gps_guard = en ? 1 : 0; _p->markDirty(); }
+    bool isDirty() const override { return _p->isDirty(); }
+    void clearDirty() override { }
+  };
+  GpsPrefs gps_prefs;
+
 protected:
   void structure() override {
     def("name", node_name, sizeof(node_name));
@@ -1130,7 +1177,7 @@ public:
       lists_solo(this, &NodePrefs::listsSolo), gpio_solo(this, &NodePrefs::gpioSolo),
       msgs_solo(this, &NodePrefs::msgsSolo), lock_solo(this, &NodePrefs::lockSolo),
       sos_solo(this, &NodePrefs::sosSolo), cov_solo(this, &NodePrefs::covSolo),
-      fem(this), custom(&fem) {
+      fem(this), custom(&fem), gps_prefs(this) {
     clearFields();
   }
   // The sections point back at this object: it isn't copied.
@@ -1142,6 +1189,7 @@ public:
 
   // The board's settings (upstream's getCustom()), for Board::attachDynamicPrefs().
   KeyValueStore* getCustom() { return &custom; }
+  CommonGpsPrefs* getGpsPrefs() { return &gps_prefs; }
 #ifdef ENABLE_WIFI_INTERFACE
   #ifndef WIFI_SSID
     #define WIFI_SSID ""

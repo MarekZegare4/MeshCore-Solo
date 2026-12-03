@@ -44,6 +44,7 @@ class UITask;
 #include "NodePrefs.h"
 #include "ScopeList.h"
 #include "BotLog.h"
+#include <helpers/MeshEventListener.h>
 
 #include <RTClib.h>
 #include <helpers/ArduinoHelpers.h>
@@ -77,16 +78,13 @@ class UITask;
 
 #include <helpers/BaseChatMesh.h>
 #include <helpers/TransportKeyStore.h>
+#include <helpers/MeshEventListener.h>
 
 /* -------------------------------------------------------------------------------------- */
 
 #define REQ_TYPE_GET_STATUS             0x01 // same as _GET_STATS
 #define REQ_TYPE_KEEP_ALIVE             0x02
 #define REQ_TYPE_GET_TELEMETRY_DATA     0x03
-
-// Copied from simple_repeater
-#define CTL_TYPE_NODE_DISCOVER_REQ      0x80
-#define CTL_TYPE_NODE_DISCOVER_RESP     0x90
 
 struct AdvertPath {
   uint8_t pubkey_prefix[7];
@@ -112,31 +110,12 @@ struct DiscoverResult {
 class MyMesh : public BaseChatMesh, public DataStoreHost {
 public:
   // Everything MyMesh tells the on-device UI goes through this one interface
-  // (set with setListener()); MyMesh itself has no UI concepts. The first
-  // block mirrors upstream meshcore-dev/MeshCore's MyMesh::Listener (PR #3431
-  // and follow-ups) with identical names/signatures, so upstream merges stay
-  // mechanical. The second block is this fork's extensions -- events and
-  // device controls upstream doesn't have (yet). Every method there defaults
-  // to a no-op, so an upstream-style listener still works unchanged.
-  class Listener {
+  // (set with setListener()); MyMesh itself has no UI concepts. Upstream's
+  // events are its MeshEventListener; what is added here is this fork's --
+  // events and device controls upstream doesn't have (yet). Every method
+  // here defaults to a no-op, so an upstream-style listener still works.
+  class Listener : public MeshEventListener {
     public:
-      // ---- upstream MyMesh::Listener ----
-      virtual void onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t txt_type, uint32_t sender_timestamp, const char* text) = 0;
-      virtual void onChannelMessageRecv(mesh::Packet *pkt, ChannelDetails& channel_details, const char* text) = 0;
-      virtual void onQueueSizeChanged(int msgcount) = 0;
-      virtual void onDiscoveredContact(ContactInfo &contact, bool is_new, uint8_t path_len, const uint8_t* path) { }
-      virtual void onControlDataRecv(const mesh::Packet* pkt) { }
-      virtual void onChannelDataRecv(mesh::Packet *pkt, const mesh::GroupChannel &channel, uint16_t data_type,
-                                     const uint8_t *data, size_t data_len) { }
-      virtual void onACKRecv(uint32_t ack_crc) { }
-      virtual uint8_t onUnhandledRequest(const ContactInfo &contact, uint32_t sender_timestamp, const uint8_t *data,
-                                         uint8_t len, uint8_t *reply) { return 0; /* unknown request type */ }
-      virtual bool onUnhandledResponse(const ContactInfo &from, uint32_t tag, const uint8_t* data, uint8_t len) { return false; /* not handled */ }
-      virtual void onTraceRecv(mesh::Packet *pkt, uint32_t tag, uint32_t auth_code, uint8_t flags,
-                               const uint8_t *path_snrs, const uint8_t *path_hashes, uint8_t path_len) { }
-      virtual void onRawDataRecv(mesh::Packet *pkt) { }
-      virtual ~Listener() { }
-
       // ---- Solo fork extensions ----
       // onMessageRecv() plus the signed-message author prefix (a room post's
       // real author; extra_len 0 otherwise). MyMesh calls this one; the
@@ -244,7 +223,7 @@ public:
   // or none) and would move the SOS on the map of whoever follows it.
   void holdAutoAdvert(bool hold) { _auto_advert_held = hold; }
   void sendNodeDiscoverReq();
-  void enterCLIRescue();
+  void enterCLIRescue() override;
 
   int  getRecentlyHeard(AdvertPath dest[], int max_num);
   int  getDiscoverResults(DiscoverResult dest[], int max_count);
@@ -504,7 +483,7 @@ public:
   // a configurator's backup sets dozens of keys, and each /prefs.json write
   // takes about a second on the nRF52. Other callers (the UI, shutdown) still
   // write at once, taking the batch's changes with them.
-  void savePrefs() {
+  void savePrefs() override {
     if (_cli_batch && _in_cli) { _batch_dirty = true; return; }
     _store->savePrefs(_prefs, sensors.node_lat, sensors.node_lon);
     _batch_dirty = false;
@@ -620,14 +599,20 @@ public:
   }
 
 #if ENV_INCLUDE_GPS == 1
+  // The GPS settings to the sensors: the pause between acquisitions (0 =
+  // always on) before the on/off, as upstream's CommonGpsPrefs::apply() does,
+  // but through the sensor manager's settings, which keep a live consumer's
+  // hold on the GPS (EnvironmentSensorManager::applyGpsKeepAwake()).
   void applyGpsPrefs() {
-    sensors.setSettingValue("gps", _prefs.gps_enabled ? "1" : "0");
-    // gps_interval doubles as the GPS duty-cycle sleep window in seconds
-    // (0 = disabled, GPS stays continuous) -- see EnvironmentSensorManager::
-    // gpsDutyCycleLoop(). Max: 24 hours = 86400 seconds (5 digits + null).
     char interval_str[12];
     snprintf(interval_str, sizeof(interval_str), "%lu", (unsigned long)_prefs.gps_interval);
     sensors.setSettingValue("gps_interval", interval_str);
+    CommonGpsPrefs* gp = _prefs.getGpsPrefs();
+    gp->applyGuardReference(sensors);
+    uint32_t first_fix;
+    LocationProvider* loc = sensors.getLocationProvider();
+    if (loc && gp->getFirstFixTimeout(first_fix)) loc->setFirstFixTimeout(first_fix);
+    sensors.setSettingValue("gps", _prefs.gps_enabled ? "1" : "0");
   }
 #endif
 
@@ -702,6 +687,9 @@ private:
 
   void checkCLIRescueCmd();
   bool cliRadioCommand(const char* command, char* reply, int n);
+#if ENV_INCLUDE_GPS == 1
+  bool cliGpsCommand(const char* command, char* reply, int n);
+#endif
   bool handleCommand(const char* text, uint32_t sender_timestamp, char* reply);
   void checkSerialInterface();
   bool isValidClientRepeatFreq(uint32_t f) const;
