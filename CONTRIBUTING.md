@@ -36,6 +36,12 @@ the problem, not only the solution. Screens are small and every row costs
 something on the OLED and e-ink devices, so the use case decides where a
 feature goes.
 
+## Translations
+
+The device's screens can be translated. A translation is one `.po` file sent
+as a pull request; you see it on your own device without building any
+firmware. The steps: [Contributing a translation](./docs/solo/developer/i18n.md#contributing-a-translation).
+
 ## Code
 
 ### Branches
