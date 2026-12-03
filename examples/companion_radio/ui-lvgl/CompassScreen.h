@@ -133,7 +133,7 @@ void UITask::showCompass() {
 
 void UITask::buildCompass() {
   using namespace compassview;
-  lv_obj_t* body = newScreen("Compass", true);
+  lv_obj_t* body = newScreen(TR("Compass"), true);
   lv_obj_set_flex_flow(body, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(body, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_scrollable(body, false);
@@ -204,16 +204,16 @@ void UITask::refreshCompass() {
       char t[24];
       turnText(t, sizeof(t), st);
       setText(s_turn, t);
-      setTextFmt(s_dist, "Target  %s", dist);
+      setTextFmt(s_dist, TR("Target  %s"), dist);
     }
   } else {
     setText(s_deg, "");
     setText(s_degsign, "");
     setText(s_card, "--");
-    setText(s_hint, st.status == compassview::GPS_OFF ? "GPS is off - turn it on in Settings" : statusText(st.status));
+    setText(s_hint, st.status == compassview::GPS_OFF ? TR("GPS is off - turn it on in Settings") : statusText(st.status));
     if (st.goal) {   // standing still: where it lies
       setTextFmt(s_turn, "%d\xC2\xB0 %s", st.goal_deg, geo::bearingCardinal(st.goal_deg));
-      setTextFmt(s_dist, "Target  %s", dist);
+      setTextFmt(s_dist, TR("Target  %s"), dist);
     }
   }
   if (st.goal) lv_obj_remove_flag(s_goal_box, LV_OBJ_FLAG_HIDDEN);

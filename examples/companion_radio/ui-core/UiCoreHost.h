@@ -65,6 +65,8 @@ public:
   // A display pref changed through the settings schema (brightness, ...):
   // push it to the panel.
   virtual void applyDisplayPrefs() {}
+  // NodePrefs::ui_lang changed (i18n::setLanguage done): redraw the texts.
+  virtual void applyLanguage() {}
   // A sound pref changed through the schema (the volume): push it to the
   // speaker / buzzer.
   virtual void applySoundPrefs() {}

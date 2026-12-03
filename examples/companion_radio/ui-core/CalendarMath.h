@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#include "../i18n/I18n.h"
 
 namespace calmath {
 
@@ -34,19 +35,19 @@ inline int scanInts(const char* s, const char* seps, int* out, int max) {
   return n;
 }
 
-// Names, as the rest of the UI (English).
+// Names, in the UI's language.
 inline const char* monthAbbr(int mon) {   // 0 = January, as tm_mon
-  static const char* const M[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                                   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-  return M[((mon % 12) + 12) % 12];
+  static const char* const M[] = { TRN("Jan"), TRN("Feb"), TRN("Mar"), TRN("Apr"), TRN("May"), TRN("Jun"),
+                                   TRN("Jul"), TRN("Aug"), TRN("Sep"), TRN("Oct"), TRN("Nov"), TRN("Dec") };
+  return i18n::tr(M[((mon % 12) + 12) % 12]);
 }
 inline const char* wdayAbbr(int wday) {   // 0 = Sunday, as tm_wday
-  static const char* const W[] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
-  return W[((wday % 7) + 7) % 7];
+  static const char* const W[] = { TRN("Sun"), TRN("Mon"), TRN("Tue"), TRN("Wed"), TRN("Thu"), TRN("Fri"), TRN("Sat") };
+  return i18n::tr(W[((wday % 7) + 7) % 7]);
 }
 inline const char* colHead(int col) {     // a calendar's column, 0 = Monday
   static const char* const C[] = { "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su" };
-  return C[((col % 7) + 7) % 7];
+  return i18n::tr(C[((col % 7) + 7) % 7]);
 }
 
 // The hour on a 12-hour clock: 0 and 12 are 12. AM before noon.

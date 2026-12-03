@@ -132,7 +132,7 @@ void UITask::buildThread() {
   if (_thread_is_channel) {
     ChannelDetails ch;
     if (the_mesh.getChannel(_thread_channel, ch)) snprintf(title, sizeof(title), "%s", ch.name);   // as named: "#" marks a hashtag channel
-    else snprintf(title, sizeof(title), "Channel %d", _thread_channel);
+    else snprintf(title, sizeof(title), TR("Channel %d"), _thread_channel);
   } else {
     contactName(_thread_key, title, sizeof(title));
     ContactInfo c;
@@ -167,7 +167,7 @@ void UITask::buildThread() {
     lv_obj_set_style_bg_color(more, lv_color_hex(theme::SURFACE), 0);
     lv_obj_add_event_cb(more, onComposeMore, LV_EVENT_CLICKED, NULL);
     lv_obj_center(label(more, LV_SYMBOL_PLUS, THEME_FONT_BODY, theme::TEXT));
-    _compose_ta = textField(bar, "Message");   // FOCUSED while the keyboard is up
+    _compose_ta = textField(bar, TR("Message"));   // FOCUSED while the keyboard is up
     lv_obj_add_event_cb(_compose_ta, onComposeInsert, LV_EVENT_INSERT, NULL);
     lv_obj_add_event_cb(_compose_ta, onComposeChanged, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_set_width(_compose_ta, lv_display_get_horizontal_resolution(NULL) - 8 - 34 - 4);   // beside "+"
@@ -260,7 +260,7 @@ static lv_obj_t* newDivider(lv_obj_t* list) {
   lv_obj_set_style_pad_column(d, 6, 0);
   lv_obj_set_clickable(d, false);
   for (int i = 0; i < 3; i++) {
-    if (i == 1) { label(d, "New", THEME_FONT_SMALL, theme::ACCENT); continue; }
+    if (i == 1) { label(d, TR("New"), THEME_FONT_SMALL, theme::ACCENT); continue; }
     lv_obj_t* l = lv_obj_create(d);
     lv_obj_remove_style_all(l);
     lv_obj_set_height(l, 1);
@@ -414,8 +414,8 @@ static lv_obj_t* bubble(lv_obj_t* list, const char* from, const char* text, bool
     lv_obj_t* acts = flexBox(b, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(acts, 6, 0);
     lv_obj_set_style_pad_top(acts, 2, 0);
-    msgLocButton(acts, UI_SYMBOL_COMPASS " Go", false, true, own);
-    msgLocButton(acts, UI_SYMBOL_FLAG " Save", true, false, own);
+    msgLocButton(acts, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Go")), false, true, own);
+    msgLocButton(acts, i18n::Join(UI_SYMBOL_FLAG " ", TR("Save")), true, false, own);
   }
 
   if (!meta_in_header) {   // the age, then the delivery mark in its colour (as L1)
@@ -459,7 +459,7 @@ void UITask::messageLocationAction(int idx, bool save) {
     if (_core->waypoints.full()) { showToast(waypointsFull()); return; }
     if (_core->waypoints.add(m.lat, m.lon, rtc_clock.getCurrentTime(), m.label)) {
       char t[48];
-      snprintf(t, sizeof(t), "Saved %s", _core->waypoints.at(_core->waypoints.count() - 1).label);
+      snprintf(t, sizeof(t), TR("Saved %s"), _core->waypoints.at(_core->waypoints.count() - 1).label);
       showToast(t);
     }
     return;
@@ -573,7 +573,7 @@ uint32_t UITask::threadRowState(int i) const {
 }
 
 static void olderMessagesText(char* t, int sz, int left) {
-  snprintf(t, sz, LV_SYMBOL_UP "  Older messages (%d)", left);
+  snprintf(t, sz, i18n::Join(LV_SYMBOL_UP "  ", TR("Older messages (%d)")), left);
 }
 
 // Entry i's bubble (at the list's end) and its menu / position slots.
@@ -709,8 +709,8 @@ void UITask::rebuildThread(int n, int total, bool room) {
   _thread_new = -1;
   s_th_rows_n = s_msg_meta_n = s_msg_loc_n = n;
   s_th_rows_newest = _thread_skip == 0;   // a page back is built whole each time
-  if (_thread_skip > 0) pageButton(_thread_list, LV_SYMBOL_DOWN "  Newer messages", -1);
-  if (n == 0) label(_thread_list, "No messages yet", THEME_FONT_BODY, theme::TEXT_MUTED);
+  if (_thread_skip > 0) pageButton(_thread_list, i18n::Join(LV_SYMBOL_DOWN "  ", TR("Newer messages")), -1);
+  if (n == 0) label(_thread_list, TR("No messages yet"), THEME_FONT_BODY, theme::TEXT_MUTED);
   layoutNow(_thread_list);
   lv_obj_scroll_to_y(_thread_list, _thread_scroll_top ? 0 : LV_COORD_MAX, LV_ANIM_OFF);
   if (s_new_div && !_thread_scroll_top) lv_obj_scroll_to_view(s_new_div, LV_ANIM_OFF);   // from the bottom: "New" on top
@@ -726,7 +726,7 @@ bool UITask::sendThreadText(const char* text) {
     ContactInfo c;
     ok = MessageHistory::contactByPrefix(_thread_key, c) && _core->sendDirectText(c, text);
   }
-  if (!ok) showToast("Send failed");
+  if (!ok) showToast(TR("Send failed"));
   return ok;
 }
 
@@ -736,7 +736,7 @@ void UITask::sendFromCompose() {
   if (!typed || !typed[0]) return;
   char text[MSG_TEXT_BUF];
   msgtext::expandOutgoing(typed, text, sizeof(text), _prefs);   // {loc}, {time}, ... (MessageText.h)
-  if (composeLen(typed) > composeLimit()) { showToast("Too long"); return; }   // the count beside the field says by how much
+  if (composeLen(typed) > composeLimit()) { showToast(TR("Too long")); return; }   // the count beside the field says by how much
   if (!sendThreadText(text)) return;
   lv_textarea_set_text(_compose_ta, "");
   setKeyboardVisible(false);

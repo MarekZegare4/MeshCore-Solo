@@ -82,7 +82,7 @@ public:
     const int solo_w = lettering::textW("solo", 0) * sc + 2 * sc * 3;
     if (t >= 400) drawLettering(display, "solo", cx - solo_w / 2, y, 2 * sc, sc);   // once the wordmark has landed
     y += logo_h + 2 * sc;
-    display.drawTextCentered(cx, y, _solo_ver[0] ? _solo_ver : "dev");
+    display.drawTextCentered(cx, y, _solo_ver[0] ? _solo_ver : TR("dev"));
     y += lh + 2;
     display.drawTextCentered(cx, y, _line2);
 

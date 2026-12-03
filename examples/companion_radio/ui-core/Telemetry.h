@@ -5,6 +5,7 @@
 // names and formats; each frontend passes its own Style (the degree glyph in
 // its font, how much room it has).
 
+#include "../i18n/I18n.h"   // TRN: these labels are translated where they are shown
 #include <stdint.h>
 #include <stdio.h>
 #include <helpers/sensors/LPPDataHelpers.h>
@@ -17,17 +18,17 @@ namespace telemetry {
 enum Field : uint8_t { NONE, BATT_V, TEMP, HUM, PRES, GPS, ALT, LUX, CO2, NODES, MSGS,
                        BATT_PCT, SATS, ALT_GPS, COUNT };
 static const char* const NAME[COUNT] = {
-  "None", "Battery (V)", "Temperature", "Humidity", "Pressure", "Position", "Altitude (sensor)",
-  "Light", "CO2", "Contacts", "Unread", "Battery (%)", "Satellites", "Altitude (GPS)",
+  TRN("None"), TRN("Battery (V)"), TRN("Temperature"), TRN("Humidity"), TRN("Pressure"), TRN("Position"), TRN("Altitude (sensor)"),
+  TRN("Light"), TRN("CO2"), TRN("Contacts"), TRN("Unread"), TRN("Battery (%)"), TRN("Satellites"), TRN("Altitude (GPS)"),
 };
 // The same, for a narrow menu column (L1).
 static const char* const COMPACT[COUNT] = {
-  "None", "Batt V", "Temp", "Humidity", "Pressure", "GPS", "Altitude (Baro)", "Lux", "CO2", "Contacts",
-  "Messages", "Batt %", "Sats", "Altitude (GPS)",
+  TRN("None"), TRN("Batt V"), TRN("Temp"), TRN("Humidity"), TRN("Pressure"), TRN("GPS"), TRN("Altitude (Baro)"), TRN("Lux"), TRN("CO2"), TRN("Contacts"),
+  TRN("Messages"), TRN("Batt %"), TRN("Sats"), TRN("Altitude (GPS)"),
 };
 // A label beside the value, where room is short.
 static const char* const LABEL[COUNT] = {
-  "", "Batt", "Temp", "Hum", "Pres", "GPS", "Alt", "Lux", "CO2", "Nodes", "Msgs", "Batt", "Sats", "AltG",
+  "", TRN("Batt"), TRN("Temp"), TRN("Hum"), TRN("Pres"), TRN("GPS"), TRN("Alt"), TRN("Lux"), TRN("CO2"), TRN("Nodes"), TRN("Msgs"), TRN("Batt"), TRN("Sats"), TRN("AltG"),
 };
 
 struct Style {
@@ -111,18 +112,18 @@ static void text(uint8_t f, const Inputs& in, const Style& st, char* v, int n) {
     case BATT_PCT:
       if (in.batt_mv) snprintf(v, n, "%d%%", battery::percent(in.batt_mv, in.low_batt_mv));
       return;
-    case NODES: snprintf(v, n, "%d%s", in.nodes, st.nouns ? " nodes" : ""); return;
-    case MSGS:  snprintf(v, n, "%d%s%s", in.unread, in.unread_more ? "+" : "", st.nouns ? " msgs" : ""); return;
+    case NODES: snprintf(v, n, st.nouns ? TRP("%d node", "%d nodes", in.nodes) : "%d", in.nodes); return;
+    case MSGS:  snprintf(v, n, st.nouns ? TRP("%d%s msg", "%d%s msgs", in.unread) : "%d%s", in.unread, in.unread_more ? "+" : ""); return;
     case SATS:
-      if (in.loc && in.gps_on) snprintf(v, n, "%ld%s", (long)in.loc->satellitesCount(), st.nouns ? " sats" : "");
+      if (in.loc && in.gps_on) snprintf(v, n, st.nouns ? TR("%ld sats") : "%ld", (long)in.loc->satellitesCount());
       return;
     case GPS:
       if (fix) snprintf(v, n, "%.*f %.*f", st.gps_dp, in.loc->getLatitude() / 1e6, st.gps_dp, in.loc->getLongitude() / 1e6);
-      else if (in.loc) snprintf(v, n, "no fix");
+      else if (in.loc) snprintf(v, n, "%s", TR("no fix"));
       return;
     case ALT_GPS:
       if (fix) altText(in.loc->getAltitude() / 1000.0f, in.imperial, st, v, n);
-      else if (in.loc) snprintf(v, n, "no fix");
+      else if (in.loc) snprintf(v, n, "%s", TR("no fix"));
       return;
   }
   uint8_t want = lppType(f);

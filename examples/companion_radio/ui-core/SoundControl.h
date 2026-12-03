@@ -6,6 +6,7 @@
 // ringtone2_*) as an editable note list. Quiet hours mute on a schedule. Which sound a message plays is
 // SoundNotifier.h.
 
+#include "../i18n/I18n.h"   // TRN: these labels are translated where they are shown
 #include "../NodePrefs.h"
 #ifdef PIN_BUZZER
   #include <helpers/ui/buzzer.h>
@@ -44,14 +45,14 @@ static uint8_t mode(const NodePrefs* p) {
   return p->buzzer_quiet ? MODE_OFF : MODE_ON;
 }
 static const char* modeLabel(uint8_t m) {
-  static const char* L[MODE_COUNT] = { "On", "Off", "Auto" };
-  return L[m < MODE_COUNT ? m : 0];
+  static const char* L[MODE_COUNT] = { TRN("On"), TRN("Off"), TRN("Auto") };
+  return i18n::tr(L[m < MODE_COUNT ? m : 0]);   // the CLI runs in English
 }
 
 // notif_melody_dm / _ch / _ad: 0 = built-in, 1 / 2 = the user melodies, 3 = none.
 static const uint8_t SOUND_COUNT = 4;
 static const char* soundLabel(uint8_t v) {
-  static const char* L[SOUND_COUNT] = { "Built-in", "Melody 1", "Melody 2", "None" };
+  static const char* L[SOUND_COUNT] = { TRN("Built-in"), TRN("Melody 1"), TRN("Melody 2"), TRN("None") };
   return L[v < SOUND_COUNT ? v : 0];
 }
 // A contact's / channel's melody override: 0 = its global sound.

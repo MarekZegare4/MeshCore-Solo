@@ -122,6 +122,7 @@ struct FullscreenMsgView {
 
   int render(DisplayDriver& display, const char* sender, const char* text,
              bool has_prev, bool has_next) {
+    if (!strcmp(sender, "Me")) sender = TR("Me");   // the history's marker for our own, shown translated
     display.setTextSize(1);
     const int lineH  = display.getLineHeight();
     const int max_px = display.width() - 6;
@@ -142,7 +143,7 @@ struct FullscreenMsgView {
     if (to_nick[0]) {
       char trans_nick[32], to_label[36];
       display.translateUTF8ToBlocks(trans_nick, to_nick, sizeof(trans_nick));
-      snprintf(to_label, sizeof(to_label), "To: %s", trans_nick);
+      snprintf(to_label, sizeof(to_label), TR("To: %s"), trans_nick);
       display.drawTextEllipsized(2, lineH + 3, display.width() - 4, to_label);
     }
     display.setColor(UIColor::primary_txt);

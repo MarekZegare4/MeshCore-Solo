@@ -151,6 +151,7 @@ public:
   void factoryResetStep(int stage);
   void setBrightnessPct(uint8_t pct, bool save);
   void applyDisplayPrefs() override;
+  void applyLanguage() override;
   void setSchemaValue(int idx, int v);
   void setMsgBanner(bool on);   // Settings > Display > Message banner
   void showNearby();

@@ -61,10 +61,10 @@ class RouteView {
 
   void openHopMenu(int i) {
     _menu_hop = i;
-    _menu.begin("Hop", 3);
-    _menu.addItem("Move up");
-    _menu.addItem("Move down");
-    _menu.addItem("Remove");
+    _menu.begin(TR("Hop"), 3);
+    _menu.addItem(TR("Move up"));
+    _menu.addItem(TR("Move down"));
+    _menu.addItem(TR("Remove"));
   }
 
   // A link's signal, the weaker way rounded: "6/4" (out/back dB).
@@ -77,8 +77,8 @@ class RouteView {
     PathEditor& r = R();
     if (_seen_disc && !r.discovering() && r.discoverTries() > 0) {   // a discovery just ended
       char t[32];
-      if (r.discoverAnswered()) snprintf(t, sizeof(t), "%d/%d answered", r.discoverAnswered(), r.discoverDone());
-      else snprintf(t, sizeof(t), "No answer");
+      if (r.discoverAnswered()) snprintf(t, sizeof(t), TR("%d/%d answered"), r.discoverAnswered(), r.discoverDone());
+      else snprintf(t, sizeof(t), "%s", TR("No answer"));
       _task->showAlert(t, 1500);
     }
     _seen_disc = r.discovering();
@@ -88,22 +88,22 @@ class RouteView {
     switch (r.state()) {
       case PathEditor::DONE: {
         int16_t w = 0;
-        if (r.worstX4(w)) snprintf(t, sizeof(t), "Weakest %d dB", (int)lroundf(w / 4.0f));
+        if (r.worstX4(w)) snprintf(t, sizeof(t), TR("Weakest %d dB"), (int)lroundf(w / 4.0f));
         else return;
         break;
       }
       case PathEditor::TIMEOUT:
-        snprintf(t, sizeof(t), "%s", r.count() ? "No reply: Find break" : "No reply");
+        snprintf(t, sizeof(t), "%s", r.count() ? TR("No reply: Find break") : TR("No reply"));
         break;
       case PathEditor::PROBED:
-        if (r.reached() < r.count()) snprintf(t, sizeof(t), "Stops at %.14s", r.nodeName(r.reached() + 1));
-        else if (r.toNode()) snprintf(t, sizeof(t), "Node not repeating?");
-        else snprintf(t, sizeof(t), "All answered");
+        if (r.reached() < r.count()) snprintf(t, sizeof(t), TR("Stops at %.14s"), r.nodeName(r.reached() + 1));
+        else if (r.toNode()) snprintf(t, sizeof(t), "%s", TR("Node not repeating?"));
+        else snprintf(t, sizeof(t), "%s", TR("All answered"));
         break;
       case PathEditor::FAILED:
-        snprintf(t, sizeof(t), "%s", r.failure() == PathEditor::FAIL_NO_KEY ? "Repeater key unknown"
-                                   : r.failure() == PathEditor::FAIL_BUSY ? "Busy, try again"
-                                   : r.failure() == PathEditor::FAIL_EMPTY ? "Nothing to trace" : "Send failed");
+        snprintf(t, sizeof(t), "%s", r.failure() == PathEditor::FAIL_NO_KEY ? TR("Repeater key unknown")
+                                   : r.failure() == PathEditor::FAIL_BUSY ? TR("Busy, try again")
+                                   : r.failure() == PathEditor::FAIL_EMPTY ? TR("Nothing to trace") : TR("Send failed"));
         break;
       default: return;
     }
@@ -146,13 +146,13 @@ public:
     char title[32];
     switch (r.state()) {
       case PathEditor::RUNNING:
-        if (r.probing()) snprintf(title, sizeof(title), "Probe %d/%d", r.links() + 1, n);
-        else snprintf(title, sizeof(title), "Tracing...");
+        if (r.probing()) snprintf(title, sizeof(title), TR("Probe %d/%d"), r.links() + 1, n);
+        else snprintf(title, sizeof(title), "%s", TR("Tracing..."));
         break;
       case PathEditor::DONE:    snprintf(title, sizeof(title), "OK %lums", (unsigned long)r.rttMs()); break;
-      case PathEditor::TIMEOUT: snprintf(title, sizeof(title), "No reply"); break;
-      case PathEditor::PROBED:  snprintf(title, sizeof(title), "Reached %d/%d", r.reached(), n); break;
-      case PathEditor::FAILED:  snprintf(title, sizeof(title), "Can't trace"); break;
+      case PathEditor::TIMEOUT: snprintf(title, sizeof(title), "%s", TR("No reply")); break;
+      case PathEditor::PROBED:  snprintf(title, sizeof(title), TR("Reached %d/%d"), r.reached(), n); break;
+      case PathEditor::FAILED:  snprintf(title, sizeof(title), "%s", TR("Can't trace")); break;
       default:                  textfit::fmt(title, sizeof(title), "%s%s", r.edited() ? "*" : "", r.targetName());
     }
     drawScreenHeader(display, title, -1, 0, true, false);
@@ -177,30 +177,30 @@ public:
           else if (r.linkSnrX4(n + 1, o, b)) linkText(right, sizeof(right), o, b);
           else if (stop == n + 1) snprintf(right, sizeof(right), "x");
           break;
-        case R_ADD:     snprintf(left, sizeof(left), "+ Add repeater"); break;
-        case R_TRACE:   snprintf(left, sizeof(left), "%s", r.state() == PathEditor::RUNNING ? "Stop" : "Trace"); break;
-        case R_PROBE:   snprintf(left, sizeof(left), "Find break"); break;
-        case R_TO_NODE: snprintf(left, sizeof(left), "To node"); snprintf(right, sizeof(right), "%s", r.toNode() ? "ON" : "OFF"); break;
-        case R_SAVE:    snprintf(left, sizeof(left), "%s", n ? "Save path" : "Save direct"); break;
-        case R_KEEP:    snprintf(left, sizeof(left), "Keep path"); snprintf(right, sizeof(right), "%s", r.pinned() ? "ON" : "OFF"); break;
+        case R_ADD:     snprintf(left, sizeof(left), "%s", TR("+ Add repeater")); break;
+        case R_TRACE:   snprintf(left, sizeof(left), "%s", r.state() == PathEditor::RUNNING ? TR("Stop") : TR("Trace")); break;
+        case R_PROBE:   snprintf(left, sizeof(left), "%s", TR("Find break")); break;
+        case R_TO_NODE: snprintf(left, sizeof(left), "%s", TR("To node")); snprintf(right, sizeof(right), "%s", r.toNode() ? TR("ON") : TR("OFF")); break;
+        case R_SAVE:    snprintf(left, sizeof(left), "%s", n ? TR("Save path") : TR("Save direct")); break;
+        case R_KEEP:    snprintf(left, sizeof(left), "%s", TR("Keep path")); snprintf(right, sizeof(right), "%s", r.pinned() ? TR("ON") : TR("OFF")); break;
         case R_DISCOVER:
-          if (r.discoverWaiting()) snprintf(left, sizeof(left), "Discover %d/%d...", r.discoverTry(), r.discoverTries());
-          else if (r.discovering()) snprintf(left, sizeof(left), "Next try %ds", r.discoverNextIn());
-          else snprintf(left, sizeof(left), "Discover");
-          snprintf(right, sizeof(right), "%s", r.discovering() ? "Stop" : _tries == 0 ? "1 try" : _tries == 1 ? "3 tries" : "5 tries");
+          if (r.discoverWaiting()) snprintf(left, sizeof(left), TR("Discover %d/%d..."), r.discoverTry(), r.discoverTries());
+          else if (r.discovering()) snprintf(left, sizeof(left), TR("Next try %ds"), r.discoverNextIn());
+          else snprintf(left, sizeof(left), "%s", TR("Discover"));
+          snprintf(right, sizeof(right), "%s", r.discovering() ? TR("Stop") : _tries == 0 ? TR("1 try") : _tries == 1 ? TR("3 tries") : TR("5 tries"));
           break;
         case R_FOUND: {
           const int f = foundIndex(kind, idx);
           char route[40];
           r.foundText(f, false, route, sizeof(route));
-          textfit::fmt(left, sizeof(left), "Use %s", route);
+          textfit::fmt(left, sizeof(left), TR("Use %s"), route);
           snprintf(right, sizeof(right), "%ux", (unsigned)r.found(f).times);
           break;
         }
         case R_FOUND_BACK: {   // the way the reply came, turned round as the list will have it
           char route[40];
           r.foundText(foundIndex(kind, idx), true, route, sizeof(route), true);
-          textfit::fmt(left, sizeof(left), " Back %s", route);
+          textfit::fmt(left, sizeof(left), TR(" Back %s"), route);
           break;
         }
       }
@@ -249,7 +249,7 @@ public:
       case R_HOP: openHopMenu(_sel); break;
       case R_NODE: break;
       case R_ADD:
-        if (r.full()) _task->showAlert("Path is full", 1000);
+        if (r.full()) _task->showAlert(TR("Path is full"), 1000);
         else { r.cancelTrace(); _pick = true; _active = false; }
         break;
       case R_TRACE:
@@ -262,20 +262,20 @@ public:
         break;
       case R_TO_NODE: r.setToNode(!r.toNode()); break;
       case R_SAVE:
-        if (!r.save()) _task->showAlert(r.tooLong() ? "Too long to edit" : "Can't save", 1000);
-        else _task->showAlert(r.count() ? "Path saved" : "Saved: direct", 1000);
+        if (!r.save()) _task->showAlert(r.tooLong() ? TR("Too long to edit") : TR("Can't save"), 1000);
+        else _task->showAlert(r.count() ? TR("Path saved") : TR("Saved: direct"), 1000);
         break;
       case R_KEEP: toggleKeep(); break;
       case R_DISCOVER:
         if (r.discovering()) r.stopDiscover();
-        else if (!r.discover(triesOf(_tries))) _task->showAlert("Send failed", 1000);
+        else if (!r.discover(triesOf(_tries))) _task->showAlert(TR("Send failed"), 1000);
         else _seen_disc = true;
         break;
       case R_FOUND: case R_FOUND_BACK: {
         const int f = foundIndex(kind, _sel);
         const bool back = k == R_FOUND_BACK;
-        if (PathEditor::foundHops(r.found(f), back) > PathEditor::MAX_HOPS) { _task->showAlert("Too long", 1000); break; }
-        if (r.useFound(f, back)) { _task->showAlert(back ? "Way back in list" : "In list: Trace, Save", 1200); _sel = 0; }
+        if (PathEditor::foundHops(r.found(f), back) > PathEditor::MAX_HOPS) { _task->showAlert(TR("Too long"), 1000); break; }
+        if (r.useFound(f, back)) { _task->showAlert(back ? TR("Way back in list") : TR("In list: Trace, Save"), 1200); _sel = 0; }
         break;
       }
     }
@@ -300,7 +300,7 @@ private:
   void toggleKeep() {
     PathEditor& r = R();
     bool now = r.setPinned(!r.pinned());
-    if (r.pinned() && !now) _task->showAlert("Kept once saved", 1000);
+    if (r.pinned() && !now) _task->showAlert(TR("Kept once saved"), 1000);
   }
 };
 
@@ -404,8 +404,8 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   static void fmtAge(char* buf, int n, uint32_t lastmod) {
     char s[8];
     geo::fmtAgeShort(s, sizeof(s), rtc_clock.getCurrentTime(), lastmod);
-    if (!s[0]) { snprintf(buf, n, "unknown"); return; }
-    snprintf(buf, n, "%s ago", s);
+    if (!s[0]) { snprintf(buf, n, "%s", TR("unknown")); return; }
+    snprintf(buf, n, TR("%s ago"), s);
   }
 
   // The selected entry, or nullptr when the list is empty.
@@ -469,7 +469,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   void saveSelectedWaypoint() {
     const Entry* e = selected();
     if (!e) return;
-    if (e->lat_e6 == 0 && e->lon_e6 == 0) { _task->showAlert("No node GPS", 1000); return; }
+    if (e->lat_e6 == 0 && e->lon_e6 == 0) { _task->showAlert(TR("No node GPS"), 1000); return; }
     _task->addWaypoint(e->lat_e6, e->lon_e6, e->name);   // WaypointStore truncates the label
   }
 
@@ -484,7 +484,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       _task->clearFavouriteSlot(slot);
       the_mesh.savePrefs();
       char alert[24];
-      snprintf(alert, sizeof(alert), "Unpinned (slot %d)", slot + 1);
+      snprintf(alert, sizeof(alert), TR("Unpinned (slot %d)"), slot + 1);
       _task->showAlert(alert, 1000);
       return;
     }
@@ -493,19 +493,19 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
         _task->setFavouriteSlot(s, pub_key);
         the_mesh.savePrefs();
         char alert[24];
-        snprintf(alert, sizeof(alert), "Pinned to slot %d", s + 1);
+        snprintf(alert, sizeof(alert), TR("Pinned to slot %d"), s + 1);
         _task->showAlert(alert, 1000);
         return;
       }
     }
-    _task->showAlert("Dial full", 1200);
+    _task->showAlert(TR("Dial full"), 1200);
   }
 
   // Deleting a contact is destructive → confirm first (default highlight = Cancel).
   void startDeleteConfirm() {
     const Entry* e = selected();
     if (!e || !e->has_key || !entryIsContact(e)) return;
-    _confirm.beginConfirm("Delete contact?", "Delete");
+    _confirm.beginConfirm(TR("Delete contact?"), TR("Delete"));
   }
 
   void doDeleteSelected() {
@@ -536,8 +536,8 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
 
   void rebuildPingMenu() {
     int keep = _ping_menu.selectedIndex();  // preserve selection across a rebuild
-    _ping_menu.begin("Ping", 4);
-    _ping_menu.addItem("Send");
+    _ping_menu.begin(TR("Ping"), 4);
+    _ping_menu.addItem(TR("Send"));
     if (_ping_time_str[0])      _ping_menu.addItem(_ping_time_str);
     if (_ping_snr_out_str[0])   _ping_menu.addItem(_ping_snr_out_str);
     if (_ping_snr_back_str[0])  _ping_menu.addItem(_ping_snr_back_str);
@@ -553,12 +553,12 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
 
   void startPingForKey(const uint8_t* pub_key) {
     resetPingLines();
-    snprintf(_ping_time_str, sizeof(_ping_time_str), "RTT: ...");
+    snprintf(_ping_time_str, sizeof(_ping_time_str), "%s", TR("RTT: ..."));
     if (_task && _task->startPing(pub_key)) {
       _pinging = true;
       _ping_started_ms = millis();
     } else {
-      snprintf(_ping_time_str, sizeof(_ping_time_str), "RTT: send fail");
+      snprintf(_ping_time_str, sizeof(_ping_time_str), "%s", TR("RTT: send fail"));
     }
     if (_ping_menu.active) rebuildPingMenu();   // surface "RTT: ..." immediately
   }
@@ -574,15 +574,15 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       if (rtt > 0 && rtt < 10000) {
         snprintf(_ping_time_str, sizeof(_ping_time_str), "RTT: %lums", (unsigned long)rtt);
       } else {
-        snprintf(_ping_time_str, sizeof(_ping_time_str), "RTT: timeout");
+        snprintf(_ping_time_str, sizeof(_ping_time_str), "%s", TR("RTT: timeout"));
       }
       if (snr_out != 0)
-        snprintf(_ping_snr_out_str, sizeof(_ping_snr_out_str), "SNR out: %.1f", snr_out / 4.0f);
+        snprintf(_ping_snr_out_str, sizeof(_ping_snr_out_str), TR("SNR out: %.1f"), snr_out / 4.0f);
       if (snr_back != 0)
-        snprintf(_ping_snr_back_str, sizeof(_ping_snr_back_str), "SNR back: %.1f", snr_back / 4.0f);
+        snprintf(_ping_snr_back_str, sizeof(_ping_snr_back_str), TR("SNR back: %.1f"), snr_back / 4.0f);
       _pinging = false;
     } else if (_pinging && millis() - _ping_started_ms >= _task->pingTimeoutMs()) {
-      snprintf(_ping_time_str, sizeof(_ping_time_str), "RTT: timeout");
+      snprintf(_ping_time_str, sizeof(_ping_time_str), "%s", TR("RTT: timeout"));
       _ping_snr_out_str[0] = '\0';
       _ping_snr_back_str[0] = '\0';
       _pinging = false;
@@ -608,7 +608,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   // ── action menu (Hold Enter) — same everywhere ──────────────────────────────
   void buildSortLabel() {
     snprintf(_sort_label, sizeof(_sort_label),
-             "Sort: %s", _sort == SORT_TIME ? "Recent" : "Dist");
+             TR("Sort: %s"), _sort == SORT_TIME ? TR("Recent") : TR("Dist"));
   }
 
   // A row is already a contact when it carries a contacts[] index (stored source)
@@ -635,8 +635,8 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     return 0;
   }
   void buildTelemLabel(uint8_t perms) {
-    static const char* const NAMES[5] = { "None", "Status", "Stat+loc", "Stat+sens", "All" };
-    snprintf(_telem_label, sizeof(_telem_label), "Telem: %s", NAMES[telemStep(perms)]);
+    static const char* const NAMES[5] = { TRN("None"), TRN("Status"), TRN("Stat+loc"), TRN("Stat+sens"), TRN("All") };
+    snprintf(_telem_label, sizeof(_telem_label), TR("Telem: %s"), i18n::tr(NAMES[telemStep(perms)]));
   }
 
   void openActionMenu() {
@@ -654,7 +654,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
 
     buildSortLabel();
     _menu_action_count = 0;
-    _menu.begin("Options", 10);
+    _menu.begin(TR("Options"), 10);
     auto add = [&](const char* label, Action a) {
       _menu.addItem(label);
       _menu_actions[_menu_action_count++] = a;
@@ -664,26 +664,26 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       _menu_actions[_menu_action_count++] = a;
     };
 
-    if (stored && !_map && positioned(0, 1) >= 0) add("Map", ACT_MAP);
+    if (stored && !_map && positioned(0, 1) >= 0) add(TR("Map"), ACT_MAP);
     if (_map) {   // packet flow: what the radio hears, as lines (ui-core/PacketFlow.h)
       buildFlowLabel();
       addValue(_flow_label, ACT_FLOW);
     }
-    if (has_gps) add("Navigate",      ACT_NAV);
-    if (has_key) add("Ping",          ACT_PING);
-    if (has_gps) add("Save waypoint", ACT_WAYPOINT);
+    if (has_gps) add(TR("Navigate"),      ACT_NAV);
+    if (has_key) add(TR("Ping"),          ACT_PING);
+    if (has_gps) add(TR("Save waypoint"), ACT_WAYPOINT);
     // Only a position is needed: with an identity prefix this becomes a person
     // target that follows them, without one a place target pinned where they were.
-    if (has_gps) add("Set as target", ACT_LOCATOR);
-    if (can_add)            add("Add contact", ACT_ADD);
+    if (has_gps) add(TR("Set as target"), ACT_LOCATOR);
+    if (can_add)            add(TR("Add contact"), ACT_ADD);
     if (is_contact && has_key) {
-      snprintf(_fav_label, sizeof(_fav_label), e->fav ? "Fav: ON" : "Fav: OFF");
+      snprintf(_fav_label, sizeof(_fav_label), "%s", e->fav ? TR("Fav: ON") : TR("Fav: OFF"));
       addValue(_fav_label, ACT_FAV);
     }
     if (is_contact && has_key) {
-      if (is_pinned) snprintf(_pin_label, sizeof(_pin_label), "Unpin (slot %d)",
+      if (is_pinned) snprintf(_pin_label, sizeof(_pin_label), TR("Unpin (slot %d)"),
                               _task->findFavouriteSlot(e->pub_key) + 1);
-      else           snprintf(_pin_label, sizeof(_pin_label), "Pin to dial");
+      else           snprintf(_pin_label, sizeof(_pin_label), "%s", TR("Pin to dial"));
       add(_pin_label, ACT_PIN);
     }
     // A saved contact (not a scan row): its telemetry permissions -- only where
@@ -693,13 +693,13 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       buildTelemLabel(contactctl::telemetry(*ci));
       addValue(_telem_label, ACT_TELEM);
     }
-    if (ci) add("Path / trace", ACT_ROUTE);
-    if (ci && contactctl::hasPath(*ci)) add("Reset path", ACT_RESET_PATH);
-    if (ci) add("Share nearby", ACT_SHARE);
-    if (is_admin_target)       add("Admin", ACT_ADMIN);
-    if (is_contact && has_key) add("Delete contact", ACT_DELETE);
+    if (ci) add(TR("Path / trace"), ACT_ROUTE);
+    if (ci && contactctl::hasPath(*ci)) add(TR("Reset path"), ACT_RESET_PATH);
+    if (ci) add(TR("Share nearby"), ACT_SHARE);
+    if (is_admin_target)       add(TR("Admin"), ACT_ADMIN);
+    if (is_contact && has_key) add(TR("Delete contact"), ACT_DELETE);
     if (stored) addValue(_sort_label, ACT_SORT);   // sort is meaningless for live-scan rows
-    add(stored ? "Discover scan" : "Rescan", ACT_SCAN);
+    add(stored ? TR("Discover scan") : TR("Rescan"), ACT_SCAN);
   }
 
   // Flip the selected contact's favourite flag and retitle the open menu row.
@@ -710,7 +710,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     if (!e || !e->has_key) return;
     bool now_fav = !e->fav;
     if (!contactctl::setFavourite(e->pub_key, now_fav)) return;
-    snprintf(_fav_label, sizeof(_fav_label), now_fav ? "Fav: ON" : "Fav: OFF");
+    snprintf(_fav_label, sizeof(_fav_label), "%s", now_fav ? TR("Fav: ON") : TR("Fav: OFF"));
     refreshKeepingSelection();
   }
 
@@ -718,7 +718,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   // are two-state, so LEFT and RIGHT do the same there; Telem steps by `dir`.
   void buildFlowLabel() {
     NodePrefs* p = _task->getNodePrefs();
-    snprintf(_flow_label, sizeof(_flow_label), "Flow: %s", p && p->flow_show ? "ON" : "OFF");
+    snprintf(_flow_label, sizeof(_flow_label), TR("Flow: %s"), p && p->flow_show ? TR("ON") : TR("OFF"));
   }
 
   void cycleMenuValue(int i, int dir = 1) {
@@ -750,7 +750,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       case ACT_NAV: {
         const Entry* e = selected();
         if (e && (e->lat_e6 != 0 || e->lon_e6 != 0)) { _nav = true; _nav_eta.reset(); }
-        else _task->showAlert("No node GPS", 1000);
+        else _task->showAlert(TR("No node GPS"), 1000);
         break;
       }
       case ACT_PING: {
@@ -777,7 +777,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
           if (the_mesh.addDiscoveredContact(e->pub_key, e->name, e->type)) {
             refresh();   // now a known contact — re-sort / re-mark this pass
           } else {
-            _task->showAlert("Contacts full", 1200);
+            _task->showAlert(TR("Contacts full"), 1200);
           }
         }
         break;
@@ -786,7 +786,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       case ACT_TELEM:    break;
       case ACT_RESET_PATH: {
         const Entry* e = selected();
-        if (e && contactctl::resetPath(e->pub_key)) _task->showAlert("Path reset", 800);
+        if (e && contactctl::resetPath(e->pub_key)) _task->showAlert(TR("Path reset"), 800);
         break;
       }
       case ACT_ROUTE: {
@@ -799,7 +799,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       }
       case ACT_SHARE: {
         const Entry* e = selected();
-        _task->showAlert(e && contactctl::share(e->pub_key) ? "Shared nearby" : "No advert saved", 1000);
+        _task->showAlert(e && contactctl::share(e->pub_key) ? TR("Shared nearby") : TR("No advert saved"), 1000);
         break;
       }
       case ACT_PIN: {
@@ -869,9 +869,9 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       geo::fmtLatLon(buf, sizeof(buf), e.lat_e6, e.lon_e6);
       display.drawTextEllipsized(tx, top, w - 4, buf);
     } else {
-      snprintf(buf, sizeof(buf), "Lat: %.5f", e.lat_e6 / 1e6);
+      snprintf(buf, sizeof(buf), TR("Lat: %.5f"), e.lat_e6 / 1e6);
       display.setCursor(tx, top); display.print(buf);
-      snprintf(buf, sizeof(buf), "Lon: %.5f", e.lon_e6 / 1e6);
+      snprintf(buf, sizeof(buf), TR("Lon: %.5f"), e.lon_e6 / 1e6);
       display.setCursor(tx, top + step); display.print(buf);
     }
     const int r0 = one_pos ? -1 : 0;   // the rows under the position move up one
@@ -880,19 +880,19 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       char dist[12];
       geo::fmtDist(dist, sizeof(dist), e.dist_km, useImperial());
       int az = geo::bearingDeg(_own_lat, _own_lon, e.lat_e6, e.lon_e6);
-      snprintf(buf, sizeof(buf), "Dist: %s %s", dist, geo::bearingCardinal(az));
+      snprintf(buf, sizeof(buf), TR("Dist: %s %s"), dist, geo::bearingCardinal(az));
     } else {
-      snprintf(buf, sizeof(buf), "Dist: no GPS");
+      snprintf(buf, sizeof(buf), "%s", TR("Dist: no GPS"));
     }
     display.setCursor(tx, top + step * (2 + r0)); display.print(buf);
-    snprintf(buf, sizeof(buf), "Type: %s", typeName(e.type));
+    snprintf(buf, sizeof(buf), TR("Type: %s"), typeName(e.type));
     display.setCursor(tx, top + step * (3 + r0)); display.print(buf);
     char age[16];
     fmtAge(age, sizeof(age), e.lastmod);
     // For a live [LOC] row, label the timestamp as a position share and note
     // whether the sender's identity is verified (DM) or name-only (channel).
-    if (e.is_live) snprintf(buf, sizeof(buf), "Sharing pos: %s %s", age, e.live_verified ? "(DM)" : "(chan)");
-    else           snprintf(buf, sizeof(buf), "Seen: %s", age);
+    if (e.is_live) snprintf(buf, sizeof(buf), TR("Sharing pos: %s %s"), age, e.live_verified ? TR("(DM)") : TR("(chan)"));
+    else           snprintf(buf, sizeof(buf), TR("Seen: %s"), age);
     display.drawTextEllipsized(tx, top + step * (4 + r0), w - 4, buf);
 
     const int lh = display.getLineHeight();
@@ -903,15 +903,15 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     if (top + step * rows + lh <= bottom && e.contact_idx >= 0 && the_mesh.getContactByIdx(e.contact_idx, ci)) {
       const int y = top + step * rows;
       display.setCursor(tx, y);
-      display.print("Path:");
-      int x = tx + display.getTextWidth("Path: ");
+      display.print(TR("Path:"));
+      int x = tx + display.getTextWidth(TR("Path: "));
       if (ci.out_path_len == 0xFF) {
-        display.print(" flood");
+        display.print(TR(" flood"));
       } else {
         const int hops = ci.out_path_len & 63;
         const int r = lh / 4 > 2 ? lh / 4 : 2, cy = y + lh / 2 - 1, gap = r + 3;
         // up to 5 rings, as many as leave room for the count after them
-        const int fit = (x0 + w - 2 - x - display.getTextWidth("5 hops")) / (2 * r + 1 + gap) - 2;
+        const int fit = (x0 + w - 2 - x - display.getTextWidth(TR("5 hops"))) / (2 * r + 1 + gap) - 2;
         const int cap = fit < 5 ? (fit < 1 ? 1 : fit) : 5, shown = hops > cap ? cap : hops;
         for (int k = 0; k <= shown + 1; k++) {   // you and it filled, the hops as rings
           if (k) for (int dx = x - gap + 1; dx < x; dx += 2) display.fillRect(dx, cy, 1, 1);
@@ -919,8 +919,8 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
           if (k == 0 || k == shown + 1) display.fillRect(x + 1, cy - r + 1, 2 * r - 1, 2 * r - 1);
           x += 2 * r + 1 + gap;
         }
-        if (hops == 0) snprintf(buf, sizeof(buf), "direct");
-        else snprintf(buf, sizeof(buf), "%d hop%s", hops, hops == 1 ? "" : "s");
+        if (hops == 0) snprintf(buf, sizeof(buf), "%s", TR("direct"));
+        else snprintf(buf, sizeof(buf), TRP("%d hop", "%d hops", hops), hops);
         display.setCursor(x, y);
         display.print(buf);
       }
@@ -934,7 +934,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     int r, cx, cy;
     if (bottom - below > w / 2) { r = (w < bottom - below ? w : bottom - below) / 2 - lh; cx = x0 + w / 2; cy = below + lh / 2 + r; }
     else { r = (bottom - top) / 2 - lh / 2 - 1; cx = x0 + w - r - 3; cy = top + lh / 2 + r; }
-    const int text_r = tx + display.getTextWidth("Lon: -000.00000");
+    const int text_r = tx + display.getTextWidth(TR("Lon: -000.00000"));
     if (r < 2 * lh || (cy - r < below - lh && cx - r < text_r)) return;
     info::rose(display, cx, cy, r, geo::bearingDeg(_own_lat, _own_lon, e.lat_e6, e.lon_e6));
   }
@@ -982,7 +982,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     for (int i = 0; i < _count; i++) if (hasPos(_entries[i])) fold(_entries[i].lat_e6, _entries[i].lon_e6);
     if (me) fold(mla, mlo);
     if (!init || _sel >= _count || !hasPos(_entries[_sel])) {
-      d.drawTextCentered(W / 2, H / 2 - lh / 2, "No node positions");
+      d.drawTextCentered(W / 2, H / 2 - lh / 2, TR("No node positions"));
       return;
     }
     const Entry& sel = _entries[_sel];
@@ -1219,13 +1219,13 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     d.drawTextEllipsized(px, y, pw, buf); y += step;
     char age[16];
     fmtAge(age, sizeof(age), e.lastmod);
-    snprintf(buf, sizeof(buf), "%s %s", e.is_live ? "Sharing" : "Seen", age);
+    snprintf(buf, sizeof(buf), "%s %s", e.is_live ? TR("Sharing") : TR("Seen"), age);
     d.drawTextEllipsized(px, y, pw, buf); y += step;
     ContactInfo ci;
     if (e.contact_idx >= 0 && the_mesh.getContactByIdx(e.contact_idx, ci)) {
-      if (ci.out_path_len == 0xFF) snprintf(buf, sizeof(buf), "Path: flood");
-      else if ((ci.out_path_len & 63) == 0) snprintf(buf, sizeof(buf), "Path: direct");
-      else snprintf(buf, sizeof(buf), "Path: %d hop%s", ci.out_path_len & 63, (ci.out_path_len & 63) == 1 ? "" : "s");
+      if (ci.out_path_len == 0xFF) snprintf(buf, sizeof(buf), "%s", TR("Path: flood"));
+      else if ((ci.out_path_len & 63) == 0) snprintf(buf, sizeof(buf), "%s", TR("Path: direct"));
+      else snprintf(buf, sizeof(buf), TRP("Path: %d hop", "Path: %d hops", ci.out_path_len & 63), ci.out_path_len & 63);
       d.drawTextEllipsized(px, y, pw, buf); y += step;
     }
 
@@ -1237,14 +1237,14 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     Row rows[7];
     int nr = 0;
     if (fl.enabled()) {
-      rows[nr++] = { "Advert",  fl.count(PacketFlow::K_ADVERT), flowDash(PacketFlow::K_ADVERT), false };
-      rows[nr++] = { "DM",      fl.count(PacketFlow::K_MSG),    flowDash(PacketFlow::K_MSG),    false };
-      rows[nr++] = { "Channel", fl.count(PacketFlow::K_GROUP),  flowDash(PacketFlow::K_GROUP),  false };
-      rows[nr++] = { "Other",   fl.count(PacketFlow::K_REQ) + fl.count(PacketFlow::K_ACK) + fl.count(PacketFlow::K_OTHER),
+      rows[nr++] = { TR("Advert"),  fl.count(PacketFlow::K_ADVERT), flowDash(PacketFlow::K_ADVERT), false };
+      rows[nr++] = { TR("DM"),      fl.count(PacketFlow::K_MSG),    flowDash(PacketFlow::K_MSG),    false };
+      rows[nr++] = { TR("Channel"), fl.count(PacketFlow::K_GROUP),  flowDash(PacketFlow::K_GROUP),  false };
+      rows[nr++] = { TR("Other"),   fl.count(PacketFlow::K_REQ) + fl.count(PacketFlow::K_ACK) + fl.count(PacketFlow::K_OTHER),
                      flowDash(PacketFlow::K_OTHER), false };
-      rows[nr++] = { "Sent",    fl.count(PacketFlow::K_SENT),   gfx::DASH_SOLID, true };
+      rows[nr++] = { TR("Sent"),    fl.count(PacketFlow::K_SENT),   gfx::DASH_SOLID, true };
     }
-    if (trail) rows[nr++] = { "Trail", -1, trailDash(), false };
+    if (trail) rows[nr++] = { TR("Trail"), -1, trailDash(), false };
     const int head = fl.enabled() ? 1 : 0;
     int top = nr ? H - (nr + head) * step - 1 : H;
     if (top < y + step / 2) { top = H; nr = 0; }   // no room for it under the node
@@ -1252,7 +1252,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     if (deg >= 0 && size >= 5 * lh) info::rose(d, px + pw / 2, y + room / 2, size / 2 - lh, deg);
     if (!nr) return;
     int ry = top;
-    if (head) { d.setCursor(px, ry); d.print("Last minute"); ry += step; }
+    if (head) { d.setCursor(px, ry); d.print(TR("Last minute")); ry += step; }
     const int sw = 3 * cw;   // the sample line
     for (int i = 0; i < nr; i++, ry += step) {
       const int cy = ry + lh / 2;
@@ -1296,16 +1296,16 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     int step = display.lineStep();
     if (step * 5 > display.height() - hdr) step = (display.height() - hdr) / 5;
     char buf[32];
-    snprintf(buf, sizeof(buf), "RSSI: %d dBm", (int)e.rssi);
+    snprintf(buf, sizeof(buf), TR("RSSI: %d dBm"), (int)e.rssi);
     display.setCursor(2, hdr + step);     display.print(buf);
-    snprintf(buf, sizeof(buf), "SNR:  %.1f dB", e.snr_x4 / 4.0f);
+    snprintf(buf, sizeof(buf), TR("SNR:  %.1f dB"), e.snr_x4 / 4.0f);
     display.setCursor(2, hdr + step * 2); display.print(buf);
     drawSignalBars(display, display.width() - 2, hdr + step * 2, e.snr_x4);          // how we hear them
-    snprintf(buf, sizeof(buf), "Rem:  %.1f dB", e.remote_snr_x4 / 4.0f);
+    snprintf(buf, sizeof(buf), TR("Rem:  %.1f dB"), e.remote_snr_x4 / 4.0f);
     display.setCursor(2, hdr + step * 3); display.print(buf);
     drawSignalBars(display, display.width() - 2, hdr + step * 3, e.remote_snr_x4);   // how they hear us
     display.setCursor(2, hdr + step * 4);
-    display.print(e.is_known ? "Status: known" : "Status: new");
+    display.print(e.is_known ? TR("Status: known") : TR("Status: new"));
   }
 
   // Any Hold-Enter popup on screen → highlight the ≡ hint so it reads as the
@@ -1438,16 +1438,16 @@ public:
     const bool arrows = _source == SRC_STORED && _sort != SORT_TIME;
 
     display.setColor(UIColor::primary_txt);
-    const char* flt = (_filter != F_ALL) ? filterLabel(_filter) : nullptr;
+    const char* flt = (_filter != F_ALL) ? i18n::tr(filterLabel(_filter)) : nullptr;
     if (_source == SRC_SCAN) {
       char title[28];
-      const char* base = _scanning ? "Scanning" : "Scan";
+      const char* base = _scanning ? TR("Scanning") : TR("Scan");
       if (flt) {
-        if (!_scanning && _count == 0) snprintf(title, sizeof(title), "Scan %s: none", flt);
+        if (!_scanning && _count == 0) snprintf(title, sizeof(title), TR("Scan %s: none"), flt);
         else                           snprintf(title, sizeof(title), "%s %s (%d)", base, flt, _count);
-      } else if (_scanning)            snprintf(title, sizeof(title), "Scanning (%d)", _count);
-      else if (_count == 0)            snprintf(title, sizeof(title), "Scan: none");
-      else                             snprintf(title, sizeof(title), "Scan (%d)", _count);
+      } else if (_scanning)            snprintf(title, sizeof(title), TR("Scanning (%d)"), _count);
+      else if (_count == 0)            snprintf(title, sizeof(title), "%s", TR("Scan: none"));
+      else                             snprintf(title, sizeof(title), TR("Scan (%d)"), _count);
       drawScreenHeader(display, title, -1, 0, true, ctxMenuOpen());
     } else {
       // Stored list: the filter is a visible tab strip (LEFT/RIGHT switches tabs).
@@ -1459,19 +1459,19 @@ public:
       if (_source == SRC_SCAN) {
         const char* msg;
         if (_scanning) {   // the header already says Scanning: just show it's listening
-          display.drawTextCentered(display.width() / 2, display.height() / 2 - display.lineStep() / 2, "No replies yet");
+          display.drawTextCentered(display.width() / 2, display.height() / 2 - display.lineStep() / 2, TR("No replies yet"));
           int r = drawLoadingDots(display, display.width() / 2, display.height() / 2 + display.lineStep() + 2);
           if (mq_delay <= 0 || r < mq_delay) mq_delay = r;
           msg = nullptr;
         }
-        else if (flt)  { snprintf(empty, sizeof(empty), "No %s nodes", flt); msg = empty; }
-        else             msg = "No nodes found";
+        else if (flt)  { snprintf(empty, sizeof(empty), TR("No %s nodes"), flt); msg = empty; }
+        else             msg = TR("No nodes found");
         if (msg) display.drawTextCentered(display.width() / 2, display.height() / 2, msg);
       } else {
         const char* hint;
-        if (_pick_admin_target && !flt) { snprintf(empty, sizeof(empty), "Nothing to admin"); hint = "Repeaters & rooms"; }
-        else if (flt) { snprintf(empty, sizeof(empty), "No %s contacts", flt); hint = _task->oneButtonUi() ? "Click: next filter" : "Left/Right: filter"; }
-        else          { snprintf(empty, sizeof(empty), "No contacts found");   hint = _task->oneButtonUi() ? "Hold: discover" : "Enter: discover";}
+        if (_pick_admin_target && !flt) { snprintf(empty, sizeof(empty), "%s", TR("Nothing to admin")); hint = TR("Repeaters & rooms"); }
+        else if (flt) { snprintf(empty, sizeof(empty), TR("No %s contacts"), flt); hint = _task->oneButtonUi() ? TR("Click: next filter") : TR("Left/Right: filter"); }
+        else          { snprintf(empty, sizeof(empty), "%s", TR("No contacts found"));   hint = _task->oneButtonUi() ? TR("Hold: discover") : TR("Enter: discover");}
         display.drawTextCentered(display.width() / 2, display.height() / 2 - display.lineStep() / 2, empty);
         display.drawTextCentered(display.width() / 2, display.height() / 2 + display.lineStep() / 2, hint);
       }
@@ -1672,7 +1672,7 @@ public:
       if (_route_pick) {   // a repeater into the path
         const Entry* e = selected();
         if (e && e->has_key && e->type == ADV_TYPE_REPEATER) {
-          if (!_task->core().route.addRepeater(e->pub_key)) _task->showAlert("Already the last hop", 1000);
+          if (!_task->core().route.addRepeater(e->pub_key)) _task->showAlert(TR("Already the last hop"), 1000);
           endRoutePick();
         }
         return true;

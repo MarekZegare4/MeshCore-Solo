@@ -326,8 +326,8 @@ struct KeyboardWidget {
   PopupMenu _ph_menu;
   PlaceholderRefreshFn _ph_refresh = nullptr;
   void* _ph_refresh_ctx = nullptr;
-  const char* _ph_title = "Placeholder:";   // popup title -- overridable so e.g. AdminScreen can say "Commands:"
-  void setPlaceholderRefresh(PlaceholderRefreshFn fn, void* ctx, const char* title = "Placeholder:") {
+  const char* _ph_title = TRN("Placeholder:");   // popup title -- overridable so e.g. AdminScreen can say "Commands:"
+  void setPlaceholderRefresh(PlaceholderRefreshFn fn, void* ctx, const char* title = TRN("Placeholder:")) {
     _ph_refresh = fn; _ph_refresh_ctx = ctx; _ph_title = title;
   }
 
@@ -461,7 +461,7 @@ struct KeyboardWidget {
     _ph_menu.active = false;
     _ph_refresh = nullptr;      // opt-in per session -- the owning screen re-sets it if it wants
     _ph_refresh_ctx = nullptr;  // contextual autocomplete right after this begin()
-    _ph_title = "Placeholder:";
+    _ph_title = TRN("Placeholder:");
     // default placeholders — always available
     _ph_count = 0;
     addPlaceholder("{loc}");
@@ -559,7 +559,7 @@ struct KeyboardWidget {
     t9_cell = -1;   // finalize any pending multi-tap cycle -- the pick below moves the
                     // cursor, so a later same-cell tap must not "continue" onto it
     if (_ph_refresh) _ph_refresh(*this, _ph_refresh_ctx);   // contextual repopulate, if wired up
-    _ph_menu.begin(_ph_title, KB_PH_VISIBLE);
+    _ph_menu.begin(i18n::tr(_ph_title), KB_PH_VISIBLE);
     for (int i = 0; i < _ph_count; i++) _ph_menu.addItem(_ph_buf[i]);
   }
 
@@ -778,7 +778,7 @@ struct KeyboardWidget {
       // much room is left. Only when it clears the text on that line.
       char left[12];
       const char* tag = prompt;
-      if (sent_limit <= 0 && max_len > 0 && len * 4 >= max_len * 3) { snprintf(left, sizeof(left), "%d left", max_len - len); tag = left; }
+      if (sent_limit <= 0 && max_len > 0 && len * 4 >= max_len * 3) { snprintf(left, sizeof(left), TR("%d left"), max_len - len); tag = left; }
       if (tag) {
         int tw = display.getTextWidth(tag);
         // Codepoints on the last preview line, plus the cursor if it's there.
@@ -848,14 +848,14 @@ struct KeyboardWidget {
       if (!hide_grid) {
         display.setColor(UIColor::primary_txt);
         if (cursor_mode) {
-          display.drawTextCentered(display.width() / 2, chars_y, "<> char  ^v word");
+          display.drawTextCentered(display.width() / 2, chars_y, TR("<> char  ^v word"));
         } else {
-          display.drawTextCentered(display.width() / 2, chars_y, "Tab: placeholders");
-          display.drawTextCentered(display.width() / 2, chars_y + lh, "Fn+letter: accent");
+          display.drawTextCentered(display.width() / 2, chars_y, TR("Tab: placeholders"));
+          display.drawTextCentered(display.width() / 2, chars_y + lh, TR("Fn+letter: accent"));
         }
       } else if (input_mode_hint) {
         char hint[40];
-        snprintf(hint, sizeof(hint), "FN: %s", input_mode_hint);
+        snprintf(hint, sizeof(hint), TR("FN: %s"), input_mode_hint);
         display.setColor(UIColor::primary_txt);
         display.setCursor(display.width() - display.getTextWidth(hint) - 2, display.height() - lh);
         display.print(hint);
@@ -905,7 +905,7 @@ struct KeyboardWidget {
       // grid stays as it was, unselected, and the special row gives way to
       // what the keys do now.
       if (cursor_mode) {
-        display.drawTextCentered(display.width() / 2, spec_y + key_ty, "<> char  ^v word");
+        display.drawTextCentered(display.width() / 2, spec_y + key_ty, TR("<> char  ^v word"));
       } else {
       // special row: caps ⇧ · space ⎵ · delete ⌫ · placeholders {} (text) · OK ✓
       const int s   = miniIconScale(display);
@@ -1205,7 +1205,7 @@ struct KeyboardWidget {
       item(i, cx);
     }
     d.setColor(UIColor::primary_txt);
-    d.drawTextCentered(W / 2, H - lh, strip_group >= 0 ? "Hold:type 2s:back" : "Hold:pick 2s:cancel");
+    d.drawTextCentered(W / 2, H - lh, strip_group >= 0 ? TR("Hold:type 2s:back") : TR("Hold:pick 2s:cancel"));
     return strip_dir ? 15 : 1000;
   }
 

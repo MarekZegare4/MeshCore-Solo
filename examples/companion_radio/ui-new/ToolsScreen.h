@@ -30,7 +30,7 @@ public:
   static const char* labelOf(Action a) {
     for (int i = 0; i < SECTION_COUNT; i++)
       for (int j = 0; j < SECTIONS[i].count; j++)
-        if (SECTIONS[i].tools[j].action == a) return SECTIONS[i].tools[j].label;
+        if (SECTIONS[i].tools[j].action == a) return i18n::tr(SECTIONS[i].tools[j].label);
     return "";
   }
 
@@ -83,7 +83,7 @@ public:
   int render(DisplayDriver& display) override {
     display.setTextSize(1);
     display.setColor(UIColor::primary_txt);
-    drawScreenHeader(display, "Tools");
+    drawScreenHeader(display, TR("Tools"));
 
     const int cw = display.getCharWidth();
 
@@ -93,13 +93,13 @@ public:
         drawRowSelection(display, y, sel, reserve);
         drawDisclosure(display, 2, y, !collapsed);
         display.setCursor(2 + 2 * cw, y);   // after the disclosure mark, as in Settings
-        display.print(SECTIONS[sec].name);
+        display.print(i18n::tr(SECTIONS[sec].name));
       },
       // Item: its label, under its section's name
       [&](int sec, int item, int y, bool sel, int reserve) {
         drawRowSelection(display, y, sel, reserve);
         display.setCursor(2 + 2 * cw, y);
-        display.print(SECTIONS[sec].tools[item].label);
+        display.print(i18n::tr(SECTIONS[sec].tools[item].label));
       });
     return 500;
   }
@@ -122,31 +122,31 @@ public:
 ToolsScreen::Action ToolsScreen::s_recent[ToolsScreen::RECENT_MAX] = { ACT_NEARBY, ACT_LIVESHARE };
 
 const ToolsScreen::Tool ToolsScreen::LOCATION_TOOLS[] = {
-  { "Nodes",           ACT_NEARBY },
-  { "Live Share",      ACT_LIVESHARE },
-  { "Trail",           ACT_TRAIL },
-  { "Locator",         ACT_LOCATOR },
-  { "Compass",         ACT_COMPASS },
+  { TRN("Nodes"),           ACT_NEARBY },
+  { TRN("Live Share"),      ACT_LIVESHARE },
+  { TRN("Trail"),           ACT_TRAIL },
+  { TRN("Locator"),         ACT_LOCATOR },
+  { TRN("Compass"),         ACT_COMPASS },
 };
 const ToolsScreen::Tool ToolsScreen::COMMS_TOOLS[] = {
   { "SOS",             ACT_SOS },
-  { "Remote Bot",      ACT_BOT },
-  { "Auto-Advert",     ACT_AUTOADVERT },
-  { "Repeater",        ACT_REPEATER },
-  { "Admin",           ACT_ADMIN },
+  { TRN("Remote Bot"),      ACT_BOT },
+  { TRN("Auto-Advert"),     ACT_AUTOADVERT },
+  { TRN("Repeater"),        ACT_REPEATER },
+  { TRN("Admin"),           ACT_ADMIN },
 };
 const ToolsScreen::Tool ToolsScreen::SYSTEM_TOOLS[] = {
-  { "Clock Tools",     ACT_CLOCK },
-  { "Ringtone Editor", ACT_RINGTONE },
+  { TRN("Clock Tools"),     ACT_CLOCK },
+  { TRN("Ringtone Editor"), ACT_RINGTONE },
 #if !defined(EINK_DISPLAY_MODEL)   // Features::IS_EINK: no light to give
-  { "Flashlight",      ACT_FLASHLIGHT },
+  { TRN("Flashlight"),      ACT_FLASHLIGHT },
 #endif
 #if defined(PIN_GPIO1)
   { "GPIO",            ACT_GPIO },
 #endif
 };
 const ToolsScreen::Section ToolsScreen::SECTIONS[] = {
-  { "Location", LOCATION_TOOLS, (uint8_t)(sizeof(LOCATION_TOOLS)/sizeof(LOCATION_TOOLS[0])) },
-  { "Comms",    COMMS_TOOLS,    (uint8_t)(sizeof(COMMS_TOOLS)/sizeof(COMMS_TOOLS[0])) },
-  { "System",   SYSTEM_TOOLS,   (uint8_t)(sizeof(SYSTEM_TOOLS)/sizeof(SYSTEM_TOOLS[0])) },
+  { TRN("Location"), LOCATION_TOOLS, (uint8_t)(sizeof(LOCATION_TOOLS)/sizeof(LOCATION_TOOLS[0])) },
+  { TRN("Comms"),    COMMS_TOOLS,    (uint8_t)(sizeof(COMMS_TOOLS)/sizeof(COMMS_TOOLS[0])) },
+  { TRN("System"),   SYSTEM_TOOLS,   (uint8_t)(sizeof(SYSTEM_TOOLS)/sizeof(SYSTEM_TOOLS[0])) },
 };

@@ -139,7 +139,7 @@ static void nodeVizBuild(lv_obj_t* parent) {
   lv_obj_set_height(s_path_col, LV_SIZE_CONTENT);
   lv_obj_set_flex_flow(s_path_col, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_row(s_path_col, 4, 0);
-  label(s_path_col, "Path", THEME_FONT_SMALL, theme::TEXT_MUTED);
+  label(s_path_col, TR("Path"), THEME_FONT_SMALL, theme::TEXT_MUTED);
   s_chain = lv_obj_create(s_path_col);
   lv_obj_remove_style_all(s_chain);
   lv_obj_set_clickable(s_chain, false);
@@ -158,9 +158,9 @@ static void nodeVizSet(int bearing, int hops) {
     s_hops = hops;
     lv_obj_invalidate(s_chain);
     char t[24];
-    if (hops == 0xFF) snprintf(t, sizeof(t), "Flood, no route yet");
-    else if (hops == 0) snprintf(t, sizeof(t), "Direct");
-    else snprintf(t, sizeof(t), "%d hop%s", hops, hops == 1 ? "" : "s");
+    if (hops == 0xFF) snprintf(t, sizeof(t), "%s", TR("Flood, no route yet"));
+    else if (hops == 0) snprintf(t, sizeof(t), "%s", TR("Direct"));
+    else snprintf(t, sizeof(t), TRP("%d hop", "%d hops", hops), hops);
     setText(s_path_txt, t);
     if (hops == 0xFF) lv_obj_set_hidden(s_chain, true); else lv_obj_set_hidden(s_chain, false);
   }

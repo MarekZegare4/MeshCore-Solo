@@ -82,7 +82,7 @@ struct PopupMenu {
   // see NearbyScreen's contact-delete confirm, AdminScreen's OTA-start
   // confirm, Trail's reset confirm, Messages' channel-delete confirm, and
   // RadioPresetPicker's preset-delete confirm.
-  void beginConfirm(const char* title, const char* action_label, const char* cancel_label = "Cancel") {
+  void beginConfirm(const char* title, const char* action_label, const char* cancel_label = TR("Cancel")) {
     begin(title, 2);
     addItem(action_label);
     addItem(cancel_label);

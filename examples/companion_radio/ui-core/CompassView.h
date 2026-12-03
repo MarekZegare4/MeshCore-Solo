@@ -11,6 +11,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "../GeoUtils.h"
+#include "../i18n/I18n.h"
 
 namespace compassview {
 
@@ -66,20 +67,20 @@ State read(const Core& core) {
 // The goal from the heading: "ahead", "40° right", "40° left".
 static inline void turnText(char* out, size_t n, const State& s) {
   const int t = s.turn < 0 ? -s.turn : s.turn;
-  if (t < AHEAD_DEG) snprintf(out, n, "ahead");
-  else snprintf(out, n, "%d\xC2\xB0 %s", t, s.turn > 0 ? "right" : "left");
+  if (t < AHEAD_DEG) snprintf(out, n, "%s", TR("ahead"));
+  else snprintf(out, n, "%d\xC2\xB0 %s", t, s.turn > 0 ? TR("right") : TR("left"));
 }
 
 // Where the heading comes from.
-static inline const char* sourceText(const State& s) { return s.from_compass ? "Compass" : "GPS course"; }
+static inline const char* sourceText(const State& s) { return s.from_compass ? TR("Compass") : TR("GPS course"); }
 
 // Why there's no heading, in a few words.
 static inline const char* statusText(Status st) {
   switch (st) {
-    case NO_FIX:         return "Waiting for a GPS fix";
-    case GPS_OFF:        return "GPS is off";
-    case MOVE:           return "Move to set the heading";
-    case NOT_CALIBRATED: return "Not calibrated";
+    case NO_FIX:         return TR("Waiting for a GPS fix");
+    case GPS_OFF:        return TR("GPS is off");
+    case MOVE:           return TR("Move to set the heading");
+    case NOT_CALIBRATED: return TR("Not calibrated");
     default:             return "";
   }
 }

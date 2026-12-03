@@ -108,8 +108,8 @@ static bool pinEdit(char* entry, const char* key) {
 
 void UITask::nodeNamePopup() {
   if (!_prefs) return;
-  TextEntry t = { "Node name", onNodeNameKb };
-  t.hint = "Shown to others in adverts";
+  TextEntry t = { TR("Node name"), onNodeNameKb };
+  t.hint = TR("Shown to others in adverts");
   t.text = the_mesh.getNodeName();
   t.max_bytes = sizeof(_prefs->node_name) - 1;
   navTextEntry(t);
@@ -118,20 +118,20 @@ void UITask::nodeNamePopup() {
 void UITask::nodeNameDone(bool ok) {
   if (ok && _nav_ta && _prefs) {
     const char* t = lv_textarea_get_text(_nav_ta);
-    if (!t[0]) { showToast("Name can't be empty"); return; }
+    if (!t[0]) { showToast(TR("Name can't be empty")); return; }
     snprintf(_prefs->node_name, sizeof(_prefs->node_name), "%s", t);
     prefsSave();   // getNodeName() and the self-advert read node_name live
-    showToast("Name saved - others see it with your next advert", 3000);
+    showToast(TR("Name saved - others see it with your next advert"), 3000);
   }
   navClosePopup();
   if (ok && _screen == SCR_SETTINGS) buildSettings();
 }
 
 void UITask::powerPopup(bool restart) {
-  confirmBody(navPopupPanel(restart ? "Reboot?" : "Power off?", false),
-              restart ? "Restarts the device. Messages and settings are kept."
-                      : "Turns the device off. Messages and settings are kept; no messages arrive while it is off.",
-              restart ? LV_SYMBOL_REFRESH "  Reboot" : LV_SYMBOL_POWER "  Power off", onPowerGo, restart ? 1 : 0);
+  confirmBody(navPopupPanel(restart ? TR("Reboot?") : TR("Power off?"), false),
+              restart ? TR("Restarts the device. Messages and settings are kept.")
+                      : TR("Turns the device off. Messages and settings are kept; no messages arrive while it is off."),
+              restart ? i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Reboot")) : i18n::Join(LV_SYMBOL_POWER "  ", TR("Power off")), onPowerGo, restart ? 1 : 0);
 }
 
 // ── Lock screen ───────────────────────────────────────────────────────────────
@@ -254,7 +254,7 @@ void UITask::lockScreen() {
   lv_obj_set_style_pad_top(s_lock_unread, 8, 0);
 
   flexFill(s_lock);
-  s_lock_slider = slideBar(s_lock, "slide to unlock", theme::ACCENT);
+  s_lock_slider = slideBar(s_lock, TR("slide to unlock"), theme::ACCENT);
   lv_obj_set_style_margin_bottom(s_lock_slider, 44, 0);   // clear of the toast below
 
   if (_toast) lv_obj_move_foreground(_toast);   // new-message toasts still show
@@ -313,12 +313,12 @@ void UITask::refreshLock() {
     else setText(s_lock_unread, "");
     if (!s_pin_msg) return;
     bool was = _pin_tries.block_until != 0;
-    if (_pin_tries.blocked()) setTextFmt(s_pin_msg, "Too many tries - wait %lu s", (unsigned long)_pin_tries.secondsLeft());
-    else if (was) setText(s_pin_msg, "Enter PIN");
-    else if (!lv_label_get_text(s_pin_msg)[0]) setText(s_pin_msg, "Enter PIN");
+    if (_pin_tries.blocked()) setTextFmt(s_pin_msg, TR("Too many tries - wait %lu s"), (unsigned long)_pin_tries.secondsLeft());
+    else if (was) setText(s_pin_msg, TR("Enter PIN"));
+    else if (!lv_label_get_text(s_pin_msg)[0]) setText(s_pin_msg, TR("Enter PIN"));
     return;
   }
-  if (unread > 0) setTextFmt(s_lock_unread, LV_SYMBOL_ENVELOPE "  %d new message%s", unread, unread == 1 ? "" : "s");
+  if (unread > 0) setTextFmt(s_lock_unread, i18n::Join(LV_SYMBOL_ENVELOPE "  ", TRP("%d new message", "%d new messages", unread)), unread);
   else setText(s_lock_unread, "");
 }
 
@@ -335,7 +335,7 @@ void UITask::pinKey(const char* key) {
   size_t n = strlen(_pin_entry);
   if (n >= PIN_MIN && screenlock::check(*_prefs, _pin_entry)) { _pin_tries.ok(); unlockScreen(); return; }
   if (!ok && n < PIN_MAX) {
-    if (n && s_pin_msg) lv_label_set_text(s_pin_msg, "Enter PIN");
+    if (n && s_pin_msg) lv_label_set_text(s_pin_msg, TR("Enter PIN"));
     return;
   }
   if (!n) return;
@@ -345,7 +345,7 @@ void UITask::pinKey(const char* key) {
     refreshLock();
   } else if (s_pin_msg) {
     int left = _pin_tries.left();
-    lv_label_set_text_fmt(s_pin_msg, "Wrong PIN - %d tr%s left", left, left == 1 ? "y" : "ies");
+    lv_label_set_text_fmt(s_pin_msg, TRP("Wrong PIN - %d try left", "Wrong PIN - %d tries left", left), left);
   }
 }
 
@@ -354,34 +354,34 @@ void UITask::pinKey(const char* key) {
 void UITask::pinSetupPopup() {
   using namespace devview;
   _pin_entry[0] = _pin_new[0] = '\0';
-  lv_obj_t* panel = navPopupPanel(pinSet() ? "Change PIN" : "Set screen PIN", true);
+  lv_obj_t* panel = navPopupPanel(pinSet() ? TR("Change PIN") : TR("Set screen PIN"), true);
   lv_obj_set_flex_align(panel, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_row(panel, 2, 0);
   if (pinSet()) {   // next to the close button
     lv_obj_t* l;
-    headerButton(lv_obj_get_child(panel, 0), LV_SYMBOL_TRASH " Remove", onPinRemove, 44, &l);
+    headerButton(lv_obj_get_child(panel, 0), i18n::Join(LV_SYMBOL_TRASH " ", TR("Remove")), onPinRemove, 44, &l);
     lv_obj_set_style_text_color(l, lv_color_hex(theme::FAIL), 0);
   }
   pinPad(panel, true, 228, 116);
-  lv_label_set_text(s_pin_msg, "New PIN, 4 to 8 digits, then " LV_SYMBOL_OK);
+  lv_label_set_text(s_pin_msg, i18n::Join(TR("New PIN, 4 to 8 digits, then"), " " LV_SYMBOL_OK));
 }
 
 void UITask::pinSetupKey(const char* key) {
   using namespace devview;
   if (!s_pin_msg || !pinEdit(_pin_entry, key)) return;
   size_t n = strlen(_pin_entry);
-  if (n < PIN_MIN) { lv_label_set_text(s_pin_msg, "At least 4 digits"); return; }
+  if (n < PIN_MIN) { lv_label_set_text(s_pin_msg, TR("At least 4 digits")); return; }
   if (!_pin_new[0]) {   // first entry: ask again
     strcpy(_pin_new, _pin_entry);
     _pin_entry[0] = '\0';
     showDots(_pin_entry);
-    lv_label_set_text(s_pin_msg, "Once more to confirm, then " LV_SYMBOL_OK);
+    lv_label_set_text(s_pin_msg, i18n::Join(TR("Once more to confirm, then"), " " LV_SYMBOL_OK));
     return;
   }
   if (strcmp(_pin_new, _pin_entry) != 0) {
     _pin_new[0] = _pin_entry[0] = '\0';
     showDots(_pin_entry);
-    lv_label_set_text(s_pin_msg, "Didn't match - new PIN again");
+    lv_label_set_text(s_pin_msg, TR("Didn't match - new PIN again"));
     return;
   }
   if (_prefs) {
@@ -390,7 +390,7 @@ void UITask::pinSetupKey(const char* key) {
   }
   _pin_new[0] = _pin_entry[0] = '\0';
   navClosePopup();
-  showToast("PIN set - asked each time the screen wakes", 3000);
+  showToast(TR("PIN set - asked each time the screen wakes"), 3000);
   pinRowRefresh();
 }
 
@@ -400,7 +400,7 @@ void UITask::pinRemove() {
     the_mesh.savePrefs();
   }
   navClosePopup();
-  showToast("PIN removed");
+  showToast(TR("PIN removed"));
   pinRowRefresh();
 }
 
@@ -423,7 +423,7 @@ void UITask::accentRow(lv_obj_t* body) {   // a row of a group: the label over t
   lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
   lv_obj_set_style_pad_row(card, 8, 0);
   lv_obj_set_style_pad_bottom(card, 10, 0);
-  label(card, "Accent colour", THEME_FONT_BODY, theme::TEXT);
+  label(card, TR("Accent colour"), THEME_FONT_BODY, theme::TEXT);
   lv_obj_t* row = lv_obj_create(card);
   lv_obj_remove_style_all(row);
   lv_obj_set_size(row, LV_PCT(100), 36);
@@ -479,7 +479,7 @@ void UITask::favGrid(lv_obj_t* grid) {
     lv_obj_add_event_cb(b, onFavHold, LV_EVENT_LONG_PRESSED, (void*)(uintptr_t)s);
     const char* icon = !used ? LV_SYMBOL_PLUS : chan ? "#" : c.type == ADV_TYPE_ROOM ? LV_SYMBOL_HOME : UI_SYMBOL_USERS;
     lv_obj_align(label(b, icon, THEME_FONT_LARGE, used ? theme::ACCENT : theme::TEXT_MUTED), LV_ALIGN_CENTER, 0, -11);
-    lv_obj_t* n = label(b, used ? name : "Add", THEME_FONT_SMALL, used ? theme::TEXT : theme::TEXT_MUTED);
+    lv_obj_t* n = label(b, used ? name : TR("Add"), THEME_FONT_SMALL, used ? theme::TEXT : theme::TEXT_MUTED);
     lv_label_set_long_mode(n, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_width(n, w - 10);
@@ -512,8 +512,8 @@ void UITask::favHold(int slot) {
   devview::s_fav_slot = slot;
   lv_obj_t* panel = navPopupPanel(name, false);
   lv_obj_t* acts = buttonBar(panel);
-  barButton(acts, LV_SYMBOL_EDIT " Change", onFavAction, devview::F_CHANGE, false);
-  barButton(acts, LV_SYMBOL_TRASH " Remove", onFavAction, devview::F_REMOVE, false);
+  barButton(acts, i18n::Join(LV_SYMBOL_EDIT " ", TR("Change")), onFavAction, devview::F_CHANGE, false);
+  barButton(acts, i18n::Join(LV_SYMBOL_TRASH " ", TR("Remove")), onFavAction, devview::F_REMOVE, false);
 }
 
 void UITask::favAction(uint8_t act) {
@@ -540,7 +540,7 @@ static void pickContacts(lv_obj_t* list, bool rooms, lv_event_cb_t cb, int base,
       memcpy(s_pick_keys[rows], c.id.pub_key, PUB_KEY_SIZE);
       char t[48];
       snprintf(t, sizeof(t), "%s%s%s", contactctl::favourite(c) ? UI_SYMBOL_STAR " " : "", c.name,
-               c.type == ADV_TYPE_ROOM ? "  (room)" : "");
+               c.type == ADV_TYPE_ROOM ? TR("  (room)") : "");
       lv_obj_t* row = listRow(list, t, NULL, cb, (void*)(uintptr_t)(base + rows));
       if (selected && memcmp(c.id.pub_key, selected, NodePrefs::FAVOURITE_PREFIX_LEN) == 0) styleSelected(row, true);
       rows++;
@@ -553,7 +553,7 @@ void UITask::favPickPopup(int slot) {
   using namespace devview;
   s_fav_slot = slot;
   char title[24];
-  snprintf(title, sizeof(title), "Slot %d", slot + 1);
+  snprintf(title, sizeof(title), TR("Slot %d"), slot + 1);
   lv_obj_t* panel = navPopupPanel(title, true);
   lv_obj_t* list = lv_obj_create(panel);
   styleSurface(list, theme::BG);
@@ -561,13 +561,13 @@ void UITask::favPickPopup(int slot) {
   lv_obj_set_flex_grow(list, 1);
   lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_row(list, theme::GAP, 0);
-  sectionTitle(list, "CHANNELS");
+  sectionTitle(list, TR("CHANNELS"));
   for (int i = 0; i < MAX_GROUP_CHANNELS; i++) {
     ChannelDetails ch;
     if (!the_mesh.getChannel(i, ch) || !ch.name[0]) continue;
     listRow(list, ch.name, NULL, onFavPick, (void*)(uintptr_t)i);
   }
-  sectionTitle(list, "CONTACTS AND ROOMS");
+  sectionTitle(list, TR("CONTACTS AND ROOMS"));
   pickContacts(list, true, onFavPick, PICK_CONTACT);
 }
 
@@ -586,7 +586,7 @@ void UITask::pinPopup(bool channel, uint8_t ch_idx, const uint8_t* pub_key) {
   s_pin_channel = channel;
   s_pin_ch = ch_idx;
   if (pub_key) memcpy(s_pin_key, pub_key, PUB_KEY_SIZE);
-  lv_obj_t* panel = navPopupPanel("Pin to favourites", false);
+  lv_obj_t* panel = navPopupPanel(TR("Pin to favourites"), false);
   lv_obj_t* grid = lv_obj_create(panel);
   styleSurface(grid, theme::BG);
   lv_obj_set_scrollable(grid, false);
@@ -598,7 +598,7 @@ void UITask::pinPopup(bool channel, uint8_t ch_idx, const uint8_t* pub_key) {
   for (int s = 0; s < NodePrefs::FAVOURITES_COUNT; s++) {
     char name[33], t[48];
     bool used = contactctl::favName(_prefs, s, name, sizeof(name));
-    snprintf(t, sizeof(t), "%d  %s", s + 1, used ? name : "empty");
+    snprintf(t, sizeof(t), "%d  %s", s + 1, used ? name : TR("empty"));
     lv_obj_t* b = lv_button_create(grid);
     lv_obj_set_size(b, 90, 36);
     lv_obj_set_style_pad_hor(b, 4, 0);
@@ -612,7 +612,7 @@ void UITask::pinPopup(bool channel, uint8_t ch_idx, const uint8_t* pub_key) {
     lv_obj_center(l);
     if (s == here) styleSelected(b, true);
   }
-  label(panel, here >= 0 ? "Tap its slot again to unpin." : "A taken slot is replaced.", THEME_FONT_SMALL, theme::TEXT_MUTED);
+  label(panel, here >= 0 ? TR("Tap its slot again to unpin.") : TR("A taken slot is replaced."), THEME_FONT_SMALL, theme::TEXT_MUTED);
 }
 
 void UITask::pinTo(int slot) {
@@ -621,11 +621,11 @@ void UITask::pinTo(int slot) {
   char msg[32];
   if (here == slot) {
     favslots::clear(_prefs, slot);
-    snprintf(msg, sizeof(msg), "Unpinned");
+    snprintf(msg, sizeof(msg), "%s", TR("Unpinned"));
   } else {
     if (s_pin_channel) favslots::pinChannel(_prefs, slot, s_pin_ch);
     else favslots::pinContact(_prefs, slot, s_pin_key);
-    snprintf(msg, sizeof(msg), "Pinned to slot %d", slot + 1);
+    snprintf(msg, sizeof(msg), TR("Pinned to slot %d"), slot + 1);
   }
   prefsSave();
   navClosePopup();

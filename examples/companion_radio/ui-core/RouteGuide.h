@@ -25,6 +25,7 @@
 #include "../GeoUtils.h"
 #include "CourseEngine.h"
 #include "UiEvents.h"
+#include "../i18n/I18n.h"
 
 class RouteGuide {
 public:
@@ -114,14 +115,14 @@ public:
   void label(char* out, int n, bool imperial) const {
     char d[12];
     if (_state == FINISHED) { snprintf(out, n, "%s", finishedText()); return; }
-    if (_snap) { snprintf(out, n, "%s: no fix", _slot == PlannedRoutes::TRAIL_SLOT ? "Track back" : "Route"); return; }
+    if (_snap) { snprintf(out, n, "%s", _slot == PlannedRoutes::TRAIL_SLOT ? TR("Track back: no fix") : TR("Route: no fix")); return; }
     if (_state == OFF_ROUTE) {
       geo::fmtDist(d, sizeof(d), _off_m / 1000.0f, imperial);
-      snprintf(out, n, "Off route %s", d);
+      snprintf(out, n, TR("Off route %s"), d);
       return;
     }
     geo::fmtDist(d, sizeof(d), remainingM() / 1000.0f, imperial);
-    snprintf(out, n, _slot == PlannedRoutes::TRAIL_SLOT ? "%s to start" : "%s left", d);
+    snprintf(out, n, _slot == PlannedRoutes::TRAIL_SLOT ? TR("%s to start") : TR("%s left"), d);
   }
 
   void loop() {
@@ -133,7 +134,7 @@ public:
       RouteInfo ri;
       if (!PlannedRoutes::info(_slot, ri) || ri.count != _info.count || ri.length_m != _info.length_m) {
         stop();
-        if (_events) _events->push(UiEventType::RouteAlert, "Route removed", false);
+        if (_events) _events->push(UiEventType::RouteAlert, TR("Route removed"), false);
         return;
       }
       _gen = PlannedRoutes::generation();
@@ -215,10 +216,10 @@ public:
     _snap = false;
     if (_state == ON_ROUTE && best.d > OFF_ENTER_M && !was_snap) {
       _state = OFF_ROUTE;
-      if (_events) _events->push(UiEventType::RouteAlert, "Off route", false);
+      if (_events) _events->push(UiEventType::RouteAlert, TR("Off route"), false);
     } else if (_state == OFF_ROUTE && best.d < OFF_LEAVE_M) {
       _state = ON_ROUTE;
-      if (_events) _events->push(UiEventType::RouteAlert, _joined ? "Back on route" : "On route", true);
+      if (_events) _events->push(UiEventType::RouteAlert, _joined ? TR("Back on route") : TR("On route"), true);
     } else if (was_snap && best.d > OFF_ENTER_M) {
       _state = OFF_ROUTE;   // started away from it: no alarm, the view says so
     }
@@ -252,7 +253,7 @@ public:
   }
 
 private:
-  const char* finishedText() const { return _slot == PlannedRoutes::TRAIL_SLOT ? "Back at the start" : "Route finished"; }
+  const char* finishedText() const { return _slot == PlannedRoutes::TRAIL_SLOT ? TR("Back at the start") : TR("Route finished"); }
 
   void remember(int slot, bool reversed, int seg = 0) {
     if (!_prefs) return;
@@ -292,7 +293,7 @@ private:
     _snap = false;
     if (_state == ON_ROUTE) {
       _state = OFF_ROUTE;
-      if (_events && !was_snap) _events->push(UiEventType::RouteAlert, "Off route", false);   // not for a start away from it
+      if (_events && !was_snap) _events->push(UiEventType::RouteAlert, TR("Off route"), false);   // not for a start away from it
     }
     _t_lat = blat; _t_lon = blon;
     _have_target = true;

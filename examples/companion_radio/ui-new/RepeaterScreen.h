@@ -88,20 +88,20 @@ class RepeaterScreen : public UIScreen {
   // own params), so the prefix was just noise, not disambiguation.
   static const char* itemLabel(int item) {
     switch (item) {
-      case IT_REPEATER: return "Repeater";
-      case IT_NETWORK:  return "Network";
-      case IT_RPRESET:  return "Preset";
-      case IT_RFREQ:    return "Freq";
+      case IT_REPEATER: return TR("Repeater");
+      case IT_NETWORK:  return TR("Network");
+      case IT_RPRESET:  return TR("Preset");
+      case IT_RFREQ:    return TR("Freq");
       case IT_RSF:      return "SF";
       case IT_RBW:      return "BW";
       case IT_RCR:      return "CR";
-      case IT_SKIP:     return "Skip advert";
-      case IT_HOPS:     return "Max hops";
-      case IT_YIELD:    return "Yield";
-      case IT_SNR:      return "Min SNR";
-      case IT_SUPPRESS:    return "Suppress dup";
-      case IT_SCOPE:       return "Scope only";
-      case IT_SCOPE_EXTRA: return "Extra scopes";
+      case IT_SKIP:     return TR("Skip advert");
+      case IT_HOPS:     return TR("Max hops");
+      case IT_YIELD:    return TR("Yield");
+      case IT_SNR:      return TR("Min SNR");
+      case IT_SUPPRESS:    return TR("Suppress dup");
+      case IT_SCOPE:       return TR("Scope only");
+      case IT_SCOPE_EXTRA: return TR("Extra scopes");
     }
     return "";
   }
@@ -110,7 +110,7 @@ class RepeaterScreen : public UIScreen {
     if (!p) { strncpy(buf, "OFF", n); buf[n-1]=0; return; }
     switch (item) {
       case IT_REPEATER: strncpy(buf, p->client_repeat ? "ON" : "OFF", n); break;
-      case IT_NETWORK:  strncpy(buf, p->repeater_use_profile ? "Custom" : "Current", n); break;
+      case IT_NETWORK:  strncpy(buf, p->repeater_use_profile ? TR("Custom") : TR("Current"), n); break;
       case IT_RPRESET:  strncpy(buf, _picker.currentName(p, rptTarget(p)), n); break;
       case IT_RFREQ:    snprintf(buf, n, "%.3f", p->repeater_freq); break;
       case IT_RSF:      snprintf(buf, n, "%d", (int)p->repeater_sf); break;
@@ -124,7 +124,7 @@ class RepeaterScreen : public UIScreen {
       case IT_SCOPE:    strncpy(buf, p->repeat_scope_only ? "ON" : "OFF", n); break;
       case IT_SCOPE_EXTRA: {
         uint8_t total = the_mesh.scopeList().count;
-        if (total == 0)   strncpy(buf, "(none)", n);
+        if (total == 0)   strncpy(buf, TR("(none)"), n);
         else              snprintf(buf, n, "%d/%d", rptctl::extraScopesPicked(p), (int)total);
         break;
       }
@@ -150,7 +150,7 @@ public:
     buildItems(p);
     display.setTextSize(1);
     display.setColor(UIColor::primary_txt);
-    drawScreenHeader(display, "Repeater");
+    drawScreenHeader(display, TR("Repeater"));
 
     // Config only — live forwarding stats live on Status › Mesh.
     drawList(display, _item_count, _sel, _scroll, [&](int row, int y, bool sel, int reserve) {
@@ -223,7 +223,7 @@ public:
         switch (_picker.onSelected(_picker.menu.selectedIndex(), p, rptTarget(p))) {
           case RadioPresetPicker::START_SAVE:
             _task->keyboard().begin("", (int)sizeof(p->user_radio_presets[0].name) - 1);
-            _task->keyboard().prompt = "Preset name";
+            _task->keyboard().prompt = TR("Preset name");
             _task->keyboard().clearPlaceholders();   // {loc}/{time} are for messages, not preset names
             break;
           case RadioPresetPicker::APPLIED:
@@ -272,7 +272,7 @@ public:
       _dirty = true;
       return true;
     }
-    if (item == IT_RPRESET && enter) { _picker.open(p, rptTarget(p), "Repeater Preset"); return true; }
+    if (item == IT_RPRESET && enter) { _picker.open(p, rptTarget(p), TR("Repeater Preset")); return true; }
     if (item == IT_RFREQ && enter) {
       float lo, hi; radio_driver.getFreqBounds(lo, hi);
       _editor.beginFreq(p->repeater_freq, lo, hi);
@@ -314,10 +314,10 @@ public:
     if (item == IT_SCOPE_EXTRA && enter) {
       const ScopeList& sl = the_mesh.scopeList();
       if (sl.count == 0) {
-        _task->showAlert("No scopes defined", 1200);
+        _task->showAlert(TR("No scopes defined"), 1200);
         return true;
       }
-      _scope_menu.begin("Extra scopes", sl.count < 4 ? sl.count : 4);
+      _scope_menu.begin(TR("Extra scopes"), sl.count < 4 ? sl.count : 4);
       for (uint8_t i = 0; i < sl.count; i++)
         _scope_menu.addCheckItem(sl.name((uint8_t)(i + 1)), (p->repeat_extra_scope_mask & (1u << i)) != 0);
       _scope_picker_active = true;

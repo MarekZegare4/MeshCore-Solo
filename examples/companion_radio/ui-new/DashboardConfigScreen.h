@@ -31,15 +31,15 @@ public:
     int start_y = display.listStart();
     int val_x   = display.valCol();
 
-    drawScreenHeader(display, "Clock fields");
+    drawScreenHeader(display, TR("Clock fields"));
 
-    static const char* labels[] = { "Field 1", "Field 2", "Field 3" };
+    static const char* labels[] = { TRN("Field 1"), TRN("Field 2"), TRN("Field 3") };
     for (int i = 0; i < FIELD_SLOTS; i++) {
       int y = start_y + i * item_h;
       bool sel = (i == _sel);
       display.drawSelectionRow(0, y - 1, display.width(), item_h, sel);
       display.setCursor(2, y);
-      display.print(labels[i]);
+      display.print(i18n::tr(labels[i]));
       display.setCursor(val_x, y);
       uint8_t f = _prefs->dashboard_fields[i];
       display.print(telemetry::COMPACT[f < telemetry::COUNT ? f : uint8_t(telemetry::NONE)]);

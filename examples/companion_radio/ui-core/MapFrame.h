@@ -14,6 +14,7 @@
 //
 // Standalone header: no MeshCore or display dependencies.
 
+#include "../i18n/I18n.h"   // TRN: these labels are translated where they are shown
 #include <stdint.h>
 
 namespace mapframe {
@@ -21,7 +22,7 @@ namespace mapframe {
 enum View : uint8_t { ALL, TRAIL, PEOPLE, WAYPOINTS, VIEW_COUNT };
 
 inline const char* viewName(uint8_t v) {
-  static const char* N[VIEW_COUNT] = { "All", "Trail", "People", "Waypoints" };
+  static const char* N[VIEW_COUNT] = { TRN("All"), TRN("Trail"), TRN("People"), TRN("Waypoints") };
   return N[v < VIEW_COUNT ? v : uint8_t(ALL)];
 }
 

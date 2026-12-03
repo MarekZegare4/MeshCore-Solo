@@ -32,11 +32,11 @@ public:
   int render(DisplayDriver& display) override {
     display.setTextSize(1);
     display.setColor(UIColor::primary_txt);
-    drawScreenHeader(display, "Auto-advert");
+    drawScreenHeader(display, TR("Auto-advert"));
     int sel = 0, scroll = 0;
     drawList(display, 1, sel, scroll, [&](int, int y, bool is_sel, int reserve) {
       drawRowSelection(display, y, is_sel, reserve);
-      info::valueRow(display, y, "Interval", OPT_LABELS[currentIdx()], is_sel, reserve);
+      info::valueRow(display, y, TR("Interval"), i18n::tr(OPT_LABELS[currentIdx()]), is_sel, reserve);
     });
     return 5000;
   }
@@ -65,4 +65,4 @@ public:
 };
 
 const uint32_t AutoAdvertScreen::OPTS[AutoAdvertScreen::OPT_COUNT]       = { 0, 30, 60, 120, 300, 600, 1800, 3600 };
-const char*    AutoAdvertScreen::OPT_LABELS[AutoAdvertScreen::OPT_COUNT] = { "Off", "30 s", "1 min", "2 min", "5 min", "10 min", "30 min", "1 h" };
+const char*    AutoAdvertScreen::OPT_LABELS[AutoAdvertScreen::OPT_COUNT] = { TRN("Off"), "30 s", "1 min", "2 min", "5 min", "10 min", "30 min", "1 h" };

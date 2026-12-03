@@ -100,9 +100,9 @@ namespace skyview {
     int y = stacked ? cy + r + lh / 2 + 2 : top;
     char buf[24];
     d.setCursor(x0, y);
-    d.print(g.fix_mode == 3 ? "3D fix" : g.hasFix() ? "2D fix" : "No fix");
+    d.print(g.fix_mode == 3 ? TR("3D fix") : g.hasFix() ? TR("2D fix") : TR("No fix"));
     y += step;
-    snprintf(buf, sizeof(buf), "Sats %d/%d", usedCount(g), g.count);
+    snprintf(buf, sizeof(buf), TR("Sats %d/%d"), usedCount(g), g.count);
     d.setCursor(x0, y); d.print(buf);
     y += step;
     if (g.hdop > 0 && g.hdop < 99) snprintf(buf, sizeof(buf), "HDOP %.1f", g.hdop);
@@ -116,9 +116,9 @@ namespace skyview {
     if (g.ttff_ms) snprintf(buf, sizeof(buf), "TTFF %lus", (unsigned long)(g.ttff_ms / 1000));
     else if (g.start_ms) {
       const unsigned long secs = (millis() - g.start_ms) / 1000;
-      if (!d.isEink())    snprintf(buf, sizeof(buf), "Wait %lus", secs);
-      else if (secs < 60) snprintf(buf, sizeof(buf), "Wait <1m");   // in minutes, as the panel refreshes
-      else                snprintf(buf, sizeof(buf), "Wait %lum", secs / 60);
+      if (!d.isEink())    snprintf(buf, sizeof(buf), TR("Wait %lus"), secs);
+      else if (secs < 60) snprintf(buf, sizeof(buf), "%s", TR("Wait <1m"));   // in minutes, as the panel refreshes
+      else                snprintf(buf, sizeof(buf), TR("Wait %lum"), secs / 60);
     }
     else buf[0] = 0;
     d.setCursor(x0, y); d.print(buf);
@@ -179,7 +179,7 @@ namespace skyview {
       }
       if (seen) o += snprintf(line + o, sizeof(line) - o, "%s%c%d/%d", o ? " " : "", GpsSky::sysLetter(sys), used, seen);
     }
-    d.drawTextEllipsized(0, top, W, o ? line : "None in view");
+    d.drawTextEllipsized(0, top, W, o ? line : TR("None in view"));
 
     // Used first, then the strongest.
     int idx[GpsSky::MAX_SATS];
@@ -214,13 +214,13 @@ namespace skyview {
     const int cx = d.width() / 2, lh = d.getLineHeight();
     GpsSky* g = sky();
     if (!g) {
-      d.drawTextCentered(cx, top + lh, "No GPS data");
+      d.drawTextCentered(cx, top + lh, TR("No GPS data"));
       return 1000;
     }
     g->expire();
     if (!g->sentences || millis() - g->last_ms > 5000) {
-      d.drawTextCentered(cx, top + lh, gps_on ? "Waiting for GPS" : "GPS is off");
-      if (!gps_on) { d.drawTextCentered(cx, top + 2 * lh + 2, "Enter on GPS tab"); return 1000; }
+      d.drawTextCentered(cx, top + lh, gps_on ? TR("Waiting for GPS") : TR("GPS is off"));
+      if (!gps_on) { d.drawTextCentered(cx, top + 2 * lh + 2, TR("Enter on GPS tab")); return 1000; }
       return drawLoadingDots(d, cx, top + 3 * lh + 4);
     }
     if (signal) renderSignal(d, *g, top);

@@ -715,19 +715,19 @@ static bool sdInfo(uint64_t& total, uint64_t& used, uint64_t& card) {
 // Why the device last started (Diagnostics).
 static const char* resetReason() {
   switch (esp_reset_reason()) {
-    case ESP_RST_POWERON:   return "Power on";
-    case ESP_RST_SW:        return "Restart";
-    case ESP_RST_PANIC:     return "Crash";
+    case ESP_RST_POWERON:   return TR("Power on");
+    case ESP_RST_SW:        return TRN("Restart");
+    case ESP_RST_PANIC:     return TRN("Crash");
     case ESP_RST_INT_WDT:
     case ESP_RST_TASK_WDT:
-    case ESP_RST_WDT:       return "Watchdog";
-    case ESP_RST_BROWNOUT:  return "Low voltage";
-    case ESP_RST_DEEPSLEEP: return "Wake from sleep";
-    case ESP_RST_EXT:       return "Reset pin";
+    case ESP_RST_WDT:       return TRN("Watchdog");
+    case ESP_RST_BROWNOUT:  return TRN("Low voltage");
+    case ESP_RST_DEEPSLEEP: return TRN("Wake from sleep");
+    case ESP_RST_EXT:       return TRN("Reset pin");
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
     case ESP_RST_USB:       return "USB";
 #endif
-    default:                return "Other";
+    default:                return TRN("Other");
   }
 }
 // The last crash the core dump partition holds: task and address (decode
@@ -962,7 +962,7 @@ static void fetchTask(void*) {
         FetchSink sink;
         if (http.writeToStream(&sink) < 0) {
           code = -1;
-          snprintf(s_ferr, sizeof(s_ferr), "%s", millis() - s_fstart_ms > FETCH_MAX_MS ? "too slow (30 s)" : "read failed / out of memory");
+          snprintf(s_ferr, sizeof(s_ferr), "%s", millis() - s_fstart_ms > FETCH_MAX_MS ? TR("too slow (30 s)") : TR("read failed / out of memory"));
         }
       } else if (code < 0) {
         char tls_err[40] = "";
@@ -975,7 +975,7 @@ static void fetchTask(void*) {
       }
       http.end();
     } else {
-      snprintf(s_ferr, sizeof(s_ferr), "bad URL");
+      snprintf(s_ferr, sizeof(s_ferr), "%s", TR("bad URL"));
     }
     s_fcode = code;
     portENTER_CRITICAL(&s_fmux);   // against fetchAbandon() on the UI core: test and set as one
@@ -1133,7 +1133,7 @@ static void wifiStoreWrite() {}
 // (the storage screen counts them anyway; it passes that in).
 static bool sdInfo(uint64_t& total, uint64_t& used, uint64_t& card) { total = card = 32ULL << 30; used = 0; return true; }
 static const char* const FLASH_ROOT = "/sim_data";
-static const char* resetReason() { return "Power on"; }
+static const char* resetReason() { return TRN("Power on"); }
 static bool crashSummary(char*, size_t) { return false; }
 static bool flashInfo(uint64_t& total, uint64_t& used) { total = 1536ULL << 10; used = 0; return true; }
 static bool s_net_on = false;
@@ -1206,7 +1206,7 @@ static int fetchPoll() {
 static const uint8_t* fetchData(size_t& len) { len = s_flen; return s_fbuf; }
 static void fetchRelease() { if (s_fstate == F_DONE || s_fstate == F_FAILED) s_fstate = F_IDLE; }
 static void fetchAbandon() { if (s_fstate == F_BUSY) s_fabandoned = true; else fetchRelease(); }
-static const char* fetchError() { return s_fcode > 0 && s_fcode != 200 ? "HTTP error" : s_fcode == 0 ? "network / CORS" : ""; }
+static const char* fetchError() { return s_fcode > 0 && s_fcode != 200 ? TR("HTTP error") : s_fcode == 0 ? TR("network / CORS") : ""; }
 
 #else
   #error "ui-lvgl: no LVGL port for this board (see LvglPort.h)"

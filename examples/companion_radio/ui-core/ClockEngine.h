@@ -14,6 +14,7 @@
 // melody going (it owns the buzzer).
 
 #include "UiEvents.h"
+#include "../i18n/I18n.h"
 
 class ClockEngine {
 public:
@@ -33,7 +34,7 @@ public:
     // Countdown timer (millis -- sync-immune).
     if (_timer_running && (int32_t)(now_ms - _timer_deadline_ms) >= 0) {
       _timer_running = false;
-      fire("Timer done");
+      fire(TR("Timer done"));
     }
     // Alarm (wall clock -- absolute schedule for sync robustness).
     evaluateAlarm();
@@ -120,7 +121,7 @@ private:
     if (now_wall < _alarm_next_fire) return;
     if (now_wall - _alarm_next_fire < ALARM_CATCHUP_SECS) {
       char lbl[20];
-      snprintf(lbl, sizeof(lbl), "Alarm %02d:%02d", _prefs->alarm_hour, _prefs->alarm_min);
+      snprintf(lbl, sizeof(lbl), TR("Alarm %02d:%02d"), _prefs->alarm_hour, _prefs->alarm_min);
       if (_prefs->alarm_repeat_mask == 0) {
         _prefs->alarm_on = 0;                     // one-shot
         the_mesh.savePrefs();

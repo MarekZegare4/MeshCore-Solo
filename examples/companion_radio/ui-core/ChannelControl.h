@@ -14,6 +14,7 @@
 
 #include <Utils.h>
 #include "Favourites.h"
+#include "../i18n/I18n.h"
 
 namespace chanctl {
 
@@ -25,12 +26,12 @@ static inline const char* bareName(const char* name) { return name[0] == '#' ? n
 
 static const char* resultText(Result r) {
   switch (r) {
-    case OK:         return "Saved";
-    case FULL:       return "Channels full";
-    case NO_NAME:    return "Name required";
-    case NO_SECRET:  return "Secret required";
-    case BAD_SECRET: return "Secret must be 32 hex characters";
-    case EXISTS:     return "Channel already exists";
+    case OK:         return TR("Saved");
+    case FULL:       return TR("Channels full");
+    case NO_NAME:    return TR("Name required");
+    case NO_SECRET:  return TR("Secret required");
+    case BAD_SECRET: return TR("Secret must be 32 hex characters");
+    case EXISTS:     return TR("Channel already exists");
     default:         return "Save failed";
   }
 }

@@ -38,8 +38,8 @@ static void onRptScopeSwitch(lv_event_t* e) {
 
 static void extraScopesSummary(const NodePrefs* p, char* b, int n) {
   const ScopeList& sl = the_mesh.scopeList();
-  if (sl.count == 0) snprintf(b, n, "No scopes set up (Settings > Radio)");
-  else snprintf(b, n, "%d of %u relayed besides the default", rptctl::extraScopesPicked(p), (unsigned)sl.count);
+  if (sl.count == 0) snprintf(b, n, "%s", TR("No scopes set up (Settings > Radio)"));
+  else snprintf(b, n, TR("%d of %u relayed besides the default"), rptctl::extraScopesPicked(p), (unsigned)sl.count);
 }
 
 void UITask::showRepeater() {
@@ -49,14 +49,14 @@ void UITask::showRepeater() {
 
 void UITask::buildRepeater() {
   using namespace rptview;
-  lv_obj_t* body = newScreen("Repeater", true);
+  lv_obj_t* body = newScreen(TR("Repeater"), true);
   s_scopes_sub = nullptr;   // made with its group (repeaterRelays)
   NodePrefs* p = _prefs;
 
   lv_obj_t* g = group(body, nullptr);
-  lv_obj_t* sw = switchRow(g, "Repeater", p->client_repeat ? "Relaying for others" : "Relay others' messages", p->client_repeat, onRptSwitch, (void*)(uintptr_t)RP_ON);
+  lv_obj_t* sw = switchRow(g, TR("Repeater"), p->client_repeat ? TR("Relaying for others") : TR("Relay others' messages"), p->client_repeat, onRptSwitch, (void*)(uintptr_t)RP_ON);
   s_on_sub = rowSub(lv_obj_get_parent(sw));
-  groupNote(body, "Uses more battery; auto power pauses.");
+  groupNote(body, TR("Uses more battery; auto power pauses."));
   fill(&UITask::repeaterGroup, 1, 3);   // the rest as the loop goes
 }
 
@@ -64,9 +64,9 @@ void UITask::repeaterGroup(int i) {
   using namespace rptview;
   if (i == 2) { repeaterRelays(); return; }
   NodePrefs* p = _prefs;
-  lv_obj_t* g = group(_body, "NETWORK");
-  lv_obj_t* row = settingRow(g, "Relay on", p->repeater_use_profile ? "Its own frequency" : "Your chat frequency");
-  static const char* NET[] = { "Current", "Custom", "" };
+  lv_obj_t* g = group(_body, TR("NETWORK"));
+  lv_obj_t* row = settingRow(g, TR("Relay on"), p->repeater_use_profile ? TR("Its own frequency") : TR("Your chat frequency"));
+  static const char* NET[] = { TRN("Current"), TRN("Custom"), "" };
   radioview::rowSegmented(row, NET, p->repeater_use_profile ? 1 : 0, 150, onRptNetwork, 0);
   if (p->repeater_use_profile) {
     static const uint8_t IDS[4] = { RP_PRESET, RP_SF, RP_BW, RP_CR };
@@ -79,34 +79,34 @@ void UITask::repeaterRelays() {
   using namespace rptview;
   using radioview::rowDropdown;
   NodePrefs* p = _prefs;
-  lv_obj_t* g = group(_body, "WHAT IT RELAYS");
-  switchRow(g, "Skip adverts", "Relay messages, not adverts", &p->repeat_skip_adverts);
+  lv_obj_t* g = group(_body, TR("WHAT IT RELAYS"));
+  switchRow(g, TR("Skip adverts"), TR("Relay messages, not adverts"), &p->repeat_skip_adverts);
   char v[12];
   int o = 0;
   for (int i = 0; i <= rptctl::MAX_HOPS; i++) {
     rptctl::fmtHops(v, sizeof(v), (uint8_t)i);
     o += snprintf(s_opts + o, OPTS_LEN - o, "%s%s", i ? "\n" : "", v);
   }
-  rowDropdown(settingRow(g, "Max hops", "Hop limit for floods"), s_opts, p->repeat_max_hops, 0, onRptDropdown, RP_HOPS);
+  rowDropdown(settingRow(g, TR("Max hops"), TR("Hop limit for floods")), s_opts, p->repeat_max_hops, 0, onRptDropdown, RP_HOPS);
   o = 0;
   for (int i = 0; i <= rptctl::MAX_YIELD; i++) {
     rptctl::fmtYield(v, sizeof(v), (uint8_t)i);
     o += snprintf(s_opts + o, OPTS_LEN - o, "%s%s", i ? "\n" : "", v);
   }
-  rowDropdown(settingRow(g, "Yield", "Let fixed repeaters go first"), s_opts, p->repeat_delay_boost, 0,
+  rowDropdown(settingRow(g, TR("Yield"), TR("Let fixed repeaters go first")), s_opts, p->repeat_delay_boost, 0,
               onRptDropdown, RP_YIELD);
   o = 0;
   for (int i = 0; i < rptctl::snrChoiceCount(); i++) {
     rptctl::fmtSnr(v, sizeof(v), rptctl::snrFromChoice(i));
     o += snprintf(s_opts + o, OPTS_LEN - o, "%s%s", i ? "\n" : "", v);
   }
-  rowDropdown(settingRow(g, "Min SNR", "Ignore weaker packets"), s_opts, rptctl::snrToChoice(p->repeat_min_snr), 0,
+  rowDropdown(settingRow(g, TR("Min SNR"), TR("Ignore weaker packets")), s_opts, rptctl::snrToChoice(p->repeat_min_snr), 0,
               onRptDropdown, RP_SNR);
-  switchRow(g, "Skip duplicates", "Skip if already relayed", &p->repeat_suppress_dup);
-  switchRow(g, "Scope only", "Only floods in your scopes", &p->repeat_scope_only);
+  switchRow(g, TR("Skip duplicates"), TR("Skip if already relayed"), &p->repeat_suppress_dup);
+  switchRow(g, TR("Scope only"), TR("Only floods in your scopes"), &p->repeat_scope_only);
   char sub[48];
   extraScopesSummary(p, sub, sizeof(sub));
-  s_scopes_sub = rowSub(listRow(g, "Extra scopes", sub, onRptScopes, NULL));
+  s_scopes_sub = rowSub(listRow(g, TR("Extra scopes"), sub, onRptScopes, NULL));
 }
 
 // Rebuilds the screen where it was scrolled to.
@@ -124,7 +124,7 @@ void UITask::repeaterSet(int which, int v) {
   switch (which) {
     case RP_ON:
       rptctl::setEnabled(p, v != 0);
-      if (s_on_sub) lv_label_set_text(s_on_sub, p->client_repeat ? "Relaying for others" : "Relay others' messages");
+      if (s_on_sub) lv_label_set_text(s_on_sub, p->client_repeat ? TR("Relaying for others") : TR("Relay others' messages"));
       break;
     case RP_NETWORK: rptctl::setUseProfile(p, v != 0); break;
     case RP_PRESET:  if (v == 0) return; rptctl::choosePreset(p, v - 1); break;
@@ -144,12 +144,12 @@ void UITask::repeaterSet(int which, int v) {
 // A switch per named scope: relayed besides the default one.
 void UITask::repeaterScopesPopup() {
   const ScopeList& sl = the_mesh.scopeList();
-  if (sl.count == 0) { showToast("Set up scopes in Settings > Radio first"); return; }
-  lv_obj_t* panel = navPopupPanel("Extra scopes", sl.count > 2);
+  if (sl.count == 0) { showToast(TR("Set up scopes in Settings > Radio first")); return; }
+  lv_obj_t* panel = navPopupPanel(TR("Extra scopes"), sl.count > 2);
   if (sl.count > 2) lv_obj_set_scrollable(panel, true);   // up to 8 rows
-  noteLabel(panel, "Relayed besides the default scope.");
+  noteLabel(panel, TR("Relayed besides the default scope."));
   for (uint8_t i = 0; i < sl.count; i++) {
-    lv_obj_t* sw = switchRow(panel, sl.name((uint8_t)(i + 1)), (i + 1) == sl.default_idx ? "Default - always relayed" : nullptr,
+    lv_obj_t* sw = switchRow(panel, sl.name((uint8_t)(i + 1)), (i + 1) == sl.default_idx ? TR("Default - always relayed") : nullptr,
                              nullptr);
     if (rptctl::extraScope(_prefs, i)) lv_obj_add_state(sw, LV_STATE_CHECKED);
     lv_obj_add_event_cb(sw, onRptScopeSwitch, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)i);

@@ -45,10 +45,10 @@ static void onTap(lv_event_t* e) { (void)e; dismiss(); }
 // the text has a character the lettering lacks. `text` null = the wordmark.
 static lv_obj_t* letters(lv_obj_t* parent, const char* text, int scale, int gap, uint32_t col, const lv_font_t* fallback) {
   int w = text ? textW(text, gap) : LOGO_W;
-  if (w <= 0 || s_imgs >= MAX_IMGS) return label(parent, text ? text : "MeshCore", fallback, col);
+  if (w <= 0 || s_imgs >= MAX_IMGS) return label(parent, text ? text : TR("MeshCore"), fallback, col);
   const int W = w * scale, H = LOGO_H * scale;
   uint32_t* px = (uint32_t*)lv_malloc((size_t)W * H * 4);
-  if (!px) return label(parent, text ? text : "MeshCore", fallback, col);
+  if (!px) return label(parent, text ? text : TR("MeshCore"), fallback, col);
   memset(px, 0, (size_t)W * H * 4);
   uint32_t on = 0xFF000000u | (col & 0xFFFFFFu);
   auto plot = [&](int x, int y) {

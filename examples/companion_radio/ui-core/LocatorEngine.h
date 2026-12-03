@@ -159,13 +159,13 @@ private:
   }
 
   void fireCrossing(bool arrived) {
-    const char* lbl = _prefs->locator_label[0] ? _prefs->locator_label : "target";
+    const char* lbl = _prefs->locator_label[0] ? _prefs->locator_label : TR("target");
     bool person = _prefs->locator_target_kind != 0;
     char msg[sizeof(UiEvent::text)];
     // "Near/Away" reads naturally for a moving person; "Arrived/Left" for a place.
     snprintf(msg, sizeof(msg),
-             arrived ? (person ? "Near: %s"  : "Arrived: %s")
-                     : (person ? "Away: %s"  : "Left: %s"), lbl);
+             arrived ? (person ? TR("Near: %s")  : TR("Arrived: %s"))
+                     : (person ? TR("Away: %s")  : TR("Left: %s")), lbl);
     _events->push(UiEventType::LocatorCrossed, msg, arrived);
   }
 

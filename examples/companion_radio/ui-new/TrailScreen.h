@@ -152,10 +152,10 @@ public:
 
     // The title bar carries the view dots so the bottom hint row can be
     // reclaimed for content.
-    const char* title = (_view == V_MAP)     ? (_map_grid ? "Trail map+" : "Trail map")
-                      : (_view == V_PROFILE) ? "Trail height"
-                      : (_view == V_LIST)    ? "Trail list"
-                      :                         "Trail";
+    const char* title = (_view == V_MAP)     ? (_map_grid ? TR("Trail map+") : TR("Trail map"))
+                      : (_view == V_PROFILE) ? TR("Trail height")
+                      : (_view == V_LIST)    ? TR("Trail list")
+                      :                         TR("Trail");
     drawScreenHeader(display, title, (int)_view, (int)V_COUNT);
 
     if      (_view == V_MAP)     renderMap(display);
@@ -224,13 +224,13 @@ public:
           if (_action_menu.selectedIndex() == 0) {   // "Enable GPS & start"
             _task->toggleGPS();                       // off → on (persists, shows GPS alert)
             _store->setActive(true);
-            _task->showAlert("GPS on, tracking started", 1200);
+            _task->showAlert(TR("GPS on, tracking started"), 1200);
           }
           _menu_level = ML_MAIN;   // popup already closed by handleInput()
           return true;
         }
         if (_menu_level == ML_CONFIRM_GPS_SHARE) {   // "Enable GPS": a fix takes a while, so no send yet
-          if (_action_menu.selectedIndex() == 0) { _task->toggleGPS(false); _task->showAlert("GPS on, share once it has a fix", 1500); }
+          if (_action_menu.selectedIndex() == 0) { _task->toggleGPS(false); _task->showAlert(TR("GPS on, share once it has a fix"), 1500); }
           _menu_level = ML_MAIN;
           return true;
         }
@@ -274,7 +274,7 @@ public:
           case ACT_WAYPOINTS:     _wp.openList();      break;
 #if FEAT_ROUTES
           case ACT_TRACKBACK:
-            if (_task->core().guide.trackBack()) { _task->core().guide.stop(); _task->showAlert("Track back stopped", 1000); }
+            if (_task->core().guide.trackBack()) { _task->core().guide.stop(); _task->showAlert(TR("Track back stopped"), 1000); }
             else _routes.followTrail();
             break;
 #else
@@ -333,7 +333,7 @@ public:
       // Short Enter intentionally does nothing destructive — both start and
       // stop go through the Hold-Enter popup so a stray tap can't change the
       // tracking state.
-      _task->showAlert(_task->oneButtonUi() ? "Hold 2 s for menu" : "Hold Enter for menu", 1000);
+      _task->showAlert(_task->oneButtonUi() ? TR("Hold 2 s for menu") : TR("Hold Enter for menu"), 1000);
       return true;
     }
     return false;
@@ -346,8 +346,8 @@ private:
   void handleToggle() {
     bool was = _store->isActive();
     _store->setActive(!was);
-    _task->showAlert(was ? "Tracking stopped"
-                         : (gpsHasFix() ? "Tracking started" : "Waiting for GPS fix"),
+    _task->showAlert(was ? TR("Tracking stopped")
+                         : (gpsHasFix() ? TR("Tracking started") : TR("Waiting for GPS fix")),
                       was ? 800 : 1000);
   }
   void handleReset() {
@@ -355,30 +355,30 @@ private:
   }
   void handleSave() {
     TrailEngine::FileResult r = _task->core().trail.save();
-    _task->showAlert(r == TrailEngine::FILE_OK ? "Trail saved" : r == TrailEngine::FILE_NO_FS ? "FS unavailable" : "Save failed", 800);
+    _task->showAlert(r == TrailEngine::FILE_OK ? TR("Trail saved") : r == TrailEngine::FILE_NO_FS ? TR("FS unavailable") : TR("Save failed"), 800);
   }
   void handleLoad() {
     TrailEngine::FileResult r = _task->core().trail.load();
-    _task->showAlert(r == TrailEngine::FILE_OK ? "Trail loaded" : r == TrailEngine::FILE_NO_FS ? "FS unavailable"
-                     : r == TrailEngine::FILE_MISSING ? "No saved trail" : "Load failed", 800);
+    _task->showAlert(r == TrailEngine::FILE_OK ? TR("Trail loaded") : r == TrailEngine::FILE_NO_FS ? TR("FS unavailable")
+                     : r == TrailEngine::FILE_MISSING ? TR("No saved trail") : TR("Load failed"), 800);
   }
   void handleExport() {
-    if (!Serial) { _task->showAlert("Connect USB first", 1200); return; }
+    if (!Serial) { _task->showAlert(TR("Connect USB first"), 1200); return; }
     BoundedSerialPrint out{300};
     size_t n = _store->exportGpx(out, _task->waypoints());
     showExportAlert(n);
   }
 
   void handleExportSaved() {
-    if (!Serial) { _task->showAlert("Connect USB first", 1200); return; }
+    if (!Serial) { _task->showAlert(TR("Connect USB first"), 1200); return; }
     DataStore* ds = the_mesh.getDataStore();
-    if (!ds) { _task->showAlert("FS unavailable", 800); return; }
+    if (!ds) { _task->showAlert(TR("FS unavailable"), 800); return; }
     File f = ds->openRead(TRAIL_FILE);
-    if (!f) { _task->showAlert("No saved trail", 800); return; }
+    if (!f) { _task->showAlert(TR("No saved trail"), 800); return; }
     BoundedSerialPrint out{300};
     size_t n = TrailStore::exportGpxFromFile(f, out, _task->waypoints());
     f.close();
-    if (n == 0) { _task->showAlert("Bad saved file", 1000); return; }
+    if (n == 0) { _task->showAlert(TR("Bad saved file"), 1000); return; }
     showExportAlert(n);
   }
 
@@ -388,8 +388,8 @@ private:
     // collide. Without a BLE link the app might be on USB itself, so warn
     // the user — they may need to reconnect their app afterwards.
     char alert[28];
-    if (_task->hasConnection()) snprintf(alert, sizeof(alert), "GPX %u B (USB)",       (unsigned)n);
-    else                         snprintf(alert, sizeof(alert), "GPX %u B - disc. app", (unsigned)n);
+    if (_task->hasConnection()) snprintf(alert, sizeof(alert), TR("GPX %u B (USB)"),       (unsigned)n);
+    else                         snprintf(alert, sizeof(alert), TR("GPX %u B - disc. app"), (unsigned)n);
     _task->showAlert(alert, 1500);
   }
 
@@ -400,24 +400,24 @@ private:
   void refreshActionLabels() {
     NodePrefs* p = _task->getNodePrefs();
     snprintf(_act_min_dist_label, sizeof(_act_min_dist_label),
-              "Min dist: %s", TrailStore::minDeltaLabel(p ? p->trail_min_delta_idx : 0,
+              TR("Min dist: %s"), TrailStore::minDeltaLabel(p ? p->trail_min_delta_idx : 0,
                                                         p && p->units_imperial));
     // Unit system (km/mi) is the global Settings choice; here we only toggle
     // what the Summary readout shows — speed or pace.
     snprintf(_act_units_label, sizeof(_act_units_label),
-              "Readout: %s",  (p && p->trail_show_pace) ? "Pace" : "Speed");
+              TR("Readout: %s"),  (p && p->trail_show_pace) ? TR("Pace") : TR("Speed"));
     snprintf(_act_grid_label,   sizeof(_act_grid_label),
-              "Grid: %s",      _map_grid ? "ON" : "OFF");
+              TR("Grid: %s"),      _map_grid ? TR("ON") : TR("OFF"));
     snprintf(_act_view_label,   sizeof(_act_view_label),
-              "View: %s",      _map_scale >= 0 ? "Manual" : mapframe::viewName(p ? p->map_view : 0));
+              TR("View: %s"),      _map_scale >= 0 ? TR("Manual") : mapframe::viewName(p ? p->map_view : 0));
     snprintf(_act_autopause_label, sizeof(_act_autopause_label),
-              "Auto-pause: %s", NodePrefs::trailAutoPauseLabel(p ? p->trail_autopause_idx : 0));
+              TR("Auto-pause: %s"), NodePrefs::trailAutoPauseLabel(p ? p->trail_autopause_idx : 0));
     snprintf(_act_mark_avg_label, sizeof(_act_mark_avg_label),
-              "Mark avg: %s", NodePrefs::gpsAvgLabel(p ? p->gps_avg_idx : 0));
+              TR("Mark avg: %s"), NodePrefs::gpsAvgLabel(p ? p->gps_avg_idx : 0));
     snprintf(_act_autosave_label, sizeof(_act_autosave_label),
-              "Auto-save: %s", (p && p->trail_autosave_lowbatt) ? "ON" : "OFF");
+              TR("Auto-save: %s"), (p && p->trail_autosave_lowbatt) ? TR("ON") : TR("OFF"));
     snprintf(_act_toggle_label, sizeof(_act_toggle_label),
-              "%s tracking",  _store->isActive() ? "Stop" : "Start");
+              TR("%s tracking"),  _store->isActive() ? TR("Stop") : TR("Start"));
   }
 
   // Append an action row, guarding both the id map and the popup capacity so
@@ -445,32 +445,32 @@ private:
     refreshActionLabels();
     _menu_level = ML_MAIN;
     _act_count  = 0;
-    _action_menu.begin("Trail", 4);
+    _action_menu.begin(TR("Trail"), 4);
 #if FEAT_ROUTES
     // Following a route: its guide first, the way back to it from anywhere.
     const bool tb = _task->core().guide.trackBack();
-    if (_task->core().guide.slot() >= 0) pushAction(ACT_ROUTE_GUIDE, tb ? "Track back guide" : "Route guide");
+    if (_task->core().guide.slot() >= 0) pushAction(ACT_ROUTE_GUIDE, tb ? TR("Track back guide") : TR("Route guide"));
 #else
     const bool tb = false;
 #endif
     pushAction(ACT_TOGGLE,    _act_toggle_label);
     if (_view == V_MAP) {   // what it fits in; one button has no Up / Down for the scale
       pushSetting(ACT_VIEW, _act_view_label);
-      if (_task->oneButtonUi()) { pushAction(ACT_ZOOM_IN, "Zoom in"); pushAction(ACT_ZOOM_OUT, "Zoom out"); }
+      if (_task->oneButtonUi()) { pushAction(ACT_ZOOM_IN, TR("Zoom in")); pushAction(ACT_ZOOM_OUT, TR("Zoom out")); }
     }
-    pushAction(ACT_MARK,      "Mark here");
+    pushAction(ACT_MARK,      TR("Mark here"));
     // "Waypoints" opens the nav list — always available; it hosts the list,
     // backtrack (Trail-start row) and the "+ Add by coords" entry.
-    pushAction(ACT_WAYPOINTS, "Waypoints...");
+    pushAction(ACT_WAYPOINTS, TR("Waypoints..."));
     // Track back retraces the recorded route to its start; needs ≥2 points.
-    if (tb) pushAction(ACT_TRACKBACK, "Stop track back");
-    else if (_store->count() >= 2) pushAction(ACT_TRACKBACK, "Track back");
+    if (tb) pushAction(ACT_TRACKBACK, TR("Stop track back"));
+    else if (_store->count() >= 2) pushAction(ACT_TRACKBACK, TR("Track back"));
 #if FEAT_ROUTES
-    pushAction(ACT_ROUTES,    "Routes...");
+    pushAction(ACT_ROUTES,    TR("Routes..."));
 #endif
-    pushAction(ACT_SHARE_NOW,  "Share my pos");
-    if (fileMenuHasItems()) pushAction(ACT_FILE, "Trail file...");
-    pushAction(ACT_SETTINGS,  "Settings...");
+    pushAction(ACT_SHARE_NOW,  TR("Share my pos"));
+    if (fileMenuHasItems()) pushAction(ACT_FILE, TR("Trail file..."));
+    pushAction(ACT_SETTINGS,  TR("Settings..."));
   }
 
   // Confirmation shown when "Start tracking" or "Share my pos" is chosen with
@@ -479,9 +479,9 @@ private:
   void buildGpsConfirmMenu(bool share) {
     _menu_level = share ? ML_CONFIRM_GPS_SHARE : ML_CONFIRM_GPS;
     _act_count  = 0;
-    _action_menu.begin("GPS is off", 2);
-    _action_menu.addItem(share ? "Enable GPS" : "Enable GPS & start");
-    _action_menu.addItem("Cancel");
+    _action_menu.begin(TR("GPS is off"), 2);
+    _action_menu.addItem(share ? TR("Enable GPS") : TR("Enable GPS & start"));
+    _action_menu.addItem(TR("Cancel"));
   }
 
   // Confirmation shown when "Reset trail" is chosen -- wipes the whole
@@ -491,20 +491,20 @@ private:
   void buildResetConfirmMenu() {
     _menu_level = ML_CONFIRM_RESET;
     _act_count  = 0;
-    _action_menu.beginConfirm("Reset trail?", "Reset");
+    _action_menu.beginConfirm(TR("Reset trail?"), TR("Reset"));
   }
 
   // Trail-file submenu — only the operations that make sense right now.
   void buildFileMenu() {
     _menu_level = ML_FILE;
     _act_count  = 0;
-    _action_menu.begin("Trail file", 4);
+    _action_menu.begin(TR("Trail file"), 4);
     bool saved = savedTrailExists();
-    if (!_store->empty()) pushAction(ACT_SAVE,         "Save trail");
-    if (saved)            pushAction(ACT_LOAD,         "Load trail");
-    if (!_store->empty()) pushAction(ACT_EXPORT,       "Export (live)");
-    if (saved)            pushAction(ACT_EXPORT_SAVED, "Export (saved)");
-    if (!_store->empty()) pushAction(ACT_RESET,        "Reset trail");
+    if (!_store->empty()) pushAction(ACT_SAVE,         TR("Save trail"));
+    if (saved)            pushAction(ACT_LOAD,         TR("Load trail"));
+    if (!_store->empty()) pushAction(ACT_EXPORT,       TR("Export (live)"));
+    if (saved)            pushAction(ACT_EXPORT_SAVED, TR("Export (saved)"));
+    if (!_store->empty()) pushAction(ACT_RESET,        TR("Reset trail"));
   }
 
   // Settings submenu — values cycled with LEFT/RIGHT (or Enter). View-aware:
@@ -513,7 +513,7 @@ private:
     refreshActionLabels();
     _menu_level = ML_SETTINGS;
     _act_count  = 0;
-    _action_menu.begin("Settings", 4);
+    _action_menu.begin(TR("Settings"), 4);
     pushSetting(ACT_MIN_DIST,  _act_min_dist_label);
     pushSetting(ACT_AUTOPAUSE, _act_autopause_label);
     pushSetting(ACT_MARK_AVG,  _act_mark_avg_label);
@@ -592,8 +592,8 @@ private:
     bool pace     = p && p->trail_show_pace;
     uint16_t kmh  = _store->avgSpeedKmh();
     if (!pace) {
-      if (imperial) snprintf(buf, n, "Avg: %u mph", (unsigned)((float)kmh * 0.621371f + 0.5f));
-      else          snprintf(buf, n, "Avg: %u km/h", (unsigned)kmh);
+      if (imperial) snprintf(buf, n, TR("Avg: %u mph"), (unsigned)((float)kmh * 0.621371f + 0.5f));
+      else          snprintf(buf, n, TR("Avg: %u km/h"), (unsigned)kmh);
       return;
     }
     uint32_t d_m  = _store->totalDistanceMeters();
@@ -601,13 +601,13 @@ private:
     const char* unit = imperial ? "/mi" : "/km";
     float dist_unit  = imperial ? (d_m / 1609.344f) : (d_m / 1000.0f);
     if (d_m == 0 || es_s == 0 || dist_unit <= 0) {
-      snprintf(buf, n, "Pace: --:-- %s", unit);
+      snprintf(buf, n, TR("Pace: --:-- %s"), unit);
       return;
     }
     float pace_min = (es_s / 60.0f) / dist_unit;
     unsigned pm = (unsigned)pace_min;
     unsigned ps = (unsigned)((pace_min - pm) * 60.0f);
-    snprintf(buf, n, "Pace: %u:%02u %s", pm, ps, unit);
+    snprintf(buf, n, TR("Pace: %u:%02u %s"), pm, ps, unit);
   }
 
   // The summary: the distance large with the time and state beside it, the
@@ -624,17 +624,17 @@ private:
       info::big(d, 1, f.at, a, b);
       const uint32_t es = _store->elapsedSeconds();
       // Unit-suffixed so "1h 05m" can't be misread as "1m 05s".
-      if (es < 3600) snprintf(a, sizeof(a), "%lum %02lus", (unsigned long)(es / 60), (unsigned long)(es % 60));
-      else           snprintf(a, sizeof(a), "%luh %02lum", (unsigned long)(es / 3600), (unsigned long)((es % 3600) / 60));
+      if (es < 3600) snprintf(a, sizeof(a), TR("%lum %02lus"), (unsigned long)(es / 60), (unsigned long)(es % 60));
+      else           snprintf(a, sizeof(a), TR("%luh %02lum"), (unsigned long)(es / 3600), (unsigned long)((es % 3600) / 60));
       d.drawTextRightAlign(right, f.at, a);
-      const char* st = !_store->isActive() ? "stopped" : _store->isPaused() ? "paused"
-                     : _store->empty() ? "waiting fix" : "tracking";
+      const char* st = !_store->isActive() ? TR("stopped") : _store->isPaused() ? TR("paused")
+                     : _store->empty() ? TR("waiting fix") : TR("tracking");
       d.drawTextRightAlign(right, f.at + lh + 1, st);
     }
     if (f.place(d.lineStep())) {
       snprintf(a, sizeof(a), "%d", _store->count());
-      info::valueRow(d, f.at, "Points", a, false, rsv, 1);
-      const int x0 = 1 + d.getTextWidth("Points") + 6, x1 = right - d.getTextWidth("000") - 6;
+      info::valueRow(d, f.at, TR("Points"), a, false, rsv, 1);
+      const int x0 = 1 + d.getTextWidth(TR("Points")) + 6, x1 = right - d.getTextWidth("000") - 6;
       if (x1 - x0 > 10) info::meter(d, x0, f.at, x1 - x0, lh - 1, (float)_store->count() / TrailStore::CAPACITY);
     }
     if (f.place(d.lineStep())) {
@@ -672,7 +672,7 @@ private:
   void renderProfileView(DisplayDriver& d) {
     const int top = d.listStart();
     if (!hasAltitude()) {
-      d.drawTextCentered(d.width() / 2, (top + d.height()) / 2 - d.getLineHeight() / 2, "No altitude yet");
+      d.drawTextCentered(d.width() / 2, (top + d.height()) / 2 - d.getLineHeight() / 2, TR("No altitude yet"));
       return;
     }
     renderProfile(d, 1, top, d.width() - 2, d.height() - 1 - top);
@@ -706,7 +706,7 @@ private:
     const int gain = st.gain;
     char a[16], b[16];
     snprintf(a, sizeof(a), "+%d m", gain);
-    snprintf(b, sizeof(b), "max %d m", st.hi);
+    snprintf(b, sizeof(b), TR("max %d m"), st.hi);
     const int cy = y + fh + 2;
     miniIconDraw(d, x, cy, ICON_ARROW_NE);
     d.setCursor(x + ICON_ARROW_NE.w * miniIconScale(d) + 2, cy);
@@ -720,7 +720,7 @@ private:
     const int avail  = display.height() - top - 2;
 
     if (_store->empty()) {
-      display.drawTextCentered(display.width() / 2, top + avail / 2, "No trail yet");
+      display.drawTextCentered(display.width() / 2, top + avail / 2, TR("No trail yet"));
       _list_max_scroll = 0;
       return;
     }
@@ -747,7 +747,7 @@ private:
 
       char dist[12];
       if (idx == 0 || (pt.flags & TRAIL_FLAG_SEG_START)) {
-        snprintf(dist, sizeof(dist), "start");
+        snprintf(dist, sizeof(dist), "%s", TR("start"));
       } else {
         const TrailPoint& prev = _store->at(idx - 1);
         float d = TrailStore::haversineMeters(prev.lat_1e6, prev.lon_1e6,
@@ -907,7 +907,7 @@ private:
     const bool have_route = false;
 #endif
     if (!have_trail && nwp == 0 && !have_gps && !have_live && !have_tgt && !have_route) {
-      display.drawTextCentered(display.width() / 2, (top + bottom) / 2, "No GPS / no trail");
+      display.drawTextCentered(display.width() / 2, (top + bottom) / 2, TR("No GPS / no trail"));
       return;
     }
 

@@ -61,7 +61,7 @@ class AdminScreen : public UIScreen {
 
   void openLoginKb() {
     kb().begin("", 15);       // admin password: same max length as room/repeater login
-    kb().prompt = "Password";
+    kb().prompt = TR("Password");
     kb().clearPlaceholders(); // {loc}/{time} are for messages, not a password
     _login_kb = true;
   }
@@ -70,9 +70,9 @@ class AdminScreen : public UIScreen {
   // {} picker to CLI command-name completion (Custom-command row only).
   void openValueKb(const char* initial, bool cli_autocomplete) {
     kb().begin(initial, S().textRoom());   // the whole command must fit in one mesh text
-    kb().prompt = "Command";
+    kb().prompt = TR("Command");
     kb().clearPlaceholders();   // a CLI command/value is literal, not a message
-    if (cli_autocomplete) kb().setPlaceholderRefresh(refreshCmdPlaceholders, nullptr, "Commands:");
+    if (cli_autocomplete) kb().setPlaceholderRefresh(refreshCmdPlaceholders, nullptr, TRN("Commands:"));
     _kb_active = true;
   }
 
@@ -97,13 +97,13 @@ class AdminScreen : public UIScreen {
       return;
     }
     if (S().run(f) && S().state() == AdminSession::WAITING)
-      _task->showAlert(S().fetching() ? "Fetching..." : "Sent, waiting...", 800);
+      _task->showAlert(S().fetching() ? TR("Fetching...") : TR("Sent, waiting..."), 800);
   }
 
   // Right-column text for the row in _value_editing (freq draws its own editor).
   void formatEditValue(const admin::Field& f, char* buf, size_t n) const {
     switch (f.kind) {
-      case admin::K_ONOFF:    snprintf(buf, n, "%s", S().value != 0 ? "On" : "Off"); break;
+      case admin::K_ONOFF:    snprintf(buf, n, "%s", S().value != 0 ? TR("On") : TR("Off")); break;
       case admin::K_RADIO_BW: snprintf(buf, n, "%.1f", S().radio_bw); break;
       case admin::K_RADIO_SF: snprintf(buf, n, "%d", (int)S().radio_sf); break;
       case admin::K_RADIO_CR: snprintf(buf, n, "%d", (int)S().radio_cr); break;
@@ -111,7 +111,7 @@ class AdminScreen : public UIScreen {
     }
   }
 
-  void sent(bool ok) { if (ok) _task->showAlert("Sent, waiting...", 800); }
+  void sent(bool ok) { if (ok) _task->showAlert(TR("Sent, waiting..."), 800); }
 
 public:
   explicit AdminScreen(UITask* task) : _task(task) {}
@@ -131,7 +131,7 @@ public:
     _from_picker = from_picker;
     S().start(ci);
     if (S().state() == AdminSession::NEED_PASSWORD) openLoginKb();
-    else if (S().state() == AdminSession::LOGGING_IN) _task->showAlert("Logging in...", 1000);
+    else if (S().state() == AdminSession::LOGGING_IN) _task->showAlert(TR("Logging in..."), 1000);
   }
 
   void poll() override {
@@ -141,12 +141,12 @@ public:
         _tab = admin::TAB_SYSTEM;
         _row_sel = _row_scroll = 0;
         break;
-      case AdminSession::NOT_ADMIN:     _task->showAlert("Not admin on this node", 1600); returnToOrigin(); break;
-      case AdminSession::LOGIN_FAILED:  _task->showAlert("Login failed", 1400); returnToOrigin(); break;
-      case AdminSession::LOGIN_TIMEOUT: _task->showAlert("Login failed (timeout)", 1400); returnToOrigin(); break;
-      case AdminSession::SEND_FAILED:   _task->showAlert("Send failed", 1200); break;
-      case AdminSession::FETCH_FAILED:  _task->showAlert("Fetch failed - try again", 1400); break;
-      case AdminSession::TIMEOUT:       _task->showAlert("No response (timeout)", 1600); break;
+      case AdminSession::NOT_ADMIN:     _task->showAlert(TR("Not admin on this node"), 1600); returnToOrigin(); break;
+      case AdminSession::LOGIN_FAILED:  _task->showAlert(TR("Login failed"), 1400); returnToOrigin(); break;
+      case AdminSession::LOGIN_TIMEOUT: _task->showAlert(TR("Login failed (timeout)"), 1400); returnToOrigin(); break;
+      case AdminSession::SEND_FAILED:   _task->showAlert(TR("Send failed"), 1200); break;
+      case AdminSession::FETCH_FAILED:  _task->showAlert(TR("Fetch failed - try again"), 1400); break;
+      case AdminSession::TIMEOUT:       _task->showAlert(TR("No response (timeout)"), 1600); break;
       case AdminSession::REPLY:
         _reply_view.begin();
         _showing_reply = true;
@@ -156,7 +156,7 @@ public:
         _value_editing = true;
         break;
       case AdminSession::TEXT_READY:
-        if (f && f->get_cmd && !S().text()[0]) _task->showAlert("Fetch failed - enter value", 1400);
+        if (f && f->get_cmd && !S().text()[0]) _task->showAlert(TR("Fetch failed - enter value"), 1400);
         openValueKb(S().text(), f && f->isCustom());
         break;
       default: break;
@@ -177,9 +177,9 @@ public:
     if (_login_kb) return kb().render(display);
     AdminSession::State st = S().state();
     if (st == AdminSession::LOGGING_IN || st == AdminSession::IDLE || st == AdminSession::NEED_PASSWORD) {
-      drawScreenHeader(display, "Admin login");
+      drawScreenHeader(display, TR("Admin login"));
       if (st != AdminSession::LOGGING_IN) return 500;
-      return waiting(display, "Logging in");
+      return waiting(display, TR("Logging in"));
     }
     if (_showing_reply) return _reply_view.render(display, S().target().name, S().reply(), false, false);
     if (_kb_active) return kb().render(display);
@@ -187,7 +187,7 @@ public:
       char title[24];
       snprintf(title, sizeof(title), "%.23s", S().target().name);
       drawScreenHeader(display, title);
-      return waiting(display, S().fetching() ? "Fetching" : "Waiting for reply");
+      return waiting(display, S().fetching() ? TR("Fetching") : TR("Waiting for reply"));
     }
 
     tabbar::draw(display, admin::TAB_LABELS, admin::TAB_COUNT, _tab);
@@ -245,7 +245,7 @@ public:
         returnToOrigin();
       } else if (r == KeyboardWidget::DONE) {
         _login_kb = false;
-        if (S().login(kb().buf)) _task->showAlert("Logging in...", 1000);
+        if (S().login(kb().buf)) _task->showAlert(TR("Logging in..."), 1000);
         // else: LOGIN_FAILED arrives through poll()
       }
       return true;

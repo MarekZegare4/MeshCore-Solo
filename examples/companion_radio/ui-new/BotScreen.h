@@ -71,7 +71,7 @@ class BotScreen : public UIScreen {
   }
 
   int renderCommands(DisplayDriver& display) {
-    drawScreenHeader(display, "Bot commands");
+    drawScreenHeader(display, TR("Bot commands"));
     drawList(display, _cmd_count, _cmd_sel, _cmd_scroll, [&](int i, int y, bool sel, int reserve) {
       drawRowSelection(display, y, sel, reserve);
       info::listRow(display, y, botcmd::CMDS[i].label, (*_cmd_off & botcmd::flag(i)) ? "OFF" : "ON", sel, reserve);
@@ -147,7 +147,7 @@ public:
       char name[32];
       const char* shown = "";
       if (fl) {
-        shown = botcfg::isScope(r.kind) ? (*fl ? "Fav" : "All") : (*fl ? "ON" : "OFF");
+        shown = botcfg::isScope(r.kind) ? (*fl ? TR("Fav") : TR("All")) : (*fl ? "ON" : "OFF");
       } else if (txt) {
         shown = botcfg::shownText(txt, botcfg::isTrigger(r.kind));
       } else if (const uint16_t* off = botcfg::cmdOff(_prefs, r.kind)) {
@@ -156,15 +156,15 @@ public:
       } else if (r.kind == botcfg::GAP) {
         shown = botcfg::GAP_LABELS[_prefs->bot_gap_idx];
       } else if (r.kind == botcfg::CH_SLOT) {
-        shown = botcfg::CH_SLOT_LABELS[botcfg::s_ch_slot];
+        shown = i18n::tr(botcfg::CH_SLOT_LABELS[botcfg::s_ch_slot]);
       } else if (r.kind == botcfg::CHANNEL || r.kind == botcfg::ROOM) {
         bool any = r.kind == botcfg::CHANNEL ? _num_channels > 0 : _num_rooms > 0;
         bool ok = r.kind == botcfg::CHANNEL ? botcfg::channelName(_prefs, name, sizeof(name))
                                             : botcfg::roomName(_prefs, name, sizeof(name));
-        shown = !any ? "(none)" : !ok ? "?" : name;
+        shown = !any ? TR("(none)") : !ok ? "?" : name;
       } else if (botcfg::isHour(r.kind)) {
         char hb[10];
-        if (botcfg::quietOff(_prefs)) strcpy(hb, "Off");
+        if (botcfg::quietOff(_prefs)) snprintf(hb, sizeof(hb), "%s", TR("Off"));
         else snprintf(hb, sizeof(hb), "%02d:00", botcfg::hour(_prefs, r.kind));
         // Bracket the value while the stepper sub-mode is open on this row,
         // as a visual cue that UP/DOWN now steps it instead of moving rows.
@@ -172,7 +172,7 @@ public:
         else                   snprintf(name, sizeof(name), "%s", hb);
         shown = name;
       }
-      int mqr = info::listRow(display, y, r.label, shown, sel, reserve);
+      int mqr = info::listRow(display, y, i18n::tr(r.label), shown, sel, reserve);
       if (mqr > 0) mq_delay = mqr;
       display.setColor(UIColor::primary_txt);
     });
@@ -184,7 +184,7 @@ public:
   int renderLog(DisplayDriver& display) {
     const BotLog& log = the_mesh.botLog();
     if (log.count() == 0) {
-      display.drawTextCentered(display.width() / 2, display.height() / 2, "No replies yet");
+      display.drawTextCentered(display.width() / 2, display.height() / 2, TR("No replies yet"));
       return 2000;
     }
     int mq_delay = 0;
@@ -273,7 +273,7 @@ public:
     if (char* txt = botcfg::text(_prefs, k, cap)) {
       _kb_row = _sel;
       _kb->begin(txt, cap - 1);
-      _kb->prompt = botcfg::isTrigger(k) ? "Trigger" : "Reply";
+      _kb->prompt = botcfg::isTrigger(k) ? TR("Trigger") : TR("Reply");
       if (botcfg::isTrigger(k)) {
         _kb->clearPlaceholders();  // trigger is literal — placeholders never match
       } else {

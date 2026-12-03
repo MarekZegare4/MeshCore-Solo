@@ -121,8 +121,8 @@ class CompassScreen : public UIScreen {
   // Why there's no heading, centred round mid in `max_w`.
   void drawNoHeading(DisplayDriver& d, const compassview::State& st, int cx, int mid, int max_w) {
     char t[64];
-    const char* more = st.status == compassview::NOT_CALIBRATED ? ": Enter to calibrate"
-                     : st.status == compassview::GPS_OFF        ? ", turn it on in Settings" : "";
+    const char* more = st.status == compassview::NOT_CALIBRATED ? TR(": Enter to calibrate")
+                     : st.status == compassview::GPS_OFF        ? TR(", turn it on in Settings") : "";
     snprintf(t, sizeof(t), "%s%s", compassview::statusText(st.status), more);
     wrapCentered(d, cx, mid, max_w, t);
   }
@@ -131,7 +131,7 @@ class CompassScreen : public UIScreen {
   void goalLine(char* out, size_t n, const compassview::State& st) const {
     char dist[12];
     geo::fmtDist(dist, sizeof(dist), st.goal_km, _task->useImperial(), true);
-    snprintf(out, n, "Target %d\xC2\xB0 %s %s", st.goal_deg, geo::bearingCardinal(st.goal_deg), dist);
+    snprintf(out, n, TR("Target %d\xC2\xB0 %s %s"), st.goal_deg, geo::bearingCardinal(st.goal_deg), dist);
   }
 
   // ── tape ────────────────────────────────────────────────────────────────────
@@ -342,11 +342,11 @@ public:
     display.setColor(UIColor::primary_txt);
 #if HAS_COMPASS
     if (_calibrating) {
-      drawScreenHeader(display, "Calibrate compass");
+      drawScreenHeader(display, TR("Calibrate compass"));
       return _cal.render(display);
     }
 #endif
-    drawScreenHeader(display, "Compass");
+    drawScreenHeader(display, TR("Compass"));
     const compassview::State st = compassview::read(_task->core());
     if (dial(display)) renderDial(display, st);
     else renderTape(display, st);

@@ -50,19 +50,19 @@ void UITask::showNearby() {
 }
 
 void UITask::buildNearby() {
-  lv_obj_t* body = newScreen("Nodes", true);
+  lv_obj_t* body = newScreen(TR("Nodes"), true);
   lv_obj_set_style_pad_row(body, 4, 0);
   if (_header) {   // where they are, then who answers now (the advert: the quick panel)
     headerButton(_header, UI_SYMBOL_MAP, onOpenNodesMap, 0, NULL);
-    headerButton(_header, LV_SYMBOL_REFRESH " Scan", onNearbyScan, 0, NULL);
+    headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Scan")), onNearbyScan, 0, NULL);
   }
 
   // One line over the list: how many, then which and in what order.
   _nearby_status = toolbarRow(body);
   lv_obj_t* bar = lv_obj_get_parent(_nearby_status);
-  lv_obj_add_event_cb(toolbarChoice(bar, "All\nFavourites\nCompanions\nRepeaters\nRooms\nSensors", _nearby->filter(), "Show"),
+  lv_obj_add_event_cb(toolbarChoice(bar, TR("All\nFavourites\nCompanions\nRepeaters\nRooms\nSensors"), _nearby->filter(), TR("Show")),
                       onNearbyChip, LV_EVENT_VALUE_CHANGED, NULL);
-  lv_obj_add_event_cb(toolbarChoice(bar, "Nearest\nLast heard", _nearby->sortMode() == NearbyModel::SORT_TIME ? 1 : 0, "Order"),
+  lv_obj_add_event_cb(toolbarChoice(bar, TR("Nearest\nLast heard"), _nearby->sortMode() == NearbyModel::SORT_TIME ? 1 : 0, TR("Order")),
                       onNearbySort, LV_EVENT_VALUE_CHANGED, NULL);
 
   _nearby_list = scrollList(body);
@@ -101,9 +101,9 @@ void UITask::showScanPopup() {
   styleSurface(hdr, theme::BG);
   lv_obj_set_scrollable(hdr, false);
   lv_obj_set_size(hdr, LV_PCT(100), 28);
-  lv_obj_align(label(hdr, "In range now", THEME_FONT_TITLE, theme::TEXT), LV_ALIGN_LEFT_MID, 0, 0);
+  lv_obj_align(label(hdr, TR("In range now"), THEME_FONT_TITLE, theme::TEXT), LV_ALIGN_LEFT_MID, 0, 0);
   headerButton(hdr, LV_SYMBOL_CLOSE, onScanClose, 0, NULL);
-  headerButton(hdr, LV_SYMBOL_REFRESH " Again", onNearbyScan, 44, NULL);
+  headerButton(hdr, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Again")), onNearbyScan, 44, NULL);
 
   _scan_status = label(panel, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
   _scan_list = scrollList(panel);
@@ -123,8 +123,8 @@ void UITask::refreshScanPopup() {
   if (!_scan_list) return;
   _scan->refreshScan();
   int n = _scan->count();
-  if (_scanning) setTextFmt(_scan_status, LV_SYMBOL_REFRESH "  Listening for replies... %d", n);
-  else setTextFmt(_scan_status, "%d node%s answered the discover request", n, n == 1 ? "" : "s");
+  if (_scanning) setTextFmt(_scan_status, i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Listening for replies... %d")), n);
+  else setTextFmt(_scan_status, TRP("%d node answered the discover request", "%d nodes answered the discover request", n), n);
 
   uint32_t sig = (uint32_t)n + (_scanning ? 0x10000u : 0);
   for (int i = 0; i < n; i++) {
@@ -143,10 +143,10 @@ void UITask::refreshScanPopup() {
       const NearbyModel::Entry& e = s_ui->_scan->at((int)i);
       char title[40], sub[48], right[12];
       if (e.name[0]) snprintf(title, sizeof(title), "%s", e.name);
-      else snprintf(title, sizeof(title), "%s %02X%02X%02X%02X", NearbyModel::typeName(e.type),
+      else snprintf(title, sizeof(title), "%s %02X%02X%02X%02X", i18n::tr(NearbyModel::typeName(e.type)),
                     e.pub_key[0], e.pub_key[1], e.pub_key[2], e.pub_key[3]);
-      snprintf(sub, sizeof(sub), "%s  -  SNR %.1f / %.1f%s", NearbyModel::typeName(e.type),
-               e.snr_x4 / 4.0f, e.remote_snr_x4 / 4.0f, e.is_known ? "" : "  -  new");
+      snprintf(sub, sizeof(sub), "%s  -  SNR %.1f / %.1f%s", i18n::tr(NearbyModel::typeName(e.type)),
+               e.snr_x4 / 4.0f, e.remote_snr_x4 / 4.0f, e.is_known ? "" : TR("  -  new"));
       snprintf(right, sizeof(right), "%d dBm", e.rssi);
       rowSet(row, title, sub);
       rowValue(row, right, theme::TEXT_MUTED);
@@ -155,8 +155,8 @@ void UITask::refreshScanPopup() {
   vlist::begin(_scan_list);
   for (int i = 0; i < n; i++) vlist::add(_scan_list, &ROW, i);
   if (n == 0) {
-    lv_obj_t* l = noteLabel(_scan_list, _scanning ? "Repeaters and rooms in range will answer."
-                            : "Nobody answered. Try again later or move.",
+    lv_obj_t* l = noteLabel(_scan_list, _scanning ? TR("Repeaters and rooms in range will answer.")
+                            : TR("Nobody answered. Try again later or move."),
                             THEME_FONT_BODY, theme::TEXT_MUTED);
     lv_obj_set_style_pad_top(l, 8, 0);
     vlist::own(_scan_list, l);
@@ -193,15 +193,15 @@ uint32_t UITask::nearbySignature() const {
 // long ago it was heard, and on the right its distance (or the age).
 struct NearbyText { char title[48], sub[48], right[16]; uint32_t right_col; };
 static void nearbyText(const NearbyModel::Entry& e, uint32_t now, bool imperial, NearbyText& t) {
-  const char* name = e.name[0] ? e.name : "(unknown)";
+  const char* name = e.name[0] ? e.name : TR("(unknown)");
   snprintf(t.title, sizeof(t.title), "%s%s", e.fav ? UI_SYMBOL_STAR " " : "", name);
   char age[8];
   geo::fmtAgeShort(age, sizeof(age), now, e.lastmod);
   t.right[0] = 0;
   if (e.dist_km >= 0.0f) geo::fmtDist(t.right, sizeof(t.right), e.dist_km, imperial);
   else if (age[0]) snprintf(t.right, sizeof(t.right), "%s", age);
-  const char* kind = e.contact_idx >= 0 ? NearbyModel::typeName(e.type) : "not a contact";
-  snprintf(t.sub, sizeof(t.sub), "%s%s%s%s", kind, e.is_sos ? "  -  SOS" : e.is_live ? "  -  live" : "",
+  const char* kind = e.contact_idx >= 0 ? i18n::tr(NearbyModel::typeName(e.type)) : TR("not a contact");
+  snprintf(t.sub, sizeof(t.sub), "%s%s%s%s", kind, e.is_sos ? "  -  SOS" : e.is_live ? TR("  -  live") : "",
            (e.dist_km >= 0.0f && age[0]) ? "  -  " : "", (e.dist_km >= 0.0f && age[0]) ? age : "");
   t.right_col = e.is_sos ? theme::FAIL : e.is_live ? theme::OK : theme::TEXT_MUTED;
 }
@@ -236,7 +236,7 @@ void UITask::refreshNearbyList() {
 
   int32_t lat, lon;
   bool have_pos = _nearby->ownPosition(lat, lon);
-  setTextFmt(_nearby_status, "%d node%s%s", n, n == 1 ? "" : "s", have_pos ? "" : ", no GPS");
+  setTextFmt(_nearby_status, TRP("%d node%s", "%d nodes%s", n), n, have_pos ? "" : TR(", no GPS"));
   if (sig == _nearby_sig || vlist::pressed(_nearby_list)) return;   // held: once it's let go
   _nearby_sig = sig;
 
@@ -270,7 +270,7 @@ void UITask::refreshNearbyList() {
   vlist::begin(_nearby_list);
   for (int i = 0; i < n; i++) vlist::add(_nearby_list, &ROW, i);
   if (n == 0) {
-    lv_obj_t* l = label(_nearby_list, "Nobody here yet. Tap Scan to look around.",
+    lv_obj_t* l = label(_nearby_list, TR("Nobody here yet. Tap Scan to look around."),
                         THEME_FONT_BODY, theme::TEXT_MUTED);
     lv_obj_set_style_pad_top(l, 12, 0);
     vlist::own(_nearby_list, l);
@@ -292,7 +292,7 @@ void UITask::openNode(int row) {
 
 static lv_obj_t* s_nd_fav = nullptr;
 static void nodeFavText() {
-  if (s_nd_fav) lv_label_set_text(s_nd_fav, s_node.fav ? "Remove from favourites" : "Add to favourites");   // the star in its icon column
+  if (s_nd_fav) lv_label_set_text(s_nd_fav, s_node.fav ? TR("Remove from favourites") : TR("Add to favourites"));   // the star in its icon column
 }
 
 // One of the node's "Can ask for" switches; user data = its TELEM_PERM_* bit.
@@ -307,7 +307,7 @@ static void onNodeTelemSwitch(lv_event_t* e) {
 
 void UITask::buildNode() {
   const NearbyModel::Entry& e = s_node;
-  lv_obj_t* body = newScreen(e.name[0] ? e.name : "(unknown)", true);
+  lv_obj_t* body = newScreen(e.name[0] ? e.name : TR("(unknown)"), true);
 
   lv_obj_t* info = scrollList(body);   // the actions, then the info: the whole screen scrolls
   s_nd_fav = nullptr;
@@ -319,11 +319,11 @@ void UITask::buildNode() {
   bool contact = e.contact_idx >= 0;
   bool admin = contact && (e.type == ADV_TYPE_REPEATER || e.type == ADV_TYPE_ROOM);
   bool pos = e.lat_e6 != 0 || e.lon_e6 != 0;
-  if (contact && e.type == ADV_TYPE_CHAT) barButton(acts, LV_SYMBOL_ENVELOPE " Message", onNodeAction, NODE_MSG, true);
-  if (admin) barButton(acts, LV_SYMBOL_SETTINGS " Admin", onNodeAction, NODE_ADMIN, true);
-  if (!contact && e.has_key && !e.is_known) barButton(acts, LV_SYMBOL_PLUS " Add", onNodeAction, NODE_ADD, true);
-  if (e.has_key) barButton(acts, LV_SYMBOL_LOOP " Ping", onNodeAction, NODE_PING);
-  if (pos) barButton(acts, UI_SYMBOL_COMPASS " Navigate", onNodeAction, NODE_NAV);
+  if (contact && e.type == ADV_TYPE_CHAT) barButton(acts, i18n::Join(LV_SYMBOL_ENVELOPE " ", TR("Message")), onNodeAction, NODE_MSG, true);
+  if (admin) barButton(acts, i18n::Join(LV_SYMBOL_SETTINGS " ", TR("Admin")), onNodeAction, NODE_ADMIN, true);
+  if (!contact && e.has_key && !e.is_known) barButton(acts, i18n::Join(LV_SYMBOL_PLUS " ", TR("Add")), onNodeAction, NODE_ADD, true);
+  if (e.has_key) barButton(acts, i18n::Join(LV_SYMBOL_LOOP " ", TR("Ping")), onNodeAction, NODE_PING);
+  if (pos) barButton(acts, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Navigate")), onNodeAction, NODE_NAV);
   if (!lv_obj_get_child_count(acts)) lv_obj_delete(acts);
   _node_ping = label(info, "", THEME_FONT_BODY, theme::ACCENT);   // under the buttons, once there's a ping
   lv_obj_set_hidden(_node_ping, true);
@@ -331,41 +331,41 @@ void UITask::buildNode() {
   nodeVizBuild(info);
   nodeviz::s_bearing = nodeviz::s_hops = -2;   // nothing drawn yet: the first set fills both
   _node_info = infoCard(info);
-  s_nd_type = infoRow(_node_info, "Type", "");
-  s_nd_status = infoRow(_node_info, "Status", "");
-  s_nd_dist = infoRow(_node_info, "Distance", "");
-  s_nd_pos = infoRow(_node_info, "Position", "");
-  s_nd_heard = infoRow(_node_info, "Heard", "");
-  s_nd_signal = infoRow(_node_info, "Signal", "");
-  s_nd_id = infoRow(_node_info, "ID", "");
+  s_nd_type = infoRow(_node_info, TR("Type"), "");
+  s_nd_status = infoRow(_node_info, TR("Status"), "");
+  s_nd_dist = infoRow(_node_info, TR("Distance"), "");
+  s_nd_pos = infoRow(_node_info, TR("Position"), "");
+  s_nd_heard = infoRow(_node_info, TR("Heard"), "");
+  s_nd_signal = infoRow(_node_info, TR("Signal"), "");
+  s_nd_id = infoRow(_node_info, TR("ID"), "");
 
   if (pos || contact) {
-    lv_obj_t* g = group(info, "MORE");
-    if (pos) actionRow(g, UI_SYMBOL_FLAG "  Save as waypoint", onNodeAction, (void*)(uintptr_t)NODE_WAYPOINT);
+    lv_obj_t* g = group(info, TR("MORE"));
+    if (pos) actionRow(g, i18n::Join(UI_SYMBOL_FLAG "  ", TR("Save as waypoint")), onNodeAction, (void*)(uintptr_t)NODE_WAYPOINT);
     if (contact) s_nd_fav = actionRow(g, UI_SYMBOL_STAR "  ", onNodeAction, (void*)(uintptr_t)NODE_FAV);
     nodeFavText();
-    if (contact && e.has_key) actionRow(g, UI_SYMBOL_TACK "  Pin to Home", onNodeAction, (void*)(uintptr_t)NODE_PIN);
+    if (contact && e.has_key) actionRow(g, i18n::Join(UI_SYMBOL_TACK "  ", TR("Pin to Home")), onNodeAction, (void*)(uintptr_t)NODE_PIN);
     ContactInfo* ci = (contact && e.has_key) ? the_mesh.lookupContactByPubKey(e.pub_key, PUB_KEY_SIZE) : nullptr;
-    if (ci) actionRow(g, UI_SYMBOL_ROUTE "  Route and trace", onNodeAction, (void*)(uintptr_t)NODE_ROUTE);
+    if (ci) actionRow(g, i18n::Join(UI_SYMBOL_ROUTE "  ", TR("Route and trace")), onNodeAction, (void*)(uintptr_t)NODE_ROUTE);
     if (ci && contactctl::hasPath(*ci))
-      _node_path_lbl = actionRow(g, LV_SYMBOL_REFRESH "  Reset path", onNodeAction, (void*)(uintptr_t)NODE_RESET_PATH);
-    if (ci) actionRow(g, LV_SYMBOL_UPLOAD "  Share with nodes in range", onNodeAction, (void*)(uintptr_t)NODE_SHARE);
-    if (contact) _node_delete_lbl = actionRow(g, LV_SYMBOL_TRASH "  Delete contact", onNodeAction,
+      _node_path_lbl = actionRow(g, i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Reset path")), onNodeAction, (void*)(uintptr_t)NODE_RESET_PATH);
+    if (ci) actionRow(g, i18n::Join(LV_SYMBOL_UPLOAD "  ", TR("Share with nodes in range")), onNodeAction, (void*)(uintptr_t)NODE_SHARE);
+    if (contact) _node_delete_lbl = actionRow(g, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Delete contact")), onNodeAction,
                                               (void*)(uintptr_t)NODE_DELETE, theme::FAIL);
   }
 
   // Where Settings > Privacy says "Allowed", what this contact may ask for.
   ContactInfo* ci = (contact && e.has_key) ? the_mesh.lookupContactByPubKey(e.pub_key, PUB_KEY_SIZE) : nullptr;
   if (ci && contactctl::telemetryPerContact(_prefs)) {
-    lv_obj_t* g = group(info, "CAN ASK FOR");
+    lv_obj_t* g = group(info, TR("CAN ASK FOR"));
     static const struct { const char* text; const char* sub; uint8_t bit; } T[] = {
-      { "Status", "Battery; the two below need it", TELEM_PERM_BASE },
-      { "Location", nullptr, TELEM_PERM_LOCATION },
-      { "Sensors", nullptr, TELEM_PERM_ENVIRONMENT },
+      { TRN("Status"), TRN("Battery; the two below need it"), TELEM_PERM_BASE },
+      { TRN("Location"), nullptr, TELEM_PERM_LOCATION },
+      { TRN("Sensors"), nullptr, TELEM_PERM_ENVIRONMENT },
     };
     uint8_t perms = contactctl::telemetry(*ci);
     for (const auto& t : T) {
-      switchRow(g, t.text, t.sub, perms & t.bit, onNodeTelemSwitch, (void*)(uintptr_t)t.bit);
+      switchRow(g, i18n::tr(t.text), i18n::tr(t.sub), perms & t.bit, onNodeTelemSwitch, (void*)(uintptr_t)t.bit);
     }
   }
 
@@ -391,10 +391,10 @@ void UITask::refreshNode() {
   char status[64] = "", dist[40] = "", pos[32] = "", heard[16] = "", sig[40] = "", id[12] = "";
   int o = 0;
   auto tag = [&](const char* t) { o += snprintf(status + o, sizeof(status) - o, "%s%s", o ? ", " : "", t); };
-  if (!known) tag("not a contact");
-  if (e.is_sos) tag(e.live_verified ? "SOS position" : "SOS position (channel)");
-  else if (e.is_live) tag(e.live_verified ? "live position" : "live position (channel)");
-  if (e.fav) tag("favourite");
+  if (!known) tag(TR("not a contact"));
+  if (e.is_sos) tag(e.live_verified ? TR("SOS position") : TR("SOS position (channel)"));
+  else if (e.is_live) tag(e.live_verified ? TR("live position") : TR("live position (channel)"));
+  if (e.fav) tag(TR("favourite"));
   if (status[0] >= 'a' && status[0] <= 'z') status[0] -= 'a' - 'A';
   int32_t lat, lon;
   int bearing = -1;
@@ -408,15 +408,15 @@ void UITask::refreshNode() {
     }
     geo::fmtLatLon(pos, sizeof(pos), e.lat_e6, e.lon_e6, true);
   } else if (!_node_from_scan) {
-    snprintf(pos, sizeof(pos), "Not shared");
+    snprintf(pos, sizeof(pos), "%s", TR("Not shared"));
   }
   char age[8];
   geo::fmtAgeShort(age, sizeof(age), rtc_clock.getCurrentTime(), e.lastmod);
-  if (age[0]) snprintf(heard, sizeof(heard), "%s ago", age);
+  if (age[0]) snprintf(heard, sizeof(heard), TR("%s ago"), age);
   if (_node_from_scan)
     snprintf(sig, sizeof(sig), "%d dBm, SNR %.1f / %.1f", e.rssi, e.snr_x4 / 4.0f, e.remote_snr_x4 / 4.0f);
   if (e.has_prefix) snprintf(id, sizeof(id), "%02X%02X%02X%02X", e.pub_key[0], e.pub_key[1], e.pub_key[2], e.pub_key[3]);
-  infoSet(s_nd_type, NearbyModel::typeName(e.type));
+  infoSet(s_nd_type, i18n::tr(NearbyModel::typeName(e.type)));
   infoSet(s_nd_status, status);
   infoSet(s_nd_dist, dist);
   infoSet(s_nd_pos, pos);
@@ -434,13 +434,13 @@ void UITask::refreshNode() {
     int16_t out = 0, back = 0; uint32_t rtt = 0;
     _core->ping.getResult(out, back, rtt);
     if (!_core->ping.isActive() && (out || back || rtt)) {
-      setTextFmt(_node_ping, "Ping %lu ms  -  SNR out %.1f  back %.1f", (unsigned long)rtt,
+      setTextFmt(_node_ping, TR("Ping %lu ms  -  SNR out %.1f  back %.1f"), (unsigned long)rtt,
                             out / 4.0f, back / 4.0f);
       lv_obj_set_hidden(_node_ping, false);
       _pinging = false;
     } else if (millis() - _ping_started_ms > _core->ping.timeoutMs()) {
       _core->ping.clear();
-      setText(_node_ping, "Ping: no reply");
+      setText(_node_ping, TR("Ping: no reply"));
       lv_obj_set_hidden(_node_ping, false);
       _pinging = false;
     }
@@ -461,9 +461,9 @@ void UITask::nodeAction(uint8_t action) {
         _pinging = true;
         _ping_started_ms = millis();
         _next_nearby_ms = millis() + 250;
-        lv_label_set_text(_node_ping, "Pinging...");
+        lv_label_set_text(_node_ping, TR("Pinging..."));
       } else {
-        lv_label_set_text(_node_ping, "Ping failed");
+        lv_label_set_text(_node_ping, TR("Ping failed"));
       }
       break;
     }
@@ -479,15 +479,15 @@ void UITask::nodeAction(uint8_t action) {
         _screen = SCR_NEARBY;
         buildNearby();
       } else {
-        showToast("Contacts full");
+        showToast(TR("Contacts full"));
       }
       break;
     case NODE_NAV:
       // Followed by key when there is one (the Locator resolves live share,
       // then advert position); otherwise a fixed point where it was seen.
-      if (e.has_prefix) navToNode(e.pub_key, e.lat_e6, e.lon_e6, e.name[0] ? e.name : "Node");
+      if (e.has_prefix) navToNode(e.pub_key, e.lat_e6, e.lon_e6, e.name[0] ? e.name : TR("Node"));
       else {
-        _core->locator.setTarget(0, nullptr, e.lat_e6, e.lon_e6, e.name[0] ? e.name : "Node");
+        _core->locator.setTarget(0, nullptr, e.lat_e6, e.lon_e6, e.name[0] ? e.name : TR("Node"));
         prefsSave();
         openMap(true);
         navFrameTarget();
@@ -499,8 +499,8 @@ void UITask::nodeAction(uint8_t action) {
     case NODE_WAYPOINT: {
       if (_core->waypoints.full()) { showToast(waypointsFull()); break; }
       char t[48];
-      if (_core->waypoints.add(e.lat_e6, e.lon_e6, rtc_clock.getCurrentTime(), e.name[0] ? e.name : "Node")) {
-        snprintf(t, sizeof(t), "Saved %s", _core->waypoints.at(_core->waypoints.count() - 1).label);
+      if (_core->waypoints.add(e.lat_e6, e.lon_e6, rtc_clock.getCurrentTime(), e.name[0] ? e.name : TR("Node"))) {
+        snprintf(t, sizeof(t), TR("Saved %s"), _core->waypoints.at(_core->waypoints.count() - 1).label);
         showToast(t);
       }
       break;
@@ -519,10 +519,10 @@ void UITask::nodeAction(uint8_t action) {
       showRoute(e.pub_key);
       break;
     case NODE_SHARE:
-      showToast(contactctl::share(e.pub_key) ? "Sent to nodes in range" : "No advert saved to send");
+      showToast(contactctl::share(e.pub_key) ? TR("Sent to nodes in range") : TR("No advert saved to send"));
       break;
     case NODE_DELETE:
-      if (!tapConfirmed(_node_delete_lbl, "Tap again to delete")) break;
+      if (!tapConfirmed(_node_delete_lbl, TR("Tap again to delete"))) break;
       if (the_mesh.deleteContactByKey(e.pub_key)) {
         _screen = SCR_NEARBY;
         buildNearby();

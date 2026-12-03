@@ -79,7 +79,7 @@ void UITask::showAdminPick() {
 }
 
 void UITask::buildAdminPick() {
-  lv_obj_t* body = newScreen("Admin", true);
+  lv_obj_t* body = newScreen(TR("Admin"), true);
   vlist::attach(body);
   vlist::begin(body);
   int rows = 0;
@@ -94,7 +94,7 @@ void UITask::buildAdminPick() {
       rows++;
     }
   }
-  if (rows) vlist::own(body, sectionTitle(body, "LOG IN TO"));
+  if (rows) vlist::own(body, sectionTitle(body, TR("LOG IN TO")));
   static const vlist::Kind ROW = {
     theme::ROW_H,
     [](lv_obj_t* list) { return vRow(list, onAdminPickRow, NULL); },
@@ -106,12 +106,12 @@ void UITask::buildAdminPick() {
       }
       char name[48];
       snprintf(name, sizeof(name), "%s%s", contactctl::favourite(c) ? UI_SYMBOL_STAR "  " : "", c.name);
-      rowSet(row, name, c.type == ADV_TYPE_ROOM ? "Room server" : "Repeater");
+      rowSet(row, name, c.type == ADV_TYPE_ROOM ? TR("Room server") : TR("Repeater"));
     },
   };
   for (int i = 0; i < rows; i++) vlist::add(body, &ROW, i);
   if (!rows) {
-    vlist::own(body, noteLabel(body, "No repeaters or room servers yet. They show up here once their advert is heard.",
+    vlist::own(body, noteLabel(body, TR("No repeaters or room servers yet. They show up here once their advert is heard."),
                                THEME_FONT_BODY, theme::TEXT_MUTED));
   }
   vlist::end(body);
@@ -150,8 +150,8 @@ void UITask::buildAdmin() {
   AdminSession::State st = S.state();
 
   if (st == AdminSession::NEED_PASSWORD) {
-    label(body, "Admin password for this node", THEME_FONT_SMALL, theme::TEXT_MUTED);
-    s_pw = wifiField(body, "Password", true);
+    label(body, TR("Admin password for this node"), THEME_FONT_SMALL, theme::TEXT_MUTED);
+    s_pw = wifiField(body, TR("Password"), true);
     lv_obj_remove_event_cb(s_pw, onWifiField);
     lv_textarea_set_max_length(s_pw, 15);
     lv_obj_add_state(s_pw, LV_STATE_FOCUSED);
@@ -164,7 +164,7 @@ void UITask::buildAdmin() {
     return;
   }
   if (st == AdminSession::LOGGING_IN || st == AdminSession::IDLE) {
-    s_status = label(body, st == AdminSession::LOGGING_IN ? LV_SYMBOL_REFRESH "  Logging in..." : "", THEME_FONT_BODY, theme::TEXT);
+    s_status = label(body, st == AdminSession::LOGGING_IN ? i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Logging in...")) : "", THEME_FONT_BODY, theme::TEXT);
     return;
   }
 
@@ -182,8 +182,8 @@ void UITask::buildAdmin() {
   s_list = scrollList(body);
   for (int i = 0; i < admin::rowCount(s_tab); i++) {
     const admin::Field& f = admin::field(s_tab, i);
-    const char* hint = f.isCustom() ? "Any CLI command" : f.isAction() ? nullptr
-                     : f.isSetOnly() ? "Set a new one" : "Tap to read and change";
+    const char* hint = f.isCustom() ? TR("Any CLI command") : f.isAction() ? nullptr
+                     : f.isSetOnly() ? TR("Set a new one") : TR("Tap to read and change");
     lv_obj_t* row = listRow(s_list, f.label, hint, onAdminRow, (void*)(uintptr_t)i);
     if (f.isAction() && admin::confirmPrompt(f))
       lv_obj_align(label(row, LV_SYMBOL_WARNING, THEME_FONT_SMALL, theme::TEXT_MUTED), LV_ALIGN_RIGHT_MID, -theme::PAD, 0);
@@ -197,8 +197,8 @@ void UITask::refreshAdminStatus() {
   AdminSession& S = _core->admin;
   bool waiting = S.state() == AdminSession::WAITING;
   if (waiting) {
-    lv_label_set_text(s_status, S.fetching() ? LV_SYMBOL_REFRESH "  Reading...  (tap to stop)"
-                                             : LV_SYMBOL_REFRESH "  Waiting for reply...  (tap to stop)");
+    lv_label_set_text(s_status, S.fetching() ? i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Reading...  (tap to stop)"))
+                                             : i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Waiting for reply...  (tap to stop)")));
     lv_obj_set_hidden(s_status, false);
   } else {
     lv_obj_set_hidden(s_status, true);
@@ -233,7 +233,7 @@ void UITask::adminRow(int row) {
   const char* prompt = admin::confirmPrompt(f);
   if (prompt) {   // takes the node out of service for a while: ask first
     s_confirm = &f;
-    confirmBody(navPopupPanel(prompt, false), "It's offline until it comes back.", f.label, onAdminValue, V_CONFIRM);
+    confirmBody(navPopupPanel(prompt, false), TR("It's offline until it comes back."), f.label, onAdminValue, V_CONFIRM);
     return;
   }
   S.run(f);
@@ -308,9 +308,9 @@ void UITask::adminValuePopup() {
   s_val_lbl = s_choice = nullptr;
   if (f->kind == admin::K_ONOFF) {
     lv_obj_t* r = centerRow(panel);
-    label(r, "Off", THEME_FONT_BODY, theme::TEXT_MUTED);
+    label(r, TR("Off"), THEME_FONT_BODY, theme::TEXT_MUTED);
     switchCreate(r, S.value != 0, onAdminValue, (void*)(uintptr_t)V_TOGGLE);
-    label(r, "On", THEME_FONT_BODY, theme::TEXT_MUTED);
+    label(r, TR("On"), THEME_FONT_BODY, theme::TEXT_MUTED);
   } else if (f->kind == admin::K_NUMBER) {
     lv_obj_t* r = centerRow(panel);
     adminPopupButton(r, LV_SYMBOL_MINUS, V_MINUS, false);
@@ -327,21 +327,21 @@ void UITask::adminValuePopup() {
     lv_obj_add_event_cb(s_choice, onAdminChoice, LV_EVENT_VALUE_CHANGED, NULL);
   }
   if (f->isRadio()) {
-    noteLabel(panel, "A mismatch cuts the node off.");
+    noteLabel(panel, TR("A mismatch cuts the node off."));
   }
   lv_obj_t* r = centerRow(panel);
-  adminPopupButton(r, LV_SYMBOL_OK " Save", V_SAVE, true);
+  adminPopupButton(r, i18n::Join(LV_SYMBOL_OK " ", TR("Save")), V_SAVE, true);
 }
 
 // Text to edit (a fetched value, a new password, a custom command, the frequency).
 void UITask::adminTextPopup(const char* text, bool digits) {
   AdminSession& S = _core->admin;
   const admin::Field* f = S.currentField();
-  TextEntry t = { f ? f->label : "Command", onAdminTextKb };
+  TextEntry t = { f ? f->label : TR("Command"), onAdminTextKb };
   t.text = text;
   t.max_bytes = S.textRoom();   // the whole command must fit in one mesh text
   if (digits) { t.accepted = "0123456789."; t.symbols = true; }
-  if (f && f->isCustom()) t.hint = "e.g. get advert.interval";
+  if (f && f->isCustom()) t.hint = TR("e.g. get advert.interval");
   navTextEntry(t);
 }
 
@@ -352,7 +352,7 @@ void UITask::adminTextDone(bool ok) {
     const char* t = lv_textarea_get_text(_nav_ta);
     if (f->kind == admin::K_RADIO_FREQ) {
       float v = strtof(t, nullptr);
-      if (v < f->min_val || v > f->max_val) { showToast("Frequency out of range"); return; }
+      if (v < f->min_val || v > f->max_val) { showToast(TR("Frequency out of range")); return; }
       S.radio_freq = v;
       S.sendValue();
     } else {
@@ -365,7 +365,7 @@ void UITask::adminTextDone(bool ok) {
 
 void UITask::adminReplyPopup(const char* text) {
   bool long_text = strlen(text) > 90;   // e.g. "neighbors": full height, scrolls
-  lv_obj_t* panel = navPopupPanel("Reply", long_text);
+  lv_obj_t* panel = navPopupPanel(TR("Reply"), long_text);
   lv_obj_t* box = panel;
   if (long_text) {
     box = lv_obj_create(panel);
@@ -374,9 +374,9 @@ void UITask::adminReplyPopup(const char* text) {
     lv_obj_set_flex_grow(box, 1);
     lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_ACTIVE);
   }
-  noteLabel(box, text[0] ? text : "(empty)", THEME_FONT_BODY, theme::TEXT);
+  noteLabel(box, text[0] ? text : TR("(empty)"), THEME_FONT_BODY, theme::TEXT);
   lv_obj_t* r = centerRow(panel);
-  adminPopupButton(r, "OK", adminview::V_CLOSE, false);
+  adminPopupButton(r, TR("OK"), adminview::V_CLOSE, false);
 }
 
 // From loop() on SCR_ADMIN: the session's results.
@@ -385,17 +385,17 @@ void UITask::adminPoll() {
   const admin::Field* f = S.currentField();
   switch (S.take()) {
     case AdminSession::NONE: return;
-    case AdminSession::LOGGED_IN:     showToast("Logged in as admin", 1500); buildAdmin(); break;
-    case AdminSession::NOT_ADMIN:     showToast("Not an admin on this node"); adminLeave(); break;
-    case AdminSession::LOGIN_FAILED:  showToast("Login failed - wrong password?", 3000); adminLeave(); break;
-    case AdminSession::LOGIN_TIMEOUT: showToast("No answer to the login - out of range?"); adminLeave(); break;
-    case AdminSession::SEND_FAILED:   showToast("Send failed"); break;
-    case AdminSession::FETCH_FAILED:  showToast("Couldn't read the value; try again"); break;
-    case AdminSession::TIMEOUT:       showToast("No reply (timeout)"); break;
+    case AdminSession::LOGGED_IN:     showToast(TR("Logged in as admin"), 1500); buildAdmin(); break;
+    case AdminSession::NOT_ADMIN:     showToast(TR("Not an admin on this node")); adminLeave(); break;
+    case AdminSession::LOGIN_FAILED:  showToast(TR("Login failed - wrong password?"), 3000); adminLeave(); break;
+    case AdminSession::LOGIN_TIMEOUT: showToast(TR("No answer to the login - out of range?")); adminLeave(); break;
+    case AdminSession::SEND_FAILED:   showToast(TR("Send failed")); break;
+    case AdminSession::FETCH_FAILED:  showToast(TR("Couldn't read the value; try again")); break;
+    case AdminSession::TIMEOUT:       showToast(TR("No reply (timeout)")); break;
     case AdminSession::REPLY:         adminReplyPopup(S.reply()); break;
     case AdminSession::VALUE_READY:   adminValuePopup(); break;
     case AdminSession::TEXT_READY:
-      if (f && f->get_cmd && !S.text()[0]) showToast("Couldn't read the value; enter a new one");
+      if (f && f->get_cmd && !S.text()[0]) showToast(TR("Couldn't read the value; enter a new one"));
       adminTextPopup(S.text(), false);
       break;
   }

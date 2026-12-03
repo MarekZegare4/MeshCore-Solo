@@ -12,7 +12,7 @@
 namespace storeview {
 
 enum Cat : uint8_t { C_MAPS, C_LIVE, C_MSGS, C_TRAILS, C_OTHER, C_COUNT };
-static const char* const CAT_NAME[C_COUNT] = { "Maps", "Live map tiles", "Messages", "Trails (GPX)", "Other" };
+static const char* const CAT_NAME[C_COUNT] = { TRN("Maps"), TRN("Live map tiles"), TRN("Messages"), TRN("Trails (GPX)"), TRN("Other") };
 // Each category's colour in the card's bar and on its row; fixed, whatever the accent.
 static const uint32_t CAT_COL[C_COUNT] = { 0x4C8DF6, 0x3CC6D8, 0xE8A33C, 0x6FCF6F, 0xB08AE0 };
 static const uint32_t UNCOUNTED_COL = 0x5A5750;   // in use, not (yet) in a category: the walk, the filesystem
@@ -231,7 +231,7 @@ static lv_obj_t* segmentBar(lv_obj_t* g, lv_obj_t** lbl) {
 
 // A category row: its colour dot, name, size in its colour.
 static lv_obj_t* catRow(lv_obj_t* g, int c) {
-  lv_obj_t* v = infoRow(g, CAT_NAME[c], "...", CAT_COL[c]);
+  lv_obj_t* v = infoRow(g, i18n::tr(CAT_NAME[c]), "...", CAT_COL[c]);
   lv_obj_t* d = lv_obj_create(lv_obj_get_parent(v));
   lv_obj_remove_style_all(d);
   lv_obj_set_size(d, 10, 10);
@@ -268,7 +268,7 @@ static void showUsage(lv_obj_t* bar, lv_obj_t* lbl, uint64_t total, uint64_t use
   fmtBytes(u, sizeof(u), used);
   fmtBytes(t, sizeof(t), total);
   fmtBytes(f, sizeof(f), total - used);
-  snprintf(line, sizeof(line), "%s used of %s  -  %s free", u, t, f);
+  snprintf(line, sizeof(line), TR("%s used of %s  -  %s free"), u, t, f);
   setText(lbl, line);
 }
 
@@ -281,7 +281,7 @@ static void refreshSizes() {
   }
   if (s_status) {
     char t[48];
-    snprintf(t, sizeof(t), s_walking ? "counting... %lu" : "%lu", (unsigned long)s_files);
+    snprintf(t, sizeof(t), s_walking ? TR("counting... %lu") : "%lu", (unsigned long)s_files);
     setText(s_status, t);
   }
 }
@@ -307,25 +307,25 @@ void UITask::showStorage() {
 
 void UITask::buildStorage() {
   using namespace storeview;
-  lv_obj_t* body = newScreen("Storage", true);
+  lv_obj_t* body = newScreen(TR("Storage"), true);
   s_sd_bar = s_sd_lbl = s_status = s_clear_lbl = s_live_lbl = s_live_info = nullptr;
   s_fmt_overlay = s_fmt_go_lbl = nullptr;   // went with the old screen
   memset(s_cat_val, 0, sizeof(s_cat_val));
 
-  lv_obj_t* g = group(body, "SD CARD");
+  lv_obj_t* g = group(body, TR("SD CARD"));
   if (!lvport::mountStorage()) {
-    infoRow(g, "Card", "None", theme::TEXT_MUTED);
+    infoRow(g, TR("Card"), TR("None"), theme::TEXT_MUTED);
   } else {
     s_sd_bar = segmentBar(g, &s_sd_lbl);
-    lv_label_set_text(s_sd_lbl, "Reading the card...");
+    lv_label_set_text(s_sd_lbl, TR("Reading the card..."));
     for (int c = 0; c < C_COUNT; c++) s_cat_val[c] = catRow(g, c);   // what takes the space, keyed to the bar
-    s_status = infoRow(g, "Files", "");
+    s_status = infoRow(g, TR("Files"), "");
     s_sd_read = false;   // read in pollStorage(): the first read of a big card takes a moment
     startWalk();
   }
-  actionRow(g, LV_SYMBOL_WARNING "  Format card", onFormatAsk, NULL, theme::FAIL);   // also one the device can't read
+  actionRow(g, i18n::Join(LV_SYMBOL_WARNING "  ", TR("Format card")), onFormatAsk, NULL, theme::FAIL);   // also one the device can't read
 
-  g = group(body, "DEVICE");
+  g = group(body, TR("DEVICE"));
   lv_obj_t* flbl;
   lv_obj_t* fbar = usageBar(g, &flbl);
   uint64_t ft = 0, fu = 0;
@@ -333,27 +333,27 @@ void UITask::buildStorage() {
     if (fu == 0) fu = treeBytes(lvport::FLASH_ROOT);   // the sim only counts files
     showUsage(fbar, flbl, ft, fu);
   } else {
-    lv_label_set_text(flbl, "Not available");
+    lv_label_set_text(flbl, TR("Not available"));
   }
-  groupNote(body, "Contacts, channels, settings, saved trail, waypoints.");
+  groupNote(body, TR("Contacts, channels, settings, saved trail, waypoints."));
 
-  g = group(body, "MESSAGES");
+  g = group(body, TR("MESSAGES"));
   int keep_idx = histstore::KEEP_DEFAULT;
   for (int i = 0; i < histstore::KEEP_COUNT; i++) if (histstore::KEEP[i] == s_archive.keep()) keep_idx = i;
   char hint[48];
-  snprintf(hint, sizeof(hint), "Newest on the card, %u KB per 100",
+  snprintf(hint, sizeof(hint), TR("Newest on the card, %u KB per 100"),
            (unsigned)((sizeof(ChHistEntry) * 100 + 512) / 1024));
-  choiceRow(g, "Kept per chat", hint, histstore::KEEP_OPTS, keep_idx, onHistKeep);
-  s_clear_lbl = actionRow(g, LV_SYMBOL_TRASH "  Delete message history", onHistClear, NULL, theme::FAIL);
+  choiceRow(g, TR("Kept per chat"), hint, histstore::KEEP_OPTS, keep_idx, onHistKeep);
+  s_clear_lbl = actionRow(g, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Delete message history")), onHistClear, NULL, theme::FAIL);
 
-  g = group(body, "LIVE MAP TILES");
+  g = group(body, TR("LIVE MAP TILES"));
   int cap_idx = mapview::LIVE_CAP_DEFAULT;
   for (int i = 0; i < mapview::LIVE_CAP_COUNT; i++)
     if (((uint64_t)mapview::LIVE_CAP_MB[i] << 20) == mapview::s_live_cache.limit()) cap_idx = i;
-  s_live_info = infoRow(g, "Fetched while browsing", "");
-  choiceRow(g, "Keep up to", "Past it, the oldest go first", mapview::LIVE_CAP_OPTS, cap_idx, onLiveCap);
-  s_live_lbl = actionRow(g, LV_SYMBOL_TRASH "  Delete live map tiles", onLiveClear, NULL, theme::FAIL);
-  groupNote(body, "Downloaded areas stay.");
+  s_live_info = infoRow(g, TR("Fetched while browsing"), "");
+  choiceRow(g, TR("Keep up to"), TR("Past it, the oldest go first"), mapview::LIVE_CAP_OPTS, cap_idx, onLiveCap);
+  s_live_lbl = actionRow(g, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Delete live map tiles")), onLiveClear, NULL, theme::FAIL);
+  groupNote(body, TR("Downloaded areas stay."));
   s_shown_ms = 0;
 }
 
@@ -362,13 +362,13 @@ void UITask::pollStorage() {
   if (s_sd_bar && !s_sd_read) {
     s_sd_read = true;
     s_sd_ok = lvport::sdInfo(s_sd_total, s_sd_used, s_sd_card);
-    if (!s_sd_ok) setText(s_sd_lbl, "Can't read the card");
+    if (!s_sd_ok) setText(s_sd_lbl, TR("Can't read the card"));
     else if (s_sd_card > s_sd_total + s_sd_total / 4) {   // most of the card sits outside the partition
       char c[16], t[16], line[160];
       fmtBytes(c, sizeof(c), s_sd_card);
       fmtBytes(t, sizeof(t), s_sd_total);
-      snprintf(line, sizeof(line), "The card is %s but its FAT partition only %s. "
-               "Format it as one FAT32 partition on a computer to use all of it.", c, t);
+      snprintf(line, sizeof(line), TR("The card is %s but its FAT partition only %s. "
+               "Format it as one FAT32 partition on a computer to use all of it."), c, t);
       noteLabel(lv_obj_get_parent(s_sd_bar), line, THEME_FONT_SMALL, theme::ACCENT);
     }
   }
@@ -384,8 +384,8 @@ void UITask::pollStorage() {
   if (s_live_info) {
     char b[16], t[96];
     fmtBytes(b, sizeof(b), mapview::s_live_cache.bytes());
-    if (mapview::s_live_cache.clearing()) snprintf(t, sizeof(t), "Deleting... %lu left", (unsigned long)mapview::s_live_cache.count());
-    else snprintf(t, sizeof(t), "%lu tiles, %s", (unsigned long)mapview::s_live_cache.count(), b);
+    if (mapview::s_live_cache.clearing()) snprintf(t, sizeof(t), TR("Deleting... %lu left"), (unsigned long)mapview::s_live_cache.count());
+    else snprintf(t, sizeof(t), TR("%lu tiles, %s"), (unsigned long)mapview::s_live_cache.count(), b);
     setText(s_live_info, t);
   }
 }
@@ -400,7 +400,7 @@ void UITask::storageKeep(int idx) {
 
 void UITask::storageClearHistory() {
   using namespace storeview;
-  if (!tapConfirmed(s_clear_lbl, "Tap again to delete")) return;
+  if (!tapConfirmed(s_clear_lbl, TR("Tap again to delete"))) return;
   s_archive.clearAll();
   _core->history.clearAll();
   _core->markAllRead();
@@ -415,9 +415,9 @@ void UITask::storageLiveCap(int idx) {
 
 void UITask::storageClearLive() {
   using namespace storeview;
-  if (!tapConfirmed(s_live_lbl, "Tap again to delete")) return;
+  if (!tapConfirmed(s_live_lbl, TR("Tap again to delete"))) return;
   mapview::s_live_cache.clearAll();   // a few files per loop (mapDownloadTick)
-  showToast("Deleting live map tiles");
+  showToast(TR("Deleting live map tiles"));
 }
 
 // Format card, confirmed twice: the popup says what goes, then its Format
@@ -441,14 +441,14 @@ void UITask::storageFormatAsk() {
   if (s_fmt_overlay) return;
   lv_obj_t* panel = popupOpen(screen(), POP_FIT, s_fmt_overlay);
   lv_obj_set_style_pad_row(panel, 8, 0);
-  label(panel, "Format the SD card?", THEME_FONT_TITLE, theme::TEXT);
-  noteLabel(panel, "Everything on it is erased: map areas, live map tiles, message history, "
-                   "trails and screenshots. The device restarts afterwards.");
+  label(panel, TR("Format the SD card?"), THEME_FONT_TITLE, theme::TEXT);
+  noteLabel(panel, TR("Everything on it is erased: map areas, live map tiles, message history, "
+                   "trails and screenshots. The device restarts afterwards."));
   lv_obj_t* row = flexBox(panel, LV_FLEX_FLOW_ROW);
   lv_obj_set_width(row, LV_PCT(100));
   lv_obj_set_style_pad_column(row, theme::GAP, 0);
-  fmtButton(row, "Cancel", theme::SURFACE_2, false);
-  s_fmt_go_lbl = fmtButton(row, "Format", theme::FAIL, true);
+  fmtButton(row, TR("Cancel"), theme::SURFACE_2, false);
+  s_fmt_go_lbl = fmtButton(row, TR("Format"), theme::FAIL, true);
 }
 
 void UITask::storageFormatTap(bool go) {
@@ -458,8 +458,8 @@ void UITask::storageFormatTap(bool go) {
     s_fmt_overlay = s_fmt_go_lbl = nullptr;
     return;
   }
-  if (!tapConfirmed(s_fmt_go_lbl, "Tap again")) return;   // the second confirmation
-  if (s_fmt_go_lbl) lv_label_set_text(s_fmt_go_lbl, "Formatting...");
+  if (!tapConfirmed(s_fmt_go_lbl, TR("Tap again"))) return;   // the second confirmation
+  if (s_fmt_go_lbl) lv_label_set_text(s_fmt_go_lbl, TR("Formatting..."));
   lv_refr_now(NULL);   // shown before the loop blocks
   stopWalk();
   if (mapview::s_dl.active()) mapDownloadStop();
@@ -468,11 +468,11 @@ void UITask::storageFormatTap(bool go) {
   if (!ok) {
     if (s_fmt_overlay) lvport::deleteLater(s_fmt_overlay);
     s_fmt_overlay = s_fmt_go_lbl = nullptr;
-    showToast("Couldn't format - is a card in?", 3000);
+    showToast(TR("Couldn't format - is a card in?"), 3000);
     return;
   }
   if (s_fmt_overlay) { lv_obj_delete(s_fmt_overlay); s_fmt_overlay = s_fmt_go_lbl = nullptr; }
-  restartScreen("The SD card is formatted.");
+  restartScreen(TR("The SD card is formatted."));
   showStorage();   // the sim goes on: the emptied card
 }
 
@@ -511,7 +511,7 @@ static void usbPanel(const char* title, const char* text, bool buttons) {
     lv_obj_set_style_radius(b, theme::RADIUS, 0);
     lv_obj_set_style_bg_color(b, lv_color_hex(i ? theme::ACCENT : theme::SURFACE_2), 0);
     lv_obj_add_event_cb(b, onUsbTap, LV_EVENT_CLICKED, i ? (void*)1 : nullptr);
-    lv_obj_center(label(b, i ? "USB drive" : "Keep card", THEME_FONT_BODY, i ? theme::ON_ACCENT : theme::TEXT));
+    lv_obj_center(label(b, i ? TR("USB drive") : TR("Keep card"), THEME_FONT_BODY, i ? theme::ON_ACCENT : theme::TEXT));
   }
 }
 
@@ -528,7 +528,7 @@ void UITask::usbPoll() {
     lvport::usbDriveStop();
     if (s_overlay) { lv_obj_delete(s_overlay); s_overlay = nullptr; }
     wake();
-    restartScreen("The computer has given the SD card back.");
+    restartScreen(TR("The computer has given the SD card back."));
     return;
   }
   // Not over the lock screen (slider or PIN): a cable plugged in while locked
@@ -539,9 +539,9 @@ void UITask::usbPoll() {
   s_host = host;
   if (host) {   // just plugged into a computer
     wake();
-    usbPanel("Connected to a computer",
-             "Lend the SD card to the computer as a USB drive? Until you eject it there, the device "
-             "can't use the card (maps, message history). Charging and USB work either way.", true);
+    usbPanel(TR("Connected to a computer"),
+             TR("Lend the SD card to the computer as a USB drive? Until you eject it there, the device "
+             "can't use the card (maps, message history). Charging and USB work either way."), true);
   } else if (s_overlay) {   // unplugged before choosing
     lv_obj_delete(s_overlay);
     s_overlay = nullptr;
@@ -555,8 +555,8 @@ void UITask::usbTap(bool drive) {
   storeview::stopWalk();
   if (mapview::s_dl.active()) mapDownloadStop();
   storeview::releaseMapFiles();   // the tile being read and the pack kept open: not across the unmount
-  if (!lvport::usbDriveStart()) { showToast("No SD card to share", 3000); return; }
-  usbPanel("USB drive",
-           "The computer has the SD card now. Eject it there (or unplug the cable) when you're done - "
-           "the device then restarts.", false);
+  if (!lvport::usbDriveStart()) { showToast(TR("No SD card to share"), 3000); return; }
+  usbPanel(TR("USB drive"),
+           TR("The computer has the SD card now. Eject it there (or unplug the cable) when you're done - "
+           "the device then restarts."), false);
 }

@@ -64,7 +64,7 @@ private:
 public:
   static const int HIST_N = Features::IS_EINK ? 96 : 32;
 private:
-  static constexpr const char* HIST_SPAN = Features::IS_EINK ? "8 h ago" : "32 min";
+  static constexpr const char* HIST_SPAN_EN = Features::IS_EINK ? TRN("8 h ago") : TRN("32 min");
   uicore::StatusHistory<HIST_N, Features::IS_EINK ? 300000UL : 60000UL> _hist;
   // The battery since boot, for Power's Trend and the time left (ui-core/BattLog.h).
   uicore::BattLog<64> _batt;
@@ -78,7 +78,7 @@ private:
     const int lh = d.getLineHeight(), ch = 3 * lh;
     if (!f.place(d.lineStep() + info::chartH(d, ch) + 2)) return;
     info::valueRow(d, f.at, title, now, false, rsv, 1);
-    info::chart(d, 1, f.at + d.lineStep(), d.width() - rsv - 3, ch, hs, min_span, bars, span, "now", axis);
+    info::chart(d, 1, f.at + d.lineStep(), d.width() - rsv - 3, ch, hs, min_span, bars, span, TR("now"), axis);
   }
 
   void addTab(uint8_t t, const char* label) { _tabs[_count] = t; _labels[_count] = label; _count++; }
@@ -123,7 +123,7 @@ private:
     const int lh = d.getLineHeight();
     if (f.place(info::bigH(d) + 2)) {
       snprintf(a, sizeof(a), "%.3f", p ? p->freq : 0.0f);
-      info::big(d, 1, f.at, a, "MHz");
+      info::big(d, 1, f.at, a, TR("MHz"));
     }
     if (f.place(lh + 5)) {
       int x = 1;
@@ -132,35 +132,35 @@ private:
       snprintf(a, sizeof(a), "CR%u", p ? (unsigned)p->cr : 0);       info::chip(d, x, f.at, a);
     }
     snprintf(a, sizeof(a), "%d dBm", (int)radio_driver.getTxPower());
-    row(d, f, rsv, "TX power", a);
+    row(d, f, rsv, TR("TX power"), a);
     // Bytes per repeater in a path we send (Settings > Radio > Advanced).
     const unsigned hb = p ? p->path_hash_mode + 1u : 1u;
-    snprintf(a, sizeof(a), "%u byte%s", hb, hb > 1 ? "s" : "");
-    row(d, f, rsv, "Path hash", a);
+    snprintf(a, sizeof(a), TRP("%u byte", "%u bytes", hb), hb);
+    row(d, f, rsv, TR("Path hash"), a);
     const int nf = (int)radio_driver.getNoiseFloor();
     if (nf) snprintf(a, sizeof(a), "%d dBm", nf); else strcpy(a, "-");
     if (Features::IS_EINK) {
-      chartBlock(d, f, rsv, "Noise", a, _hist.noise, 6, false, HIST_SPAN, info::axisPlain);
+      chartBlock(d, f, rsv, TR("Noise"), a, _hist.noise, 6, false, i18n::tr(HIST_SPAN_EN), info::axisPlain);
     } else if (f.place(d.lineStep())) {   // label, the last half hour, the value now
-      info::valueRow(d, f.at, "Noise", a, false, rsv, 1);
-      const int x0 = 1 + d.getTextWidth("Noise") + 6;
+      info::valueRow(d, f.at, TR("Noise"), a, false, rsv, 1);
+      const int x0 = 1 + d.getTextWidth(TR("Noise")) + 6;
       const int x1 = d.width() - rsv - 2 - d.getTextWidth(a) - 6;
       if (x1 - x0 > 12) info::spark(d, x0, f.at, x1 - x0, lh - 1, _hist.noise);
     }
     if (f.place(d.lineStep())) {
       const float snr = radio_driver.getLastSNR();
       snprintf(b, sizeof(b), "%d dBm", (int)radio_driver.getLastRSSI());
-      info::valueRow(d, f.at, "Last RX", b, false, rsv, 1);
+      info::valueRow(d, f.at, TR("Last RX"), b, false, rsv, 1);
       drawSignalBars(d, d.width() - rsv - 2 - d.getTextWidth(b) - 5, f.at, (int)(snr * 4));
     }
     snprintf(b, sizeof(b), "%.1f dB", radio_driver.getLastSNR());
-    if (Features::IS_EINK) chartBlock(d, f, rsv, "SNR", b, _hist.snr, 20, false, "32 pkts", info::axisQuarterDb);
-    else row(d, f, rsv, "Last SNR", b);
+    if (Features::IS_EINK) chartBlock(d, f, rsv, TR("SNR"), b, _hist.snr, 20, false, TR("32 pkts"), info::axisQuarterDb);
+    else row(d, f, rsv, TR("Last SNR"), b);
     // The repeater behind the status bar's bars (#60), and how it was heard.
     char rs[24];
     const bool rpt = _task->core().signalRepeater(b, sizeof(b), rs, sizeof(rs), true);
-    row(d, f, rsv, "Best rpt", b);
-    if (rpt) row(d, f, rsv, "Rpt SNR", rs);
+    row(d, f, rsv, TR("Best rpt"), b);
+    if (rpt) row(d, f, rsv, TR("Rpt SNR"), rs);
   }
 
 #if ENV_INCLUDE_GPS == 1
@@ -169,7 +169,7 @@ private:
     const int lh = d.getLineHeight();
     const bool on = _task->getGPSState();
     if (f.place(d.lineStep())) {
-      info::valueRow(d, f.at, "GPS", nullptr, false, rsv, 1);
+      info::valueRow(d, f.at, TR("GPS"), nullptr, false, rsv, 1);
       info::toggle(d, d.width() - rsv - 2, f.at, on);
     }
     LocationProvider* loc = sensors.getLocationProvider();
@@ -178,17 +178,17 @@ private:
 #else
     GpsSky* g = nullptr;
 #endif
-    if (!loc) { row(d, f, rsv, "Receiver", "none"); return; }
+    if (!loc) { row(d, f, rsv, TR("Receiver"), TR("none")); return; }
     const bool fix = loc->isValid();
     const bool sleeping = sensors.isGpsDutySleeping();
     if (f.place(lh + 5)) {   // the fix as a chip, satellites used / in view
-      const char* st = !on ? "OFF" : sleeping ? "SLEEP" : !fix ? "NO FIX" : (g && g->fix_mode == 2) ? "2D FIX" : "3D FIX";
+      const char* st = !on ? TR("OFF") : sleeping ? TR("SLEEP") : !fix ? TR("NO FIX") : (g && g->fix_mode == 2) ? TR("2D FIX") : TR("3D FIX");
       info::chip(d, 1, f.at, st, on && fix && !sleeping);
 #ifdef STATUS_HAS_SKY
-      if (g) snprintf(a, sizeof(a), "%d/%d sats", skyview::usedCount(*g), g->count);
+      if (g) snprintf(a, sizeof(a), TR("%d/%d sats"), skyview::usedCount(*g), g->count);
       else
 #endif
-      snprintf(a, sizeof(a), "%ld sats", loc->satellitesCount());
+      snprintf(a, sizeof(a), TR("%ld sats"), loc->satellitesCount());
       d.drawTextRightAlign(d.width() - rsv - 2, f.at + 1, a);
     }
     const long lat = fix ? loc->getLatitude() : lround(sensors.node_lat * 1000000.0);
@@ -196,31 +196,31 @@ private:
     // The driver reports 999 deg before a first fix (0,0 in the simulator).
     const bool known = labs(lat) <= 90000000L && (lat || lon);
     if (known) snprintf(a, sizeof(a), "%.5f\xc2\xb0%c", labs(lat) / 1e6, lat < 0 ? 'S' : 'N'); else strcpy(a, "-");
-    row(d, f, rsv, fix ? "Lat" : "Lat (last)", a);
+    row(d, f, rsv, fix ? TR("Lat") : TR("Lat (last)"), a);
     if (known) snprintf(a, sizeof(a), "%.5f\xc2\xb0%c", labs(lon) / 1e6, lon < 0 ? 'W' : 'E'); else strcpy(a, "-");
-    row(d, f, rsv, fix ? "Lon" : "Lon (last)", a);
+    row(d, f, rsv, fix ? TR("Lon") : TR("Lon (last)"), a);
     if (fix || (sensors.node_lat != 0.0 || sensors.node_lon != 0.0)) {
       const double altitude = fix ? loc->getAltitude() / 1000.0 : sensors.node_altitude;
       telemetry::altText(altitude, imperial(), L1_INFO, a, sizeof(a));
-      row(d, f, rsv, "Altitude", a);
+      row(d, f, rsv, TR("Altitude"), a);
     }
     if (g && fix) {
       if (imperial()) snprintf(a, sizeof(a), "%.0f mph", g->speed_kmh * 0.621371f);
       else            snprintf(a, sizeof(a), "%.0f km/h", g->speed_kmh);
-      row(d, f, rsv, "Speed", a);
+      row(d, f, rsv, TR("Speed"), a);
     }
     if (g) {
       if (g->hdop > 0 && g->hdop < 99) snprintf(a, sizeof(a), "%.1f", g->hdop); else strcpy(a, "-");
-      row(d, f, rsv, "HDOP", a);
+      row(d, f, rsv, TR("HDOP"), a);
       if (g->ttff_ms)       snprintf(a, sizeof(a), "%lu s", (unsigned long)(g->ttff_ms / 1000));
       else if (on && g->start_ms) {
         const unsigned long s = (millis() - g->start_ms) / 1000;
         if (!Features::IS_EINK) snprintf(a, sizeof(a), "%lu s", s);
-        else if (s < 60)        strcpy(a, "<1 min");   // seconds would refresh the panel every second
-        else                    snprintf(a, sizeof(a), "%lu min", s / 60);
+        else if (s < 60)        snprintf(a, sizeof(a), "%s", TR("<1 min"));   // seconds would refresh the panel every second
+        else                    snprintf(a, sizeof(a), TR("%lu min"), s / 60);
       }
       else                  strcpy(a, "-");
-      row(d, f, rsv, g->ttff_ms ? "First fix" : "Searching", a);
+      row(d, f, rsv, g->ttff_ms ? TR("First fix") : TR("Searching"), a);
     }
   }
 #endif
@@ -235,30 +235,31 @@ private:
       info::meter(d, mx, f.at + info::bigH(d) - mh - 1, d.width() - rsv - 2 - mx, mh, pct / 100.0f);
     }
     snprintf(a, sizeof(a), "%d.%02d V", mv / 1000, (mv % 1000) / 10);
-    row(d, f, rsv, "Battery", a);
-    row(d, f, rsv, "Source", board.isExternalPowered() ? "USB" : "Battery");
+    row(d, f, rsv, TR("Battery"), a);
+    row(d, f, rsv, TR("Source"), board.isExternalPowered() ? TR("USB") : TR("Battery"));
     // The time left at the drain since unplugged (BattLog::estimate()).
     const NodePrefs* np = the_mesh.getNodePrefs();
     const auto est = _batt.estimate(np ? (int)np->low_batt_mv : 0);
-    if (est.charging) snprintf(a, sizeof(a), "charging");
-    else if (!est.ok) snprintf(a, sizeof(a), "after 30 min");
-    else if (!est.minutes_left) snprintf(a, sizeof(a), "no drain");
+    if (est.charging) snprintf(a, sizeof(a), "%s", TR("charging"));
+    else if (!est.ok) snprintf(a, sizeof(a), "%s", TR("after 30 min"));
+    else if (!est.minutes_left) snprintf(a, sizeof(a), "%s", TR("no drain"));
     else { a[0] = '~'; uicore::spanText(est.minutes_left, a + 1, sizeof(a) - 1); }
-    row(d, f, rsv, "Time left", a);
+    row(d, f, rsv, TR("Time left"), a);
     // Trend: since boot, the whole width.
     const int slots = _batt.mv.n;
     if (Features::IS_EINK) {
-      char span[20] = "since boot";
-      if (_batt.spanMinutes()) { uicore::spanText(_batt.spanMinutes(), span, sizeof(span) - 4); strcat(span, " ago"); }
+      char span[24];
+      if (_batt.spanMinutes()) { char t[16]; uicore::spanText(_batt.spanMinutes(), t, sizeof(t)); snprintf(span, sizeof(span), TR("%s ago"), t); }
+      else snprintf(span, sizeof(span), "%s", TR("since boot"));
       if (f.place(d.lineStep() + info::chartH(d, 3 * d.getLineHeight()) + 2)) {
-        info::valueRow(d, f.at, "Trend", nullptr, false, rsv, 1);
+        info::valueRow(d, f.at, TR("Trend"), nullptr, false, rsv, 1);
         info::chart(d, 1, f.at + d.lineStep(), d.width() - rsv - 3, 3 * d.getLineHeight(), _batt.mv, 20, false,
-                    span, "now", info::axisVolts, slots);
+                    span, TR("now"), info::axisVolts, slots);
       }
     } else if (f.place(d.lineStep())) {
       d.setCursor(1, f.at);
-      d.print("Trend");
-      const int x0 = 1 + d.getTextWidth("Trend") + 6;
+      d.print(TR("Trend"));
+      const int x0 = 1 + d.getTextWidth(TR("Trend")) + 6;
       info::spark(d, x0, f.at, d.width() - rsv - 2 - x0, d.getLineHeight() - 1, _batt.mv, 20, slots);
     }
 
@@ -269,10 +270,10 @@ private:
       _lpp_at = (millis() - 1) | 1;   // never 0, never ahead of millis()
     }
     static const struct { uint8_t type; const char* name; } NAMES[] = {
-      { LPP_TEMPERATURE, "Temperature" }, { LPP_RELATIVE_HUMIDITY, "Humidity" },
-      { LPP_BAROMETRIC_PRESSURE, "Pressure" }, { LPP_ALTITUDE, "Altitude" },
-      { LPP_CURRENT, "Current" }, { LPP_POWER, "Power" }, { LPP_LUMINOSITY, "Light" },
-      { LPP_PERCENTAGE, "Moisture" }, { LPP_DISTANCE, "Distance" }, { LPP_CONCENTRATION, "CO2" },
+      { LPP_TEMPERATURE, TRN("Temperature") }, { LPP_RELATIVE_HUMIDITY, TRN("Humidity") },
+      { LPP_BAROMETRIC_PRESSURE, TRN("Pressure") }, { LPP_ALTITUDE, TRN("Altitude") },
+      { LPP_CURRENT, TRN("Current") }, { LPP_POWER, TRN("Power") }, { LPP_LUMINOSITY, TRN("Light") },
+      { LPP_PERCENTAGE, TRN("Moisture") }, { LPP_DISTANCE, TRN("Distance") }, { LPP_CONCENTRATION, "CO2" },
     };
     bool titled = false;
     LPPReader r(_lpp.getBuffer(), _lpp.getSize());
@@ -282,8 +283,8 @@ private:
       for (auto& n : NAMES) if (n.type == type) { name = n.name; break; }
       if (!name) { r.skipData(type); continue; }
       telemetry::lppText(r, type, imperial(), L1_INFO, a, sizeof(a));
-      if (!titled) { section(d, f, rsv, "Sensors"); titled = true; }
-      row(d, f, rsv, name, a);
+      if (!titled) { section(d, f, rsv, TR("Sensors")); titled = true; }
+      row(d, f, rsv, i18n::tr(name), a);
     }
   }
 
@@ -299,7 +300,7 @@ private:
     if (Features::IS_EINK) {   // packets per 5 minutes, as bars
       const int ch = 3 * lh;
       if (f.place(info::chartH(d, ch) + 2))
-        info::chart(d, 1, f.at, d.width() - rsv - 3, ch, _hist.traffic, 4, true, HIST_SPAN, "now", info::axisPlain);
+        info::chart(d, 1, f.at, d.width() - rsv - 3, ch, _hist.traffic, 4, true, i18n::tr(HIST_SPAN_EN), TR("now"), info::axisPlain);
     } else if (f.place(lh + 6)) {
       info::spark(d, 1, f.at, d.width() - rsv - 3, lh + 3, _hist.traffic, 4);
     }
@@ -308,48 +309,48 @@ private:
     static const uint8_t ADVERT[] = { PAYLOAD_TYPE_ADVERT };
     static const uint8_t ROUTE[]  = { PAYLOAD_TYPE_ACK, PAYLOAD_TYPE_PATH, PAYLOAD_TYPE_TRACE };
     snprintf(a, sizeof(a), "%lu / %lu", (unsigned long)diag::sumByTypes(true, MSG, 2), (unsigned long)diag::sumByTypes(false, MSG, 2));
-    row(d, f, rsv, "Messages", a);
+    row(d, f, rsv, TR("Messages"), a);
     snprintf(a, sizeof(a), "%lu / %lu", (unsigned long)diag::sumByTypes(true, ADVERT, 1), (unsigned long)diag::sumByTypes(false, ADVERT, 1));
-    row(d, f, rsv, "Adverts", a);
+    row(d, f, rsv, TR("Adverts"), a);
     snprintf(a, sizeof(a), "%lu / %lu", (unsigned long)diag::sumByTypes(true, ROUTE, 3), (unsigned long)diag::sumByTypes(false, ROUTE, 3));
-    row(d, f, rsv, "Acks, paths", a);
-    snprintf(a, sizeof(a), "%lu", (unsigned long)the_mesh.getNumForwarded());
-    row(d, f, rsv, "Forwarded", a);
+    row(d, f, rsv, TR("Acks, paths"), a);
+    snprintf(a, sizeof(a), TR("%lu"), (unsigned long)the_mesh.getNumForwarded());
+    row(d, f, rsv, TR("Forwarded"), a);
     snprintf(a, sizeof(a), "%d", heardLastHour());
-    row(d, f, rsv, "Heard in 1 h", a);
+    row(d, f, rsv, TR("Heard in 1 h"), a);
     snprintf(a, sizeof(a), "%d", the_mesh.getNumContacts());
-    row(d, f, rsv, "Contacts", a);
+    row(d, f, rsv, TR("Contacts"), a);
   }
 
   void tabSystem(DisplayDriver& d, info::Flow& f, int rsv) {
     char a[32];
     uint32_t up = millis() / 1000;
     unsigned long dd = up / 86400, h = (up % 86400) / 3600, m = (up % 3600) / 60;
-    if (dd) snprintf(a, sizeof(a), "%lud %luh %lum", dd, h, m);
-    else    snprintf(a, sizeof(a), "%luh %lum", h, m);
-    row(d, f, rsv, "Uptime", a);
+    if (dd) snprintf(a, sizeof(a), TR("%lud %luh %lum"), dd, h, m);
+    else    snprintf(a, sizeof(a), TR("%luh %lum"), h, m);
+    row(d, f, rsv, TR("Uptime"), a);
     diag::shortVersion(a, sizeof(a));
-    row(d, f, rsv, "Firmware", a);
-    row(d, f, rsv, "Built", FIRMWARE_BUILD_DATE);
-    row(d, f, rsv, "Device", board.getManufacturerName());
-    row(d, f, rsv, "QR codes", _task->oneButtonUi() ? "Hold: you, manual" : "Enter: you, manual");
+    row(d, f, rsv, TR("Firmware"), a);
+    row(d, f, rsv, TR("Built"), FIRMWARE_BUILD_DATE);
+    row(d, f, rsv, TR("Device"), board.getManufacturerName());
+    row(d, f, rsv, TR("QR codes"), _task->oneButtonUi() ? TR("Hold: you, manual") : TR("Enter: you, manual"));
     uint32_t heap_free, heap_total;
     DeviceDiag::getHeapStats(heap_free, heap_total);
-    if (heap_total) snprintf(a, sizeof(a), "%lu of %lu KB", (unsigned long)(heap_free / 1024), (unsigned long)(heap_total / 1024));
+    if (heap_total) snprintf(a, sizeof(a), TR("%lu of %lu KB"), (unsigned long)(heap_free / 1024), (unsigned long)(heap_total / 1024));
     else            strcpy(a, "-");
-    row(d, f, rsv, "Free heap", a);
+    row(d, f, rsv, TR("Free heap"), a);
     snprintf(a, sizeof(a), "%lu B", (unsigned long)DeviceDiag::getStackFreeBytes());
-    row(d, f, rsv, "Free stack", a);
+    row(d, f, rsv, TR("Free stack"), a);
     snprintf(a, sizeof(a), "%d", the_mesh.getPoolFreeCount());
-    row(d, f, rsv, "Packet pool", a);
+    row(d, f, rsv, TR("Packet pool"), a);
     snprintf(a, sizeof(a), "%d", the_mesh.getOutboundQueueLen());
-    row(d, f, rsv, "Send queue", a);
+    row(d, f, rsv, TR("Send queue"), a);
     const uint16_t err = the_mesh.getErrFlags();
-    if (!err) strcpy(a, "none");
+    if (!err) snprintf(a, sizeof(a), "%s", TR("none"));
     else snprintf(a, sizeof(a), "%s%s%s", (err & ERR_EVENT_FULL) ? "full " : "",
                   (err & ERR_EVENT_CAD_TIMEOUT) ? "CAD " : "", (err & ERR_EVENT_STARTRX_TIMEOUT) ? "RX" : "");
-    row(d, f, rsv, "Errors", a);
-    section(d, f, rsv, "Font");
+    row(d, f, rsv, TR("Errors"), a);
+    section(d, f, rsv, TR("Font"));
     diag::Line lines[diag::MAX_LINES];
     const int n = diag::fontLines(lines);
     for (int i = 0; i < n; i++)
@@ -360,10 +361,10 @@ private:
   // the ink on e-ink, the lit pixel elsewhere), with its caption beside it or
   // under it: your contact, or the site's manual.
   void renderQr(DisplayDriver& d) {
-    static const char* const MANUAL[] = { "Solo manual", siteqr::URL, nullptr };
-    static const char* const MANUAL_NARROW[] = { "Scan for", "the Solo", "manual" };
+    const char* const MANUAL[] = { TR("Solo manual"), siteqr::URL, nullptr };
+    const char* const MANUAL_NARROW[] = { TR("Scan for"), TR("the Solo"), TR("manual") };
     if (_qr == QR_CONTACT && _contact_qr.n) {
-      const char* const you[] = { "Scan to add", the_mesh.getNodeName(), nullptr };
+      const char* const you[] = { TR("Scan to add"), the_mesh.getNodeName(), nullptr };
       renderQr(d, _contact_qr.n, [&](int x, int y) { return _contact_qr.dark(x, y); }, you, you);
     } else {
       renderQr(d, siteqr::N, siteqr::dark, MANUAL, MANUAL_NARROW);
@@ -418,16 +419,16 @@ private:
 
 public:
   StatusScreen(UITask* task) : _task(task), _lpp(160) {
-    addTab(TAB_RADIO, "Radio");
+    addTab(TAB_RADIO, TR("Radio"));
 #if ENV_INCLUDE_GPS == 1
-    addTab(TAB_GPS, "GPS");
+    addTab(TAB_GPS, TR("GPS"));
 #endif
 #ifdef STATUS_HAS_SKY
-    addTab(TAB_SKY, "Sky");
+    addTab(TAB_SKY, TR("Sky"));
 #endif
-    addTab(TAB_POWER, "Power");
-    addTab(TAB_MESH, "Mesh");
-    addTab(TAB_SYSTEM, "System");
+    addTab(TAB_POWER, TR("Power"));
+    addTab(TAB_MESH, TR("Mesh"));
+    addTab(TAB_SYSTEM, TR("System"));
   }
 
   // Open on a given tab (Status page: Radio; the GPS shortcuts: GPS / Sky).
@@ -530,7 +531,7 @@ public:
       return true;
     }
     if (c == KEY_CONTEXT_MENU && tab() == TAB_MESH) {
-      _reset_menu.beginConfirm("Reset counters?", "Reset");
+      _reset_menu.beginConfirm(TR("Reset counters?"), TR("Reset"));
       return true;
     }
     if (c == KEY_CANCEL) { _task->gotoHomeScreen(); return true; }

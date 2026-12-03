@@ -24,7 +24,7 @@ static void onMsgBannerSwitch(lv_event_t* e) {
   s_ui->setMsgBanner(lv_obj_has_state((lv_obj_t*)lv_event_get_target(e), LV_STATE_CHECKED));
 }
 void UITask::msgBannerRow(lv_obj_t* card) {
-  switchRow(card, "Message banner", "A new message drops in from the top", !_prefs || _prefs->msg_alert != NodePrefs::MSG_ALERT_OFF, onMsgBannerSwitch);
+  switchRow(card, TR("Message banner"), TR("A new message drops in from the top"), !_prefs || _prefs->msg_alert != NodePrefs::MSG_ALERT_OFF, onMsgBannerSwitch);
 }
 void UITask::setMsgBanner(bool on) {
   if (!_prefs) return;
@@ -72,15 +72,15 @@ void UITask::showSchemaSettings(int page) {
 void UITask::pruneContacts() {
   int n = the_mesh.countStaleContacts();
   if (n == 0) {
-    showToast(_prefs && _prefs->contact_expiry_idx == 0 ? "Contact expiry is off" : "No inactive contacts");
+    showToast(_prefs && _prefs->contact_expiry_idx == 0 ? TR("Contact expiry is off") : TR("No inactive contacts"));
     return;
   }
   char ask[40];
-  snprintf(ask, sizeof(ask), "Remove %d contact%s?", n, n == 1 ? "" : "s");
+  snprintf(ask, sizeof(ask), TRP("Remove %d contact?", "Remove %d contacts?", n), n);
   if (!tapConfirmed(_prune_lbl, ask)) return;
   int removed = the_mesh.pruneStaleContacts();
   char t[40];
-  snprintf(t, sizeof(t), "Removed %d contact%s", removed, removed == 1 ? "" : "s");
+  snprintf(t, sizeof(t), TRP("Removed %d contact", "Removed %d contacts", removed), removed);
   showToast(t);
 }
 
@@ -127,7 +127,7 @@ static void onThemeChoice(lv_event_t* e) {
   const bool light = choiceSelected((lv_obj_t*)lv_event_get_target(e)) == 1;
   if (light == theme::s_light) return;
   lvport::saveLight(light);
-  restartScreen(light ? "Starting in the light theme." : "Starting in the dark theme.");
+  restartScreen(light ? TR("Starting in the light theme.") : TR("Starting in the dark theme."));
 }
 
 static void onTapWake(lv_event_t* e) {
@@ -155,7 +155,7 @@ int UITask::frontValue(uint8_t k) {
   return -1;
 }
 const char* UITask::frontChoice(uint8_t k, int i) {   // the rest: SettingsCli
-  return k == FK_ACCENT && i >= 0 && i < theme::ACCENT_COUNT ? theme::ACCENTS[i].name : nullptr;
+  return k == FK_ACCENT && i >= 0 && i < theme::ACCENT_COUNT ? i18n::tr(theme::ACCENTS[i].name) : nullptr;   // English in the CLI's scope
 }
 int UITask::savedWifiCount() { return lvport::wifiSavedCount(); }
 const char* UITask::savedWifiName(int i) { const lvport::WifiNet* w = lvport::wifiSaved(i); return w ? w->ssid : nullptr; }
@@ -166,7 +166,7 @@ void UITask::addSavedWifi(const char* ssid, const char* pass) { lvport::saveWifi
 // the console's "OK" has gone out.
 static void restartForTheme(lv_timer_t* t) {
   lv_timer_delete(t);
-  restartScreen(theme::s_light ? "Starting in the dark theme." : "Starting in the light theme.");
+  restartScreen(theme::s_light ? TR("Starting in the dark theme.") : TR("Starting in the light theme."));
 }
 void UITask::setFrontValue(uint8_t k, int v) {
   switch (k) {
@@ -184,13 +184,13 @@ void UITask::setFrontValue(uint8_t k, int v) {
 static void onClockSet(lv_event_t* e)     { (void)e; s_ui->clockSetPopup(); }
 
 void UITask::buildSchemaSettings() {
-  static const char* const OWN[] = { "Keyboard", "About", "Display", "Power", "Time & units", "Coverage map" };
-  const char* title = _settings_page >= PG_KEYBOARD ? OWN[_settings_page - PG_KEYBOARD]
-                    : _settings_page == settings::PG_PRIVACY ? "Adverts & privacy"   // with Auto-advert here
+  static const char* const OWN[] = { TRN("Keyboard"), TRN("About"), TRN("Display"), TRN("Power"), TRN("Time & units"), TRN("Coverage map") };
+  const char* title = _settings_page >= PG_KEYBOARD ? i18n::tr(OWN[_settings_page - PG_KEYBOARD])
+                    : _settings_page == settings::PG_PRIVACY ? TR("Adverts & privacy")   // with Auto-advert here
                     : settings::pageTitle(_settings_page);
   if (_settings_page == settings::PG_NAV && s_nav_section >= 0)
-    title = s_nav_section == settings::SEC_TRAIL ? "Trail options"
-          : s_nav_section == settings::SEC_LIVE_SHARE ? "Share options" : "Alert options";
+    title = s_nav_section == settings::SEC_TRAIL ? TR("Trail options")
+          : s_nav_section == settings::SEC_LIVE_SHARE ? TR("Share options") : TR("Alert options");
   lv_obj_t* body = newScreen(title, true);
   _prune_lbl = nullptr;
   switch (_settings_page) {
@@ -198,16 +198,16 @@ void UITask::buildSchemaSettings() {
     case PG_ABOUT:    buildAboutPage(body); return;
     case PG_COVERAGE: buildCoveragePage(body); return;
     case PG_DISPLAY: {
-      lv_obj_t* g = group(body, "SCREEN");
+      lv_obj_t* g = group(body, TR("SCREEN"));
       schemaRow(g, SETTING(display_brightness));
       schemaRow(g, SETTING(auto_off_secs));
       schemaRow(g, SETTING(msg_wake));
-      switchRow(g, "Tap to wake", "Off: only the top button wakes it", _tap_wake, onTapWake);
-      g = group(body, "LOCK");
+      switchRow(g, TR("Tap to wake"), TR("Off: only the top button wakes it"), _tap_wake, onTapWake);
+      g = group(body, TR("LOCK"));
       schemaRow(g, SETTING(auto_lock));
-      listRow(g, "Screen PIN", pinSet() ? "On  -  asked when the screen wakes" : "Off", onPinSetup, NULL);
-      g = group(body, "LOOK");
-      choiceRow(g, "Theme", "Changing it restarts the device", "Dark\nLight", theme::s_light ? 1 : 0, onThemeChoice);
+      listRow(g, TR("Screen PIN"), pinSet() ? TR("On  -  asked when the screen wakes") : TR("Off"), onPinSetup, NULL);
+      g = group(body, TR("LOOK"));
+      choiceRow(g, TR("Theme"), TR("Changing it restarts the device"), TR("Dark\nLight"), theme::s_light ? 1 : 0, onThemeChoice);
       accentRow(g);   // DeviceScreen.h
       schemaRow(g, SETTING(signal_show));
       return;
@@ -216,8 +216,8 @@ void UITask::buildSchemaSettings() {
       lv_obj_t* g = group(body, nullptr);
       schemaRow(g, SETTING(batt_display_mode));
       schemaRow(g, SETTING(low_batt_mv));
-      static const char* SRC[] = { "Built in", "Set by hand", "Learned" };
-      listRow(g, "Battery curve", SRC[_prefs ? battlearn::source(_prefs->batt_curve_mv, _prefs->batt_curve_src) : 0],
+      static const char* SRC[] = { TRN("Built in"), TRN("Set by hand"), TRN("Learned") };
+      listRow(g, TR("Battery curve"), i18n::tr(SRC[_prefs ? battlearn::source(_prefs->batt_curve_mv, _prefs->batt_curve_src) : 0]),
               onBattCurve, NULL);
 #if BATT_LEARN
       schemaRow(g, SETTING(batt_learn));
@@ -230,7 +230,7 @@ void UITask::buildSchemaSettings() {
         if (sec == settings::SEC_TIME) {
           char now[24];
           clockText(now, sizeof(now));
-          listRow(g, "Clock", now, onClockSet, NULL);
+          listRow(g, TR("Clock"), now, onClockSet, NULL);
         }
         for (int i = 0; i < settings::COUNT; i++) if (settings::ALL[i].section == sec) schemaRow(g, i);
       }
@@ -255,23 +255,23 @@ enum : int { OWNPOS_TYPE, OWNPOS_WAYPOINTS, OWNPOS_CLEAR, OWNPOS_WP0 = 100 };
 // The Fixed position row's value (GPS > Options).
 void UITask::ownPositionText(char* sub, size_t n) {
   int32_t lat, lon;
-  if (_core->gpsEnabled()) snprintf(sub, n, "From the GPS while it's on");
+  if (_core->gpsEnabled()) snprintf(sub, n, "%s", TR("From the GPS while it's on"));
   else if (_core->fixedPosition(lat, lon)) geo::fmtLatLon(sub, n, lat, lon, true);
-  else snprintf(sub, n, "Not set");
+  else snprintf(sub, n, "%s", TR("Not set"));
 }
 
 void UITask::ownPositionPopup() {
-  if (_core->gpsEnabled()) { showToast("The GPS sets your position while it's on", 2500); return; }
+  if (_core->gpsEnabled()) { showToast(TR("The GPS sets your position while it's on"), 2500); return; }
   int32_t lat, lon;
   bool have = _core->fixedPosition(lat, lon);
-  lv_obj_t* g = group(navPopupPanel("Fixed position", false), nullptr);
-  listRow(g, "Type coordinates", "Latitude, longitude in degrees", onOwnPosPick, (void*)(uintptr_t)OWNPOS_TYPE);
+  lv_obj_t* g = group(navPopupPanel(TR("Fixed position"), false), nullptr);
+  listRow(g, TR("Type coordinates"), TR("Latitude, longitude in degrees"), onOwnPosPick, (void*)(uintptr_t)OWNPOS_TYPE);
   if (_core->waypoints.count() > 0) {
     char sub[24];
-    snprintf(sub, sizeof(sub), "%d saved", _core->waypoints.count());
-    listRow(g, "From a waypoint", sub, onOwnPosPick, (void*)(uintptr_t)OWNPOS_WAYPOINTS);
+    snprintf(sub, sizeof(sub), TR("%d saved"), _core->waypoints.count());
+    listRow(g, TR("From a waypoint"), sub, onOwnPosPick, (void*)(uintptr_t)OWNPOS_WAYPOINTS);
   }
-  if (have) actionRow(g, "Clear", onOwnPosPick, (void*)(uintptr_t)OWNPOS_CLEAR);
+  if (have) actionRow(g, TR("Clear"), onOwnPosPick, (void*)(uintptr_t)OWNPOS_CLEAR);
 }
 
 void UITask::ownPositionPick(int code) {
@@ -280,7 +280,7 @@ void UITask::ownPositionPick(int code) {
     int32_t lat, lon;
     char cur[32] = "";
     if (_core->fixedPosition(lat, lon)) geo::fmtLatLon(cur, sizeof(cur), lat, lon, true);
-    TextEntry t = { "Fixed position", onOwnPosKb };
+    TextEntry t = { TR("Fixed position"), onOwnPosKb };
     t.text = cur;
     t.hint = "50.06143, 19.93658";
     t.max_bytes = 31;
@@ -290,11 +290,11 @@ void UITask::ownPositionPick(int code) {
     return;
   }
   if (code == OWNPOS_WAYPOINTS) {
-    lv_obj_t* list = scrollList(navPopupPanel("From a waypoint", true));
+    lv_obj_t* list = scrollList(navPopupPanel(TR("From a waypoint"), true));
     for (int i = 0; i < wp.count(); i++) {
       const Waypoint& w = wp.at(i);
       char title[WAYPOINT_LABEL_LEN + 8], sub[40];
-      snprintf(title, sizeof(title), UI_SYMBOL_FLAG "  %s", w.label[0] ? w.label : "(unnamed)");
+      snprintf(title, sizeof(title), UI_SYMBOL_FLAG "  %s", w.label[0] ? w.label : TR("(unnamed)"));
       geo::fmtLatLon(sub, sizeof(sub), w.lat_1e6, w.lon_1e6, true);
       listRow(list, title, sub, onOwnPosPick, (void*)(uintptr_t)(OWNPOS_WP0 + i));
     }
@@ -311,7 +311,7 @@ void UITask::ownPositionDone(bool ok) {
   if (ok && _nav_ta) {
     int32_t lat, lon;
     if (!geo::parseLatLon(lv_textarea_get_text(_nav_ta), lat, lon) || (!lat && !lon)) {
-      showToast("Type it as latitude, longitude");
+      showToast(TR("Type it as latitude, longitude"));
       return;   // the field stays, to fix it
     }
     _core->setFixedPosition(lat, lon);
@@ -324,9 +324,9 @@ void UITask::blePinPopup() {
   if (!_prefs) return;
   char cur[8] = "";
   if (_prefs->ble_pin) snprintf(cur, sizeof(cur), "%06lu", (unsigned long)_prefs->ble_pin);
-  TextEntry t = { "Bluetooth PIN", onBlePinKb };
+  TextEntry t = { TR("Bluetooth PIN"), onBlePinKb };
   t.text = cur;
-  t.hint = "6 digits, empty for a random one";
+  t.hint = TR("6 digits, empty for a random one");
   t.max_bytes = 6;
   t.accepted = "0123456789";
   t.symbols = true;
@@ -337,10 +337,10 @@ void UITask::blePinDone(bool ok) {
   if (ok && _nav_ta) {
     const char* t = lv_textarea_get_text(_nav_ta);
     if ((t[0] && strlen(t) != 6) || !_core->setBlePin((uint32_t)strtoul(t, nullptr, 10))) {
-      showToast("Six digits, not starting with 0");
+      showToast(TR("Six digits, not starting with 0"));
       return;
     }
-    showToast("Used from the next start", 2000);
+    showToast(TR("Used from the next start"), 2000);
   }
   navClosePopup();
 }
@@ -357,7 +357,7 @@ void UITask::clockText(char* b, size_t n) {
   struct tm t;
   if (_core->localNow(t))
     snprintf(b, n, "%04d-%02d-%02d %02d:%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min);
-  else snprintf(b, n, "Not set");
+  else snprintf(b, n, "%s", TR("Not set"));
 }
 
 void UITask::clockSetPopup() {
@@ -366,7 +366,7 @@ void UITask::clockSetPopup() {
   int y = t.tm_year + 1900 - 2024;
   if (y < 0) y = 0;
   if (y > 35) y = 35;
-  lv_obj_t* panel = navPopupPanel("Clock", false);
+  lv_obj_t* panel = navPopupPanel(TR("Clock"), false);
   lv_obj_t* r = centerRow(panel);
   lv_obj_set_style_pad_column(r, 2, 0);
   using clockview::wheel;
@@ -383,14 +383,14 @@ void UITask::clockSetPopup() {
   clockview::colon(r);
   s_clk_w[4] = wheel(r, 60, t.tm_min, onClockWheel, 4);
   for (lv_obj_t* w : s_clk_w) lv_obj_set_width(w, W);
-  noteLabel(panel, "Year - month - day, hour : minute; local time.");
+  noteLabel(panel, TR("Year - month - day, hour : minute; local time."));
   lv_obj_t* b = lv_button_create(panel);
   lv_obj_set_size(b, LV_PCT(100), 40);
   lv_obj_set_style_shadow_width(b, 0, 0);
   lv_obj_set_style_radius(b, theme::RADIUS, 0);
   lv_obj_set_style_bg_color(b, lv_color_hex(theme::ACCENT), 0);
   lv_obj_add_event_cb(b, onClockSetGo, LV_EVENT_CLICKED, NULL);
-  lv_obj_center(label(b, "Set the clock", THEME_FONT_BODY, theme::TEXT));
+  lv_obj_center(label(b, TR("Set the clock"), THEME_FONT_BODY, theme::TEXT));
 }
 
 void UITask::clockSetDone(bool ok) {
@@ -403,38 +403,38 @@ void UITask::clockSetDone(bool ok) {
   if (mo == 2 && y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)) last = 29;
   if (d > last) d = last;
   const uint32_t utc = utcFromLocal(*_prefs, y, mo, d, wheelValue(s_clk_w[3]), wheelValue(s_clk_w[4]), 0);
-  if (!utc) { showToast("Not a date"); return; }
+  if (!utc) { showToast(TR("Not a date")); return; }
   _clock_pending = utc;
   uint32_t back = UiCore::clockBackBy(utc);
   if (back <= UiCore::CLOCK_ASK_BACK) { clockSetApply(); return; }
   char title[32], span[16], text[200];
   UiCore::clockBackSpan(span, sizeof(span), back);
-  snprintf(title, sizeof(title), "Clock %s back?", span);
-  snprintf(text, sizeof(text), "Other nodes keep the newest time they had from this one: for %s they won't take "
-           "its adverts (a new name or position) or its logins to repeaters and rooms. Messages go as usual.", span);
-  confirmBody(navPopupPanel(title, false), text, "Set the clock", onClockSetBack, 0);
+  snprintf(title, sizeof(title), TR("Clock %s back?"), span);
+  snprintf(text, sizeof(text), TR("Other nodes keep the newest time they had from this one: for %s they won't take "
+                                  "its adverts (a new name or position) or its logins to repeaters and rooms. Messages go as usual."), span);
+  confirmBody(navPopupPanel(title, false), text, TR("Set the clock"), onClockSetBack, 0);
 }
 
 void UITask::clockSetApply() {
   navClosePopup();
   _core->setClock(_clock_pending);
-  showToast("Clock set", 1500);
+  showToast(TR("Clock set"), 1500);
   if (_screen == SCR_SETTINGS_NAV && _settings_page == PG_TIME) buildSchemaSettings();
 }
 
 void UITask::factoryResetStep(int stage) {
   if (stage == 1)
-    confirmBody(navPopupPanel("Factory reset?", false),
-                "Erases contacts, channels, messages, settings and this node's keys. The SD card is left as it is.",
-                "Continue", onFactoryReset, 2);
+    confirmBody(navPopupPanel(TR("Factory reset?"), false),
+                TR("Erases contacts, channels, messages, settings and this node's keys. The SD card is left as it is."),
+                TR("Continue"), onFactoryReset, 2);
   else if (stage == 2)
-    confirmBody(navPopupPanel("Erase everything?", false),
-                "This can't be undone. The device restarts as a new node.",
-                LV_SYMBOL_TRASH "  Erase", onFactoryReset, 3);
+    confirmBody(navPopupPanel(TR("Erase everything?"), false),
+                TR("This can't be undone. The device restarts as a new node."),
+                i18n::Join(LV_SYMBOL_TRASH "  ", TR("Erase")), onFactoryReset, 3);
   else {
     navClosePopup();
     _core->factoryReset();   // restarts; back here only if the erase failed
-    showToast("Erase failed");
+    showToast(TR("Erase failed"));
   }
 }
 
@@ -472,10 +472,10 @@ void UITask::schemaExtras(int page) {
   if (page == settings::PG_SOUND) buildSoundRows(_body, false);   // the melodies
   if (page == settings::PG_MESSAGES) {
     lv_obj_t* c = s_sec_card[settings::SEC_CONTACTS];   // the action that goes with "Contact expiry"
-    if (c) _prune_lbl = actionRow(c, LV_SYMBOL_TRASH "  Remove inactive contacts now", onPruneContacts, NULL, theme::FAIL);
+    if (c) _prune_lbl = actionRow(c, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Remove inactive contacts now")), onPruneContacts, NULL, theme::FAIL);
     char sub[48];
-    snprintf(sub, sizeof(sub), "%d of %d set  -  sent with one tap", msgtext::quickUsed(_prefs), msgtext::QUICK_COUNT);
-    if (lv_obj_t* m = s_sec_card[settings::SEC_MESSAGES]) listRow(m, "Quick messages", sub, onOpenQuickMsgs, NULL);
+    snprintf(sub, sizeof(sub), TR("%d of %d set  -  sent with one tap"), msgtext::quickUsed(_prefs), msgtext::QUICK_COUNT);
+    if (lv_obj_t* m = s_sec_card[settings::SEC_MESSAGES]) listRow(m, TR("Quick messages"), sub, onOpenQuickMsgs, NULL);
   }
 }
 
@@ -485,13 +485,13 @@ void UITask::buildKeyboardPage(lv_obj_t* body) {
   uint8_t alt_a  = _prefs ? _prefs->keyboard_alt_alphabet : 0;
   if (main_a >= NodePrefs::KB_ALPHABET_COUNT) main_a = 0;
   if (alt_a >= NodePrefs::KB_ALPHABET_COUNT) alt_a = main_a;
-  lv_obj_t* g = group(body, "SCRIPTS");
+  lv_obj_t* g = group(body, TR("SCRIPTS"));
   // Order matches NodePrefs::KB_ALPHABET_* (Latin, Cyrillic, Greek).
-  s_kb_main_dd = choiceRow(g, "Main", nullptr, "Latin\nCyrillic\nGreek", main_a, onKeyboardAlphabet);
+  s_kb_main_dd = choiceRow(g, TR("Main"), nullptr, TR("Latin\nCyrillic\nGreek"), main_a, onKeyboardAlphabet);
   // "None" = no second script (stored as alt == main, as ui-new does).
-  s_kb_alt_dd  = choiceRow(g, "Additional", "The globe key switches to it", "None\nLatin\nCyrillic\nGreek",
+  s_kb_alt_dd  = choiceRow(g, TR("Additional"), TR("The globe key switches to it"), TR("None\nLatin\nCyrillic\nGreek"),
                            alt_a == main_a ? 0 : alt_a + 1, onKeyboardAlphabet);
-  groupNote(body, "Hold a letter for accents and other variants.");
+  groupNote(body, TR("Hold a letter for accents and other variants."));
 }
 
 // A QR code as a 1-bit image into dsc / data (the palette, then the rows):
@@ -547,29 +547,29 @@ static lv_obj_t* contactQr(lv_obj_t* parent) {
 // Settings > About: this node, the firmware, the manual's QR code, credits.
 void UITask::buildAboutPage(lv_obj_t* body) {
   lv_obj_t* about = infoCard(body);
-  infoRow(about, "Node", the_mesh.getNodeName());
-  infoRow(about, "Firmware", FIRMWARE_VERSION);
-  if (!strstr(FIRMWARE_VERSION, FIRMWARE_BUILD_DATE)) infoRow(about, "Built", FIRMWARE_BUILD_DATE);
-  sectionTitle(body, "MY CONTACT");   // the phone app scans it to add you
+  infoRow(about, TR("Node"), the_mesh.getNodeName());
+  infoRow(about, TR("Firmware"), FIRMWARE_VERSION);
+  if (!strstr(FIRMWARE_VERSION, FIRMWARE_BUILD_DATE)) infoRow(about, TR("Built"), FIRMWARE_BUILD_DATE);
+  sectionTitle(body, TR("MY CONTACT"));   // the phone app scans it to add you
   lv_obj_t* me = infoCard(body);
   lv_obj_set_flex_align(me, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_ver(me, theme::PAD, 0);
   lv_obj_set_style_pad_row(me, 6, 0);
   contactQr(me);
-  label(me, "Scan with the MeshCore app to add this node", THEME_FONT_SMALL, theme::TEXT_MUTED);
-  sectionTitle(body, "MANUAL");
+  label(me, TR("Scan with the MeshCore app to add this node"), THEME_FONT_SMALL, theme::TEXT_MUTED);
+  sectionTitle(body, TR("MANUAL"));
   lv_obj_t* man = infoCard(body);
   lv_obj_set_flex_align(man, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_ver(man, theme::PAD, 0);
   lv_obj_set_style_pad_row(man, 6, 0);
   siteQr(man);
   label(man, siteqr::URL, THEME_FONT_SMALL, theme::TEXT_MUTED);
-  sectionTitle(body, "CREDITS");
+  sectionTitle(body, TR("CREDITS"));
   lv_obj_t* cr = infoCard(body);
-  infoNote(cr, "Map data", creditText((lvport::mountStorage() && mapview::s_provider->available())
+  infoNote(cr, TR("Map data"), creditText((lvport::mountStorage() && mapview::s_provider->available())
                                           ? mapview::s_provider->attribution() : "\xC2\xA9 OpenStreetMap contributors"));
-  infoNote(cr, "Emoji", creditText("Twemoji \xC2\xA9 Twitter, Inc. and contributors (CC-BY\xC2\xA0" "4.0)"));
-  infoNote(cr, "Coverage map", creditText("MatterMap by MatterMesh OS (Andrea Quartararo), mattermeshos.com"));
+  infoNote(cr, TR("Emoji"), creditText("Twemoji \xC2\xA9 Twitter, Inc. and contributors (CC-BY\xC2\xA0" "4.0)"));
+  infoNote(cr, TR("Coverage map"), creditText("MatterMap by MatterMesh OS (Andrea Quartararo), mattermeshos.com"));
 }
 
 // A page's schema rows, one group per section (Settings pages and the tools'
@@ -622,20 +622,20 @@ void UITask::schemaRow(lv_obj_t* card, int i) {
   const settings::Setting& st = settings::ALL[i];
   uint8_t v = settings::get(*_prefs, st);
   if (st.offset == offsetof(NodePrefsFields, buzzer_volume)) {   // a five-step slider, heard on release
-    lv_obj_t* sl = rowSlider(settingRow(card, st.label, NULL), 0, 4, v);
+    lv_obj_t* sl = rowSlider(settingRow(card, settings::label(st), NULL), 0, 4, v);
     lv_obj_add_event_cb(sl, onVolumeSlider, LV_EVENT_RELEASED, NULL);
     return;
   }
   if (st.offset == offsetof(NodePrefsFields, display_brightness)) {   // a slider here instead of five steps
     uint8_t pct = _prefs->display_brightness_pct ? _prefs->display_brightness_pct
                                                  : (uint8_t)(_prefs->display_brightness * 25 > 5 ? _prefs->display_brightness * 25 : 5);
-    lv_obj_t* sl = rowSlider(settingRow(card, st.label, NULL), 5, 100, pct);
+    lv_obj_t* sl = rowSlider(settingRow(card, settings::label(st), NULL), 5, 100, pct);
     lv_obj_add_event_cb(sl, onBrightnessSlider, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(sl, onBrightnessSlider, LV_EVENT_RELEASED, NULL);
     return;
   }
   if (!st.option) {
-    switchRow(card, st.label, st.hint, v, onSchemaSwitch, (void*)(uintptr_t)i);
+    switchRow(card, settings::label(st), settings::hint(st), v, onSchemaSwitch, (void*)(uintptr_t)i);
     return;
   }
   // The longest list, the time zone, is 27 options and 167 bytes: at 160
@@ -648,7 +648,7 @@ void UITask::schemaRow(lv_obj_t* card, int i) {
     o += strlen(opts + o);
   }
   opts[o] = '\0';
-  choiceRow(card, st.label, st.hint, opts, v, onSchemaDropdown, (void*)(uintptr_t)i);
+  choiceRow(card, settings::label(st), settings::hint(st), opts, v, onSchemaDropdown, (void*)(uintptr_t)i);
 }
 
 void UITask::setSchemaValue(int idx, int v) {
@@ -660,6 +660,13 @@ void UITask::setSchemaValue(int idx, int v) {
   if ((st.offset == offsetof(NodePrefsFields, units_imperial) || st.offset == offsetof(NodePrefsFields, manual_add_contacts))
       && _screen == SCR_SETTINGS_NAV)   // other labels depend on it, or rows come and go
     rebuildSoon(&UITask::rebuildSchemaSettings);
+}
+
+// Settings > Display > Language: every screen is built when it is shown, so
+// only the one showing now is built again -- later, out of the dropdown's event
+// (and of the console's English scope, when it was set from there).
+void UITask::applyLanguage() {
+  if (_screen == SCR_SETTINGS_NAV) rebuildSoon(&UITask::rebuildSchemaSettings);
 }
 
 void UITask::rebuildSchemaSettings() {
@@ -700,7 +707,7 @@ static void onOpenStorage(lv_event_t* e); // StorageScreen.h
 // the system last. Every row has its symbol; one-group pages have no heading.
 void UITask::buildSettings() {
   bool restore = _nav_back;   // back from one of its pages: where it was
-  lv_obj_t* body = newScreen("Settings", true);
+  lv_obj_t* body = newScreen(TR("Settings"), true);
   // A group at a time (fillStart): the first shows at once. Coming back to
   // where it was scrolled needs them all first.
   fillStart(SETTINGS_GROUPS, 1, &UITask::settingsGroup);
@@ -715,77 +722,77 @@ void UITask::settingsGroup(int i) {
   switch (i) {
   case 0:
     g = group(body, nullptr);
-    listRow(g, LV_SYMBOL_EDIT "  Name", the_mesh.getNodeName(), onNodeName, NULL);
+    listRow(g, i18n::Join(LV_SYMBOL_EDIT "  ", TR("Name")), the_mesh.getNodeName(), onNodeName, NULL);
     if (_prefs) {
       int pi = radioctl::currentPreset(_prefs);
-      const char* pn = "Custom"; float f, b; uint8_t sf, cr;
+      const char* pn = TR("Custom"); float f, b; uint8_t sf, cr;
       if (pi >= 0) radioctl::presetAt(_prefs, pi, pn, f, b, sf, cr);
       snprintf(sub, sizeof(sub), "%s  -  %.3f MHz, %d dBm", pn, _prefs->freq, _prefs->tx_power_dbm);
-      listRow(g, UI_SYMBOL_RADIO "  Radio", sub, onOpenRadio, NULL);
+      listRow(g, i18n::Join(UI_SYMBOL_RADIO "  ", TR("Radio")), sub, onOpenRadio, NULL);
     }
     break;
 
   case 1:   // the switch turns each on / off, the row opens its details
-    g = group(body, "CONNECTIONS");
+    g = group(body, TR("CONNECTIONS"));
     bluetoothRow(g);
     wifiRow(g);
     if (_core->gpsAvailable())
-      switchRowOpens(switchRow(g, LV_SYMBOL_GPS "  GPS", "Tap for satellites and options", _core->gpsEnabled(), onGpsSwitch),
+      switchRowOpens(switchRow(g, i18n::Join(LV_SYMBOL_GPS "  ", TR("GPS")), TR("Tap for satellites and options"), _core->gpsEnabled(), onGpsSwitch),
                      onOpenGpsFromSettings);
     break;
 
   case 2:
     if (!_prefs) break;
-    g = group(body, "DEVICE");
-    listRow(g, LV_SYMBOL_EYE_OPEN "  Display", "Brightness, screen off, lock, colour",
+    g = group(body, TR("DEVICE"));
+    listRow(g, i18n::Join(LV_SYMBOL_EYE_OPEN "  ", TR("Display")), TR("Brightness, screen off, lock, colour"),
             onOpenSchemaPage, (void*)(uintptr_t)PG_DISPLAY);
     {
       char vol[12];
       settings::optVolume(_prefs->buzzer_volume, vol, sizeof(vol), *_prefs);
       snprintf(sub, sizeof(sub), "%s, %s", soundctl::modeLabel(soundctl::mode(_prefs)), vol);
     }
-    listRow(g, LV_SYMBOL_VOLUME_MAX "  Sound", sub, onOpenSchemaPage, (void*)(uintptr_t)settings::PG_SOUND);
-    snprintf(sub, sizeof(sub), "Battery display, shutdown at %s, curve", settingText(*_prefs, SETTING(low_batt_mv), v1, sizeof(v1)));
-    listRow(g, LV_SYMBOL_BATTERY_FULL "  Power", sub, onOpenSchemaPage, (void*)(uintptr_t)PG_POWER);
+    listRow(g, i18n::Join(LV_SYMBOL_VOLUME_MAX "  ", TR("Sound")), sub, onOpenSchemaPage, (void*)(uintptr_t)settings::PG_SOUND);
+    snprintf(sub, sizeof(sub), TR("Battery display, shutdown at %s, curve"), settingText(*_prefs, SETTING(low_batt_mv), v1, sizeof(v1)));
+    listRow(g, i18n::Join(LV_SYMBOL_BATTERY_FULL "  ", TR("Power")), sub, onOpenSchemaPage, (void*)(uintptr_t)PG_POWER);
     snprintf(sub, sizeof(sub), "%s%s, %s, %s", settingText(*_prefs, SETTING(tz_offset_hours), v1, sizeof(v1)),
-             inSummerTime(*_prefs, rtc_clock.getCurrentTime()) ? " summer" : "", _prefs->clock_12h ? "12 h" : "24 h",
-             _prefs->units_imperial ? "imperial" : "metric");
-    listRow(g, UI_SYMBOL_CLOCK "  Time & units", sub, onOpenSchemaPage, (void*)(uintptr_t)PG_TIME);
+             inSummerTime(*_prefs, rtc_clock.getCurrentTime()) ? TR(" summer") : "", _prefs->clock_12h ? "12 h" : "24 h",
+             _prefs->units_imperial ? TR("imperial") : TR("metric"));
+    listRow(g, i18n::Join(UI_SYMBOL_CLOCK "  ", TR("Time & units")), sub, onOpenSchemaPage, (void*)(uintptr_t)PG_TIME);
     {
-      static const char* const SCRIPT[] = { "Latin", "Cyrillic", "Greek" };
+      static const char* const SCRIPT[] = { TRN("Latin"), TRN("Cyrillic"), TRN("Greek") };
       uint8_t ma = _prefs->keyboard_main_alphabet % NodePrefs::KB_ALPHABET_COUNT;
       uint8_t aa = _prefs->keyboard_alt_alphabet % NodePrefs::KB_ALPHABET_COUNT;
-      snprintf(sub, sizeof(sub), aa == ma ? "%s" : "%s + %s", SCRIPT[ma], SCRIPT[aa]);
+      snprintf(sub, sizeof(sub), aa == ma ? "%s" : "%s + %s", i18n::tr(SCRIPT[ma]), i18n::tr(SCRIPT[aa]));
     }
-    listRow(g, LV_SYMBOL_KEYBOARD "  Keyboard", sub, onOpenSchemaPage, (void*)(uintptr_t)PG_KEYBOARD);
+    listRow(g, i18n::Join(LV_SYMBOL_KEYBOARD "  ", TR("Keyboard")), sub, onOpenSchemaPage, (void*)(uintptr_t)PG_KEYBOARD);
     break;
 
   case 3:
-    g = group(body, "MESH & DATA");
+    g = group(body, TR("MESH & DATA"));
     if (_prefs) {
-      listRow(g, LV_SYMBOL_ENVELOPE "  Messages & contacts", "Resend, adding, expiry, quick messages",
+      listRow(g, i18n::Join(LV_SYMBOL_ENVELOPE "  ", TR("Messages & contacts")), TR("Resend, adding, expiry, quick messages"),
               onOpenSchemaPage, (void*)(uintptr_t)settings::PG_MESSAGES);
-      listRow(g, UI_SYMBOL_MAP "  Map", "Trail, live sharing, arrival alert",
+      listRow(g, i18n::Join(UI_SYMBOL_MAP "  ", TR("Map")), TR("Trail, live sharing, arrival alert"),
               onOpenSchemaPage, (void*)(uintptr_t)settings::PG_NAV);
-      listRow(g, LV_SYMBOL_EYE_CLOSE "  Adverts & privacy", "Auto-advert, position, telemetry",
+      listRow(g, i18n::Join(LV_SYMBOL_EYE_CLOSE "  ", TR("Adverts & privacy")), TR("Auto-advert, position, telemetry"),
               onOpenSchemaPage, (void*)(uintptr_t)settings::PG_PRIVACY);
     }
-    listRow(g, LV_SYMBOL_SD_CARD "  Storage", "SD card, message history", onOpenStorage, NULL);
-    if (_prefs) listRow(g, UI_SYMBOL_MAP "  Coverage map", _prefs->cov_on ? "Recording for MatterMap" : "Off  -  help map the mesh (MatterMap)",
+    listRow(g, i18n::Join(LV_SYMBOL_SD_CARD "  ", TR("Storage")), TR("SD card, message history"), onOpenStorage, NULL);
+    if (_prefs) listRow(g, i18n::Join(UI_SYMBOL_MAP "  ", TR("Coverage map")), _prefs->cov_on ? TR("Recording for MatterMap") : TR("Off  -  help map the mesh (MatterMap)"),
                         onOpenSchemaPage, (void*)(uintptr_t)PG_COVERAGE);
     break;
 
   case 4:
-    g = group(body, "SYSTEM");
-    listRow(g, LV_SYMBOL_DOWNLOAD "  Firmware update", FIRMWARE_VERSION, onOpenOta, NULL);
-    listRow(g, LV_SYMBOL_LIST "  About", "Node, your contact QR, manual, credits", onOpenSchemaPage, (void*)(uintptr_t)PG_ABOUT);
+    g = group(body, TR("SYSTEM"));
+    listRow(g, i18n::Join(LV_SYMBOL_DOWNLOAD "  ", TR("Firmware update")), FIRMWARE_VERSION, onOpenOta, NULL);
+    listRow(g, i18n::Join(LV_SYMBOL_LIST "  ", TR("About")), TR("Node, your contact QR, manual, credits"), onOpenSchemaPage, (void*)(uintptr_t)PG_ABOUT);
     break;
 
   case 5:
     g = group(body, nullptr);
-    actionRow(g, LV_SYMBOL_REFRESH "  Reboot", onPowerRow, (void*)(uintptr_t)1);
-    actionRow(g, LV_SYMBOL_POWER "  Power off", onPowerRow, (void*)(uintptr_t)0, theme::FAIL);
-    actionRow(g, LV_SYMBOL_TRASH "  Factory reset", onFactoryReset, (void*)(uintptr_t)1, theme::FAIL);
+    actionRow(g, i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Reboot")), onPowerRow, (void*)(uintptr_t)1);
+    actionRow(g, i18n::Join(LV_SYMBOL_POWER "  ", TR("Power off")), onPowerRow, (void*)(uintptr_t)0, theme::FAIL);
+    actionRow(g, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Factory reset")), onFactoryReset, (void*)(uintptr_t)1, theme::FAIL);
     break;
   }
 }

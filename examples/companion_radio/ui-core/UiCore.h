@@ -51,6 +51,7 @@ public:
     _host = host;
     _prefs = prefs;
     _sensors = sensors;
+    if (prefs) i18n::setLanguage(prefs->ui_lang);   // before the first screen is drawn
     clock.begin(prefs, &events);
     ping.begin(prefs);
     route.begin(prefs, &ping);
@@ -151,15 +152,15 @@ public:
     const SignalMeter::Reading r = signalNow();
     if (snr && m) snr[0] = 0;
     if (r.age < SignalMeter::STALE) {
-      snprintf(name, n, "%s", r.age == SignalMeter::NONE ? (compact ? "none 30m" : "none in 30 min") : "none yet");
+      snprintf(name, n, "%s", r.age == SignalMeter::NONE ? (compact ? TR("none 30m") : TR("none in 30 min")) : TR("none yet"));
       return false;
     }
     contactctl::hopName((uint8_t)((r.hash_len - 1) << 6 | 1), r.hash, 0, name, n);
     const unsigned mins = (unsigned)(r.ago_ms / 60000);
     if (snr && m) {
       if (compact) snprintf(snr, m, "%.1fdB %um", r.snr_x4 / 4.0f, mins);   // a 128 px row
-      else if (mins) snprintf(snr, m, "%.1f dB %u min ago", r.snr_x4 / 4.0f, mins);
-      else      snprintf(snr, m, "%.1f dB just now", r.snr_x4 / 4.0f);
+      else if (mins) snprintf(snr, m, TR("%.1f dB %u min ago"), r.snr_x4 / 4.0f, mins);
+      else      snprintf(snr, m, TR("%.1f dB just now"), r.snr_x4 / 4.0f);
     }
     return true;
   }
@@ -367,13 +368,13 @@ public:
   static void clockBackSpan(char* b, int n, uint32_t back) {
     if (back < 5400) snprintf(b, n, "%lu min", (unsigned long)((back + 59) / 60));
     else if (back < 172800UL) snprintf(b, n, "%lu h", (unsigned long)((back + 1800) / 3600));
-    else snprintf(b, n, "%lu days", (unsigned long)((back + 43200) / 86400));
+    else { const unsigned long d = (back + 43200) / 86400; snprintf(b, n, TRP("%lu day", "%lu days", d), d); }
   }
   // "Adverts, logins wait 20 min" for a clock set `back` seconds back.
   static void clockBackCost(char* b, int n, uint32_t back) {
     char span[16];
     clockBackSpan(span, sizeof(span), back);
-    snprintf(b, n, "Adverts, logins wait %s", span);
+    snprintf(b, n, TR("Adverts, logins wait %s"), span);
   }
   void setClock(uint32_t utc) { the_mesh.setClock(utc); }
   // The local date and time now, the clock's own fields; false while it isn't set.

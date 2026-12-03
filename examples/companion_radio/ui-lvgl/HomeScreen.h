@@ -24,19 +24,19 @@ enum : int { FAVS, CLOCK, MAP, APPS };   // pages; APPS and after: the apps, PER
 // added or moved in this list (a new one joins at the end, shown).
 struct App { char id; const char* icon; const char* text; lv_event_cb_t cb; bool unread; };
 static const App APP_LIST[] = {
-  { 'M', LV_SYMBOL_ENVELOPE, "Messages",    onOpenChats,     true  },
-  { 'N', UI_SYMBOL_USERS,    "Nodes",       onOpenNearby,    false },
-  { 'S', LV_SYMBOL_SETTINGS, "Settings",    onOpenSettings,  false },
-  { 'C', UI_SYMBOL_COMPASS,  "Compass",     onOpenCompass,   false },
-  { 'K', UI_SYMBOL_CLOCK,    "Clock",       onOpenClock,     false },
-  { 'G', LV_SYMBOL_GPS,      "GPS",         onOpenGps,       false },
-  { 'B', LV_SYMBOL_CHARGE,   "Bot",         onOpenBot,       false },
-  { 'R', LV_SYMBOL_LOOP,     "Repeater",    onOpenRepeater,  false },
-  { 'A', UI_SYMBOL_KEY,      "Admin",       onOpenAdminPick, false },
-  { 'D', UI_SYMBOL_CHART,    "Diagnostics", onOpenDiag,      false },
-  { 'L', UI_SYMBOL_BULB,     "Flashlight",  onOpenFlashlight, false },
-  { 'P', LV_SYMBOL_IMAGE,    "Gallery",     onOpenGallery,   false },
-  { 'O', LV_SYMBOL_WARNING,  "SOS",         onOpenSos,       false },
+  { 'M', LV_SYMBOL_ENVELOPE, TRN("Messages"),    onOpenChats,     true  },
+  { 'N', UI_SYMBOL_USERS,    TRN("Nodes"),       onOpenNearby,    false },
+  { 'S', LV_SYMBOL_SETTINGS, TRN("Settings"),    onOpenSettings,  false },
+  { 'C', UI_SYMBOL_COMPASS,  TRN("Compass"),     onOpenCompass,   false },
+  { 'K', UI_SYMBOL_CLOCK,    TRN("Clock"),       onOpenClock,     false },
+  { 'G', LV_SYMBOL_GPS,      TRN("GPS"),         onOpenGps,       false },
+  { 'B', LV_SYMBOL_CHARGE,   TRN("Bot"),         onOpenBot,       false },
+  { 'R', LV_SYMBOL_LOOP,     TRN("Repeater"),    onOpenRepeater,  false },
+  { 'A', UI_SYMBOL_KEY,      TRN("Admin"),       onOpenAdminPick, false },
+  { 'D', UI_SYMBOL_CHART,    TRN("Diagnostics"), onOpenDiag,      false },
+  { 'L', UI_SYMBOL_BULB,     TRN("Flashlight"),  onOpenFlashlight, false },
+  { 'P', LV_SYMBOL_IMAGE,    TRN("Gallery"),     onOpenGallery,   false },
+  { 'O', LV_SYMBOL_WARNING,  TRN("SOS"),         onOpenSos,       false },
 };
 static const int APP_COUNT = sizeof(APP_LIST) / sizeof(APP_LIST[0]);
 static const int PER_PAGE = 6;
@@ -356,7 +356,7 @@ static void onEditTile(lv_event_t* e) {
       s_dragged = true;
       s_swiped = true;   // this touch is a drag, not a page swipe, to its end
       const App& a = APP_LIST[orderApp(pos)];
-      s_ghost = homeTile(lv_layer_top(), a.icon, a.text, nullptr, 0);
+      s_ghost = homeTile(lv_layer_top(), a.icon, i18n::tr(a.text), nullptr, 0);
       lv_obj_set_clickable(s_ghost, false);
       lv_obj_set_style_border_width(s_ghost, 2, 0);
       lv_obj_set_style_border_color(s_ghost, lv_color_hex(theme::ACCENT), 0);
@@ -398,7 +398,7 @@ static void onEditDone(lv_event_t* e) { (void)e; lv_async_call(editDone, nullptr
 static void editTile(lv_obj_t* box, int pos) {
   const App& a = APP_LIST[orderApp(pos)];
   bool on = orderShown(pos);
-  lv_obj_t* t = homeTile(box, a.icon, a.text, nullptr, 0);
+  lv_obj_t* t = homeTile(box, a.icon, i18n::tr(a.text), nullptr, 0);
   lv_obj_set_press_lock(t, true);   // still its press when the finger leaves it
   lv_obj_add_event_cb(t, onEditTile, LV_EVENT_ALL, (void*)(uintptr_t)pos);
   if (!on) {
@@ -433,7 +433,7 @@ void UITask::homeEdit(bool on) {
   }
   if (_screen == SCR_HOME) buildHome();   // in place
   else { _fade_next = true; showHome(); }
-  if (on) showToast("Drag to move, tap to hide or show");
+  if (on) showToast(TR("Drag to move, tap to hide or show"));
 }
 
 void UITask::homeAppDrop(int from, int to) {
@@ -523,7 +523,7 @@ void UITask::buildHome() {
     lv_obj_set_style_bg_color(b, lv_color_hex(theme::ACCENT), 0);
     lv_obj_align(b, LV_ALIGN_BOTTOM_RIGHT, 0, 24);
     lv_obj_add_event_cb(b, home::onEditDone, LV_EVENT_CLICKED, NULL);
-    lv_obj_center(label(b, "Done", THEME_FONT_SMALL, theme::ON_ACCENT));
+    lv_obj_center(label(b, TR("Done"), THEME_FONT_SMALL, theme::ON_ACCENT));
   }
   setHomePage(home::s_page);
 }
@@ -580,7 +580,7 @@ void UITask::setHomePage(int page) {
     if (s_edit) for (int pos = first; pos < first + PER_PAGE && pos < APP_COUNT; pos++) editTile(s_page_box, pos);
     else for (int k = first, i; k < first + PER_PAGE && (i = shownApp(k)) >= 0; k++) {
       const App& a = APP_LIST[i];
-      lv_obj_t* t = homeTile(s_page_box, a.icon, a.text, a.cb, a.unread ? unreadTotal() : 0);
+      lv_obj_t* t = homeTile(s_page_box, a.icon, i18n::tr(a.text), a.cb, a.unread ? unreadTotal() : 0);
       lv_obj_add_event_cb(t, onAppHold, LV_EVENT_LONG_PRESSED, NULL);
     }
   }
@@ -630,7 +630,7 @@ void UITask::buildHomeClock(lv_obj_t* box) {
     lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(c, 2, 0);
-    s_field_pick[i] = choiceCreate(c, opts, f, "Field on the clock page");
+    s_field_pick[i] = choiceCreate(c, opts, f, TR("Field on the clock page"));
     lv_obj_set_hidden(s_field_pick[i], true);
     lv_obj_add_event_cb(s_field_pick[i], onFieldPicked, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)i);
     if (f) {
@@ -666,7 +666,7 @@ void UITask::homeFieldOpen(int slot) {
 
 // Every sensor on the bus that reads something, label and value.
 void UITask::homeSensorsPopup() {
-  lv_obj_t* panel = navPopupPanel("Sensors", false);
+  lv_obj_t* panel = navPopupPanel(TR("Sensors"), false);
   lv_obj_t* card = infoCard(panel);
   int rows = 0;
   for (uint8_t f = 0; f < telemetry::COUNT; f++) {
@@ -677,7 +677,7 @@ void UITask::homeSensorsPopup() {
     infoRow(card, telemetry::NAME[f], v);
     rows++;
   }
-  if (!rows) infoRow(card, "On the bus", "none reading", theme::TEXT_MUTED);
+  if (!rows) infoRow(card, TR("On the bus"), TR("none reading"), theme::TEXT_MUTED);
 }
 
 // One field's value, as short as fits its card.
@@ -802,7 +802,7 @@ bool UITask::homeMapFit() {
   // The trail and the route are redrawn when they change, even with the dots still.
   const bool lines = navTrailSync() | routemap::sync(g);
   char cap[64];
-  int o = snprintf(cap, sizeof(cap), "%s", me ? "You" : last ? "Last position" : "No position yet");
+  int o = snprintf(cap, sizeof(cap), "%s", me ? TR("You") : last ? TR("Last position") : TR("No position yet"));
   if (guided) {
     char l[28];
     g.label(l, sizeof(l), _prefs && _prefs->units_imperial);
@@ -932,8 +932,8 @@ void UITask::homeMapLayout() {
     int d = lv_obj_get_width(s_pts[i].obj);
     lv_obj_set_pos(s_pts[i].obj, (int)lround(x) - d / 2, (int)lround(y) - d / 2);
   }
-  const char* hint = !mapview::s_available ? "No map on the SD card"
-                   : !shown && !s_pending ? "No map tiles for this area" : nullptr;
+  const char* hint = !mapview::s_available ? TR("No map on the SD card")
+                   : !shown && !s_pending ? TR("No map tiles for this area") : nullptr;
   if (hint) { setText(s_hint, hint); lv_obj_set_hidden(s_hint, false); }
   else lv_obj_set_hidden(s_hint, true);
 }
@@ -992,7 +992,7 @@ void UITask::refreshHome() {
     fmtDate(date, sizeof(date), ti);
     setText(_home_date, date);
   } else {
-    setText(_home_date, "time not synced");
+    setText(_home_date, TR("time not synced"));
   }
   for (int i = 0; i < FIELDS; i++) {
     if (!s_field_val[i] || !_prefs) continue;

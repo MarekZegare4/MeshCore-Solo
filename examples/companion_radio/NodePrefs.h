@@ -1,4 +1,5 @@
 #pragma once
+#include "i18n/I18n.h"   // TRN: these labels are translated where they are shown
 #include <cstdint>
 #include <type_traits>
 #include <stdio.h>
@@ -222,6 +223,9 @@ struct NodePrefsFields {
   static const uint8_t UI_TEXT_SCALE_MAX = 5, UI_ICON_SCALE_MAX = 8;
   uint8_t  ui_text_scale;
   uint8_t  ui_icon_scale;
+  // The UI's language: an id from i18n/languages.txt, 0 = English. One this
+  // build lacks shows English (i18n::setLanguage). The CLI stays English.
+  uint8_t  ui_lang;
   uint16_t home_pages_mask;    // bitmask of visible home pages (bit0=Clock..bit8=Shutdown); 0=all visible
   uint8_t  dashboard_fields[3]; // 0=None,1=Batt V,2=Temp,3=Hum,4=Pres,5=GPS,6=Alt,7=Lux,8=CO2,9=Nodes,10=Msgs,11=Batt %
   // Home screen page order: each byte = HomePageBit + 1. 0 terminates the list.
@@ -257,7 +261,7 @@ struct NodePrefsFields {
   static const uint8_t KB_ALPHABET_GREEK      = 2;
   static const uint8_t KB_ALPHABET_COUNT      = 3;
   static const char* keyboardAlphabetLabel(uint8_t idx) {
-    static const char* L[KB_ALPHABET_COUNT] = { "Latin", "Cyrillic", "Greek" };
+    static const char* L[KB_ALPHABET_COUNT] = { TRN("Latin"), TRN("Cyrillic"), TRN("Greek") };
     return L[idx < KB_ALPHABET_COUNT ? idx : 0];
   }
   uint8_t  keyboard_alt_alphabet;
@@ -326,7 +330,7 @@ struct NodePrefsFields {
     }
   }
   static const char* alarmRepeatLabel(uint8_t idx) {
-    static const char* L[ALARM_REPEAT_COUNT] = { "Once", "Daily", "Weekdays", "Weekends" };   // 0: no repeat (as the L2 shows it)
+    static const char* L[ALARM_REPEAT_COUNT] = { TRN("Once"), TRN("Daily"), TRN("Weekdays"), TRN("Weekends") };   // 0: no repeat (as the L2 shows it)
     return L[idx < ALARM_REPEAT_COUNT ? idx : 0];
   }
 
@@ -695,7 +699,7 @@ struct NodePrefsFields {
   }
   static const uint8_t LOCATOR_MODE_COUNT = 3;  // 0=arrive, 1=leave, 2=both
   static const char* locatorModeLabel(uint8_t m) {
-    static const char* L[LOCATOR_MODE_COUNT] = { "Arrive", "Leave", "Both" };
+    static const char* L[LOCATOR_MODE_COUNT] = { TRN("Arrive"), TRN("Leave"), TRN("Both") };
     return L[m < LOCATOR_MODE_COUNT ? m : 0];
   }
 
@@ -737,7 +741,7 @@ struct NodePrefsFields {
     return D[idx < CONTACT_EXPIRY_COUNT ? idx : 0];
   }
   static const char* contactExpiryLabel(uint8_t idx) {
-    static const char* L[CONTACT_EXPIRY_COUNT] = { "Off", "7d", "30d", "90d" };
+    static const char* L[CONTACT_EXPIRY_COUNT] = { TRN("Off"), TRN("7d"), TRN("30d"), TRN("90d") };
     return L[idx < CONTACT_EXPIRY_COUNT ? idx : 0];
   }
   static const uint8_t SOS_COUNTDOWN_COUNT = 4;
@@ -747,7 +751,7 @@ struct NodePrefsFields {
   }
   enum : uint8_t { SOS_ADVERT_OFF, SOS_ADVERT_ZERO_HOP, SOS_ADVERT_FLOOD, SOS_ADVERT_COUNT };
   static const char* sosAdvertLabel(uint8_t v) {
-    static const char* L[SOS_ADVERT_COUNT] = { "Off", "0-hop", "Flood" };
+    static const char* L[SOS_ADVERT_COUNT] = { TRN("Off"), TRN("0-hop"), TRN("Flood") };
     return L[v < SOS_ADVERT_COUNT ? v : 1];
   }
   static const uint8_t SOS_REPEAT_COUNT = 5;
@@ -965,6 +969,7 @@ class NodePrefs : public NodePrefsFields, public ConfigSerializer {
     s.def("rot", display_rotation); s.def("joy_rot", joystick_rotation);
     s.def("eink_full", eink_full_refresh_every); s.def("eink_sleep", eink_panel_sleep);
     s.def("text_scale", ui_text_scale); s.def("icon_scale", ui_icon_scale);
+    s.def("lang", ui_lang);
     s.def("pages", home_pages_mask); s.hex("dash", dashboard_fields);
     s.hex("order", page_order); s.def("order_set", page_order_set);
     s.def("ch_sort", ch_sort); s.def("flow", flow_show); s.def("signal", signal_show); s.def("map_view", map_view);

@@ -17,6 +17,7 @@
 #include <algorithm>
 #include "../PlannedRoute.h"
 #include "../TextFit.h"
+#include "../i18n/I18n.h"
 
 namespace gpximport {
 
@@ -26,12 +27,12 @@ enum Result : uint8_t { OK, NO_FILE, NO_POINTS, NO_MEMORY, NO_SLOT, WRITE_FAILED
 
 inline const char* message(Result r) {
   switch (r) {
-    case OK:           return "Route imported";
-    case NO_FILE:      return "Can't read the file";
-    case NO_POINTS:    return "No track or route in it";
-    case NO_MEMORY:    return "Too big to import";
-    case NO_SLOT:      return "Route slots full: delete one";
-    default:           return "Can't write the route";
+    case OK:           return TR("Route imported");
+    case NO_FILE:      return TR("Can't read the file");
+    case NO_POINTS:    return TR("No track or route in it");
+    case NO_MEMORY:    return TR("Too big to import");
+    case NO_SLOT:      return TR("Route slots full: delete one");
+    default:           return TR("Can't write the route");
   }
 }
 

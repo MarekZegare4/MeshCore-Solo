@@ -241,8 +241,8 @@ void UITask::areaSelectBegin() {
   lv_obj_set_width(s_zoom, 34);
   lv_obj_set_style_text_align(s_zoom, LV_TEXT_ALIGN_CENTER, 0);
   barButton(row, LV_SYMBOL_PLUS, onZPlus, 30);
-  s_trails_btn = barButton(row, "Trails", onTrailsChip, 58);
-  lv_obj_t* go = barButton(row, LV_SYMBOL_DOWNLOAD " Get", onGo, 10);
+  s_trails_btn = barButton(row, TR("Trails"), onTrailsChip, 58);
+  lv_obj_t* go = barButton(row, i18n::Join(LV_SYMBOL_DOWNLOAD " ", TR("Get")), onGo, 10);
   lv_obj_set_flex_grow(go, 1);
   stylePrimary(go);
   areaLayout();
@@ -310,12 +310,12 @@ void UITask::areaLayout() {
   if (bytes < 1024 * 1024) snprintf(size, sizeof(size), "%lu KB", (unsigned long)(bytes / 1024));
   else snprintf(size, sizeof(size), "%lu MB", (unsigned long)((bytes + 512 * 1024) >> 20));
   bool too = n > mapview::TileDownloader::MAX_TILES;
-  lv_label_set_text_fmt(s_info, "%s  -  z%d-%d  -  %lu tiles, %s%s", dim, a.zmin, a.zmax, (unsigned long)n, size,
-                        too ? "  -  too large" : "");
+  lv_label_set_text_fmt(s_info, TR("%s  -  z%d-%d  -  %lu tiles, %s%s"), dim, a.zmin, a.zmax, (unsigned long)n, size,
+                        too ? TR("  -  too large") : "");
   lv_obj_set_style_text_color(s_info, lv_color_hex(too ? theme::FAIL : theme::TEXT), 0);
   lv_label_set_text_fmt(s_zoom, "z%d", a.zmax);
   if (s_trails_btn) {
-    lv_label_set_text(lv_obj_get_child(s_trails_btn, 0), s_trails ? LV_SYMBOL_OK " Trails" : "Trails");
+    lv_label_set_text(lv_obj_get_child(s_trails_btn, 0), s_trails ? i18n::Join(LV_SYMBOL_OK " ", TR("Trails")) : TR("Trails"));
     styleSelected(s_trails_btn, s_trails);
   }
 }
@@ -323,10 +323,10 @@ void UITask::areaLayout() {
 // Start a download of `box` (a new area, or one on the list with `idx`).
 bool UITask::areaStartDownload(const mapview::TileArea& box, bool force, bool trails) {
   char ssid[33], pass[65];
-  if (mapview::s_dl.active()) { showToast("A download is running"); return false; }
-  if (!lvport::wifiAllowed()) { showToast("WiFi is off - Settings > WiFi"); return false; }
-  if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) { showToast("Pick a WiFi network first - Settings > WiFi", 3000); return false; }
-  if (!lvport::mountStorage()) { showToast("No SD card"); return false; }
+  if (mapview::s_dl.active()) { showToast(TR("A download is running")); return false; }
+  if (!lvport::wifiAllowed()) { showToast(TR("WiFi is off - Settings > WiFi")); return false; }
+  if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) { showToast(TR("Pick a WiFi network first - Settings > WiFi"), 3000); return false; }
+  if (!lvport::mountStorage()) { showToast(TR("No SD card")); return false; }
   crashlog::note("tiles download");
   if (!mapview::s_dl.start(box, ssid, pass, force, trails ? 1 : 0)) { showToast(mapview::s_dl.message()); return false; }
   return true;
@@ -336,11 +336,11 @@ void UITask::areaSelectDownload() {
   using namespace areas;
   if (!_map_area) return;
   mapview::TileArea a = frameArea(lv_obj_get_width(_map_area), lv_obj_get_height(_map_area));
-  if (mapview::countTiles(a) > mapview::TileDownloader::MAX_TILES) { showToast("Too large - make it smaller or lower the zoom", 3000); return; }
+  if (mapview::countTiles(a) > mapview::TileDownloader::MAX_TILES) { showToast(TR("Too large - make it smaller or lower the zoom"), 3000); return; }
   if (!areaStartDownload(a, false, s_trails)) return;
   int i = mapview::s_areas.add(mapview::s_dl.area(), s_trails, rtc_clock.getCurrentTime());
   char t[64];
-  snprintf(t, sizeof(t), "Downloading %s - rename it in Map areas", mapview::s_areas.at(i).name);
+  snprintf(t, sizeof(t), TR("Downloading %s - rename it in Map areas"), mapview::s_areas.at(i).name);
   showToast(t, 3000);
   areaSelectEnd();
 }
@@ -349,21 +349,21 @@ void UITask::areaSelectDownload() {
 
 void UITask::mapAreasPopup() {
   using namespace areas;
-  lv_obj_t* panel = navPopupPanel("Map areas", true);
+  lv_obj_t* panel = navPopupPanel(TR("Map areas"), true);
   lv_obj_t* list = scrollList(panel);
   int n = mapview::s_areas.count();
   if (mapview::s_areas.deleting()) {
     char t[48];
-    snprintf(t, sizeof(t), "Deleting... %lu files", (unsigned long)mapview::s_areas.deleted());
+    snprintf(t, sizeof(t), TR("Deleting... %lu files"), (unsigned long)mapview::s_areas.deleted());
     label(list, t, THEME_FONT_SMALL, theme::ACCENT);
   }
   mapview::TileArea job;   // a download running or left unfinished: its progress / Resume
   if (mapview::s_dl.active() || mapview::s_dl.savedJob(job)) {
     char sub[48];
     if (mapview::s_dl.active())
-      snprintf(sub, sizeof(sub), "%lu of %lu tiles", (unsigned long)mapview::s_dl.processed(), (unsigned long)mapview::s_dl.total());
-    listRow(group(list, nullptr), mapview::s_dl.active() ? LV_SYMBOL_DOWNLOAD "  Downloading" : LV_SYMBOL_PAUSE "  Unfinished download",
-            mapview::s_dl.active() ? sub : "Resume or discard it", onDlOpen, nullptr);
+      snprintf(sub, sizeof(sub), TR("%lu of %lu tiles"), (unsigned long)mapview::s_dl.processed(), (unsigned long)mapview::s_dl.total());
+    listRow(group(list, nullptr), mapview::s_dl.active() ? i18n::Join(LV_SYMBOL_DOWNLOAD "  ", TR("Downloading")) : i18n::Join(LV_SYMBOL_PAUSE "  ", TR("Unfinished download")),
+            mapview::s_dl.active() ? sub : TR("Resume or discard it"), onDlOpen, nullptr);
   }
   if (n) {
     lv_obj_t* g = group(list, nullptr);
@@ -372,14 +372,14 @@ void UITask::mapAreasPopup() {
       char sub[64], date[16];
       fmtDate(date, sizeof(date), m.created, _prefs);
       snprintf(sub, sizeof(sub), "z%d-%d%s%s%s%s", m.box.zmin, m.box.zmax,
-               (m.flags & mapview::AreaStore::F_TRAILS) ? "  -  trails" : "",
-               (m.flags & mapview::AreaStore::F_COMPLETE) ? "" : "  -  unfinished", date[0] ? "  -  " : "", date);
+               (m.flags & mapview::AreaStore::F_TRAILS) ? TR("  -  trails") : "",
+               (m.flags & mapview::AreaStore::F_COMPLETE) ? "" : TR("  -  unfinished"), date[0] ? "  -  " : "", date);
       listRow(g, m.name, sub, onArea, (void*)(intptr_t)i);
     }
   } else {
-    noteLabel(list, "No areas yet. Maps downloaded before this list are still on the card.");
+    noteLabel(list, TR("No areas yet. Maps downloaded before this list are still on the card."));
   }
-  primaryButton(list, LV_SYMBOL_PLUS "  New area", onNewArea);
+  primaryButton(list, i18n::Join(LV_SYMBOL_PLUS "  ", TR("New area")), onNewArea);
 }
 
 void UITask::mapAreaPopup(int idx) {
@@ -391,16 +391,16 @@ void UITask::mapAreaPopup(int idx) {
   char info[96], date[16];
   fmtDate(date, sizeof(date), m.created, _prefs);
   uint32_t n = mapview::countTiles(m.box);
-  snprintf(info, sizeof(info), "Zoom %d-%d, %lu tiles%s%s%s%s", m.box.zmin, m.box.zmax, (unsigned long)n,
-           (m.flags & mapview::AreaStore::F_TRAILS) ? ", trails" : "", date[0] ? "  -  " : "", date,
-           (m.flags & mapview::AreaStore::F_COMPLETE) ? "" : "\nUnfinished - Fill gaps completes it");
+  snprintf(info, sizeof(info), TR("Zoom %d-%d, %lu tiles%s%s%s%s"), m.box.zmin, m.box.zmax, (unsigned long)n,
+           (m.flags & mapview::AreaStore::F_TRAILS) ? TR(", trails") : "", date[0] ? "  -  " : "", date,
+           (m.flags & mapview::AreaStore::F_COMPLETE) ? "" : TR("\nUnfinished - Fill gaps completes it"));
   noteLabel(panel, info);
   lv_obj_t* r = buttonBar(panel);
-  actButton(r, LV_SYMBOL_EDIT, "Rename", A_RENAME);
-  actButton(r, LV_SYMBOL_DOWNLOAD, "Fill", A_FILL);
-  actButton(r, LV_SYMBOL_REFRESH, "Refresh", A_REFRESH);
-  actButton(r, (m.flags & mapview::AreaStore::F_TRAILS) ? LV_SYMBOL_MINUS : LV_SYMBOL_PLUS, "Trails", A_TRAILS);
-  s_del_lbl = actButton(r, LV_SYMBOL_TRASH, "Delete", A_DELETE);
+  actButton(r, LV_SYMBOL_EDIT, TR("Rename"), A_RENAME);
+  actButton(r, LV_SYMBOL_DOWNLOAD, TR("Fill"), A_FILL);
+  actButton(r, LV_SYMBOL_REFRESH, TR("Refresh"), A_REFRESH);
+  actButton(r, (m.flags & mapview::AreaStore::F_TRAILS) ? LV_SYMBOL_MINUS : LV_SYMBOL_PLUS, TR("Trails"), A_TRAILS);
+  s_del_lbl = actButton(r, LV_SYMBOL_TRASH, TR("Delete"), A_DELETE);
 
   // Framed in the map above the sheet: the view is kept to go back to.
   layoutNow(panel);
@@ -433,7 +433,7 @@ void UITask::mapAreaAction(uint8_t act) {
   bool trails = m.flags & mapview::AreaStore::F_TRAILS;
   switch (act) {
     case A_RENAME: {
-      TextEntry t = { "Area name", onRenameKb };
+      TextEntry t = { TR("Area name"), onRenameKb };
       t.text = m.name;
       t.max_bytes = sizeof(m.name) - 1;
       navTextEntry(t);
@@ -443,30 +443,30 @@ void UITask::mapAreaAction(uint8_t act) {
     case A_REFRESH:
       if (!areaStartDownload(m.box, act == A_REFRESH, trails)) return;
       navClosePopup();
-      showToast(act == A_REFRESH ? "Downloading it all again" : "Fetching what's missing");
+      showToast(act == A_REFRESH ? TR("Downloading it all again") : TR("Fetching what's missing"));
       return;
     case A_TRAILS:
       if (trails) {   // off: its trail tiles go (unless another area has them)
-        if (mapview::s_areas.deleting()) { showToast("Still deleting - try again shortly"); return; }
+        if (mapview::s_areas.deleting()) { showToast(TR("Still deleting - try again shortly")); return; }
         mapview::s_areas.remove(s_idx, false, true);
         navClosePopup();
-        showToast("Removing its trails");
+        showToast(TR("Removing its trails"));
         return;
       }
       if (!areaStartDownload(m.box, false, true)) return;
       mapview::s_areas.setFlag(s_idx, mapview::AreaStore::F_TRAILS, true);
       navClosePopup();
-      showToast("Fetching its trails");
+      showToast(TR("Fetching its trails"));
       return;
     case A_DELETE:
-      if (!tapConfirmed(s_del_lbl, "Delete?")) return;
-      if (mapview::s_areas.deleting()) { showToast("Still deleting - try again shortly"); return; }
+      if (!tapConfirmed(s_del_lbl, TR("Delete?"))) return;
+      if (mapview::s_areas.deleting()) { showToast(TR("Still deleting - try again shortly")); return; }
       if (mapview::s_dl.active() && mapview::s_areas.find(mapview::s_dl.area()) == s_idx) mapview::s_dl.cancel();
       if (s_show == s_idx) s_show = -1;
       else if (s_show > s_idx) s_show--;
       mapview::s_areas.remove(s_idx, true, true);
       navClosePopup();
-      showToast("Deleting the area");
+      showToast(TR("Deleting the area"));
       return;
   }
 }

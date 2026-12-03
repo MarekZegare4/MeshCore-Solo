@@ -1,0 +1,178 @@
+#pragma once
+// UI translations (docs/solo/developer/i18n.md).
+//
+// The English text is the key, as in gettext: TR("Melody 1 saved") returns the
+// active language's text for it, or the English itself when the language has
+// none (or English is active). The key is the FNV-1a hash of the English, and
+// a lookup is one binary search in the active language's sorted hash table --
+// English needs no table at all. The hash is worked out at run time, and only
+// with a language active: a call costs a few bytes of flash where it is made
+// (thousands of them), and nothing more in English.
+//
+//   TR("text")          translate a literal where it is shown
+//   TRC("ctx", "text")  the same with a context, for one English word that
+//                       needs different translations (gender, noun vs verb)
+//   TRN("text")         only mark a literal for tools/i18n.py: it stays
+//                       English (a table entry, a value the CLI also prints);
+//                       translate it with tr() where it is drawn
+//   TRP("%d hop", "%d hops", n)
+//                       the form for the number n (Polish has three: 1 przeskok,
+//                       2 przeskoki, 5 przeskoków); English picks by n == 1
+//   tr(ptr)             translate a string known only at run time -- one that
+//                       was marked with TRN/TRCN somewhere
+//
+// Text the CLI, the configurator, files or the mesh see stays English: only
+// what is drawn on the screen is translated. Code that formats labels for both
+// (SettingsSchema's option labellers) runs the CLI's calls inside an
+// i18n::English scope.
+//
+// The tables are i18n/I18nTables.gen.h, made from i18n/po/*.po by
+// `python3 tools/i18n.py compile`. Every language is built in unless the env
+// sets SOLO_LANGS_CUSTOM, then only those with SOLO_LANG_<CODE>. nRF52 builds
+// (L1, Watch, ProMicro...) have no room for a whole language: they are English
+// only unless the env names one (-D SOLO_LANG_PL, for a test build).
+
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+namespace i18n {
+
+// Plural rules: which msgstr[k] goes with a number (gettext's Plural-Forms).
+enum PluralRule : uint8_t {
+  PL_ONE,     // 2 forms, n == 1 singular: en de nl sv da no it es ...
+  PL_ONE01,   // 2 forms, 0 and 1 singular: fr pt-BR
+  PL_SLAVIC,  // 3 forms: pl
+  PL_EAST,    // 3 forms: ru uk be hr sr
+  PL_CZECH,   // 3 forms: cs sk
+  PL_NONE,    // 1 form: ja zh ko
+};
+inline int pluralForm(uint8_t rule, unsigned long n) {
+  const unsigned long d = n % 10, h = n % 100;
+  const bool few = d >= 2 && d <= 4 && (h < 10 || h >= 20);
+  switch (rule) {
+    case PL_ONE01:  return n <= 1 ? 0 : 1;
+    case PL_SLAVIC: return n == 1 ? 0 : few ? 1 : 2;
+    case PL_EAST:   return d == 1 && h != 11 ? 0 : few ? 1 : 2;
+    case PL_CZECH:  return n == 1 ? 0 : (n >= 2 && n <= 4) ? 1 : 2;
+    case PL_NONE:   return 0;
+    default:        return n == 1 ? 0 : 1;
+  }
+}
+
+struct Lang {
+  uint8_t         id;      // NodePrefs::ui_lang (i18n/languages.txt: fixed for good)
+  const char*     code;    // "pl"
+  const char*     name;    // in the language itself: "Polski"
+  uint16_t        count;
+  const uint32_t* hashes;  // sorted
+  const uint16_t* offsets; // into text
+  const char*     text;    // a plural's forms follow one another, each ending in \0
+  uint8_t         plural;  // PluralRule
+};
+
+// FNV-1a, 32-bit. C++11 constexpr (L1 builds with gnu++11): one return.
+constexpr uint32_t fnv1a(const char* s, uint32_t h = 2166136261u) {
+  return *s ? fnv1a(s + 1, (h ^ (uint8_t)*s) * 16777619u) : h;
+}
+static_assert(fnv1a("abc") == 0x1A47E90Bu, "FNV-1a must match tools/i18n.py");
+inline uint32_t fnv1aRt(const char* s, uint32_t h = 2166136261u) {
+  while (*s) h = (h ^ (uint8_t)*s++) * 16777619u;
+  return h;
+}
+// Context and text are hashed as "ctx\x04text" (gettext's separator).
+constexpr uint32_t fnv1aCtx(const char* ctx, const char* s) { return fnv1a(s, fnv1a("\x04", fnv1a(ctx))); }
+
+inline const Lang*& activeRef() { static const Lang* a = nullptr; return a; }
+inline int& englishDepth() { static int d = 0; return d; }
+
+// The CLI's side of shared code: inside this scope TR() is English.
+struct English {
+  English() { englishDepth()++; }
+  ~English() { englishDepth()--; }
+  English(const English&) = delete;
+  English& operator=(const English&) = delete;
+};
+
+inline const char* find(uint32_t h) {
+  const Lang* L = activeRef();
+  if (!L || englishDepth() > 0) return nullptr;
+  int lo = 0, hi = (int)L->count - 1;
+  while (lo <= hi) {
+    int mid = (lo + hi) >> 1;
+    uint32_t m = L->hashes[mid];
+    if (m == h) return L->text + L->offsets[mid];
+    if (m < h) lo = mid + 1; else hi = mid - 1;
+  }
+  return nullptr;
+}
+inline const char* lookup(uint32_t h, const char* en) {
+  const char* t = find(h);
+  return t ? t : en;
+}
+inline const char* plural(uint32_t h, const char* one, const char* many, unsigned long n) {
+  const char* t = find(h);
+  if (!t) return n == 1 ? one : many;
+  for (int k = pluralForm(activeRef()->plural, n); k > 0; k--) t += strlen(t) + 1;
+  return t;
+}
+
+// A symbol (or any fixed prefix) and a translated text in one buffer, alive to
+// the end of the full expression -- for widgets that copy their text:
+//   headerButton(hdr, i18n::Join(LV_SYMBOL_PLAY "  ", TR("Play")), ...)
+struct Join {
+  char b[64];
+  Join(const char* prefix, const char* text) { snprintf(b, sizeof(b), "%s%s", prefix, text); }
+  operator const char*() const { return b; }
+};
+
+// Not inlined: one call, the same few bytes, at each of the thousands of places.
+__attribute__((noinline)) inline const char* tr(const char* en) {
+  if (!activeRef() || !en || !*en) return en;
+  return lookup(fnv1aRt(en), en);
+}
+__attribute__((noinline)) inline const char* trc(const char* ctx, const char* en) {
+  if (!activeRef() || !en || !*en) return en;
+  return lookup(fnv1aRt(en, fnv1aRt("\x04", fnv1aRt(ctx))), en);
+}
+__attribute__((noinline)) inline const char* trp(const char* one, const char* many, unsigned long n) {
+  if (!activeRef()) return n == 1 ? one : many;
+  return plural(fnv1aRt(one), one, many, n);
+}
+
+}  // namespace i18n
+
+// The arguments must be string literals: tools/i18n.py reads them from the source.
+#define TR(s)       ::i18n::tr(s)
+#define TRC(c, s)   ::i18n::trc(c, s)
+#define TRP(s, p, n) ::i18n::trp(s, p, (unsigned long)(n))
+#define TRN(s)      s
+#define TRCN(c, s)  s
+
+#if defined(NRF52_PLATFORM) && !defined(SOLO_LANGS_CUSTOM)
+  #define SOLO_LANGS_CUSTOM
+#endif
+#include "I18nTables.gen.h"
+
+namespace i18n {
+
+// Languages built in, English first (it has no table: id 0, count 0).
+inline const Lang* const* languages(int* n) {
+  static const Lang EN = { 0, "en", "English", 0, nullptr, nullptr, "", PL_ONE };
+  static const Lang* const L[] = { &EN I18N_GEN_LANGS };
+  if (n) *n = (int)(sizeof(L) / sizeof(L[0]));
+  return L;
+}
+inline const Lang* byId(uint8_t id) {
+  int n; const Lang* const* L = languages(&n);
+  for (int i = 0; i < n; i++) if (L[i]->id == id) return L[i];
+  return nullptr;
+}
+// From NodePrefs::ui_lang. A language this build lacks falls back to English.
+inline void setLanguage(uint8_t id) {
+  const Lang* L = byId(id);
+  activeRef() = (L && L->count) ? L : nullptr;
+}
+inline uint8_t activeId() { return activeRef() ? activeRef()->id : 0; }
+
+}  // namespace i18n

@@ -76,31 +76,31 @@ void UITask::channelMenu(int idx) {
   lv_obj_t* panel = navPopupPanel(title, false);
 
   lv_obj_t* g = group(panel, nullptr);
-  choiceRow(g, "Alerts", nullptr, "Default\nMuted\nAlways", chanctl::notif(_prefs, idx), onChanDropdown,
+  choiceRow(g, TR("Alerts"), nullptr, TR("Default\nMuted\nAlways"), chanctl::notif(_prefs, idx), onChanDropdown,
             (void*)(uintptr_t)C_NOTIF);
-  choiceRow(g, "Sound", nullptr, "Default\nMelody 1\nMelody 2", chanctl::melody(_prefs, idx), onChanDropdown,
+  choiceRow(g, TR("Sound"), nullptr, TR("Default\nMelody 1\nMelody 2"), chanctl::melody(_prefs, idx), onChanDropdown,
             (void*)(uintptr_t)C_MELODY);
   const ScopeList& sl = the_mesh.scopeList();
   if (sl.count > 0) {   // only once regions are set up (Settings in the app)
-    int o = snprintf(s_scope_opts, sizeof(s_scope_opts), "Default (%s)", sl.name(sl.default_idx));
+    int o = snprintf(s_scope_opts, sizeof(s_scope_opts), TR("Default (%s)"), sl.name(sl.default_idx));
     for (uint8_t i = 0; i <= sl.count && o < (int)sizeof(s_scope_opts) - 26; i++)
       o += snprintf(s_scope_opts + o, sizeof(s_scope_opts) - o, "\n%s", sl.name(i));
-    choiceRow(g, "Scope", "Region it's sent in", s_scope_opts, chanctl::scope(_prefs, idx), onChanDropdown,
+    choiceRow(g, TR("Scope"), TR("Region it's sent in"), s_scope_opts, chanctl::scope(_prefs, idx), onChanDropdown,
               (void*)(uintptr_t)C_SCOPE);
   }
 
   lv_obj_t* acts = buttonBar(panel);
   bool unread = _core->history.chUnread(idx) > 0;
-  struct { const char* text; uint8_t act; } btns[] = {
-    { UI_SYMBOL_STAR " Fav", A_FAV },
-    { LV_SYMBOL_OK " Read", A_READ },
-    { UI_SYMBOL_TACK, A_PIN },
-    { LV_SYMBOL_EDIT " Edit", A_EDIT },
-    { LV_SYMBOL_TRASH, A_DELETE },
+  struct { const char* sym; const char* text; uint8_t act; } btns[] = {
+    { UI_SYMBOL_STAR " ", TR("Fav"), A_FAV },
+    { LV_SYMBOL_OK " ", TR("Read"), A_READ },
+    { UI_SYMBOL_TACK, "", A_PIN },
+    { LV_SYMBOL_EDIT " ", TR("Edit"), A_EDIT },
+    { LV_SYMBOL_TRASH, "", A_DELETE },
   };
   for (auto& b : btns) {
     if (b.act == A_READ && !unread) continue;
-    lv_obj_t* bt = barButton(acts, b.text, onChanAction, b.act);
+    lv_obj_t* bt = barButton(acts, i18n::Join(b.sym, b.text), onChanAction, b.act);
     if (b.act == A_DELETE) s_del_lbl = lv_obj_get_child(bt, 0);
     if (b.act == A_FAV) { s_fav_btn = bt; styleSelected(bt, chanctl::favourite(_prefs, idx)); }
   }
@@ -125,7 +125,7 @@ void UITask::channelAction(uint8_t act) {
       chanctl::setFavourite(_prefs, idx, on);
       prefsSave();
       if (s_fav_btn) styleSelected(s_fav_btn, on);
-      showToast(on ? "Added to favourites" : "Removed from favourites", 1200);
+      showToast(on ? TR("Added to favourites") : TR("Removed from favourites"), 1200);
       if (_screen == SCR_CHATS) { buildChats(); channelMenu(idx); }   // list order / star
       break;
     }
@@ -142,7 +142,7 @@ void UITask::channelAction(uint8_t act) {
       pinPopup(true, (uint8_t)idx, nullptr);   // DeviceScreen.h
       break;
     case A_DELETE:
-      if (!tapConfirmed(s_del_lbl, "Delete?")) break;
+      if (!tapConfirmed(s_del_lbl, TR("Delete?"))) break;
       chanctl::remove(idx);
       navClosePopup();
       showChats();
@@ -169,26 +169,26 @@ void UITask::showChannelEdit(int idx) {
 void UITask::buildChannelEdit() {
   using namespace chanview;
   bool edit = s_idx >= 0;
-  lv_obj_t* body = newScreen(edit ? "Edit channel" : "Add channel", true);
+  lv_obj_t* body = newScreen(edit ? TR("Edit channel") : TR("Add channel"), true);
   lv_obj_set_style_pad_row(body, 4, 0);
   clearForm();
 
   if (!edit) {
-    static const char* TYPES[] = { "Public", "Hashtag", "Private", "" };
+    static const char* TYPES[] = { TRN("Public"), TRN("Hashtag"), TRN("Private"), "" };
     s_types = segmented(body, TYPES, s_type, LV_PCT(100), 38, theme::SURFACE);
     lv_obj_set_style_text_font(s_types, THEME_FONT_BODY, LV_PART_ITEMS);
     lv_obj_add_event_cb(s_types, onChanType, LV_EVENT_VALUE_CHANGED, NULL);
   }
 
   s_hint = noteLabel(body, "");
-  s_name = chanField(body, "Name");
+  s_name = chanField(body, TR("Name"));
   lv_textarea_set_max_length(s_name, sizeof(((ChannelDetails*)0)->name) - 1);
-  s_secret = chanField(body, "Passphrase");
+  s_secret = chanField(body, TR("Passphrase"));
   lv_textarea_set_max_length(s_secret, 32);
 
-  s_hex_sw = switchRow(body, "Hex key", "32 characters", false, onChanHex);
+  s_hex_sw = switchRow(body, TR("Hex key"), TR("32 characters"), false, onChanHex);
 
-  primaryButton(body, LV_SYMBOL_OK "  Save", onChanSave);
+  primaryButton(body, i18n::Join(LV_SYMBOL_OK "  ", TR("Save")), onChanSave);
   s_status = noteLabel(body, "", THEME_FONT_SMALL, theme::FAIL);
 
   if (edit) {
@@ -197,8 +197,8 @@ void UITask::buildChannelEdit() {
     the_mesh.getChannel(s_idx, ch);
     chanctl::secretHex(s_idx, hex);
     lv_textarea_set_text(s_name, ch.name);
-    lv_textarea_set_placeholder_text(s_secret, "New passphrase (empty: keep)");
-    lv_label_set_text_fmt(s_hint, "Key: %s", hex);
+    lv_textarea_set_placeholder_text(s_secret, TR("New passphrase (empty: keep)"));
+    lv_label_set_text_fmt(s_hint, TR("Key: %s"), hex);
   }
 
   s_kb = kb::create(screen(), _prefs);
@@ -227,15 +227,15 @@ void UITask::channelEditType(int type) {
   if (edit) return;   // the hint shows the key
   switch (type) {
     case T_PUBLIC:
-      lv_label_set_text(s_hint, "The open channel every MeshCore device starts with. Adds it back if you removed it.");
+      lv_label_set_text(s_hint, TR("The open channel every MeshCore device starts with. Adds it back if you removed it."));
       break;
     case T_HASHTAG:
-      lv_textarea_set_placeholder_text(s_name, "Topic, e.g. hiking");
-      lv_label_set_text(s_hint, "A public group anyone can join by typing the same topic. The key comes from the name.");
+      lv_textarea_set_placeholder_text(s_name, TR("Topic, e.g. hiking"));
+      lv_label_set_text(s_hint, TR("A public group anyone can join by typing the same topic. The key comes from the name."));
       break;
     default:
-      lv_textarea_set_placeholder_text(s_name, "Name");
-      lv_label_set_text(s_hint, "Readable only by people you give the key to.");
+      lv_textarea_set_placeholder_text(s_name, TR("Name"));
+      lv_label_set_text(s_hint, TR("Readable only by people you give the key to."));
       break;
   }
 }
@@ -245,7 +245,7 @@ void UITask::channelEditHex(bool hex) {
   s_hex = hex;
   if (!s_secret) return;
   lv_textarea_set_text(s_secret, "");   // a passphrase isn't a key and vice versa
-  lv_textarea_set_placeholder_text(s_secret, hex ? "32 hex characters" : (s_idx >= 0 ? "New passphrase (empty: keep)" : "Passphrase"));
+  lv_textarea_set_placeholder_text(s_secret, hex ? TR("32 hex characters") : (s_idx >= 0 ? TR("New passphrase (empty: keep)") : TR("Passphrase")));
   lv_textarea_set_accepted_chars(s_secret, hex ? "0123456789abcdefABCDEF" : NULL);
 }
 
@@ -285,7 +285,7 @@ void UITask::channelEditSave() {
   else if (s_type == T_HASHTAG) r = chanctl::addHashtag(name);
   else                          r = chanctl::savePrivate(-1, name, secret, s_hex);
   if (r != chanctl::OK) {   // say so over the keyboard, and put the cursor where the fix goes
-    const char* msg = (r == chanctl::NO_NAME && s_type == T_HASHTAG && s_idx < 0) ? "Topic required" : chanctl::resultText(r);
+    const char* msg = (r == chanctl::NO_NAME && s_type == T_HASHTAG && s_idx < 0) ? TR("Topic required") : chanctl::resultText(r);
     lv_label_set_text(s_status, msg);
     showToast(msg, 2000);
     if (r == chanctl::NO_NAME) channelEditField(s_name);
@@ -293,6 +293,6 @@ void UITask::channelEditSave() {
     return;
   }
   channelEditKbHide();
-  showToast(s_idx >= 0 ? "Channel updated" : "Channel added", 1500);
+  showToast(s_idx >= 0 ? TR("Channel updated") : TR("Channel added"), 1500);
   showChats();
 }

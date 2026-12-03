@@ -45,15 +45,15 @@ static void whenText(char* when, size_t n, uint32_t ts, uint8_t packed, bool own
       char date[32];
       fmtDate(date, sizeof(date), ti);
       snprintf(when, n, "%s  %s", date, clk);
-    } else snprintf(when, n, "%s  -  %s ago", clk, age);
+    } else snprintf(when, n, TR("%s  -  %s ago"), clk, age);
   } else {
-    snprintf(when, n, "%s ago", age);
+    snprintf(when, n, TR("%s ago"), age);
   }
   if (!own) {   // incoming: how far it came, on the same line
     uint8_t hops = contactctl::hopCount(packed);
     size_t o = strlen(when);
-    if (hops > 0) snprintf(when + o, n - o, "  -  %u hop%s", hops, hops == 1 ? "" : "s");
-    else snprintf(when + o, n - o, "  -  direct");
+    if (hops > 0) snprintf(when + o, n - o, TRP("  -  %u hop", "  -  %u hops", hops), hops);
+    else snprintf(when + o, n - o, "%s", TR("  -  direct"));
   }
 }
 
@@ -110,13 +110,13 @@ void UITask::openRoom(const uint8_t* pub_key) {
     case RoomSessions::LOGGING_IN:   // saved password: opens when the room answers
       memcpy(s_login_key, ci.id.pub_key, PUB_KEY_SIZE);
       s_login_wait = true;
-      showToast(LV_SYMBOL_REFRESH "  Logging in...", 8000);
+      showToast(i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Logging in...")), 8000);
       break;
     case RoomSessions::NEED_PASSWORD:
       roomLoginPopup(ci.id.pub_key);
       break;
     default:
-      showToast("Login failed - not sent");
+      showToast(TR("Login failed - not sent"));
       break;
   }
 }
@@ -127,7 +127,7 @@ void UITask::roomLoginPopup(const uint8_t* pub_key) {
   if (!MessageHistory::contactByPrefix(pub_key, ci)) return;
   memcpy(s_login_key, ci.id.pub_key, PUB_KEY_SIZE);
   TextEntry t = { ci.name, onRoomLoginKb };
-  t.hint = "Room password (may be empty)";
+  t.hint = TR("Room password (may be empty)");
   t.password = true;
   t.max_bytes = 15;
   navTextEntry(t);
@@ -140,7 +140,7 @@ void UITask::roomLoginDone(bool ok) {
   bool sent = _core->rooms.login(ci, lv_textarea_get_text(_nav_ta));
   navClosePopup();
   s_login_wait = sent;
-  showToast(sent ? LV_SYMBOL_REFRESH "  Logging in..." : "Login failed - not sent", sent ? 8000 : 2500);
+  showToast(sent ? i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Logging in...")) : TR("Login failed - not sent"), sent ? 8000 : 2500);
 }
 
 // From loop(), on any screen: a login answer (or its timeout).
@@ -153,14 +153,14 @@ void UITask::roomPoll() {
   if (mine) s_login_wait = false;
   bool picking = (_screen == SCR_CHATS || _screen == SCR_HOME) && !_nav_overlay && !locked();   // where it was tapped
   if (o == RoomSessions::LOGGED_IN) {
-    showToast("Logged in", 1200);
+    showToast(TR("Logged in"), 1200);
     if (mine && picking) openDM(s_login_key);
     else if (_screen == SCR_CHATS && !_nav_overlay) refreshChats();
   } else if (o == RoomSessions::LOGIN_FAILED) {
-    showToast("Login failed - wrong password?", 3000);
+    showToast(TR("Login failed - wrong password?"), 3000);
     if (mine && picking) roomLoginPopup(s_login_key);
   } else {
-    showToast("No answer from the room", 3000);
+    showToast(TR("No answer from the room"), 3000);
   }
 }
 
@@ -176,23 +176,23 @@ void UITask::conversationMenu(const uint8_t* pub_key) {
 
   if (!room) {
     lv_obj_t* g = group(panel, nullptr);
-    choiceRow(g, "Alerts", nullptr, "Default\nMuted\nAlways", contactctl::notif(_prefs, ci.id.pub_key), onConvNotif);
-    choiceRow(g, "Sound", nullptr, "Default\nMelody 1\nMelody 2", contactctl::melody(_prefs, ci.id.pub_key), onConvMelody);
+    choiceRow(g, TR("Alerts"), nullptr, TR("Default\nMuted\nAlways"), contactctl::notif(_prefs, ci.id.pub_key), onConvNotif);
+    choiceRow(g, TR("Sound"), nullptr, TR("Default\nMelody 1\nMelody 2"), contactctl::melody(_prefs, ci.id.pub_key), onConvMelody);
   } else {
     bool in = _core->rooms.isLoggedIn(ci.id.pub_key);
-    lv_obj_t* st = label(panel, in ? LV_SYMBOL_OK "  Logged in: you can post"
-                                   : "Not logged in this session", THEME_FONT_SMALL, in ? theme::OK : theme::TEXT_MUTED);
+    lv_obj_t* st = label(panel, in ? i18n::Join(LV_SYMBOL_OK "  ", TR("Logged in: you can post"))
+                                   : TR("Not logged in this session"), THEME_FONT_SMALL, in ? theme::OK : theme::TEXT_MUTED);
     lv_obj_set_width(st, LV_PCT(100));
   }
 
   lv_obj_t* acts = buttonBar(panel);
-  s_fav_btn = barButton(acts, UI_SYMBOL_STAR " Fav", onConvAction, A_FAV);
+  s_fav_btn = barButton(acts, i18n::Join(UI_SYMBOL_STAR " ", TR("Fav")), onConvAction, A_FAV);
   styleSelected(s_fav_btn, contactctl::favourite(ci));
-  if (!room && _core->dmUnread(ci.id.pub_key) > 0) barButton(acts, LV_SYMBOL_OK " Read", onConvAction, A_READ, false);
+  if (!room && _core->dmUnread(ci.id.pub_key) > 0) barButton(acts, i18n::Join(LV_SYMBOL_OK " ", TR("Read")), onConvAction, A_READ, false);
   barButton(acts, UI_SYMBOL_TACK, onConvAction, A_PIN, favslots::findContact(_prefs, ci.id.pub_key) >= 0);
   if (room) {
-    barButton(acts, LV_SYMBOL_EDIT " Login", onConvAction, A_LOGIN, false);
-    if (_core->rooms.isLoggedIn(ci.id.pub_key)) barButton(acts, LV_SYMBOL_CLOSE " Logout", onConvAction, A_LOGOUT, false);
+    barButton(acts, i18n::Join(LV_SYMBOL_EDIT " ", TR("Login")), onConvAction, A_LOGIN, false);
+    if (_core->rooms.isLoggedIn(ci.id.pub_key)) barButton(acts, i18n::Join(LV_SYMBOL_CLOSE " ", TR("Logout")), onConvAction, A_LOGOUT, false);
   }
 }
 
@@ -211,7 +211,7 @@ void UITask::conversationAction(uint8_t act) {
       bool on = !contactctl::favourite(ci);
       if (!contactctl::setFavourite(ci.id.pub_key, on)) break;
       if (s_fav_btn) styleSelected(s_fav_btn, on);
-      showToast(on ? "Added to favourites" : "Removed from favourites", 1200);
+      showToast(on ? TR("Added to favourites") : TR("Removed from favourites"), 1200);
       if (_screen == SCR_CHATS) { buildChats(); conversationMenu(s_key); }   // star / filter
       break;
     }
@@ -229,7 +229,7 @@ void UITask::conversationAction(uint8_t act) {
     case A_LOGOUT:
       _core->rooms.logout(ci.id.pub_key);
       navClosePopup();
-      showToast("Logged out - password forgotten", 2000);
+      showToast(TR("Logged out - password forgotten"), 2000);
       if (_screen == SCR_THREAD) showChats();
       else if (_screen == SCR_CHATS) buildChats();
       break;
@@ -288,7 +288,7 @@ void UITask::messageMenu(int idx) {
   const MsgMeta& m = s_msg_meta[idx];
   s_msg = idx;
   s_msg_key = s_th_rows[idx].key;
-  lv_obj_t* panel = navPopupPanel(m.own ? "My message" : (m.from[0] ? m.from : "Message"), false);
+  lv_obj_t* panel = navPopupPanel(m.own ? TR("My message") : (m.from[0] ? m.from : TR("Message")), false);
 
   const MessageHistory& h = _core->history;
   uint8_t packed = 0; const uint8_t* path = nullptr; bool relay = false;
@@ -335,22 +335,22 @@ void UITask::messageMenu(int idx) {
   s_msg_state = packed | (uint32_t)dm_st << 8;
 
   if (m.own && !m.channel) {   // a DM we sent: its end-to-end delivery, in words
-    const char* st = "Sent"; uint32_t col = theme::TEXT_MUTED;
+    const char* sym = ""; const char* st = TR("Sent"); uint32_t col = theme::TEXT_MUTED;
     switch (dm_st) {
-      case ACK_OK:      st = LV_SYMBOL_OK " Delivered"; col = theme::OK; break;
-      case ACK_FAIL:    st = LV_SYMBOL_CLOSE " Not delivered"; col = theme::FAIL; break;
-      case ACK_PENDING: st = "Sending..."; break;
+      case ACK_OK:      sym = LV_SYMBOL_OK " "; st = TR("Delivered"); col = theme::OK; break;
+      case ACK_FAIL:    sym = LV_SYMBOL_CLOSE " "; st = TR("Not delivered"); col = theme::FAIL; break;
+      case ACK_PENDING: st = TR("Sending..."); break;
       default: break;
     }
-    label(panel, st, THEME_FONT_BODY, col);
+    label(panel, i18n::Join(sym, st), THEME_FONT_BODY, col);
   } else if (relay) {   // our channel post: the repeaters heard passing it on
     char hd[48];
-    if (hops > 0) snprintf(hd, sizeof(hd), "Heard %u repeater%s pass it on", hops, hops == 1 ? "" : "s");
-    else snprintf(hd, sizeof(hd), "No repeater heard passing it on yet");
+    if (hops > 0) snprintf(hd, sizeof(hd), TRP("Heard %u repeater pass it on", "Heard %u repeaters pass it on", hops), hops);
+    else snprintf(hd, sizeof(hd), "%s", TR("No repeater heard passing it on yet"));
     label(panel, hd, THEME_FONT_BODY, hops > 0 ? theme::OK : theme::TEXT_MUTED);
     if (hops > 0) {   // each one an echo of ours: a fan out from us, not a chain
       lv_obj_t* diag = pathDiagram(panel);
-      pathStop(diag, the_mesh.getNodeName(), "you", true, false, theme::ACCENT, true);
+      pathStop(diag, the_mesh.getNodeName(), TR("you"), true, false, theme::ACCENT, true);
       for (uint8_t i = 0; i < hops; i++) {
         char nm[33];
         contactctl::hopName(packed, path, i, nm, sizeof(nm));
@@ -359,23 +359,23 @@ void UITask::messageMenu(int idx) {
     }
   } else {   // incoming: sender, each hop, then us
     lv_obj_t* diag = pathDiagram(panel);
-    pathStop(diag, m.from[0] ? m.from : "Sender", "sender", true, false, theme::ACCENT, true);
+    pathStop(diag, m.from[0] ? m.from : TR("Sender"), TR("sender"), true, false, theme::ACCENT, true);
     for (uint8_t i = 0; i < hops; i++) {
       char nm[33], role[12];
       contactctl::hopName(packed, path, i, nm, sizeof(nm));
-      snprintf(role, sizeof(role), "hop %u", (unsigned)(i + 1));
+      snprintf(role, sizeof(role), TR("hop %u"), (unsigned)(i + 1));
       pathStop(diag, nm, role, false, false, theme::TEXT_MUTED, false);
     }
-    pathStop(diag, the_mesh.getNodeName(), "you", false, true, theme::OK, true);
+    pathStop(diag, the_mesh.getNodeName(), TR("you"), false, true, theme::OK, true);
   }
 
   bool can_reply = !m.own && m.from[0] && _compose_ta;
   const bool route = HopRoute::has(body);   // a bot's {path} reply: the route on the map
   if (!can_reply && m.loc < 0 && !route) return;
   lv_obj_t* acts = buttonBar(panel);
-  if (can_reply) barButton(acts, LV_SYMBOL_EDIT " Reply", onMsgAction, M_REPLY, false);
-  if (m.loc >= 0) barButton(acts, UI_SYMBOL_COMPASS " Set target", onMsgAction, M_TARGET, false);
-  if (route) barButton(acts, UI_SYMBOL_MAP " Route", onMsgAction, M_ROUTE, false);
+  if (can_reply) barButton(acts, i18n::Join(LV_SYMBOL_EDIT " ", TR("Reply")), onMsgAction, M_REPLY, false);
+  if (m.loc >= 0) barButton(acts, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Set target")), onMsgAction, M_TARGET, false);
+  if (route) barButton(acts, i18n::Join(UI_SYMBOL_MAP " ", TR("Route")), onMsgAction, M_ROUTE, false);
 }
 
 // The open message popup, every half second on a conversation: the age in
@@ -427,7 +427,7 @@ void UITask::messageAction(uint8_t act) {
     const MsgLoc& l = s_msg_locs[m.loc];
     navSetTarget(0, nullptr, l.lat, l.lon, l.label);   // a place snapshotted from the text
     char msg[48];
-    snprintf(msg, sizeof(msg), "Target: %s", l.label);
+    snprintf(msg, sizeof(msg), TR("Target: %s"), l.label);
     showToast(msg);
   } else if (act == M_ROUTE && m.pos >= 0) {
     // The way our message went to whoever wrote this: from here, to them.
@@ -435,7 +435,7 @@ void UITask::messageAction(uint8_t act) {
     int32_t lat, lon;
     const bool own = !m.channel && (_core->course.currentLocation(lat, lon) || _core->fixedPosition(lat, lon));   // a channel's: someone else's way
     if (!_core->hop_route.show(text, own, lat, lon, m.channel ? nullptr : _thread_key, m.from)) return;
-    if (_core->hop_route.points() == 0) { showToast("None of its hops has a position"); _core->hop_route.close(); return; }
+    if (_core->hop_route.points() == 0) { showToast(TR("None of its hops has a position")); _core->hop_route.close(); return; }
     _map_nav = true;   // the nodes map (openMap(false)), with the route's bar
     _map_nodes = true;
     _route_show = true;

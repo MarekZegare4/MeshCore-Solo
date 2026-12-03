@@ -26,14 +26,14 @@ class LiveShareScreen : public UIScreen {
   static const int ROW_COUNT = 8;
   static Row rows(int i) {
     static const Row R[ROW_COUNT] = {
-      { K_TRACK,  "Track loc" },
-      { K_AUTO,   "Auto share" },
-      { K_DURATION, "Stop after" },
-      { K_TARGET, "To" },
-      { K_SCOPE,  "Scope" },
-      { K_MOVE,   "Move" },
-      { K_GAP,    "Min gap" },
-      { K_HB,     "Heartbeat" },
+      { K_TRACK,  TRN("Track loc") },
+      { K_AUTO,   TRN("Auto share") },
+      { K_DURATION, TRN("Stop after") },
+      { K_TARGET, TRN("To") },
+      { K_SCOPE,  TRN("Scope") },
+      { K_MOVE,   TRN("Move") },
+      { K_GAP,    TRN("Min gap") },
+      { K_HB,     TRN("Heartbeat") },
     };
     return R[i];
   }
@@ -45,17 +45,17 @@ public:
 
   // Resolve the configured target's display name (channel name or contact name).
   void currentTargetName(char* buf, int n) {
-    if (!_prefs) { snprintf(buf, n, "none"); return; }
+    if (!_prefs) { snprintf(buf, n, "%s", TR("none")); return; }
     if (_prefs->loc_share_target_type == 0) {
       ChannelDetails ch;
       if (the_mesh.getChannel(_prefs->loc_share_channel_idx, ch) && ch.name[0])
         snprintf(buf, n, "%s", ch.name);
       else
-        snprintf(buf, n, "Ch %d", (int)_prefs->loc_share_channel_idx);
+        snprintf(buf, n, TR("Ch %d"), (int)_prefs->loc_share_channel_idx);
     } else {
       ContactInfo* c = the_mesh.lookupContactByPubKey(_prefs->loc_share_dm_prefix, NodePrefs::FAVOURITE_PREFIX_LEN);
       if (c) snprintf(buf, n, "%s", c->name);
-      else   snprintf(buf, n, "(contact?)");
+      else   snprintf(buf, n, "%s", TR("(contact?)"));
     }
   }
 
@@ -77,7 +77,7 @@ public:
         // 0 = follow the target; n>0 = scope-list index n-1 ("*" first).
         uint8_t v = _prefs ? _prefs->loc_share_scope : 0;
         const ScopeList& sl = the_mesh.scopeList();
-        if (v == 0 || v > sl.count + 1) snprintf(buf, n, "Target");
+        if (v == 0 || v > sl.count + 1) snprintf(buf, n, "%s", TR("Target"));
         else                            snprintf(buf, n, "%s", sl.name(v - 1));
         break;
       }
@@ -87,13 +87,13 @@ public:
       case K_GAP: {
         uint16_t s = NodePrefs::locShareIntervalSecs(_prefs ? _prefs->loc_share_interval_idx : 1);
         if (s < 60) snprintf(buf, n, "%u s", (unsigned)s);
-        else        snprintf(buf, n, "%u min", (unsigned)(s / 60));
+        else        snprintf(buf, n, TR("%u min"), (unsigned)(s / 60));
         break;
       }
       case K_HB: {
         uint16_t s = NodePrefs::locShareHeartbeatSecs(_prefs ? _prefs->loc_share_heartbeat_idx : 0);
-        if (s == 0) snprintf(buf, n, "Off");
-        else        snprintf(buf, n, "%u min", (unsigned)(s / 60));
+        if (s == 0) snprintf(buf, n, "%s", TR("Off"));
+        else        snprintf(buf, n, TR("%u min"), (unsigned)(s / 60));
         break;
       }
       default: buf[0] = '\0';
@@ -103,7 +103,7 @@ public:
   int render(DisplayDriver& display) override {
     display.setTextSize(1);
     display.setColor(UIColor::primary_txt);
-    drawScreenHeader(display, "Live share");
+    drawScreenHeader(display, TR("Live share"));
 
     int mq_delay = 0;
     drawList(display, ROW_COUNT, _sel, _scroll, [&](int i, int y, bool sel, int reserve) {
@@ -111,7 +111,7 @@ public:
       drawRowSelection(display, y, sel, reserve);
       char val[24];
       valueLabel(r.kind, val, sizeof(val));
-      int mqr = info::listRow(display, y, r.label, val, sel, reserve);
+      int mqr = info::listRow(display, y, i18n::tr(r.label), val, sel, reserve);
       if (mqr > 0) mq_delay = mqr;
     });
     if (_gps_ask.active) _gps_ask.render(display);
@@ -129,9 +129,9 @@ public:
       case K_AUTO:
         // With the GPS off nothing would go out: asked first, as Trail does.
         if (!_prefs->loc_share_enabled && _task->hasGPS() && !_task->getGPSState()) {
-          _gps_ask.begin("GPS is off", 2);   // the action first, as Trail's: nothing is lost
-          _gps_ask.addItem("Enable GPS & share");
-          _gps_ask.addItem("Cancel");
+          _gps_ask.begin(TR("GPS is off"), 2);   // the action first, as Trail's: nothing is lost
+          _gps_ask.addItem(TR("Enable GPS & share"));
+          _gps_ask.addItem(TR("Cancel"));
           return;
         }
         _task->core().live_share.setEnabled(!_prefs->loc_share_enabled);
@@ -187,7 +187,7 @@ public:
       list[n].type = 1; list[n].ch = 0;
       memcpy(list[n].prefix, pre, NodePrefs::FAVOURITE_PREFIX_LEN); n++;
     }
-    if (n == 0) { _task->showAlert("No channels/favs", 1200); return; }
+    if (n == 0) { _task->showAlert(TR("No channels/favs"), 1200); return; }
     int cur = -1;
     for (int i = 0; i < n; i++) {
       if (list[i].type != _prefs->loc_share_target_type) continue;
@@ -206,7 +206,7 @@ public:
         _task->toggleGPS(false);
         _task->core().live_share.setEnabled(true);
         _dirty = true;
-        _task->showAlert("GPS on, sharing", 1200);
+        _task->showAlert(TR("GPS on, sharing"), 1200);
       }
       return true;
     }

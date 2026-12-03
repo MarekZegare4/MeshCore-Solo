@@ -90,7 +90,7 @@ inline void drawEdgeArrow(DisplayDriver& display, int x, int y_mid, int dir) {
 // (a context-menu hint, a counter) clear. Also draws the header separator.
 inline void draw(DisplayDriver& display, const char* const* labels, int count, int active, int right_reserve = 0) {
   const int pad = 3, gap = 2;
-  const int aw = display.getTextWidth(labels[active]) + pad * 2;
+  const int aw = display.getTextWidth(i18n::tr(labels[active])) + pad * 2;
   const int ax = display.width() / 2 - aw / 2;
   const int rx_limit = display.width() - right_reserve;
 
@@ -105,15 +105,15 @@ inline void draw(DisplayDriver& display, const char* const* labels, int count, i
       int li = (active - k + count) % count;
       int ri = (active + k) % count;
       if (lfit) {
-        int w = display.getTextWidth(labels[li]) + pad * 2;
-        if (lx - w >= edge) { if (paint) drawPill(display, lx - w, w, labels[li], false); lx -= w + gap; shown++; }
+        int w = display.getTextWidth(i18n::tr(labels[li])) + pad * 2;
+        if (lx - w >= edge) { if (paint) drawPill(display, lx - w, w, i18n::tr(labels[li]), false); lx -= w + gap; shown++; }
         else lfit = false;
       }
       // Skip the right side when it lands on the same tab as the left (the
       // single opposite tab on an even count) so it isn't drawn twice.
       if (rfit && ri != li) {
-        int w = display.getTextWidth(labels[ri]) + pad * 2;
-        if (rx + w <= rx_limit - edge) { if (paint) drawPill(display, rx, w, labels[ri], false); rx += w + gap; shown++; }
+        int w = display.getTextWidth(i18n::tr(labels[ri])) + pad * 2;
+        if (rx + w <= rx_limit - edge) { if (paint) drawPill(display, rx, w, i18n::tr(labels[ri]), false); rx += w + gap; shown++; }
         else rfit = false;
       }
     }
@@ -131,18 +131,18 @@ inline void draw(DisplayDriver& display, const char* const* labels, int count, i
       // one centred (it's the new one's neighbour) and easing over to it.
       t.p = easeOut(el, TURN_MS);
       t.drawn = true;
-      const int wf = display.getTextWidth(labels[t.from]) + pad * 2;
+      const int wf = display.getTextWidth(i18n::tr(labels[t.from])) + pad * 2;
       const int sh = (int)(t.dir * (aw / 2 + gap + wf / 2) * (1.0f - t.p) + 0.5f * t.dir);
-      drawPill(display, ax + sh, aw, labels[active], true);
+      drawPill(display, ax + sh, aw, i18n::tr(labels[active]), true);
       int lx = ax - gap + sh, rx = ax + aw + gap + sh;
       for (int k = 1; k <= count / 2; k++) {
         const int li = (active - k + count) % count, ri = (active + k) % count;
-        const int wl = display.getTextWidth(labels[li]) + pad * 2;
-        if (lx > 0) drawPill(display, lx - wl, wl, labels[li], false);
+        const int wl = display.getTextWidth(i18n::tr(labels[li])) + pad * 2;
+        if (lx > 0) drawPill(display, lx - wl, wl, i18n::tr(labels[li]), false);
         lx -= wl + gap;
         if (ri == li) break;
-        const int wr = display.getTextWidth(labels[ri]) + pad * 2;
-        if (rx < rx_limit) drawPill(display, rx, wr, labels[ri], false);
+        const int wr = display.getTextWidth(i18n::tr(labels[ri])) + pad * 2;
+        if (rx < rx_limit) drawPill(display, rx, wr, i18n::tr(labels[ri]), false);
         rx += wr + gap;
       }
       // Seen through the window the settled bar spans, with its arrows: the
@@ -164,7 +164,7 @@ inline void draw(DisplayDriver& display, const char* const* labels, int count, i
     }
   }
 
-  drawPill(display, ax, aw, labels[active], true);
+  drawPill(display, ax, aw, i18n::tr(labels[active]), true);
   Fit f = layout(0, false);
   if (f.shown < count && f.left_free < arr + 1 && f.right_free < arr + 1)
     f = layout(arr + 2, true);       // no room for an arrow anywhere: give up a tab for them

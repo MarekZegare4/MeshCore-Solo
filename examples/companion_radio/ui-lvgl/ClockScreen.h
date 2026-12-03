@@ -289,13 +289,13 @@ void UITask::clockTab(int tab) {
 
 void UITask::buildClock() {
   using namespace clockview;
-  lv_obj_t* body = newScreen("Clock", true);
+  lv_obj_t* body = newScreen(TR("Clock"), true);
   lv_obj_set_style_pad_row(body, 6, 0);
   lv_obj_set_scrollable(body, false);
   s_big = s_go_lbl = s_alarm_sw = s_cal = nullptr;
 
   // Tabs
-  static const char* TABS[TAB_COUNT + 1] = { "Alarm", "Timer", "Stopwatch", "Calendar", "" };
+  static const char* TABS[TAB_COUNT + 1] = { TRN("Alarm"), TRN("Timer"), TRN("Stopwatch"), TRN("Calendar"), "" };
   lv_obj_t* tabs = segmented(body, TABS, s_tab, LV_PCT(100), theme::TAB_H, theme::SURFACE);
   lv_obj_add_event_cb(tabs, onClockTab, LV_EVENT_VALUE_CHANGED, NULL);
 
@@ -317,18 +317,18 @@ void UITask::buildClock() {
     lv_obj_set_style_pad_column(on, 8, 0);
     lv_obj_set_style_pad_bottom(on, 4, 0);
     lv_obj_t* sw = s_alarm_sw = switchCreate(on, _prefs->alarm_on, nullptr, nullptr);
-    label(on, "Alarm on", THEME_FONT_SMALL, theme::TEXT_MUTED);
+    label(on, TR("Alarm on"), THEME_FONT_SMALL, theme::TEXT_MUTED);
     lv_obj_add_event_cb(sw, onAlarmSwitch, LV_EVENT_VALUE_CHANGED, NULL);
-    label(col, "Repeat", THEME_FONT_SMALL, theme::TEXT_MUTED);
+    label(col, TR("Repeat"), THEME_FONT_SMALL, theme::TEXT_MUTED);
     char opts[48];
     int o = 0;
     for (uint8_t i = 0; i < NodePrefs::ALARM_REPEAT_COUNT; i++)
-      o += snprintf(opts + o, sizeof(opts) - o, "%s%s", i ? "\n" : "", i ? NodePrefs::alarmRepeatLabel(i) : "Once");
-    lv_obj_t* dd = choiceCreate(col, opts, NodePrefs::alarmRepeatIdxForMask(_prefs->alarm_repeat_mask), "Repeat");
+      o += snprintf(opts + o, sizeof(opts) - o, "%s%s", i ? "\n" : "", i ? i18n::tr(NodePrefs::alarmRepeatLabel(i)) : TR("Once"));
+    lv_obj_t* dd = choiceCreate(col, opts, NodePrefs::alarmRepeatIdxForMask(_prefs->alarm_repeat_mask), TR("Repeat"));
     lv_obj_set_width(dd, 112);
     lv_obj_add_event_cb(dd, onAlarmRepeat, LV_EVENT_VALUE_CHANGED, NULL);
     bool synced = rtc_clock.getCurrentTime() > 1000000000UL;
-    label(body, synced ? "Rings at this local time (Settings time zone)." : "The clock isn't set yet: the alarm waits for a time sync.",
+    label(body, synced ? TR("Rings at this local time (Settings time zone).") : TR("The clock isn't set yet: the alarm waits for a time sync."),
           THEME_FONT_SMALL, theme::TEXT_MUTED);
     return;
   }
@@ -337,13 +337,13 @@ void UITask::buildClock() {
     struct tm t;
     bool synced = localTime(_prefs, t);
     if (!synced) {
-      label(body, "The clock isn't set yet: no date to show.", THEME_FONT_BODY, theme::TEXT_MUTED);
+      label(body, TR("The clock isn't set yet: no date to show."), THEME_FONT_BODY, theme::TEXT_MUTED);
       return;
     }
-    static const char* const LONG_MONTHS[] = { "January", "February", "March", "April", "May", "June", "July",
-                                               "August", "September", "October", "November", "December" };
+    static const char* const LONG_MONTHS[] = { TRN("January"), TRN("February"), TRN("March"), TRN("April"), TRN("May"), TRN("June"), TRN("July"),
+                                               TRN("August"), TRN("September"), TRN("October"), TRN("November"), TRN("December") };
     char title[24];   // the month on the header's right: the grid gets the height
-    snprintf(title, sizeof(title), "%s %d", LONG_MONTHS[t.tm_mon], t.tm_year + 1900);
+    snprintf(title, sizeof(title), "%s %d", i18n::tr(LONG_MONTHS[t.tm_mon]), t.tm_year + 1900);
     if (_header) lv_obj_align(label(_header, title, THEME_FONT_TITLE, theme::TEXT_MUTED), LV_ALIGN_RIGHT_MID, -theme::PAD, 0);
     s_cal_tm = t;
     s_cal_marks = calmath::alarmDays(t, _prefs->alarm_on, _prefs->alarm_repeat_mask, _prefs->alarm_hour, _prefs->alarm_min);
@@ -394,7 +394,7 @@ void UITask::buildClock() {
     lv_obj_set_style_radius(rs, theme::RADIUS, 0);
     lv_obj_set_style_bg_color(rs, lv_color_hex(theme::SURFACE), 0);
     lv_obj_add_event_cb(rs, onClockAct, LV_EVENT_CLICKED, (void*)(uintptr_t)ACT_RESET);
-    lv_obj_center(label(rs, LV_SYMBOL_REFRESH " Reset", THEME_FONT_BODY, theme::TEXT));
+    lv_obj_center(label(rs, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Reset")), THEME_FONT_BODY, theme::TEXT));
   }
   refreshClock();
 }
@@ -418,14 +418,14 @@ void UITask::refreshClock() {
       fmtRemaining(b, sizeof(b), _core->clock.timerRemainingMs());
       setText(s_big, b);
     }
-    if (s_go_lbl) setText(s_go_lbl, running ? LV_SYMBOL_STOP " Stop" : LV_SYMBOL_PLAY " Start");
+    if (s_go_lbl) setText(s_go_lbl, running ? i18n::Join(LV_SYMBOL_STOP " ", TR("Stop")) : i18n::Join(LV_SYMBOL_PLAY " ", TR("Start")));
   } else if (s_tab == TAB_STOPWATCH) {
     if (s_big) {
       char b[16];
       fmtStopwatch(b, sizeof(b), swElapsed());
       setText(s_big, b);
     }
-    if (s_go_lbl) setText(s_go_lbl, s_sw_running ? LV_SYMBOL_PAUSE " Stop" : LV_SYMBOL_PLAY " Start");
+    if (s_go_lbl) setText(s_go_lbl, s_sw_running ? i18n::Join(LV_SYMBOL_PAUSE " ", TR("Stop")) : i18n::Join(LV_SYMBOL_PLAY " ", TR("Start")));
   }
 }
 
@@ -435,7 +435,7 @@ void UITask::clockAction(uint8_t act) {
     if (_core->clock.isTimerRunning()) _core->clock.stopTimer();
     else {
       uint32_t ms = ((uint32_t)s_timer_h * 3600 + s_timer_m * 60 + s_timer_s) * 1000UL;
-      if (ms == 0) { showToast("Set a time first"); return; }
+      if (ms == 0) { showToast(TR("Set a time first")); return; }
       _core->clock.startTimer(ms);
     }
     buildClock();
@@ -483,7 +483,7 @@ void UITask::showRing(const char* text) {
     lv_obj_set_style_shadow_width(b, 0, 0);
     lv_obj_set_style_radius(b, theme::RADIUS, 0);
     lv_obj_add_event_cb(b, onRingDismiss, LV_EVENT_CLICKED, NULL);
-    lv_obj_center(label(b, "Dismiss", THEME_FONT_LARGE, theme::TEXT));
+    lv_obj_center(label(b, TR("Dismiss"), THEME_FONT_LARGE, theme::TEXT));
     stylePrimary(b);
   }
   lv_label_set_text(s_ring_lbl, text);

@@ -63,7 +63,7 @@ class ChannelsView {
   // (ui-core/ChannelControl.h), shared with ui-lvgl.
   void report(chanctl::Result r, const char* ok_text) {
     if (r == chanctl::OK) { _task->showAlert(ok_text, 1000); _mode = OFF; }
-    else if (r == chanctl::BAD_SECRET) _task->showAlert("Invalid secret", 1400);
+    else if (r == chanctl::BAD_SECRET) _task->showAlert(TR("Invalid secret"), 1400);
     else _task->showAlert(chanctl::resultText(r), 1400);
   }
 
@@ -71,19 +71,19 @@ class ChannelsView {
   // channel's name and secret are both fixed.
   void commitPublic() {
     chanctl::Result r = chanctl::addPublic();
-    if (r == chanctl::EXISTS) { _task->showAlert("Already added", 1200); _mode = OFF; return; }
-    report(r, "Channel added");
+    if (r == chanctl::EXISTS) { _task->showAlert(TR("Already added"), 1200); _mode = OFF; return; }
+    report(r, TR("Channel added"));
     _mode = OFF;
   }
 
   void commit() {
     if (_mode == ADD_HASHTAG) {
-      if (_topic[0] == '\0') { _task->showAlert("Topic required", 1200); return; }
-      report(chanctl::addHashtag(_topic), "Channel added");
+      if (_topic[0] == '\0') { _task->showAlert(TR("Topic required"), 1200); return; }
+      report(chanctl::addHashtag(_topic), TR("Channel added"));
       return;
     }
     report(chanctl::savePrivate(_idx, _name, _secret_text, _hex_mode),
-           _mode == ADD ? "Channel added" : "Channel updated");
+           _mode == ADD ? TR("Channel added") : TR("Channel updated"));
   }
 
 public:
@@ -118,44 +118,44 @@ public:
     const int step = display.lineStep();
 
     if (_mode == TYPE_PICK) {
-      drawScreenHeader(display, "Add channel");
-      static const char* TYPE_LABELS[3] = { "Public", "Hashtag", "Private" };
+      drawScreenHeader(display, TR("Add channel"));
+      static const char* TYPE_LABELS[3] = { TRN("Public"), TRN("Hashtag"), TRN("Private") };
       for (int i = 0; i < 3; i++) {
         int y = top + i * step;
         display.drawSelectionRow(0, y - 1, display.width(), step - 1, i == _type_sel);
-        display.drawTextEllipsized(2, y, display.width() - 4, TYPE_LABELS[i]);
+        display.drawTextEllipsized(2, y, display.width() - 4, i18n::tr(TYPE_LABELS[i]));
         display.setColor(UIColor::primary_txt);
       }
       return 1000;
     }
 
     if (_mode == ADD_HASHTAG) {
-      drawScreenHeader(display, "Add channel");
+      drawScreenHeader(display, TR("Add channel"));
       int mq_delay = 0;
       for (int i = 0; i < 2; i++) {
         int y = top + i * step;
         bool sel = (i == _sel);
-        if (i == 1) { drawButton(display, (display.width() - buttonWidth(display, "Save")) / 2, y, "Save", sel); continue; }
+        if (i == 1) { drawButton(display, (display.width() - buttonWidth(display, TR("Save"))) / 2, y, TR("Save"), sel); continue; }
         display.drawSelectionRow(0, y - 1, display.width(), step - 1, sel);
-        int r = info::valueRow(display, y, "Topic", _topic[0] ? _topic : "(none)", sel, 0);
+        int r = info::valueRow(display, y, TR("Topic"), _topic[0] ? _topic : TR("(none)"), sel, 0);
         if (r > 0) mq_delay = r;
         display.setColor(UIColor::primary_txt);
       }
       return (mq_delay > 0 && mq_delay < 1000) ? mq_delay : 1000;
     }
 
-    drawScreenHeader(display, _mode == ADD ? "Add channel" : "Edit channel");
+    drawScreenHeader(display, _mode == ADD ? TR("Add channel") : TR("Edit channel"));
     int mq_delay = 0;
     for (int i = 0; i < 3; i++) {
       int y = top + i * step;
       bool sel = (i == _sel);
-      if (i == 2) { drawButton(display, (display.width() - buttonWidth(display, "Save")) / 2, y, "Save", sel); continue; }
+      if (i == 2) { drawButton(display, (display.width() - buttonWidth(display, TR("Save"))) / 2, y, TR("Save"), sel); continue; }
       display.drawSelectionRow(0, y - 1, display.width(), step - 1, sel);
       // valueRow cuts a long name/secret (scrolling it while selected) rather
       // than letting print() wrap it onto the next row's line.
-      int r = i == 0 ? info::valueRow(display, y, "Name", _name[0] ? _name : "(none)", sel, 0)
-                     : info::valueRow(display, y, _hex_mode ? "Secret (hex)" : "Secret (phrase)",
-                                      _secret_text[0] ? _secret_text : "(none)", sel, 0);
+      int r = i == 0 ? info::valueRow(display, y, TR("Name"), _name[0] ? _name : TR("(none)"), sel, 0)
+                     : info::valueRow(display, y, _hex_mode ? TR("Secret (hex)") : TR("Secret (phrase)"),
+                                      _secret_text[0] ? _secret_text : TR("(none)"), sel, 0);
       if (r > 0) mq_delay = r;
       display.setColor(UIColor::primary_txt);
     }
@@ -193,7 +193,7 @@ public:
       if (c == KEY_UP)   { _sel = (_sel > 0) ? _sel - 1 : 1; return true; }
       if (c == KEY_DOWN) { _sel = (_sel < 1) ? _sel + 1 : 0; return true; }
       if (c == KEY_ENTER) {
-        if (_sel == 0) { _kb_field = 2; openKb(_topic, sizeof(_topic) - 1, "Hashtag"); }
+        if (_sel == 0) { _kb_field = 2; openKb(_topic, sizeof(_topic) - 1, TR("Hashtag")); }
         else            commit();
       }
       return true;
@@ -208,8 +208,8 @@ public:
       return true;
     }
     if (c == KEY_ENTER) {
-      if      (_sel == 0) { _kb_field = 0; openKb(_name, sizeof(_name) - 1, "Name"); }
-      else if (_sel == 1) { _kb_field = 1; openKb(_secret_text, _hex_mode ? 32 : (int)sizeof(_secret_text) - 1, "Secret"); }
+      if      (_sel == 0) { _kb_field = 0; openKb(_name, sizeof(_name) - 1, TR("Name")); }
+      else if (_sel == 1) { _kb_field = 1; openKb(_secret_text, _hex_mode ? 32 : (int)sizeof(_secret_text) - 1, TR("Secret")); }
       else                 commit();
       return true;
     }

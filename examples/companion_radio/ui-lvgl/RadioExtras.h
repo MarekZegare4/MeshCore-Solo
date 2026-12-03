@@ -36,7 +36,7 @@ static void onScopeAction(lv_event_t* e)  { s_ui->scopeAction((uint8_t)(uintptr_
 // The Radio screen's lower sections, under the parameters.
 void UITask::buildRadioExtras(lv_obj_t* body) {
   NodePrefs* p = _prefs;
-  lv_obj_t* g = group(body, "MY PRESETS");
+  lv_obj_t* g = group(body, TR("MY PRESETS"));
   for (int i = 0; i < NodePrefs::USER_RADIO_PRESET_MAX; i++) {
     const NodePrefs::UserRadioPreset& u = p->user_radio_presets[i];
     if (!u.name[0]) continue;
@@ -45,16 +45,16 @@ void UITask::buildRadioExtras(lv_obj_t* body) {
     lv_obj_t* row = listRow(g, u.name, sub, onPresetRow, (void*)(uintptr_t)i);
     if (radioParamsMatchPreset(p->freq, p->bw, p->sf, p->cr, u.freq, u.bw, u.sf, u.cr)) rowCheck(row);
   }
-  actionRow(g, LV_SYMBOL_PLUS "  Save current settings", onPresetSave, NULL, theme::ACCENT);
-  if (radioctl::userPresetsFull(p)) groupNote(body, "All 4 used - a new name replaces the oldest.");
+  actionRow(g, i18n::Join(LV_SYMBOL_PLUS "  ", TR("Save current settings")), onPresetSave, NULL, theme::ACCENT);
+  if (radioctl::userPresetsFull(p)) groupNote(body, TR("All 4 used - a new name replaces the oldest."));
 
-  g = group(body, "SCOPE");
+  g = group(body, TR("SCOPE"));
   const ScopeList& sl = the_mesh.scopeList();
   char sub[48];
-  if (sl.count == 0) snprintf(sub, sizeof(sub), "None set up - messages go everywhere");
-  else snprintf(sub, sizeof(sub), "Default: %s  (%u set up)", sl.default_idx ? sl.name(sl.default_idx) : "no scope",
+  if (sl.count == 0) snprintf(sub, sizeof(sub), "%s", TR("None set up - messages go everywhere"));
+  else snprintf(sub, sizeof(sub), TR("Default: %s  (%u set up)"), sl.default_idx ? sl.name(sl.default_idx) : TR("no scope"),
                 (unsigned)sl.count);
-  listRow(g, "Scopes", sub, onOpenScopes, NULL);
+  listRow(g, TR("Scopes"), sub, onOpenScopes, NULL);
 }
 
 // ── My presets ────────────────────────────────────────────────────────────────
@@ -69,8 +69,8 @@ void UITask::presetMenu(int slot) {
   snprintf(info, sizeof(info), "%.3f MHz, SF%u, BW %g kHz, CR 4/%u", u.freq, (unsigned)u.sf, (double)u.bw, (unsigned)u.cr);
   label(panel, info, THEME_FONT_BODY, theme::TEXT);
   lv_obj_t* acts = buttonBar(panel);
-  barButton(acts, LV_SYMBOL_OK " Use", onPresetAction, radiox::P_USE, true);
-  barButton(acts, LV_SYMBOL_TRASH " Delete", onPresetAction, radiox::P_DELETE, false);
+  barButton(acts, i18n::Join(LV_SYMBOL_OK " ", TR("Use")), onPresetAction, radiox::P_USE, true);
+  barButton(acts, i18n::Join(LV_SYMBOL_TRASH " ", TR("Delete")), onPresetAction, radiox::P_DELETE, false);
 }
 
 void UITask::presetAction(uint8_t act) {
@@ -85,13 +85,13 @@ void UITask::presetAction(uint8_t act) {
       prefsSave();
       navClosePopup();
       rebuildRadio();
-      showToast("Preset in use");
+      showToast(TR("Preset in use"));
       break;
     case P_DELETE: {
       char t[40];
-      snprintf(t, sizeof(t), "Delete %s?", u.name);
-      confirmBody(navPopupPanel(t, false), "Removes the saved preset. The radio settings stay as they are.",
-                  LV_SYMBOL_TRASH "  Delete", onPresetAction, P_DELETE_GO);
+      snprintf(t, sizeof(t), TR("Delete %s?"), u.name);
+      confirmBody(navPopupPanel(t, false), TR("Removes the saved preset. The radio settings stay as they are."),
+                  i18n::Join(LV_SYMBOL_TRASH "  ", TR("Delete")), onPresetAction, P_DELETE_GO);
       break;
     }
     case P_DELETE_GO:
@@ -109,8 +109,8 @@ void UITask::radioNamePopup(uint8_t what) {
   using namespace radiox;
   if (!_prefs) return;
   s_naming = what;
-  const char* title = what == N_PRESET ? "Preset name" : what == N_SCOPE_ADD ? "New scope" : "Scope name";
-  const char* hint = what == N_PRESET ? "e.g. Hiking" : "Region name, e.g. pl-maz";
+  const char* title = what == N_PRESET ? TR("Preset name") : what == N_SCOPE_ADD ? TR("New scope") : TR("Scope name");
+  const char* hint = what == N_PRESET ? TR("e.g. Hiking") : TR("Region name, e.g. pl-maz");
   size_t cap = what == N_PRESET ? sizeof(_prefs->user_radio_presets[0].name) - 1 : sizeof(ScopeEntry::name) - 1;
   TextEntry t = { title, onRadioNameKb };
   t.hint = hint;
@@ -124,18 +124,18 @@ void UITask::radioNameDone(bool ok) {
   if (!ok || !_nav_ta || !_prefs) { navClosePopup(); return; }
   char name[32];
   snprintf(name, sizeof(name), "%s", lv_textarea_get_text(_nav_ta));
-  if (!name[0]) { showToast("Name can't be empty"); return; }
+  if (!name[0]) { showToast(TR("Name can't be empty")); return; }
   const char* toast = nullptr;
   if (s_naming == N_PRESET) {
     NodePrefs* p = _prefs;
     radioctl::saveUserPreset(p, name, p->freq, p->bw, p->sf, p->cr);
     prefsSave();
-    toast = "Preset saved";
+    toast = TR("Preset saved");
   } else if (s_naming == N_SCOPE_ADD) {
-    toast = the_mesh.addScope(name) ? "Scope added" : "The list is full";
+    toast = the_mesh.addScope(name) ? TR("Scope added") : TR("The list is full");
   } else {
     the_mesh.renameScope((uint8_t)s_scope, name);
-    toast = "Scope renamed";
+    toast = TR("Scope renamed");
   }
   navClosePopup();
   if (_screen == SCR_RADIO) rebuildRadio();
@@ -151,18 +151,18 @@ void UITask::showScopes() {
 }
 
 void UITask::buildScopes() {
-  lv_obj_t* body = newScreen("Scopes", true);
+  lv_obj_t* body = newScreen(TR("Scopes"), true);
   const ScopeList& sl = the_mesh.scopeList();
-  if (_header && sl.count < ScopeList::MAX_SCOPE_ENTRIES) headerButton(_header, LV_SYMBOL_PLUS " Add", onScopeAdd, 4, NULL);
+  if (_header && sl.count < ScopeList::MAX_SCOPE_ENTRIES) headerButton(_header, i18n::Join(LV_SYMBOL_PLUS " ", TR("Add")), onScopeAdd, 4, NULL);
   lv_obj_t* g = group(body, nullptr);
   for (uint8_t i = 0; i <= sl.count; i++) {
     bool def = i == sl.default_idx;
-    const char* sub = def ? "Default" : i == 0 ? "Reaches every repeater" : nullptr;
-    lv_obj_t* row = listRow(g, i == 0 ? "*  (no scope)" : sl.name(i), sub, onScopeRow, (void*)(uintptr_t)i);
+    const char* sub = def ? TR("Default") : i == 0 ? TR("Reaches every repeater") : nullptr;
+    lv_obj_t* row = listRow(g, i == 0 ? TR("*  (no scope)") : sl.name(i), sub, onScopeRow, (void*)(uintptr_t)i);
     if (def) rowCheck(row);
   }
-  groupNote(body, "A scope keeps messages within a region's repeaters. The default is used for direct messages "
-                  "and relaying; each channel picks its own in its options.");
+  groupNote(body, TR("A scope keeps messages within a region's repeaters. The default is used for direct messages "
+                  "and relaying; each channel picks its own in its options."));
 }
 
 void UITask::scopeMenu(int idx) {
@@ -170,14 +170,14 @@ void UITask::scopeMenu(int idx) {
   if (idx < 0 || idx > sl.count) return;
   radiox::s_scope = idx;
   bool def = idx == sl.default_idx;
-  lv_obj_t* panel = navPopupPanel(idx == 0 ? "* (no scope)" : sl.name((uint8_t)idx), false);
-  if (def) noteLabel(panel, "This is the default: direct messages and relaying use it.");
+  lv_obj_t* panel = navPopupPanel(idx == 0 ? TR("* (no scope)") : sl.name((uint8_t)idx), false);
+  if (def) noteLabel(panel, TR("This is the default: direct messages and relaying use it."));
   if (idx == 0 && def) return;   // nothing else to do with "*"
   lv_obj_t* acts = buttonBar(panel);
-  if (!def) barButton(acts, LV_SYMBOL_OK " Default", onScopeAction, radiox::S_DEFAULT, true);
+  if (!def) barButton(acts, i18n::Join(LV_SYMBOL_OK " ", TR("Default")), onScopeAction, radiox::S_DEFAULT, true);
   if (idx > 0) {
-    barButton(acts, LV_SYMBOL_EDIT " Rename", onScopeAction, radiox::S_RENAME, false);
-    barButton(acts, LV_SYMBOL_TRASH " Delete", onScopeAction, radiox::S_DELETE, false);
+    barButton(acts, i18n::Join(LV_SYMBOL_EDIT " ", TR("Rename")), onScopeAction, radiox::S_RENAME, false);
+    barButton(acts, i18n::Join(LV_SYMBOL_TRASH " ", TR("Delete")), onScopeAction, radiox::S_DELETE, false);
   }
 }
 
@@ -190,7 +190,7 @@ void UITask::scopeAction(uint8_t act) {
       the_mesh.setDefaultScope((uint8_t)s_scope);
       navClosePopup();
       buildScopes();
-      showToast("Default for direct messages and relaying");
+      showToast(TR("Default for direct messages and relaying"));
       break;
     case S_RENAME:
       if (s_scope > 0) radioNamePopup(N_SCOPE_RENAME);
@@ -198,10 +198,10 @@ void UITask::scopeAction(uint8_t act) {
     case S_DELETE: {
       if (s_scope == 0) break;
       char t[40];
-      snprintf(t, sizeof(t), "Delete %s?", sl.name((uint8_t)s_scope));
+      snprintf(t, sizeof(t), TR("Delete %s?"), sl.name((uint8_t)s_scope));
       confirmBody(navPopupPanel(t, false),
-                  "Channels using it follow the default again. If it is the default, * becomes the default.",
-                  LV_SYMBOL_TRASH "  Delete", onScopeAction, S_DELETE_GO);
+                  TR("Channels using it follow the default again. If it is the default, * becomes the default."),
+                  i18n::Join(LV_SYMBOL_TRASH "  ", TR("Delete")), onScopeAction, S_DELETE_GO);
       break;
     }
     case S_DELETE_GO:

@@ -1,4 +1,5 @@
 #pragma once
+#include "../i18n/I18n.h"
 // The bot's ! commands as a table: which ones a target (channel, room, direct)
 // answers. A target keeps a mask of the ones switched off, so 0 is all of them
 // and a command added later starts on. No radio and no prefs here, so it's
@@ -18,20 +19,20 @@ enum Id : uint8_t { PING, BATT, TEMP, TIME, LOC, HOPS, PATH, SNR, DIST, STATUS, 
 struct Cmd { const char* name; const char* label; const char* hint; };
 
 static const Cmd CMDS[COUNT] = {
-  { "ping",    "!ping",         "Answers pong" },
-  { "batt",    "!batt",         "Battery" },
-  { "temp",    "!temp",         "Temperature" },
-  { "time",    "!time",         "Clock" },
-  { "loc",     "!loc position", "Off: hidden in !status, !dist, !gps fix too" },
-  { "hops",    "!hops",         "Hops the command took" },
-  { "path",    "!path",         "The route it came by" },
-  { "snr",     "!snr",          "How its last hop was heard" },
-  { "dist",    "!dist",         "How far the sender is, and which way" },
-  { "status",  "!status",       "Battery, position and time" },
-  { "help",    "!help",         "The list of commands" },
-  { "gps",     "!gps",          "Action: on, off, fix" },
-  { "buzz",    "!buzz",         "Action: buzzer, !buzz 20 = 20 s" },
-  { "advert",  "!advert",       "Action: sends an advert" },
+  { "ping",    "!ping",         TRN("Answers pong") },
+  { "batt",    "!batt",         TRN("Battery") },
+  { "temp",    "!temp",         TRN("Temperature") },
+  { "time",    "!time",         TRN("Clock") },
+  { "loc",     "!loc position", TRN("Off: hidden in !status, !dist, !gps fix too") },
+  { "hops",    "!hops",         TRN("Hops the command took") },
+  { "path",    "!path",         TRN("The route it came by") },
+  { "snr",     "!snr",          TRN("How its last hop was heard") },
+  { "dist",    "!dist",         TRN("How far the sender is, and which way") },
+  { "status",  "!status",       TRN("Battery, position and time") },
+  { "help",    "!help",         TRN("The list of commands") },
+  { "gps",     "!gps",          TRN("Action: on, off, fix") },
+  { "buzz",    "!buzz",         TRN("Action: buzzer, !buzz 20 = 20 s") },
+  { "advert",  "!advert",       TRN("Action: sends an advert") },
   { "gpio1-4", "!gpio1-4",      "Action: reads and sets the pins" },
 };
 

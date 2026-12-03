@@ -55,18 +55,18 @@ public:
   static const int MAX_NEARBY = NEARBY_MAX;
 
   static const char* const* filterLabels() {
-    static const char* const L[F_COUNT] = { "All", "Fav", "Comp", "Rpt", "Room", "Snsr" };
+    static const char* const L[F_COUNT] = { TRN("All"), TRN("Fav"), TRN("Comp"), TRN("Rpt"), TRN("Room"), TRN("Snsr") };
     return L;
   }
   static const char* filterLabel(uint8_t f) { return f < F_COUNT ? filterLabels()[f] : ""; }
 
   static const char* typeName(uint8_t t) {
     switch (t) {
-      case ADV_TYPE_CHAT:     return "Companion";
-      case ADV_TYPE_REPEATER: return "Repeater";
-      case ADV_TYPE_ROOM:     return "Room";
-      case ADV_TYPE_SENSOR:   return "Sensor";
-      default:                return "Unknown";
+      case ADV_TYPE_CHAT:     return TRN("Companion");
+      case ADV_TYPE_REPEATER: return TRN("Repeater");
+      case ADV_TYPE_ROOM:     return TRN("Room");
+      case ADV_TYPE_SENSOR:   return TRN("Sensor");
+      default:                return TRN("Unknown");
     }
   }
 

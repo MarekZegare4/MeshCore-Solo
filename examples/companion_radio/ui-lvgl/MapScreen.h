@@ -333,8 +333,8 @@ static uint32_t flowColour(uint8_t kind) {
     default:                   return 0xF48FB1;   // pink: trace, control ...
   }
 }
-static const char* const FLOW_NAMES[PacketFlow::K_COUNT] = { "Adv", "DM", "Ch", "Req", "Ack", "Other", "Sent" };
-static const char* const FLOW_KINDS[PacketFlow::K_COUNT] = { "Advert", "Direct message", "Channel", "Request", "Ack", "Other", "Sent" };
+static const char* const FLOW_NAMES[PacketFlow::K_COUNT] = { TRN("Adv"), TRN("DM"), TRN("Ch"), TRN("Req"), TRN("Ack"), TRN("Other"), TRN("Sent") };
+static const char* const FLOW_KINDS[PacketFlow::K_COUNT] = { TRN("Advert"), TRN("Direct message"), TRN("Channel"), TRN("Request"), TRN("Ack"), TRN("Other"), TRN("Sent") };
 static lv_obj_t* s_flow_legend = nullptr;   // top centre: each kind's count over the last minute; a tap: the recent packets
 
 // "Adv 3  Ch 5 ...", each in its colour; with nothing to count, the way to
@@ -346,10 +346,10 @@ static void flowLegendRefresh() {
   for (int k = 0; s_flow && s_flow->enabled() && k < PacketFlow::K_COUNT; k++) {
     const int n = s_flow->count(k);
     if (n > 0 && o < (int)sizeof(t) - 24)
-      o += snprintf(t + o, sizeof(t) - o, "%s#%06lX %s %d#", o ? "  " : "", (unsigned long)flowColour(k), FLOW_NAMES[k], n);
+      o += snprintf(t + o, sizeof(t) - o, "%s#%06lX %s %d#", o ? "  " : "", (unsigned long)flowColour(k), i18n::tr(FLOW_NAMES[k]), n);
   }
   t[o] = '\0';
-  if (!o && s_flow && s_flow->enabled() && s_flow->historyCount() > 0) o = snprintf(t, sizeof(t), LV_SYMBOL_LIST " Recent packets");
+  if (!o && s_flow && s_flow->enabled() && s_flow->historyCount() > 0) o = snprintf(t, sizeof(t), "%s", (const char*)i18n::Join(LV_SYMBOL_LIST " ", TR("Recent packets")));
   if (!o) { lv_obj_set_hidden(s_flow_legend, true); return; }
   setText(s_flow_legend, t);
   lv_obj_set_hidden(s_flow_legend, false);
@@ -1120,20 +1120,20 @@ void UITask::layoutMap() {
   layoutMapMarks(left, top, w, h);
   if (_map_nav) layoutNav();
 
-  if (over) setTextFmt(_map_zoom_lbl, "z%d  (map z%d)", _map_z, _map_z - over);   // magnified
+  if (over) setTextFmt(_map_zoom_lbl, TR("z%d  (map z%d)"), _map_z, _map_z - over);   // magnified
   else if (mapview::s_provider == &mapview::s_vector)   // spike: how long a tile takes
   {
     uint32_t ld, fl, ln;
     mapview::s_vector.lastSplit(ld, fl, ln);
-    setTextFmt(_map_zoom_lbl, "z%d  vt %lu ms (r%lu a%lu l%lu)", _map_z, (unsigned long)mapview::s_vector.lastMs(),
+    setTextFmt(_map_zoom_lbl, TR("z%d  vt %lu ms (r%lu a%lu l%lu)"), _map_z, (unsigned long)mapview::s_vector.lastMs(),
                           (unsigned long)ld, (unsigned long)fl, (unsigned long)ln);
   }
   else setTextFmt(_map_zoom_lbl, "z%d", _map_z);
-  const char* hint = !have_provider ? (mapview::s_layer ? "Nothing of this map on the card -\ndownload an area or turn Live tiles on"
-                                                        : "No map on the SD card.\nPut tiles in /maps (tools/maps).")
+  const char* hint = !have_provider ? (mapview::s_layer ? TR("Nothing of this map on the card -\ndownload an area or turn Live tiles on")
+                                                        : TR("No map on the SD card.\nPut tiles in /maps (tools/maps)."))
                    : mapview::s_dl.liveQueued() > 0 ? nullptr   // being fetched
                    : (!_map_pending && shown == 0 && missing > 0)
-                       ? "No map here at this zoom -\nzoom out or download the area" : nullptr;
+                       ? TR("No map here at this zoom -\nzoom out or download the area") : nullptr;
   if (hint && !areaSelecting()) { setText(_map_hint, hint); lv_obj_set_hidden(_map_hint, false); }
   else lv_obj_set_hidden(_map_hint, true);
   areaLayout();
@@ -1434,7 +1434,7 @@ void UITask::mapOpenMarker(int idx) {
   if (_route_pick) {   // Route > Map: a repeater tapped in (or out again)
     if (m.kind != mapview::MK_NODE || m.idx >= _nearby->count()) return;
     const NearbyModel::Entry& e = _nearby->at(m.idx);
-    if (!e.has_key) { showToast("Pick repeaters"); return; }
+    if (!e.has_key) { showToast(TR("Pick repeaters")); return; }
     routeMapTap(e.pub_key, e.type);
     return;
   }
@@ -1590,10 +1590,10 @@ static void onFlowReplayAll(lv_event_t* e) { (void)e; s_ui->flowReplay(-1); }
 void UITask::flowHistoryPopup() {
   using namespace mapview;
   const PacketFlow& F = _core->flow;
-  lv_obj_t* panel = navPopupPanel("Recent packets", true);
+  lv_obj_t* panel = navPopupPanel(TR("Recent packets"), true);
   lv_obj_t* list = scrollList(panel);
   if (F.historyCount() == 0) {
-    noteLabel(list, "None heard yet.");
+    noteLabel(list, TR("None heard yet."));
     return;
   }
   lv_obj_t* g = group(list, nullptr);
@@ -1603,14 +1603,14 @@ void UITask::flowHistoryPopup() {
     char title[64], sub[64];
     ContactInfo c;
     const bool named = f.n && f.node[0] >= 0 && the_mesh.getContactByIdx(f.node[0], c) && c.name[0];
-    snprintf(title, sizeof(title), "%s%s%s%.24s", FLOW_KINDS[h.kind < PacketFlow::K_COUNT ? h.kind : uint8_t(PacketFlow::K_OTHER)],
-             named ? "  " : "", named && h.routed ? "to " : named && !f.origin ? "via " : "", named ? c.name : "");
+    snprintf(title, sizeof(title), "%s%s%s%.24s", i18n::tr(FLOW_KINDS[h.kind < PacketFlow::K_COUNT ? h.kind : uint8_t(PacketFlow::K_OTHER)]),
+             named ? "  " : "", named && h.routed ? TR("to ") : named && !f.origin ? TR("via ") : "", named ? c.name : "");
     const uint32_t t = h.ts + (int32_t)tzHoursAt(_prefs, h.ts) * 3600;
     int o = snprintf(sub, sizeof(sub), "%02u:%02u:%02u  ", (unsigned)(t / 3600 % 24), (unsigned)(t / 60 % 60), (unsigned)(t % 60));
-    if (h.routed)         o += snprintf(sub + o, sizeof(sub) - o, "passing by, %u hop%s to go", (unsigned)h.hops, h.hops == 1 ? "" : "s");
-    else if (h.hops == 0) o += snprintf(sub + o, sizeof(sub) - o, "direct");
-    else                  o += snprintf(sub + o, sizeof(sub) - o, "%u hop%s", (unsigned)h.hops, h.hops == 1 ? "" : "s");
-    if (h.heard > 1) snprintf(sub + o, sizeof(sub) - o, ", heard %u times", (unsigned)h.heard);
+    if (h.routed)         o += snprintf(sub + o, sizeof(sub) - o, TRP("passing by, %u hop to go", "passing by, %u hops to go", h.hops), (unsigned)h.hops);
+    else if (h.hops == 0) o += snprintf(sub + o, sizeof(sub) - o, "%s", TR("direct"));
+    else                  o += snprintf(sub + o, sizeof(sub) - o, TRP("%u hop", "%u hops", h.hops), (unsigned)h.hops);
+    if (h.heard > 1) snprintf(sub + o, sizeof(sub) - o, TR(", heard %u times"), (unsigned)h.heard);
     lv_obj_t* row = groupLine(g, h.ways > 0);
     lv_obj_t* dot = lv_obj_create(row);   // its line's colour on the map
     lv_obj_remove_style_all(dot);
@@ -1625,7 +1625,7 @@ void UITask::flowHistoryPopup() {
     lv_obj_add_event_cb(row, onFlowReplay, LV_EVENT_CLICKED, (void*)(intptr_t)i);
   }
   lv_obj_t* acts = buttonBar(list);
-  barButton(acts, LV_SYMBOL_PLAY " Play all", onFlowReplayAll, 0, true);
+  barButton(acts, i18n::Join(LV_SYMBOL_PLAY " ", TR("Play all")), onFlowReplayAll, 0, true);
 }
 
 // Packet i of the history (-1: all, one after another) on the map again; the
@@ -1686,7 +1686,7 @@ void UITask::buildRouteBar(lv_obj_t* body) {
   lv_obj_set_style_shadow_width(done, 0, 0);
   lv_obj_set_style_radius(done, theme::RADIUS, 0);
   lv_obj_add_event_cb(done, onRouteDone, LV_EVENT_CLICKED, NULL);
-  lv_obj_center(label(done, LV_SYMBOL_OK " Done", THEME_FONT_SMALL, theme::TEXT));
+  lv_obj_center(label(done, i18n::Join(LV_SYMBOL_OK " ", TR("Done")), THEME_FONT_SMALL, theme::TEXT));
   stylePrimary(done);
   if (_route_show) {   // only looked at: the label has the room Undo would take
     lv_obj_set_width(_route_lbl, lv_pct(75));
@@ -1701,7 +1701,7 @@ void UITask::buildRouteBar(lv_obj_t* body) {
   lv_obj_set_style_radius(undo, theme::RADIUS, 0);
   lv_obj_set_style_bg_color(undo, lv_color_hex(theme::SURFACE), 0);
   lv_obj_add_event_cb(undo, onRouteUndo, LV_EVENT_CLICKED, NULL);
-  lv_obj_center(label(undo, LV_SYMBOL_CLOSE " Undo", THEME_FONT_SMALL, theme::TEXT));
+  lv_obj_center(label(undo, i18n::Join(LV_SYMBOL_CLOSE " ", TR("Undo")), THEME_FONT_SMALL, theme::TEXT));
   routeMapRefresh();
 }
 
@@ -1764,10 +1764,10 @@ void UITask::routeMapRefresh() {
   if (d) add(d->gps_lat, d->gps_lon);
   if (_route_lbl) {
     char t[96];
-    int o = snprintf(t, sizeof(t), "%d hop%s: ", R.count(), R.count() == 1 ? "" : "s");
+    int o = snprintf(t, sizeof(t), TRP("%d hop: ", "%d hops: ", R.count()), R.count());
     for (int i = 0; i < R.count() && o < (int)sizeof(t) - 8; i++)
       o += snprintf(t + o, sizeof(t) - o, "%s%.10s", i ? " > " : "", R.hop(i).name);
-    if (R.count() == 0) snprintf(t, sizeof(t), "Tap the repeaters in order, towards %.12s", R.targetName());
+    if (R.count() == 0) snprintf(t, sizeof(t), TR("Tap the repeaters in order, towards %.12s"), R.targetName());
     lv_label_set_text(_route_lbl, t);
   }
   if (_map_area) layoutMap();
@@ -1825,7 +1825,7 @@ void UITask::mapDownloadPopup() {
 
   // The title in the column, the close button floating over its right end:
   // no box of their own to lay out and draw.
-  lv_obj_set_style_pad_top(label(panel, "Map download", THEME_FONT_TITLE, theme::TEXT), 4, 0);
+  lv_obj_set_style_pad_top(label(panel, TR("Map download"), THEME_FONT_TITLE, theme::TEXT), 4, 0);
   lv_obj_t* x = headerButton(panel, LV_SYMBOL_CLOSE, onDlClose, 0, NULL);
   lv_obj_set_floating(x, true);
   lv_obj_align(x, LV_ALIGN_TOP_RIGHT, 0, 0);
@@ -1840,7 +1840,7 @@ void UITask::mapDownloadPopup() {
   lv_obj_set_width(_dl_job_lbl, 150);
   lv_label_set_long_mode(_dl_job_lbl, LV_LABEL_LONG_MODE_WRAP);
   lv_obj_align(_dl_job_lbl, LV_ALIGN_LEFT_MID, theme::PAD, 0);
-  stylePrimary(headerButton(_dl_job_row, LV_SYMBOL_PLAY " Resume", onDlResume, 48, NULL));
+  stylePrimary(headerButton(_dl_job_row, i18n::Join(LV_SYMBOL_PLAY " ", TR("Resume")), onDlResume, 48, NULL));
   headerButton(_dl_job_row, LV_SYMBOL_TRASH, onDlDiscard, 4, NULL);
   lv_obj_set_hidden(_dl_job_row, true);
 
@@ -1895,40 +1895,40 @@ void UITask::refreshDownloadPopup() {
     lv_obj_set_hidden(_dl_job_row, true);
     bool connecting = dl.state() == TileDownloader::CONNECTING;
     if (connecting) {
-      snprintf(info, sizeof(info), "Connecting to WiFi...");
+      snprintf(info, sizeof(info), "%s", TR("Connecting to WiFi..."));
     } else {
-      snprintf(info, sizeof(info), "Downloading %d%%", dlPercent(dl));
-      snprintf(sub, sizeof(sub), "%lu new tiles from %s\nCarries on in the background", (unsigned long)dl.downloaded(), host);
+      snprintf(info, sizeof(info), TR("Downloading %d%%"), dlPercent(dl));
+      snprintf(sub, sizeof(sub), TR("%lu new tiles from %s\nCarries on in the background"), (unsigned long)dl.downloaded(), host);
     }
     if (dl.retryRound())
-      snprintf(err, sizeof(err), "Trying %lu missing tiles again (%d of %d)", (unsigned long)dl.failed(),
+      snprintf(err, sizeof(err), TR("Trying %lu missing tiles again (%d of %d)"), (unsigned long)dl.failed(),
                dl.retryRound(), TileDownloader::RETRY_ROUNDS);
     else if (dl.failed())
-      snprintf(err, sizeof(err), "%lu missing, tried again at the end (%s)", (unsigned long)dl.failed(), dl.message());
+      snprintf(err, sizeof(err), TR("%lu missing, tried again at the end (%s)"), (unsigned long)dl.failed(), dl.message());
     uint32_t total = dl.total();
     lv_bar_set_range(_dl_bar, 0, total > 0 ? (int32_t)total : 1);
     lv_bar_set_value(_dl_bar, (int32_t)dl.processed(), LV_ANIM_OFF);
     if (connecting) lv_obj_set_hidden(_dl_bar, true);
     else lv_obj_set_hidden(_dl_bar, false);
-    setText(_dl_start_lbl, LV_SYMBOL_STOP " Stop");
+    setText(_dl_start_lbl, i18n::Join(LV_SYMBOL_STOP " ", TR("Stop")));
   } else {
     lv_obj_set_hidden(_dl_bar, true);
     mapview::TileArea job;
     bool has_job = dl.savedJob(job);
     if (has_job) {
-      setTextFmt(_dl_job_lbl, "Unfinished: z%d-%d,\n%lu tiles", job.zmin, job.zmax, (unsigned long)mapview::countTiles(job));
+      setTextFmt(_dl_job_lbl, TR("Unfinished: z%d-%d,\n%lu tiles"), job.zmin, job.zmax, (unsigned long)mapview::countTiles(job));
       lv_obj_set_hidden(_dl_job_row, false);
     } else {
       lv_obj_set_hidden(_dl_job_row, true);
     }
     uint8_t st = dl.state();
     if (st == TileDownloader::DONE || st == TileDownloader::FAILED || st == TileDownloader::CANCELLED)
-      snprintf(sub, sizeof(sub), "Last download: %s, %lu new tiles", dl.message(), (unsigned long)dl.downloaded());
+      snprintf(sub, sizeof(sub), TR("Last download: %s, %lu new tiles"), dl.message(), (unsigned long)dl.downloaded());
     // The network itself is set up in Settings > WiFi only.
     char ssid[33], pass[65];
-    if (!lvport::wifiAllowed()) snprintf(err, sizeof(err), "WiFi is off - Settings > WiFi");
-    else if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) snprintf(err, sizeof(err), "No WiFi network - Settings > WiFi");
-    setText(_dl_start_lbl, LV_SYMBOL_PLUS " New area");
+    if (!lvport::wifiAllowed()) snprintf(err, sizeof(err), "%s", TR("WiFi is off - Settings > WiFi"));
+    else if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) snprintf(err, sizeof(err), "%s", TR("No WiFi network - Settings > WiFi"));
+    setText(_dl_start_lbl, i18n::Join(LV_SYMBOL_PLUS " ", TR("New area")));
   }
   textOrHide(_dl_info, info);
   textOrHide(_dl_sub, sub);
@@ -1944,9 +1944,9 @@ void UITask::mapDownloadResume() {
   mapview::TileArea a;
   if (mapview::s_dl.active() || !mapview::s_dl.savedJob(a)) return;
   char ssid[33], pass[65];
-  if (!lvport::wifiAllowed()) { showToast("WiFi is off - Settings > WiFi"); return; }
-  if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) { showToast("Pick a WiFi network first - Settings > WiFi", 3000); return; }
-  if (!lvport::mountStorage()) { showToast("No SD card"); return; }
+  if (!lvport::wifiAllowed()) { showToast(TR("WiFi is off - Settings > WiFi")); return; }
+  if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) { showToast(TR("Pick a WiFi network first - Settings > WiFi"), 3000); return; }
+  if (!lvport::mountStorage()) { showToast(TR("No SD card")); return; }
   crashlog::note("tiles download");
   if (!mapview::s_dl.start(a, ssid, pass)) { showToast(mapview::s_dl.message()); return; }
   refreshDownloadPopup();
@@ -1981,19 +1981,19 @@ void UITask::setTrails(bool on) {
   mapview::s_cache.invalidate();
   if (_screen == SCR_MAP) layoutMap();
   if (!on) return;   // turned on: where the trails come from
-  if (lvport::liveTiles() && lvport::wifiAllowed()) showToast("Trails load with the map over WiFi", 3000);
-  else showToast("Download an area again to add its trails", 3000);
+  if (lvport::liveTiles() && lvport::wifiAllowed()) showToast(TR("Trails load with the map over WiFi"), 3000);
+  else showToast(TR("Download an area again to add its trails"), 3000);
 }
 
 // Map tools > Map: another base layer, its tiles from its own folder.
 void UITask::setMapLayer(int i) {
-  if (!mapview::applyLayer(i)) { showToast("Wait for the download to finish"); return; }
+  if (!mapview::applyLayer(i)) { showToast(TR("Wait for the download to finish")); return; }
   lvport::setMapLayer(i);
   mapLiveBegin();   // live tiles: from the new layer's server
   mapview::s_available = lvport::mountStorage() && mapview::s_provider->available();
   if (_screen == SCR_MAP) layoutMap();
   if (!lvport::liveTiles() || !lvport::wifiAllowed())
-    showToast("Shows what is downloaded for this map - or turn Live tiles on", 3000);
+    showToast(TR("Shows what is downloaded for this map - or turn Live tiles on"), 3000);
 }
 
 // Map tools > Vector map (test): /sdcard/vmap drawn on the device where it has data.
@@ -2003,15 +2003,15 @@ void UITask::setVectorMap(bool on) {
   mapview::s_cache.invalidate();
   mapview::s_available = lvport::mountStorage() && mapview::s_provider->available();
   if (_screen == SCR_MAP) layoutMap();
-  if (on) showToast("Drawn where /vmap has data");
+  if (on) showToast(TR("Drawn where /vmap has data"));
 }
 
 void UITask::setLiveTiles(bool on) {
   lvport::setLiveTiles(on);
   if (on) {
     char ssid[33], pass[65];
-    if (!lvport::wifiAllowed()) showToast("WiFi is off - Settings > WiFi");
-    else if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) showToast("Pick a WiFi network first - Settings > WiFi", 3000);
+    if (!lvport::wifiAllowed()) showToast(TR("WiFi is off - Settings > WiFi"));
+    else if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) showToast(TR("Pick a WiFi network first - Settings > WiFi"), 3000);
     mapLiveBegin();
     mapview::s_available = lvport::mountStorage() && mapview::s_provider->available();
   } else {
@@ -2026,7 +2026,7 @@ void UITask::mapDownloadTick() {
   mapview::s_live_cache.service(6);   // trims live tiles past the Storage limit
   if (mapview::s_areas.service(8)) {   // a deleted area's files are gone
     char t[48];
-    snprintf(t, sizeof(t), "Area deleted (%lu files)", (unsigned long)mapview::s_areas.deleted());
+    snprintf(t, sizeof(t), TR("Area deleted (%lu files)"), (unsigned long)mapview::s_areas.deleted());
     showToast(t);
     mapview::s_cache.invalidate();
     mapview::s_available = lvport::mountStorage() && mapview::s_provider->available();
@@ -2052,7 +2052,7 @@ void UITask::mapDownloadTick() {
       mapview::s_areas.setFlag(mapview::s_areas.find(dl.area()), mapview::AreaStore::F_COMPLETE, true);
     if (st != mapview::TileDownloader::CANCELLED && !_dl_overlay) {   // Stop was theirs; the popup says it itself
       char t[64];
-      snprintf(t, sizeof(t), "Map download: %s, %lu new tiles", dl.message(), (unsigned long)dl.downloaded());
+      snprintf(t, sizeof(t), TR("Map download: %s, %lu new tiles"), dl.message(), (unsigned long)dl.downloaded());
       showToast(t, 4000);
     }
     mapview::s_cache.forgetMissing();   // tiles that were missing may be there now
@@ -2066,24 +2066,24 @@ void UITask::mapDownloadTick() {
   next_ui = millis() + 500;
   if (_map_dl_pill) {
     if (dl.state() == mapview::TileDownloader::CONNECTING) {
-      setText(_map_dl_pill, LV_SYMBOL_WIFI " Connecting...");
+      setText(_map_dl_pill, i18n::Join(LV_SYMBOL_WIFI " ", TR("Connecting...")));
       lv_obj_set_hidden(_map_dl_pill, false);
     } else if (dl.active()) {
       if (dl.retryRound())   // the count stands still: the tiles still missing instead
-        setTextFmt(_map_dl_pill, LV_SYMBOL_REFRESH " %lu missing", (unsigned long)dl.failed());
+        setTextFmt(_map_dl_pill, i18n::Join(LV_SYMBOL_REFRESH " ", TR("%lu missing")), (unsigned long)dl.failed());
       else if (dl.failed())
-        setTextFmt(_map_dl_pill, LV_SYMBOL_DOWNLOAD " %d%%  " LV_SYMBOL_WARNING " %lu", dlPercent(dl), (unsigned long)dl.failed());
+        setTextFmt(_map_dl_pill, LV_SYMBOL_DOWNLOAD " %d%%  " LV_SYMBOL_WARNING " " "%lu", dlPercent(dl), (unsigned long)dl.failed());
       else
         setTextFmt(_map_dl_pill, LV_SYMBOL_DOWNLOAD " %d%%", dlPercent(dl));
       lv_obj_set_hidden(_map_dl_pill, false);
     } else if (dl.liveConnecting()) {
-      setText(_map_dl_pill, LV_SYMBOL_WIFI " Connecting...");
+      setText(_map_dl_pill, i18n::Join(LV_SYMBOL_WIFI " ", TR("Connecting...")));
       lv_obj_set_hidden(_map_dl_pill, false);
     } else if (dl.liveQueued() > 0) {
-      setTextFmt(_map_dl_pill, LV_SYMBOL_DOWNLOAD " live %d", dl.liveQueued());
+      setTextFmt(_map_dl_pill, i18n::Join(LV_SYMBOL_DOWNLOAD " ", TR("live %d")), dl.liveQueued());
       lv_obj_set_hidden(_map_dl_pill, false);
     } else if (mapview::s_available && dl.savedJob(s_job_tmp)) {
-      setText(_map_dl_pill, LV_SYMBOL_DOWNLOAD " Resume?");
+      setText(_map_dl_pill, i18n::Join(LV_SYMBOL_DOWNLOAD " ", TR("Resume?")));
       lv_obj_set_hidden(_map_dl_pill, false);
     } else {
       lv_obj_set_hidden(_map_dl_pill, true);

@@ -123,8 +123,8 @@ class SettingsScreen : public UIScreen {
 
   // Shared 0/90/180/270 labels for display + joystick rotation.
   static const char* rotLabel(uint8_t r) {
-    static const char* const L[] = { "0 deg", "90 deg", "180 deg", "270 deg" };
-    return L[r & 3];
+    static const char* const L[] = { TRN("0 deg"), TRN("90 deg"), TRN("180 deg"), TRN("270 deg") };
+    return i18n::tr(L[r & 3]);
   }
 
   // Level boxes ending at the row's right edge, like every other value.
@@ -157,15 +157,15 @@ class SettingsScreen : public UIScreen {
   }
 
   const char* sectionName(int item) const {
-    if (item == SECTION_DISPLAY)    return "Display";
-    if (item == SECTION_SOUND)      return "Sound";
-    if (item == SECTION_HOME_PAGES) return "Home Pages";
-    if (item == SECTION_RADIO)      return "Radio";
-    if (item == SECTION_SYSTEM)     return "System";
-    if (item == SECTION_KEYBOARD)   return "Keyboard";
-    if (item == SECTION_CONTACTS)   return "Contacts";
-    if (item == SECTION_MESSAGES)   return "Messages";
-    if (item == SECTION_PRIVACY)    return "Privacy";
+    if (item == SECTION_DISPLAY)    return TR("Display");
+    if (item == SECTION_SOUND)      return TR("Sound");
+    if (item == SECTION_HOME_PAGES) return TR("Home Pages");
+    if (item == SECTION_RADIO)      return TR("Radio");
+    if (item == SECTION_SYSTEM)     return TR("System");
+    if (item == SECTION_KEYBOARD)   return TR("Keyboard");
+    if (item == SECTION_CONTACTS)   return TR("Contacts");
+    if (item == SECTION_MESSAGES)   return TR("Messages");
+    if (item == SECTION_PRIVACY)    return TR("Privacy");
     return "";
   }
 
@@ -469,124 +469,124 @@ class SettingsScreen : public UIScreen {
       mq = renderSchema(display, settings::ALL[item - SCHEMA_ITEM], p, y, sel);
     } else if (item == BUZZER) {
 #ifdef PIN_BUZZER
-      static const char* labels[] = { "On", "Off", "Auto" };
+      static const char* labels[] = { TRN("On"), TRN("Off"), TRN("Auto") };
       int m = _task->getBuzzerMode();
-      val("Buzzer", labels[m < 3 ? m : 0]);
+      val(TR("Buzzer"), i18n::tr(labels[m < 3 ? m : 0]));
 #else
-      val("Buzzer", "N/A");
+      val(TR("Buzzer"), "N/A");
 #endif
     } else if (isHomePage(item)) {
       if (p) ensurePageOrderInit(p);
       const int page = homePageAtRow(item, p);
       char label[24];
       snprintf(label, sizeof(label), "%2d %s", item - HOME_CLOCK + 1, homePageLabel(page));
-      if (!homePageToggleable(page)) val(label, "always");
+      if (!homePageToggleable(page)) val(label, TR("always"));
       else                           sw(label, homePageVisible(page, p));
     } else if (item == TX_POWER) {
       snprintf(buf, sizeof(buf), "%d dBm", p ? p->tx_power_dbm : 0);
-      val("TX Pwr", buf);
+      val(TR("TX Pwr"), buf);
     } else if (item == RADIO_PRESET) {
-      val("Preset", p ? _picker.currentName(p, radioTarget(p)) : "Custom");
+      val(TR("Preset"), p ? _picker.currentName(p, radioTarget(p)) : TR("Custom"));
     } else if (item == CUSTOM_FREQ) {
       if (sel && _editor.active()) {   // the digit editor where the value stands
-        display.print("Freq");
+        display.print(TR("Freq"));
         _editor.render(display, display.width() - _reserve - 2 - display.getTextWidth("000.000"), y);
       } else {
         snprintf(buf, sizeof(buf), "%.3f", p ? p->freq : 0.0f);
-        val("Freq", buf);
+        val(TR("Freq"), buf);
       }
     } else if (item == CUSTOM_SF) {
       snprintf(buf, sizeof(buf), "%d", p ? (int)p->sf : 0);
-      val("SF", buf);
+      val(TR("SF"), buf);
     } else if (item == CUSTOM_BW) {
       snprintf(buf, sizeof(buf), "%.1f kHz", p ? p->bw : 0.0f);
-      val("BW", buf);
+      val(TR("BW"), buf);
     } else if (item == CUSTOM_CR) {
       snprintf(buf, sizeof(buf), "%d", p ? (int)p->cr : 0);
-      val("CR", buf);
+      val(TR("CR"), buf);
 #if FEAT_RX_POWERSAVE
     } else if (item == POWER_SAVE) {
       // Forced off (and locked) while the repeater is on — it must hear all traffic.
       // Off / On (catches every node) / Max (sleeps longer: v1.16+ nodes only).
-      static const char* const PS_NAMES[] = { "Off", "On", "Max" };
-      if (p && p->client_repeat) val("Pwr save", "--");
-      else val("Pwr save", PS_NAMES[p && p->rx_powersave <= 2 ? p->rx_powersave : 0]);
+      static const char* const PS_NAMES[] = { TRN("Off"), TRN("On"), TRN("Max") };
+      if (p && p->client_repeat) val(TR("Pwr save"), "--");
+      else val(TR("Pwr save"), i18n::tr(PS_NAMES[p && p->rx_powersave <= 2 ? p->rx_powersave : 0]));
 #endif
     } else if (item == TX_APC) {
       // Suppressed (and locked) while repeating — a repeater holds full TX power.
-      if (p && p->client_repeat) val("Auto pwr", "--");
-      else sw("Auto pwr", p && p->tx_apc);
+      if (p && p->client_repeat) val(TR("Auto pwr"), "--");
+      else sw(TR("Auto pwr"), p && p->tx_apc);
     } else if (item == SCOPE_NAME) {
       const ScopeList& sl = the_mesh.scopeList();
-      val("Scope", sl.name(sl.default_idx));
+      val(TR("Scope"), sl.name(sl.default_idx));
     } else if (item == LOCK_PIN) {
-      sw("Lock PIN", _task->passwordLockEnabled());
+      sw(TR("Lock PIN"), _task->passwordLockEnabled());
     } else if (item == SET_CLOCK) {
       struct tm t;
       if (sel && _clock_ed.active) _clock_ed.render(display, 2, y);   // the whole row: 16 characters
       else if (_task->core().localNow(t)) {
         snprintf(buf, sizeof(buf), "%02d-%02d %02d:%02d", t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min);
-        val("Clock", buf);
+        val(TR("Clock"), buf);
         if (mq <= 0 || mq > 10000) mq = 10000;   // the minute moves on
-      } else val("Clock", "Not set");
+      } else val(TR("Clock"), TR("Not set"));
     } else if (item == DEVICE_NAME) {
-      val("Name", the_mesh.getNodeName());
+      val(TR("Name"), the_mesh.getNodeName());
     } else if (item == BATT_CURVE) {
-      static const char* SRC[] = { "Built in", "Manual", "Learned" };
-      val("Batt curve", p ? SRC[battlearn::source(p->batt_curve_mv, p->batt_curve_src)] : SRC[0]);
+      static const char* SRC[] = { TRN("Built in"), TRN("Manual"), TRN("Learned") };
+      val(TR("Batt curve"), i18n::tr(p ? SRC[battlearn::source(p->batt_curve_mv, p->batt_curve_src)] : SRC[0]));
     } else if (item == REBOOT) {
-      display.print("Reboot");   // action row: Enter reboots this device
+      display.print(TR("Reboot"));   // action row: Enter reboots this device
     } else if (item == FACTORY_RESET) {
-      display.print("Factory reset");   // action row: asks twice, then erases everything
+      display.print(TR("Factory reset"));   // action row: asks twice, then erases everything
     } else if (item == OWN_POSITION) {
       int32_t lat, lon;
-      if (_task->core().gpsEnabled()) val("Position", "GPS");
+      if (_task->core().gpsEnabled()) val(TR("Position"), TR("GPS"));
       else if (_task->core().fixedPosition(lat, lon)) {
         snprintf(buf, sizeof(buf), "%.4f,%.4f", lat / 1e6, lon / 1e6);
-        val("Position", buf);
-      } else val("Position", "None");
+        val(TR("Position"), buf);
+      } else val(TR("Position"), TR("None"));
 #ifdef BLE_PIN_CODE
     } else if (item == BLE_PIN) {
       if (p && p->ble_pin) snprintf(buf, sizeof(buf), "%06lu", (unsigned long)p->ble_pin);
-      val("BT PIN", p && p->ble_pin ? buf : "Random");
+      val(TR("BT PIN"), p && p->ble_pin ? buf : TR("Random"));
 #endif
     } else if (item == KEYBOARD_TYPE) {
-      val("Type", (p && p->keyboard_type) ? "T9" : "ABC");
+      val(TR("Type"), (p && p->keyboard_type) ? "T9" : TR("ABC"));
     } else if (item == KEYBOARD_MAIN_ALPHABET) {
-      val("Main", NodePrefs::keyboardAlphabetLabel(p ? p->keyboard_main_alphabet : 0));
+      val(TR("Main"), NodePrefs::keyboardAlphabetLabel(p ? p->keyboard_main_alphabet : 0));
     } else if (item == KEYBOARD_ALPHABET) {
-      val("Additional", NodePrefs::keyboardAlphabetLabel(p ? p->keyboard_alt_alphabet : 0));
+      val(TR("Additional"), NodePrefs::keyboardAlphabetLabel(p ? p->keyboard_alt_alphabet : 0));
 #if defined(CARDKB_I2C)
     } else if (item == KEYBOARD_CARDKB_COMPACT) {
-      val("Ext. KB", (p && p->keyboard_cardkb_compact) ? "Compact" : "Full");
+      val(TR("Ext. KB"), (p && p->keyboard_cardkb_compact) ? TR("Compact") : TR("Full"));
 #endif
 #if FEAT_DISPLAY_ROTATION_SETTING
     } else if (item == ROTATION) {
-      val("Rotation", rotLabel(p ? p->display_rotation - DISPLAY_ROTATION : 0));
+      val(TR("Rotation"), rotLabel(p ? p->display_rotation - DISPLAY_ROTATION : 0));
 #endif
 #if FEAT_JOYSTICK_ROTATION_SETTING
     } else if (item == JOY_ROTATION) {
-      val("Joystick", rotLabel(p ? p->joystick_rotation : 0));
+      val(TR("Joystick"), rotLabel(p ? p->joystick_rotation : 0));
 #endif
 #if FEAT_FULL_REFRESH_SETTING
     } else if (item == EINK_FULL_REFRESH) {
       uint8_t idx = p ? p->eink_full_refresh_every : 0;
       if (idx >= EINK_FULL_REFRESH_COUNT) idx = 0;
-      val("Full rfsh", EINK_FULL_REFRESH_LABELS[idx]);
+      val(TR("Full rfsh"), i18n::tr(EINK_FULL_REFRESH_LABELS[idx]));
     } else if (item == EINK_PANEL_SLEEP) {
-      val("Panel sleep", (p && p->eink_panel_sleep) ? "On" : "Off");
+      val(TR("Panel sleep"), (p && p->eink_panel_sleep) ? TR("On") : TR("Off"));
 #endif
     } else if (item == DM_FILTER) {
-      val("DMs", (p && p->dm_show_all) ? "All" : "Fav");
+      val(TR("DMs"), (p && p->dm_show_all) ? TR("All") : TR("Fav"));
     } else if (item == CH_FILTER) {
-      val("Channels", (p && p->ch_fav_only) ? "Fav" : "All");
+      val(TR("Channels"), (p && p->ch_fav_only) ? TR("Fav") : TR("All"));
     } else if (item == ROOM_FILTER) {
-      val("Rooms", (p && p->room_fav_only) ? "Fav" : "All");
+      val(TR("Rooms"), (p && p->room_fav_only) ? TR("Fav") : TR("All"));
     } else if (item == PRUNE_NOW) {
-      display.print("Prune now");   // action row: Enter counts + confirms + removes
+      display.print(TR("Prune now"));   // action row: Enter counts + confirms + removes
 #ifdef HIST_FLASH
     } else if (item == DELETE_HISTORY) {
-      display.print("Delete history");   // action row: Enter confirms + erases
+      display.print(TR("Delete history"));   // action row: Enter confirms + erases
 #endif
     } else if (isMsgSlot(item)) {
       // A message template reads from the left, cut at the edge (scrolls when selected).
@@ -594,7 +594,7 @@ class SettingsScreen : public UIScreen {
       char label[5];
       snprintf(label, sizeof(label), "Q%d:", slot + 1);
       display.print(label);
-      const char* tmpl = (p && p->custom_msgs[slot][0]) ? p->custom_msgs[slot] : "(empty)";
+      const char* tmpl = (p && p->custom_msgs[slot][0]) ? p->custom_msgs[slot] : TR("(empty)");
       int xm = 8 + display.getCharWidth() * 4;
       int r = display.drawTextEllipsized(xm, y, display.width() - xm - _reserve - 2, tmpl, sel);
       if (sel && r > 0) mq = r;
@@ -643,7 +643,7 @@ class SettingsScreen : public UIScreen {
       char m[40];
       UiCore::clockBackCost(m, sizeof(m), back);
       _task->showAlert(m, 2500);
-    } else _task->showAlert("Clock set", 1000);
+    } else _task->showAlert(TR("Clock set"), 1000);
   }
 
   // Privacy > Position: Type in / From waypoint / Clear, then the waypoints;
@@ -658,18 +658,18 @@ class SettingsScreen : public UIScreen {
 
   int renderScopeMgmt(DisplayDriver& display) {
     display.setColor(UIColor::primary_txt);
-    drawScreenHeader(display, "Scope", -1, 0, true, _scope_action_menu.active);
+    drawScreenHeader(display, TR("Scope"), -1, 0, true, _scope_action_menu.active);
     const ScopeList& sl = the_mesh.scopeList();
     int total = sl.totalCount() + 1;   // +1 synthetic "+ Add scope" row
     drawList(display, total, _scope_mgmt_sel, _scope_mgmt_scroll, [&](int idx, int y, bool sel, int reserve) {
       drawRowSelection(display, y, sel, reserve);
       display.setCursor(2, y);
       if (idx == sl.totalCount()) {
-        display.print("+ Add scope");
+        display.print(TR("+ Add scope"));
       } else {
         display.print(sl.name((uint8_t)idx));
         if ((uint8_t)idx == sl.default_idx)
-          display.drawTextRightAlign(display.width() - reserve - 2, y, "default");
+          display.drawTextRightAlign(display.width() - reserve - 2, y, TR("default"));
       }
       display.setColor(UIColor::primary_txt);
     });
@@ -726,7 +726,7 @@ public:
 
     if (_scope_mgmt_active) return renderScopeMgmt(display);
 
-    drawScreenHeader(display, "Settings");
+    drawScreenHeader(display, TR("Settings"));
 
     int mq_delay = 0;
     _acc.render(display,
@@ -810,14 +810,14 @@ public:
       if (res == KeyboardWidget::DONE) {
         // Entered twice: a typo here would lock the owner out.
         if (strlen(_kb->buf) < 4) {
-          _kb->prompt = "Min 4";
+          _kb->prompt = TR("Min 4");
         } else if (!_lock_pass_first[0]) {
           strncpy(_lock_pass_first, _kb->buf, sizeof(_lock_pass_first) - 1);
           _lock_pass_first[sizeof(_lock_pass_first) - 1] = '\0';
-          beginPinEntry("Again");
+          beginPinEntry(TR("Again"));
         } else if (strcmp(_lock_pass_first, _kb->buf) != 0) {
           _lock_pass_first[0] = '\0';
-          beginPinEntry("No match");
+          beginPinEntry(TR("No match"));
         } else {
           if (p) {
             _task->setNodeLockPassword(_kb->buf);
@@ -842,7 +842,7 @@ public:
           _task->core().setFixedPosition(lat, lon);
           _edit_pos = false;
         } else {
-          _kb->prompt = "Lat, lon?";   // stays open to fix it
+          _kb->prompt = TR("Lat, lon?");   // stays open to fix it
         }
       } else if (res == KeyboardWidget::CANCELLED) {
         _edit_pos = false;
@@ -856,10 +856,10 @@ public:
       if (res == KeyboardWidget::DONE) {
         uint32_t pin = (uint32_t)strtoul(_kb->buf, nullptr, 10);
         if ((_kb->buf[0] && strlen(_kb->buf) != 6) || !_task->core().setBlePin(pin)) {
-          _kb->prompt = "6 digits";
+          _kb->prompt = TR("6 digits");
         } else {
           _edit_ble_pin = false;
-          _task->showAlert("From next start", 1200);
+          _task->showAlert(TR("From next start"), 1200);
         }
       } else if (res == KeyboardWidget::CANCELLED) {
         _edit_ble_pin = false;
@@ -902,10 +902,10 @@ public:
           } else if (sel == 1 && _scope_action_idx >= 1) {  // Rename
             _scope_rename_idx = _scope_action_idx;
             _kb->begin(sl.name((uint8_t)_scope_action_idx), 23);
-            _kb->prompt = "Scope";
+            _kb->prompt = TR("Scope");
             _kb->clearPlaceholders();
           } else if (sel == 2 && _scope_action_idx >= 1) {  // Delete -- confirm first
-            _scope_action_menu.beginConfirm("Delete scope?", "Delete");
+            _scope_action_menu.beginConfirm(TR("Delete scope?"), TR("Delete"));
             _scope_delete_confirm_active = true;
           }
         }
@@ -919,14 +919,14 @@ public:
         if (_scope_mgmt_sel == sl.totalCount()) {   // "+ Add scope"
           _scope_rename_idx = -1;
           _kb->begin("", 23);
-          _kb->prompt = "Scope";
+          _kb->prompt = TR("Scope");
           _kb->clearPlaceholders();
         } else {
           _scope_action_idx = _scope_mgmt_sel;
           bool is_named = _scope_action_idx >= 1;
-          _scope_action_menu.begin("Scope", is_named ? 3 : 1);
-          _scope_action_menu.addItem("Set as default");
-          if (is_named) { _scope_action_menu.addItem("Rename"); _scope_action_menu.addItem("Delete"); }
+          _scope_action_menu.begin(TR("Scope"), is_named ? 3 : 1);
+          _scope_action_menu.addItem(TR("Set as default"));
+          if (is_named) { _scope_action_menu.addItem(TR("Rename")); _scope_action_menu.addItem(TR("Delete")); }
         }
         return true;
       }
@@ -945,13 +945,13 @@ public:
         const DateTimeEditor& e = _clock_ed;
         uint32_t utc = utcFromLocal(*p, e.year, e.month, e.day, e.hour, e.minute, 0);
         uint32_t back = UiCore::clockBackBy(utc);
-        if (!utc) _task->showAlert("No such date", 1200);
+        if (!utc) _task->showAlert(TR("No such date"), 1200);
         else if (back > UiCore::CLOCK_ASK_BACK) {
           _clock_pending = utc;
           char span[16];
           UiCore::clockBackSpan(span, sizeof(span), back);
-          snprintf(_clock_confirm_title, sizeof(_clock_confirm_title), "Clock %s back?", span);
-          _clock_confirm.beginConfirm(_clock_confirm_title, "Set, adverts wait");
+          snprintf(_clock_confirm_title, sizeof(_clock_confirm_title), TR("Clock %s back?"), span);
+          _clock_confirm.beginConfirm(_clock_confirm_title, TR("Set, adverts wait"));
         } else setClockNow(utc, back);
       }
       return true;
@@ -984,7 +984,7 @@ public:
         switch (_picker.onSelected(_picker.menu.selectedIndex(), p, radioTarget(p))) {
           case RadioPresetPicker::START_SAVE:
             _kb->begin("", (int)sizeof(p->user_radio_presets[0].name) - 1);
-            _kb->prompt = "Preset name";
+            _kb->prompt = TR("Preset name");
             _kb->clearPlaceholders();   // {loc}/{time} are for messages, not preset names
             break;
           case RadioPresetPicker::APPLIED:
@@ -1018,11 +1018,11 @@ public:
           if (_task->core().fixedPosition(lat, lon)) geo::fmtLatLon(cur, sizeof(cur), lat, lon, true);
           _edit_pos = true;
           _kb->begin(cur, 31);
-          _kb->prompt = "Lat, lon";
+          _kb->prompt = TR("Lat, lon");
           _kb->clearPlaceholders();
         } else if (sel == 1 && wp.count() > 0) {   // From waypoint
-          _pos_menu.begin("Waypoint", 4);
-          for (int i = 0; i < wp.count() && i < 24; i++) _pos_menu.addItem(wp.at(i).label[0] ? wp.at(i).label : "(unnamed)");
+          _pos_menu.begin(TR("Waypoint"), 4);
+          for (int i = 0; i < wp.count() && i < 24; i++) _pos_menu.addItem(wp.at(i).label[0] ? wp.at(i).label : TR("(unnamed)"));
           _pos_pick_wp = true;
         } else {   // Clear
           _task->core().setFixedPosition(0, 0);
@@ -1039,11 +1039,11 @@ public:
       if (res == PopupMenu::SELECTED && _reset_confirm.selectedIndex() == 0) {
         if (_reset_stage == 1) {
           _reset_stage = 2;
-          _reset_confirm.beginConfirm("Keys too. Sure?", "Erase");
+          _reset_confirm.beginConfirm(TR("Keys too. Sure?"), TR("Erase"));
           return true;
         }
         _task->core().factoryReset();   // restarts; back here only if the erase failed
-        _task->showAlert("Erase failed", 1400);
+        _task->showAlert(TR("Erase failed"), 1400);
       }
       if (res != PopupMenu::NONE) _reset_stage = 0;
       return true;
@@ -1056,7 +1056,7 @@ public:
       if (_selected == DELETE_HISTORY) {
         if (res == PopupMenu::SELECTED && _prune_confirm.selectedIndex() == 0) {   // "Delete"
           _task->core().deleteHistory();
-          _task->showAlert("History deleted", 1400);
+          _task->showAlert(TR("History deleted"), 1400);
         }
         return true;
       }
@@ -1064,7 +1064,7 @@ public:
       if (res == PopupMenu::SELECTED && _prune_confirm.selectedIndex() == 0) {   // "Remove"
         int n = the_mesh.pruneStaleContacts();
         char msg[24];
-        snprintf(msg, sizeof(msg), "Removed %d contact%s", n, n == 1 ? "" : "s");
+        snprintf(msg, sizeof(msg), TRP("Removed %d contact", "Removed %d contacts", n), n);
         _task->showAlert(msg, 1400);
       }
       return true;
@@ -1131,7 +1131,7 @@ public:
       if (left  && p->tx_power_dbm > radioctl::TX_MIN_DBM) { p->tx_power_dbm--; _task->applyTxPower(); _dirty = true; return true; }
     }
     if (_selected == RADIO_PRESET && p && enter) {
-      _picker.open(p, radioTarget(p), "Radio Preset");
+      _picker.open(p, radioTarget(p), TR("Radio Preset"));
       return true;
     }
     // Enter Freq's digit-by-digit editor. Bounds come from the radio driver
@@ -1149,16 +1149,16 @@ public:
     if (_selected == CUSTOM_CR && p && dir && RadioParamsEditor::stepCR(p->cr, dir)) { _task->applyRadioParams(); _dirty = true; return true; }
 #if FEAT_RX_POWERSAVE
     if (_selected == POWER_SAVE && p && (left || right || enter)) {
-      if (p->client_repeat) { _task->showAlert("Off while repeating", 900); return true; }
+      if (p->client_repeat) { _task->showAlert(TR("Off while repeating"), 900); return true; }
       p->rx_powersave = (uint8_t)((p->rx_powersave + (left ? 2 : 1)) % 3);
       _task->applyPowerSave();
-      if (p->rx_powersave == 2) _task->showAlert("Misses nodes < v1.16", 1400);
+      if (p->rx_powersave == 2) _task->showAlert(TR("Misses nodes < v1.16"), 1400);
       _dirty = true;
       return true;
     }
 #endif
     if (_selected == TX_APC && p && (left || right || enter)) {
-      if (p->client_repeat) { _task->showAlert("Off while repeating", 900); return true; }
+      if (p->client_repeat) { _task->showAlert(TR("Off while repeating"), 900); return true; }
       p->tx_apc ^= 1;
       _task->applyApc();
       _dirty = true;
@@ -1178,14 +1178,14 @@ public:
       } else {
         _edit_lock_pass = true;
         _lock_pass_first[0] = '\0';
-        beginPinEntry("New PIN");
+        beginPinEntry(TR("New PIN"));
       }
       return true;
     }
     if (_selected == DEVICE_NAME && p && enter) {
       _edit_name = true;
       _kb->begin(the_mesh.getNodeName(), (int)sizeof(p->node_name) - 1);
-      _kb->prompt = "Node name";
+      _kb->prompt = TR("Node name");
       _kb->clearPlaceholders();   // a device name is literal, not a message
       return true;
     }
@@ -1202,31 +1202,31 @@ public:
       return true;
     }
     if (_selected == REBOOT && enter) {
-      _task->showAlert("Rebooting...", 800);
+      _task->showAlert(TR("Rebooting..."), 800);
       _task->shutdown(true);   // flushes prefs/RTC/contacts/trail, then reboots -- single choke point
       return true;
     }
     if (_selected == FACTORY_RESET && enter) {
       _reset_stage = 1;
-      _reset_confirm.beginConfirm("Erase everything?", "Erase");
+      _reset_confirm.beginConfirm(TR("Erase everything?"), TR("Erase"));
       return true;
     }
     if (_selected == OWN_POSITION && enter) {
-      if (_task->core().gpsEnabled()) { _task->showAlert("GPS sets it", 1200); return true; }
+      if (_task->core().gpsEnabled()) { _task->showAlert(TR("GPS sets it"), 1200); return true; }
       int32_t lat, lon;
       bool have = _task->core().fixedPosition(lat, lon);
       bool wps = _task->core().waypoints.count() > 0;
-      _pos_menu.begin("Position", 3);
-      _pos_menu.addItem("Type in");
-      if (wps) _pos_menu.addItem("From waypoint");
-      if (have) _pos_menu.addItem("Clear");
+      _pos_menu.begin(TR("Position"), 3);
+      _pos_menu.addItem(TR("Type in"));
+      if (wps) _pos_menu.addItem(TR("From waypoint"));
+      if (have) _pos_menu.addItem(TR("Clear"));
       _pos_pick_wp = false;
       return true;
     }
 #ifdef BLE_PIN_CODE
     if (_selected == BLE_PIN && enter) {
       _edit_ble_pin = true;
-      _kb->beginPin("", 6, false, "6 digits, or none");
+      _kb->beginPin("", 6, false, TR("6 digits, or none"));
       _kb->clearPlaceholders();
       return true;
     }
@@ -1311,16 +1311,16 @@ public:
       if (n == 0) {
         // Two different "nothing happened" reasons, told apart so the row
         // doesn't look broken when the threshold simply isn't set yet.
-        _task->showAlert(p && p->contact_expiry_idx == 0 ? "Expire is Off" : "No inactive contacts", 1400);
+        _task->showAlert(p && p->contact_expiry_idx == 0 ? TR("Expire is Off") : TR("No inactive contacts"), 1400);
       } else {
-        snprintf(_prune_confirm_title, sizeof(_prune_confirm_title), "Remove %d contact%s?", n, n == 1 ? "" : "s");
-        _prune_confirm.beginConfirm(_prune_confirm_title, "Remove");
+        snprintf(_prune_confirm_title, sizeof(_prune_confirm_title), TRP("Remove %d contact?", "Remove %d contacts?", n), n);
+        _prune_confirm.beginConfirm(_prune_confirm_title, TR("Remove"));
       }
       return true;
     }
 #ifdef HIST_FLASH
     if (_selected == DELETE_HISTORY && enter) {
-      _prune_confirm.beginConfirm("Delete all messages?", "Delete");
+      _prune_confirm.beginConfirm(TR("Delete all messages?"), TR("Delete"));
       return true;
     }
 #endif
@@ -1331,7 +1331,7 @@ public:
       // can't overflow it on save.
       _kb->begin(p ? p->custom_msgs[slot] : "",
                 p ? (int)sizeof(p->custom_msgs[slot]) - 1 : KB_MAX_LEN);
-      _kb->prompt = "Quick msg";
+      _kb->prompt = TR("Quick msg");
       kbAddSensorPlaceholders(*_kb, &sensors);
       return true;
     }
@@ -1340,5 +1340,5 @@ public:
 };
 
 #if FEAT_FULL_REFRESH_SETTING
-const char* SettingsScreen::EINK_FULL_REFRESH_LABELS[5] = { "Off", "5", "10", "20", "30" };
+const char* SettingsScreen::EINK_FULL_REFRESH_LABELS[5] = { TRN("Off"), "5", "10", "20", "30" };
 #endif

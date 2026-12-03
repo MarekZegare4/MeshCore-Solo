@@ -93,8 +93,8 @@ namespace theme {
   // as text on white and take white text on it.
   struct Accent { const char* name; uint32_t col, light; };
   static const Accent ACCENTS[] = {
-    { "Amber", 0xFFB000, 0xC77800 }, { "Orange", 0xFF7A2E, 0xD9561A }, { "Coral", 0xFF6B7A, 0xD9455A },
-    { "Violet", 0xB18CFF, 0x7A55E0 }, { "Cyan", 0x3CC8E8, 0x0E8AA8 }, { "Lime", 0xB5E04A, 0x5E8A12 },
+    { TRN("Amber"), 0xFFB000, 0xC77800 }, { TRN("Orange"), 0xFF7A2E, 0xD9561A }, { TRN("Coral"), 0xFF6B7A, 0xD9455A },
+    { TRN("Violet"), 0xB18CFF, 0x7A55E0 }, { TRN("Cyan"), 0x3CC8E8, 0x0E8AA8 }, { TRN("Lime"), 0xB5E04A, 0x5E8A12 },
   };
   static const int ACCENT_COUNT = sizeof(ACCENTS) / sizeof(ACCENTS[0]);
   static int s_accent = 0;

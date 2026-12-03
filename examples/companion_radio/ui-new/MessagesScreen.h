@@ -279,7 +279,7 @@ class MessagesScreen : public UIScreen {
                              char* sender_buf, int sender_cap) const {
     const char* body = e.text;
     if (e.outgoing) {
-      textfit::copy(sender_buf, sender_cap, "Me");
+      textfit::copy(sender_buf, sender_cap, "Me");   // a marker: compared, and translated where drawn
       return body;
     }
     const char* sep = is_room ? strstr(body, ": ") : nullptr;
@@ -381,18 +381,18 @@ class MessagesScreen : public UIScreen {
     int n = (reply_allowed ? 1 : 0) + (has_loc ? 3 : 0) + (has_path_item ? 1 : 0) + (has_route ? 1 : 0);
     if (n == 0) return;
     _fs_act_n = 0;
-    _ctx_menu.begin("Options", n);
-    if (reply_allowed) { _ctx_menu.addItem("Reply");         _fs_act[_fs_act_n++] = FS_REPLY; }
-    if (has_loc)       { _ctx_menu.addItem("Navigate");      _fs_act[_fs_act_n++] = FS_NAV;
-                         _ctx_menu.addItem("Save waypoint"); _fs_act[_fs_act_n++] = FS_SAVE;
-                         _ctx_menu.addItem("Set as target"); _fs_act[_fs_act_n++] = FS_TARGET; }
+    _ctx_menu.begin(TR("Options"), n);
+    if (reply_allowed) { _ctx_menu.addItem(TR("Reply"));         _fs_act[_fs_act_n++] = FS_REPLY; }
+    if (has_loc)       { _ctx_menu.addItem(TR("Navigate"));      _fs_act[_fs_act_n++] = FS_NAV;
+                         _ctx_menu.addItem(TR("Save waypoint")); _fs_act[_fs_act_n++] = FS_SAVE;
+                         _ctx_menu.addItem(TR("Set as target")); _fs_act[_fs_act_n++] = FS_TARGET; }
     if (has_path_item) {
-      if (path_is_relay) snprintf(_fs_path_item, sizeof(_fs_path_item), "Relayed by (%u)", (unsigned)hop_count);
-      else               snprintf(_fs_path_item, sizeof(_fs_path_item), "Path (%u hop%s)", (unsigned)hop_count, hop_count == 1 ? "" : "s");
+      if (path_is_relay) snprintf(_fs_path_item, sizeof(_fs_path_item), TR("Relayed by (%u)"), (unsigned)hop_count);
+      else               snprintf(_fs_path_item, sizeof(_fs_path_item), TRP("Path (%u hop)", "Path (%u hops)", hop_count), (unsigned)hop_count);
       _ctx_menu.addItem(_fs_path_item);
       _fs_act[_fs_act_n++] = FS_PATH;
     }
-    if (has_route) { _ctx_menu.addItem("Show route"); _fs_act[_fs_act_n++] = FS_ROUTE; }
+    if (has_route) { _ctx_menu.addItem(TR("Show route")); _fs_act[_fs_act_n++] = FS_ROUTE; }
   }
 
   // The route in the message stashed by buildFsMenu(), placed: the way our
@@ -413,14 +413,14 @@ class MessagesScreen : public UIScreen {
     const bool own = !_fs_menu_is_channel && (_task->currentLocation(lat, lon) || _task->core().fixedPosition(lat, lon));   // a channel's: someone else's way
     HopRoute& R = _task->core().hop_route;
     if (!R.show(text, own, lat, lon, key, name)) return;
-    if (R.points() == 0) { R.close(); _task->showAlert("No hop has a position", 1200); }
+    if (R.points() == 0) { R.close(); _task->showAlert(TR("No hop has a position"), 1200); }
   }
 
   // The route shown (showRoute()): the points fitted to the screen, joined;
   // you, each hop's number, the sender; under it how many hops are placed.
   void renderRoute(DisplayDriver& d) {
     const HopRoute& R = _task->core().hop_route;
-    drawScreenHeader(d, "Route");
+    drawScreenHeader(d, TR("Route"));
     const int W = d.width(), H = d.height(), lh = d.getLineHeight(), s = miniIconScale(d);
     const int top = d.listStart(), bar_y = H - lh - 1;
     const int ax = 1, ay = top, aw = W - 2, ah = bar_y - top - 2;
@@ -495,7 +495,7 @@ class MessagesScreen : public UIScreen {
     for (uint8_t i = 0; i < hop_count; i++) {
       contactctl::hopName(path_len_packed, path, i, _path_detail_names[i], sizeof(_path_detail_names[i]));
     }
-    _ctx_menu.begin(path_is_relay ? "Relayed by" : "Path", hop_count);
+    _ctx_menu.begin(path_is_relay ? TR("Relayed by") : TR("Path"), hop_count);
     for (uint8_t i = 0; i < hop_count; i++) _ctx_menu.addItem(_path_detail_names[i]);
     _showing_path_detail = true;
   }
@@ -556,7 +556,7 @@ class MessagesScreen : public UIScreen {
     int32_t mylat, mylon; bool have = _task->currentLocation(mylat, mylon);
     int cog; bool cogv = _task->currentCourse(cog);
     navview::draw(display, have, mylat, mylon, _nav_lat, _nav_lon,
-                  _nav_label[0] ? _nav_label : "Msg loc", cogv, cog, _task->useImperial(), &_nav_eta);
+                  _nav_label[0] ? _nav_label : TR("Msg loc"), cogv, cog, _task->useImperial(), &_nav_eta);
   }
 
   void setupMsgPick() {
@@ -681,6 +681,7 @@ class MessagesScreen : public UIScreen {
   void drawHeadedBubble(DisplayDriver& display, int y, int bh, int lh, bool sel, int reserve, bool outgoing,
                         const char* sender, const char* body, const char* age, const BubbleMark& mark,
                         bool expand, int& mq_delay) {
+    if (!strcmp(sender, "Me")) sender = TR("Me");   // the history's marker for our own, shown translated
     const int age_w = age[0] ? display.getTextWidth(age) + 3 : 0;
     // Size the bubble to its own content before drawing anything (see
     // computeBubbleBox): the header (sender+marker+age) vs the body, measured
@@ -751,7 +752,7 @@ class MessagesScreen : public UIScreen {
   // message loop left.
   static void drawComposeButton(DisplayDriver& d, int cby, int lh, bool sel) {
     (void)lh;
-    const char* ctxt = "+ Send";
+    const char* ctxt = TR("+ Send");
     drawButton(d, d.width() - buttonWidth(d, ctxt), cby, ctxt, sel);
   }
 
@@ -760,8 +761,8 @@ class MessagesScreen : public UIScreen {
   // Alerts don't show over the keyboard, so there its field label says it.
   void afterSend(bool ok) {
     if (!ok) {
-      if (_phase == KEYBOARD) _kb->prompt = "Not sent";
-      else _task->showAlert("Send failed", 1500);
+      if (_phase == KEYBOARD) _kb->prompt = TR("Not sent");
+      else _task->showAlert(TR("Send failed"), 1500);
       return;
     }
     _reply_mode = false;
@@ -798,7 +799,7 @@ class MessagesScreen : public UIScreen {
     NodePrefs* p = _task->getNodePrefs();
     for (int s = 0; s < NodePrefs::FAVOURITES_COUNT; s++) {
       if (!p || _task->isFavouriteSlotEmpty(s)) {
-        snprintf(_pin_slot_labels[s], sizeof(_pin_slot_labels[s]), "Slot %d: empty", s + 1);
+        snprintf(_pin_slot_labels[s], sizeof(_pin_slot_labels[s]), TR("Slot %d: empty"), s + 1);
         continue;
       }
       char nm[16] = "?";
@@ -819,7 +820,7 @@ class MessagesScreen : public UIScreen {
           }
         }
       }
-      textfit::fmt(_pin_slot_labels[s], sizeof(_pin_slot_labels[s]), "Slot %d: %s", s + 1, nm);
+      textfit::fmt(_pin_slot_labels[s], sizeof(_pin_slot_labels[s]), TR("Slot %d: %s"), s + 1, nm);
     }
   }
 
@@ -828,7 +829,7 @@ class MessagesScreen : public UIScreen {
     favslots::pinContact(_task->getNodePrefs(), slot, ci.id.pub_key);
     the_mesh.savePrefs();
     char alert[24];
-    snprintf(alert, sizeof(alert), "Pinned to slot %d", slot + 1);
+    snprintf(alert, sizeof(alert), TR("Pinned to slot %d"), slot + 1);
     _task->showAlert(alert, 800);
   }
 
@@ -840,12 +841,12 @@ class MessagesScreen : public UIScreen {
       _task->clearFavouriteSlot(pinned_slot);
       the_mesh.savePrefs();
       char alert[24];
-      snprintf(alert, sizeof(alert), "Unpinned (slot %d)", pinned_slot + 1);
+      snprintf(alert, sizeof(alert), TR("Unpinned (slot %d)"), pinned_slot + 1);
       _task->showAlert(alert, 800);
       return;
     }
     buildSlotLabels();
-    _ctx_menu.begin("Pick slot", 3);
+    _ctx_menu.begin(TR("Pick slot"), 3);
     for (int s = 0; s < NodePrefs::FAVOURITES_COUNT; s++) _ctx_menu.addItem(_pin_slot_labels[s]);
     _pin_slot_ch_idx = -1;   // pinning a contact, not a channel
     _pin_picker_active = true;
@@ -856,7 +857,7 @@ class MessagesScreen : public UIScreen {
     favslots::pinChannel(_task->getNodePrefs(), slot, ch_idx);
     the_mesh.savePrefs();
     char alert[24];
-    snprintf(alert, sizeof(alert), "Pinned to slot %d", slot + 1);
+    snprintf(alert, sizeof(alert), TR("Pinned to slot %d"), slot + 1);
     _task->showAlert(alert, 800);
   }
 
@@ -873,7 +874,7 @@ class MessagesScreen : public UIScreen {
     }
     _login_mode = true;
     _kb->begin("", 15); // room/repeater password: max 15 chars
-    _kb->prompt = "Password";
+    _kb->prompt = TR("Password");
     _kb->clearPlaceholders();   // {loc}/{time} are for messages, not a password
     _phase = KEYBOARD;
   }
@@ -883,7 +884,7 @@ class MessagesScreen : public UIScreen {
   void toggleContactFav(const ContactInfo& ci) {
     bool now_fav = !contactctl::favourite(ci);
     if (!contactctl::setFavourite(ci.id.pub_key, now_fav)) return;
-    snprintf(_ctx_fav_item, sizeof(_ctx_fav_item), now_fav ? "Fav: ON" : "Fav: OFF");
+    snprintf(_ctx_fav_item, sizeof(_ctx_fav_item), "%s", now_fav ? TR("Fav: ON") : TR("Fav: OFF"));
   }
 
   void buildContactList() {
@@ -962,13 +963,13 @@ class MessagesScreen : public UIScreen {
       uint8_t v = dmNotifState(ci.id.pub_key);
       v = (dir > 0) ? (v + 1) % 3 : (v + 2) % 3;
       setDmNotifState(ci.id.pub_key, v);
-      snprintf(_ctx_notif_item, sizeof(_ctx_notif_item), "Notif: %s", NOTIF_LABELS[v]);
+      snprintf(_ctx_notif_item, sizeof(_ctx_notif_item), TR("Notif: %s"), i18n::tr(NOTIF_LABELS[v]));
       _ctx_dirty = true;
     } else if (sel == 2) {
       uint8_t v = dmMelodySlot(ci.id.pub_key);
       v = (dir > 0) ? (v + 1) % 3 : (v + 2) % 3;
       setDmMelody(ci.id.pub_key, v);
-      snprintf(_ctx_melody_item, sizeof(_ctx_melody_item), "Melody: %s", MELODY_LABELS[v]);
+      snprintf(_ctx_melody_item, sizeof(_ctx_melody_item), TR("Melody: %s"), i18n::tr(MELODY_LABELS[v]));
       _ctx_dirty = true;
     } else if (sel == _ctx_fav_idx) {
       toggleContactFav(ci);
@@ -992,26 +993,26 @@ class MessagesScreen : public UIScreen {
       uint8_t v = chNotifState(ch_idx);
       v = (dir > 0) ? (v + 1) % 3 : (v + 2) % 3;
       setChNotifState(ch_idx, v);
-      snprintf(_ctx_notif_item, sizeof(_ctx_notif_item), "Notif: %s", NOTIF_LABELS[v]);
+      snprintf(_ctx_notif_item, sizeof(_ctx_notif_item), TR("Notif: %s"), i18n::tr(NOTIF_LABELS[v]));
       _ctx_dirty = true;
     } else if (sel == 2) {
       uint8_t v = chNotifMelody(ch_idx);
       v = (dir > 0) ? (v + 1) % 3 : (v + 2) % 3;
       setChNotifMelody(ch_idx, v);
-      snprintf(_ctx_melody_item, sizeof(_ctx_melody_item), "Melody: %s", MELODY_LABELS[v]);
+      snprintf(_ctx_melody_item, sizeof(_ctx_melody_item), TR("Melody: %s"), i18n::tr(MELODY_LABELS[v]));
       _ctx_dirty = true;
     } else if (sel == _ctx_fav_idx) {
       NodePrefs* p2 = _task->getNodePrefs();
       if (p2) {
         p2->ch_fav_bitmask ^= (1ULL << ch_idx);
         bool is_fav = (p2->ch_fav_bitmask & (1ULL << ch_idx));
-        snprintf(_ctx_fav_item, sizeof(_ctx_fav_item), is_fav ? "Fav: ON" : "Fav: OFF");
+        snprintf(_ctx_fav_item, sizeof(_ctx_fav_item), "%s", is_fav ? TR("Fav: ON") : TR("Fav: OFF"));
         _ctx_dirty = true;
       }
     } else if (sel == _ctx_save_idx) {
       bool on = !chanctl::saved(_task->getNodePrefs(), ch_idx);
       chanctl::setSaved(_task->getNodePrefs(), ch_idx, on);
-      snprintf(_ctx_save_item, sizeof(_ctx_save_item), on ? "Save: ON" : "Save: OFF");
+      snprintf(_ctx_save_item, sizeof(_ctx_save_item), "%s", on ? TR("Save: ON") : TR("Save: OFF"));
       _ctx_dirty = true;
     }
   }
@@ -1108,7 +1109,7 @@ public:
   // login in flight) are the UI Core's RoomSessions.
   bool isRoomLoggedIn(const uint8_t* pub_key) const { return _task->core().rooms.isLoggedIn(pub_key); }
 
-  void loginAlert(bool sent) { _task->showAlert(sent ? "Logging in..." : "Login failed", sent ? 1000 : 1500); }
+  void loginAlert(bool sent) { _task->showAlert(sent ? TR("Logging in...") : TR("Login failed"), sent ? 1000 : 1500); }
 
   void startRoomLogin(const char* password) { loginAlert(_task->core().rooms.login(_sel_contact, password)); }
 
@@ -1127,7 +1128,7 @@ public:
         openDmHistory();
       }
     }
-    _task->showAlert(success ? "Login OK" : "Login failed", 1200);
+    _task->showAlert(success ? TR("Login OK") : TR("Login failed"), 1200);
   }
 
   // Open the message history for the currently selected contact/room and reset
@@ -1276,7 +1277,7 @@ public:
     if (div_y >= 0) drawNewDivider(display, div_y, display.width() - hs.reserve, lh);
     if (count == 0) {
       display.setColor(UIColor::primary_txt);
-      display.drawTextCentered(display.width()/2, display.height()/2, "No messages yet");
+      display.drawTextCentered(display.width()/2, display.height()/2, TR("No messages yet"));
     }
     if (hs.need) {
       long inv_scroll_px = (hs.total_px - hs.view_px) - hs.scroll_px;
@@ -1300,7 +1301,7 @@ public:
 
   // "New" between two lines, lh tall, over the first message unread on opening.
   static void drawNewDivider(DisplayDriver& d, int y, int w, int lh) {
-    const char* t = "New";
+    const char* t = TR("New");
     int tw = d.getTextWidth(t);
     int tx = (w - tw) / 2, mid = y + lh / 2;
     d.setColor(UIColor::primary_txt);
@@ -1325,7 +1326,7 @@ public:
 
   void markReadAlert(int n) {
     char msg[32];
-    snprintf(msg, sizeof(msg), "%d marked read", n);
+    snprintf(msg, sizeof(msg), TRP("%d marked read", "%d marked read", n), n);
     _task->showAlert(msg, 800);
   }
 
@@ -1511,7 +1512,7 @@ public:
     // A room server can't be a live-share target — a [LOC] DM to it is never
     // reposted to the room's members. Reject the pick and keep the chooser open.
     if (ci.type == ADV_TYPE_ROOM) {
-      _task->showAlert("Rooms not supported", 1400);
+      _task->showAlert(TR("Rooms not supported"), 1400);
       return;
     }
     NodePrefs* p = _task->getNodePrefs();
@@ -1647,13 +1648,13 @@ public:
       char nick_raw[32], nick_trans[32];
       snprintf(nick_raw, sizeof(nick_raw), "%.*s", rlen, _reply_prefix + 2);
       display.translateUTF8ToBlocks(nick_trans, nick_raw, sizeof(nick_trans));
-      snprintf(title, sizeof(title), "Re: %s", nick_trans);
+      snprintf(title, sizeof(title), TR("Re: %s"), nick_trans);
     } else if (_sending_to_channel) {
       ChannelDetails ch;
       the_mesh.getChannel(_sel_channel_idx, ch);
       snprintf(title, sizeof(title), "%.23s", ch.name);
     } else {
-      snprintf(title, sizeof(title), "To: %.14s", _sel_contact.name);
+      snprintf(title, sizeof(title), TR("To: %.14s"), _sel_contact.name);
     }
     drawScreenHeader(display, title);
 
@@ -1663,7 +1664,7 @@ public:
 
       if (idx == 0) {
         display.setCursor(2, y);
-        display.print("Custom message...");
+        display.print(TR("Custom message..."));
       } else {
         NodePrefs* p = _task->getNodePrefs();
         int slot = _active_msgs[idx - 1];
@@ -1760,8 +1761,8 @@ public:
 
 };
 
-const char* const MessagesScreen::NOTIF_LABELS[3]  = { "Default", "Off", "On" };   // three states: text, not a switch
-const char* const MessagesScreen::MELODY_LABELS[3] = { "Global", "M1", "M2" };
+const char* const MessagesScreen::NOTIF_LABELS[3]  = { TRN("Default"), TRN("Off"), TRN("On") };   // three states: text, not a switch
+const char* const MessagesScreen::MELODY_LABELS[3] = { TRN("Global"), "M1", "M2" };
 
 #include "MessagesPick.h"
 #include "MessagesThread.h"

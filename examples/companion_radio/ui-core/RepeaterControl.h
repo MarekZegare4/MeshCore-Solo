@@ -72,13 +72,13 @@ static bool choosePreset(NodePrefs* p, int idx) {
 // ── Filters ─────────────────────────────────────────────────────────────────
 
 // `off`: the frontend's word for a filter that's off ("Off", ui-new's "OFF").
-static void fmtHops(char* b, int n, uint8_t v, const char* off = "Off") {
+static void fmtHops(char* b, int n, uint8_t v, const char* off = TR("Off")) {
   if (v) snprintf(b, n, "%u", (unsigned)v); else snprintf(b, n, "%s", off);
 }
-static void fmtYield(char* b, int n, uint8_t v, const char* off = "Off") {
+static void fmtYield(char* b, int n, uint8_t v, const char* off = TR("Off")) {
   if (v) snprintf(b, n, "x%u", (unsigned)v + 1); else snprintf(b, n, "%s", off);
 }
-static void fmtSnr(char* b, int n, int8_t v, const char* off = "Off") {
+static void fmtSnr(char* b, int n, int8_t v, const char* off = TR("Off")) {
   if (v == NodePrefs::REPEAT_SNR_DISABLED) snprintf(b, n, "%s", off); else snprintf(b, n, "%d dB", (int)v);
 }
 

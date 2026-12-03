@@ -58,19 +58,19 @@ class GpioScreen : public UIScreen {
     switch (gpioModeOf(pin)) {
       case 1: {
         bool is_out = false, val = false;
-        if (_task->botGetGPIO(pin + 1, is_out, val)) strncpy(buf, val ? "Input (High)" : "Input (Low)", n);
-        else strncpy(buf, "Input", n);
+        if (_task->botGetGPIO(pin + 1, is_out, val)) strncpy(buf, val ? TR("Input (High)") : TR("Input (Low)"), n);
+        else strncpy(buf, TR("Input"), n);
         break;
       }
       case 2:
-      case 3: strncpy(buf, "Output", n); break;
+      case 3: strncpy(buf, TR("Output"), n); break;
       case 4: {
         int mv = 0;
         if (_task->botGetGPIOAnalog(pin + 1, mv)) snprintf(buf, n, "%d mV", mv);
-        else strncpy(buf, "Analog", n);
+        else strncpy(buf, TR("Analog"), n);
         break;
       }
-      default: strncpy(buf, "Off", n); break;
+      default: strncpy(buf, TR("Off"), n); break;
     }
     buf[n - 1] = '\0';
   }
@@ -87,9 +87,9 @@ class GpioScreen : public UIScreen {
     else if (mode == 2 || mode == 3) next = analog_ok ? 4 : 0;
     else                             next = 0;   // was Analog -> back to OFF
     _task->setGpioMode(pin + 1, next);
-    const char* name = (next == 0) ? "Off" : (next == 1) ? "Input" : (next == 2) ? "Output" : "Analog";
+    const char* name = (next == 0) ? TR("Off") : (next == 1) ? TR("Input") : (next == 2) ? TR("Output") : TR("Analog");
     char msg[24];
-    snprintf(msg, sizeof(msg), "GPIO%d: %s", pin + 1, name);
+    snprintf(msg, sizeof(msg), TR("GPIO%d: %s"), pin + 1, name);
     _task->showAlert(msg, 800);
     buildItems();
   }
@@ -98,7 +98,7 @@ class GpioScreen : public UIScreen {
     bool on = (gpioModeOf(pin) == 3);
     _task->setGpioMode(pin + 1, on ? 2 : 3);
     char msg[24];
-    snprintf(msg, sizeof(msg), "GPIO%d: %s", pin + 1, on ? "Off" : "On");
+    snprintf(msg, sizeof(msg), TR("GPIO%d: %s"), pin + 1, on ? TR("Off") : TR("On"));
     _task->showAlert(msg, 800);
   }
 
@@ -111,7 +111,7 @@ public:
     buildItems();
     display.setTextSize(1);
     display.setColor(UIColor::primary_txt);
-    drawScreenHeader(display, "GPIO");
+    drawScreenHeader(display, TR("GPIO"));
 
     bool any_live = false;
     drawList(display, _item_count, _sel, _scroll, [&](int row, int y, bool sel, int reserve) {
@@ -126,7 +126,7 @@ public:
         if (m == 1 || m == 4) any_live = true;   // Input / Analog need a live-refreshed reading
         info::valueRow(display, y, lbl, val, sel, reserve);
       } else {   // indented: reads as GPIOn's sub-row
-        info::switchRow(display, y, "  State", gpioModeOf(it.pin) == 3, sel, reserve);
+        info::switchRow(display, y, TR("  State"), gpioModeOf(it.pin) == 3, sel, reserve);
       }
       display.setColor(UIColor::primary_txt);
     });

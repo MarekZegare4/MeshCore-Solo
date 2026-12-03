@@ -229,23 +229,23 @@ class HomeScreen : public UIScreen {
       case ToolsScreen::ACT_TRAIL: {
         TrailStore& tr = _task->trail();
         if (tr.isActive()) geo::fmtDist(buf, n, tr.totalDistanceMeters() / 1000.0f, _task->useImperial(), true);
-        else strncpy(buf, "Off", n);
+        else strncpy(buf, TR("Off"), n);
         break;
       }
       case ToolsScreen::ACT_LIVESHARE:
-        strncpy(buf, _node_prefs && _node_prefs->loc_share_enabled ? "On" : "Off", n); break;
+        strncpy(buf, _node_prefs && _node_prefs->loc_share_enabled ? TR("On") : TR("Off"), n); break;
       case ToolsScreen::ACT_LOCATOR:
-        strncpy(buf, _node_prefs && _node_prefs->locator_enabled ? "On" : "Off", n); break;
+        strncpy(buf, _node_prefs && _node_prefs->locator_enabled ? TR("On") : TR("Off"), n); break;
       case ToolsScreen::ACT_REPEATER:
-        strncpy(buf, _node_prefs && _node_prefs->client_repeat ? "On" : "Off", n); break;
+        strncpy(buf, _node_prefs && _node_prefs->client_repeat ? TR("On") : TR("Off"), n); break;
       case ToolsScreen::ACT_AUTOADVERT:
-        strncpy(buf, AutoAdvertScreen::OPT_LABELS[AutoAdvertScreen::indexOf(
-                       _node_prefs ? _node_prefs->advert_auto_interval_sec : 0)], n); break;
+        strncpy(buf, i18n::tr(AutoAdvertScreen::OPT_LABELS[AutoAdvertScreen::indexOf(
+                       _node_prefs ? _node_prefs->advert_auto_interval_sec : 0)]), n); break;
       case ToolsScreen::ACT_CLOCK:
         if (_task->isTimerRunning()) {
           const uint32_t s = (_task->timerRemainingMs() + 999) / 1000;
-          if (s >= 3600) snprintf(buf, n, "%lu:%02lu:%02lu", (unsigned long)(s / 3600), (unsigned long)(s / 60 % 60), (unsigned long)(s % 60));
-          else           snprintf(buf, n, "%lu:%02lu", (unsigned long)(s / 60), (unsigned long)(s % 60));
+          if (s >= 3600) snprintf(buf, n, TR("%lu:%02lu:%02lu"), (unsigned long)(s / 3600), (unsigned long)(s / 60 % 60), (unsigned long)(s % 60));
+          else           snprintf(buf, n, TR("%lu:%02lu"), (unsigned long)(s / 60), (unsigned long)(s % 60));
         }
         break;
       default: break;
@@ -316,50 +316,50 @@ class HomeScreen : public UIScreen {
     // A panel with a whole screen behind it lists the way in first, its
     // shortcuts after.
     if (page == SETTINGS) {
-      add("All settings", Q_MORE, QA_MORE, 0);
+      add(TR("All settings"), Q_MORE, QA_MORE, 0);
 #if FEAT_BRIGHTNESS_SETTING
-      add("Brightness", Q_BAR, QA_BRIGHTNESS, _node_prefs ? _node_prefs->display_brightness + 1 : 0);
+      add(TR("Brightness"), Q_BAR, QA_BRIGHTNESS, _node_prefs ? _node_prefs->display_brightness + 1 : 0);
 #endif
 #if ENV_INCLUDE_GPS == 1
-      if (sensors.getLocationProvider()) add("GPS", Q_SWITCH, QA_GPS, _task->getGPSState() ? 1 : 0);
+      if (sensors.getLocationProvider()) add(TR("GPS"), Q_SWITCH, QA_GPS, _task->getGPSState() ? 1 : 0);
 #endif
     } else if (page == QUICK_MSG) {
-      add("All messages", Q_MORE, QA_MORE, 0);
+      add(TR("All messages"), Q_MORE, QA_MORE, 0);
       n += recentChats(rows + n, quickFit() - 1);
     } else if (page == BLUETOOTH) {
       const bool on = _task->isBluetoothEnabled();
-      add("Bluetooth", Q_SWITCH, QA_BT, on ? 1 : 0);
-      add("Phone", Q_VALUE, QA_NONE, 0);
+      add(TR("Bluetooth"), Q_SWITCH, QA_BT, on ? 1 : 0);
+      add(TR("Phone"), Q_VALUE, QA_NONE, 0);
       char* v = rows[n - 1].value;
       if (!on)                            strcpy(v, "-");
-      else if (_task->isBLEConnected())   strcpy(v, "Connected");
+      else if (_task->isBLEConnected())   snprintf(v, sizeof(rows[0].value), "%s", TR("Connected"));
       // The pairing PIN is BLE-specific: show it while BLE is on but not yet
       // bonded. (Not a plain isConnected(): a USB port makes that true.)
-      else if (the_mesh.getBLEPin() != 0) snprintf(v, sizeof(rows[0].value), "PIN %d", (int)the_mesh.getBLEPin());
-      else                                strcpy(v, "Waiting");
+      else if (the_mesh.getBLEPin() != 0) snprintf(v, sizeof(rows[0].value), TR("PIN %d"), (int)the_mesh.getBLEPin());
+      else                                snprintf(v, sizeof(rows[0].value), "%s", TR("Waiting"));
     } else if (page == ADVERT) {
-      add("Send now", Q_VALUE, QA_ADVERT, 0);
+      add(TR("Send now"), Q_VALUE, QA_ADVERT, 0);
       if (_advert_sent_ms) {   // when this page last sent one
         const unsigned long ago = (millis() - _advert_sent_ms) / 60000UL;
         char* v = rows[n - 1].value;
-        if (ago == 0)      strcpy(v, "sent");
-        else if (ago < 60) snprintf(v, sizeof(rows[0].value), "%lum ago", ago);
-        else               snprintf(v, sizeof(rows[0].value), "%luh ago", ago / 60);
+        if (ago == 0)      snprintf(v, sizeof(rows[0].value), "%s", TR("sent"));
+        else if (ago < 60) snprintf(v, sizeof(rows[0].value), TR("%lum ago"), ago);
+        else               snprintf(v, sizeof(rows[0].value), TR("%luh ago"), ago / 60);
       }
-      add("Auto", Q_VALUE, QA_AUTO_ADVERT, 0);
-      strcpy(rows[n - 1].value, AutoAdvertScreen::OPT_LABELS[AutoAdvertScreen::indexOf(
-                                  _node_prefs ? _node_prefs->advert_auto_interval_sec : 0)]);
+      add(TR("Auto"), Q_VALUE, QA_AUTO_ADVERT, 0);
+      snprintf(rows[n - 1].value, sizeof(rows[0].value), "%s", i18n::tr(AutoAdvertScreen::OPT_LABELS[AutoAdvertScreen::indexOf(
+                                  _node_prefs ? _node_prefs->advert_auto_interval_sec : 0)]));
     } else if (page == TOOLS) {
-      add("All tools", Q_MORE, QA_MORE, 0);
+      add(TR("All tools"), Q_MORE, QA_MORE, 0);
       for (int i = 0; i < ToolsScreen::RECENT_MAX; i++) {
         const ToolsScreen::Action a = ToolsScreen::s_recent[i];
         add(ToolsScreen::labelOf(a), Q_VALUE, QA_TOOL, (uint8_t)a);
         toolState(a, rows[n - 1].value, sizeof(rows[0].value));
       }
     } else if (page == SHUTDOWN) {
-      add("Lock screen", Q_VALUE, QA_LOCK, 0);
+      add(TR("Lock screen"), Q_VALUE, QA_LOCK, 0);
 #ifndef UI_NO_HIBERNATE   // a board with a power switch (the L1): a pocket can't hibernate it by mistake
-      add("Hibernate", Q_VALUE, QA_HIBERNATE, 0);
+      add(TR("Hibernate"), Q_VALUE, QA_HIBERNATE, 0);
       // The charge left, which is what you weigh before switching off.
       const int mv = _task->getBattMilliVolts();
       snprintf(rows[n - 1].value, sizeof(rows[0].value), "%d%%%s",
@@ -445,7 +445,7 @@ class HomeScreen : public UIScreen {
       case QA_ADVERT:
         _task->notify(UIEventType::ack);
         if (the_mesh.advert()) _advert_sent_ms = millis();   // the row says so
-        else _task->showAlert("Advert failed", 1000);
+        else _task->showAlert(TR("Advert failed"), 1000);
         break;
       case QA_TOOL: ToolsScreen::run(_task, (ToolsScreen::Action)r.n, true); break;
       case QA_LOCK: _task->lockScreen(); break;
@@ -878,10 +878,10 @@ public:
     if (!g.active()) return false;
     char d[12];
     const bool imp = _task->useImperial();
-    if (!g.placed()) { snprintf(buf, n, "no fix"); return true; }
-    if (g.offRoute()) { geo::fmtDist(d, sizeof(d), g.offM() / 1000.0f, imp, true); snprintf(buf, n, "off %s", d); return true; }
+    if (!g.placed()) { snprintf(buf, n, "%s", TR("no fix")); return true; }
+    if (g.offRoute()) { geo::fmtDist(d, sizeof(d), g.offM() / 1000.0f, imp, true); snprintf(buf, n, TR("off %s"), d); return true; }
     geo::fmtDist(d, sizeof(d), g.remainingM() / 1000.0f, imp, true);
-    snprintf(buf, n, wide ? "%s left" : "%s", d);
+    snprintf(buf, n, wide ? TR("%s left") : "%s", d);
     return true;
 #else
     (void)buf; (void)n; (void)wide;
@@ -909,7 +909,7 @@ public:
       // An empty sheet: a sparse dot grid with the reason over it.
       for (int gy = top + 4; gy < top + ph - 2; gy += 6 * s)
         for (int gx = 4; gx < pw - 2; gx += 6 * s) d.fillRect(gx, gy, s, s);
-      const char* why = "No fix";
+      const char* why = TR("No fix");
       const int tw = d.getTextWidth(why), tx = (pw - tw) / 2, ty = top + (ph - lh) / 2;
       d.setColor(UIColor::window_bkg);
       d.fillRect(tx - 2, ty - 1, tw + 4, lh + 2);
@@ -934,16 +934,16 @@ public:
 #if ENV_INCLUDE_GPS == 1
     LocationProvider* loc = sensors.getLocationProvider();
     const bool on = _task->getGPSState();
-    if (!loc)                 strcpy(buf, "No GPS");
-    else if (!on)             strcpy(buf, "Off");
-    else if (!loc->isValid()) strcpy(buf, "No fix");
-    else                      snprintf(buf, sizeof(buf), "%ld sats", loc->satellitesCount());
+    if (!loc)                 snprintf(buf, sizeof(buf), "%s", TR("No GPS"));
+    else if (!on)             snprintf(buf, sizeof(buf), "%s", TR("Off"));
+    else if (!loc->isValid()) snprintf(buf, sizeof(buf), "%s", TR("No fix"));
+    else                      snprintf(buf, sizeof(buf), TR("%ld sats"), loc->satellitesCount());
 #else
-    strcpy(buf, "No GPS");
+    snprintf(buf, sizeof(buf), "%s", TR("No GPS"));
 #endif
     line(ICON_GPS, buf);
     TrailStore& tr = _task->trail();
-    if (tr.empty() && !tr.isActive()) strcpy(buf, "No trail");
+    if (tr.empty() && !tr.isActive()) snprintf(buf, sizeof(buf), "%s", TR("No trail"));
     else geo::fmtDist(buf, sizeof(buf), tr.totalDistanceMeters() / 1000.0f, _task->useImperial(), true);
     line(ICON_TRAIL, buf);
     const float km = statusDistanceKm();
@@ -951,7 +951,7 @@ public:
     const bool target = _task->activeTargetPos(tla, tlo);
     const int live = _task->liveTrack().active(rtc_clock.getCurrentTime());
     if (live > 0 && km >= 0 && !target) geo::fmtDist(buf, sizeof(buf), km, _task->useImperial(), true);
-    else                                snprintf(buf, sizeof(buf), "%d live", live);
+    else                                snprintf(buf, sizeof(buf), TR("%d live"), live);
     line(ICON_MAP_CONTACT, buf);
     if (routeLeft(buf, sizeof(buf), false)) {
       line(ICON_MAP_TARGET, buf);
@@ -960,7 +960,7 @@ public:
       else         strcpy(buf, "-");
       line(ICON_MAP_TARGET, buf);
     } else {
-      snprintf(buf, sizeof(buf), "%d wpts", _task->waypoints().count());
+      snprintf(buf, sizeof(buf), TR("%d wpts"), _task->waypoints().count());
       line(ICON_MAP_WAYPOINT, buf);
     }
   }
@@ -983,30 +983,30 @@ public:
 #if ENV_INCLUDE_GPS == 1
     LocationProvider* loc = sensors.getLocationProvider();
     const bool on = _task->getGPSState();
-    if (!loc)                 strcpy(buf, "none");
-    else if (!on)             strcpy(buf, "off");
-    else if (!loc->isValid()) strcpy(buf, "no fix");
-    else                      snprintf(buf, sizeof(buf), "%ld sats", loc->satellitesCount());
-    row(&ICON_GPS, "GPS", buf);
+    if (!loc)                 snprintf(buf, sizeof(buf), "%s", TR("none"));
+    else if (!on)             snprintf(buf, sizeof(buf), "%s", TR("off"));
+    else if (!loc->isValid()) snprintf(buf, sizeof(buf), "%s", TR("no fix"));
+    else                      snprintf(buf, sizeof(buf), TR("%ld sats"), loc->satellitesCount());
+    row(&ICON_GPS, TR("GPS"), buf);
     int32_t mla, mlo;
     if (_task->currentLocation(mla, mlo)) {
-      snprintf(buf, sizeof(buf), "%.5f", mla / 1e6); row(nullptr, "Lat", buf);
-      snprintf(buf, sizeof(buf), "%.5f", mlo / 1e6); row(nullptr, "Lon", buf);
+      snprintf(buf, sizeof(buf), "%.5f", mla / 1e6); row(nullptr, TR("Lat"), buf);
+      snprintf(buf, sizeof(buf), "%.5f", mlo / 1e6); row(nullptr, TR("Lon"), buf);
     }
 #else
-    row(&ICON_GPS, "GPS", "none");
+    row(&ICON_GPS, TR("GPS"), TR("none"));
 #endif
     rule();
     TrailStore& tr = _task->trail();
     if (tr.empty() && !tr.isActive()) strcpy(buf, "-");
     else geo::fmtDist(buf, sizeof(buf), tr.totalDistanceMeters() / 1000.0f, _task->useImperial(), true);
-    row(&ICON_TRAIL, "Trail", buf);
+    row(&ICON_TRAIL, TR("Trail"), buf);
     if (!tr.empty() || tr.isActive()) {
       const uint32_t t = tr.elapsedSeconds();
-      snprintf(buf, sizeof(buf), "%luh %02lum", (unsigned long)(t / 3600), (unsigned long)(t / 60 % 60));
-      row(nullptr, tr.isActive() ? (tr.isPaused() ? "Paused" : "Rec") : "Time", buf);
+      snprintf(buf, sizeof(buf), TR("%luh %02lum"), (unsigned long)(t / 3600), (unsigned long)(t / 60 % 60));
+      row(nullptr, tr.isActive() ? (tr.isPaused() ? TR("Paused") : TR("Rec")) : TR("Time"), buf);
       snprintf(buf, sizeof(buf), "%d", tr.count());
-      row(nullptr, "Points", buf);
+      row(nullptr, TR("Points"), buf);
     }
     rule();
     const float km = statusDistanceKm();
@@ -1014,22 +1014,22 @@ public:
     const bool target = _task->activeTargetPos(tla, tlo);
     const int live = _task->liveTrack().active(rtc_clock.getCurrentTime());
     snprintf(buf, sizeof(buf), "%d", live);
-    row(&ICON_MAP_CONTACT, "Live", buf);
+    row(&ICON_MAP_CONTACT, TR("Live"), buf);
     if (live > 0 && km >= 0 && !target) {
       geo::fmtDist(buf, sizeof(buf), km, _task->useImperial(), true);
-      row(nullptr, "Nearest", buf);
+      row(nullptr, TR("Nearest"), buf);
     }
     if (routeLeft(buf, sizeof(buf), true)) {
 #if FEAT_ROUTES
-      row(&ICON_MAP_TARGET, _task->core().guide.trackBack() ? "Back" : "Route", buf);
+      row(&ICON_MAP_TARGET, _task->core().guide.trackBack() ? TR("Back") : TR("Route"), buf);
 #endif
     } else if (target) {
       if (km >= 0) geo::fmtDist(buf, sizeof(buf), km, _task->useImperial(), true);
       else         strcpy(buf, "-");
-      row(&ICON_MAP_TARGET, "Target", buf);
+      row(&ICON_MAP_TARGET, TR("Target"), buf);
     }
     snprintf(buf, sizeof(buf), "%d", _task->waypoints().count());
-    row(&ICON_MAP_WAYPOINT, "Waypoints", buf);
+    row(&ICON_MAP_WAYPOINT, TR("Waypoints"), buf);
   }
 
   // The Favourites grid: landscape 3x2, portrait 2x3.
@@ -1164,7 +1164,7 @@ public:
       const int ch = lettering::LOGO_H * sc;
       if (!synced) {
         d.setCursor(x0, top + (ch - lh + 1) / 2);
-        d.print("No time sync");
+        d.print(TR("No time sync"));
       } else {   // the date beside the clock, without the weekday if it won't fit
         BigClockText bt(d, &ti, h12, sc);
         bt.draw(d, x0, top);
@@ -1189,7 +1189,7 @@ public:
       }
     } else {
       if (!synced) {
-        d.drawTextCentered(W / 2, H / 2 - lh, "No time sync");
+        d.drawTextCentered(W / 2, H / 2 - lh, TR("No time sync"));
       } else {
         int date_y;
         if (H > W) {
@@ -1204,18 +1204,18 @@ public:
         d.drawTextCentered(W / 2, date_y, buf);
         if (extras) drawLockTallExtras(d, date_y + lh + lh / 2 + 2, hint ? pill_y - 3 : H, ti, unread);
       }
-      if (!hint && unread > 0 && !(synced && extras)) snprintf(pill, sizeof(pill), "%d%s new", unread, _task->getAnyUnreadOverflow() ? "+" : "");
+      if (!hint && unread > 0 && !(synced && extras)) snprintf(pill, sizeof(pill), TR("%d%s new"), unread, _task->getAnyUnreadOverflow() ? "+" : "");
     }
 
     if (hint) {
       const int n = _task->lockSeqCount();
 #if defined(CARDKB_I2C)
-      const char* first = _task->hasCardKB() ? "Back+3xEnter/Fn+Esc" : "Hold Back + 3xEnter";
+      const char* first = _task->hasCardKB() ? TR("Back+3xEnter/Fn+Esc") : TR("Hold Back + 3xEnter");
 #else
-      const char* first = "Hold Back + 3xEnter";
+      const char* first = TR("Hold Back + 3xEnter");
 #endif
-      if (_task->oneButtonUi()) first = "Hold 2 s to unlock";
-      snprintf(pill, sizeof(pill), "%s", n == 0 ? first : n == 1 ? "Enter x2 more..." : "Enter x1 more...");
+      if (_task->oneButtonUi()) first = TR("Hold 2 s to unlock");
+      snprintf(pill, sizeof(pill), "%s", n == 0 ? first : n == 1 ? TR("Enter x2 more...") : TR("Enter x1 more..."));
     }
     if (!pill[0]) return;
     const int pw = d.getTextWidth(pill) + 6;
@@ -1237,9 +1237,9 @@ public:
       return rows[n++].value;
     };
     if (unread > 0)
-      snprintf(add(&ICON_PG_MSG, "Messages"), sizeof(rows[0].value), "%d%s new", unread, _task->getAnyUnreadOverflow() ? "+" : "");
+      snprintf(add(&ICON_PG_MSG, TR("Messages")), sizeof(rows[0].value), TR("%d%s new"), unread, _task->getAnyUnreadOverflow() ? "+" : "");
     if (_node_prefs && _node_prefs->alarm_on)
-      snprintf(add(&ICON_ALARM, "Alarm"), sizeof(rows[0].value), "%02d:%02d", _node_prefs->alarm_hour, _node_prefs->alarm_min);
+      snprintf(add(&ICON_ALARM, TR("Alarm")), sizeof(rows[0].value), "%02d:%02d", _node_prefs->alarm_hour, _node_prefs->alarm_min);
     uint8_t fields[3];
     const int nf = clockFields(fields);
     if (nf) refresh_sensors();
@@ -1303,7 +1303,7 @@ public:
     snprintf(h, sizeof(h), "%.3f", _node_prefs->freq);
     snprintf(t, sizeof(t), "SF%u %gk", (unsigned)_node_prefs->sf, _node_prefs->bw);
     const int nf = (int)radio_driver.getNoiseFloor();
-    if (nf) snprintf(m, sizeof(m), "Noise %d dBm", nf); else m[0] = 0;
+    if (nf) snprintf(m, sizeof(m), TR("Noise %d dBm"), nf); else m[0] = 0;
     tile(0, 0, &ICON_PG_RADIO, -1, h, t, m);
     if (roomy && st) tileChart(0, 0, st->noiseHistory(), 6, false);
 
@@ -1312,25 +1312,25 @@ public:
       LocationProvider* loc = sensors.getLocationProvider();
       const bool on = _task->getGPSState();
       t[0] = 0;
-      if (!loc)               strcpy(h, "No GPS");
-      else if (!on)           strcpy(h, "GPS off");
-      else if (!loc->isValid()) strcpy(h, "No fix");
+      if (!loc)               snprintf(h, sizeof(h), "%s", TR("No GPS"));
+      else if (!on)           snprintf(h, sizeof(h), "%s", TR("GPS off"));
+      else if (!loc->isValid()) snprintf(h, sizeof(h), "%s", TR("No fix"));
       else {
 #ifdef STATUS_HAS_SKY
         GpsSky* g = skyview::sky();
-        strcpy(h, g && g->fix_mode == 2 ? "2D fix" : "3D fix");
+        snprintf(h, sizeof(h), "%s", g && g->fix_mode == 2 ? TR("2D fix") : TR("3D fix"));
 #else
-        strcpy(h, "Fix");
+        snprintf(h, sizeof(h), "%s", TR("Fix"));
 #endif
       }
-      if (loc && on) snprintf(t, sizeof(t), "%ld sats", loc->satellitesCount());
+      if (loc && on) snprintf(t, sizeof(t), TR("%ld sats"), loc->satellitesCount());
       int32_t la, lo;
       m[0] = 0;
       if (loc && on && loc->isValid() && _task->currentLocation(la, lo)) snprintf(m, sizeof(m), "%.4f %.4f", la / 1e6, lo / 1e6);
       tile(1, 0, &ICON_GPS, -1, h, t, m);
     }
 #else
-    tile(1, 0, &ICON_GPS, -1, "No GPS", "");
+    tile(1, 0, &ICON_GPS, -1, TR("No GPS"), "");
 #endif
 
     const int mv = _task->getBattMilliVolts();
@@ -1345,8 +1345,8 @@ public:
     }
 
     const int nc = the_mesh.getNumContacts();
-    snprintf(h, sizeof(h), "%d node%s", nc, nc == 1 ? "" : "s");
-    snprintf(t, sizeof(t), "%d in 1 h", StatusScreen::heardLastHour());
+    snprintf(h, sizeof(h), TRP("%d node", "%d nodes", nc), nc);
+    snprintf(t, sizeof(t), TR("%d in 1 h"), StatusScreen::heardLastHour());
     snprintf(m, sizeof(m), "RX %lu  TX %lu", (unsigned long)StatusScreen::totalRx(), (unsigned long)StatusScreen::totalTx());
     tile(1, 1, &ICON_MAP_CONTACT, -1, h, t, m);
     if (roomy && st) tileChart(1, 1, st->trafficHistory(), 4, true);
@@ -1476,9 +1476,9 @@ public:
         display.setColor(UIColor::primary_txt);
         display.setTextSize(1);
         int mid_y = display.height() / 2 - step;
-        display.drawTextCentered(display.width() / 2, mid_y, "! No time sync");
-        display.drawTextCentered(display.width() / 2, mid_y + step, "Enable GPS or");
-        display.drawTextCentered(display.width() / 2, mid_y + step * 2, "connect app");
+        display.drawTextCentered(display.width() / 2, mid_y, TR("! No time sync"));
+        display.drawTextCentered(display.width() / 2, mid_y + step, TR("Enable GPS or"));
+        display.drawTextCentered(display.width() / 2, mid_y + step * 2, TR("connect app"));
       } else {
         drawClockPage(display, unix_ts);
       }
@@ -1624,8 +1624,8 @@ public:
             const int nl_max = (by - 2 - my) / line_h;
             if (nl_max > 0) {
               char pv[MSG_TEXT_BUF + 4], tr_pv[MSG_TEXT_BUF + 4];
-              if (last_text) snprintf(pv, sizeof(pv), "%s%s", last_out ? "Me: " : "", last_text);
-              else           snprintf(pv, sizeof(pv), "No messages");
+              if (last_text) snprintf(pv, sizeof(pv), "%s%s", last_out ? TR("Me: ") : "", last_text);
+              else           snprintf(pv, sizeof(pv), "%s", TR("No messages"));
               display.translateUTF8ToBlocks(tr_pv, pv, sizeof(tr_pv));
               char lines[5][FS_CHARS_MAX];
               const int cap = nl_max < 4 ? nl_max : 4;
@@ -1674,7 +1674,7 @@ public:
     } else if (_page == HomePage::SHUTDOWN) {
       display.setColor(UIColor::primary_txt);
       display.setTextSize(1);
-      display.drawTextCentered(display.width() / 2, content_y + step, "hibernating...");   // the panel's Hibernate row
+      display.drawTextCentered(display.width() / 2, content_y + step, TR("hibernating..."));   // the panel's Hibernate row
     }
     if (_page == HomePage::MAP && _tile_menu.active) _tile_menu.render(display);   // "GPS is off"
     if (slide >= 0) {   // page turn: the page left behind slides out, this one in
@@ -1724,7 +1724,7 @@ public:
     if (_page == HomePage::MAP && _tile_menu.active) {
       if (_tile_menu.handleInput(c) == PopupMenu::SELECTED && _tile_menu.selectedIndex() == 0) {
         _task->toggleGPS(false);
-        _task->showAlert("GPS on, share once it has a fix", 1500);
+        _task->showAlert(TR("GPS on, share once it has a fix"), 1500);
       }
       return true;
     }
@@ -1763,9 +1763,9 @@ public:
         // its Enter already opens the picker.
         if (favSlotPrefix(_fav_sel)) {
           _pin_target_slot = _fav_sel;
-          _tile_menu.begin("Slot options", 2);
-          _tile_menu.addItem("Unpin");
-          _tile_menu.addItem("Replace");
+          _tile_menu.begin(TR("Slot options"), 2);
+          _tile_menu.addItem(TR("Unpin"));
+          _tile_menu.addItem(TR("Replace"));
         }
         return true;
       }
@@ -1788,7 +1788,7 @@ public:
             return true;
           }
         }
-        _task->showAlert("Contact not found", 800);
+        _task->showAlert(TR("Contact not found"), 800);
         return true;
       }
       // Edge LEFT/RIGHT and unhandled keys fall through to page nav below.
@@ -1856,9 +1856,9 @@ public:
     }
     if (c == KEY_CONTEXT_MENU && _page == HomePage::MAP) {
       if (_task->hasGPS() && !_task->getGPSState()) {   // its last fix may be stale: asked first
-        _tile_menu.begin("GPS is off", 2);
-        _tile_menu.addItem("Enable GPS");
-        _tile_menu.addItem("Cancel");
+        _tile_menu.begin(TR("GPS is off"), 2);
+        _tile_menu.addItem(TR("Enable GPS"));
+        _tile_menu.addItem(TR("Cancel"));
         return true;
       }
       _task->quickShareMyLocation();

@@ -28,10 +28,10 @@ static int  s_hl = -1;                  // the note lit as playing
 // into it (only the I2S one copies), so it must outlive the call.
 static char s_play_buf[220];
 
-static const char* PITCHES[] = { "Rest", "C", "D", "E", "F", "G", "A", "B", "" };
+static const char* PITCHES[] = { TRN("Rest"), "C", "D", "E", "F", "G", "A", "B", "" };
 static const char* OCTAVES[] = { "4", "5", "6", "" };
 static const char* DURS[]    = { "1/4", "1/8", "1/16", "1/32", "" };
-static const char* SLOTS[]   = { "Melody 1", "Melody 2", "" };
+static const char* SLOTS[]   = { TRN("Melody 1"), TRN("Melody 2"), "" };
 
 // Selected: an accent border; sounding now (Play): the accent, dark text.
 static void styleCell(int i, bool sel) {
@@ -62,7 +62,7 @@ static void cellText(int i) {
 }
 
 static void refreshCount() {
-  if (s_title) lv_label_set_text_fmt(s_title, "Melodies  %d/%d", s_mel.len, soundctl::MAX_NOTES);
+  if (s_title) lv_label_set_text_fmt(s_title, TR("Melodies  %d/%d"), s_mel.len, soundctl::MAX_NOTES);
 }
 
 static void setMatrix(lv_obj_t* m, int sel, bool enabled) {
@@ -92,7 +92,7 @@ static void rebuildStrip() {
   memset(s_cells, 0, sizeof(s_cells));
   s_hl = -1;
   if (!s_mel.len) {
-    lv_obj_t* t = label(s_strip, "Empty: tap + to add a note", THEME_FONT_SMALL, theme::TEXT_MUTED);
+    lv_obj_t* t = label(s_strip, TR("Empty: tap + to add a note"), THEME_FONT_SMALL, theme::TEXT_MUTED);
     lv_obj_set_style_pad_top(t, 12, 0);
   }
   for (int i = 0; i < s_mel.len; i++) {
@@ -238,7 +238,7 @@ void UITask::setSoundMode(int mode) {
 #endif
   prefsSave();
   refreshStatusBar();
-  if (mode == soundctl::MODE_AUTO) showToast(isClientConnected() ? "Silent while the app is connected" : "Sound on until the app connects");
+  if (mode == soundctl::MODE_AUTO) showToast(isClientConnected() ? TR("Silent while the app is connected") : TR("Sound on until the app connects"));
 }
 
 void UITask::setSoundVolume(int level) {
@@ -253,21 +253,21 @@ void UITask::setSoundVolume(int level) {
 void UITask::buildSoundRows(lv_obj_t* body, bool top) {
   using namespace sndview;
   if (top) {
-    static const char* MODES[] = { "On", "Off", "Auto", "" };
-    lv_obj_t* row = settingRow(body, "Sound", "Auto: off with the app");
+    static const char* MODES[] = { TRN("On"), TRN("Off"), TRN("Auto"), "" };
+    lv_obj_t* row = settingRow(body, TR("Sound"), TR("Auto: off with the app"));
     radioview::rowSegmented(row, MODES, soundctl::mode(_prefs), 150, onSoundMode, 0);
     return;
   }
-  lv_obj_t* g = group(body, "MELODIES");
+  lv_obj_t* g = group(body, TR("MELODIES"));
   for (int slot = 0; slot < 2; slot++) {
     soundctl::Melody m;
     soundctl::load(_prefs, slot, m);
     char sub[40];
-    if (m.len) snprintf(sub, sizeof(sub), "%d note%s, %u BPM", m.len, m.len == 1 ? "" : "s", soundctl::bpm(m.bpm_idx));
-    else snprintf(sub, sizeof(sub), "Empty  -  tap to compose");
-    listRow(g, slot ? "Melody 2" : "Melody 1", sub, onMelodyRow, (void*)(uintptr_t)slot);
+    if (m.len) snprintf(sub, sizeof(sub), TRP("%d note, %u BPM", "%d notes, %u BPM", m.len), m.len, soundctl::bpm(m.bpm_idx));
+    else snprintf(sub, sizeof(sub), "%s", TR("Empty  -  tap to compose"));
+    listRow(g, slot ? TR("Melody 2") : TR("Melody 1"), sub, onMelodyRow, (void*)(uintptr_t)slot);
   }
-  groupNote(body, "Per chat: hold it in Chats for its options.");
+  groupNote(body, TR("Per chat: hold it in Chats for its options."));
 }
 
 // ── Melody editor ─────────────────────────────────────────────────────────────
@@ -286,16 +286,16 @@ void UITask::showMelodies(int slot) {
 
 void UITask::buildMelodies() {
   using namespace sndview;
-  lv_obj_t* body = newScreen("Melodies", true);
+  lv_obj_t* body = newScreen(TR("Melodies"), true);
   s_title = lv_obj_get_child(_header, 1);   // after the back button
   lv_obj_set_style_pad_row(body, 6, 0);
-  headerButton(_header, LV_SYMBOL_PLAY "  Play", onMelPlay, 0, &s_play_lbl);
+  headerButton(_header, i18n::Join(LV_SYMBOL_PLAY "  ", TR("Play")), onMelPlay, 0, &s_play_lbl);
   s_playing_shown = false;
 
   lv_obj_t* top = flexRow(body);
   lv_obj_t* slots = segmented(top, SLOTS, s_slot, 150, 32);
   lv_obj_add_event_cb(slots, onMelSlot, LV_EVENT_VALUE_CHANGED, NULL);
-  s_bpm = choiceCreate(top, "60 BPM\n90 BPM\n120 BPM\n150 BPM\n180 BPM", s_mel.bpm_idx, "Tempo");
+  s_bpm = choiceCreate(top, "60 BPM\n90 BPM\n120 BPM\n150 BPM\n180 BPM", s_mel.bpm_idx, TR("Tempo"));
   lv_obj_set_size(s_bpm, 102, 32);
   lv_obj_add_event_cb(s_bpm, onMelBpm, LV_EVENT_VALUE_CHANGED, NULL);
   smallButton(top, LV_SYMBOL_PLUS, MA_ADD);   // (fits: 150 + 102 + 40 + gaps)
@@ -336,7 +336,7 @@ void UITask::refreshMelody() {
   lightNote(s_play_all ? melodyNote() : -1);
   if (!s_play_lbl || playing == s_playing_shown) return;
   s_playing_shown = playing;
-  setText(s_play_lbl, playing ? LV_SYMBOL_STOP "  Stop" : LV_SYMBOL_PLAY "  Play");
+  setText(s_play_lbl, playing ? i18n::Join(LV_SYMBOL_STOP "  ", TR("Stop")) : i18n::Join(LV_SYMBOL_PLAY "  ", TR("Play")));
 }
 
 void UITask::melodySave() {
@@ -345,7 +345,7 @@ void UITask::melodySave() {
   soundctl::store(_prefs, s_slot, s_mel);
   prefsSave();
   s_dirty = false;
-  showToast(s_slot ? "Melody 2 saved" : "Melody 1 saved", 1200);
+  showToast(s_slot ? TR("Melody 2 saved") : TR("Melody 1 saved"), 1200);
 }
 
 void UITask::melodySlot(int slot) {
@@ -400,7 +400,7 @@ void UITask::melodyAction(uint8_t act) {
   switch (act) {
     case MA_PLAY:
       if (melodyPlaying()) { stopMelody(); s_play_all = false; break; }
-      if (!s_mel.len) { showToast("Add a note first", 1200); break; }
+      if (!s_mel.len) { showToast(TR("Add a note first"), 1200); break; }
       soundctl::toRtttl(s_mel, s_play_buf, sizeof(s_play_buf));
       playMelody(s_play_buf);
       s_play_all = true;
@@ -408,7 +408,7 @@ void UITask::melodyAction(uint8_t act) {
     case MA_ADD: {   // a copy of the selected note after it (or C5 1/8 to start)
       int at = s_mel.len ? s_sel + 1 : 0;
       uint8_t note = s_mel.len ? s_mel.notes[s_sel] : soundctl::NEW_NOTE;
-      if (!soundctl::insertNote(s_mel, at, note)) { showToast("32 notes at most", 1200); break; }
+      if (!soundctl::insertNote(s_mel, at, note)) { showToast(TR("32 notes at most"), 1200); break; }
       s_sel = at;
       s_dirty = true;
       rebuildStrip();
@@ -441,7 +441,7 @@ void UITask::hearMelody(int slot) {
   if (slot < 1 || slot > 2) return;
   soundctl::Melody m;
   soundctl::load(_prefs, slot - 1, m);
-  if (!m.len) { showToast("That melody is empty - compose it in Settings > Sound", 2500); return; }
+  if (!m.len) { showToast(TR("That melody is empty - compose it in Settings > Sound"), 2500); return; }
   stopMelody();
   soundctl::toRtttl(m, sndview::s_play_buf, sizeof(sndview::s_play_buf));
   playMelody(sndview::s_play_buf);

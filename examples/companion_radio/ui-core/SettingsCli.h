@@ -96,6 +96,9 @@ static const Key KEYS[] = {
   K("contacts.expiry", contact_expiry_idx), K("contacts.fav.first", fav_sort), K("contacts.channel.order", ch_sort), K("map.flow", flow_show), K("map.view", map_view), K("dm.resend", dm_resend_count), K("messages.keep", msg_keep), K("messages.expire", msg_expire),
   K("display.brightness", display_brightness), K("display.off", auto_off_secs), K("display.wake", msg_wake),
   K("display.alert", msg_alert), K("lock", auto_lock), K("lock.clock", lock_compact),
+#if I18N_HAS_LANGS
+  K("display.language", ui_lang),
+#endif
   K("display.text.size", ui_text_scale), K("display.icon.size", ui_icon_scale),
   K("batt.display", batt_display_mode), K("display.signal", signal_show), K("batt.shutdown", low_batt_mv),
 #if BATT_LEARN
@@ -1096,7 +1099,16 @@ static void opts(NodePrefs* p, const Key& k, char* reply, int n) {
 }
 
 // True when the command was a settings one (reply set either way).
+static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n);
+// The console and the configurator read and write the English labels (a
+// choice is set by its name), whatever language the screen is in. A side
+// effect that redraws the screen (applyLanguage) must do it later, outside
+// this scope.
 static bool handle(UiCore& core, const char* cmd, char* reply, int n) {
+  i18n::English english;
+  return handleCmd(core, cmd, reply, n);
+}
+static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
   NodePrefs* p = core.prefs();
   if (!p) return false;
   s_host = core.host();

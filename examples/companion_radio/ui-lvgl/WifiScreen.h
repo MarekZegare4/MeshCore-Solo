@@ -20,7 +20,7 @@ static void onWifiSaved(lv_event_t* e) { s_ui->wifiOpenSaved((int)(uintptr_t)lv_
 static lv_obj_t* s_wifi_forget_btn = nullptr;
 static void wifiForgetLook(lv_obj_t* b, bool armed) {
   lv_obj_set_style_bg_color(b, lv_color_hex(armed ? theme::FAIL : theme::SURFACE_2), 0);
-  lv_label_set_text(lv_obj_get_child(b, 0), armed ? "Forget?" : LV_SYMBOL_TRASH);
+  lv_label_set_text(lv_obj_get_child(b, 0), armed ? TR("Forget?") : LV_SYMBOL_TRASH);
 }
 static void onWifiForget(lv_event_t* e) {
   lv_obj_t* b = (lv_obj_t*)lv_event_get_current_target(e);
@@ -35,10 +35,10 @@ static void onWifiForget(lv_event_t* e) {
 }
 static void wifiHint(char* sub, size_t n) {
   int saved = lvport::wifiSavedCount();
-  if (!lvport::wifiAllowed()) snprintf(sub, n, "Off");
+  if (!lvport::wifiAllowed()) snprintf(sub, n, "%s", TR("Off"));
   else if (saved == 1) snprintf(sub, n, "%s", lvport::wifiSaved(0)->ssid);
-  else if (saved > 1) snprintf(sub, n, "%d saved networks", saved);
-  else snprintf(sub, n, "On  -  no network saved yet");   // Settings and the WiFi screen both
+  else if (saved > 1) snprintf(sub, n, TR("%d saved networks"), saved);
+  else snprintf(sub, n, "%s", TR("On  -  no network saved yet"));   // Settings and the WiFi screen both
 }
 static void onWifiAllowed(lv_event_t* e) {
   lv_obj_t* sw = (lv_obj_t*)lv_event_get_target(e);
@@ -66,25 +66,25 @@ void UITask::showWifi() {
 }
 
 void UITask::buildWifi() {
-  lv_obj_t* body = newScreen("WiFi", true);
+  lv_obj_t* body = newScreen(TR("WiFi"), true);
   s_wifi_forget_btn = nullptr;
   lv_obj_set_style_pad_row(body, 4, 0);
   {   // the same switch as Settings' row
     char sub[48];
     wifiHint(sub, sizeof(sub));
-    switchRow(group(body, nullptr), LV_SYMBOL_WIFI "  WiFi", sub, lvport::wifiAllowed(), onWifiAllowed);
-    groupNote(body, "For map downloads, live map tiles and updates.");
+    switchRow(group(body, nullptr), i18n::Join(LV_SYMBOL_WIFI "  ", TR("WiFi")), sub, lvport::wifiAllowed(), onWifiAllowed);
+    groupNote(body, TR("For map downloads, live map tiles and updates."));
   }
 
   // Saved networks: a tap loads one into the form below; Forget takes two taps.
   int n = lvport::wifiSavedCount();
   char joined[33];
   lvport::netSsid(joined, sizeof(joined));
-  lv_obj_t* card = group(body, "SAVED NETWORKS");
+  lv_obj_t* card = group(body, TR("SAVED NETWORKS"));
   for (int i = 0; i < n; i++) {
     const lvport::WifiNet* w = lvport::wifiSaved(i);
     lv_obj_t* row = groupLine(card, true);
-    groupText(row, w->ssid, !strcmp(w->ssid, joined) ? "Connected" : w->pass[0] ? nullptr : "Open network");
+    groupText(row, w->ssid, !strcmp(w->ssid, joined) ? TR("Connected") : w->pass[0] ? nullptr : TR("Open network"));
     lv_obj_add_event_cb(row, onWifiSaved, LV_EVENT_CLICKED, (void*)(uintptr_t)i);
     lv_obj_t* fb = lv_button_create(row);
     lv_obj_set_size(fb, LV_SIZE_CONTENT, 30);
@@ -95,17 +95,17 @@ void UITask::buildWifi() {
     lv_obj_center(label(fb, "", THEME_FONT_SMALL, theme::TEXT));
     wifiForgetLook(fb, false);
   }
-  if (!n) groupText(groupLine(card, false), "None yet", "Add one below.", theme::TEXT_MUTED);
-  if (n > 1) groupNote(body, "The strongest one in range is used.");
+  if (!n) groupText(groupLine(card, false), TR("None yet"), TR("Add one below."), theme::TEXT_MUTED);
+  if (n > 1) groupNote(body, TR("The strongest one in range is used."));
 
-  sectionTitle(body, n >= lvport::WIFI_SAVED_MAX ? "ADD A NETWORK (REPLACES THE OLDEST)" : "ADD A NETWORK");
+  sectionTitle(body, n >= lvport::WIFI_SAVED_MAX ? TR("ADD A NETWORK (REPLACES THE OLDEST)") : TR("ADD A NETWORK"));
   lv_obj_t* row = lv_obj_create(body);
   styleSurface(row, theme::BG);
   lv_obj_set_scrollable(row, false);
   lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
   lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
   lv_obj_set_style_pad_column(row, theme::GAP, 0);
-  _wifi_ssid = wifiField(row, "Network name", false);
+  _wifi_ssid = wifiField(row, TR("Network name"), false);
   lv_obj_set_width(_wifi_ssid, 0);
   lv_obj_set_flex_grow(_wifi_ssid, 1);
   lv_obj_t* scan = lv_button_create(row);
@@ -114,7 +114,7 @@ void UITask::buildWifi() {
   lv_obj_set_style_radius(scan, theme::RADIUS, 0);
   lv_obj_set_style_bg_color(scan, lv_color_hex(theme::SURFACE), 0);
   lv_obj_add_event_cb(scan, onWifiScan, LV_EVENT_CLICKED, NULL);
-  lv_obj_center(label(scan, "Scan", THEME_FONT_SMALL, theme::TEXT));
+  lv_obj_center(label(scan, TR("Scan"), THEME_FONT_SMALL, theme::TEXT));
 
   _wifi_list = lv_obj_create(body);   // scan results, shown after a scan
   styleSurface(_wifi_list, theme::BG);
@@ -125,9 +125,9 @@ void UITask::buildWifi() {
   lv_obj_set_style_pad_row(_wifi_list, 4, 0);
   lv_obj_set_hidden(_wifi_list, true);
 
-  _wifi_pass = wifiField(body, "Password", true);
+  _wifi_pass = wifiField(body, TR("Password"), true);
 
-  primaryButton(body, LV_SYMBOL_OK "  Save", onWifiSave);
+  primaryButton(body, i18n::Join(LV_SYMBOL_OK "  ", TR("Save")), onWifiSave);
   _wifi_status = label(body, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
 
   // Keyboard over the bottom of the screen; the body shrinks above it while
@@ -174,7 +174,7 @@ void UITask::wifiKeyboardHide() {
 static void wifiRow(lv_obj_t* body) {
   char sub[48];
   wifiHint(sub, sizeof(sub));
-  switchRowOpens(switchRow(body, LV_SYMBOL_WIFI "  WiFi", sub, lvport::wifiAllowed(), onWifiAllowed),
+  switchRowOpens(switchRow(body, i18n::Join(LV_SYMBOL_WIFI "  ", TR("WiFi")), sub, lvport::wifiAllowed(), onWifiAllowed),
                  [](lv_event_t* e) { (void)e; s_ui->showWifi(); });
 }
 
@@ -188,11 +188,11 @@ void UITask::wifiSetAllowed(bool on) {
 
 void UITask::wifiScan() {
   if (_wifi_scanning) return;
-  if (!lvport::wifiAllowed()) { lv_label_set_text(_wifi_status, "Turn WiFi on first."); return; }
-  if (wifiInUse()) { lv_label_set_text(_wifi_status, "WiFi busy (a download or an update) - try later."); return; }
+  if (!lvport::wifiAllowed()) { lv_label_set_text(_wifi_status, TR("Turn WiFi on first.")); return; }
+  if (wifiInUse()) { lv_label_set_text(_wifi_status, TR("WiFi busy (a download or an update) - try later.")); return; }
   lvport::scanStart();
   _wifi_scanning = true;
-  lv_label_set_text(_wifi_status, LV_SYMBOL_REFRESH "  Scanning...");
+  lv_label_set_text(_wifi_status, i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Scanning...")));
 }
 
 // A just-saved network, joined once to check the password: connected, turned
@@ -209,13 +209,13 @@ static void wifiTestPoll(UITask* ui, bool in_use) {
   s_wifi_test_ms = 0;
   char msg[80];
   if (ns == lvport::NET_UP) {
-    snprintf(msg, sizeof(msg), LV_SYMBOL_OK "  Connected to %s - password OK.", s_wifi_test_ssid);
+    snprintf(msg, sizeof(msg), i18n::Join(LV_SYMBOL_OK "  ", TR("Connected to %s - password OK.")), s_wifi_test_ssid);
   } else if (lvport::netNotFound()) {
-    snprintf(msg, sizeof(msg), "Saved. %s isn't in range now - the password is checked when it is.", s_wifi_test_ssid);
+    snprintf(msg, sizeof(msg), TR("Saved. %s isn't in range now - the password is checked when it is."), s_wifi_test_ssid);
   } else {
     int k = lvport::wifiFind(s_wifi_test_ssid);
     if (k >= 0) lvport::forgetWifi(k);
-    snprintf(msg, sizeof(msg), LV_SYMBOL_WARNING "  %s turned the password down - not saved.", s_wifi_test_ssid);
+    snprintf(msg, sizeof(msg), i18n::Join(LV_SYMBOL_WARNING "  ", TR("%s turned the password down - not saved.")), s_wifi_test_ssid);
   }
   // Connected: kept on until the clock has heard from the network (or
   // half a minute), see wifiClockTick(); else the radio goes now.
@@ -261,7 +261,7 @@ void UITask::pollWifiScan() {
     lv_obj_center(label(b, text, THEME_FONT_SMALL, known ? theme::ACCENT : theme::TEXT));
   }
   if (n > 0) lv_obj_set_hidden(_wifi_list, false);
-  setText(_wifi_status, n > 0 ? "Tap a network, then enter its password." : "No networks found.");
+  setText(_wifi_status, n > 0 ? TR("Tap a network, then enter its password.") : TR("No networks found."));
   if (!wifiInUse()) lvport::netEnd();   // the scan switched the radio on
 }
 
@@ -279,14 +279,14 @@ void UITask::wifiOpenSaved(int idx) {
   if (!w) return;
   lv_textarea_set_text(_wifi_ssid, w->ssid);
   lv_textarea_set_text(_wifi_pass, w->pass);
-  lv_label_set_text(_wifi_status, "Change the password, then Save.");
+  lv_label_set_text(_wifi_status, TR("Change the password, then Save."));
   wifiEdit(_wifi_pass);
 }
 
 void UITask::wifiForget(int idx) {
   const lvport::WifiNet* w = lvport::wifiSaved(idx);
   char msg[48];
-  snprintf(msg, sizeof(msg), "Forgot %s", w ? w->ssid : "");
+  snprintf(msg, sizeof(msg), TR("Forgot %s"), w ? w->ssid : "");
   lvport::forgetWifi(idx);
   wifiRebuild(this, _body);
   showToast(msg);
@@ -295,7 +295,7 @@ void UITask::wifiForget(int idx) {
 void UITask::wifiSave() {
   const char* ssid = lv_textarea_get_text(_wifi_ssid);
   const char* pass = lv_textarea_get_text(_wifi_pass);
-  if (!ssid[0]) { lv_label_set_text(_wifi_status, "Enter a network name."); return; }
+  if (!ssid[0]) { lv_label_set_text(_wifi_status, TR("Enter a network name.")); return; }
   snprintf(s_wifi_test_ssid, sizeof(s_wifi_test_ssid), "%s", ssid);
   snprintf(s_wifi_test_pass, sizeof(s_wifi_test_pass), "%s", pass);
   lvport::saveWifi(s_wifi_test_ssid, s_wifi_test_pass);
@@ -304,14 +304,14 @@ void UITask::wifiSave() {
   // Then joined once, to check the password -- unless WiFi is off or busy.
   char msg[80];
   if (!lvport::wifiAllowed() || wifiInUse()) {
-    snprintf(msg, sizeof(msg), "Saved %s", s_wifi_test_ssid);
+    snprintf(msg, sizeof(msg), TR("Saved %s"), s_wifi_test_ssid);
     showToast(msg);
     return;
   }
   lvport::netEnd();   // a scan might have left the radio on
   lvport::netJoin(s_wifi_test_ssid, s_wifi_test_pass);
   s_wifi_test_ms = (millis() - 1) | 1;   // never 0, never ahead of millis()
-  snprintf(msg, sizeof(msg), LV_SYMBOL_REFRESH "  Connecting to %s...", s_wifi_test_ssid);
+  snprintf(msg, sizeof(msg), i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Connecting to %s...")), s_wifi_test_ssid);
   wifiTestShow(msg, nullptr, nullptr);
 }
 
@@ -374,7 +374,7 @@ void UITask::wifiClockTick() {
     if (t > now + 1 || now > t + 1) rtc_clock.setCurrentTime(t);   // a clock chip: SNTP set only the system time
     const uint32_t was = ref_wall + (millis() - ref_ms) / 1000;
     const bool moved = t > was + 2 || was > t + 2;
-    if (first && !_asleep && (moved || (held && s_ntp_hold_for == WIFI_CLOCK_HOLD_MS))) showToast(moved ? "Clock set from the network" : "Clock checked: on time");
+    if (first && !_asleep && (moved || (held && s_ntp_hold_for == WIFI_CLOCK_HOLD_MS))) showToast(moved ? TR("Clock set from the network") : TR("Clock checked: on time"));
     first = false;
   }
   if (t > 1700000000UL) s_ntp_boot_done = true;   // the clock is set this boot: no join for it

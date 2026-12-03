@@ -23,6 +23,7 @@
 #include "BattLearn.h"   // BATT_LEARN: Learn battery
 #include "CalendarMath.h"   // the 12-hour clock
 #include <helpers/sensors/LocationProvider.h>   // Time from GPS
+#include "../i18n/I18n.h"   // labels in the UI's language; the CLI's stay English (SettingsCli)
 
 namespace settings {
 
@@ -49,23 +50,23 @@ enum Section : uint8_t { SEC_TRAIL, SEC_LIVE_SHARE, SEC_LOCATOR, SEC_MAP_VIEW, S
                          SEC_SCREEN, SEC_KEYBOARD, SEC_CHATS, SEC_RX, SEC_FEATURES, SEC_HOME, SEC_WIFI, SEC_COUNT };
 
 static const char* pageTitle(uint8_t p) {
-  static const char* T[PG_COUNT] = { "Map options", "Advert", "Display & power", "Messages & contacts", "Sound",
-                                     "Privacy", "Advanced radio", "Repeater", "Bot", "SOS", "Tools",
-                                     "More" };
-  return p < PG_COUNT ? T[p] : "";
+  static const char* T[PG_COUNT] = { TRN("Map options"), TRN("Advert"), TRN("Display & power"), TRN("Messages & contacts"), TRN("Sound"),
+                                     TRN("Privacy"), TRN("Advanced radio"), TRN("Repeater"), TRN("Bot"), TRN("SOS"), TRN("Tools"),
+                                     TRN("More") };
+  return p < PG_COUNT ? i18n::tr(T[p]) : "";
 }
 static const char* sectionTitle(uint8_t s) {
-  static const char* T[SEC_COUNT] = { "TRAIL", "LIVE SHARE", "ARRIVAL ALERT", "ON THE MAP", "AUTOMATIC",
-                                      "DISPLAY", "POWER", "TIME", "UNITS",
-                                      "MESSAGES", "CONTACTS", "ADDING CONTACTS",
-                                      "SOUND", "PLAYS FOR", "QUIET HOURS",
-                                      "ADVERTS", "WHO CAN ASK FOR", "ADVANCED",
-                                      "REPEATER", "WHAT IT RELAYS",
-                                      "CHANNEL BOT 1", "CHANNEL BOT 2", "ROOM", "DIRECT MESSAGES", "OTHER",
-                                      "START", "SENT TO", "WHILE IT RUNS",
-                                      "ALARM", "COVERAGE", "GPIO",
-                                      "SCREEN", "KEYBOARD", "IN THE CHAT LIST", "RADIO", "ON / OFF", "HOME", "WIFI" };
-  return s < SEC_COUNT ? T[s] : "";
+  static const char* T[SEC_COUNT] = { TRN("TRAIL"), TRN("LIVE SHARE"), TRN("ARRIVAL ALERT"), TRN("ON THE MAP"), TRN("AUTOMATIC"),
+                                      TRN("DISPLAY"), TRN("POWER"), TRN("TIME"), TRN("UNITS"),
+                                      TRN("MESSAGES"), TRN("CONTACTS"), TRN("ADDING CONTACTS"),
+                                      TRN("SOUND"), TRN("PLAYS FOR"), TRN("QUIET HOURS"),
+                                      TRN("ADVERTS"), TRN("WHO CAN ASK FOR"), TRN("ADVANCED"),
+                                      TRN("REPEATER"), TRN("WHAT IT RELAYS"),
+                                      TRN("CHANNEL BOT 1"), TRN("CHANNEL BOT 2"), TRN("ROOM"), TRN("DIRECT MESSAGES"), TRN("OTHER"),
+                                      TRN("START"), TRN("SENT TO"), TRN("WHILE IT RUNS"),
+                                      TRN("ALARM"), TRN("COVERAGE"), TRN("GPIO"),
+                                      TRN("SCREEN"), TRN("KEYBOARD"), TRN("IN THE CHAT LIST"), TRN("RADIO"), TRN("ON / OFF"), TRN("HOME"), TRN("WIFI") };
+  return s < SEC_COUNT ? i18n::tr(T[s]) : "";
 }
 static uint8_t sectionPage(uint8_t s) {
   static const Page P[SEC_COUNT] = { PG_NAV, PG_NAV, PG_NAV, PG_NAV, PG_ADVERT,
@@ -100,56 +101,56 @@ static const uint8_t FLOAT_X100 = 0x84;   // size: a float, values in hundredths
 // ── Value labels ──────────────────────────────────────────────────────────────
 #ifndef TRAIL_FIXED_MIN_DELTA_M
 static void optMinDelta(uint8_t v, char* b, int n, const NodePrefs& p) {
-  snprintf(b, n, "%s", TrailStore::minDeltaLabel(v, p.units_imperial));
+  snprintf(b, n, "%s", i18n::tr(TrailStore::minDeltaLabel(v, p.units_imperial)));
 }
 #endif
 static void optAutoPause(uint8_t v, char* b, int n, const NodePrefs&) {
   uint16_t s = NodePrefs::trailAutoPauseSecs(v);
-  if (s == 0) snprintf(b, n, "Off"); else snprintf(b, n, "%u min", (unsigned)(s / 60));
+  if (s == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, TR("%u min"), (unsigned)(s / 60));
 }
 static void optGpsAvg(uint8_t v, char* b, int n, const NodePrefs&) {
   uint16_t s = NodePrefs::gpsAvgSecs(v);
-  if (s == 0) snprintf(b, n, "Off"); else snprintf(b, n, "%u s", (unsigned)s);
+  if (s == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, TR("%u s"), (unsigned)s);
 }
 static void optDuration(uint8_t v, char* b, int n, const NodePrefs&) {
-  snprintf(b, n, "%u h", (unsigned)(NodePrefs::locShareDurationMins(v) / 60));
+  snprintf(b, n, TR("%u h"), (unsigned)(NodePrefs::locShareDurationMins(v) / 60));
 }
 static void optMove(uint8_t v, char* b, int n, const NodePrefs&) {
   snprintf(b, n, "%u m", (unsigned)NodePrefs::locShareMoveMeters(v));
 }
 static void optGap(uint8_t v, char* b, int n, const NodePrefs&) {
   uint16_t s = NodePrefs::locShareIntervalSecs(v);
-  if (s < 60) snprintf(b, n, "%u s", (unsigned)s); else snprintf(b, n, "%u min", (unsigned)(s / 60));
+  if (s < 60) snprintf(b, n, TR("%u s"), (unsigned)s); else snprintf(b, n, TR("%u min"), (unsigned)(s / 60));
 }
 static void optHeartbeat(uint8_t v, char* b, int n, const NodePrefs&) {
   uint16_t s = NodePrefs::locShareHeartbeatSecs(v);
-  if (s == 0) snprintf(b, n, "Off"); else snprintf(b, n, "%u min", (unsigned)(s / 60));
+  if (s == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, TR("%u min"), (unsigned)(s / 60));
 }
 static void optRadius(uint8_t v, char* b, int n, const NodePrefs&) {
   uint16_t m = NodePrefs::locatorRadiusMeters(v);
   if (m < 1000) snprintf(b, n, "%u m", (unsigned)m); else snprintf(b, n, "%u km", (unsigned)(m / 1000));
 }
 static void optLocMode(uint8_t v, char* b, int n, const NodePrefs&) {
-  snprintf(b, n, "%s", NodePrefs::locatorModeLabel(v));
+  snprintf(b, n, "%s", i18n::tr(NodePrefs::locatorModeLabel(v)));
 }
 static void optBrightness(uint8_t v, char* b, int n, const NodePrefs&) {
-  static const char* L[5] = { "Lowest", "Low", "Medium", "High", "Max" };
-  snprintf(b, n, "%s", L[v < 5 ? v : 2]);
+  static const char* L[5] = { TRN("Lowest"), TRN("Low"), TRN("Medium"), TRN("High"), TRN("Max") };
+  snprintf(b, n, "%s", i18n::tr(L[v < 5 ? v : 2]));
 }
 // Seconds -> "30 s" / "2 min" / "1 h"; 0 reads as `zero`.
 static void fmtSecs(char* b, int n, int32_t s, const char* zero) {
-  if (s == 0) snprintf(b, n, "%s", zero);
-  else if (s < 60) snprintf(b, n, "%ld s", (long)s);
-  else if (s < 3600) snprintf(b, n, "%ld min", (long)(s / 60));
-  else snprintf(b, n, "%ld h", (long)(s / 3600));
+  if (s == 0) snprintf(b, n, "%s", i18n::tr(zero));
+  else if (s < 60) snprintf(b, n, TR("%ld s"), (long)s);
+  else if (s < 3600) snprintf(b, n, TR("%ld min"), (long)(s / 60));
+  else snprintf(b, n, TR("%ld h"), (long)(s / 3600));
 }
 static const int32_t AUTO_OFF[] = { 5, 15, 30, 60, 120, 300, 0 };
-static void optAutoOff(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, AUTO_OFF[v], "Never"); }
+static void optAutoOff(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, AUTO_OFF[v], TRN("Never")); }
 static const int32_t GPS_DUTY[] = { 0, 60, 300, 900, 1800, 3600 };
-static void optGpsDuty(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, GPS_DUTY[v], "Always on"); }
+static void optGpsDuty(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, GPS_DUTY[v], TRN("Always on")); }
 static const int32_t LOW_BATT[] = { 0, 3000, 3100, 3200, 3300, 3400, 3500 };
 static void optLowBatt(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (LOW_BATT[v] == 0) snprintf(b, n, "Off");
+  if (LOW_BATT[v] == 0) snprintf(b, n, "%s", TR("Off"));
   else snprintf(b, n, "%ld.%ld V", (long)(LOW_BATT[v] / 1000), (long)(LOW_BATT[v] % 1000 / 100));
 }
 static const int32_t TZ[] = { -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0,
@@ -159,26 +160,27 @@ static void optTz(uint8_t v, char* b, int n, const NodePrefs&) {
 }
 // The same steps as ui-new's Tools > Auto-Advert.
 static const int32_t AUTO_ADVERT[] = { 0, 30, 60, 120, 300, 600, 1800, 3600 };
-static void optAutoAdvert(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, AUTO_ADVERT[v], "Off"); }
+static void optAutoAdvert(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, AUTO_ADVERT[v], TRN("Off")); }
 static const int32_t INVERTED[] = { 1, 0 };   // switch over a field stored as "off" flag
 static void optResend(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (v == 0) snprintf(b, n, "Off"); else snprintf(b, n, "%u more", (unsigned)v);
+  if (v == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, TR("%u more"), (unsigned)v);
 }
 #ifdef HIST_FLASH
 static void optMsgKeep(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (v == 0) snprintf(b, n, "Off"); else snprintf(b, n, "%u", (unsigned)NodePrefs::msgKeepTotal(v));
+  if (v == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, "%u", (unsigned)NodePrefs::msgKeepTotal(v));
 }
 static void optMsgExpire(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (v == 0) snprintf(b, n, "Never"); else snprintf(b, n, "%u days", (unsigned)NodePrefs::contactExpiryDays(v));
+  if (v == 0) snprintf(b, n, "%s", TR("Never"));
+  else { unsigned d = NodePrefs::contactExpiryDays(v); snprintf(b, n, TRP("%u day", "%u days", d), d); }
 }
 #endif
 static void optBattDisplay(uint8_t v, char* b, int n, const NodePrefs&) {
-  static const char* L[] = { "Icon", "Percent", "Voltage" };
-  snprintf(b, n, "%s", L[v < 3 ? v : 0]);
+  static const char* L[] = { TRN("Icon"), TRN("Percent"), TRN("Voltage") };
+  snprintf(b, n, "%s", i18n::tr(L[v < 3 ? v : 0]));
 }
 static void optMsgAlert(uint8_t v, char* b, int n, const NodePrefs&) {
-  static const char* const L[] = { "Normal", "Compact", "Off" };
-  snprintf(b, n, "%s", L[v < 3 ? v : 0]);
+  static const char* const L[] = { TRN("Normal"), TRN("Compact"), TRN("Off") };
+  snprintf(b, n, "%s", i18n::tr(L[v < 3 ? v : 0]));
 }
 #ifdef EINK_FONT_SCALE
 static const int32_t TEXT_SCALE[] = { 1, 2, 3, 4, 5 };
@@ -186,60 +188,60 @@ static void optTextScale(uint8_t v, char* b, int n, const NodePrefs&) { snprintf
 #endif
 #ifdef STATUS_ICON_SCALE
 static void optIconScale(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (v == 0) snprintf(b, n, "Auto"); else snprintf(b, n, "%ux", (unsigned)v);
+  if (v == 0) snprintf(b, n, "%s", TR("Auto")); else snprintf(b, n, "%ux", (unsigned)v);
 }
 #endif
-static void optLockLook(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? "Compact" : "Big"); }
+static void optLockLook(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? TR("Compact") : TR("Big")); }
 static void optExpiry(uint8_t v, char* b, int n, const NodePrefs&) {
-  snprintf(b, n, "%s", NodePrefs::contactExpiryLabel(v));
+  snprintf(b, n, "%s", i18n::tr(NodePrefs::contactExpiryLabel(v)));
 }
 static void optDst(uint8_t v, char* b, int n, const NodePrefs&) {
-  static const char* L[NodePrefs::DST_COUNT] = { "Off", "Europe", "North America", "Australia", "New Zealand" };
-  snprintf(b, n, "%s", L[v < NodePrefs::DST_COUNT ? v : 0]);
+  static const char* L[NodePrefs::DST_COUNT] = { TRN("Off"), TRN("Europe"), TRN("North America"), TRN("Australia"), TRN("New Zealand") };
+  snprintf(b, n, "%s", i18n::tr(L[v < NodePrefs::DST_COUNT ? v : 0]));
 }
 static void optChSort(uint8_t v, char* b, int n, const NodePrefs&) {
-  static const char* L[NodePrefs::CH_SORT_COUNT] = { "Slots", "Newest", "Name" };
-  snprintf(b, n, "%s", L[v < NodePrefs::CH_SORT_COUNT ? v : 0]);
+  static const char* L[NodePrefs::CH_SORT_COUNT] = { TRN("Slots"), TRN("Newest"), TRN("Name") };
+  snprintf(b, n, "%s", i18n::tr(L[v < NodePrefs::CH_SORT_COUNT ? v : 0]));
 }
-static void optMapView(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", mapframe::viewName(v)); }
+static void optMapView(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", i18n::tr(mapframe::viewName(v))); }
 static void optVolume(uint8_t v, char* b, int n, const NodePrefs&) {
-  static const char* L[5] = { "Quietest", "Quiet", "Medium", "Loud", "Loudest" };
-  snprintf(b, n, "%s", L[v < 5 ? v : 4]);
+  static const char* L[5] = { TRN("Quietest"), TRN("Quiet"), TRN("Medium"), TRN("Loud"), TRN("Loudest") };
+  snprintf(b, n, "%s", i18n::tr(L[v < 5 ? v : 4]));
 }
 static void optHour(uint8_t v, char* b, int n, const NodePrefs& p) {   // "22:00", or "10 PM" with the 12-hour clock
   if (!p.clock_12h) snprintf(b, n, "%02u:00", (unsigned)v);
   else snprintf(b, n, "%d %s", calmath::hour12(v), v < 12 ? "AM" : "PM");
 }
-static void optSound(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", soundctl::soundLabel(v)); }
+static void optSound(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", i18n::tr(soundctl::soundLabel(v))); }
 static void optAdvertScope(uint8_t v, char* b, int n, const NodePrefs&) {
-  snprintf(b, n, "%s", v == ADVERT_SOUND_SCOPE_ZERO_HOP ? "Direct" : "All");
+  snprintf(b, n, "%s", v == ADVERT_SOUND_SCOPE_ZERO_HOP ? TR("Direct") : TRC("adverts", "All"));
 }
 
 static void optLocPrec(uint8_t v, char* b, int n, const NodePrefs&) {
-  static const char* const L[NodePrefs::ADV_LOC_PREC_COUNT] = { "Exact", "~100 m", "~500 m", "~1 km" };
-  snprintf(b, n, "%s", L[v < NodePrefs::ADV_LOC_PREC_COUNT ? v : 0]);
+  static const char* const L[NodePrefs::ADV_LOC_PREC_COUNT] = { TRN("Exact"), TRN("~100 m"), TRN("~500 m"), TRN("~1 km") };
+  snprintf(b, n, "%s", i18n::tr(L[v < NodePrefs::ADV_LOC_PREC_COUNT ? v : 0]));
 }
 static void optTelemetry(uint8_t v, char* b, int n, const NodePrefs&) {
-  static const char* const L[] = { "Nobody", "Allowed", "Everyone" };   // TELEM_MODE_*
-  snprintf(b, n, "%s", L[v < 3 ? v : 0]);
+  static const char* const L[] = { TRN("Nobody"), TRN("Allowed"), TRN("Everyone") };   // TELEM_MODE_*
+  snprintf(b, n, "%s", i18n::tr(L[v < 3 ? v : 0]));
 }
-static void optAutoAdd(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? "By type" : "All"); }
+static void optAutoAdd(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? TR("By type") : TRC("nodes", "All")); }
 // autoadd_max_hops: 0 = any, 1 = direct only, N = up to N-1 hops.
 static const int32_t MAX_HOPS[] = { 0, 1, 2, 3, 4, 6, 9 };
 static void optMaxHops(uint8_t v, char* b, int n, const NodePrefs&) {
   int32_t h = MAX_HOPS[v];
-  if (h == 0) snprintf(b, n, "Any");
-  else if (h == 1) snprintf(b, n, "Direct");
-  else snprintf(b, n, "%ld hop%s", (long)(h - 1), h == 2 ? "" : "s");
+  if (h == 0) snprintf(b, n, "%s", TR("Any"));
+  else if (h == 1) snprintf(b, n, "%s", TR("Direct"));
+  else snprintf(b, n, TRP("%ld hop", "%ld hops", h - 1), (long)(h - 1));
 }
-static void optHashSize(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%d byte%s", v + 1, v ? "s" : ""); }
+static void optHashSize(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, TRP("%d byte", "%d bytes", v + 1), v + 1); }
 static const int32_t INT_THRESH[] = { 0, 8, 10, 12, 14, 16, 20 };
 static void optIntThresh(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (INT_THRESH[v] == 0) snprintf(b, n, "Off"); else snprintf(b, n, "%ld dB", (long)INT_THRESH[v]);
+  if (INT_THRESH[v] == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, "%ld dB", (long)INT_THRESH[v]);
 }
 static const int32_t RX_DELAY[] = { 0, 200, 500, 1000, 2000 };   // rx_delay_base, x100
 static void optRxDelay(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (RX_DELAY[v] == 0) snprintf(b, n, "Off"); else snprintf(b, n, "%ld", (long)(RX_DELAY[v] / 100));
+  if (RX_DELAY[v] == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, "%ld", (long)(RX_DELAY[v] / 100));
 }
 static const int32_t AIRTIME[] = { 0, 50, 100, 200, 300, 500, 900 };   // airtime_factor, x100
 static void optAirtime(uint8_t v, char* b, int n, const NodePrefs&) {
@@ -253,60 +255,68 @@ static void optRptYield(uint8_t v, char* b, int n, const NodePrefs&) { rptctl::f
 static const int32_t RPT_SNR[] = { NodePrefs::REPEAT_SNR_DISABLED, -20, -19, -18, -17, -16, -15, -14, -13, -12, -11,
                                    -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
 static void optRptSnr(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (v == 0) snprintf(b, n, "Off"); else snprintf(b, n, "%ld", (long)RPT_SNR[v]);
+  if (v == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, "%ld", (long)RPT_SNR[v]);
 }
-static void optRptNet(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? "Custom" : "Current"); }
+static void optRptNet(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? TR("Custom") : TR("Current")); }
 
 // The bot's: who (a favourites-only flag), and the reply gap.
-static void optAllFav(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? "Favourites" : "All"); }
-static void optBotGap(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::botGapSecs(v), "Off"); }
+static void optAllFav(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? TR("Favourites") : TRC("people", "All")); }
+static void optBotGap(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::botGapSecs(v), TRN("Off")); }
 
 // The SOS's, as its screen shows them.
-static void optSosCountdown(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::sosCountdownSecs(v), "Off"); }
-static void optSosRepeat(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::sosRepeatMins(v) * 60, "Off"); }
-static void optSosBeep(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::sosBeepSecs(v), "Off"); }
-static void optSosAdvert(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", NodePrefs::sosAdvertLabel(v)); }
+static void optSosCountdown(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::sosCountdownSecs(v), TRN("Off")); }
+static void optSosRepeat(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::sosRepeatMins(v) * 60, TRN("Off")); }
+static void optSosBeep(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::sosBeepSecs(v), TRN("Off")); }
+static void optSosAdvert(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", i18n::tr(NodePrefs::sosAdvertLabel(v))); }
 
 // The tools': coverage's home radius, the GPIO pins' modes.
 static void optCovHome(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (v == 0) snprintf(b, n, "Off"); else snprintf(b, n, "%lu m", (unsigned long)NodePrefs::covHomeRadiusM(v));
+  if (v == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, "%lu m", (unsigned long)NodePrefs::covHomeRadiusM(v));
 }
 static void optGpio(uint8_t v, char* b, int n, const NodePrefs&) {
-  static const char* const L[] = { "Off", "Input", "Output low", "Output high", "Analog" };
-  snprintf(b, n, "%s", L[v < 5 ? v : 0]);
+  static const char* const L[] = { TRN("Off"), TRN("Input"), TRN("Output low"), TRN("Output high"), TRN("Analog") };
+  snprintf(b, n, "%s", i18n::tr(L[v < 5 ? v : 0]));
 }
 
 // PG_MORE's: the screen, the keyboard, the radio's power save.
 #if FEAT_DISPLAY_ROTATION_SETTING && defined(DISPLAY_ROTATION)
 // Each build turns its own shape upside down only (ui-new UITask::applyRotation).
 static const int32_t ROTATION[] = { DISPLAY_ROTATION & 3, (DISPLAY_ROTATION ^ 2) & 3 };
-static void optRotation(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? "Upside down" : "Normal"); }
+static void optRotation(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? TR("Upside down") : TR("Normal")); }
 #endif
 #if FEAT_JOYSTICK_ROTATION_SETTING
-static void optJoystick(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%u deg", (unsigned)(v & 3) * 90); }
+static void optJoystick(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, TR("%u deg"), (unsigned)(v & 3) * 90); }
 #endif
 #if FEAT_FULL_REFRESH_SETTING
 static void optFullRefresh(uint8_t v, char* b, int n, const NodePrefs&) {
-  static const char* const L[] = { "Off", "Every 5", "Every 10", "Every 20", "Every 30" };   // ui-new UITask::applyFullRefreshInterval
-  snprintf(b, n, "%s", L[v < 5 ? v : 0]);
+  static const char* const L[] = { TRN("Off"), TRN("Every 5"), TRN("Every 10"), TRN("Every 20"), TRN("Every 30") };   // ui-new UITask::applyFullRefreshInterval
+  snprintf(b, n, "%s", i18n::tr(L[v < 5 ? v : 0]));
 }
 #endif
 static void optDashField(uint8_t v, char* b, int n, const NodePrefs&) {
-  snprintf(b, n, "%s", telemetry::NAME[v < telemetry::COUNT ? v : 0]);
+  snprintf(b, n, "%s", i18n::tr(telemetry::NAME[v < telemetry::COUNT ? v : 0]));
 }
 static void optKbType(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? "T9" : "ABC"); }
-static void optAlphabet(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", NodePrefs::keyboardAlphabetLabel(v)); }
+static void optAlphabet(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", i18n::tr(NodePrefs::keyboardAlphabetLabel(v))); }
 #if defined(CARDKB_I2C)
-static void optCardKb(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? "Compact" : "Full"); }
+static void optCardKb(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? TR("Compact") : TR("Full")); }
 #endif
 #if FEAT_RX_POWERSAVE
 static void optPowerSave(uint8_t v, char* b, int n, const NodePrefs&) {
-  static const char* const L[] = { "Off", "On", "Max" };
-  snprintf(b, n, "%s", L[v < 3 ? v : 0]);
+  static const char* const L[] = { TRN("Off"), TRN("On"), TRN("Max") };
+  snprintf(b, n, "%s", i18n::tr(L[v < 3 ? v : 0]));
 }
 #endif
 
+// The languages this build has (i18n/languages.txt ids), each in its own name.
+static const int32_t LANGS[] = { 0 I18N_GEN_IDS };
+static void optLanguage(uint8_t v, char* b, int n, const NodePrefs&) {
+  const i18n::Lang* L = i18n::byId((uint8_t)LANGS[v]);
+  snprintf(b, n, "%s", L ? L->name : "English");
+}
+
 // ── Side effects ──────────────────────────────────────────────────────────────
+static void applyLanguage(UiCore& c)     { if (c.prefs()) i18n::setLanguage(c.prefs()->ui_lang); c.host()->applyLanguage(); }
 static void rearmLocator(UiCore& c)      { c.locator.reset(); }
 static void restartShareClock(UiCore& c) { c.live_share.restartClock(); }   // a new length starts over
 static void applyDisplay(UiCore& c)      { c.host()->applyDisplayPrefs(); }
@@ -391,6 +401,9 @@ static const Setting ALL[] = {
   // A row a board has no use for is left out here, so no frontend, console
   // or configurator offers it.
 #if FEAT_BRIGHTNESS_SETTING
+#if I18N_HAS_LANGS   // a build with a language besides English
+  MAP("Language", nullptr, SEC_DISPLAY, ui_lang, LANGS, optLanguage, applyLanguage),
+#endif
   IDX("Brightness", nullptr, SEC_DISPLAY, display_brightness, 5, optBrightness, applyBrightness),
 #endif
 #if !defined(AUTO_OFF_MILLIS) || AUTO_OFF_MILLIS != 0   // 0: the screen never goes off by itself
@@ -583,39 +596,42 @@ static const int COUNT = (int)(sizeof(ALL) / sizeof(ALL[0]));
 // The label on a small screen (ui-new: about ten characters beside an
 // eight-character value); a setting not listed uses its own.
 static const struct { uint16_t offset; const char* text; } SHORT_LABELS[] = {
-  { NP_OFF(display_brightness), "Bright" },      { NP_OFF(auto_off_secs), "Auto off" },
-  { NP_OFF(msg_wake), "Msg wake" },              { NP_OFF(auto_lock), "Auto lock" },
-  { NP_OFF(msg_alert), "Msg alert" },
-  { NP_OFF(batt_display_mode), "Batt disp" },    { NP_OFF(signal_show), "Signal" },    { NP_OFF(low_batt_mv), "Low batt" },
+  { NP_OFF(display_brightness), TRN("Bright") },      { NP_OFF(auto_off_secs), TRN("Auto off") },
+  { NP_OFF(msg_wake), TRN("Msg wake") },              { NP_OFF(auto_lock), TRN("Auto lock") },
+  { NP_OFF(msg_alert), TRN("Msg alert") },
+  { NP_OFF(batt_display_mode), TRN("Batt disp") },    { NP_OFF(signal_show), TRN("Signal") },    { NP_OFF(low_batt_mv), TRN("Low batt") },
 #if BATT_LEARN
-  { NP_OFF(batt_learn), "Learn batt" },
+  { NP_OFF(batt_learn), TRN("Learn batt") },
 #endif
  
-  { NP_OFF(gps_interval), "GPS pwr" },           { NP_OFF(clock_12h), "12h clock" },
-  { NP_OFF(clock_hide_seconds), "Seconds" },     { NP_OFF(gps_time_off), "GPS time" },     { NP_OFF(units_imperial), "Imperial" },
-  { NP_OFF(dm_resend_count), "Resend" },         { NP_OFF(contact_expiry_idx), "Expire" },
-  { NP_OFF(fav_sort), "Favs top" },              { NP_OFF(ch_sort), "Ch order" },
-  { NP_OFF(buzzer_volume), "Buzzer vol" },
-  { NP_OFF(quiet_hours), "Quiet hrs" },          { NP_OFF(quiet_from), " from" },
-  { NP_OFF(quiet_to), " until" },                { NP_OFF(notif_melody_dm), "DM sound" },
-  { NP_OFF(notif_melody_ch), "Ch sound" },       { NP_OFF(notif_melody_ad), "AD sound" },
-  { NP_OFF(advert_sound_scope), "AD scope" },
-  { NP_OFF(manual_add_contacts), "Auto-add" },   { NP_OFF(autoadd_max_hops), " up to" },
-  { NP_OFF(advert_loc_policy), "Advert pos" },   { NP_OFF(advert_loc_prec), " precision" },   { NP_OFF(telemetry_mode_base), "Ask status" },
-  { NP_OFF(telemetry_mode_loc), "Ask loc" },     { NP_OFF(telemetry_mode_env), "Ask sens" },
-  { NP_OFF(path_hash_mode), "Hash size" },       { NP_OFF(multi_acks), "Double ACK" },
-  { NP_OFF(cad_enabled), "LBT (CAD)" },          { NP_OFF(interference_threshold), "Interf." },
-  { NP_OFF(rx_boosted_gain), "RX boost" },       { NP_OFF(rx_delay_base), "RX delay" },
-  { NP_OFF(airtime_factor), "Airtime" },
+  { NP_OFF(gps_interval), TRN("GPS pwr") },           { NP_OFF(clock_12h), TRN("12h clock") },
+  { NP_OFF(clock_hide_seconds), TRN("Seconds") },     { NP_OFF(gps_time_off), TRN("GPS time") },     { NP_OFF(units_imperial), TRN("Imperial") },
+  { NP_OFF(dm_resend_count), TRN("Resend") },         { NP_OFF(contact_expiry_idx), TRN("Expire") },
+  { NP_OFF(fav_sort), TRN("Favs top") },              { NP_OFF(ch_sort), TRN("Ch order") },
+  { NP_OFF(buzzer_volume), TRN("Buzzer vol") },
+  { NP_OFF(quiet_hours), TRN("Quiet hrs") },          { NP_OFF(quiet_from), TRN(" from") },
+  { NP_OFF(quiet_to), TRN(" until") },                { NP_OFF(notif_melody_dm), TRN("DM sound") },
+  { NP_OFF(notif_melody_ch), TRN("Ch sound") },       { NP_OFF(notif_melody_ad), TRN("AD sound") },
+  { NP_OFF(advert_sound_scope), TRN("AD scope") },
+  { NP_OFF(manual_add_contacts), TRN("Auto-add") },   { NP_OFF(autoadd_max_hops), TRN(" up to") },
+  { NP_OFF(advert_loc_policy), TRN("Advert pos") },   { NP_OFF(advert_loc_prec), TRN(" precision") },   { NP_OFF(telemetry_mode_base), TRN("Ask status") },
+  { NP_OFF(telemetry_mode_loc), TRN("Ask loc") },     { NP_OFF(telemetry_mode_env), TRN("Ask sens") },
+  { NP_OFF(path_hash_mode), TRN("Hash size") },       { NP_OFF(multi_acks), TRN("Double ACK") },
+  { NP_OFF(cad_enabled), TRN("LBT (CAD)") },          { NP_OFF(interference_threshold), TRN("Interf.") },
+  { NP_OFF(rx_boosted_gain), TRN("RX boost") },       { NP_OFF(rx_delay_base), TRN("RX delay") },
+  { NP_OFF(airtime_factor), TRN("Airtime") },
 };
 static const char* shortLabel(const Setting& s) {
   if (s.bit) {   // the auto-add types share one field
-    static const char* const B[] = { "Replace old", " companions", " repeaters", " rooms", " sensors" };
-    for (int i = 0; i < 5; i++) if (s.bit == (1 << i)) return B[i];
+    static const char* const B[] = { TRN("Replace old"), TRN(" companions"), TRN(" repeaters"), TRN(" rooms"), TRN(" sensors") };
+    for (int i = 0; i < 5; i++) if (s.bit == (1 << i)) return i18n::tr(B[i]);
   }
-  for (auto& l : SHORT_LABELS) if (l.offset == s.offset) return l.text;
-  return s.label;
+  for (auto& l : SHORT_LABELS) if (l.offset == s.offset) return i18n::tr(l.text);
+  return i18n::tr(s.label);
 }
+// A row's label and hint in the UI's language (the table holds the English).
+static const char* label(const Setting& s) { return i18n::tr(s.label); }
+static const char* hint(const Setting& s)  { return i18n::tr(s.hint); }
 // The index of the setting over NodePrefs field `offset`; -1 if none.
 static int indexOf(uint16_t offset) {
   for (int i = 0; i < COUNT; i++) if (ALL[i].offset == offset) return i;
@@ -672,10 +688,10 @@ static void set(NodePrefs& p, const Setting& s, uint8_t v) {
 }
 // The current value as text ("UTC+2", "3.4 V"); a switch as `on` / `off`.
 static const char* text(const NodePrefs& p, const Setting& s, char* buf, int n,
-                        const char* on = "On", const char* off = "Off") {
+                        const char* on = nullptr, const char* off = nullptr) {
   uint8_t v = get(p, s);
   if (s.option) s.option(v, buf, n, p);
-  else snprintf(buf, n, "%s", v ? on : off);
+  else snprintf(buf, n, "%s", v ? (on ? on : TR("On")) : (off ? off : TR("Off")));
   return buf;
 }
 // One step along the values, wrapping; then the setting's side effect.

@@ -123,7 +123,7 @@ static bool chatFolded(int which) {
 
 // A section's favourites-only filter: user data = which | what it was << 8.
 static void chatFilterChoice(lv_obj_t* row, int which, bool fav_only) {
-  lv_obj_t* c = toolbarChoice(row, "All\nFavourites", fav_only ? 1 : 0, "Show");
+  lv_obj_t* c = toolbarChoice(row, TR("All\nFavourites"), fav_only ? 1 : 0, TR("Show"));
   lv_obj_align(c, LV_ALIGN_RIGHT_MID, 0, 0);
   lv_obj_add_event_cb(c, onChatFilter, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)(which | (fav_only ? 0x100 : 0)));
 }
@@ -143,7 +143,7 @@ static void chatSection(lv_obj_t* parent, const char* text, int fold, int unread
   lv_obj_align(t, LV_ALIGN_LEFT_MID, 22, 0);
   if (folded && unread > 0) {   // what's waiting inside
     lv_obj_t* n = label(row, "", THEME_FONT_SMALL, theme::ACCENT);
-    lv_label_set_text_fmt(n, "%d new", unread);
+    lv_label_set_text_fmt(n, TR("%d new"), unread);
     lv_obj_align_to(n, t, LV_ALIGN_OUT_RIGHT_MID, 8, 0);
   }
   if (filter < 0 || folded) return;
@@ -169,10 +169,10 @@ static void onMarkAllRead(lv_event_t* e) { (void)e; s_ui->markAllRead(); }
 static lv_obj_t* headerButton(lv_obj_t* hdr, const char* text, lv_event_cb_t cb, int right, lv_obj_t** label_out);
 
 void UITask::buildChats() {
-  lv_obj_t* body = newScreen("Messages", true);
+  lv_obj_t* body = newScreen(TR("Messages"), true);
   s_chats_read_all = unreadTotal() > 0;
   if (_header) {   // a new message last, at the edge, whatever the lists below hold
-    if (s_chats_read_all) headerButton(_header, LV_SYMBOL_OK " Read all", onMarkAllRead, 0, NULL);
+    if (s_chats_read_all) headerButton(_header, i18n::Join(LV_SYMBOL_OK " ", TR("Read all")), onMarkAllRead, 0, NULL);
     stylePrimary(headerButton(_header, LV_SYMBOL_EDIT, onNewChat, 0, NULL));
   }
   vlist::attach(body);
@@ -221,7 +221,7 @@ void UITask::fillChats() {
     },
   };
   bool ch_fav_only = _prefs && _prefs->ch_fav_only;
-  chatSection(body, "CHANNELS", FOLD_CHANNELS, _core->history.getTotalChannelUnread(), CF_CHANNELS, ch_fav_only);
+  chatSection(body, TR("CHANNELS"), FOLD_CHANNELS, _core->history.getTotalChannelUnread(), CF_CHANNELS, ch_fav_only);
   own();
   bool fav_first = !_prefs || _prefs->fav_sort;
   int ch_rows = 0;
@@ -231,7 +231,7 @@ void UITask::fillChats() {
     for (int r = 0; r < ch_rows; r++) vlist::add(body, &CHANNEL, order[r]);
   }
   if (!chatFolded(FOLD_CHANNELS)) {
-    if (ch_rows == 0 && ch_fav_only) { label(body, "No favourite channels", THEME_FONT_SMALL, theme::TEXT_MUTED); own(); }
+    if (ch_rows == 0 && ch_fav_only) { label(body, TR("No favourite channels"), THEME_FONT_SMALL, theme::TEXT_MUTED); own(); }
     lv_obj_t* add_ch = lv_button_create(body);
     lv_obj_set_size(add_ch, LV_PCT(100), 32);
     lv_obj_set_style_bg_color(add_ch, lv_color_hex(theme::BG), 0);
@@ -240,7 +240,7 @@ void UITask::fillChats() {
     lv_obj_set_style_radius(add_ch, theme::RADIUS, 0);
     lv_obj_set_style_shadow_width(add_ch, 0, 0);
     lv_obj_add_event_cb(add_ch, onChanAdd, LV_EVENT_CLICKED, NULL);
-    lv_obj_center(label(add_ch, LV_SYMBOL_PLUS "  Add channel", THEME_FONT_SMALL, theme::TEXT_MUTED));
+    lv_obj_center(label(add_ch, i18n::Join(LV_SYMBOL_PLUS "  ", TR("Add channel")), THEME_FONT_SMALL, theme::TEXT_MUTED));
     vlist::own(body, add_ch);
   }
 
@@ -258,13 +258,13 @@ void UITask::fillChats() {
       if (known && contactctl::favourite(c)) { char t[48]; snprintf(t, sizeof(t), UI_SYMBOL_STAR " %s", name); strcpy(name, t); }
       if (known && contactctl::notif(ui->_prefs, c.id.pub_key) == contactctl::NOTIF_MUTED) strncat(name, "  " UI_SYMBOL_MUTE, sizeof(name) - strlen(name) - 1);
       char sub[64];
-      snprintf(sub, sizeof(sub), "%s%s", e.outgoing ? "Me: " : "", e.text);
+      snprintf(sub, sizeof(sub), "%s%s", e.outgoing ? TR("Me: ") : "", e.text);
       plainMentions(sub);
       rowSet(row, name, sub);
       rowBadge(row, ui->_core->dmUnread(s_dm_rows[r]), ui->_core->dmUnreadOverflow(s_dm_rows[r]));
     },
   };
-  chatSection(body, "DIRECT", FOLD_DIRECT, _core->dmUnreadTotal(), -1, false);
+  chatSection(body, TR("DIRECT"), FOLD_DIRECT, _core->dmUnreadTotal(), -1, false);
   own();
   int rows = 0;
   for (int j = 0; j < _core->history.dmHistCount() && rows < MessageHistory::DM_HIST_MAX && !chatFolded(FOLD_DIRECT); j++) {
@@ -282,7 +282,7 @@ void UITask::fillChats() {
     vlist::add(body, &DM, rows);
     rows++;
   }
-  if (rows == 0 && !chatFolded(FOLD_DIRECT)) { label(body, "No conversations yet - the pencil, top right", THEME_FONT_SMALL, theme::TEXT_MUTED); own(); }
+  if (rows == 0 && !chatFolded(FOLD_DIRECT)) { label(body, TR("No conversations yet - the pencil, top right"), THEME_FONT_SMALL, theme::TEXT_MUTED); own(); }
 
   // Room servers: tap logs in (saved password or ask) and opens; hold: options
   static const vlist::Kind ROOM = {
@@ -299,16 +299,16 @@ void UITask::fillChats() {
       snprintf(title, sizeof(title), "%s%s", contactctl::favourite(c) ? UI_SYMBOL_STAR " " : "", c.name);
       if (ui->_core->history.dmHistCountForContact(c.id.pub_key) > 0) {
         const DmHistEntry& e = ui->_core->history.dmAtPos(ui->_core->history.dmHistEntryForContact(c.id.pub_key, 0));
-        snprintf(sub, sizeof(sub), "%s%s", e.outgoing ? "Me: " : "", e.text);
+        snprintf(sub, sizeof(sub), "%s%s", e.outgoing ? TR("Me: ") : "", e.text);
         plainMentions(sub);
       } else {
-        snprintf(sub, sizeof(sub), "%s", ui->_core->rooms.isLoggedIn(c.id.pub_key) ? "Logged in" : "Tap to log in");
+        snprintf(sub, sizeof(sub), "%s", ui->_core->rooms.isLoggedIn(c.id.pub_key) ? TR("Logged in") : TR("Tap to log in"));
       }
       rowSet(row, title, sub);
     },
   };
   bool room_fav_only = _prefs && _prefs->room_fav_only;
-  chatSection(body, "ROOMS", FOLD_ROOMS, _core->roomUnread(), CF_ROOMS, room_fav_only);
+  chatSection(body, TR("ROOMS"), FOLD_ROOMS, _core->roomUnread(), CF_ROOMS, room_fav_only);
   own();
   int nrooms = 0, total = the_mesh.getNumContacts();
   for (int pass = fav_first ? 0 : 1; pass < 2 && !chatFolded(FOLD_ROOMS); pass++) {
@@ -325,7 +325,7 @@ void UITask::fillChats() {
     }
   }
   if (nrooms == 0 && !chatFolded(FOLD_ROOMS)) {
-    label(body, room_fav_only ? "No favourite rooms" : "No room servers known", THEME_FONT_SMALL, theme::TEXT_MUTED);
+    label(body, room_fav_only ? TR("No favourite rooms") : TR("No room servers known"), THEME_FONT_SMALL, theme::TEXT_MUTED);
     own();
   }
   vlist::end(body);
@@ -348,11 +348,11 @@ void UITask::showContacts() {
 }
 
 void UITask::buildContacts() {
-  lv_obj_t* body = newScreen("New message", true);
+  lv_obj_t* body = newScreen(TR("New message"), true);
   bool fav_only = _prefs && !_prefs->dm_show_all;   // ui-new's default: favourites only
   vlist::attach(body);
   vlist::begin(body);
-  sectionWithFilter(body, "CONTACTS", fav_only, CF_CONTACTS);
+  sectionWithFilter(body, TR("CONTACTS"), fav_only, CF_CONTACTS);
   vlist::own(body, lv_obj_get_child(body, -1));
   int total = the_mesh.getNumContacts();
   int rows = 0;
@@ -383,6 +383,6 @@ void UITask::buildContacts() {
     },
   };
   for (int i = 0; i < rows; i++) vlist::add(body, &ROW, i);
-  if (rows == 0) vlist::own(body, label(body, fav_only ? "No favourites - tap All" : "No contacts yet", THEME_FONT_BODY, theme::TEXT_MUTED));
+  if (rows == 0) vlist::own(body, label(body, fav_only ? TR("No favourites - tap All") : TR("No contacts yet"), THEME_FONT_BODY, theme::TEXT_MUTED));
   vlist::end(body);
 }

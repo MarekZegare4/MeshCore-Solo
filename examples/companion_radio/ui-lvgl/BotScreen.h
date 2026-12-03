@@ -114,14 +114,14 @@ void UITask::showBot() {
 
 void UITask::buildBot() {
   using namespace botview;
-  lv_obj_t* body = newScreen("Bot", true);
+  lv_obj_t* body = newScreen(TR("Bot"), true);
   lv_obj_set_style_pad_row(body, 4, 0);
   NodePrefs* p = _prefs;
   if (!p) return;
   uint16_t sent = the_mesh.botReplyCount();
   if (sent > 0 && _header) {   // replies since boot
     lv_obj_t* c = label(_header, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
-    lv_label_set_text_fmt(c, "%u sent", (unsigned)sent);
+    lv_label_set_text_fmt(c, TR("%u sent"), (unsigned)sent);
     lv_obj_align(c, LV_ALIGN_RIGHT_MID, -theme::PAD, 0);
   }
 
@@ -139,14 +139,14 @@ void UITask::buildBot() {
     const BotLog& log = the_mesh.botLog();
     lv_obj_set_style_pad_hor(g, theme::PAD, 0);
     lv_obj_set_style_pad_ver(g, 6, 0);
-    if (log.count() == 0) label(g, "No replies yet", THEME_FONT_BODY, theme::TEXT_MUTED);
+    if (log.count() == 0) label(g, TR("No replies yet"), THEME_FONT_BODY, theme::TEXT_MUTED);
     for (int i = 0; i < log.count(); i++) {
       const BotLogEntry& e = log.at(i);
       const uint32_t t = e.ts + (int32_t)tzHoursAt(p, e.ts) * 3600;
-      static const char* const WHERE[] = { "DM", "channel", "room" };
+      static const char* const WHERE[] = { TRN("DM"), TRN("channel"), TRN("room") };
       char hd[64];
       snprintf(hd, sizeof(hd), "%02u:%02u  %s  (%s)", (unsigned)(t / 3600 % 24), (unsigned)(t / 60 % 60),
-               e.who[0] ? e.who : "?", WHERE[e.where < 3 ? e.where : 0]);
+               e.who[0] ? e.who : "?", i18n::tr(WHERE[e.where < 3 ? e.where : 0]));
       label(g, hd, THEME_FONT_SMALL, theme::TEXT_MUTED);
       lv_obj_t* q = label(g, e.req, THEME_FONT_SMALL, theme::TEXT);
       lv_label_set_long_mode(q, LV_LABEL_LONG_MODE_WRAP);
@@ -164,20 +164,20 @@ void UITask::buildBot() {
     const botcfg::Row& r = botcfg::row(s_tab, i);
     uint8_t* fl = botcfg::flag(p, r.kind);
     if (fl && !botcfg::isScope(r.kind)) {
-      switchRow(g, r.label, r.hint, *fl, onBotSwitch, (void*)(uintptr_t)i);
+      switchRow(g, i18n::tr(r.label), i18n::tr(r.hint), *fl, onBotSwitch, (void*)(uintptr_t)i);
       continue;
     }
     uint16_t* cmd_off = botcfg::cmdOff(p, r.kind);
     const bool gap = r.kind == botcfg::GAP;
     if (r.kind == botcfg::CH_SLOT) {   // Bot 1 | Bot 2, each with its own channel
       static const char* SLOTS[] = { botcfg::CH_SLOT_LABELS[0], botcfg::CH_SLOT_LABELS[1], "" };
-      lv_obj_t* row = settingRow(g, r.label, r.hint);
+      lv_obj_t* row = settingRow(g, i18n::tr(r.label), i18n::tr(r.hint));
       lv_obj_t* seg = segmented(row, SLOTS, botcfg::s_ch_slot, 160, 32);
       lv_obj_align(seg, LV_ALIGN_RIGHT_MID, -4, 0);
       lv_obj_add_event_cb(seg, onBotSlot, LV_EVENT_VALUE_CHANGED, NULL);
       continue;
     }
-    lv_obj_t* row = settingRow(g, r.label, fl || cmd_off || gap || botcfg::isHour(r.kind) ? r.hint : nullptr);
+    lv_obj_t* row = settingRow(g, i18n::tr(r.label), fl || cmd_off || gap || botcfg::isHour(r.kind) ? i18n::tr(r.hint) : nullptr);
     if (gap) {
       lv_obj_t* seg = segmented(row, botcfg::GAP_LABELS, p->bot_gap_idx, 160, 32);
       lv_obj_align(seg, LV_ALIGN_RIGHT_MID, -4, 0);
@@ -185,7 +185,7 @@ void UITask::buildBot() {
       continue;
     }
     if (fl) {
-      static const char* SCOPE[] = { "All", "Fav", "" };
+      static const char* SCOPE[] = { TRN("All"), TRN("Fav"), "" };
       lv_obj_t* seg = segmented(row, SCOPE, *fl ? 1 : 0, 110, 32);
       lv_obj_align(seg, LV_ALIGN_RIGHT_MID, -4, 0);
       lv_obj_add_event_cb(seg, onBotScope, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)i);
@@ -195,10 +195,10 @@ void UITask::buildBot() {
     char val[48];
     int cap;
     if (const char* t = botcfg::text(p, r.kind, cap)) snprintf(val, sizeof(val), "%s", botcfg::shownText(t, botcfg::isTrigger(r.kind)));
-    else if (r.kind == botcfg::CHANNEL) { if (!botcfg::channelName(p, val, sizeof(val))) snprintf(val, sizeof(val), "(pick one)"); }
-    else if (r.kind == botcfg::ROOM)    { if (!botcfg::roomName(p, val, sizeof(val))) snprintf(val, sizeof(val), "(pick one)"); }
+    else if (r.kind == botcfg::CHANNEL) { if (!botcfg::channelName(p, val, sizeof(val))) snprintf(val, sizeof(val), "%s", TR("(pick one)")); }
+    else if (r.kind == botcfg::ROOM)    { if (!botcfg::roomName(p, val, sizeof(val))) snprintf(val, sizeof(val), "%s", TR("(pick one)")); }
     else if (cmd_off) botcmd::shown(*cmd_off, botcfg::actionsOn(p, r.kind), val, sizeof(val));
-    else if (botcfg::quietOff(p)) snprintf(val, sizeof(val), "Off");
+    else if (botcfg::quietOff(p)) snprintf(val, sizeof(val), "%s", TR("Off"));
     else snprintf(val, sizeof(val), "%02d:00", botcfg::hour(p, r.kind));
     lv_obj_t* v = rowPick(row, val, botcfg::isHour(r.kind) ? 60 : cmd_off ? 80 : 150, onBotRow, (void*)(uintptr_t)i);
     if (cmd_off) s_allowed_lbl = v;
@@ -248,10 +248,10 @@ void UITask::botRow(int row) {
   int cap;
   if (char* t = botcfg::text(p, r.kind, cap)) {
     bool reply = !botcfg::isTrigger(r.kind);
-    TextEntry te = { r.label, onBotTextKb };
+    TextEntry te = { i18n::tr(r.label), onBotTextKb };
     te.text = t;
     te.max_bytes = cap - 1;
-    te.hint = botcfg::isTrigger(r.kind) ? "e.g. !hi, or * for any message" : "Reply text";
+    te.hint = botcfg::isTrigger(r.kind) ? TR("e.g. !hi, or * for any message") : TR("Reply text");
     lv_obj_t* panel = navTextEntry(te);
     if (reply) {
       lv_obj_t* chips = placeholderChips(panel, _nav_ta);   // the ones the bot fills in
@@ -264,14 +264,14 @@ void UITask::botRow(int row) {
   }
 
   if (uint16_t* off = botcfg::cmdOff(p, r.kind)) {
-    lv_obj_t* g = group(scrollList(navPopupPanel("Allowed commands", true)), nullptr);
+    lv_obj_t* g = group(scrollList(navPopupPanel(TR("Allowed commands"), true)), nullptr);
     for (int i = 0; i < botcmd::count(botcfg::actionsOn(p, r.kind)); i++)
-      switchRow(g, botcmd::CMDS[i].label, botcmd::CMDS[i].hint, !(*off & botcmd::flag(i)), onBotCmd, (void*)(uintptr_t)i);
+      switchRow(g, botcmd::CMDS[i].label, i18n::tr(botcmd::CMDS[i].hint), !(*off & botcmd::flag(i)), onBotCmd, (void*)(uintptr_t)i);
     return;
   }
 
   if (r.kind == botcfg::CHANNEL || r.kind == botcfg::ROOM) {
-    lv_obj_t* panel = navPopupPanel(r.kind == botcfg::CHANNEL ? "Answer on channel" : "Answer in room", true);
+    lv_obj_t* panel = navPopupPanel(r.kind == botcfg::CHANNEL ? TR("Answer on channel") : TR("Answer in room"), true);
     lv_obj_t* list = lv_obj_create(panel);
     styleSurface(list, theme::BG);
     lv_obj_set_width(list, LV_PCT(100));
@@ -299,14 +299,14 @@ void UITask::botRow(int row) {
         n++;
       }
     }
-    if (n == 0) label(list, r.kind == botcfg::CHANNEL ? "No channels." : "No room servers in your contacts.",
+    if (n == 0) label(list, r.kind == botcfg::CHANNEL ? TR("No channels.") : TR("No room servers in your contacts."),
                       THEME_FONT_SMALL, theme::TEXT_MUTED);
     return;
   }
 
   if (botcfg::isHour(r.kind)) {
-    lv_obj_t* panel = navPopupPanel(r.label, false);
-    label(panel, "Same hour for both = no quiet hours.", THEME_FONT_SMALL, theme::TEXT_MUTED);
+    lv_obj_t* panel = navPopupPanel(i18n::tr(r.label), false);
+    label(panel, TR("Same hour for both = no quiet hours."), THEME_FONT_SMALL, theme::TEXT_MUTED);
     lv_obj_t* rw = centerRow(panel);
     botHourButton(rw, LV_SYMBOL_MINUS, B_MINUS, false);
     s_hour_lbl = label(rw, "", THEME_FONT_LARGE, theme::TEXT);
@@ -315,7 +315,7 @@ void UITask::botRow(int row) {
     lv_label_set_text_fmt(s_hour_lbl, "%02d:00", botcfg::hour(p, r.kind));
     botHourButton(rw, LV_SYMBOL_PLUS, B_PLUS, false);
     rw = centerRow(panel);
-    botHourButton(rw, LV_SYMBOL_OK " Done", B_DONE, true);
+    botHourButton(rw, i18n::Join(LV_SYMBOL_OK " ", TR("Done")), B_DONE, true);
   }
 }
 

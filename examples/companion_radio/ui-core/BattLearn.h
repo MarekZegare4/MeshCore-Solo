@@ -30,6 +30,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "Battery.h"
+#include "../i18n/I18n.h"
 
 #ifndef BATT_LEARN
   #if defined(NRF52_PLATFORM) || defined(SEEED_WIO_TRACKER_L2) || defined(SIM_PLATFORM) || defined(BATT_LEARN_TEST)
@@ -61,9 +62,9 @@ template <typename P> inline void markBuiltin(P& p) {
 // "Learned (2 runs)", "Set by hand", "Built in".
 inline void sourceText(const uint16_t* curve, uint8_t src, uint8_t runs, char* o, int n) {
   switch (source(curve, src)) {
-    case LEARNED: snprintf(o, n, runs > 1 ? "Learned (%u runs)" : "Learned (%u run)", runs); break;
-    case MANUAL:  snprintf(o, n, "Set by hand"); break;
-    default:      snprintf(o, n, "Built in"); break;
+    case LEARNED: snprintf(o, n, TRP("Learned (%u run)", "Learned (%u runs)", runs), runs); break;
+    case MANUAL:  snprintf(o, n, "%s", TR("Set by hand")); break;
+    default:      snprintf(o, n, "%s", TR("Built in")); break;
   }
 }
 
@@ -171,20 +172,20 @@ public:
   // "14 h", "Waiting" ... for a value column (8 characters).
   void shortText(uint32_t now, char* o, int n) const {
     switch (_state) {
-      case WAITING:  snprintf(o, n, "Waiting"); break;
-      case SETTLING: snprintf(o, n, "Starting"); break;
-      case TOO_LOW:  snprintf(o, n, "Charge"); break;
+      case WAITING:  snprintf(o, n, "%s", TR("Waiting")); break;
+      case SETTLING: snprintf(o, n, "%s", TR("Starting")); break;
+      case TOO_LOW:  snprintf(o, n, "%s", TR("Charge")); break;
       default:       snprintf(o, n, "%lu h", (unsigned long)(runMs(now) / 3600000UL)); break;
     }
   }
   // A line saying what to do.
   void longText(uint32_t now, char* o, int n) const {
     switch (_state) {
-      case WAITING:  snprintf(o, n, "Learning starts when unplugged"); break;
-      case SETTLING: snprintf(o, n, "Learning: starting, keep it on battery"); break;
-      case TOO_LOW:  snprintf(o, n, "To learn: charge it to 3.9 V or more, unplug"); break;
+      case WAITING:  snprintf(o, n, "%s", TR("Learning starts when unplugged")); break;
+      case SETTLING: snprintf(o, n, "%s", TR("Learning: starting, keep it on battery")); break;
+      case TOO_LOW:  snprintf(o, n, "%s", TR("To learn: charge it to 3.9 V or more, unplug")); break;
       default:
-        snprintf(o, n, "Learning: %lu h, keep it on battery until it turns off",
+        snprintf(o, n, TR("Learning: %lu h, keep it on battery until it turns off"),
                  (unsigned long)(runMs(now) / 3600000UL));
         break;
     }

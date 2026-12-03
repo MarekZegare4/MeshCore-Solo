@@ -32,10 +32,10 @@ inline void draw(DisplayDriver& d,
   const int hdr = d.headerH();
 
   // Title bar: label, inverted (matches the Nearby/discover detail style).
-  d.drawInvertedHeader((label && label[0]) ? label : "Navigate");
+  d.drawInvertedHeader((label && label[0]) ? label : TR("Navigate"));
 
   if (!own_valid) {
-    d.drawTextCentered(cx, hdr + (d.height() - hdr) / 2 - d.getLineHeight(), "No GPS fix");
+    d.drawTextCentered(cx, hdr + (d.height() - hdr) / 2 - d.getLineHeight(), TR("No GPS fix"));
     return;
   }
 
@@ -122,16 +122,16 @@ inline void draw(DisplayDriver& d,
     else           info::rose(d, dial_x, dial_y, dial_r, to_deg);
   }
   if (dial_r && cog_valid) {   // how far to turn says what "To" and "Hdg" leave to be subtracted
-    if (ahead) snprintf(line, sizeof(line), "Straight on");
-    else       snprintf(line, sizeof(line), "Turn %c %d", turn > 0 ? 'R' : 'L', turn > 0 ? turn : -turn);
+    if (ahead) snprintf(line, sizeof(line), "%s", TR("Straight on"));
+    else       snprintf(line, sizeof(line), TR("Turn %c %d"), turn > 0 ? 'R' : 'L', turn > 0 ? turn : -turn);
     d.drawTextLeftAlign(2, y, line); y += step;
   }
-  snprintf(line, sizeof(line), "To:  %d %s", to_deg, geo::bearingCardinal(to_deg));
+  snprintf(line, sizeof(line), TR("To:  %d %s"), to_deg, geo::bearingCardinal(to_deg));
   d.drawTextLeftAlign(2, y, line); y += step;
 
   if (!(dial_r && cog_valid)) {
-    if (cog_valid) snprintf(line, sizeof(line), "Hdg: %d %s", cog_deg, geo::bearingCardinal(cog_deg));
-    else           snprintf(line, sizeof(line), "Hdg: --");
+    if (cog_valid) snprintf(line, sizeof(line), TR("Hdg: %d %s"), cog_deg, geo::bearingCardinal(cog_deg));
+    else           snprintf(line, sizeof(line), "%s", TR("Hdg: --"));
     d.drawTextLeftAlign(2, y, line); y += step;
   }
 
@@ -143,9 +143,9 @@ inline void draw(DisplayDriver& d,
     char eta_s[12];
     if (eta->eta(to_km, eta_s, sizeof(eta_s))) {
       float spd = imperial ? eta->closing_kmh * 0.621371f : eta->closing_kmh;
-      snprintf(line, sizeof(line), "ETA: %s @%d%s", eta_s, (int)(spd + 0.5f), imperial ? "mph" : "kmh");
+      snprintf(line, sizeof(line), TR("ETA: %s @%d%s"), eta_s, (int)(spd + 0.5f), imperial ? "mph" : "kmh");
     } else {
-      snprintf(line, sizeof(line), "ETA: --");
+      snprintf(line, sizeof(line), "%s", TR("ETA: --"));
     }
     d.drawTextLeftAlign(2, y, line); y += step;
   }

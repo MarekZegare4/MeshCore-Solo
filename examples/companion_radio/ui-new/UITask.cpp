@@ -354,7 +354,7 @@ void UITask::startSos() {
   if (!SosEngine::hasTargets(_node_prefs)) {
     if (_display) _display->turnOn();
     if (_locked) _lock_wake_until = millis() + 2000;
-    showAlert("SOS: no targets", 2000);
+    showAlert(TR("SOS: no targets"), 2000);
     _next_refresh = 0;
     return;
   }
@@ -371,13 +371,13 @@ void UITask::onBackHeld() {
 // takes a hold, so a pocket can't end a call for help.
 void UITask::sosKey(char c) {
   if (_core->sos.counting() || c == KEY_CONTEXT_MENU) {
-    showAlert(_core->sos.counting() ? "SOS cancelled" : "SOS stopped", 2000);
+    showAlert(_core->sos.counting() ? TR("SOS cancelled") : TR("SOS stopped"), 2000);
     if (_locked) _lock_wake_until = millis() + 2000;
     _core->stopSos();
     closeSosView();
   } else if (c == KEY_CANCEL) {
     closeSosView();
-    showAlert(oneButtonUi() ? "Hold 5 s: SOS view" : "Hold Back: SOS view", 2500);   // the way back, which was not obvious
+    showAlert(oneButtonUi() ? TR("Hold 5 s: SOS view") : TR("Hold Back: SOS view"), 2500);   // the way back, which was not obvious
   } else {
     openSosView(SOS_VIEW_MS);
   }
@@ -488,7 +488,7 @@ void UITask::drainCoreEvents() {
       clearAlert();
       break;
     case UiEventType::LiveShareEnded:
-      showAlert("Live share ended", 2500);
+      showAlert(TR("Live share ended"), 2500);
       break;
     case UiEventType::LocatorCrossed:
       showAlert(ev.text, 3000);
@@ -515,14 +515,14 @@ void UITask::drainCoreEvents() {
       break;
     case UiEventType::SosHeard: {
       char text[48];
-      snprintf(text, sizeof(text), "SOS: %s", ev.text);
+      snprintf(text, sizeof(text), TR("SOS: %s"), ev.text);
       showAlert(text, 5000);
       _next_refresh = 0;
       break;
     }
     case UiEventType::SosEnded: {
       char text[48];
-      snprintf(text, sizeof(text), "SOS over: %s", ev.text);
+      snprintf(text, sizeof(text), TR("SOS over: %s"), ev.text);
       showAlert(text, 4000);
       _next_refresh = 0;
       break;
@@ -892,7 +892,7 @@ void UITask::onMessageArrived(const UiEvent& ev) {
   } else if (!in_view && style == NodePrefs::MSG_ALERT_NORMAL) {
     char alert_buf[80];
     int cut = (int)mesh::validUtf8PrefixLength(ev.text, 20);   // never half a letter
-    snprintf(alert_buf, sizeof(alert_buf), "Msg: %.*s", cut, ev.text);
+    snprintf(alert_buf, sizeof(alert_buf), TR("Msg: %.*s"), cut, ev.text);
     showAlert(alert_buf, 2000);
   }
 
@@ -988,13 +988,13 @@ void UITask::renderMsgBadge() {
 void UITask::renderSosBadge() {
   DisplayDriver& d = *_display;
   d.setTextSize(1);
-  const int pad = d.pixelScale(), w = d.getTextWidth("SOS") + 2 * pad, h = d.getLineHeight();   // Home has its page icons under the bar
+  const int pad = d.pixelScale(), w = d.getTextWidth(TR("SOS")) + 2 * pad, h = d.getLineHeight();   // Home has its page icons under the bar
   const int x = (curr == home || _locked) ? (d.width() - w) / 2 : 0;
   d.setColor(UIColor::primary_txt);
   d.fillRect(x, 0, w, h);
   d.setColor(UIColor::window_bkg);
   d.setCursor(x + pad, 0);
-  d.print("SOS");
+  d.print(TR("SOS"));
   d.setColor(UIColor::primary_txt);
 }
 
@@ -1026,7 +1026,7 @@ void UITask::setNodeLockPassword(const char* plain) {
 
 void UITask::beginUnlockPrompt() {
   _unlock_kb = true; // Track that keyboard is visible and is waiting for input
-  _kb.beginPin("", KeyboardWidget::PIN_MAX_LEN, true, "PIN"); // masked
+  _kb.beginPin("", KeyboardWidget::PIN_MAX_LEN, true, TR("PIN")); // masked
   _kb.clearPlaceholders();
   _lock_wake_until = millis() + 5000; // keep the display on while typing
   _next_refresh = 0;
@@ -1045,7 +1045,7 @@ void UITask::handleUnlockKey(char c) {
   auto res = _kb.handleInput(c);
   if (res == KeyboardWidget::DONE && _pin_tries.blocked()) {
     char msg[32];
-    snprintf(msg, sizeof(msg), "Wait %lu s", (unsigned long)_pin_tries.secondsLeft());
+    snprintf(msg, sizeof(msg), TR("Wait %lu s"), (unsigned long)_pin_tries.secondsLeft());
     showAlert(msg, 1200);
   } else if (res == KeyboardWidget::DONE) { // Process input on submit
     if (_node_prefs && screenlock::check(*_node_prefs, _kb.buf)) {
@@ -1061,8 +1061,8 @@ void UITask::handleUnlockKey(char c) {
     } else {
       // Invalid: Clear input and reset keyboard; TRIES misses pause the entry
       char msg[32];
-      if (_pin_tries.miss()) snprintf(msg, sizeof(msg), "Wait %lu s", (unsigned long)(screenlock::PAUSE_MS / 1000));
-      else snprintf(msg, sizeof(msg), "Wrong PIN, %u left", (unsigned)_pin_tries.left());
+      if (_pin_tries.miss()) snprintf(msg, sizeof(msg), TR("Wait %lu s"), (unsigned long)(screenlock::PAUSE_MS / 1000));
+      else snprintf(msg, sizeof(msg), TR("Wrong PIN, %u left"), (unsigned)_pin_tries.left());
       showAlert(msg, 1200);
       _kb.len = 0;
       _kb.buf[0] = '\0';
@@ -1439,7 +1439,7 @@ void UITask::handleSimpsonKeypadKey(uint8_t key) {
     case SIMPSON_KEY_SYMBOLS:
       if (_unlock_kb) break;
       if (_kb.isVisible()) _kb.openSymbolsPage();
-      else showAlert("Open a text field first", 1200);
+      else showAlert(TR("Open a text field first"), 1200);
       break;
     case SIMPSON_KEY_BACKSPACE:
       if (_kb.isVisible()) {
@@ -1771,9 +1771,9 @@ void UITask::loop() {
 #ifdef BOARD_POWER_SWITCH
     // A module wedged silent survives restarts and the wake-up pulse; only
     // cutting its supply brought one back (#72).
-    else showAlert("No GPS found. Power switch off, then on", 4000);
+    else showAlert(TR("No GPS found. Power switch off, then on"), 4000);
 #else
-    else showAlert("No GPS found", 2000);
+    else showAlert(TR("No GPS found"), 2000);
 #endif
     _next_refresh = 0;
   }
@@ -2036,7 +2036,7 @@ void UITask::loop() {
       _node_prefs->batt_learn_note = 0;
       bool dirty = true;
       savePrefsIfDirty(dirty);
-      showAlert("Battery curve learned", 3000);
+      showAlert(TR("Battery curve learned"), 3000);
     }
 #endif
     if (lowBatteryShutdownDue(_batt_mv, _node_prefs)) {
@@ -2049,8 +2049,8 @@ void UITask::loop() {
         _display->setColor(UIColor::primary_txt);
         int mid = _display->height() / 2;
         int step = _display->lineStep();
-        _display->drawTextCentered(_display->width() / 2, mid - step, "Low Battery");
-        _display->drawTextCentered(_display->width() / 2, mid, "Shutting down");
+        _display->drawTextCentered(_display->width() / 2, mid - step, TR("Low Battery"));
+        _display->drawTextCentered(_display->width() / 2, mid, TR("Shutting down"));
         _display->endFrame();
 #ifdef SIM_PLATFORM
         // Skip the pre-shutdown UX pause in the sim.
@@ -2123,7 +2123,7 @@ void UITask::setTargetNow(uint8_t kind, const uint8_t* key, int32_t lat, int32_t
   if (!_node_prefs) return;
   setTarget(kind, key, lat, lon, name);
   the_mesh.savePrefs();
-  showAlert("Target set", 1200);
+  showAlert(TR("Target set"), 1200);
 }
 
 void UITask::clearTarget() { _core->locator.clearTarget(); }
@@ -2150,9 +2150,9 @@ LiveTrackStore& UITask::liveTrack()   { return _core->live_share.track(); }
 // goes (no accidental broadcast to a default channel).
 void UITask::quickShareMyLocation() {
   int32_t lat, lon;
-  if (!currentLocation(lat, lon)) { showAlert("No GPS fix", 1000); return; }
+  if (!currentLocation(lat, lon)) { showAlert(TR("No GPS fix"), 1000); return; }
   if (_node_prefs && _node_prefs->loc_share_enabled && sendLocationShare(lat, lon)) {
-    showAlert("Position shared", 900);
+    showAlert(TR("Position shared"), 900);
     return;
   }
   char text[40];
@@ -2164,12 +2164,12 @@ WaypointStore& UITask::waypoints() { return _core->waypoints.store(); }
 void UITask::saveWaypoints() { _core->waypoints.save(); }
 
 bool UITask::addWaypoint(int32_t lat, int32_t lon, uint32_t ts, const char* label) {
-  if (_core->waypoints.full()) { showAlert("Waypoints full", 1000); return false; }
+  if (_core->waypoints.full()) { showAlert(TR("Waypoints full"), 1000); return false; }
   if (_core->waypoints.add(lat, lon, ts, label)) {
-    showAlert("Waypoint saved", 800);
+    showAlert(TR("Waypoint saved"), 800);
     return true;
   }
-  showAlert("Waypoints full", 1000);
+  showAlert(TR("Waypoints full"), 1000);
   return false;
 }
 
@@ -2324,13 +2324,13 @@ void UITask::toggleGPS(bool announce) {
 // set a specific state rather than flip whatever it currently is.
 void UITask::applyGpsState(bool on, bool announce) {
   if (on && !hasGPS()) {   // not heard at the start: listened for again, switched on if it answers (#72)
-    if (_core->searchGps(GPS_SEARCH_MS)) { _gps_search = true; showAlert("Looking for the GPS...", GPS_SEARCH_MS + 1500); }
-    else showAlert("No GPS on this device", 1500);
+    if (_core->searchGps(GPS_SEARCH_MS)) { _gps_search = true; showAlert(TR("Looking for the GPS..."), GPS_SEARCH_MS + 1500); }
+    else showAlert(TR("No GPS on this device"), 1500);
     return;
   }
   if (!_core->setGpsEnabled(on)) return;   // no GPS on this board
   notify(UIEventType::ack);
-  if (announce) showAlert(on ? "GPS: Enabled" : "GPS: Disabled", 800);
+  if (announce) showAlert(on ? TR("GPS: Enabled") : TR("GPS: Disabled"), 800);
   _next_refresh = 0;
 }
 
@@ -2859,7 +2859,7 @@ void UITask::toggleBuzzer() {
     soundctl::setMode(_node_prefs, buzzer, on ? soundctl::MODE_ON : soundctl::MODE_OFF, isClientConnected());
     if (on) notify(UIEventType::ack);
     the_mesh.savePrefs();
-    showAlert(buzzer.isQuiet() ? "Buzzer: Off" : "Buzzer: On", 800);
+    showAlert(buzzer.isQuiet() ? TR("Buzzer: Off") : TR("Buzzer: On"), 800);
     _next_refresh = 0;
   #endif
 }
@@ -2879,8 +2879,8 @@ void UITask::cycleBuzzerMode() {
   mode = (mode + 1) % soundctl::MODE_COUNT;  // ON → OFF → Auto → ON
   soundctl::setMode(_node_prefs, buzzer, (uint8_t)mode, isClientConnected());
   if (mode == soundctl::MODE_ON) notify(UIEventType::ack);
-  static const char* labels[] = { "Buzzer: On", "Buzzer: Off", "Buzzer: Auto" };
-  showAlert(labels[mode], 800);
+  static const char* labels[] = { TRN("Buzzer: On"), TRN("Buzzer: Off"), TRN("Buzzer: Auto") };
+  showAlert(i18n::tr(labels[mode]), 800);
   _next_refresh = 0;
 #endif
 }

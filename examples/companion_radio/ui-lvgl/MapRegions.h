@@ -30,7 +30,7 @@ static void fmtMB(char* out, size_t n, uint32_t bytes) {
 void UITask::mapRegionsPopup() {
   using namespace regions;
   mapview::s_vpacks.scan();
-  lv_obj_t* panel = navPopupPanel("Vector regions", true);
+  lv_obj_t* panel = navPopupPanel(TR("Vector regions"), true);
   lv_obj_t* list = scrollList(panel);
   int np = mapview::s_vpacks.count();
   if (np) {
@@ -39,12 +39,12 @@ void UITask::mapRegionsPopup() {
       const mapview::VectorPacks::Pack& p = mapview::s_vpacks.at(i);
       char sub[48], mb[16];
       fmtMB(mb, sizeof(mb), p.size);
-      snprintf(sub, sizeof(sub), "%s%s", mb, (p.flags & mapview::VectorPacks::F_CONTOURS) ? "  -  contours" : "");
+      snprintf(sub, sizeof(sub), "%s%s", mb, (p.flags & mapview::VectorPacks::F_CONTOURS) ? TR("  -  contours") : "");
       listRow(g, p.name[0] ? p.name : p.file, sub, onPack, (void*)(intptr_t)i);
     }
   }
-  noteLabel(list, np ? "Packs in /vmap on the SD card, made with tools/maps/osm_vector.py --pack."
-            : "No regions yet. Make a pack with tools/maps/osm_vector.py --pack and copy it to /vmap on the SD card.");
+  noteLabel(list, np ? TR("Packs in /vmap on the SD card, made with tools/maps/osm_vector.py --pack.")
+            : TR("No regions yet. Make a pack with tools/maps/osm_vector.py --pack and copy it to /vmap on the SD card."));
 }
 
 void UITask::mapRegionPopup(int idx) {
@@ -55,11 +55,11 @@ void UITask::mapRegionPopup(int idx) {
   lv_obj_t* panel = navPopupPanel(p.name[0] ? p.name : p.file, false);
   char info[128], mb[16];
   fmtMB(mb, sizeof(mb), p.size);
-  snprintf(info, sizeof(info), "%s, zoom %d-18%s\n%s", mb, p.zmin, (p.flags & mapview::VectorPacks::F_CONTOURS) ? ", contours" : "", p.file);
+  snprintf(info, sizeof(info), TR("%s, zoom %d-18%s\n%s"), mb, p.zmin, (p.flags & mapview::VectorPacks::F_CONTOURS) ? TR(", contours") : "", p.file);
   noteLabel(panel, info, THEME_FONT_SMALL, theme::TEXT);
   lv_obj_t* r = buttonBar(panel);
-  actButton(r, UI_SYMBOL_MAP " Show", A_SHOW, true);
-  s_del_lbl = actButton(r, LV_SYMBOL_TRASH " Delete", A_DELETE, false);
+  actButton(r, i18n::Join(UI_SYMBOL_MAP " ", TR("Show")), A_SHOW, true);
+  s_del_lbl = actButton(r, i18n::Join(LV_SYMBOL_TRASH " ", TR("Delete")), A_DELETE, false);
   lv_obj_add_event_cb(s_del_lbl, onDeleted, LV_EVENT_DELETE, NULL);
 }
 
@@ -77,7 +77,7 @@ void UITask::mapRegionAction(uint8_t act) {
       return;
     }
     case A_DELETE: {
-      if (!tapConfirmed(s_del_lbl, "Delete?")) return;
+      if (!tapConfirmed(s_del_lbl, TR("Delete?"))) return;
       char file[sizeof(p.file)];
       snprintf(file, sizeof(file), "%s", p.file);   // p is the list's: read again by removePack()
       mapview::s_vpacks.removePack(file);

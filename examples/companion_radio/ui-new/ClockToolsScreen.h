@@ -68,7 +68,7 @@ class ClockToolsScreen : public UIScreen {
   static void fmtHMS(char* b, int n, uint32_t ms) {
     uint32_t s = ms / 1000, h = s / 3600; s %= 3600;
     uint32_t m = s / 60; s %= 60;
-    snprintf(b, n, "%lu:%02lu:%02lu", (unsigned long)h, (unsigned long)m, (unsigned long)s);
+    snprintf(b, n, TR("%lu:%02lu:%02lu"), (unsigned long)h, (unsigned long)m, (unsigned long)s);
   }
 
   // Stopwatch readout: "M:SS.t" while under an hour (tenths only on a fast
@@ -76,9 +76,9 @@ class ClockToolsScreen : public UIScreen {
   static void fmtStopwatch(char* b, int n, uint32_t ms, bool tenths) {
     if (ms >= 3600000UL) { fmtHMS(b, n, ms); return; }
     uint32_t total_s = ms / 1000, m = total_s / 60, s = total_s % 60;
-    if (tenths) snprintf(b, n, "%lu:%02lu.%lu", (unsigned long)m, (unsigned long)s,
+    if (tenths) snprintf(b, n, TR("%lu:%02lu.%lu"), (unsigned long)m, (unsigned long)s,
                          (unsigned long)((ms % 1000) / 100));
-    else        snprintf(b, n, "%lu:%02lu", (unsigned long)m, (unsigned long)s);
+    else        snprintf(b, n, TR("%lu:%02lu"), (unsigned long)m, (unsigned long)s);
   }
 
   uint32_t stopwatchMs() const {
@@ -135,13 +135,13 @@ class ClockToolsScreen : public UIScreen {
 
   // ── Sub-renders ───────────────────────────────────────────────────────────
   int renderMenu(DisplayDriver& d) {
-    drawScreenHeader(d, "Clock tools");
-    static const char* items[MENU_N] = { "Alarm", "Timer", "Stopwatch", "Calendar" };
+    drawScreenHeader(d, TR("Clock tools"));
+    static const char* items[MENU_N] = { TRN("Alarm"), TRN("Timer"), TRN("Stopwatch"), TRN("Calendar") };
     if (_sel > MENU_N - 1) _sel = MENU_N - 1;
     drawList(d, MENU_N, _sel, _scroll, [&](int i, int y, bool sel, int reserve) {
       drawRowSelection(d, y, sel, reserve);
       d.setCursor(4, y);
-      d.print(items[i]);
+      d.print(i18n::tr(items[i]));
       if (i == 0 && _prefs && _prefs->alarm_on) {   // show the armed alarm time
         char b[8]; fmtClock(b, sizeof(b), _prefs->alarm_hour, _prefs->alarm_min);
         int vx = d.width() - d.getTextWidth(b) - reserve - 2;
@@ -152,9 +152,9 @@ class ClockToolsScreen : public UIScreen {
   }
 
   int renderAlarm(DisplayDriver& d) {
-    drawScreenHeader(d, "Alarm");
+    drawScreenHeader(d, TR("Alarm"));
     if (!_prefs) return 60000;
-    const char* rows[3] = { "Time", "Repeat", "Armed" };
+    const char* rows[3] = { TR("Time"), TR("Repeat"), TR("Armed") };
     if (_sel > 2) _sel = 2;
     int mq_delay = 0;
     drawList(d, 3, _sel, _scroll, [&](int i, int y, bool sel, int reserve) {
@@ -195,7 +195,7 @@ class ClockToolsScreen : public UIScreen {
   }
 
   int renderTimer(DisplayDriver& d) {
-    drawScreenHeader(d, "Timer");
+    drawScreenHeader(d, TR("Timer"));
     const int cx = d.width() / 2;
     if (_task->isTimerRunning()) {
       char buf[16];
@@ -205,7 +205,7 @@ class ClockToolsScreen : public UIScreen {
         d.drawTextCentered(cx, d.listStart() + 4, buf);
         d.setTextSize(1);
       }
-      d.drawTextCentered(cx, d.height() - d.getLineHeight() - 1, _task->oneButtonUi() ? "Hold=stop" : "Ent=stop");
+      d.drawTextCentered(cx, d.height() - d.getLineHeight() - 1, _task->oneButtonUi() ? TR("Hold=stop") : TR("Ent=stop"));
       return liveTickMs(d, 1000);
     }
     // Setting mode: big HH:MM:SS with the digit under the cursor underlined.
@@ -213,7 +213,7 @@ class ClockToolsScreen : public UIScreen {
     char buf[12];
     snprintf(buf, sizeof(buf), "%02u:%02u:%02u", _timer_h, _timer_m, _timer_s);
     if (bigDigits(d, buf, _timer_cur + (_timer_cur / 2))) {
-      d.drawTextCentered(cx, d.height() - d.getLineHeight() - 1, _task->oneButtonUi() ? "Clk+ Dbl- Hold=next" : "Up/Dn=set Ent=start");
+      d.drawTextCentered(cx, d.height() - d.getLineHeight() - 1, _task->oneButtonUi() ? TR("Clk+ Dbl- Hold=next") : TR("Up/Dn=set Ent=start"));
       return 60000;
     }
     d.setTextSize(2);
@@ -225,12 +225,12 @@ class ClockToolsScreen : public UIScreen {
     const int char_idx = _timer_cur + (_timer_cur / 2);   // skip the two colons
     d.fillRect(sx + char_idx * cw, ty + lh2, cw - 1, 2);
     d.setTextSize(1);
-    d.drawTextCentered(cx, d.height() - d.getLineHeight() - 1, _task->oneButtonUi() ? "Clk+ Dbl- Hold=next" : "Up/Dn=set Ent=start");
+    d.drawTextCentered(cx, d.height() - d.getLineHeight() - 1, _task->oneButtonUi() ? TR("Clk+ Dbl- Hold=next") : TR("Up/Dn=set Ent=start"));
     return 60000;
   }
 
   int renderStopwatch(DisplayDriver& d) {
-    drawScreenHeader(d, "Stopwatch");
+    drawScreenHeader(d, TR("Stopwatch"));
     const int cx = d.width() / 2;
     char buf[16];
     bool tenths = !d.isEink() && _sw_running;   // tenths only on a fast panel
@@ -240,8 +240,8 @@ class ClockToolsScreen : public UIScreen {
       d.drawTextCentered(cx, d.listStart() + 4, buf);
       d.setTextSize(1);
     }
-    const char* hint = _task->oneButtonUi() ? (_sw_running ? "Hold=stop" : "Hold=start Clk=reset")
-                                            : (_sw_running ? "Ent=stop" : "Ent=start Dn=reset");
+    const char* hint = _task->oneButtonUi() ? (_sw_running ? TR("Hold=stop") : TR("Hold=start Clk=reset"))
+                                            : (_sw_running ? TR("Ent=stop") : TR("Ent=start Dn=reset"));
     d.drawTextCentered(cx, d.height() - d.getLineHeight() - 1, hint);
     return _sw_running ? liveTickMs(d, 100) : 60000;
   }
@@ -252,8 +252,8 @@ class ClockToolsScreen : public UIScreen {
   int renderCalendar(DisplayDriver& d) {
     struct tm t;
     if (!localTm(rtc_clock.getCurrentTime(), tzHoursAt(_prefs, rtc_clock.getCurrentTime()), t) || t.tm_year < 120) {
-      drawScreenHeader(d, "Calendar");
-      d.drawTextCentered(d.width() / 2, d.height() / 2 - d.getLineHeight() / 2, "Clock not set");
+      drawScreenHeader(d, TR("Calendar"));
+      d.drawTextCentered(d.width() / 2, d.height() / 2 - d.getLineHeight() / 2, TR("Clock not set"));
       return 60000;
     }
     const bool now = _cal_month == 0;
@@ -367,7 +367,7 @@ class ClockToolsScreen : public UIScreen {
     if (c == KEY_DOWN) { stepTimerDigit(-1); return true; }
     if (c == KEY_ENTER) {
       uint32_t dur = (((uint32_t)_timer_h * 60 + _timer_m) * 60 + _timer_s) * 1000UL;
-      if (dur == 0) { _task->showAlert("Set a duration", 1000); return true; }
+      if (dur == 0) { _task->showAlert(TR("Set a duration"), 1000); return true; }
       _task->startTimer(dur);
     }
     return true;

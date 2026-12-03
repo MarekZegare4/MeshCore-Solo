@@ -146,7 +146,7 @@ void UITask::layoutRoute(double scale) {
 
 // Map tools > Route: the routes on the device, then Import.
 void UITask::routesPopup() {
-  lv_obj_t* panel = navPopupPanel("Routes", true);
+  lv_obj_t* panel = navPopupPanel(TR("Routes"), true);
   lv_obj_t* list = scrollList(panel);
   const RouteGuide& g = _core->guide;
   const bool imperial = _prefs && _prefs->units_imperial;
@@ -154,14 +154,14 @@ void UITask::routesPopup() {
   for (int s = 0; s < PlannedRoutes::SLOTS; s++) {
     if (!PlannedRoutes::info(s, ri)) continue;
     char title[ROUTE_NAME_LEN + 8], sub[48], d[12];
-    snprintf(title, sizeof(title), "%s%s", s == g.slot() ? LV_SYMBOL_GPS " " : "", ri.name[0] ? ri.name : "Route");
+    snprintf(title, sizeof(title), "%s%s", s == g.slot() ? LV_SYMBOL_GPS " " : "", ri.name[0] ? ri.name : TR("Route"));
     geo::fmtDist(d, sizeof(d), ri.length_m / 1000.0f, imperial);
-    snprintf(sub, sizeof(sub), "%s  -  %u points%s", d, (unsigned)ri.count, s == g.slot() ? "  -  following" : "");
+    snprintf(sub, sizeof(sub), TR("%s  -  %u points%s"), d, (unsigned)ri.count, s == g.slot() ? TR("  -  following") : "");
     listRow(list, title, sub, onPlannedRouteRow, (void*)(intptr_t)s);
   }
   if (lv_obj_get_child_count(list) == 0)
-    noteLabel(list, "No routes yet. Import a GPX from the SD card, or send one over USB from the Solo site's tools.");
-  listRow(group(list, nullptr), LV_SYMBOL_SD_CARD "  Import GPX", "From the card: /routes or its top folder", onRouteImportList, nullptr);
+    noteLabel(list, TR("No routes yet. Import a GPX from the SD card, or send one over USB from the Solo site's tools."));
+  listRow(group(list, nullptr), i18n::Join(LV_SYMBOL_SD_CARD "  ", TR("Import GPX")), TR("From the card: /routes or its top folder"), onRouteImportList, nullptr);
 }
 
 // One route: what it is, Follow / Follow reversed / Delete (Stop while followed).
@@ -169,19 +169,19 @@ void UITask::routePopup(int slot) {
   RouteInfo ri;
   if (!PlannedRoutes::info(slot, ri)) { routesPopup(); return; }
   routemap::s_sel = slot;
-  lv_obj_t* panel = navPopupPanel(ri.name[0] ? ri.name : "Route", false, true);   // at the bottom: the route above it
+  lv_obj_t* panel = navPopupPanel(ri.name[0] ? ri.name : TR("Route"), false, true);   // at the bottom: the route above it
   char d[12], info[64];
   geo::fmtDist(d, sizeof(d), ri.length_m / 1000.0f, _prefs && _prefs->units_imperial);
-  snprintf(info, sizeof(info), "%s  -  %u points", d, (unsigned)ri.count);
+  snprintf(info, sizeof(info), TR("%s  -  %u points"), d, (unsigned)ri.count);
   label(panel, info, THEME_FONT_BODY, theme::TEXT);
   lv_obj_t* r = buttonBar(panel);
   if (slot == _core->guide.slot()) {
-    stylePrimary(lv_obj_get_parent(toolButton(r, LV_SYMBOL_STOP " Stop", routemap::RT_STOP, true)));
+    stylePrimary(lv_obj_get_parent(toolButton(r, i18n::Join(LV_SYMBOL_STOP " ", TR("Stop")), routemap::RT_STOP, true)));
   } else {
-    stylePrimary(lv_obj_get_parent(toolButton(r, LV_SYMBOL_PLAY " Follow", routemap::RT_FOLLOW, true)));
-    toolButton(r, LV_SYMBOL_LOOP " Reversed", routemap::RT_FOLLOW_REV, false);
+    stylePrimary(lv_obj_get_parent(toolButton(r, i18n::Join(LV_SYMBOL_PLAY " ", TR("Follow")), routemap::RT_FOLLOW, true)));
+    toolButton(r, i18n::Join(LV_SYMBOL_LOOP " ", TR("Reversed")), routemap::RT_FOLLOW_REV, false);
   }
-  routemap::s_del_lbl = toolButton(r, LV_SYMBOL_TRASH " Delete", routemap::RT_DELETE, false);
+  routemap::s_del_lbl = toolButton(r, i18n::Join(LV_SYMBOL_TRASH " ", TR("Delete")), routemap::RT_DELETE, false);
   if (navmap::pv::begin(mapstyle::ROUTE)) {
     PlannedRoutes::forEach(slot, [&](const RoutePoint& p, int) { navmap::pv::add(p.lat_1e6, p.lon_1e6); });
     mapPreviewShow(panel);
@@ -189,29 +189,29 @@ void UITask::routePopup(int slot) {
 }
 
 void UITask::routeGpxPopup() {
-  lv_obj_t* panel = navPopupPanel("Import GPX", true);
+  lv_obj_t* panel = navPopupPanel(TR("Import GPX"), true);
   lv_obj_t* list = scrollList(panel);
-  if (!lvport::mountStorage()) { noteLabel(list, "No SD card."); return; }
+  if (!lvport::mountStorage()) { noteLabel(list, TR("No SD card.")); return; }
   routemap::scanGpx();
   for (int i = 0; i < routemap::s_gpx_n; i++) {
     const char* p = routemap::s_gpx[i];
     struct stat st;
     char sub[32];
-    snprintf(sub, sizeof(sub), "%s  -  %ld KB", strncmp(p, "/sdcard/routes/", 15) == 0 ? "routes" : "card",
+    snprintf(sub, sizeof(sub), "%s  -  %ld KB", strncmp(p, "/sdcard/routes/", 15) == 0 ? TR("routes") : TR("card"),
              stat(p, &st) == 0 ? (long)(st.st_size + 1023) / 1024 : 0L);
     listRow(list, strrchr(p, '/') + 1, sub, onRouteGpx, (void*)(intptr_t)i);
   }
-  if (routemap::s_gpx_n == 0) noteLabel(list, "No .gpx files. Put them in /routes on the card (Settings > Storage lends it to a computer over USB).");
+  if (routemap::s_gpx_n == 0) noteLabel(list, TR("No .gpx files. Put them in /routes on the card (Settings > Storage lends it to a computer over USB)."));
 }
 
 void UITask::routeImport(int idx) {
   using namespace routemap;
   if (idx < 0 || idx >= s_gpx_n) return;
-  if (s_imp != IMP_IDLE) { showToast("Already importing one"); return; }
+  if (s_imp != IMP_IDLE) { showToast(TR("Already importing one")); return; }
   if (PlannedRoutes::freeSlot() < 0) { showToast(gpximport::message(gpximport::NO_SLOT), 3000); return; }
   snprintf(s_imp_path, sizeof(s_imp_path), "%s", s_gpx[idx]);
   s_imp = IMP_READING;
-  showToast("Importing...", 2000);
+  showToast(TR("Importing..."), 2000);
 #ifdef ESP32
   // Idle priority on core 0, as the firmware update (OtaScreen.h).
   if (xTaskCreatePinnedToCore(importTask, "gpximport", 8192, nullptr, tskIDLE_PRIORITY, nullptr, 0) != pdPASS) {
@@ -236,7 +236,7 @@ void UITask::routeImportTick() {
   const gpximport::Result r = gpximport::write(s_imp_p, slot);
   if (r != gpximport::OK) { showToast(gpximport::message(r), 3000); return; }
   char t[64];
-  snprintf(t, sizeof(t), "Imported: %d points (within %d m)", kept, (int)lroundf(dev));
+  snprintf(t, sizeof(t), TR("Imported: %d points (within %d m)"), kept, (int)lroundf(dev));
   showToast(t, 3500);
   if (_screen == SCR_MAP) routePopup(slot);
 }
@@ -249,12 +249,12 @@ void UITask::routeAction(uint8_t act) {
       return;
     case routemap::RT_STOP:
       g.stop();
-      showToast("Route stopped");
+      showToast(TR("Route stopped"));
       navClosePopup();
       break;
     case routemap::RT_FOLLOW:
     case routemap::RT_FOLLOW_REV: {
-      if (!g.start(routemap::s_sel, act == routemap::RT_FOLLOW_REV)) { showToast("Can't read the route"); return; }
+      if (!g.start(routemap::s_sel, act == routemap::RT_FOLLOW_REV)) { showToast(TR("Can't read the route")); return; }
       if (_core->gpsAvailable() && !_core->gpsEnabled()) setGps(true);
       navmap::s_eta.reset();
       routemap::s_last_state = 0xFF;
@@ -264,9 +264,9 @@ void UITask::routeAction(uint8_t act) {
       break;
     }
     case routemap::RT_DELETE:
-      if (!tapConfirmed(routemap::s_del_lbl, "Delete?")) return;
+      if (!tapConfirmed(routemap::s_del_lbl, TR("Delete?"))) return;
       if (routemap::s_sel == g.slot()) g.stop();
-      showToast(PlannedRoutes::remove(routemap::s_sel) ? "Route deleted" : "Delete failed");
+      showToast(PlannedRoutes::remove(routemap::s_sel) ? TR("Route deleted") : TR("Delete failed"));
       routesPopup();
       return;
   }
@@ -301,7 +301,7 @@ void UITask::navPollRoute() {
 void UITask::refreshRouteTools() {
   if (!_nav_route_lbl) return;
   const RouteGuide& g = _core->guide;
-  if (g.slot() < 0) { setText(_nav_route_lbl, "Not following a route."); return; }
+  if (g.slot() < 0) { setText(_nav_route_lbl, TR("Not following a route.")); return; }
   char l[28];
   g.label(l, sizeof(l), _prefs && _prefs->units_imperial);
   setTextFmt(_nav_route_lbl, "%s  -  %s", g.name(), l);

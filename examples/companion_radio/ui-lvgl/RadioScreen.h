@@ -34,24 +34,24 @@ static lv_obj_t* rowDropdown(lv_obj_t* row, const char* opts, int sel, int width
 // rate. `ids` are the radioSet / repeaterSet codes for preset, SF, BW, CR.
 static void paramRows(lv_obj_t* g, const NodePrefs* p, int preset, float freq, uint8_t sf_v, float bw_v, uint8_t cr_v,
                       lv_event_cb_t cb, const uint8_t ids[4], lv_event_cb_t freq_cb, const char* sf_hint) {
-  int o = snprintf(s_opts, OPTS_LEN, "Custom");
+  int o = snprintf(s_opts, OPTS_LEN, "%s", TR("Custom"));
   const char* name; float f, b; uint8_t sf, cr;
   for (int i = 0; radioctl::presetAt(p, i, name, f, b, sf, cr) && o < OPTS_LEN - 24; i++)
     o += snprintf(s_opts + o, OPTS_LEN - o, "\n%s", name);
-  rowDropdown(settingRow(g, "Preset", nullptr), s_opts, preset + 1, 0, cb, ids[0]);
+  rowDropdown(settingRow(g, TR("Preset"), nullptr), s_opts, preset + 1, 0, cb, ids[0]);
   char fs[16];
   snprintf(fs, sizeof(fs), "%.3f MHz", freq);
-  rowValue(settingRow(g, "Frequency", nullptr), fs, freq_cb);
+  rowValue(settingRow(g, TR("Frequency"), nullptr), fs, freq_cb);
   o = 0;
   for (int v = 5; v <= 12; v++) o += snprintf(s_opts + o, OPTS_LEN - o, v > 5 ? "\n%d" : "%d", v);
-  rowDropdown(settingRow(g, "Spreading factor", sf_hint), s_opts, sf_v >= 5 && sf_v <= 12 ? sf_v - 5 : 0, 0, cb, ids[1]);
+  rowDropdown(settingRow(g, TR("Spreading factor"), sf_hint), s_opts, sf_v >= 5 && sf_v <= 12 ? sf_v - 5 : 0, 0, cb, ids[1]);
   o = 0;
   for (int i = 0; i < LORA_BW_OPT_COUNT; i++)
     o += snprintf(s_opts + o, OPTS_LEN - o, "%s%g kHz", i ? "\n" : "", (double)LORA_BW_OPTS[i]);
-  rowDropdown(settingRow(g, "Bandwidth", nullptr), s_opts, nearestBwIndex(bw_v), 0, cb, ids[2]);
+  rowDropdown(settingRow(g, TR("Bandwidth"), nullptr), s_opts, nearestBwIndex(bw_v), 0, cb, ids[2]);
   o = 0;
   for (int v = 5; v <= 8; v++) o += snprintf(s_opts + o, OPTS_LEN - o, v > 5 ? "\n4/%d" : "4/%d", v);
-  rowDropdown(settingRow(g, "Coding rate", nullptr), s_opts, cr_v >= 5 && cr_v <= 8 ? cr_v - 5 : 0, 0, cb, ids[3]);
+  rowDropdown(settingRow(g, TR("Coding rate"), nullptr), s_opts, cr_v >= 5 && cr_v <= 8 ? cr_v - 5 : 0, 0, cb, ids[3]);
 }
 
 // A few choices side by side at the right of a row (a dropdown's list can run
@@ -83,15 +83,15 @@ void UITask::showRadio() {
 
 void UITask::buildRadio() {
   using namespace radioview;
-  lv_obj_t* body = newScreen("Radio", true);
+  lv_obj_t* body = newScreen(TR("Radio"), true);
   s_overlay = s_ta = nullptr;
   NodePrefs* p = _prefs;
 
-  lv_obj_t* g = group(body, "LORA");
+  lv_obj_t* g = group(body, TR("LORA"));
   static const uint8_t IDS[4] = { R_PRESET, R_SF, R_BW, R_CR };
   paramRows(g, p, radioctl::currentPreset(p), p->freq, p->sf, p->bw, p->cr, onRadioDropdown, IDS, onRadioFreq,
-            "Higher = longer range");
-  groupNote(body, "Everyone you talk to needs the same settings.");
+            TR("Higher = longer range"));
+  groupNote(body, TR("Everyone you talk to needs the same settings."));
   fill(&UITask::radioGroup, 1, 4);   // the rest as the loop goes
 }
 
@@ -101,30 +101,30 @@ void UITask::radioGroup(int i) {
   if (i == 2) { buildRadioExtras(_body); return; }   // my presets, scopes (RadioExtras.h)
   if (i == 3) {   // the schema's advanced options, a page of their own
     lv_obj_t* g = group(_body, nullptr);
-    listRow(g, LV_SYMBOL_SETTINGS "  Advanced", "Path hash size, ACKs, listen before talk, delays",
+    listRow(g, i18n::Join(LV_SYMBOL_SETTINGS "  ", TR("Advanced")), TR("Path hash size, ACKs, listen before talk, delays"),
             onOpenSchemaPage, (void*)(uintptr_t)settings::PG_RADIO);
     return;
   }
-  lv_obj_t* g = group(_body, "TRANSMIT");
+  lv_obj_t* g = group(_body, TR("TRANSMIT"));
   int o = 0;
   for (int v = TX_MIN; v <= TX_MAX; v++) o += snprintf(s_opts + o, OPTS_LEN - o, v > TX_MIN ? "\n%d dBm" : "%d dBm", v);
   int tx = p->tx_power_dbm < TX_MIN ? TX_MIN : p->tx_power_dbm > TX_MAX ? TX_MAX : p->tx_power_dbm;
-  rowDropdown(settingRow(g, "TX power", p->tx_apc ? "Ceiling for auto power" : nullptr), s_opts, tx - TX_MIN, 0,
+  rowDropdown(settingRow(g, TR("TX power"), p->tx_apc ? TR("Ceiling for auto power") : nullptr), s_opts, tx - TX_MIN, 0,
               onRadioDropdown, R_TX);
-  lv_obj_t* sw = switchRow(g, "Auto power", p->client_repeat ? "Off while repeating" : "Lowers power on good links",
+  lv_obj_t* sw = switchRow(g, TR("Auto power"), p->client_repeat ? TR("Off while repeating") : TR("Lowers power on good links"),
                            p->tx_apc, onRadioSwitch, (void*)(uintptr_t)R_APC);
   if (p->client_repeat) lv_obj_add_state(sw, LV_STATE_DISABLED);
 
   // RX power save (RadioLibWrapper::RX_PS_*): the hint says what it saves here.
-  g = group(_body, "RECEIVE");
+  g = group(_body, TR("RECEIVE"));
   const uint8_t ps = p->rx_powersave <= 2 ? p->rx_powersave : 0;
   const int pct = radio_driver.rxPsSleepPercent(ps);
   char hint[48];
-  if (p->client_repeat) snprintf(hint, sizeof(hint), "Off while repeating");
-  else if (!ps) snprintf(hint, sizeof(hint), "The radio always listens");
-  else if (pct < 0) snprintf(hint, sizeof(hint), "Not at these radio settings");
-  else snprintf(hint, sizeof(hint), ps == 2 ? "Sleeps %d%%, misses nodes before v1.16" : "Sleeps %d%% of the time", pct);
-  lv_obj_t* dd = rowDropdown(settingRow(g, "Power save", hint), "Off\nOn\nMax", ps, 0, onRadioDropdown, R_PS);
+  if (p->client_repeat) snprintf(hint, sizeof(hint), "%s", TR("Off while repeating"));
+  else if (!ps) snprintf(hint, sizeof(hint), "%s", TR("The radio always listens"));
+  else if (pct < 0) snprintf(hint, sizeof(hint), "%s", TR("Not at these radio settings"));
+  else snprintf(hint, sizeof(hint), ps == 2 ? TR("Sleeps %d%%, misses nodes before v1.16") : TR("Sleeps %d%% of the time"), pct);
+  lv_obj_t* dd = rowDropdown(settingRow(g, TR("Power save"), hint), TR("Off\nOn\nMax"), ps, 0, onRadioDropdown, R_PS);
   if (p->client_repeat) lv_obj_add_state(dd, LV_STATE_DISABLED);
 }
 
@@ -166,7 +166,7 @@ void UITask::radioFreqPopup(bool repeater) {
   float lo, hi;
   radio_driver.getFreqBounds(lo, hi);
   char t[48];
-  snprintf(t, sizeof(t), "Frequency, MHz (%.0f - %.0f)", lo, hi);
+  snprintf(t, sizeof(t), TR("Frequency, MHz (%.0f - %.0f)"), lo, hi);
   label(panel, t, THEME_FONT_BODY, theme::TEXT);
   s_ta = textField(panel);
   lv_textarea_set_accepted_chars(s_ta, "0123456789.");
@@ -190,7 +190,7 @@ void UITask::radioFreqDone(bool ok) {
     float lo, hi;
     radio_driver.getFreqBounds(lo, hi);
     float f = strtof(lv_textarea_get_text(s_ta), nullptr);
-    if (f < lo || f > hi) { showToast("Out of the radio's range"); return; }
+    if (f < lo || f > hi) { showToast(TR("Out of the radio's range")); return; }
     if (s_freq_rpt) { _prefs->repeater_freq = f; rptctl::applyProfile(); }
     else            { _prefs->freq = f; radioctl::applyParams(); }
     prefsSave();

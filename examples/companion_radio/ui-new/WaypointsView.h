@@ -71,7 +71,7 @@ class WaypointsView {
 
   // Add a waypoint by coordinates (no GPS fix needed). Opens the ADD form.
   void openAddForm() {
-    if (_task->waypoints().full()) { _task->showAlert("Waypoints full", 1000); return; }
+    if (_task->waypoints().full()) { _task->showAlert(TR("Waypoints full"), 1000); return; }
     _add_lat_mag = _add_lon_mag = 0.0f;
     _add_label[0] = '\0';
     _add_lat_neg = _add_lon_neg = false;
@@ -92,9 +92,9 @@ class WaypointsView {
     if (_add_lat_neg) la = -la;
     if (_add_lon_neg) lo = -lo;
     if (la < -90.0 || la > 90.0 || lo < -180.0 || lo > 180.0) {
-      _task->showAlert("Out of range", 1200); return;
+      _task->showAlert(TR("Out of range"), 1200); return;
     }
-    if (_task->waypoints().full()) { _task->showAlert("Waypoints full", 1000); return; }
+    if (_task->waypoints().full()) { _task->showAlert(TR("Waypoints full"), 1000); return; }
     int32_t lat = (int32_t)(la * 1e6 + (la < 0 ? -0.5 : 0.5));
     int32_t lon = (int32_t)(lo * 1e6 + (lo < 0 ? -0.5 : 0.5));
     char label[WAYPOINT_LABEL_LEN];
@@ -145,18 +145,18 @@ class WaypointsView {
 
   void renderAddForm(DisplayDriver& display) {
     display.setColor(UIColor::primary_txt);
-    drawScreenHeader(display, "Add waypoint");
+    drawScreenHeader(display, TR("Add waypoint"));
     const int top  = display.listStart();
     const int step = display.lineStep();
     for (int i = 0; i < 4; i++) {
       int y = top + i * step;
       bool sel = (i == _add_sel);
       if (i == 3) {   // the form's button
-        drawButton(display, (display.width() - buttonWidth(display, "Save")) / 2, y, "Save", sel);
+        drawButton(display, (display.width() - buttonWidth(display, TR("Save"))) / 2, y, TR("Save"), sel);
         continue;
       }
       display.drawSelectionRow(0, y - 1, display.width(), step - 1, sel);
-      const char* label = i == 0 ? "Lat" : i == 1 ? "Lon" : "Label";
+      const char* label = i == 0 ? TR("Lat") : i == 1 ? TR("Lon") : TR("Label");
       const char hemi = i == 0 ? (_add_lat_neg ? 'S' : 'N') : (_add_lon_neg ? 'W' : 'E');
       // While editing a magnitude, draw the hemisphere + the digit editor so
       // the place under the cursor is highlighted; otherwise the plain value.
@@ -170,7 +170,7 @@ class WaypointsView {
       } else {
         char val[24];
         if (i < 2) snprintf(val, sizeof(val), "%c %.5f", hemi, i == 0 ? _add_lat_mag : _add_lon_mag);
-        else       snprintf(val, sizeof(val), "%s", _add_label[0] ? _add_label : "(auto)");
+        else       snprintf(val, sizeof(val), "%s", _add_label[0] ? _add_label : TR("(auto)"));
         info::valueRow(display, y, label, val, sel, 0);
       }
       display.setColor(UIColor::primary_txt);
@@ -181,15 +181,15 @@ class WaypointsView {
   // reports remaining time and the running sample count.
   void renderAvg(DisplayDriver& display) {
     display.setColor(UIColor::primary_txt);
-    drawScreenHeader(display, "Averaging GPS");
+    drawScreenHeader(display, TR("Averaging GPS"));
     const int top  = display.listStart();
     const int step = display.lineStep();
     char line[28];
-    snprintf(line, sizeof(line), "%ds left (of %us)", _avg.remainingSecs(), (unsigned)_avg.totalSecs());
+    snprintf(line, sizeof(line), TR("%ds left (of %us)"), _avg.remainingSecs(), (unsigned)_avg.totalSecs());
     display.setCursor(2, top);            display.print(line);
-    snprintf(line, sizeof(line), "Samples: %u", (unsigned)_avg.samples());
+    snprintf(line, sizeof(line), TR("Samples: %u"), (unsigned)_avg.samples());
     display.setCursor(2, top + step);     display.print(line);
-    display.setCursor(2, top + 2 * step); display.print("Cancel to abort");
+    display.setCursor(2, top + 2 * step); display.print(TR("Cancel to abort"));
   }
 
   // Returns 0, or the ms until the selected row's name should next redraw to
@@ -198,7 +198,7 @@ class WaypointsView {
     int mq_delay = 0;
     display.setColor(UIColor::primary_txt);
     char title[24];
-    snprintf(title, sizeof(title), "Waypoints %d/%d",
+    snprintf(title, sizeof(title), TR("Waypoints %d/%d"),
              _task->waypoints().count(), WaypointStore::CAPACITY);
     drawScreenHeader(display, title);
 
@@ -210,7 +210,7 @@ class WaypointsView {
       drawRowSelection(display, y, sel, reserve);
 
       if (row >= n) {                     // the synthetic "Add" rows
-        display.setCursor(2, y); display.print(row == n ? "+ Mark here" : "+ Add by coords");
+        display.setCursor(2, y); display.print(row == n ? TR("+ Mark here") : TR("+ Add by coords"));
         display.setColor(UIColor::primary_txt);
         return;
       }
@@ -258,7 +258,7 @@ class WaypointsView {
   bool rowTarget(int row, int32_t& lat, int32_t& lon, const char*& label) {
     if (hasStart() && row == 0) {
       const TrailPoint& s = _store->first();
-      lat = s.lat_1e6; lon = s.lon_1e6; label = "Trail start";
+      lat = s.lat_1e6; lon = s.lon_1e6; label = TR("Trail start");
       return true;
     }
     int wi = row - (hasStart() ? 1 : 0);
@@ -266,7 +266,7 @@ class WaypointsView {
     if (wi >= 0 && wi < wp.count()) {
       const Waypoint& w = wp.at(wi);
       lat = w.lat_1e6; lon = w.lon_1e6;
-      label = w.label[0] ? w.label : "(unnamed)";
+      label = w.label[0] ? w.label : TR("(unnamed)");
       return true;
     }
     return false;
@@ -292,8 +292,8 @@ public:
   void markHere() {
     _mark_from_list = false;   // from the Trail menu: back to the trail
     int32_t lat, lon;
-    if (!ownPos(lat, lon))         { _task->showAlert("No GPS fix", 1000); return; }
-    if (_task->waypoints().full()) { _task->showAlert("Waypoints full", 1000); return; }
+    if (!ownPos(lat, lon))         { _task->showAlert(TR("No GPS fix"), 1000); return; }
+    if (_task->waypoints().full()) { _task->showAlert(TR("Waypoints full"), 1000); return; }
     NodePrefs* p = _task->getNodePrefs();
     uint8_t avg_idx = p ? p->gps_avg_idx : 0;
     if (avg_idx == 0) { beginLabel(lat, lon); return; }   // instant mark (default)
@@ -308,7 +308,7 @@ public:
   void startTrackBack() {
     int32_t lat = 0, lon = 0;
     bool have = ownPos(lat, lon);
-    if (!_tb.start(*_store, have, lat, lon)) { _task->showAlert("No trail", 1000); return; }
+    if (!_tb.start(*_store, have, lat, lon)) { _task->showAlert(TR("No trail"), 1000); return; }
     _tb_eta.reset();
     _mode = TRACKBACK;
   }
@@ -326,7 +326,7 @@ public:
     bool fix = ownPos(lat, lon);
     GpsAverager::Step st = _avg.poll(fix, lat, lon, mlat, mlon);
     if (st == GpsAverager::DONE) beginLabel(mlat, mlon);   // window closed: opens the label keyboard
-    else if (st == GpsAverager::NO_FIX) { _task->showAlert("No GPS fix", 1000); endMark(); }
+    else if (st == GpsAverager::NO_FIX) { _task->showAlert(TR("No GPS fix"), 1000); endMark(); }
   }
 
   // Advance the track-back target when the current breadcrumb is reached; once
@@ -336,7 +336,7 @@ public:
     bool have = ownPos(lat, lon);
     TrackBack::Step st = _tb.poll(*_store, have, lat, lon);
     if (st == TrackBack::ADVANCED) _tb_eta.reset();
-    else if (st == TrackBack::ARRIVED) { _task->showAlert("Back at start", 1500); _mode = OFF; }
+    else if (st == TrackBack::ARRIVED) { _task->showAlert(TR("Back at start"), 1500); _mode = OFF; }
     else if (!_tb.active()) _mode = OFF;   // trail went away
   }
 
@@ -477,11 +477,11 @@ public:
     // Rename/Delete/Send/Locator apply to saved waypoints only — not Trail-start or Add.
     if (c == KEY_CONTEXT_MENU && !selIsStart() && _sel < n &&
         wpIndex() >= 0 && wpIndex() < _task->waypoints().count()) {
-      _ctx.begin("Waypoint", 4);
-      _ctx.addItem("Rename");
-      _ctx.addItem("Delete");
-      _ctx.addItem("Send");
-      _ctx.addItem("Set as target");
+      _ctx.begin(TR("Waypoint"), 4);
+      _ctx.addItem(TR("Rename"));
+      _ctx.addItem(TR("Delete"));
+      _ctx.addItem(TR("Send"));
+      _ctx.addItem(TR("Set as target"));
       return true;
     }
     return true;

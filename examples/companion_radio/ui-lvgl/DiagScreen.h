@@ -107,7 +107,7 @@ static void battChart() {
     uicore::spanText(span * (4 - j) / 4, s_batt_under[j], sizeof(s_batt_under[j]));
     c.under[j] = span ? s_batt_under[j] : nullptr;
   }
-  c.under[4] = "now";
+  c.under[4] = TR("now");
 }
 
 // PSRAM free since boot, as wide as it goes back (battChart()'s way).
@@ -120,7 +120,7 @@ static void memChart() {
     uicore::spanText(span * (4 - j) / 4, s_mem_under[j], sizeof(s_mem_under[j]));
     c.under[j] = span ? s_mem_under[j] : nullptr;
   }
-  c.under[4] = "now";
+  c.under[4] = TR("now");
 }
 
 // A sample's age: the charts sample every 5 minutes, SNR every packet.
@@ -129,11 +129,11 @@ static void whenAgo(const chart::Chart& c, int i, char* out, size_t n) {
 }
 static void setupCharts() {
   using chart::Chart;
-  static const char* const HOURS[5] = { "8 h", "6 h", "4 h", "2 h", "now" };
+  static const char* const HOURS[5] = { "8 h", "6 h", "4 h", "2 h", TRN("now") };
   for (int k = 0; k < CHARTS; k++) {
     Chart& c = s_charts[k];
     c.where = whenAgo;
-    for (int j = 0; j < 5; j++) c.under[j] = HOURS[j];
+    for (int j = 0; j < 5; j++) c.under[j] = i18n::tr(HOURS[j]);
   }
   Chart& b = s_charts[0];   // mV, in steps of 10 mV and up; since boot (battChart())
   b.min_span = 100; b.unit = 10;
@@ -153,19 +153,19 @@ static void setupCharts() {
   r.value = [](const Chart& c, int i, char* o, size_t n) { snprintf(o, n, "%.1f dB", c.v[i] / 4.0f); };
   r.where = [](const Chart& c, int i, char* o, size_t n) {
     const int k = c.n - 1 - i;
-    if (!k) snprintf(o, n, "last packet"); else snprintf(o, n, "%d packet%s back", k, k == 1 ? "" : "s");
+    if (!k) snprintf(o, n, "%s", TR("last packet")); else snprintf(o, n, TRP("%d packet back", "%d packets back", k), k);
   };
-  static const char* const PKTS[3] = { "32 back", "16", "last" };
-  for (int j = 0; j < 5; j++) r.under[j] = j < 3 ? PKTS[j] : nullptr;
+  static const char* const PKTS[3] = { TRN("32 back"), "16", TRN("last") };
+  for (int j = 0; j < 5; j++) r.under[j] = j < 3 ? i18n::tr(PKTS[j]) : nullptr;
   Chart& t = s_charts[3];   // packets per interval
   t.bars = true; t.min_span = 4;
   t.axis = [](int v, int, char* o, size_t n) { snprintf(o, n, "%d", v); };
-  t.value = [](const Chart& c, int i, char* o, size_t n) { snprintf(o, n, "%d packet%s", c.v[i], c.v[i] == 1 ? "" : "s"); };
+  t.value = [](const Chart& c, int i, char* o, size_t n) { snprintf(o, n, TRP("%d packet", "%d packets", c.v[i]), c.v[i]); };
   Chart& m = s_charts[4];   // KB free; since boot (memChart())
   m.min_span = 100; m.unit = 10;
   m.where = [](const Chart& c, int i, char* o, size_t n) { (void)c; chart::ago(s_mem.agoMinutes(i), o, n); };
   m.axis = [](int v, int, char* o, size_t n) { snprintf(o, n, "%d", v); };
-  m.value = [](const Chart& c, int i, char* o, size_t n) { snprintf(o, n, "%d KB, block %d", c.v[i], s_mem.big_kb.at(i)); };
+  m.value = [](const Chart& c, int i, char* o, size_t n) { snprintf(o, n, TR("%d KB, block %d"), c.v[i], s_mem.big_kb.at(i)); };
 }
 
 // A chart card: the title and the value now over the chart.
@@ -206,19 +206,19 @@ static int allRows(diag::Row* rows, bool gps_on, const UiCore& core) {
   uint32_t c = gps.rxChars();
   if (c != s_chars) { s_chars = c; s_moved_ms = millis(); }
   bool data = c > 0 && millis() - s_moved_ms < 3000;
-  if (!gps_on) extraRow(rows, n, "GPS", "off");
-  else if (!data) extraRow(rows, n, "GPS", "no data (%lu B)", (unsigned long)c);
-  else extraRow(rows, n, "GPS", "%s, %ld sats", gps.isValid() ? "fix" : "no fix", gps.satellitesCount());
-  extraRow(rows, n, "Power", "%s", board.isExternalPowered() ? "USB" : "battery");
+  if (!gps_on) extraRow(rows, n, "GPS", "%s", TR("off"));
+  else if (!data) extraRow(rows, n, "GPS", TR("no data (%lu B)"), (unsigned long)c);
+  else extraRow(rows, n, "GPS", TR("%s, %ld sats"), gps.isValid() ? TR("fix") : TR("no fix"), gps.satellitesCount());
+  extraRow(rows, n, "Power", "%s", board.isExternalPowered() ? "USB" : TR("battery"));
 #else
   (void)gps_on;
 #endif
-  extraRow(rows, n, "Last start", "%s", lvport::resetReason());
+  extraRow(rows, n, "Last start", "%s", i18n::tr(lvport::resetReason()));
   char crash[32];
   if (lvport::crashSummary(crash, sizeof(crash))) extraRow(rows, n, "Last crash", "%s", crash);
   lv_mem_monitor_t m;   // walks the heap: once a second, only while Live is shown
   lv_mem_monitor(&m);
-  extraRow(rows, n, "PSRAM free", "%lu of %lu KB", (unsigned long)(m.free_size / 1024), (unsigned long)(m.total_size / 1024));
+  extraRow(rows, n, "PSRAM free", TR("%lu of %lu KB"), (unsigned long)(m.free_size / 1024), (unsigned long)(m.total_size / 1024));
   extraRow(rows, n, "PSRAM block", "%lu KB", (unsigned long)(m.free_biggest_size / 1024));
   extraRow(rows, n, "PSRAM lowest", "%lu KB", (unsigned long)((m.total_size - m.max_used) / 1024));
   return n;
@@ -227,23 +227,23 @@ static int allRows(diag::Row* rows, bool gps_on, const UiCore& core) {
 // ui-core's labels are cut for a 128 px OLED; here each gets a section and a
 // full name. Packet rows are "received/sent" pairs, shown in two columns.
 enum : uint8_t { SEC_DEVICE, SEC_PACKETS, SEC_RADIO, SEC_MEMORY, SEC_COUNT };
-static const char* const SEC_TITLE[SEC_COUNT] = { "DEVICE", "PACKETS", "RADIO", "MEMORY" };
+static const char* const SEC_TITLE[SEC_COUNT] = { TRN("DEVICE"), TRN("PACKETS"), TRN("RADIO"), TRN("MEMORY") };
 struct Name { const char* core; uint8_t sec; const char* text; bool pair; };
 static const Name NAMES[] = {
-  { "Uptime", SEC_DEVICE, "Uptime", false },          { "Last start", SEC_DEVICE, "Last start", false },
-  { "Last crash", SEC_DEVICE, "Last crash", false },  { "Power", SEC_DEVICE, "Power", false },
-  { "GPS", SEC_DEVICE, "GPS", false },
-  { "Total rx/tx", SEC_PACKETS, "All", true },         { "Msg", SEC_PACKETS, "Messages", true },
-  { "Advert", SEC_PACKETS, "Adverts", true },          { "Ack/Path", SEC_PACKETS, "Acks & paths", true },
-  { "Other", SEC_PACKETS, "Other", true },             { "Forwarded", SEC_PACKETS, "Forwarded", false },
-  { "Noise floor", SEC_RADIO, "Noise floor", false },  { "RSSI/SNR", SEC_RADIO, "Last packet", false },
-  { "Queue", SEC_RADIO, "Send queue", false },         { "Errors", SEC_RADIO, "Errors", false },
-  { "RXPS wd s/h", SEC_RADIO, "RX watchdog soft / hard", false },
-  { "Best rpt", SEC_RADIO, "Best repeater (30 min)", false }, { "Best rpt SNR", SEC_RADIO, "Its SNR", false },
-  { "Heap free", SEC_MEMORY, "Heap free", false },     { "Stack free", SEC_MEMORY, "UI stack free (lowest)", false },
-  { "Pool free", SEC_MEMORY, "Packet pool free", false },
-  { "PSRAM free", SEC_MEMORY, "PSRAM free", false },  { "PSRAM block", SEC_MEMORY, "PSRAM largest free block", false },
-  { "PSRAM lowest", SEC_MEMORY, "PSRAM lowest free", false },
+  { "Uptime", SEC_DEVICE, TRN("Uptime"), false },          { "Last start", SEC_DEVICE, TRN("Last start"), false },
+  { "Last crash", SEC_DEVICE, TRN("Last crash"), false },  { "Power", SEC_DEVICE, TRN("Power"), false },
+  { "GPS", SEC_DEVICE, TRN("GPS"), false },
+  { "Total rx/tx", SEC_PACKETS, TRN("All"), true },         { "Msg", SEC_PACKETS, TRN("Messages"), true },
+  { "Advert", SEC_PACKETS, TRN("Adverts"), true },          { "Ack/Path", SEC_PACKETS, TRN("Acks & paths"), true },
+  { "Other", SEC_PACKETS, TRN("Other"), true },             { "Forwarded", SEC_PACKETS, TRN("Forwarded"), false },
+  { "Noise floor", SEC_RADIO, TRN("Noise floor"), false },  { "RSSI/SNR", SEC_RADIO, TRN("Last packet"), false },
+  { "Queue", SEC_RADIO, TRN("Send queue"), false },         { "Errors", SEC_RADIO, TRN("Errors"), false },
+  { "RXPS wd s/h", SEC_RADIO, TRN("RX watchdog soft / hard"), false },
+  { "Best rpt", SEC_RADIO, TRN("Best repeater (30 min)"), false }, { "Best rpt SNR", SEC_RADIO, TRN("Its SNR"), false },
+  { "Heap free", SEC_MEMORY, TRN("Heap free"), false },     { "Stack free", SEC_MEMORY, TRN("UI stack free (lowest)"), false },
+  { "Pool free", SEC_MEMORY, TRN("Packet pool free"), false },
+  { "PSRAM free", SEC_MEMORY, TRN("PSRAM free"), false },  { "PSRAM block", SEC_MEMORY, TRN("PSRAM largest free block"), false },
+  { "PSRAM lowest", SEC_MEMORY, TRN("PSRAM lowest free"), false },
 };
 static const Name* nameOf(const char* core) {
   for (const Name& n : NAMES) if (!strcmp(n.core, core)) return &n;
@@ -254,7 +254,7 @@ static const Name* nameOf(const char* core) {
 static void showValue(const char* core, const char* v, char* out, size_t n) {
   const char* slash = strchr(v, '/');
   if (!strcmp(core, "RSSI/SNR") && slash) snprintf(out, n, "%.*s dBm, SNR %s", (int)(slash - v), v, slash + 1);
-  else if (!strcmp(core, "Heap free") && slash) snprintf(out, n, "%.*s of %s", (int)(slash - v), v, slash + 1);
+  else if (!strcmp(core, "Heap free") && slash) snprintf(out, n, TR("%.*s of %s"), (int)(slash - v), v, slash + 1);
   else snprintf(out, n, "%s", v);
   size_t l = strlen(out);   // "KB" / "B" units get their space
   if (l > 2 && !strcmp(out + l - 2, "KB") && out[l - 3] != ' ') snprintf(out + l - 2, n - (l - 2), " KB");
@@ -286,11 +286,11 @@ static lv_obj_t* pairLine(lv_obj_t* card, const char* name, lv_obj_t** in, lv_ob
   lv_obj_align(k, LV_ALIGN_LEFT_MID, 0, 0);
   const lv_font_t* f = head ? THEME_FONT_SMALL : THEME_FONT_BODY;
   uint32_t col = head ? theme::TEXT_MUTED : theme::TEXT;
-  *out = label(r, head ? "Sent" : "", f, col);
+  *out = label(r, head ? TR("Sent") : "", f, col);
   lv_obj_set_width(*out, COL_W);
   lv_obj_set_style_text_align(*out, LV_TEXT_ALIGN_RIGHT, 0);
   lv_obj_align(*out, LV_ALIGN_RIGHT_MID, 0, 0);
-  *in = label(r, head ? "Received" : "", f, col);
+  *in = label(r, head ? TR("Received") : "", f, col);
   lv_obj_set_width(*in, COL_W + 16);
   lv_obj_set_style_text_align(*in, LV_TEXT_ALIGN_RIGHT, 0);
   lv_obj_align(*in, LV_ALIGN_RIGHT_MID, -COL_W, 0);
@@ -345,9 +345,9 @@ static void plotSweep(lv_obj_t* list, const char* title, const Sweep& sw, float 
   lv_obj_t* card = infoCard(list);
   char v[40];
   snprintf(v, sizeof(v), "%.3f MHz: %d dBm", sw.f0 + sw.step * lo, sw.v[lo]);
-  infoRow(card, "Quietest", v);
+  infoRow(card, TR("Quietest"), v);
   snprintf(v, sizeof(v), "%.3f MHz: %d dBm", sw.f0 + sw.step * hi, sw.v[hi]);
-  infoRow(card, "Loudest", v);
+  infoRow(card, TR("Loudest"), v);
 }
 
 #ifndef SIM_PLATFORM
@@ -396,15 +396,15 @@ void UITask::diagNoiseRun() {
     lv_refr_now(NULL);
   };
   s_noise_usb = board.isExternalPowered();
-  status("Listening on the mesh frequency...");
+  status(TR("Listening on the mesh frequency..."));
   noiseSample(s_floor_med, s_floor_lo);
-  status("Sweeping round it...");
+  status(TR("Sweeping round it..."));
   s_near.f0 = _prefs->freq - s_near.step * (s_near.n / 2);
   noiseSweep(s_near, _prefs);
   s_noise_have = true;
   buildDiag();
 #else
-  showToast("Only on the device");
+  showToast(TR("Only on the device"));
 #endif
 }
 
@@ -433,11 +433,11 @@ void UITask::diagTab(int tab) {
 
 void UITask::buildDiag() {
   using namespace diagview;
-  lv_obj_t* body = newScreen("Diagnostics", true);
+  lv_obj_t* body = newScreen(TR("Diagnostics"), true);
   lv_obj_set_style_pad_row(body, 4, 0);
-  if (s_tab == TAB_LIVE && _header) headerButton(_header, LV_SYMBOL_REFRESH " Reset", onDiagReset, 4, NULL);
+  if (s_tab == TAB_LIVE && _header) headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Reset")), onDiagReset, 4, NULL);
 
-  static const char* TABS[] = { "Live", "History", "System", "Font", "Noise", "" };
+  static const char* TABS[] = { TRN("Live"), TRN("History"), TRN("System"), TRN("Font"), TRN("Noise"), "" };
   lv_obj_t* tabs = segmented(body, TABS, s_tab, lv_pct(100), theme::TAB_H);
   lv_obj_set_style_bg_color(tabs, lv_color_hex(theme::SURFACE), LV_PART_ITEMS);
   lv_obj_add_event_cb(tabs, onDiagTab, LV_EVENT_VALUE_CHANGED, NULL);
@@ -458,35 +458,35 @@ void UITask::buildDiag() {
   s_noise_status = nullptr;
   if (s_tab == TAB_HISTORY) {
     setupCharts();
-    chartCard(s_list, 0, "Battery since boot");
-    chartCard(s_list, 1, "Noise floor (dBm)");
-    chartCard(s_list, 2, "SNR of the last packets (dB)");
-    chartCard(s_list, 3, "Packets heard, per 5 min");
-    chartCard(s_list, 4, "PSRAM free since boot (KB)");
+    chartCard(s_list, 0, TR("Battery since boot"));
+    chartCard(s_list, 1, TR("Noise floor (dBm)"));
+    chartCard(s_list, 2, TR("SNR of the last packets (dB)"));
+    chartCard(s_list, 3, TR("Packets heard, per 5 min"));
+    chartCard(s_list, 4, TR("PSRAM free since boot (KB)"));
     fillHistory();
     return;
   }
   if (s_tab == TAB_NOISE) {
-    noteLabel(s_list, "What the radio hears with nothing on air, on the mesh frequency and 1.1 MHz "
-                      "either side. Takes about 12 seconds.");
-    lv_obj_t* b = primaryButton(s_list, s_noise_have ? LV_SYMBOL_REFRESH "  Measure again" : LV_SYMBOL_PLAY "  Measure", onNoiseRun);
+    noteLabel(s_list, TR("What the radio hears with nothing on air, on the mesh frequency and 1.1 MHz "
+                      "either side. Takes about 12 seconds."));
+    lv_obj_t* b = primaryButton(s_list, s_noise_have ? i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Measure again")) : i18n::Join(LV_SYMBOL_PLAY "  ", TR("Measure")), onNoiseRun);
     s_noise_status = lv_obj_get_child(b, 0);
     if (s_noise_have) {
       float mesh_f = _prefs ? _prefs->freq : 0;
       lv_obj_t* card = infoCard(s_list);
       char v[40];
-      snprintf(v, sizeof(v), "%d dBm (low %d)", s_floor_med, s_floor_lo);
-      infoRow(card, "Noise floor", v, s_floor_med <= -110 ? theme::OK : theme::TEXT);
+      snprintf(v, sizeof(v), TR("%d dBm (low %d)"), s_floor_med, s_floor_lo);
+      infoRow(card, TR("Noise floor"), v, s_floor_med <= -110 ? theme::OK : theme::TEXT);
       snprintf(v, sizeof(v), "%.3f MHz", mesh_f);
-      infoRow(card, "Mesh frequency", v);
-      infoRow(card, "Powered from", s_noise_usb ? "USB (a charger can add noise)" : "battery");
+      infoRow(card, TR("Mesh frequency"), v);
+      infoRow(card, TR("Powered from"), s_noise_usb ? TR("USB (a charger can add noise)") : TR("battery"));
       plotSweep(s_list, "+- 1.1 MHz", s_near, mesh_f);
     }
-    sectionTitle(s_list, "READING IT");   // lower is better
+    sectionTitle(s_list, TR("READING IT"));   // lower is better
     lv_obj_t* key = infoCard(s_list);
-    infoRow(key, "About -115 dBm", "quiet receiver");
-    infoRow(key, "Raised, flat", "charger / power supply");
-    infoRow(key, "One spike", "a clock nearby");
+    infoRow(key, TR("About -115 dBm"), TR("quiet receiver"));
+    infoRow(key, TR("Raised, flat"), TR("charger / power supply"));
+    infoRow(key, TR("One spike"), TR("a clock nearby"));
     return;
   }
   lv_obj_t* card = infoCard(s_list);
@@ -501,37 +501,37 @@ void UITask::buildDiag() {
     // Colour emoji (Twemoji images the text fonts fall back to) and a flag,
     // two regional indicator letters swapped for one glyph. L2 only: the L1
     // font has none, so this isn't in the shared list.
-    infoRow(card, "Emoji", "\xF0\x9F\x98\x80 \xF0\x9F\x91\x8D \xE2\x9D\xA4 \xF0\x9F\x94\xA5 "
-                           "\xF0\x9F\x93\xA1 \xE2\x9B\xB0 \xF0\x9F\x87\xB5\xF0\x9F\x87\xB1",
+    infoRow(card, TR("Emoji"), TR("\xF0\x9F\x98\x80 \xF0\x9F\x91\x8D \xE2\x9D\xA4 \xF0\x9F\x94\xA5 "
+                           "\xF0\x9F\x93\xA1 \xE2\x9B\xB0 \xF0\x9F\x87\xB5\xF0\x9F\x87\xB1"),
             theme::TEXT, THEME_FONT_TITLE);   // grin, thumbs up, heart, fire, antenna, mountain, PL
     return;
   }
   // System: this build and the radio settings.
   char v[48];
   diag::shortVersion(v, sizeof(v));
-  infoRow(card, "Firmware", v);
-  infoRow(card, "Built", FIRMWARE_BUILD_DATE);
+  infoRow(card, TR("Firmware"), v);
+  infoRow(card, TR("Built"), FIRMWARE_BUILD_DATE);
 #ifdef MESHCORE_VERSION
-  infoRow(card, "MeshCore", MESHCORE_VERSION);
+  infoRow(card, TR("MeshCore"), MESHCORE_VERSION);
 #endif
-  infoRow(card, "Device", board.getManufacturerName());
-  infoRow(card, "Node name", the_mesh.getNodeName());
+  infoRow(card, TR("Device"), board.getManufacturerName());
+  infoRow(card, TR("Node name"), the_mesh.getNodeName());
   if (NodePrefs* p = the_mesh.getNodePrefs()) {
-    sectionTitle(s_list, "RADIO");
+    sectionTitle(s_list, TR("RADIO"));
     card = infoCard(s_list);
     snprintf(v, sizeof(v), "%.3f MHz", p->freq);
-    infoRow(card, "Frequency", v);
+    infoRow(card, TR("Frequency"), v);
     snprintf(v, sizeof(v), "%.1f kHz", p->bw);
     if (strstr(v, ".0 ")) snprintf(v, sizeof(v), "%.0f kHz", p->bw);
-    infoRow(card, "Bandwidth", v);
+    infoRow(card, TR("Bandwidth"), v);
     snprintf(v, sizeof(v), "%u", (unsigned)p->sf);
-    infoRow(card, "Spreading factor", v);
+    infoRow(card, TR("Spreading factor"), v);
     snprintf(v, sizeof(v), "4/%u", (unsigned)p->cr);
-    infoRow(card, "Coding rate", v);
+    infoRow(card, TR("Coding rate"), v);
     snprintf(v, sizeof(v), "%d dBm", (int)p->tx_power_dbm);
-    infoRow(card, "TX power", v);
-    snprintf(v, sizeof(v), "%u byte%s", p->path_hash_mode + 1u, p->path_hash_mode ? "s" : "");
-    infoRow(card, "Path hash", v);   // bytes per repeater in a path we send
+    infoRow(card, TR("TX power"), v);
+    snprintf(v, sizeof(v), TRP("%u byte", "%u bytes", p->path_hash_mode + 1u), p->path_hash_mode + 1u);
+    infoRow(card, TR("Path hash"), v);   // bytes per repeater in a path we send
   }
 }
 
@@ -547,12 +547,12 @@ void UITask::diagSection(int sec) {
     const Name* nm = nameOf(rows[i].label);
     if ((nm ? nm->sec : uint8_t(SEC_DEVICE)) != sec) continue;
     if (!card) {
-      sectionTitle(s_list, SEC_TITLE[sec]);
+      sectionTitle(s_list, i18n::tr(SEC_TITLE[sec]));
       card = infoCard(s_list);
       if (sec == SEC_PACKETS) { lv_obj_t *a, *b; pairLine(card, "", &a, &b, true); }
     }
-    if (nm && nm->pair) pairLine(card, nm->text, &s_vals[i].in, &s_vals[i].out, false);
-    else s_vals[i].val = infoRow(card, nm ? nm->text : rows[i].label, "");
+    if (nm && nm->pair) pairLine(card, i18n::tr(nm->text), &s_vals[i].in, &s_vals[i].out, false);
+    else s_vals[i].val = infoRow(card, i18n::tr(nm ? nm->text : rows[i].label), "");
     setLive(i, rows[i]);
   }
 }
@@ -573,17 +573,17 @@ void UITask::fillHistory() {
   const auto est = s_batt.estimate(_prefs ? _prefs->low_batt_mv : 0);
   char left[16];
   uicore::spanText(est.minutes_left, left, sizeof(left));
-  if (est.charging) setText(s_batt_est, "On USB power: no estimate while charging");
-  else if (!est.ok) setText(s_batt_est, "Time left: after 30 min on battery");
-  else if (!est.minutes_left) setText(s_batt_est, "Time left: no drain to measure");
-  else setTextFmt(s_batt_est, "About %s left, at %d.%d %% an hour", left, est.pct_per_h_x10 / 10, est.pct_per_h_x10 % 10);
+  if (est.charging) setText(s_batt_est, TR("On USB power: no estimate while charging"));
+  else if (!est.ok) setText(s_batt_est, TR("Time left: after 30 min on battery"));
+  else if (!est.minutes_left) setText(s_batt_est, TR("Time left: no drain to measure"));
+  else setTextFmt(s_batt_est, TR("About %s left, at %d.%d %% an hour"), left, est.pct_per_h_x10 / 10, est.pct_per_h_x10 % 10);
   const int nf = (int)radio_driver.getNoiseFloor();
-  if (nf) setTextFmt(s_ch_now[1], "%d dBm", nf); else setText(s_ch_now[1], "-");
-  if (s_hist.snr.n) setTextFmt(s_ch_now[2], "%.1f dB", s_hist.snr.at(s_hist.snr.n - 1) / 4.0f); else setText(s_ch_now[2], "-");
+  if (nf) setTextFmt(s_ch_now[1], TR("%d dBm"), nf); else setText(s_ch_now[1], "-");
+  if (s_hist.snr.n) setTextFmt(s_ch_now[2], TR("%.1f dB"), s_hist.snr.at(s_hist.snr.n - 1) / 4.0f); else setText(s_ch_now[2], "-");
   setTextFmt(s_ch_now[3], "%d", s_hist.traffic.n ? s_hist.traffic.at(s_hist.traffic.n - 1) : 0);
   if (const int k = s_mem.free_kb.n) {
-    setTextFmt(s_ch_now[4], "%d KB", s_mem.free_kb.at(k - 1));
-    setTextFmt(s_mem_note, "Largest block %d KB, lowest free %lu KB", s_mem.big_kb.at(k - 1), (unsigned long)s_mem.low_kb);
+    setTextFmt(s_ch_now[4], TR("%d KB"), s_mem.free_kb.at(k - 1));
+    setTextFmt(s_mem_note, TR("Largest block %d KB, lowest free %lu KB"), s_mem.big_kb.at(k - 1), (unsigned long)s_mem.low_kb);
   } else {
     setText(s_ch_now[4], "-");
     setText(s_mem_note, "");
@@ -619,7 +619,7 @@ void UITask::refreshDiag() {
 }
 
 void UITask::diagResetPopup() {
-  confirmBody(navPopupPanel("Reset counters?", false), "Zeroes packet and error counts.", LV_SYMBOL_REFRESH "  Reset",
+  confirmBody(navPopupPanel(TR("Reset counters?"), false), TR("Zeroes packet and error counts."), i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Reset")),
               onDiagResetGo, 0);
 }
 

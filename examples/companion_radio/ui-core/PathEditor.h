@@ -314,7 +314,7 @@ public:
     const bool rev = back && as_route;
     size_t o = 0;
     out[0] = '\0';
-    if (hops == 0) { snprintf(out, n, "direct"); return; }
+    if (hops == 0) { snprintf(out, n, "%s", TR("direct")); return; }
     for (int h = 0; h < kept && o + 4 < n; h++) {
       char nm[NAME_LEN];
       hashName(&p[(rev ? kept - 1 - h : h) * size], size, nm, sizeof(nm));

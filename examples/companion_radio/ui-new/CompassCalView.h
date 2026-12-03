@@ -98,41 +98,41 @@ public:
     char t[40];
     const Compass::Result res = _c->autoResult();
     if (!done()) {
-      d.setCursor(tx, y); d.print("Turn it every way:"); y += lh;
-      d.setCursor(tx, y); d.print("over, round, on its"); y += lh;
-      d.setCursor(tx, y); d.print("edges, slowly."); y += lh * 3 / 2;
-      d.setCursor(tx, y); d.print("Away from metal,"); y += lh;
-      d.setCursor(tx, y); d.print("phones, speakers."); y += lh * 2;
+      d.setCursor(tx, y); d.print(TR("Turn it every way:")); y += lh;
+      d.setCursor(tx, y); d.print(TR("over, round, on its")); y += lh;
+      d.setCursor(tx, y); d.print(TR("edges, slowly.")); y += lh * 3 / 2;
+      d.setCursor(tx, y); d.print(TR("Away from metal,")); y += lh;
+      d.setCursor(tx, y); d.print(TR("phones, speakers.")); y += lh * 2;
       // Coverage: the share of the sphere's 54 cells with a reading.
       const int pct = cells * 100 / magcal::Collector::CELLS;
-      snprintf(t, sizeof(t), "Covered %d %%", pct);
+      snprintf(t, sizeof(t), TR("Covered %d %%"), pct);
       d.setCursor(tx, y); d.print(t); y += lh + 2 * s;
       d.drawRect(tx, y, tw, 6 * s);
       d.fillRect(tx, y, tw * cells / magcal::Collector::CELLS, 6 * s);
       y += 6 * s + lh / 2;
-      snprintf(t, sizeof(t), "%d readings", n);
+      snprintf(t, sizeof(t), TRP("%d reading", "%d readings", n), n);
       d.setCursor(tx, y); d.print(t);
       return 40;   // the ball follows the hand; only its rows go to the panel
     }
     if (res == Compass::SAVED) {
-      d.setCursor(tx, y); d.print("Calibrated."); y += lh * 3 / 2;
-      snprintf(t, sizeof(t), "%.1f %% off the sphere", _c->autoRms() * 100);
+      d.setCursor(tx, y); d.print(TR("Calibrated.")); y += lh * 3 / 2;
+      snprintf(t, sizeof(t), TR("%.1f %% off the sphere"), _c->autoRms() * 100);
       d.setCursor(tx, y); d.print(t); y += lh;
-      snprintf(t, sizeof(t), "Field %.0f uT", _c->cal().field);
+      snprintf(t, sizeof(t), TR("Field %.0f uT"), _c->cal().field);
       d.setCursor(tx, y); d.print(t); y += lh * 2;
-      d.setCursor(tx, y); d.print("Enter: again"); y += lh;
-      d.setCursor(tx, y); d.print("Back: done");
+      d.setCursor(tx, y); d.print(TR("Enter: again")); y += lh;
+      d.setCursor(tx, y); d.print(TR("Back: done"));
     } else {
-      d.setCursor(tx, y); d.print(res == Compass::POOR ? "A poor fit" : "No fit"); y += lh;
+      d.setCursor(tx, y); d.print(res == Compass::POOR ? TR("A poor fit") : TR("No fit")); y += lh;
       if (_c->autoRms() >= 0) {
-        snprintf(t, sizeof(t), "(%.1f %% off the sphere).", _c->autoRms() * 100);
+        snprintf(t, sizeof(t), TR("(%.1f %% off the sphere)."), _c->autoRms() * 100);
         d.setCursor(tx, y); d.print(t); y += lh;
       }
       y += lh / 2;
-      d.setCursor(tx, y); d.print("Something moved near"); y += lh;
-      d.setCursor(tx, y); d.print("it, or metal is close."); y += lh * 2;
-      d.setCursor(tx, y); d.print("Enter: again"); y += lh;
-      d.setCursor(tx, y); d.print("Back: leave as it was");
+      d.setCursor(tx, y); d.print(TR("Something moved near")); y += lh;
+      d.setCursor(tx, y); d.print(TR("it, or metal is close.")); y += lh * 2;
+      d.setCursor(tx, y); d.print(TR("Enter: again")); y += lh;
+      d.setCursor(tx, y); d.print(TR("Back: leave as it was"));
     }
     return 1000;
   }

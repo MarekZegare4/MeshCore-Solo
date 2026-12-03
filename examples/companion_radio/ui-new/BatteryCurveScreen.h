@@ -41,33 +41,33 @@ public:
   int render(DisplayDriver& display) override {
     display.setTextSize(1);
     display.setColor(UIColor::primary_txt);
-    drawScreenHeader(display, "Battery curve");
+    drawScreenHeader(display, TR("Battery curve"));
     const int mv = _task->getBattMilliVolts();
     const bool custom = _prefs && battery::validCurve(_prefs->batt_curve_mv);
     drawList(display, ROWS, _sel, _scroll, [&](int i, int y, bool sel, int reserve) {
       drawRowSelection(display, y, sel, reserve);
       char l[12], v[20];
       if (i == 0) {
-        strcpy(l, "Now");
-        snprintf(v, sizeof(v), "%d mV %d%%", mv, battery::rawPercent(mv));
+        snprintf(l, sizeof(l), "%s", TR("Now"));
+        snprintf(v, sizeof(v), TR("%d mV %d%%"), mv, battery::rawPercent(mv));
 #if BATT_LEARN
       } else if (i == 1) {
-        static const char* SRC[] = { "Built in", "Manual", "Learned" };
-        strcpy(l, "Curve");
+        static const char* SRC[] = { TRN("Built in"), TRN("Manual"), TRN("Learned") };
+        snprintf(l, sizeof(l), "%s", TR("Curve"));
         const auto src = _prefs ? battlearn::source(_prefs->batt_curve_mv, _prefs->batt_curve_src) : battlearn::BUILTIN;
-        if (src == battlearn::LEARNED) snprintf(v, sizeof(v), "Learned %ux", _prefs->batt_learn_runs);
-        else strcpy(v, SRC[src]);
+        if (src == battlearn::LEARNED) snprintf(v, sizeof(v), TR("Learned %ux"), _prefs->batt_learn_runs);
+        else snprintf(v, sizeof(v), "%s", i18n::tr(SRC[src]));
       } else if (i == 2) {
-        strcpy(l, "Learn");
-        if (!_prefs || !_prefs->batt_learn) strcpy(v, "Off");
-        else if (!_task->core().battLearning()) strcpy(v, "Manual");   // a curve set by hand: Reset first
+        snprintf(l, sizeof(l), "%s", TR("Learn"));
+        if (!_prefs || !_prefs->batt_learn) snprintf(v, sizeof(v), "%s", TR("Off"));
+        else if (!_task->core().battLearning()) snprintf(v, sizeof(v), "%s", TR("Manual"));   // a curve set by hand: Reset first
         else _task->core().batt_learn.shortText(millis(), v, sizeof(v));
 #endif
       } else if (i < TOP + PTS) {
         snprintf(l, sizeof(l), "%d%%", (i - TOP) * 10);
         snprintf(v, sizeof(v), "%d mV", battery::curveMvAt(i - TOP));
       } else {
-        strcpy(l, "Reset");
+        snprintf(l, sizeof(l), "%s", TR("Reset"));
         strcpy(v, custom ? "" : "LiPo");   // the built-in curve is the one in use
       }
       info::valueRow(display, y, l, v, sel, reserve);

@@ -49,7 +49,7 @@ class RoutesView {
       r.slot = (int8_t)i;
       r.length_m = ri.length_m;
       memcpy(r.name, ri.name, ROUTE_NAME_LEN);
-      if (!r.name[0]) snprintf(r.name, sizeof(r.name), "Route %d", i + 1);
+      if (!r.name[0]) snprintf(r.name, sizeof(r.name), TR("Route %d"), i + 1);
     }
     if (_sel >= _n) _sel = _n > 0 ? _n - 1 : 0;
   }
@@ -57,13 +57,13 @@ class RoutesView {
   int renderList(DisplayDriver& display) {
     if (_gen != PlannedRoutes::generation()) reload();
     char title[24];
-    snprintf(title, sizeof(title), "Routes %d/%d", _n, PlannedRoutes::SLOTS);
+    snprintf(title, sizeof(title), TR("Routes %d/%d"), _n, PlannedRoutes::SLOTS);
     drawScreenHeader(display, title);
     if (_n == 0) {
       const int y = display.listStart() + display.lineStep();
-      display.drawTextCentered(display.width() / 2, y, "No routes");
-      display.drawTextCentered(display.width() / 2, y + display.lineStep(), "Load a GPX from");
-      display.drawTextCentered(display.width() / 2, y + 2 * display.lineStep(), "the site over USB");
+      display.drawTextCentered(display.width() / 2, y, TR("No routes"));
+      display.drawTextCentered(display.width() / 2, y + display.lineStep(), TR("Load a GPX from"));
+      display.drawTextCentered(display.width() / 2, y + 2 * display.lineStep(), TR("the site over USB"));
       return 5000;
     }
     int mq_delay = 0;
@@ -95,7 +95,7 @@ class RoutesView {
     if (g.state() == RouteGuide::FINISHED || !g.target(tlat, tlon)) {
       drawScreenHeader(display, label);
       const char* what = g.state() == RouteGuide::FINISHED ? g.name()
-                       : g.active() ? "Waiting for GPS fix" : "Not following";
+                       : g.active() ? TR("Waiting for GPS fix") : TR("Not following");
       char nm[ROUTE_NAME_LEN + 2];
       display.translateUTF8ToBlocks(nm, what, sizeof(nm));
       display.drawTextCentered(display.width() / 2, display.listStart() + display.lineStep(), nm);
@@ -114,19 +114,19 @@ class RoutesView {
     const Row& r = _rows[_sel];
     _ctx_kind = CTX_ROUTE;
     if (r.slot == guide().slot()) {
-      _ctx.begin("Route", 2);
-      _ctx.addItem("Guide");
-      _ctx.addItem("Stop");
+      _ctx.begin(TR("Route"), 2);
+      _ctx.addItem(TR("Guide"));
+      _ctx.addItem(TR("Stop"));
     } else {
-      _ctx.begin("Route", 3);
-      _ctx.addItem("Follow");
-      _ctx.addItem("Follow reversed");
-      _ctx.addItem("Delete");
+      _ctx.begin(TR("Route"), 3);
+      _ctx.addItem(TR("Follow"));
+      _ctx.addItem(TR("Follow reversed"));
+      _ctx.addItem(TR("Delete"));
     }
   }
 
   void follow(int slot, bool reversed) {
-    if (!guide().start(slot, reversed)) { _task->showAlert("Route unreadable", 1200); return; }
+    if (!guide().start(slot, reversed)) { _task->showAlert(TR("Route unreadable"), 1200); return; }
     enterGuide();
   }
   void enterGuide() {
@@ -145,7 +145,7 @@ public:
   void openList() { _mode = LIST; _gen = 0xFFFF; _scroll = 0; }
   // Track back (UiCore::startTrackBack): the trail backwards, in the guide view.
   void followTrail() {
-    if (!_task->core().startTrackBack()) { _task->showAlert("Can't save the trail", 1200); return; }
+    if (!_task->core().startTrackBack()) { _task->showAlert(TR("Can't save the trail"), 1200); return; }
     enterGuide();
   }
   void openGuide() { _mode = GUIDE; _eta.reset(); }
@@ -177,12 +177,12 @@ public:
       const Row& r = _rows[_sel];
       if (r.slot == guide().slot()) {
         if (pick == 0) openGuide();
-        else           { guide().stop(); _task->showAlert("Route stopped", 1000); }
+        else           { guide().stop(); _task->showAlert(TR("Route stopped"), 1000); }
       } else if (pick == 0 || pick == 1) {
         follow(r.slot, pick == 1);
       } else {
         _ctx_kind = CTX_DELETE;
-        _ctx.beginConfirm("Delete route?", "Delete");
+        _ctx.beginConfirm(TR("Delete route?"), TR("Delete"));
       }
       return true;
     }

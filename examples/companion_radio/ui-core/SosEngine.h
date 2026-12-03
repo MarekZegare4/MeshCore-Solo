@@ -75,16 +75,16 @@ public:
 
   // How it's going, for the status views.
   void sentLine(char* out, int n) const {
-    if (_sent) snprintf(out, n, "Sent %u x", (unsigned)_sent);
-    else       snprintf(out, n, "Not sent");
+    if (_sent) snprintf(out, n, TR("Sent %u x"), (unsigned)_sent);
+    else       snprintf(out, n, "%s", TR("Not sent"));
   }
   // `minutes` for a slow panel, where a line ticking every second is a refresh a second.
   void nextLine(char* out, int n, uint32_t now, bool minutes = false) const {
     const int next = nextSecs(now);
-    if (next < 0 && !advertMode()) snprintf(out, n, "No more sends");
-    else if (next < 0)  snprintf(out, n, "Advert every %u min", (unsigned)(beaconMs() / 60000UL));
-    else if (next < 60) snprintf(out, n, minutes ? "Next in <1 min" : "Next in %d s", next);
-    else                snprintf(out, n, "Next in %d min", (next + 59) / 60);
+    if (next < 0 && !advertMode()) snprintf(out, n, "%s", TR("No more sends"));
+    else if (next < 0)  snprintf(out, n, TR("Advert every %u min"), (unsigned)(beaconMs() / 60000UL));
+    else if (next < 60) snprintf(out, n, minutes ? TR("Next in <1 min") : TR("Next in %d s"), next);
+    else                snprintf(out, n, TR("Next in %d min"), (next + 59) / 60);
   }
 
   // True when a message is due: the caller sends it and calls markSent().

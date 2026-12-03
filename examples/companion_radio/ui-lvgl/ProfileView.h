@@ -54,7 +54,7 @@ static lv_obj_t* profileChart(lv_obj_t* parent, int h) {
   lv_obj_set_style_pad_all(box, 6, 0);
   lv_obj_t* o = chart::create(box, c, h - 12);
   char t[64];
-  snprintf(t, sizeof(t), "Climb %d m  -  highest %d m  -  lowest %d m", s_prof.st.gain, s_prof.st.hi, s_prof.st.lo);
+  snprintf(t, sizeof(t), TR("Climb %d m  -  highest %d m  -  lowest %d m"), s_prof.st.gain, s_prof.st.hi, s_prof.st.lo);
   lv_obj_align(label(o, t, THEME_FONT_SMALL, theme::TEXT_MUTED), LV_ALIGN_TOP_LEFT, 0, 0);
   return box;
 }

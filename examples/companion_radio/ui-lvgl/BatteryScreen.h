@@ -230,8 +230,8 @@ static void onReset(lv_event_t* e) {
 void UITask::showBattCurve() {
   using namespace battview;
   _screen = SCR_BATT;
-  lv_obj_t* body = newScreen("Battery curve", true);
-  headerButton(_header, LV_SYMBOL_REFRESH " Reset", onReset, 8, &s_reset);
+  lv_obj_t* body = newScreen(TR("Battery curve"), true);
+  headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Reset")), onReset, 8, &s_reset);
   lv_obj_set_scrollable(body, false);
   s_chart = lv_obj_create(body);
   styleSurface(s_chart, theme::BG);
@@ -261,11 +261,11 @@ void UITask::refreshBattCurve() {
 #if BATT_LEARN
   if (_prefs && _prefs->batt_learn) {
     if (_core->battLearning()) _core->batt_learn.longText(millis(), learn, sizeof(learn));
-    else snprintf(learn, sizeof(learn), "Not learning: set by hand (Reset to learn)");
+    else snprintf(learn, sizeof(learn), "%s", TR("Not learning: set by hand (Reset to learn)"));
   }
 #endif
-  if (mv > 0) snprintf(t, sizeof(t), "Now %d mV  -  %d %%  -  %s", mv, battery::rawPercent(mv), src);
-  else snprintf(t, sizeof(t), "%s  -  tap a point, then its arrows", src);
+  if (mv > 0) snprintf(t, sizeof(t), TR("Now %d mV  -  %d %%  -  %s"), mv, battery::rawPercent(mv), src);
+  else snprintf(t, sizeof(t), TR("%s  -  tap a point, then its arrows"), src);
   if (learn[0]) { strncat(t, "\n", sizeof(t) - strlen(t) - 1); strncat(t, learn, sizeof(t) - strlen(t) - 1); }
   setText(s_now, t);
   const lv_opa_t ro = custom ? LV_OPA_COVER : LV_OPA_40;

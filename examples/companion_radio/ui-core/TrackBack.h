@@ -9,6 +9,7 @@
 
 #include "../Trail.h"
 #include "../GeoUtils.h"
+#include "../i18n/I18n.h"
 
 class TrackBack {
 public:
@@ -52,8 +53,8 @@ public:
 
   // Header text for the current leg: "Trail start" on the last one, else points to go.
   void label(char* out, int n) const {
-    if (_idx == 0) snprintf(out, n, "Trail start");
-    else           snprintf(out, n, "Back: %d pt", _idx);
+    if (_idx == 0) snprintf(out, n, "%s", TR("Trail start"));
+    else           snprintf(out, n, TR("Back: %d pt"), _idx);
   }
 
 private:

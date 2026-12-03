@@ -274,9 +274,9 @@ void UITask::galleryPage(int page) {
 
 void UITask::buildGallery() {
   using namespace gallery;
-  lv_obj_t* body = newScreen("Gallery", true);
+  lv_obj_t* body = newScreen(TR("Gallery"), true);
   lv_obj_set_style_pad_row(body, 4, 0);
-  static const char* TABS[] = { "Screenshots", "Trails", "Routes", "" };
+  static const char* TABS[] = { TRN("Screenshots"), TRN("Trails"), TRN("Routes"), "" };
   lv_obj_t* tabs = segmented(body, TABS, s_tab, lv_pct(100), theme::TAB_H);
   lv_obj_set_style_bg_color(tabs, lv_color_hex(theme::SURFACE), LV_PART_ITEMS);
   lv_obj_add_event_cb(tabs, onGalleryTab, LV_EVENT_VALUE_CHANGED, NULL);
@@ -290,22 +290,22 @@ void UITask::buildGallery() {
     for (int s = 0; s < PlannedRoutes::SLOTS; s++) {
       if (!PlannedRoutes::info(s, ri)) continue;
       char title[ROUTE_NAME_LEN + 8], sub[48], d[12];
-      snprintf(title, sizeof(title), "%s%s", s == followed ? LV_SYMBOL_GPS " " : "", ri.name[0] ? ri.name : "Route");
+      snprintf(title, sizeof(title), "%s%s", s == followed ? LV_SYMBOL_GPS " " : "", ri.name[0] ? ri.name : TR("Route"));
       geo::fmtDist(d, sizeof(d), ri.length_m / 1000.0f, imperial);
-      snprintf(sub, sizeof(sub), "%s  -  %u points%s", d, (unsigned)ri.count, s == followed ? "  -  following" : "");
+      snprintf(sub, sizeof(sub), TR("%s  -  %u points%s"), d, (unsigned)ri.count, s == followed ? TR("  -  following") : "");
       listRow(list, title, sub, onGalleryRoute, (void*)(intptr_t)s);
     }
     if (lv_obj_get_child_count(list) == 0)
-      noteLabel(list, "No routes yet. Put a .gpx in /routes on the card, or send one over USB from the Solo site.", THEME_FONT_BODY);
+      noteLabel(list, TR("No routes yet. Put a .gpx in /routes on the card, or send one over USB from the Solo site."), THEME_FONT_BODY);
     if (card) {
       routemap::scanGpx();
       if (routemap::s_gpx_n) {
-        lv_obj_t* g = group(list, "GPX ON THE CARD - TAP TO IMPORT");
+        lv_obj_t* g = group(list, TR("GPX ON THE CARD - TAP TO IMPORT"));
         for (int i = 0; i < routemap::s_gpx_n; i++) {
           const char* p = routemap::s_gpx[i];
           struct stat st;
           char sub[32];
-          snprintf(sub, sizeof(sub), "%s  -  %ld KB", strncmp(p, "/sdcard/routes/", 15) == 0 ? "routes" : "card",
+          snprintf(sub, sizeof(sub), "%s  -  %ld KB", strncmp(p, "/sdcard/routes/", 15) == 0 ? TR("routes") : TR("card"),
                    stat(p, &st) == 0 ? (long)(st.st_size + 1023) / 1024 : 0L);
           listRow(g, strrchr(p, '/') + 1, sub, onGalleryGpx, (void*)(intptr_t)i);
         }
@@ -323,21 +323,21 @@ void UITask::buildGallery() {
         snprintf(p, sizeof(p), "%s/%s", navmap::TRAILS_DIR, navmap::s_st_names[i]);
         struct stat st;
         long pts = stat(p, &st) == 0 ? ((long)st.st_size - navmap::TRAIL_HDR) / (long)sizeof(TrailPoint) : 0;
-        snprintf(sub, sizeof(sub), "%ld points", pts > 0 ? pts : 0);
+        snprintf(sub, sizeof(sub), TR("%ld points"), pts > 0 ? pts : 0);
         listRow(list, title, sub, onGalleryTrail, (void*)(intptr_t)i);
       }
     }
     if (TrailEngine::savedExists())
-      listRow(list, "Saved on the device", "Without a card, or on low battery", onGalleryTrail, (void*)(intptr_t)-1);
+      listRow(list, TR("Saved on the device"), TR("Without a card, or on low battery"), onGalleryTrail, (void*)(intptr_t)-1);
     if (lv_obj_get_child_count(list) == 0)
-      noteLabel(list, "No saved trails yet - Map tools > Save keeps the one on the map.", THEME_FONT_BODY);
+      noteLabel(list, TR("No saved trails yet - Map tools > Save keeps the one on the map."), THEME_FONT_BODY);
     return;
   }
 
-  if (!card) { noteLabel(list, "No SD card - screenshots are saved on it.", THEME_FONT_BODY); return; }
+  if (!card) { noteLabel(list, TR("No SD card - screenshots are saved on it."), THEME_FONT_BODY); return; }
   if (!s_listed) scan();
   if (s_n == 0) {
-    noteLabel(list, "No screenshots yet. Hold the side button and press the top one to take one.", THEME_FONT_BODY);
+    noteLabel(list, TR("No screenshots yet. Hold the side button and press the top one to take one."), THEME_FONT_BODY);
     return;
   }
   if (_header) {
@@ -352,7 +352,7 @@ void UITask::buildGallery() {
   const int cells = s_n - first < PAGE ? s_n - first : PAGE;
 
   uint16_t* px = bigBuf((size_t)cells * TW * TH);
-  if (!px) { noteLabel(list, "Out of memory", THEME_FONT_BODY); return; }
+  if (!px) { noteLabel(list, TR("Out of memory"), THEME_FONT_BODY); return; }
   s_thumbs = px;
   s_cells = cells;
   s_next = 0;
@@ -380,10 +380,10 @@ void UITask::buildGallery() {
   if (pages > 1) {
     lv_obj_t* bar = buttonBar(list);
     lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    if (s_page > 0) barButton(bar, LV_SYMBOL_LEFT " Newer", onGalleryPage, s_page - 1);
+    if (s_page > 0) barButton(bar, i18n::Join(LV_SYMBOL_LEFT " ", TR("Newer")), onGalleryPage, s_page - 1);
     lv_obj_t* n = label(bar, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
-    lv_label_set_text_fmt(n, "%d-%d of %d", first + 1, first + cells, s_n);
-    if (s_page + 1 < pages) barButton(bar, "Older " LV_SYMBOL_RIGHT, onGalleryPage, s_page + 1);
+    lv_label_set_text_fmt(n, TR("%d-%d of %d"), first + 1, first + cells, s_n);
+    if (s_page + 1 < pages) barButton(bar, i18n::Join(TR("Older"), " " LV_SYMBOL_RIGHT), onGalleryPage, s_page + 1);
   }
 }
 
@@ -435,13 +435,13 @@ void UITask::galleryOpen(int i) {
   if (i < 0 || i >= s_n) return;
   s_dec.end();   // the view reads into the same rows: that thumbnail starts again after
   if (!s_full) s_full = bigBuf((size_t)SW * SH);
-  if (!s_full) { showToast("Out of memory"); return; }
+  if (!s_full) { showToast(TR("Out of memory")); return; }
   if (s_view_img) lv_image_cache_drop(&s_fdsc);
   if (!decode(i, s_full, SW, SH, false)) {
     // The picture shown (if any) was half overwritten: back to it whole.
     if (s_view) decode(s_cur, s_full, SW, SH, false);
     else { free(s_full); s_full = nullptr; }
-    showToast("Can't read this file");
+    showToast(TR("Can't read this file"));
     return;
   }
   s_cur = i;
@@ -476,7 +476,7 @@ void UITask::galleryOpen(int i) {
     lv_obj_set_style_pad_column(s_view_bar, 6, 0);
     s_view_title = label(s_view_bar, "", THEME_FONT_BODY, theme::TEXT);
     lv_obj_set_flex_grow(s_view_title, 1);
-    lv_obj_t* del = pillButton(s_view_bar, LV_SYMBOL_TRASH " Delete", theme::SURFACE_2, onGalleryViewBtn, V_DELETE);
+    lv_obj_t* del = pillButton(s_view_bar, i18n::Join(LV_SYMBOL_TRASH " ", TR("Delete")), theme::SURFACE_2, onGalleryViewBtn, V_DELETE);
     lv_obj_set_height(del, 32);
     s_del_lbl = lv_obj_get_child(del, 0);
     lv_obj_set_height(pillButton(s_view_bar, LV_SYMBOL_CLOSE, theme::SURFACE_2, onGalleryViewBtn, V_CLOSE), 32);
@@ -508,10 +508,10 @@ void UITask::galleryBack() {
 void UITask::galleryViewAction(uint8_t act) {
   using namespace gallery;
   if (act == V_CLOSE) { galleryCloseView(); return; }
-  if (!tapConfirmed(s_del_lbl, "Delete?")) return;
+  if (!tapConfirmed(s_del_lbl, TR("Delete?"))) return;
   char p[48];
   path(s_cur, p, sizeof(p));
-  if (remove(p) != 0) { showToast("Delete failed"); return; }
+  if (remove(p) != 0) { showToast(TR("Delete failed")); return; }
   s_changed = true;
   scan();
   if (s_n == 0) { s_cur = 0; galleryCloseView(); return; }

@@ -47,10 +47,10 @@ static void onQuickEditKb(lv_event_t* e)  { s_ui->quickEditDone(lv_event_get_cod
 static void onQuickList(lv_event_t* e)    { (void)e; s_ui->showQuickMsgs(); }
 static void onAdvertGo(lv_event_t* e)     { s_ui->advertSend((uintptr_t)lv_event_get_user_data(e) != 0); }
 static void bluetoothHint(char* sub, size_t n) {
-  if (!s_ui->isBluetoothEnabled()) snprintf(sub, n, "Off");
-  else if (s_ui->hasConnection()) snprintf(sub, n, "App connected");
-  else if (the_mesh.getBLEPin()) snprintf(sub, n, "PIN %06lu", (unsigned long)the_mesh.getBLEPin());
-  else snprintf(sub, n, "Waiting for the app");
+  if (!s_ui->isBluetoothEnabled()) snprintf(sub, n, "%s", TR("Off"));
+  else if (s_ui->hasConnection()) snprintf(sub, n, "%s", TR("App connected"));
+  else if (the_mesh.getBLEPin()) snprintf(sub, n, TR("PIN %06lu"), (unsigned long)the_mesh.getBLEPin());
+  else snprintf(sub, n, "%s", TR("Waiting for the app"));
 }
 static void onBtSwitch(lv_event_t* e) {
   lv_obj_t* sw = (lv_obj_t*)lv_event_get_target(e);
@@ -70,11 +70,11 @@ void UITask::quickPopup() {
   using namespace qview;
   if (!_compose_ta) return;
   collect();
-  lv_obj_t* panel = navPopupPanel("Quick", true);
+  lv_obj_t* panel = navPopupPanel(TR("Quick"), true);
   lv_obj_set_scrollable(panel, true);
-  label(panel, "Insert, filled in when sent:", THEME_FONT_SMALL, theme::TEXT_MUTED);
+  label(panel, TR("Insert, filled in when sent:"), THEME_FONT_SMALL, theme::TEXT_MUTED);
   chips(panel, onQuickInsert, true);
-  label(panel, "Send now:", THEME_FONT_SMALL, theme::TEXT_MUTED);
+  label(panel, TR("Send now:"), THEME_FONT_SMALL, theme::TEXT_MUTED);
   int shown = 0;
   for (int i = 0; i < msgtext::QUICK_COUNT; i++) {
     const char* t = msgtext::quick(_prefs, i);
@@ -84,8 +84,8 @@ void UITask::quickPopup() {
     listRow(panel, t, strcmp(sent, t) ? sent : NULL, onQuickSend, (void*)(uintptr_t)i);   // what goes out
     shown++;
   }
-  if (!shown) label(panel, "No quick messages yet.", THEME_FONT_SMALL, theme::TEXT_MUTED);
-  listRow(panel, LV_SYMBOL_EDIT "  Edit quick messages", NULL, onQuickList, NULL);
+  if (!shown) label(panel, TR("No quick messages yet."), THEME_FONT_SMALL, theme::TEXT_MUTED);
+  listRow(panel, i18n::Join(LV_SYMBOL_EDIT "  ", TR("Edit quick messages")), NULL, onQuickList, NULL);
 }
 
 void UITask::quickSend(int slot) {
@@ -115,16 +115,16 @@ void UITask::showQuickMsgs() {
 
 void UITask::buildQuickMsgs() {
   using namespace qview;
-  lv_obj_t* body = newScreen("Quick messages", true);
+  lv_obj_t* body = newScreen(TR("Quick messages"), true);
   lv_obj_t* g = group(body, nullptr);
   for (int i = 0; i < msgtext::QUICK_COUNT; i++) {
     const char* q = msgtext::quick(_prefs, i);
     char title[msgtext::QUICK_LEN + 8];
-    snprintf(title, sizeof(title), "%d   %s", i + 1, q[0] ? q : "(empty)");
+    snprintf(title, sizeof(title), "%d   %s", i + 1, q[0] ? q : TR("(empty)"));
     lv_obj_t* row = listRow(g, title, NULL, onQuickSlot, (void*)(uintptr_t)i);
     if (!q[0]) lv_obj_set_style_text_color(rowTitle(row), lv_color_hex(theme::TEXT_MUTED), 0);
   }
-  groupNote(body, "Sent from a chat's \"+\"; placeholders are filled in.");
+  groupNote(body, TR("Sent from a chat's \"+\"; placeholders are filled in."));
 }
 
 // A field and the placeholders over the keyboard (a titled popup doesn't fit
@@ -135,7 +135,7 @@ void UITask::quickEdit(int slot) {
   collect();
   s_edit = slot;
   char ph[40];
-  snprintf(ph, sizeof(ph), "Quick message %d (empty clears it)", slot + 1);
+  snprintf(ph, sizeof(ph), TR("Quick message %d (empty clears it)"), slot + 1);
   TextEntry t = { "", onQuickEditKb };
   t.hint = ph;
   t.text = msgtext::quick(_prefs, slot);
@@ -157,7 +157,7 @@ void UITask::quickEditDone(bool ok) {
   if (ok && _nav_ta && _prefs && s_edit >= 0) {
     msgtext::setQuick(_prefs, s_edit, lv_textarea_get_text(_nav_ta));
     prefsSave();
-    showToast(msgtext::quick(_prefs, s_edit)[0] ? "Quick message saved" : "Quick message cleared", 1200);
+    showToast(msgtext::quick(_prefs, s_edit)[0] ? TR("Quick message saved") : TR("Quick message cleared"), 1200);
   }
   navClosePopup();
   if (ok && _screen == SCR_QUICK) {
@@ -174,16 +174,16 @@ void UITask::quickEditDone(bool ok) {
 
 void UITask::advertPopup() {
   using namespace qview;
-  lv_obj_t* panel = navPopupPanel("Advert", true);
+  lv_obj_t* panel = navPopupPanel(TR("Advert"), true);
   lv_obj_t* list = lv_obj_create(panel);
   styleSurface(list, theme::BG);
   lv_obj_set_width(list, LV_PCT(100));
   lv_obj_set_flex_grow(list, 1);
   lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_row(list, theme::GAP, 0);
-  lv_obj_t* g = group(list, "SEND NOW");
-  listRow(g, "Zero hop", "Direct range only", onAdvertGo, (void*)(uintptr_t)0);
-  listRow(g, "Flood", "Across the mesh", onAdvertGo, (void*)(uintptr_t)1);
+  lv_obj_t* g = group(list, TR("SEND NOW"));
+  listRow(g, TR("Zero hop"), TR("Direct range only"), onAdvertGo, (void*)(uintptr_t)0);
+  listRow(g, TR("Flood"), TR("Across the mesh"), onAdvertGo, (void*)(uintptr_t)1);
   schemaRows(list, settings::PG_ADVERT);
 }
 
@@ -191,7 +191,7 @@ void UITask::advertSend(bool flood) {
   navClosePopup();
   bool ok = flood ? the_mesh.advertFlood() : the_mesh.advert();
   if (ok) notify(UIEventType::ack);
-  showToast(!ok ? "Advert failed" : flood ? "Flood advert sent" : "Zero-hop advert sent");
+  showToast(!ok ? TR("Advert failed") : flood ? TR("Flood advert sent") : TR("Zero-hop advert sent"));
 }
 
 // ── Settings > Bluetooth ──────────────────────────────────────────────────────
@@ -202,7 +202,7 @@ void UITask::advertSend(bool flood) {
 static void bluetoothRow(lv_obj_t* body) {
   char sub[48];
   qview::bluetoothHint(sub, sizeof(sub));
-  lv_obj_t* sw = switchRow(body, LV_SYMBOL_BLUETOOTH "  Bluetooth", sub, s_ui->isBluetoothEnabled(), qview::onBtSwitch);
+  lv_obj_t* sw = switchRow(body, i18n::Join(LV_SYMBOL_BLUETOOTH "  ", TR("Bluetooth")), sub, s_ui->isBluetoothEnabled(), qview::onBtSwitch);
 #ifdef BLE_PIN_CODE
   switchRowOpens(sw, onBlePin);
 #else
@@ -212,7 +212,7 @@ static void bluetoothRow(lv_obj_t* body) {
 
 void UITask::setBluetooth(bool on) {
   if (on) enableBluetooth(); else disableBluetooth();
-  if (!on) showToast("Bluetooth off - USB still works", 1500);
+  if (!on) showToast(TR("Bluetooth off - USB still works"), 1500);
   refreshStatusBar();
 }
 
@@ -220,6 +220,6 @@ void UITask::setBluetooth(bool on) {
 
 void UITask::markAllRead() {
   _core->markAllRead();
-  showToast("All marked read", 1200);
+  showToast(TR("All marked read"), 1200);
   if (_screen == SCR_CHATS) refreshChats();
 }

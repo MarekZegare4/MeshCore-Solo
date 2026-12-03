@@ -1,0 +1,5 @@
+# id  code  plural  name (in the language itself)
+# The id is stored in NodePrefs::ui_lang: never reuse or renumber one.
+# 0 is English, which has no .po file. plural: one one01 slavic east czech none
+# (i18n/I18n.h's PluralRule).
+1  pl  slavic  Polski

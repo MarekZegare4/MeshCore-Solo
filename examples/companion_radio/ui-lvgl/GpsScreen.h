@@ -126,12 +126,12 @@ static void onGpsAsk(lv_event_t* e) {
 bool UITask::gpsAsked(GpsAsk what) {
   if (!_core->gpsAvailable() || _core->gpsEnabled()) return false;
   static const char* const NEEDS[] = {
-    "The trail is recorded from the GPS.", "Live share sends the GPS position.", "Track back follows the GPS.",
-    "The map finds you by the GPS.", "This needs a GPS fix.",
+    TRN("The trail is recorded from the GPS."), TRN("Live share sends the GPS position."), TRN("Track back follows the GPS."),
+    TRN("The map finds you by the GPS."), TRN("This needs a GPS fix."),
   };
-  lv_obj_t* panel = navPopupPanel("GPS is off", false);
-  noteLabel(panel, NEEDS[what]);
-  primaryButton(panel, LV_SYMBOL_GPS "  Turn on GPS", onGpsAsk, (void*)(uintptr_t)what);
+  lv_obj_t* panel = navPopupPanel(TR("GPS is off"), false);
+  noteLabel(panel, i18n::tr(NEEDS[what]));
+  primaryButton(panel, i18n::Join(LV_SYMBOL_GPS "  ", TR("Turn on GPS")), onGpsAsk, (void*)(uintptr_t)what);
   return true;
 }
 
@@ -141,16 +141,16 @@ void UITask::gpsAskDone(GpsAsk what) {
   switch (what) {
     case GA_TRAIL:
       _core->trail.setActive(true);
-      showToast("GPS on, recording the trail");
+      showToast(TR("GPS on, recording the trail"));
       break;
     case GA_SHARE:
       _core->live_share.setEnabled(true);
       prefsSave();
-      showToast("GPS on, sharing your position");
+      showToast(TR("GPS on, sharing your position"));
       break;
     case GA_TRACKBACK: navToolAction(navmap::TL_TRACKBACK); break;
     case GA_CENTRE:    mapCenterOnMe(); break;
-    case GA_FIX:       showToast("GPS on, waiting for a fix"); break;
+    case GA_FIX:       showToast(TR("GPS on, waiting for a fix")); break;
   }
   refreshStatusBar();
 }
@@ -306,7 +306,7 @@ void UITask::showGps(bool from_settings) {
 
 void UITask::buildGps() {
   using namespace gpsview;
-  lv_obj_t* body = newScreen("GPS", true);
+  lv_obj_t* body = newScreen(TR("GPS"), true);
   s_sky = s_bars = s_status = s_used = s_on_btn = nullptr;
   s_inview = s_search = s_ttff = s_utc = nullptr;
   s_quality = s_pos = s_grid = s_alt = s_speed = s_course = s_hdop = s_vdop = s_pdop = nullptr;
@@ -314,7 +314,7 @@ void UITask::buildGps() {
   for (lv_obj_t*& p : s_sys_pill) p = nullptr;
   lv_obj_set_style_pad_row(body, 6, 0);
   {   // the tabs first under the title bar, as on every screen with tabs
-    static const char* TABS[] = { "Sky", "Signal", "Details", "Options", "" };
+    static const char* TABS[] = { TRN("Sky"), TRN("Signal"), TRN("Details"), TRN("Options"), "" };
     lv_obj_t* tabs = segmented(body, TABS, s_tab, LV_PCT(100), theme::TAB_H, theme::SURFACE);
     lv_obj_add_event_cb(tabs, onGpsTab, LV_EVENT_VALUE_CHANGED, NULL);
   }
@@ -352,15 +352,15 @@ void UITask::buildGps() {
     lv_obj_t* facts = infoCard(col);   // no card of its own: rows on the page
     lv_obj_set_style_bg_opa(facts, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_hor(facts, 0, 0);
-    s_inview = infoRow(facts, "In view", "", theme::TEXT, THEME_FONT_SMALL);
-    s_search = infoRow(facts, "Searching", "", theme::TEXT, THEME_FONT_SMALL);
-    s_ttff = infoRow(facts, "First fix", "", theme::TEXT, THEME_FONT_SMALL);
-    s_utc = infoRow(facts, "UTC", "", theme::TEXT, THEME_FONT_SMALL);
+    s_inview = infoRow(facts, TR("In view"), "", theme::TEXT, THEME_FONT_SMALL);
+    s_search = infoRow(facts, TR("Searching"), "", theme::TEXT, THEME_FONT_SMALL);
+    s_ttff = infoRow(facts, TR("First fix"), "", theme::TEXT, THEME_FONT_SMALL);
+    s_utc = infoRow(facts, TR("UTC"), "", theme::TEXT, THEME_FONT_SMALL);
     s_on_btn = lv_button_create(col);
     lv_obj_set_height(s_on_btn, 34);
     lv_obj_set_style_radius(s_on_btn, theme::RADIUS, 0);
     lv_obj_set_style_shadow_width(s_on_btn, 0, 0);
-    lv_obj_center(label(s_on_btn, LV_SYMBOL_GPS "  Turn on", THEME_FONT_BODY, theme::TEXT));
+    lv_obj_center(label(s_on_btn, i18n::Join(LV_SYMBOL_GPS "  ", TR("Turn on")), THEME_FONT_BODY, theme::TEXT));
     stylePrimary(s_on_btn);
     lv_obj_add_event_cb(s_on_btn, onGpsTurnOn, LV_EVENT_CLICKED, NULL);
     lv_obj_set_hidden(s_on_btn, true);
@@ -406,39 +406,39 @@ void UITask::buildGps() {
       lv_obj_set_hidden(p, true);
       s_sys_pill[k] = p;
     }
-    noteLabel(body, "Solid = used in the fix. 30+ is strong; below 25, a fix is unlikely.");
+    noteLabel(body, TR("Solid = used in the fix. 30+ is strong; below 25, a fix is unlikely."));
   } else if (s_tab == TAB_OPTIONS) {   // the GPS's own settings, in one place
     lv_obj_t* g = group(body, nullptr);
     schemaRow(g, SETTING(gps_interval));
     char sub[40];
     ownPositionText(sub, sizeof(sub));
-    listRow(g, "Fixed position", sub, onOwnPos, NULL);
-    groupNote(body, "The fixed position stands in for the GPS while it's off: on the map and in adverts.");
+    listRow(g, TR("Fixed position"), sub, onOwnPos, NULL);
+    groupNote(body, TR("The fixed position stands in for the GPS while it's off: on the map and in adverts."));
   } else {   // Details: a row once the receiver reports it
     lv_obj_t* g = infoCard(body);
-    s_d_fix = infoRow(g, "Fix", "");
-    s_quality = infoRow(g, "Correction", "");
-    s_d_ttff = infoRow(g, "First fix", "");
-    s_d_search = infoRow(g, "Searching", "");
-    s_d_utc = infoRow(g, "UTC", "");
-    sectionTitle(body, "POSITION");
+    s_d_fix = infoRow(g, TR("Fix"), "");
+    s_quality = infoRow(g, TR("Correction"), "");
+    s_d_ttff = infoRow(g, TR("First fix"), "");
+    s_d_search = infoRow(g, TR("Searching"), "");
+    s_d_utc = infoRow(g, TR("UTC"), "");
+    sectionTitle(body, TR("POSITION"));
     g = infoCard(body);
-    s_pos = infoRow(g, "Coordinates", "");
-    s_grid = infoRow(g, "Locator", "");
-    s_alt = infoRow(g, "Altitude", "");
-    s_speed = infoRow(g, "Speed", "");
-    s_course = infoRow(g, "Course", "");
-    sectionTitle(body, "PRECISION");
+    s_pos = infoRow(g, TR("Coordinates"), "");
+    s_grid = infoRow(g, TR("Locator"), "");
+    s_alt = infoRow(g, TR("Altitude"), "");
+    s_speed = infoRow(g, TR("Speed"), "");
+    s_course = infoRow(g, TR("Course"), "");
+    sectionTitle(body, TR("PRECISION"));
     g = infoCard(body);
-    s_hdop = infoRow(g, "Horizontal (HDOP)", "");
-    s_vdop = infoRow(g, "Vertical (VDOP)", "");
-    s_pdop = infoRow(g, "Overall (PDOP)", "");
-    sectionTitle(body, "RECEIVER");
+    s_hdop = infoRow(g, TR("Horizontal (HDOP)"), "");
+    s_vdop = infoRow(g, TR("Vertical (VDOP)"), "");
+    s_pdop = infoRow(g, TR("Overall (PDOP)"), "");
+    sectionTitle(body, TR("RECEIVER"));
     g = infoCard(body);
-    s_cn0 = infoRow(g, "Average signal, used", "");
-    s_best = infoRow(g, "Strongest", "");
-    s_nmea = infoRow(g, "NMEA sentences", "");
-    s_rx = infoRow(g, "Data received", "");
+    s_cn0 = infoRow(g, TR("Average signal, used"), "");
+    s_best = infoRow(g, TR("Strongest"), "");
+    s_nmea = infoRow(g, TR("NMEA sentences"), "");
+    s_rx = infoRow(g, TR("Data received"), "");
   }
   refreshGps();
 }
@@ -448,7 +448,7 @@ namespace gpsview {
 // A dilution of precision and what it means (the usual bands).
 static void dopText(float d, char* out, size_t n) {
   if (d <= 0) { out[0] = 0; return; }
-  const char* w = d < 1 ? "ideal" : d < 2 ? "excellent" : d < 5 ? "good" : d < 10 ? "moderate" : d < 20 ? "fair" : "poor";
+  const char* w = d < 1 ? TR("ideal") : d < 2 ? TR("excellent") : d < 5 ? TR("good") : d < 10 ? TR("moderate") : d < 20 ? TR("fair") : TR("poor");
   snprintf(out, n, "%.1f  %s", d, w);
 }
 
@@ -479,11 +479,11 @@ static void hideEmpty(lv_obj_t* card) {
 
 static const char* qualityName(uint8_t q) {
   switch (q) {
-    case 1: return "None (GPS)";
-    case 2: return "DGPS / SBAS";
-    case 4: return "RTK fixed";
-    case 5: return "RTK float";
-    case 6: return "Dead reckoning";
+    case 1: return TR("None (GPS)");
+    case 2: return TR("DGPS / SBAS");
+    case 4: return TR("RTK fixed");
+    case 5: return TR("RTK float");
+    case 6: return TR("Dead reckoning");
     default: return "";
   }
 }
@@ -504,20 +504,20 @@ void UITask::refreshGps() {
     else lv_obj_set_hidden(s_on_btn, true);
   }
 
-  const char* status = "Not available";
+  const char* status = TR("Not available");
   uint32_t status_col = theme::TEXT_MUTED;
   char used[48] = "", inview[16] = "", search[16] = "", ttff[16] = "", utc[16] = "";
   char pos[32] = "", grid[8] = "", alt[16] = "", speed[16] = "", course[16] = "";
   char hdop[24] = "", vdop[24] = "", pdop[24] = "", cn0[16] = "", best[24] = "", nmea[32] = "", rx[24] = "";
   bool fix = false;
-  if (g && off) status = "GPS is off";
+  if (g && off) status = TR("GPS is off");
   else if (g && !data) {
-    status = "No data";
+    status = TR("No data");
     status_col = theme::FAIL;
 #if defined(SEEED_WIO_TRACKER_L2)
-    snprintf(used, sizeof(used), "Nothing from the receiver (%lu B)", (unsigned long)gps.rxChars());
+    snprintf(used, sizeof(used), TR("Nothing from the receiver (%lu B)"), (unsigned long)gps.rxChars());
 #else
-    snprintf(used, sizeof(used), "Nothing from the receiver");
+    snprintf(used, sizeof(used), "%s", TR("Nothing from the receiver"));
 #endif
   } else if (g) {
     int tracked = 0, used_n = 0, cn_sum = 0, best_i = -1;
@@ -526,10 +526,10 @@ void UITask::refreshGps() {
       if (s_used_flag[i]) { used_n++; if (s_sats[i].snr > 0) cn_sum += s_sats[i].snr; }
     }
     fix = g->hasFix();
-    status = fix ? (g->fix_mode == 2 ? "2D fix" : "3D fix") : "Searching";
+    status = fix ? (g->fix_mode == 2 ? TR("2D fix") : TR("3D fix")) : TR("Searching");
     status_col = fix ? theme::OK : theme::ACCENT;
-    snprintf(used, sizeof(used), "%d of %d used", fix ? (used_n ? used_n : g->sats_used) : 0, s_n);
-    snprintf(inview, sizeof(inview), "%d heard", tracked);
+    snprintf(used, sizeof(used), TR("%d of %d used"), fix ? (used_n ? used_n : g->sats_used) : 0, s_n);
+    snprintf(inview, sizeof(inview), TR("%d heard"), tracked);
     uint32_t since = g->start_ms ? (millis() - g->start_ms) / 1000 : 0;
     if (g->ttff_ms) snprintf(ttff, sizeof(ttff), "%lu s", (unsigned long)(g->ttff_ms / 1000));
     else snprintf(search, sizeof(search), "%lu:%02lu", (unsigned long)(since / 60), (unsigned long)(since % 60));
@@ -550,7 +550,7 @@ void UITask::refreshGps() {
     if (fix) { dopText(g->hdop, hdop, sizeof(hdop)); dopText(g->vdop, vdop, sizeof(vdop)); dopText(g->pdop, pdop, sizeof(pdop)); }
     if (used_n && cn_sum) snprintf(cn0, sizeof(cn0), "%d dB-Hz", cn_sum / used_n);
     if (best_i >= 0) snprintf(best, sizeof(best), "%c%d  %d dB-Hz", GpsSky::sysLetter(s_sats[best_i].sys), s_sats[best_i].prn, s_sats[best_i].snr);
-    if (g->sentences) snprintf(nmea, sizeof(nmea), g->bad_sentences ? "%lu, %lu bad" : "%lu",
+    if (g->sentences) snprintf(nmea, sizeof(nmea), g->bad_sentences ? TR("%lu, %lu bad") : "%lu",
                                (unsigned long)g->sentences, (unsigned long)g->bad_sentences);
 #if defined(SEEED_WIO_TRACKER_L2)
     const unsigned long b = gps.rxChars();

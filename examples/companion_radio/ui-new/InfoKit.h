@@ -213,10 +213,10 @@ inline int bigH(DisplayDriver& d) { return 2 * d.getLineHeight(); }
 // Off, written as every other value. (A drawn pill switch read as a battery
 // on the small screens.) `inv` draws it in a selected row's colours (dark on
 // the light bar).
-inline int switchW(DisplayDriver& d) { return d.getTextWidth("Off"); }
+inline int switchW(DisplayDriver& d) { return d.getTextWidth(TR("Off")); }
 inline void toggle(DisplayDriver& d, int x_right, int y, bool on, bool inv = false) {
   d.setColor(inv ? UIColor::window_bkg : UIColor::primary_txt);
-  d.drawTextRightAlign(x_right, y, on ? "On" : "Off");
+  d.drawTextRightAlign(x_right, y, on ? TR("On") : TR("Off"));
 }
 
 // ── List rows (call after drawRowSelection(); text is already in the row's ink)
@@ -337,12 +337,12 @@ inline void chart(DisplayDriver& d, int x, int y, int w, int h, const History<N>
   for (int i = x + 3; i < x + w - 3; i += 3 * s) d.fillRect(i, y + h / 2, s, s);
   const int ix = x + 2, iy = y + 2, iw = w - 4, ih = h - 4;
   if (empty) {   // nothing to draw yet: say so over the line
-    const int tw = d.getTextWidth("no data"), tx = x + (w - tw) / 2, ty = y + (h - lh) / 2;
+    const int tw = d.getTextWidth(TR("no data")), tx = x + (w - tw) / 2, ty = y + (h - lh) / 2;
     d.setColor(UIColor::window_bkg);
     d.fillRect(tx - 2, ty, tw + 4, lh);
     d.setColor(UIColor::primary_txt);
     d.setCursor(tx, ty);
-    d.print("no data");
+    d.print(TR("no data"));
   } else {
     const int bw = iw / slots > 1 ? iw / slots : 1;
     int px = -1, py = 0;

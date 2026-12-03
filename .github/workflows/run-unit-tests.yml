@@ -20,6 +20,11 @@ jobs:
       - name: Setup Build Environment
         uses: ./.github/actions/setup-build-environment
 
+      # The UI texts marked with TR()/TRN()/... are all in i18n/solo.pot and
+      # the .po files, and the tables compiled from them are current.
+      - name: Translations up to date
+        run: python3 tools/i18n.py check
+
       - name: Run Unit Tests
         run: pio test -e native -e native_kiss_modem -vv
 

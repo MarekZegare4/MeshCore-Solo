@@ -36,9 +36,9 @@ enum Row : uint8_t { R_CHANNELS, R_DM1, R_DM2, R_DM3, R_ACK, R_MSG };
 enum Pref : uint8_t { P_COUNTDOWN, P_REPEAT, P_BEEP, P_ADVERT };
 
 static const char* COUNTDOWNS[NodePrefs::SOS_COUNTDOWN_COUNT + 1] = { "5s", "10s", "15s", "30s", "" };
-static const char* REPEATS[NodePrefs::SOS_REPEAT_COUNT + 1] = { "Off", "1m", "2m", "5m", "10m", "" };
-static const char* BEEPS[NodePrefs::SOS_BEEP_COUNT + 1] = { "Off", "30s", "1m", "5m", "" };
-static const char* ADVERTS[NodePrefs::SOS_ADVERT_COUNT + 1] = { "Off", "0-hop", "Flood", "" };
+static const char* REPEATS[NodePrefs::SOS_REPEAT_COUNT + 1] = { TRN("Off"), "1m", "2m", "5m", "10m", "" };
+static const char* BEEPS[NodePrefs::SOS_BEEP_COUNT + 1] = { TRN("Off"), "30s", "1m", "5m", "" };
+static const char* ADVERTS[NodePrefs::SOS_ADVERT_COUNT + 1] = { TRN("Off"), TRN("0-hop"), TRN("Flood"), "" };
 
 }  // namespace sosview
 
@@ -115,21 +115,24 @@ static void sosFootButton(lv_obj_t* v, const char* text) {
 void UITask::sosSheet() {
   using namespace sosview;
   if (!_prefs || !_core->sos.idle()) { sosOpen(); return; }
-  if (!SosEngine::hasTargets(_prefs)) { showToast("SOS: no targets"); return; }
+  if (!SosEngine::hasTargets(_prefs)) { showToast(TR("SOS: no targets")); return; }
   flashlightClose();
   quickPanelClose(false);
   sosViewClose();
   s_view = sosPanel();
   s_mode = SHEET;
   s_until = millis() + VIEW_MS;
-  sosText(s_view, "Emergency SOS", THEME_FONT_LARGE, theme::FAIL);
+  sosText(s_view, TR("Emergency SOS"), THEME_FONT_LARGE, theme::FAIL);
   const int ch = SosEngine::channels(_prefs), dm = SosEngine::contacts(_prefs);
   char to[64];
-  snprintf(to, sizeof(to), "Sends your position to %d channel%s and %d contact%s", ch, ch == 1 ? "" : "s", dm, dm == 1 ? "" : "s");
+  char chs[24], dms[24];
+  snprintf(chs, sizeof(chs), TRP("%d channel", "%d channels", ch), ch);
+  snprintf(dms, sizeof(dms), TRP("%d contact", "%d contacts", dm), dm);
+  snprintf(to, sizeof(to), TR("Sends your position to %s and %s"), chs, dms);
   sosText(s_view, to, THEME_FONT_BODY, theme::TEXT_MUTED);
   flexFill(s_view);
-  s_slider = slideBar(s_view, "slide for SOS", theme::FAIL);
-  sosFootButton(s_view, "Cancel");
+  s_slider = slideBar(s_view, TR("slide for SOS"), theme::FAIL);
+  sosFootButton(s_view, TR("Cancel"));
 }
 
 // The countdown, or how it's going.
@@ -154,8 +157,8 @@ void UITask::sosLive() {
   }
   flexFill(s_view);
   lv_obj_set_style_pad_row(s_view, 2, 0);   // room for the lines
-  if (!s_counting) s_slider = slideBar(s_view, _core->sos.acked() ? "slide to end" : "slide to stop", theme::FAIL);
-  sosFootButton(s_view, s_counting ? "Cancel" : "Hide");
+  if (!s_counting) s_slider = slideBar(s_view, _core->sos.acked() ? TR("slide to end") : TR("slide to stop"), theme::FAIL);
+  sosFootButton(s_view, s_counting ? TR("Cancel") : TR("Hide"));
   sosRefresh();
 }
 
@@ -165,7 +168,7 @@ void UITask::sosRefresh() {
   const uint32_t now = millis();
   char buf[48];
   if (s_counting) {
-    setText(s_title, "SOS in");
+    setText(s_title, TR("SOS in"));
     const int left = s.secsLeft(now);
     snprintf(buf, sizeof(buf), "%d", left);
     setText(s_digits, buf);
@@ -182,7 +185,7 @@ void UITask::sosRefresh() {
     }
     return;
   }
-  setText(s_title, s.acked() ? "Answered" : "SOS");
+  setText(s_title, s.acked() ? TR("Answered") : TR("SOS"));
   setTextColor(s_title, s.acked() ? theme::OK : theme::FAIL);
   if (s.acked()) {
     for (int i = 0; i < 2; i++) {
@@ -191,8 +194,8 @@ void UITask::sosRefresh() {
       if (on) {
         const SosEngine::Responder& r = s.responder(i);
         const uint32_t mins = (now - r.at) / 60000UL;
-        if (mins) snprintf(buf, sizeof(buf), "%s, %u min ago", r.name, (unsigned)mins);
-        else      snprintf(buf, sizeof(buf), "%s, now", r.name);
+        if (mins) snprintf(buf, sizeof(buf), TR("%s, %u min ago"), r.name, (unsigned)mins);
+        else      snprintf(buf, sizeof(buf), TR("%s, now"), r.name);
       }
       setText(s_line[i * 2], buf);
       setText(s_line[i * 2 + 1], on ? s.responder(i).text : "");
@@ -205,7 +208,7 @@ void UITask::sosRefresh() {
   s.nextLine(buf, sizeof(buf), now);
   setText(s_line[1], buf);
   int32_t lat, lon;
-  setText(s_line[2], _core->course.currentLocation(lat, lon) ? "" : "No GPS fix");
+  setText(s_line[2], _core->course.currentLocation(lat, lon) ? "" : TR("No GPS fix"));
 }
 
 // A screen that was dark comes on for it.
@@ -232,10 +235,10 @@ void UITask::sosButton() {
   const bool hide = sosview::s_mode == sosview::LIVE && !_core->sos.counting() && !_core->sos.idle();
   if (_core->sos.counting()) {
     _core->stopSos();
-    showToast("SOS cancelled");
+    showToast(TR("SOS cancelled"));
   }
   sosViewClose();
-  if (hide) showToast("SOS goes on. Hold the top button to come back");   // the way back, which was not obvious
+  if (hide) showToast(TR("SOS goes on. Hold the top button to come back"));   // the way back, which was not obvious
 }
 
 // The sliders. Driven from the loop like the lock screen's.
@@ -249,7 +252,7 @@ void UITask::sosPoll() {
   } else {
     _core->stopSos();
     sosViewClose();
-    showToast("SOS stopped");
+    showToast(TR("SOS stopped"));
   }
 }
 
@@ -310,39 +313,39 @@ static lv_obj_t* sosValueRow(lv_obj_t* g, const char* name, const char* hint, co
 
 void UITask::buildSos() {
   using namespace sosview;
-  lv_obj_t* body = newScreen("SOS", true);
+  lv_obj_t* body = newScreen(TR("SOS"), true);
   NodePrefs* p = _prefs;
   if (!p) return;
   lv_obj_t* list = scrollList(body);
-  lv_obj_t* g = group(list, "START");   // how it begins
-  switchRow(g, "Top button", "Hold 5 s for the SOS slider", &p->sos_enabled);
-  lv_obj_t* seg = segmented(settingRow(g, "Countdown", nullptr), COUNTDOWNS, p->sos_countdown_idx, 170, 32);
+  lv_obj_t* g = group(list, TR("START"));   // how it begins
+  switchRow(g, TR("Top button"), TR("Hold 5 s for the SOS slider"), &p->sos_enabled);
+  lv_obj_t* seg = segmented(settingRow(g, TR("Countdown"), nullptr), COUNTDOWNS, p->sos_countdown_idx, 170, 32);
   lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_COUNTDOWN);
 
-  g = group(list, "SENT TO");   // where it goes, and what it says
+  g = group(list, TR("SENT TO"));   // where it goes, and what it says
   char val[40];
-  snprintf(val, sizeof(val), "%d on", SosEngine::channels(p));
-  s_ch_lbl = sosValueRow(g, "Channels", nullptr, val, R_CHANNELS);
+  snprintf(val, sizeof(val), TR("%d on"), SosEngine::channels(p));
+  s_ch_lbl = sosValueRow(g, TR("Channels"), nullptr, val, R_CHANNELS);
   for (int i = 0; i < NodePrefs::SOS_DM_MAX; i++) {
     ContactInfo* c = SosEngine::hasDm(p, i)
       ? the_mesh.lookupContactByPubKey(p->sos_dm[i], NodePrefs::FAVOURITE_PREFIX_LEN) : nullptr;
     char name[12];
-    snprintf(name, sizeof(name), "Contact %d", i + 1);
+    snprintf(name, sizeof(name), TR("Contact %d"), i + 1);
     sosValueRow(g, name, nullptr, c ? c->name : "-", R_DM1 + i);
   }
-  sosValueRow(g, "Message", "After the position, which always goes", p->sos_msg[0] ? p->sos_msg : "-", R_MSG);
+  sosValueRow(g, TR("Message"), TR("After the position, which always goes"), p->sos_msg[0] ? p->sos_msg : "-", R_MSG);
 
-  g = group(list, "WHILE IT RUNS");   // until someone answers, and after
-  seg = segmented(settingRow(g, "Repeat", nullptr), REPEATS, p->sos_repeat_idx, 200, 32);
+  g = group(list, TR("WHILE IT RUNS"));   // until someone answers, and after
+  seg = segmented(settingRow(g, TR("Repeat"), nullptr), REPEATS, p->sos_repeat_idx, 200, 32);
   lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_REPEAT);
-  seg = segmented(settingRow(g, "Advert", "With each send, and each Repeat gap (5 min with it off)"),
+  seg = segmented(settingRow(g, TR("Advert"), TR("With each send, and each Repeat gap (5 min with it off)")),
                   ADVERTS, p->sos_advert, 170, 32);
   lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_ADVERT);
-  seg = segmented(settingRow(g, "Beep", "To be found by"), BEEPS, p->sos_beep_idx, 170, 32);
+  seg = segmented(settingRow(g, TR("Beep"), TR("To be found by")), BEEPS, p->sos_beep_idx, 170, 32);
   lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_BEEP);
-  sosValueRow(g, "ACK word", "The reply that means received", p->sos_ack[0] ? p->sos_ack : "-", R_ACK);
+  sosValueRow(g, TR("ACK word"), TR("The reply that means received"), p->sos_ack[0] ? p->sos_ack : "-", R_ACK);
 
-  sosWideButton(list, "Send SOS", LV_PCT(100), 44, theme::FAIL, 0xFFFFFF, onSosSend);
+  sosWideButton(list, TR("Send SOS"), LV_PCT(100), 44, theme::FAIL, 0xFFFFFF, onSosSend);
 }
 
 void UITask::sosSet(int what, int val) {
@@ -362,7 +365,7 @@ void UITask::sosChannel(int idx, bool on) {
   else    _prefs->sos_ch_mask &= ~(1ULL << idx);
   prefsSave();
   char val[16];
-  snprintf(val, sizeof(val), "%d on", SosEngine::channels(_prefs));
+  snprintf(val, sizeof(val), TR("%d on"), SosEngine::channels(_prefs));
   if (s_ch_lbl) pickSet(s_ch_lbl, val);
 }
 
@@ -372,10 +375,10 @@ void UITask::sosRow(int row) {
   if (!p) return;
   s_edit = row;
   if (row == R_ACK || row == R_MSG) {
-    TextEntry te = { row == R_ACK ? "ACK word" : "Message", onSosTextKb };
+    TextEntry te = { row == R_ACK ? TR("ACK word") : TR("Message"), onSosTextKb };
     te.text = row == R_ACK ? p->sos_ack : p->sos_msg;
     te.max_bytes = (row == R_ACK ? sizeof(p->sos_ack) : sizeof(p->sos_msg)) - 1;
-    te.hint = row == R_ACK ? "e.g. ACK" : "{loc} {alt} {time} blood group 0+";
+    te.hint = row == R_ACK ? TR("e.g. ACK") : TR("{loc} {alt} {time} blood group 0+");
     lv_obj_t* panel = navTextEntry(te);
     if (row == R_MSG) {
       lv_obj_t* chips = placeholderChips(panel, _nav_ta);
@@ -383,7 +386,7 @@ void UITask::sosRow(int row) {
     }
     return;
   }
-  lv_obj_t* list = scrollList(navPopupPanel(row == R_CHANNELS ? "SOS channels" : "SOS contact", true));
+  lv_obj_t* list = scrollList(navPopupPanel(row == R_CHANNELS ? TR("SOS channels") : TR("SOS contact"), true));
   if (row == R_CHANNELS) {
     lv_obj_t* g = group(list, nullptr);
     int n = 0;
@@ -393,10 +396,10 @@ void UITask::sosRow(int row) {
       switchRow(g, ch.name, nullptr, (p->sos_ch_mask >> i) & 1, onSosChannel, (void*)(uintptr_t)i);
       n++;
     }
-    if (n == 0) label(list, "No channels.", THEME_FONT_SMALL, theme::TEXT_MUTED);
+    if (n == 0) label(list, TR("No channels."), THEME_FONT_SMALL, theme::TEXT_MUTED);
     return;
   }
-  listRow(list, "(none)", NULL, onSosContact, (void*)(intptr_t)-1);
+  listRow(list, TR("(none)"), NULL, onSosContact, (void*)(intptr_t)-1);
   pickContacts(list, false, onSosContact, 0, p->sos_dm[row - R_DM1]);
 }
 

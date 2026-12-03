@@ -57,12 +57,12 @@ class LocatorScreen : public UIScreen {
   static const int ROW_COUNT = 6;
   static const Row& rowDef(int i) {
     static const Row R[ROW_COUNT] = {
-      { K_ENABLE, "Alert" },
-      { K_TARGET, "Target" },
-      { K_NAV,    "Navigate" },
-      { K_RADIUS, "Radius" },
-      { K_MODE,   "Mode" },
-      { K_BEEPER, "Beeper" },
+      { K_ENABLE, TRN("Alert") },
+      { K_TARGET, TRN("Target") },
+      { K_NAV,    TRN("Navigate") },
+      { K_RADIUS, TRN("Radius") },
+      { K_MODE,   TRN("Mode") },
+      { K_BEEPER, TRN("Beeper") },
     };
     return R[i];
   }
@@ -90,11 +90,11 @@ class LocatorScreen : public UIScreen {
 
   void renderNav(DisplayDriver& display) {
     int32_t tlat, tlon, mylat, mylon;
-    const char* nm = _prefs->locator_label[0] ? _prefs->locator_label : "Target";
+    const char* nm = _prefs->locator_label[0] ? _prefs->locator_label : TR("Target");
     if (!_prefs->locator_has_target || !_task->activeTargetPos(tlat, tlon)) {
       drawScreenHeader(display, nm);
       display.drawTextCentered(display.width() / 2, display.listStart() + display.lineStep(),
-                               _prefs->locator_has_target ? "Position unknown" : "No target");
+                               _prefs->locator_has_target ? TR("Position unknown") : TR("No target"));
       return;
     }
     const bool have = _task->currentLocation(mylat, mylon);
@@ -117,12 +117,12 @@ public:
         break;
       case K_TARGET:
         if (_prefs && _prefs->locator_has_target) {
-          const char* nm = _prefs->locator_label[0] ? _prefs->locator_label : "(unnamed)";
+          const char* nm = _prefs->locator_label[0] ? _prefs->locator_label : TR("(unnamed)");
           // '@' prefix marks a live contact target (a moving person) vs a waypoint.
           if (_prefs->locator_target_kind != 0) snprintf(buf, n, "@%s", nm);
           else                                    snprintf(buf, n, "%s", nm);
         } else {
-          snprintf(buf, n, "none");
+          snprintf(buf, n, "%s", TR("none"));
         }
         break;
       case K_RADIUS: {
@@ -152,7 +152,7 @@ public:
     display.setColor(UIColor::primary_txt);
     if (_nav) { renderNav(display); return 1000; }
     if (_picking) { int mq = renderPicker(display); return (mq > 0 && mq < 400) ? mq : 400; }
-    drawScreenHeader(display, "Locator");
+    drawScreenHeader(display, TR("Locator"));
 
     const int rc = visibleRows();
     if (_sel >= rc) _sel = rc - 1;   // beeper row may have just been hidden
@@ -162,7 +162,7 @@ public:
       drawRowSelection(display, y, sel, reserve);
       char val[24];
       valueLabel(r.kind, val, sizeof(val));
-      int mqr = info::listRow(display, y, r.label, val, sel, reserve);
+      int mqr = info::listRow(display, y, i18n::tr(r.label), val, sel, reserve);
       if (mqr > 0) mq_delay = mqr;
     });
     return (mq_delay > 0 && mq_delay < 500) ? mq_delay : 500;
@@ -176,7 +176,7 @@ public:
       case K_ENABLE:
         _prefs->locator_enabled ^= 1;
         if (_prefs->locator_enabled && !_prefs->locator_has_target)
-          _task->showAlert("Pick a target", 1200);
+          _task->showAlert(TR("Pick a target"), 1200);
         _dirty = true;
         break;
       case K_TARGET:
@@ -238,7 +238,7 @@ public:
     Target& none = _targets[_target_n++];
     none.kind = 2; none.lat = 0; none.lon = 0; none.ts = 0; none.live = false; none.fav = false;
     memset(none.key, 0, 6);
-    snprintf(none.name, sizeof(none.name), "(none)");
+    snprintf(none.name, sizeof(none.name), "%s", TR("(none)"));
     for (int idx = MAX_ANON_CONTACTS; _target_n < TARGET_MAX; idx++) {
       ContactInfo c;
       if (!the_mesh.getContactByIdx(idx, c)) break;
@@ -305,7 +305,7 @@ public:
   // Returns 0, or the ms until the selected row should next redraw to keep a
   // marquee animation going (see DisplayDriver::drawTextEllipsized).
   int renderPicker(DisplayDriver& display) {
-    drawScreenHeader(display, "Pick target");
+    drawScreenHeader(display, TR("Pick target"));
     uint32_t now = rtc_clock.getCurrentTime();
     int mq_delay = 0;
     drawList(display, _target_n, _pick_sel, _pick_scroll, [&](int i, int y, bool sel, int reserve) {

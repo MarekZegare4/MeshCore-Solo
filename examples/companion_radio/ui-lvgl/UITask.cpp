@@ -110,7 +110,7 @@ namespace storeview { static void stopWalk(); }   // StorageScreen.h
 
 static const char* waypointsFull() {
   static char t[24];
-  snprintf(t, sizeof(t), "Waypoints full (%d)", WaypointStore::CAPACITY);
+  snprintf(t, sizeof(t), TR("Waypoints full (%d)"), WaypointStore::CAPACITY);
   return t;
 }
 
@@ -217,7 +217,7 @@ void UITask::begin(DisplayDriver* display_drv, SensorManager* sensors, NodePrefs
   showSplash();                // over both; fades out by itself
   if (s_crash_file[0]) {
     char t[80];
-    snprintf(t, sizeof(t), "Restarted after a fault - report in meshcore/crash/%s", s_crash_file);
+    snprintf(t, sizeof(t), TR("Restarted after a fault - report in meshcore/crash/%s"), s_crash_file);
     showToast(t, 6000);
   }
 }
@@ -233,7 +233,7 @@ void UITask::toggleMute() {
   soundctl::setMode(_prefs, _buzzer, on ? soundctl::MODE_ON : soundctl::MODE_OFF, isClientConnected());
   prefsSave();
   if (on) _buzzer.playForced(soundctl::MEL_VOLUME);
-  if (!_asleep) { showToast(on ? "Sound on" : "Sound off", 1200); refreshStatusBar(); }
+  if (!_asleep) { showToast(on ? TR("Sound on") : TR("Sound off"), 1200); refreshStatusBar(); }
 #endif
 }
 
@@ -368,7 +368,7 @@ void UITask::pollButtons() {
   else if (sleep_now) sleep();
   else if (btn_hold && millis() - _ui_started_ms < 8000) {   // held in the first 8 s: CLI rescue, as on the L1
     the_mesh.enterCLIRescue();
-    showToast("CLI rescue on the USB serial", 4000);
+    showToast(TR("CLI rescue on the USB serial"), 4000);
   }
   else if (btn_hold) mute_armed = true;
   else if (mute) toggleMute();
@@ -536,7 +536,7 @@ void UITask::checkLowBattery() {
   if (_prefs && _prefs->batt_learn_note) {   // the last run, down to the shutdown, learned the curve
     _prefs->batt_learn_note = 0;
     prefsSave();
-    showToast("Battery curve learned", 3000);
+    showToast(TR("Battery curve learned"), 3000);
   }
 #endif
   if (!lowBatteryShutdownDue(_batt_mv, _prefs)) return;
@@ -544,7 +544,7 @@ void UITask::checkLowBattery() {
   _core->battLearnOnShutdown();   // saved with the prefs by shutdown()
 #endif
   wake();
-  showToast("Low battery - shutting down", 3000);
+  showToast(TR("Low battery - shutting down"), 3000);
   lv_timer_handler();
   delay(2000);
   shutdown();
@@ -616,13 +616,13 @@ void UITask::drainCoreEvents() {
       break;
     case UiEventType::SosHeard: {
       char text[48];
-      snprintf(text, sizeof(text), "SOS: %s", ev.text);
+      snprintf(text, sizeof(text), TR("SOS: %s"), ev.text);
       showToast(text, 5000);
       break;
     }
     case UiEventType::SosEnded: {
       char text[48];
-      snprintf(text, sizeof(text), "SOS over: %s", ev.text);
+      snprintf(text, sizeof(text), TR("SOS over: %s"), ev.text);
       showToast(text, 4000);
       break;
     }
@@ -635,7 +635,7 @@ void UITask::drainCoreEvents() {
       hideRing();
       break;
     case UiEventType::LiveShareEnded:
-      showToast("Live share ended");
+      showToast(TR("Live share ended"));
       break;
     case UiEventType::LocatorCrossed:
       showToast(ev.text, 3000);
@@ -1061,7 +1061,7 @@ void UITask::statusBarSync() {
 }
 
 void UITask::setGps(bool on) {
-  if (!_core->setGpsEnabled(on, false)) { showToast("No GPS on this device"); return; }
+  if (!_core->setGpsEnabled(on, false)) { showToast(TR("No GPS on this device")); return; }
   prefsSave();   // written on leaving the screen, as the other switches
   refreshStatusBar();
 }
@@ -1084,7 +1084,7 @@ bool UITask::ensureGps(GpsAsk what) {
   int32_t lat, lon;
   if (gpsAsked(what)) return false;   // off, its last fix still reads valid
   if (_core->course.currentLocation(lat, lon)) return true;
-  showToast("Waiting for a GPS fix");
+  showToast(TR("Waiting for a GPS fix"));
   return false;
 }
 
@@ -1109,7 +1109,7 @@ static void restartScreen(const char* why) {
   lv_obj_set_flex_align(o, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_row(o, 8, 0);
   label(o, LV_SYMBOL_REFRESH, THEME_FONT_LARGE, theme::ACCENT);
-  label(o, "Restarting...", THEME_FONT_LARGE, theme::TEXT);
+  label(o, TR("Restarting..."), THEME_FONT_LARGE, theme::TEXT);
   lv_obj_t* w = label(o, why, THEME_FONT_SMALL, theme::TEXT_MUTED);
   lv_obj_set_style_text_align(w, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_invalidate(o);
@@ -1188,7 +1188,7 @@ const uint16_t* UITask::shotMirror(int& w, int& h) {
 
 // The screen, written to the card as a 24-bit BMP: /sdcard/screenshots/scr_NNNN.bmp.
 void UITask::takeScreenshot() {
-  if (!lvport::mountStorage()) { showToast("No SD card"); return; }
+  if (!lvport::mountStorage()) { showToast(TR("No SD card")); return; }
   mkdir("/sdcard", 0777);   // the sim's MEMFS may not have it yet (the card: fails, harmless)
   mkdir("/sdcard/screenshots", 0777);
   // One past the highest number: a deleted one's isn't reused, so the newest
@@ -1201,11 +1201,11 @@ void UITask::takeScreenshot() {
     }
     closedir(d);
   }
-  if (++n > 9999) { showToast("Screenshots folder full"); return; }
+  if (++n > 9999) { showToast(TR("Screenshots folder full")); return; }
   char path[48];
   snprintf(path, sizeof(path), "/sdcard/screenshots/scr_%04d.bmp", n);
   FILE* f = fopen(path, "wb");
-  if (!f) { showToast("Couldn't save the screenshot"); return; }
+  if (!f) { showToast(TR("Couldn't save the screenshot")); return; }
 
   // Bottom-up BGR rows, as a BMP keeps them: the bands come bottom first.
   struct Out { FILE* f; bool ok; int w; };
@@ -1235,7 +1235,7 @@ void UITask::takeScreenshot() {
     }
   }, &out);
   bool ok = (fclose(f) == 0) && out.ok && have;
-  if (!ok) { remove(path); showToast(have ? "Couldn't save the screenshot" : "Out of memory"); return; }
+  if (!ok) { remove(path); showToast(have ? TR("Couldn't save the screenshot") : TR("Out of memory")); return; }
 
   // A white frame flashing round the edges, then where it went. Four thin
   // strips, not a full-screen layer: each frame of the fade redraws only
@@ -1252,7 +1252,7 @@ void UITask::takeScreenshot() {
     anim::run(edge, anim::setBgOpa, LV_OPA_COVER, LV_OPA_TRANSP, 400, anim::coverDone);
   }
   char msg[40];
-  snprintf(msg, sizeof(msg), "Saved scr_%04d.bmp", n);
+  snprintf(msg, sizeof(msg), TR("Saved scr_%04d.bmp"), n);
   showToast(msg);
 }
 

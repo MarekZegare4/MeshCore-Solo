@@ -310,23 +310,23 @@ bool UITask::quickPanelOpen() const { return qpanel::s_open; }
 void UITask::quickPanelRefresh() {
   using namespace qpanel;
   if (!s_panel) return;
-  tileSet(T_BT, LV_SYMBOL_BLUETOOTH, hasConnection() ? "Connected" : "Bluetooth", isBluetoothEnabled());
-  tileSet(T_WIFI, LV_SYMBOL_WIFI, lvport::netRadio() == lvport::NET_UP ? "Online" : "WiFi", lvport::wifiAllowed());
+  tileSet(T_BT, LV_SYMBOL_BLUETOOTH, hasConnection() ? TR("Connected") : TR("Bluetooth"), isBluetoothEnabled());
+  tileSet(T_WIFI, LV_SYMBOL_WIFI, lvport::netRadio() == lvport::NET_UP ? TR("Online") : TR("WiFi"), lvport::wifiAllowed());
   int32_t lat, lon;
   const bool gps_on = _core->gpsEnabled();
-  tileSet(T_GPS, LV_SYMBOL_GPS, !_core->gpsAvailable() ? "No GPS" : gps_on && _core->course.currentLocation(lat, lon) ? "GPS fix" : "GPS",
+  tileSet(T_GPS, LV_SYMBOL_GPS, !_core->gpsAvailable() ? TR("No GPS") : gps_on && _core->course.currentLocation(lat, lon) ? TR("GPS fix") : TR("GPS"),
           gps_on, !_core->gpsAvailable());
 #ifdef PIN_BUZZER
   const bool auto_mode = _prefs && soundctl::mode(_prefs) == soundctl::MODE_AUTO;
   tileSet(T_SOUND, _buzzer.isQuiet() ? UI_SYMBOL_MUTE : LV_SYMBOL_VOLUME_MAX,
-          _buzzer.isQuiet() ? (auto_mode ? "Auto, silent" : "Muted") : (auto_mode ? "Auto" : "Sound"), !_buzzer.isQuiet());
+          _buzzer.isQuiet() ? (auto_mode ? TR("Auto, silent") : TR("Muted")) : (auto_mode ? TR("Auto") : TR("Sound")), !_buzzer.isQuiet());
 #else
-  tileSet(T_SOUND, UI_SYMBOL_MUTE, "No sound", false, true);
+  tileSet(T_SOUND, UI_SYMBOL_MUTE, TR("No sound"), false, true);
 #endif
-  tileSet(T_ADVERT, UI_SYMBOL_RADIO, "Advert", _prefs && _prefs->advert_auto_interval_sec > 0);
-  tileSet(T_TRAIL, UI_SYMBOL_ROUTE, "Trail", _core->trail.isActive());
-  tileSet(T_SHARE, UI_SYMBOL_PIN, "Live share", _prefs && _prefs->loc_share_enabled);
-  tileSet(T_LOCK, UI_SYMBOL_LOCK, "Lock", false);
+  tileSet(T_ADVERT, UI_SYMBOL_RADIO, TR("Advert"), _prefs && _prefs->advert_auto_interval_sec > 0);
+  tileSet(T_TRAIL, UI_SYMBOL_ROUTE, TR("Trail"), _core->trail.isActive());
+  tileSet(T_SHARE, UI_SYMBOL_PIN, TR("Live share"), _prefs && _prefs->loc_share_enabled);
+  tileSet(T_LOCK, UI_SYMBOL_LOCK, TR("Lock"), false);
   if (_prefs) {
     const int pct = _prefs->display_brightness_pct ? _prefs->display_brightness_pct
                                                    : (_prefs->display_brightness * 25 > 5 ? _prefs->display_brightness * 25 : 5);

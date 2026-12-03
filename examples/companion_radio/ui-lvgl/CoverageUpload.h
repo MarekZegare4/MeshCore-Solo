@@ -84,7 +84,7 @@ static int sendFile(HTTPClient& http, NetworkClientSecure& tls, const CoverageRe
   char path[96];
   snprintf(path, sizeof(path), "%s/%s", DIR, fname);
   FILE* f = fopen(path, "r");
-  if (!f) { snprintf(s_msg, sizeof(s_msg), "Can't read %s", fname); return -1; }
+  if (!f) { snprintf(s_msg, sizeof(s_msg), TR("Can't read %s"), fname); return -1; }
   // Its size and rows (lines not starting with '#'), read in the upload's
   // own CHUNK-sized blocks: one quick pass, each line counted once however long.
   uint32_t size = 0, rows = 0;
@@ -114,9 +114,9 @@ static int sendFile(HTTPClient& http, NetworkClientSecure& tls, const CoverageRe
     ans = code > 0 ? http.getString() : String();
     http.end();
   }
-  if (code < 0) { fclose(f); snprintf(s_msg, sizeof(s_msg), "Network: %s", HTTPClient::errorToString(code).c_str()); return 0; }
-  if (code != 200) { fclose(f); snprintf(s_msg, sizeof(s_msg), "%s refused (%d): %.40s", name, code, ans.c_str()); return code >= 500 ? 0 : -1; }
-  if (!jsonStr(ans.c_str(), "id", id, sizeof(id))) { fclose(f); snprintf(s_msg, sizeof(s_msg), "Unexpected answer from the map"); return 0; }
+  if (code < 0) { fclose(f); snprintf(s_msg, sizeof(s_msg), TR("Network: %s"), HTTPClient::errorToString(code).c_str()); return 0; }
+  if (code != 200) { fclose(f); snprintf(s_msg, sizeof(s_msg), TR("%s refused (%d): %.40s"), name, code, ans.c_str()); return code >= 500 ? 0 : -1; }
+  if (!jsonStr(ans.c_str(), "id", id, sizeof(id))) { fclose(f); snprintf(s_msg, sizeof(s_msg), "%s", TR("Unexpected answer from the map")); return 0; }
   uint32_t got = (uint32_t)jsonNum(ans.c_str(), "received", 0);
   if (jsonTrue(ans.c_str(), "done")) { fclose(f); s_sent_b = size; return 1; }
 
@@ -124,12 +124,12 @@ static int sendFile(HTTPClient& http, NetworkClientSecure& tls, const CoverageRe
   // move it on; a server that keeps saying the same offset is given up on.
   int resyncs = 0;
   while (got < size) {
-    if (fseek(f, got, SEEK_SET) != 0) { fclose(f); snprintf(s_msg, sizeof(s_msg), "Can't read %s", fname); return -1; }
+    if (fseek(f, got, SEEK_SET) != 0) { fclose(f); snprintf(s_msg, sizeof(s_msg), TR("Can't read %s"), fname); return -1; }
     size_t n = fread(buf, 1, CHUNK, f);
     if (got + n < size) {   // cut after the last whole row
       while (n > 0 && buf[n - 1] != '\n') n--;
     }
-    if (n == 0) { fclose(f); snprintf(s_msg, sizeof(s_msg), "%s: a row too long", name); return -1; }
+    if (n == 0) { fclose(f); snprintf(s_msg, sizeof(s_msg), TR("%s: a row too long"), name); return -1; }
     snprintf(url, sizeof(url), "%s/api/coverage/%s?offset=%lu", BASE, id, (unsigned long)got);
     code = -1;
     if (http.begin(tls, url)) {
@@ -138,16 +138,16 @@ static int sendFile(HTTPClient& http, NetworkClientSecure& tls, const CoverageRe
       ans = code > 0 ? http.getString() : String();
       http.end();
     }
-    if (code < 0) { fclose(f); snprintf(s_msg, sizeof(s_msg), "Network: %s", HTTPClient::errorToString(code).c_str()); return 0; }
+    if (code < 0) { fclose(f); snprintf(s_msg, sizeof(s_msg), TR("Network: %s"), HTTPClient::errorToString(code).c_str()); return 0; }
     long r = jsonNum(ans.c_str(), "received", -1);
     if (code == 409 && r >= 0) {   // the server says where it is
       if ((uint32_t)r != got && ++resyncs <= 3) { got = (uint32_t)r; continue; }
-      fclose(f); snprintf(s_msg, sizeof(s_msg), "%s: out of step with the map, trying later", name); return 0;
+      fclose(f); snprintf(s_msg, sizeof(s_msg), TR("%s: out of step with the map, trying later"), name); return 0;
     }
     if (code == 200 && r >= 0 && (uint32_t)r <= got) {   // took nothing: later, not again and again
-      fclose(f); snprintf(s_msg, sizeof(s_msg), "%s: the map took nothing, trying later", name); return 0;
+      fclose(f); snprintf(s_msg, sizeof(s_msg), TR("%s: the map took nothing, trying later"), name); return 0;
     }
-    if (code != 200 || r < 0) { fclose(f); snprintf(s_msg, sizeof(s_msg), "%s refused (%d): %.40s", name, code, ans.c_str()); return code >= 500 ? 0 : -1; }
+    if (code != 200 || r < 0) { fclose(f); snprintf(s_msg, sizeof(s_msg), TR("%s refused (%d): %.40s"), name, code, ans.c_str()); return code >= 500 ? 0 : -1; }
     got = (uint32_t)r;
     s_sent_b = got;
   }
@@ -161,9 +161,9 @@ static int sendFile(HTTPClient& http, NetworkClientSecure& tls, const CoverageRe
     ans = code > 0 ? http.getString() : String();
     http.end();
   }
-  if (code < 0) { snprintf(s_msg, sizeof(s_msg), "Network: %s", HTTPClient::errorToString(code).c_str()); return 0; }
-  if (code != 200) { snprintf(s_msg, sizeof(s_msg), "%s refused (%d): %.40s", name, code, ans.c_str()); return code >= 500 ? 0 : -1; }
-  snprintf(s_msg, sizeof(s_msg), "Sent %s: %ld rows kept, %ld areas", name, jsonNum(ans.c_str(), "rows", 0), jsonNum(ans.c_str(), "cells", 0));
+  if (code < 0) { snprintf(s_msg, sizeof(s_msg), TR("Network: %s"), HTTPClient::errorToString(code).c_str()); return 0; }
+  if (code != 200) { snprintf(s_msg, sizeof(s_msg), TR("%s refused (%d): %.40s"), name, code, ans.c_str()); return code >= 500 ? 0 : -1; }
+  snprintf(s_msg, sizeof(s_msg), TR("Sent %s: %ld rows kept, %ld areas"), name, jsonNum(ans.c_str(), "rows", 0), jsonNum(ans.c_str(), "cells", 0));
   return 1;
 }
 
@@ -173,7 +173,7 @@ static void task(void* arg) {
   char* buf = (char*)heap_caps_malloc(CHUNK, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   bool net_err = false;
   int sent = 0, refused = 0;
-  if (!buf) { snprintf(s_msg, sizeof(s_msg), "Out of memory"); net_err = true; }
+  if (!buf) { snprintf(s_msg, sizeof(s_msg), "%s", TR("Out of memory")); net_err = true; }
   else {
     NetworkClientSecure tls;
     tls.setCACertBundle(ota_crt_bundle_start, ota_crt_bundle_end - ota_crt_bundle_start);
@@ -188,7 +188,7 @@ static void task(void* arg) {
       // The home zone may have been set since the file was written: its rows
       // there go first (the first try only -- a resumed one sends the same bytes).
       if (rec->scrubForUpload(s_files[i]) < 0) {   // never sent with its home rows
-        snprintf(s_msg, sizeof(s_msg), "%s: couldn't take the home zone out - is the card full?", s_files[i]);
+        snprintf(s_msg, sizeof(s_msg), TR("%s: couldn't take the home zone out - is the card full?"), s_files[i]);
         refused++;
         continue;
       }
@@ -203,7 +203,7 @@ static void task(void* arg) {
     }
   }
   free(buf);
-  if (!net_err && s_nfiles > 1 && !refused) snprintf(s_msg, sizeof(s_msg), "Sent %d files", sent);
+  if (!net_err && s_nfiles > 1 && !refused) snprintf(s_msg, sizeof(s_msg), TRP("Sent %d file", "Sent %d files", sent), sent);
   s_state = net_err || refused ? FAILED : DONE;
   s_task = nullptr;
   vTaskDelete(nullptr);
@@ -230,18 +230,18 @@ void UITask::coverageBegin() {
 bool UITask::coverageUpload(bool asked) {
   using namespace covup;
 #ifdef SOLO_TEST_HOOKS
-  if (asked) showToast("A test build uploads nothing");
+  if (asked) showToast(TR("A test build uploads nothing"));
   return false;
 #endif
 #if COVUP_SUPPORTED
   if (coverageBusy() || s_task) return false;
   if (asked) _core->coverage.finishNow();
   s_nfiles = _core->coverage.pending(s_files, MAX_FILES);
-  if (s_nfiles == 0) { if (asked) showToast("Nothing to upload"); return false; }
+  if (s_nfiles == 0) { if (asked) showToast(TR("Nothing to upload")); return false; }
   char ssid[33], pass[65];
-  if (!lvport::wifiAllowed()) { if (asked) showToast("WiFi is off - Settings > WiFi"); return false; }
-  if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) { if (asked) showToast("Pick a WiFi network first - Settings > WiFi", 3000); return false; }
-  if (mapview::s_dl.active() || otaBusy()) { if (asked) showToast("WiFi busy (a download or an update) - try later"); return false; }
+  if (!lvport::wifiAllowed()) { if (asked) showToast(TR("WiFi is off - Settings > WiFi")); return false; }
+  if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) { if (asked) showToast(TR("Pick a WiFi network first - Settings > WiFi"), 3000); return false; }
+  if (mapview::s_dl.active() || otaBusy()) { if (asked) showToast(TR("WiFi busy (a download or an update) - try later")); return false; }
   s_msg[0] = '\0';
   s_file_i = 0;
   s_sent_b = 0;
@@ -252,7 +252,7 @@ bool UITask::coverageUpload(bool asked) {
   return true;
 #else
   (void)asked;
-  if (asked) showToast("Uploads need the device (not the simulator)");
+  if (asked) showToast(TR("Uploads need the device (not the simulator)"));
   return false;
 #endif
 }
@@ -264,7 +264,7 @@ void UITask::coverageStartTask() {
   // Idle priority, as the firmware update (OtaScreen.h) and the tile fetch.
   if (xTaskCreatePinnedToCore(task, "covup", 12288, &_core->coverage, tskIDLE_PRIORITY, &s_task, 0) != pdPASS) {
     s_task = nullptr;
-    snprintf(s_msg, sizeof(s_msg), "Out of memory (upload task)");
+    snprintf(s_msg, sizeof(s_msg), "%s", TR("Out of memory (upload task)"));
     s_state = FAILED;
   }
 #endif
@@ -282,7 +282,7 @@ void UITask::coverageTick() {
     if (ns == lvport::NET_UP) coverageStartTask();
     else if (ns == lvport::NET_FAILED || millis() - s_since > 20000) {
       lvport::netEnd();
-      snprintf(s_msg, sizeof(s_msg), "WiFi: can't connect");
+      snprintf(s_msg, sizeof(s_msg), "%s", TR("WiFi: can't connect"));
       s_state = FAILED;
     }
   } else if (s_state == DONE || s_state == FAILED) {
@@ -309,16 +309,16 @@ void UITask::coverageStatusText(char* st, size_t n) {
   CoverageRecorder::Status s = _core->coverage.status();
   int pend = s.storage ? _core->coverage.pending(nullptr, 0) : 0;
   int o = 0;
-  if (!s.storage) o += snprintf(st + o, n - o, "No SD card: nothing is recorded.");
-  else if (!_prefs->cov_on) o += snprintf(st + o, n - o, "Not recording.");
-  else if (s.home) o += snprintf(st + o, n - o, "In the home zone: not recording here.");
-  else if (!s.fix_ok) o += snprintf(st + o, n - o, "Waiting for a GPS fix.");
-  else o += snprintf(st + o, n - o, "Recording: %lu points, %lu KB.", (unsigned long)s.rows, (unsigned long)(s.bytes / 1024));
-  if (s_state == CONNECTING) o += snprintf(st + o, n - o, "\nConnecting to WiFi...");
+  if (!s.storage) o += snprintf(st + o, n - o, "%s", TR("No SD card: nothing is recorded."));
+  else if (!_prefs->cov_on) o += snprintf(st + o, n - o, "%s", TR("Not recording."));
+  else if (s.home) o += snprintf(st + o, n - o, "%s", TR("In the home zone: not recording here."));
+  else if (!s.fix_ok) o += snprintf(st + o, n - o, "%s", TR("Waiting for a GPS fix."));
+  else o += snprintf(st + o, n - o, TR("Recording: %lu points, %lu KB."), (unsigned long)s.rows, (unsigned long)(s.bytes / 1024));
+  if (s_state == CONNECTING) o += snprintf(st + o, n - o, "\n%s", TR("Connecting to WiFi..."));
   else if (s_state == UPLOADING)
-    o += snprintf(st + o, n - o, "\nUploading %d of %d: %lu of %lu KB", s_file_i + 1, s_nfiles,
+    o += snprintf(st + o, n - o, TR("\nUploading %d of %d: %lu of %lu KB"), s_file_i + 1, s_nfiles,
                   (unsigned long)(s_sent_b / 1024), (unsigned long)(s_size_b / 1024));
-  else if (pend) o += snprintf(st + o, n - o, "\n%d file%s waiting to upload.", pend, pend == 1 ? "" : "s");
+  else if (pend) o += snprintf(st + o, n - o, TRP("\n%d file waiting to upload.", "\n%d files waiting to upload.", pend), pend);
   if (s_msg[0] && s_state != UPLOADING) snprintf(st + o, n - o, "\n%s", s_msg);
 }
 
@@ -353,38 +353,38 @@ void UITask::coverageScrubHome() {
   const int n = _core->coverage.scrubHome();
   if (n <= 0) return;
   char t[48];
-  snprintf(t, sizeof(t), "Removed %d point%s in the home zone", n, n == 1 ? "" : "s");
+  snprintf(t, sizeof(t), TRP("Removed %d point in the home zone", "Removed %d points in the home zone", n), n);
   showToast(t, 2500);
 }
 
 // Delete everything recorded, after a second tap. What the map has stays.
 void UITask::coverageClear() {
-  if (coverageBusy()) { showToast("Uploading - try again when it's done"); return; }
-  if (!tapConfirmed(s_cov_clear_lbl, "Tap again to delete")) return;
-  if (!_core->coverage.clearAll()) { showToast("No SD card"); return; }
+  if (coverageBusy()) { showToast(TR("Uploading - try again when it's done")); return; }
+  if (!tapConfirmed(s_cov_clear_lbl, TR("Tap again to delete"))) return;
+  if (!_core->coverage.clearAll()) { showToast(TR("No SD card")); return; }
   covup::s_msg[0] = '\0';
-  showToast("Recorded points deleted");
+  showToast(TR("Recorded points deleted"));
   buildSchemaSettings();
 }
 
 enum : int { COVHOME_HERE, COVHOME_CLEAR, COVHOME_WP0 = 100 };
 
 void UITask::coverageHomePopup() {
-  lv_obj_t* list = scrollList(navPopupPanel("Home", true));
+  lv_obj_t* list = scrollList(navPopupPanel(TR("Home"), true));
   int32_t lat, lon;
   uint32_t age;
   // Always there, saying what the GPS needs when it can't give a place yet.
-  const char* here = "Where you are now";
+  const char* here = TR("Where you are now");
   if (!(_core->course.lastFix(lat, lon, age) && age < 30))
-    here = !_core->gpsAvailable() ? "No GPS on this device" : !_core->gpsEnabled() ? "The GPS is off: tap to turn it on" : "Waiting for a GPS fix";
-  listRow(list, LV_SYMBOL_GPS "  Here", here, onCovHomePick, (void*)(uintptr_t)COVHOME_HERE);
+    here = !_core->gpsAvailable() ? TR("No GPS on this device") : !_core->gpsEnabled() ? TR("The GPS is off: tap to turn it on") : TR("Waiting for a GPS fix");
+  listRow(list, i18n::Join(LV_SYMBOL_GPS "  ", TR("Here")), here, onCovHomePick, (void*)(uintptr_t)COVHOME_HERE);
   const WaypointModel& wp = _core->waypoints;
   for (int i = 0; i < wp.count(); i++) {
     const Waypoint& w = wp.at(i);
-    listRow(list, w.label[0] ? w.label : "(unnamed)", nullptr, onCovHomePick, (void*)(uintptr_t)(COVHOME_WP0 + i));
+    listRow(list, w.label[0] ? w.label : TR("(unnamed)"), nullptr, onCovHomePick, (void*)(uintptr_t)(COVHOME_WP0 + i));
   }
-  if (wp.count() == 0) noteLabel(list, "No waypoints yet: the map's pin button (Places) marks one.");
-  if (_prefs && (_prefs->cov_home_lat || _prefs->cov_home_lon)) actionRow(list, "Clear", onCovHomePick, (void*)(uintptr_t)COVHOME_CLEAR);
+  if (wp.count() == 0) noteLabel(list, TR("No waypoints yet: the map's pin button (Places) marks one."));
+  if (_prefs && (_prefs->cov_home_lat || _prefs->cov_home_lon)) actionRow(list, TR("Clear"), onCovHomePick, (void*)(uintptr_t)COVHOME_CLEAR);
 }
 
 void UITask::coverageHomePick(int code) {
@@ -393,8 +393,8 @@ void UITask::coverageHomePick(int code) {
   uint32_t age;
   if (code == COVHOME_HERE) {
     if (!_core->course.lastFix(lat, lon, age) || age >= 30) {
-      if (_core->gpsAvailable() && !_core->gpsEnabled()) { setGps(true); coverageHomePopup(); showToast("GPS on - tap Here once it has a fix", 2500); }
-      else showToast(_core->gpsAvailable() ? "No GPS fix yet - try again outdoors" : "No GPS on this device", 2500);
+      if (_core->gpsAvailable() && !_core->gpsEnabled()) { setGps(true); coverageHomePopup(); showToast(TR("GPS on - tap Here once it has a fix"), 2500); }
+      else showToast(_core->gpsAvailable() ? TR("No GPS fix yet - try again outdoors") : TR("No GPS on this device"), 2500);
       return;
     }
   }
@@ -414,42 +414,42 @@ void UITask::buildCoveragePage(lv_obj_t* body) {
   _cov_status = nullptr;
   if (!_prefs) return;
   lv_obj_t* g = group(body, nullptr);
-  switchRow(g, "Record coverage", "Off: nothing is recorded or sent", _prefs->cov_on, onCovSwitch);
-  groupNote(body, "Help draw MatterMap, a MeshCore coverage map by MatterMesh OS. Voluntary: off unless you turn it on.");
+  switchRow(g, TR("Record coverage"), TR("Off: nothing is recorded or sent"), _prefs->cov_on, onCovSwitch);
+  groupNote(body, TR("Help draw MatterMap, a MeshCore coverage map by MatterMesh OS. Voluntary: off unless you turn it on."));
 
-  g = group(body, "HOW IT WORKS");
-  infoNote(g, "Recorded", "Each packet your radio hears: the time, your position, SNR, RSSI and the repeater that "
-                          "passed it on; every 30 s with nothing heard, a \"nothing heard\" point.");
-  infoNote(g, "Not recorded", "Without a GPS fix, with the clock not set, or in the home zone.");
-  infoNote(g, "On the mesh", "Nothing: the device only listens.");
-  infoNote(g, "Kept", "On the SD card (meshcore/coverage) until it's uploaded.");
-  infoNote(g, "Sent", "To mattermeshos.com over your saved WiFi, with the board, the firmware version and a "
-                      "device number made from a hash (not your node's key or address).");
-  infoNote(g, "On the map", "Only areas of about 200 m: never who measured them, never a route. Raw files are "
-                            "deleted after 7 days.");
+  g = group(body, TR("HOW IT WORKS"));
+  infoNote(g, TR("Recorded"), TR("Each packet your radio hears: the time, your position, SNR, RSSI and the repeater that "
+                          "passed it on; every 30 s with nothing heard, a \"nothing heard\" point."));
+  infoNote(g, TR("Not recorded"), TR("Without a GPS fix, with the clock not set, or in the home zone."));
+  infoNote(g, TR("On the mesh"), TR("Nothing: the device only listens."));
+  infoNote(g, TR("Kept"), TR("On the SD card (meshcore/coverage) until it's uploaded."));
+  infoNote(g, TR("Sent"), TR("To mattermeshos.com over your saved WiFi, with the board, the firmware version and a "
+                      "device number made from a hash (not your node's key or address)."));
+  infoNote(g, TR("On the map"), TR("Only areas of about 200 m: never who measured them, never a route. Raw files are "
+                            "deleted after 7 days."));
 
-  g = group(body, "HOME ZONE");
+  g = group(body, TR("HOME ZONE"));
   char opts[48];
   int o = 0;
   for (uint8_t i = 0; i < NodePrefs::COV_HOME_COUNT; i++) {
     uint32_t r = NodePrefs::covHomeRadiusM(i);
     o += r ? snprintf(opts + o, sizeof(opts) - o, "%s%lu m", i ? "\n" : "", (unsigned long)r)
-           : snprintf(opts + o, sizeof(opts) - o, "%sOff", i ? "\n" : "");
+           : snprintf(opts + o, sizeof(opts) - o, "%s%s", i ? "\n" : "", TR("Off"));
   }
-  choiceRow(g, "Radius", "Nothing recorded this close to home", opts, _prefs->cov_home_r % NodePrefs::COV_HOME_COUNT, onCovRadius);
+  choiceRow(g, TR("Radius"), TR("Nothing recorded this close to home"), opts, _prefs->cov_home_r % NodePrefs::COV_HOME_COUNT, onCovRadius);
   char where[32];
   if (_prefs->cov_home_lat || _prefs->cov_home_lon) geo::fmtLatLon(where, sizeof(where), _prefs->cov_home_lat, _prefs->cov_home_lon, true);
-  else snprintf(where, sizeof(where), "Not set");
-  listRow(g, "Home", where, onCovHome, NULL);
-  groupNote(body, "Here, or a waypoint. Until one is picked there is no home zone. Points already recorded in it "
-                  "are taken out too, before they're uploaded.");
+  else snprintf(where, sizeof(where), "%s", TR("Not set"));
+  listRow(g, TR("Home"), where, onCovHome, NULL);
+  groupNote(body, TR("Here, or a waypoint. Until one is picked there is no home zone. Points already recorded in it "
+                  "are taken out too, before they're uploaded."));
 
-  g = group(body, "UPLOAD");
-  switchRow(g, "Upload automatically", "Over the saved WiFi, joined for it", _prefs->cov_auto, onCovAuto);
-  actionRow(g, LV_SYMBOL_UPLOAD "  Upload now", onCovUpload, NULL);
+  g = group(body, TR("UPLOAD"));
+  switchRow(g, TR("Upload automatically"), TR("Over the saved WiFi, joined for it"), _prefs->cov_auto, onCovAuto);
+  actionRow(g, i18n::Join(LV_SYMBOL_UPLOAD "  ", TR("Upload now")), onCovUpload, NULL);
   char st[128];
   coverageStatusText(st, sizeof(st));
-  _cov_status = infoNote(g, "Status", st);
-  s_cov_clear_lbl = actionRow(g, LV_SYMBOL_TRASH "  Delete recorded points", onCovClear, NULL, theme::FAIL);
-  groupNote(body, "Everything on the SD card: waiting, being recorded and already sent. What the map has stays there.");
+  _cov_status = infoNote(g, TR("Status"), st);
+  s_cov_clear_lbl = actionRow(g, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Delete recorded points")), onCovClear, NULL, theme::FAIL);
+  groupNote(body, TR("Everything on the SD card: waiting, being recorded and already sent. What the map has stays there."));
 }

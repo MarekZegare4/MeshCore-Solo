@@ -26,7 +26,7 @@ inline int MessagesScreen::renderDmHist(DisplayDriver& display) {
                               _dm_hist_sel > 0);
       if (e.outgoing) {  // delivery marker in the (inverted) header bar
         display.setColor(UIColor::window_bkg);
-        drawAckGlyph(display, 2 + display.getTextWidth(sender) + 3, 1,
+        drawAckGlyph(display, 2 + display.getTextWidth(strcmp(sender, "Me") ? sender : TR("Me")) + 3, 1,
                      _history.dmEffectiveStatus(e), e.attempt + 1);
         display.setColor(UIColor::primary_txt);
       }
@@ -232,7 +232,7 @@ inline int MessagesScreen::renderChannelHist(DisplayDriver& display) {
       if (strcmp(fsender, "Me") == 0 && _history.chAtPos(ring_pos).relay_status == ACK_OK) {
         display.setColor(UIColor::window_bkg);
         int relay_count = _history.chAtPos(ring_pos).path_len & 63;
-        drawAckGlyph(display, 2 + display.getTextWidth(fsender) + 3, 1, ACK_OK, 1, relay_count);
+        drawAckGlyph(display, 2 + display.getTextWidth(TR("Me")) + 3, 1, ACK_OK, 1, relay_count);
         display.setColor(UIColor::primary_txt);
       }
       // Fold the popup's own suggested redraw delay into mq_delay -- otherwise

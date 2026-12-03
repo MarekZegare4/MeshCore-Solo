@@ -31,18 +31,18 @@ class SosScreen : public UIScreen {
   // what happens while it runs.
   static Row rows(int i) {
     static const Row R[ROW_COUNT] = {
-      { K_HOLD,      "Hold Back" },
-      { K_COUNTDOWN, "Countdown" },
-      { K_CHANNELS,  "Channels" },
-      { K_DM1,       "Contact 1" },
-      { K_DM2,       "Contact 2" },
-      { K_DM3,       "Contact 3" },
-      { K_MSG,       "Message" },
-      { K_REPEAT,    "Repeat" },
-      { K_ADVERT,    "Advert" },
-      { K_BEEP,      "Beep" },
-      { K_ACK,       "ACK word" },
-      { K_START,     "Send SOS" },
+      { K_HOLD,      TRN("Hold Back") },
+      { K_COUNTDOWN, TRN("Countdown") },
+      { K_CHANNELS,  TRN("Channels") },
+      { K_DM1,       TRN("Contact 1") },
+      { K_DM2,       TRN("Contact 2") },
+      { K_DM3,       TRN("Contact 3") },
+      { K_MSG,       TRN("Message") },
+      { K_REPEAT,    TRN("Repeat") },
+      { K_ADVERT,    TRN("Advert") },
+      { K_BEEP,      TRN("Beep") },
+      { K_ACK,       TRN("ACK word") },
+      { K_START,     TRN("Send SOS") },
     };
     return R[i];
   }
@@ -57,19 +57,19 @@ class SosScreen : public UIScreen {
       case K_COUNTDOWN: snprintf(buf, n, "%u s", (unsigned)NodePrefs::sosCountdownSecs(_prefs->sos_countdown_idx)); break;
       case K_REPEAT: {
         unsigned m = NodePrefs::sosRepeatMins(_prefs->sos_repeat_idx);
-        if (m) snprintf(buf, n, "%u min", m);
-        else   snprintf(buf, n, "Off");
+        if (m) snprintf(buf, n, TR("%u min"), m);
+        else   snprintf(buf, n, "%s", TR("Off"));
         break;
       }
       case K_ADVERT: snprintf(buf, n, "%s", NodePrefs::sosAdvertLabel(_prefs->sos_advert)); break;
       case K_BEEP: {
         unsigned s = NodePrefs::sosBeepSecs(_prefs->sos_beep_idx);
-        if (!s)        snprintf(buf, n, "Off");
+        if (!s)        snprintf(buf, n, "%s", TR("Off"));
         else if (s < 60) snprintf(buf, n, "%u s", s);
-        else           snprintf(buf, n, "%u min", s / 60);
+        else           snprintf(buf, n, TR("%u min"), s / 60);
         break;
       }
-      case K_CHANNELS: snprintf(buf, n, "%d on", SosEngine::channels(_prefs)); break;
+      case K_CHANNELS: snprintf(buf, n, TR("%d on"), SosEngine::channels(_prefs)); break;
       case K_DM1: case K_DM2: case K_DM3: {
         int slot = k - K_DM1;
         ContactInfo* c = SosEngine::hasDm(_prefs, slot)
@@ -79,7 +79,7 @@ class SosScreen : public UIScreen {
       }
       case K_ACK:  snprintf(buf, n, "%s", _prefs->sos_ack[0] ? _prefs->sos_ack : "-"); break;
       case K_MSG: snprintf(buf, n, "%s", _prefs->sos_msg[0] ? _prefs->sos_msg : "-"); break;
-      case K_START: snprintf(buf, n, "%s", _task->core().sos.idle() ? "" : "Running"); break;
+      case K_START: snprintf(buf, n, "%s", _task->core().sos.idle() ? "" : TR("Running")); break;
     }
   }
 
@@ -93,7 +93,7 @@ class SosScreen : public UIScreen {
   }
 
   int renderChannels(DisplayDriver& display) {
-    drawScreenHeader(display, "SOS channels");
+    drawScreenHeader(display, TR("SOS channels"));
     int mq_delay = 0;
     drawList(display, _ch_count, _ch_sel, _ch_scroll, [&](int i, int y, bool sel, int reserve) {
       drawRowSelection(display, y, sel, reserve);
@@ -127,7 +127,7 @@ class SosScreen : public UIScreen {
       case K_HOLD:
         _prefs->sos_enabled ^= 1;
         _dirty = true;
-        if (_prefs->sos_enabled && !SosEngine::hasTargets(_prefs)) _task->showAlert("Choose who it goes to", 1500);
+        if (_prefs->sos_enabled && !SosEngine::hasTargets(_prefs)) _task->showAlert(TR("Choose who it goes to"), 1500);
         break;
       case K_COUNTDOWN:
         step(_prefs->sos_countdown_idx, NodePrefs::SOS_COUNTDOWN_COUNT, dir);
@@ -155,7 +155,7 @@ class SosScreen : public UIScreen {
           bool ack = k == K_ACK;
           _kb_row = _sel;
           _kb->begin(ack ? _prefs->sos_ack : _prefs->sos_msg, (ack ? sizeof(_prefs->sos_ack) : sizeof(_prefs->sos_msg)) - 1);
-          _kb->prompt = ack ? "ACK word" : "Message";
+          _kb->prompt = ack ? TR("ACK word") : TR("Message");
           _kb->clearPlaceholders();   // the ACK word is matched as it is
           if (!ack) for (int i = 0; i < SosEngine::PLACEHOLDER_COUNT; i++) _kb->addPlaceholder(SosEngine::placeholder(i));
         }
@@ -181,7 +181,7 @@ public:
     display.setTextSize(1);
     display.setColor(UIColor::primary_txt);
     if (_ch_list) return renderChannels(display);
-    drawScreenHeader(display, "SOS");
+    drawScreenHeader(display, TR("SOS"));
     int mq_delay = 0;
     drawList(display, ROW_COUNT, _sel, _scroll, [&](int i, int y, bool sel, int reserve) {
       Row r = rows(i);
@@ -189,7 +189,7 @@ public:
       char val[64], shown[64];
       valueLabel(r.kind, val, sizeof(val));
       display.translateUTF8ToBlocks(shown, val, sizeof(shown));
-      const char* label = r.kind == K_HOLD && _task->oneButtonUi() ? "Hold 5 s" : r.label;   // the button held, not Back
+      const char* label = r.kind == K_HOLD && _task->oneButtonUi() ? TR("Hold 5 s") : i18n::tr(r.label);   // the button held, not Back
       int mqr = info::listRow(display, y, label, shown, sel, reserve);
       if (mqr > 0) mq_delay = mqr;
     });
@@ -253,19 +253,19 @@ public:
       if (lit && !d.invertFrame()) {
         d.fillRect(0, 0, d.width(), d.height());
         d.setColor(UIColor::window_bkg);
-        d.drawTextCentered(cx, 0, "SOS in");
+        d.drawTextCentered(cx, 0, TR("SOS in"));
       } else {
-        drawScreenHeader(d, "SOS in");
+        drawScreenHeader(d, TR("SOS in"));
       }
       snprintf(buf, sizeof(buf), "%d", left);
       d.setTextSize(2);
       d.drawTextCentered(cx, d.listStart() + 4, buf);
       d.setTextSize(1);
-      d.drawTextCentered(cx, foot, "Any key: cancel");
+      d.drawTextCentered(cx, foot, TR("Any key: cancel"));
       d.setColor(UIColor::primary_txt);
       return (int)(half - now % half);
     }
-    drawScreenHeader(d, s.acked() ? "Answered" : "SOS");
+    drawScreenHeader(d, s.acked() ? TR("Answered") : TR("SOS"));
 
     int y = d.listStart();
     if (s.acked()) {
@@ -282,8 +282,8 @@ public:
         d.drawTextEllipsized(2, y, d.width() - 4, buf, false);
         y += d.lineStep();
       }
-      if (mins) { snprintf(buf, sizeof(buf), "%u min ago", (unsigned)mins); d.drawTextCentered(cx, y, buf); }
-      d.drawTextCentered(cx, foot, _task->oneButtonUi() ? "Hold 2 s: end" : "Hold Enter: end");
+      if (mins) { snprintf(buf, sizeof(buf), TR("%u min ago"), (unsigned)mins); d.drawTextCentered(cx, y, buf); }
+      d.drawTextCentered(cx, foot, _task->oneButtonUi() ? TR("Hold 2 s: end") : TR("Hold Enter: end"));
       return status_ms;
     }
     s.sentLine(buf, sizeof(buf));
@@ -292,8 +292,8 @@ public:
     s.nextLine(buf, sizeof(buf), now, eink);
     d.drawTextCentered(cx, y, buf);
     int32_t lat, lon;
-    if (!_task->currentLocation(lat, lon)) d.drawTextCentered(cx, y + d.lineStep(), "No GPS fix");
-    d.drawTextCentered(cx, foot, _task->oneButtonUi() ? "Hold 2 s: stop" : "Hold Enter: stop");
+    if (!_task->currentLocation(lat, lon)) d.drawTextCentered(cx, y + d.lineStep(), TR("No GPS fix"));
+    d.drawTextCentered(cx, foot, _task->oneButtonUi() ? TR("Hold 2 s: stop") : TR("Hold Enter: stop"));
     return status_ms;
   }
 };

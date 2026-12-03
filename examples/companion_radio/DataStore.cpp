@@ -384,6 +384,7 @@ static void sanitize(NodePrefs& p) {
   if (p.ui_text_scale == 0) p.ui_text_scale = EINK_FONT_SCALE;
 #endif
   if (p.ui_icon_scale > NodePrefs::UI_ICON_SCALE_MAX) p.ui_icon_scale = 0;
+  if (!i18n::byId(p.ui_lang)) p.ui_lang = 0;   // a language this build lacks: English, as Settings shows it
 }
 
 // The settings a firmware before 2.0 kept in /new_prefs that still matter

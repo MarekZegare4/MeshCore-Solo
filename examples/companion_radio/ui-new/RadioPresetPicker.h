@@ -49,7 +49,7 @@ struct RadioPresetPicker {
   // Display name for the target: a built-in preset, a saved user preset, or
   // "Custom" if the params don't exactly match any of them.
   const char* currentName(NodePrefs* p, const Target& t) const {
-    if (!p) return "Custom";
+    if (!p) return TR("Custom");
     for (int i = 0; i < RADIO_PRESET_COUNT; i++) {
       const RadioPreset& r = RADIO_PRESETS[i];
       if (matches(t, r.freq, r.bw, r.sf, r.cr)) return r.name;
@@ -58,7 +58,7 @@ struct RadioPresetPicker {
       const auto& u = p->user_radio_presets[i];
       if (u.name[0] && matches(t, u.freq, u.bw, u.sf, u.cr)) return u.name;
     }
-    return "Custom";
+    return TR("Custom");
   }
 
   // Position of the target within the popup list built by open(), or -1
@@ -89,7 +89,7 @@ struct RadioPresetPicker {
   void open(NodePrefs* p, const Target& t, const char* title) {
     deleting = false;
     menu.begin(title, 6);
-    menu.addItem("+ Save current...");
+    menu.addItem(TR("+ Save current..."));
     for (int i = 0; i < RADIO_PRESET_COUNT; i++) menu.addItem(RADIO_PRESETS[i].name);
     user_count = 0;
     if (p) {
@@ -99,7 +99,7 @@ struct RadioPresetPicker {
         user_slot[user_count++] = (uint8_t)i;
       }
     }
-    if (user_count > 0) menu.addItem("- Delete preset...");
+    if (user_count > 0) menu.addItem(TR("- Delete preset..."));
     int idx = currentListIndex(p, t);
     menu.setSelected(idx >= 0 ? idx : 0);
   }
@@ -108,7 +108,7 @@ struct RadioPresetPicker {
   // slot mapping in user_slot is still the one open() built, since this is only
   // reached from within that same popup).
   void openDelete(NodePrefs* p) {
-    menu.begin("Delete Preset", 6);
+    menu.begin(TR("Delete Preset"), 6);
     for (int i = 0; i < user_count; i++)
       menu.addItem(p->user_radio_presets[user_slot[i]].name);
     deleting = true;
@@ -123,7 +123,7 @@ struct RadioPresetPicker {
   // is picked, onSelected() below is terminal -- the whole picker closes,
   // same as it already does after a built-in/user preset pick.
   void openConfirm(uint8_t slot) {
-    menu.beginConfirm("Delete preset?", "Delete");
+    menu.beginConfirm(TR("Delete preset?"), TR("Delete"));
     confirm_slot = slot;
   }
 

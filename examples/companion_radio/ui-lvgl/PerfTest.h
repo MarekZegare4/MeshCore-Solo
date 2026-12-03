@@ -522,7 +522,7 @@ void UITask::perfWalk() {
           uint32_t t = micros();
           lv_obj_t* p = popupOpen(lv_layer_top(), POP_FIT, ov);
           float took = (micros() - t) / 1000.0f;
-          for (int i = 0; i < 6; i++) label(p, "A popup row", THEME_FONT_BODY, theme::TEXT);
+          for (int i = 0; i < 6; i++) label(p, TR("A popup row"), THEME_FONT_BODY, theme::TEXT);
           lv_anim_delete(p, NULL);
           lv_obj_set_style_opa(p, LV_OPA_COVER, 0);
           lv_obj_set_style_translate_y(p, 0, 0);
