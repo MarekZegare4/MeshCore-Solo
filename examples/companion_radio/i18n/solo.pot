@@ -4,17 +4,17 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 
 #: examples/companion_radio/NodePrefs.h:270
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:771
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:774
 msgid "Latin"
 msgstr ""
 
 #: examples/companion_radio/NodePrefs.h:270
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:771
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:774
 msgid "Cyrillic"
 msgstr ""
 
 #: examples/companion_radio/NodePrefs.h:270
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:771
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:774
 msgid "Greek"
 msgstr ""
 
@@ -103,7 +103,7 @@ msgstr ""
 #: examples/companion_radio/ui-new/SettingsScreen.h:472
 #: examples/companion_radio/ui-new/SettingsScreen.h:511
 #: examples/companion_radio/ui-new/SettingsScreen.h:577
-#: examples/companion_radio/ui-new/SettingsScreen.h:1343
+#: examples/companion_radio/ui-new/SettingsScreen.h:1344
 #: examples/companion_radio/ui-new/SosScreen.h:61
 #: examples/companion_radio/ui-new/SosScreen.h:67
 msgid "Off"
@@ -430,7 +430,7 @@ msgstr ""
 #: examples/companion_radio/ui-new/SettingsScreen.h:543
 #: examples/companion_radio/ui-new/SettingsScreen.h:546
 #: examples/companion_radio/ui-new/SettingsScreen.h:547
-#: examples/companion_radio/ui-new/SettingsScreen.h:1219
+#: examples/companion_radio/ui-new/SettingsScreen.h:1220
 msgid "Position"
 msgstr ""
 
@@ -858,7 +858,7 @@ msgid "Display & power"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:54
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:782
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:785
 msgid "Messages & contacts"
 msgstr ""
 
@@ -866,7 +866,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/ChannelScreen.h:81
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:180
 #: examples/companion_radio/ui-lvgl/QuickPanel.h:322
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:763
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:766
 #: examples/companion_radio/ui-lvgl/SoundScreen.h:257
 #: examples/companion_radio/ui-new/SettingsScreen.h:161
 msgid "Sound"
@@ -1212,7 +1212,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/ChannelScreen.h:184
 #: examples/companion_radio/ui-lvgl/ChannelScreen.h:237
 #: examples/companion_radio/ui-lvgl/NavMap.h:907
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:734
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:737
 #: examples/companion_radio/ui-new/ChannelsView.h:156
 #: examples/companion_radio/ui-new/ChannelsView.h:211
 #: examples/companion_radio/ui-new/SettingsScreen.h:533
@@ -1296,7 +1296,7 @@ msgstr[1] ""
 #: examples/companion_radio/ui-core/SettingsSchema.h:286
 #: examples/companion_radio/ui-lvgl/RadioScreen.h:37
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:69
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:737
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:740
 #: examples/companion_radio/ui-new/RadioPresetPicker.h:52
 #: examples/companion_radio/ui-new/RadioPresetPicker.h:61
 #: examples/companion_radio/ui-new/RepeaterScreen.h:113
@@ -2185,7 +2185,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:309
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:32
 #: examples/companion_radio/ui-lvgl/QuickPanel.h:317
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:749
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:752
 #: examples/companion_radio/ui-new/HomeScreen.h:324
 #: examples/companion_radio/ui-new/HomeScreen.h:990
 #: examples/companion_radio/ui-new/HomeScreen.h:997
@@ -2933,9 +2933,9 @@ msgstr ""
 #: examples/companion_radio/ui-new/MessagesPick.h:424
 #: examples/companion_radio/ui-new/SettingsScreen.h:521
 #: examples/companion_radio/ui-new/SettingsScreen.h:661
-#: examples/companion_radio/ui-new/SettingsScreen.h:905
-#: examples/companion_radio/ui-new/SettingsScreen.h:922
-#: examples/companion_radio/ui-new/SettingsScreen.h:927
+#: examples/companion_radio/ui-new/SettingsScreen.h:906
+#: examples/companion_radio/ui-new/SettingsScreen.h:923
+#: examples/companion_radio/ui-new/SettingsScreen.h:928
 msgid "Scope"
 msgstr ""
 
@@ -3640,7 +3640,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:212
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:297
 #: examples/companion_radio/ui-new/LocatorScreen.h:120
-#: examples/companion_radio/ui-new/SettingsScreen.h:1025
+#: examples/companion_radio/ui-new/SettingsScreen.h:1026
 #: examples/companion_radio/ui-new/WaypointsView.h:269
 msgid "(unnamed)"
 msgstr ""
@@ -3651,7 +3651,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:387
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:274
-#: examples/companion_radio/ui-new/SettingsScreen.h:1222
+#: examples/companion_radio/ui-new/SettingsScreen.h:1223
 msgid "Clear"
 msgstr ""
 
@@ -3748,7 +3748,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:111
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:518
-#: examples/companion_radio/ui-new/SettingsScreen.h:1188
+#: examples/companion_radio/ui-new/SettingsScreen.h:1189
 msgid "Node name"
 msgstr ""
 
@@ -3782,13 +3782,13 @@ msgid "Turns the device off. Messages and settings are kept; no messages arrive 
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:134
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:802
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:805
 #: examples/companion_radio/ui-new/SettingsScreen.h:538
 msgid "Reboot"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:134
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:803
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:806
 msgid "Power off"
 msgstr ""
 
@@ -3832,7 +3832,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:362
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:516
 #: examples/companion_radio/ui-new/NearbyScreen.h:67
-#: examples/companion_radio/ui-new/SettingsScreen.h:1317
+#: examples/companion_radio/ui-new/SettingsScreen.h:1318
 msgid "Remove"
 msgstr ""
 
@@ -3978,7 +3978,7 @@ msgid "%lu of %lu KB"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:230
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:755
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:758
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:328
 msgid "DEVICE"
 msgstr ""
@@ -4006,7 +4006,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:234
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:187
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:765
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:768
 #: examples/companion_radio/ui-new/StatusScreen.h:275
 #: examples/companion_radio/ui-new/StatusScreen.h:429
 msgid "Power"
@@ -4439,9 +4439,9 @@ msgstr ""
 #: examples/companion_radio/ui-new/RingtoneEditorScreen.h:92
 #: examples/companion_radio/ui-new/RoutesView.h:124
 #: examples/companion_radio/ui-new/RoutesView.h:185
-#: examples/companion_radio/ui-new/SettingsScreen.h:908
-#: examples/companion_radio/ui-new/SettingsScreen.h:929
-#: examples/companion_radio/ui-new/SettingsScreen.h:1323
+#: examples/companion_radio/ui-new/SettingsScreen.h:909
+#: examples/companion_radio/ui-new/SettingsScreen.h:930
+#: examples/companion_radio/ui-new/SettingsScreen.h:1324
 #: examples/companion_radio/ui-new/WaypointsView.h:482
 msgid "Delete"
 msgstr ""
@@ -4711,8 +4711,8 @@ msgid "%lu, %lu bad"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:29
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:719
-#: examples/companion_radio/ui-new/SettingsScreen.h:729
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:722
+#: examples/companion_radio/ui-new/SettingsScreen.h:730
 #: examples/companion_radio/ui-new/TrailScreen.h:516
 msgid "Settings"
 msgstr ""
@@ -4898,7 +4898,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/MapAreas.h:399
 #: examples/companion_radio/ui-lvgl/RadioExtras.h:179
-#: examples/companion_radio/ui-new/SettingsScreen.h:929
+#: examples/companion_radio/ui-new/SettingsScreen.h:930
 #: examples/companion_radio/ui-new/WaypointsView.h:481
 msgid "Rename"
 msgstr ""
@@ -5239,7 +5239,7 @@ msgid "Route stopped"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:787
-#: examples/companion_radio/ui-new/SettingsScreen.h:1024
+#: examples/companion_radio/ui-new/SettingsScreen.h:1025
 #: examples/companion_radio/ui-new/WaypointsView.h:480
 msgid "Waypoint"
 msgstr ""
@@ -5329,7 +5329,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/NavMap.h:1207
 #: examples/companion_radio/ui-lvgl/NavMap.h:1495
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:154
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:784
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:787
 #: examples/companion_radio/ui-new/NearbyScreen.h:667
 msgid "Map"
 msgstr ""
@@ -5697,7 +5697,7 @@ msgid "In range now"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/NodesView.h:106
-#: examples/companion_radio/ui-new/SettingsScreen.h:817
+#: examples/companion_radio/ui-new/SettingsScreen.h:818
 msgid "Again"
 msgstr ""
 
@@ -5939,7 +5939,7 @@ msgid "Out of memory (update task)"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:191
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:796
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:799
 msgid "Firmware update"
 msgstr ""
 
@@ -6224,7 +6224,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/RadioExtras.h:112
 #: examples/companion_radio/ui-new/RepeaterScreen.h:226
-#: examples/companion_radio/ui-new/SettingsScreen.h:987
+#: examples/companion_radio/ui-new/SettingsScreen.h:988
 msgid "Preset name"
 msgstr ""
 
@@ -6302,7 +6302,7 @@ msgid "Preset"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/RadioScreen.h:86
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:740
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:743
 #: examples/companion_radio/ui-new/SettingsScreen.h:163
 #: examples/companion_radio/ui-new/StatusScreen.h:422
 msgid "Radio"
@@ -6342,8 +6342,8 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/RadioScreen.h:114
 #: examples/companion_radio/ui-lvgl/RadioScreen.h:123
-#: examples/companion_radio/ui-new/SettingsScreen.h:1152
-#: examples/companion_radio/ui-new/SettingsScreen.h:1161
+#: examples/companion_radio/ui-new/SettingsScreen.h:1153
+#: examples/companion_radio/ui-new/SettingsScreen.h:1162
 msgid "Off while repeating"
 msgstr ""
 
@@ -6799,12 +6799,12 @@ msgid "Contact expiry is off"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:75
-#: examples/companion_radio/ui-new/SettingsScreen.h:1314
+#: examples/companion_radio/ui-new/SettingsScreen.h:1315
 msgid "No inactive contacts"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:79
-#: examples/companion_radio/ui-new/SettingsScreen.h:1316
+#: examples/companion_radio/ui-new/SettingsScreen.h:1317
 #, c-format
 msgid "Remove %d contact?"
 msgid_plural "Remove %d contacts?"
@@ -6812,7 +6812,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:83
-#: examples/companion_radio/ui-new/SettingsScreen.h:1067
+#: examples/companion_radio/ui-new/SettingsScreen.h:1068
 #, c-format
 msgid "Removed %d contact"
 msgid_plural "Removed %d contacts"
@@ -6830,35 +6830,35 @@ msgid "Starting in the dark theme."
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:187
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:776
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:779
 #: examples/companion_radio/ui-new/SettingsScreen.h:165
 msgid "Keyboard"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:187
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:797
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:800
 msgid "About"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:187
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:756
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:759
 #: examples/companion_radio/ui-new/SettingsScreen.h:160
 msgid "Display"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:187
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:769
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:772
 msgid "Time & units"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:187
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:572
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:790
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:793
 msgid "Coverage map"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:189
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:786
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:789
 msgid "Adverts & privacy"
 msgstr ""
 
@@ -6966,7 +6966,7 @@ msgid "Not a date"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:412
-#: examples/companion_radio/ui-new/SettingsScreen.h:953
+#: examples/companion_radio/ui-new/SettingsScreen.h:954
 #, c-format
 msgid "Clock %s back?"
 msgstr ""
@@ -6994,7 +6994,7 @@ msgid "Continue"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:431
-#: examples/companion_radio/ui-new/SettingsScreen.h:1211
+#: examples/companion_radio/ui-new/SettingsScreen.h:1212
 msgid "Erase everything?"
 msgstr ""
 
@@ -7003,13 +7003,13 @@ msgid "This can't be undone. The device restarts as a new node."
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:433
-#: examples/companion_radio/ui-new/SettingsScreen.h:1042
-#: examples/companion_radio/ui-new/SettingsScreen.h:1211
+#: examples/companion_radio/ui-new/SettingsScreen.h:1043
+#: examples/companion_radio/ui-new/SettingsScreen.h:1212
 msgid "Erase"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:437
-#: examples/companion_radio/ui-new/SettingsScreen.h:1046
+#: examples/companion_radio/ui-new/SettingsScreen.h:1047
 msgid "Erase failed"
 msgstr ""
 
@@ -7074,77 +7074,77 @@ msgstr ""
 msgid "Map data"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:745
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:748
 msgid "CONNECTIONS"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:749
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:752
 msgid "Tap for satellites and options"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:756
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:759
 msgid "Brightness, screen off, lock, colour"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:764
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:767
 #, c-format
 msgid "Battery display, shutdown at %s, curve"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:767
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:770
 msgid " summer"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:768
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:771
 msgid "imperial"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:768
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:771
 msgid "metric"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:780
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:783
 msgid "MESH & DATA"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:782
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:785
 msgid "Resend, adding, expiry, quick messages"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:784
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:787
 msgid "Trail, live sharing, arrival alert"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:786
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:789
 msgid "Auto-advert, position, telemetry"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:789
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:792
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:310
 msgid "Storage"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:789
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:792
 msgid "SD card, message history"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:790
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:793
 msgid "Recording for MatterMap"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:790
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:793
 msgid "Off  -  help map the mesh (MatterMap)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:795
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:798
 msgid "SYSTEM"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:797
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:800
 msgid "Node, your contact QR, manual, credits"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SettingsPages.h:804
+#: examples/companion_radio/ui-lvgl/SettingsPages.h:807
 #: examples/companion_radio/ui-new/SettingsScreen.h:540
 msgid "Factory reset"
 msgstr ""
@@ -7651,11 +7651,11 @@ msgstr ""
 msgid "Saved scr_%04d.bmp"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/Widgets.h:1492
+#: examples/companion_radio/ui-lvgl/Widgets.h:1501
 msgid "AM"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/Widgets.h:1492
+#: examples/companion_radio/ui-lvgl/Widgets.h:1501
 msgid "PM"
 msgstr ""
 
@@ -9402,95 +9402,95 @@ msgstr ""
 msgid "default"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:813
+#: examples/companion_radio/ui-new/SettingsScreen.h:814
 msgid "Min 4"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:820
+#: examples/companion_radio/ui-new/SettingsScreen.h:821
 msgid "No match"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:845
+#: examples/companion_radio/ui-new/SettingsScreen.h:846
 msgid "Lat, lon?"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:859
+#: examples/companion_radio/ui-new/SettingsScreen.h:860
 msgid "6 digits"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:862
+#: examples/companion_radio/ui-new/SettingsScreen.h:863
 msgid "From next start"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:908
+#: examples/companion_radio/ui-new/SettingsScreen.h:909
 msgid "Delete scope?"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:928
+#: examples/companion_radio/ui-new/SettingsScreen.h:929
 msgid "Set as default"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:948
+#: examples/companion_radio/ui-new/SettingsScreen.h:949
 msgid "No such date"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:954
+#: examples/companion_radio/ui-new/SettingsScreen.h:955
 msgid "Set, adverts wait"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:1021
+#: examples/companion_radio/ui-new/SettingsScreen.h:1022
 msgid "Lat, lon"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:1042
+#: examples/companion_radio/ui-new/SettingsScreen.h:1043
 msgid "Keys too. Sure?"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:1059
+#: examples/companion_radio/ui-new/SettingsScreen.h:1060
 msgid "History deleted"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:1134
+#: examples/companion_radio/ui-new/SettingsScreen.h:1135
 msgid "Radio Preset"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:1155
+#: examples/companion_radio/ui-new/SettingsScreen.h:1156
 msgid "Misses nodes < v1.16"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:1181
+#: examples/companion_radio/ui-new/SettingsScreen.h:1182
 msgid "New PIN"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:1205
+#: examples/companion_radio/ui-new/SettingsScreen.h:1206
 msgid "Rebooting..."
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:1215
+#: examples/companion_radio/ui-new/SettingsScreen.h:1216
 msgid "GPS sets it"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:1220
+#: examples/companion_radio/ui-new/SettingsScreen.h:1221
 msgid "Type in"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:1221
+#: examples/companion_radio/ui-new/SettingsScreen.h:1222
 msgid "From waypoint"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:1229
+#: examples/companion_radio/ui-new/SettingsScreen.h:1230
 msgid "6 digits, or none"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:1314
+#: examples/companion_radio/ui-new/SettingsScreen.h:1315
 msgid "Expire is Off"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:1323
+#: examples/companion_radio/ui-new/SettingsScreen.h:1324
 msgid "Delete all messages?"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SettingsScreen.h:1334
+#: examples/companion_radio/ui-new/SettingsScreen.h:1335
 msgid "Quick msg"
 msgstr ""
 
