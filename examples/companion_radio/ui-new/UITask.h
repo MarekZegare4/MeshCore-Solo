@@ -641,6 +641,8 @@ public:
   // Settings changed through the schema (ui-core/SettingsSchema.h).
   void applyDisplayPrefs() override { applyBrightness(); applyUiScale(); applyRotation(); applyFullRefreshInterval(); _next_refresh = 0; }
   void applySoundPrefs() override;
+  // A language pack came or went: Home, so no open menu keeps the old texts.
+  void languagePackChanged() override { gotoHomeScreen(); _next_refresh = 0; }
   void onSosRunning(bool running) override;
   int battPercent() override;
   bool cliCommand(const char* command, char* reply, int n) override;

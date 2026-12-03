@@ -46,6 +46,7 @@ import serial
 import serial.tools.list_ports
 from companion import Companion, DeviceError
 import config
+import langpack
 import route
 import screenshot
 
@@ -554,6 +555,38 @@ def t_routes(d, out):
         d.dev.ask(bytes([route.CMD_ROUTE, route.DELETE, slot]), 0)
     check(route.dev_list(d.dev, route.dev_info(d.dev)) == before, "the routes didn't go back")
     return f"{len(pts)} points, {want:.0f} m, slot {slot}"
+
+
+@test("lang-pack")
+def t_lang_pack(d, out):
+    """A language pack (Polish, made from po/pl.po) put on: the screen in it, the console English; then put back as it was."""
+    try:
+        info = langpack.dev_info(d.dev)
+    except DeviceError as e:
+        raise Skip(f"no language packs ({e})")
+    if info["state"] != 0:
+        raise Skip(langpack.describe(info))
+    had = info["id"]
+    lang_was = d.cli.get("get display.language") if had else None
+    data = langpack.make("pl")
+    t0 = time.time()
+    lid = langpack.put(d.dev, data, info)
+    secs = time.time() - t0
+    try:
+        check(lid == 1, f"END said language {lid}")
+        now = langpack.dev_info(d.dev)
+        check(now["id"] == 1 and now["code"] == "pl" and now["size"] == len(data), f"INFO: {now}")
+        check(d.cli.get("get display.language") == "Polski", "display.language isn't Polski")
+        check("Polski (pl)" in d.cli.run("lang"), f"lang: {d.cli.run('lang')!r}")
+        check(d.cli.get("opts display.language").split("|")[3:] == ["English", "Polski"],
+              f"opts: {d.cli.run('opts display.language')!r}")
+        shot(d, out, "lang-pl.png")
+    finally:
+        if not had:   # it had none: off again, and the language it showed
+            langpack.delete(d.dev)
+    if not had:
+        check(langpack.dev_info(d.dev)["id"] == 0, "the pack didn't come off")
+    return f"{len(data)} bytes in {secs:.1f} s" + ("" if not had else ", left on (it had a pack)")
 
 
 def shot_raw(d, rle=False):

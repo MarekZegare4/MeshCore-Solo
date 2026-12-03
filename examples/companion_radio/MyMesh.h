@@ -174,6 +174,7 @@ public:
       virtual void onAdvertPosition(const uint8_t* pub_key, const char* name, int32_t lat_1e6, int32_t lon_1e6) {}
       // A contact / channel slot is gone -- drop references to it.
       virtual void onContactRemoved(const uint8_t* pub_key) { }
+      virtual void onLanguagePack() { }   // a pack came or went (MyMeshLang.h); ui_lang set
       virtual void onChannelRemoved(uint8_t channel_idx) { }
       // Remote bot device actions (!gps/!buzz/!gpioN), gated by bot_actions_* prefs.
       virtual void botSetGPS(bool on) { }
@@ -695,6 +696,7 @@ private:
   bool isValidClientRepeatFreq(uint32_t f) const;
 #if FEAT_ROUTES
   void handleRouteCommand(const uint8_t* frame, size_t len);   // MyMeshRoutes.h
+  void handleLangCommand(const uint8_t* frame, size_t len);    // MyMeshLang.h
 #endif
 #ifdef ENABLE_SCREENSHOT
   void handleScreenshotRequest(bool rle, bool may_skip);

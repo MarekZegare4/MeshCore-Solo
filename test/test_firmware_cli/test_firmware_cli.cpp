@@ -486,22 +486,6 @@ TEST(SettingsCli, SetIsSaved) {
   EXPECT_EQ(prefsFile().find("zapisane-od-razu"), std::string::npos);
 }
 
-// The screen's language: set by its own name, and the console stays English
-// (the configurator reads and sets choices by their English labels).
-TEST(SettingsCli, LanguageLeavesTheConsoleEnglish) {
-  EXPECT_EQ(cli("set display.language Polski"), "OK");
-  EXPECT_EQ(get("display.language"), "Polski");
-  EXPECT_NE(prefsFile().find(",lang:1,"), std::string::npos) << prefsFile();
-  EXPECT_EQ(i18n::activeId(), 1);
-  EXPECT_STREQ(TR("Sound"), "D\xC5\xBAwi\xC4\x99k");   // the screen's texts are Polish
-  EXPECT_EQ(cli("set display.off 0"), "OK");
-  EXPECT_EQ(get("display.off"), "Never");
-  EXPECT_EQ(cli("set display.off Never"), "OK");
-  EXPECT_NE(cli("opts display.alert").find("|Normal|"), std::string::npos);
-  EXPECT_EQ(cli("set display.language English"), "OK");
-  EXPECT_EQ(i18n::activeId(), 0);
-}
-
 // ── Upstream's companion commands (MeshCore 1.19) ───────────────────────────
 
 // "gps period": the pause between acquisitions, in the prefs as "int" and

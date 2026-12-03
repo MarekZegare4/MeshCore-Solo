@@ -885,7 +885,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       snprintf(buf, sizeof(buf), "%s", TR("Dist: no GPS"));
     }
     display.setCursor(tx, top + step * (2 + r0)); display.print(buf);
-    snprintf(buf, sizeof(buf), TR("Type: %s"), typeName(e.type));
+    snprintf(buf, sizeof(buf), TR("Type: %s"), i18n::tr(typeName(e.type)));
     display.setCursor(tx, top + step * (3 + r0)); display.print(buf);
     char age[16];
     fmtAge(age, sizeof(age), e.lastmod);
@@ -1215,7 +1215,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       else          snprintf(buf, sizeof(buf), "%s", dist);
       d.drawTextEllipsized(px, y, pw, buf); y += step;
     }
-    snprintf(buf, sizeof(buf), "%s", typeName(e.type));
+    snprintf(buf, sizeof(buf), "%s", i18n::tr(typeName(e.type)));
     d.drawTextEllipsized(px, y, pw, buf); y += step;
     char age[16];
     fmtAge(age, sizeof(age), e.lastmod);
@@ -1274,7 +1274,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
 
     char label[32];
     if (e.name[0]) { strncpy(label, e.name, 31); label[31] = '\0'; }
-    else           { snprintf(label, sizeof(label), "[%s]", typeName(e.type)); }
+    else           { snprintf(label, sizeof(label), "[%s]", i18n::tr(typeName(e.type))); }
     display.drawInvertedHeader(label, true, ctxMenuOpen());
 
     char b64[48];
@@ -1523,7 +1523,7 @@ public:
 
         display.translateUTF8ToBlocks(filt, e.name, sizeof(filt));
         if (_source == SRC_SCAN && !e.name[0]) {  // unknown node → "[Type]"
-          snprintf(filt, sizeof(filt), "[%s]", typeName(e.type));
+          snprintf(filt, sizeof(filt), "[%s]", i18n::tr(typeName(e.type)));
         }
         const int name_right = lw - reserve - 2 - rw - display.getCharWidth();
         int mqr = display.drawTextEllipsized(tx, y, name_right > tx ? name_right - tx : 0, filt, sel);

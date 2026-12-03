@@ -1,0 +1,14 @@
+# Solo on 16 MB of flash (Wio Tracker L2, Heltec V4, Sharp devboard): the
+# framework's default_16MB.csv with 128 KB off each app slot for "lang", the
+# language pack (examples/companion_radio/i18n/LangPack.h). spiffs -- the
+# prefs, contacts and history -- stays where it was, so a USB update with the
+# full image keeps them. An OTA update keeps the old table (no "lang": no
+# packs, English) until such a USB update.
+# Name,   Type, SubType,  Offset,   Size,     Flags
+nvs,      data, nvs,      0x9000,   0x5000,
+otadata,  data, ota,      0xe000,   0x2000,
+app0,     app,  ota_0,    0x10000,  0x620000,
+app1,     app,  ota_1,    0x630000, 0x620000,
+lang,     data, 0x40,     0xC50000, 0x40000,
+spiffs,   data, spiffs,   0xC90000, 0x360000,
+coredump, data, coredump, 0xFF0000, 0x10000,

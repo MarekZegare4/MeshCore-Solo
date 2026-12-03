@@ -24,6 +24,7 @@
 #include "CalendarMath.h"   // the 12-hour clock
 #include <helpers/sensors/LocationProvider.h>   // Time from GPS
 #include "../i18n/I18n.h"   // labels in the UI's language; the CLI's stay English (SettingsCli)
+#include "../i18n/LangPack.h"   // I18N_PACKS: the Language row on a board that takes packs
 
 namespace settings {
 
@@ -98,6 +99,10 @@ struct Setting {
   uint8_t     any;        // a table of steps over a value that may hold others: see extraAt()
 };
 static const uint8_t FLOAT_X100 = 0x84;   // size: a float, values in hundredths
+// size: a language id (one byte); the choices are the languages on the device
+// now (i18n::languages(): English, and a pack once one is put on), so their
+// number is not the row's count.
+static const uint8_t LANG_LIST = 0x41;
 
 // A table setting (any = 1) whose field holds a value none of its steps has --
 // set from the console or the app ("gps period 2m", an auto-off time) -- shows
@@ -329,11 +334,11 @@ static void optPowerSave(uint8_t v, char* b, int n, const NodePrefs&) {
 }
 #endif
 
-// The languages this build has (i18n/languages.txt ids), each in its own name.
-static const int32_t LANGS[] = { 0 I18N_GEN_IDS };
+// The languages on the device, each in its own name.
 static void optLanguage(uint8_t v, char* b, int n, const NodePrefs&) {
-  const i18n::Lang* L = i18n::byId((uint8_t)LANGS[v]);
-  snprintf(b, n, "%s", L ? L->name : "English");
+  int k;
+  const i18n::Lang* const* L = i18n::languages(&k);
+  snprintf(b, n, "%s", v < k ? L[v]->name : "English");
 }
 
 // ── Side effects ──────────────────────────────────────────────────────────────
@@ -425,8 +430,8 @@ static const Setting ALL[] = {
   // A row a board has no use for is left out here, so no frontend, console
   // or configurator offers it.
 #if FEAT_BRIGHTNESS_SETTING
-#if I18N_HAS_LANGS   // a build with a language besides English
-  MAPB("Language", nullptr, SEC_DISPLAY, ui_lang, LANGS, optLanguage, applyLanguage),
+#if I18N_HAS_LANGS || I18N_PACKS   // a language besides English, built in or as a pack
+  { "Language", nullptr, SEC_DISPLAY, NP_OFF(ui_lang), 0, optLanguage, applyLanguage, nullptr, LANG_LIST, 0, 0 },
 #endif
   IDX("Brightness", nullptr, SEC_DISPLAY, display_brightness, 5, optBrightness, applyBrightness),
 #endif
@@ -709,7 +714,13 @@ static int extraAt(const NodePrefs& p, const Setting& s) {
 // How many choices there are now: the steps, and the field's own value when
 // it is none of them.
 static uint8_t choices(const NodePrefs& p, const Setting& s) {
+  if (s.size == LANG_LIST) { int k; i18n::languages(&k); return (uint8_t)k; }
   return (uint8_t)(s.count + (extraAt(p, s) >= 0 ? 1 : 0));
+}
+// Whether the row is offered now: Language once there is a language to pick.
+static bool shown(const Setting& s) {
+  if (s.size == LANG_LIST) { int k; i18n::languages(&k); return k > 1; }
+  return true;
 }
 // Choice k as the step it is (an index into values), or CURRENT.
 static uint8_t entry(const NodePrefs& p, const Setting& s, uint8_t k) {
@@ -735,6 +746,12 @@ static const char* option(const NodePrefs& p, const Setting& s, uint8_t k, char*
 static uint8_t get(const NodePrefs& p, const Setting& s) {
   int32_t raw = readRaw(p, s);
   if (!s.values && s.count == 2 && !s.option) return raw != 0;   // a switch: any non-zero is on (advert_loc_policy 2 from the app)
+  if (s.size == LANG_LIST) {   // one not on the device reads as English, as it shows
+    int k;
+    const i18n::Lang* const* L = i18n::languages(&k);
+    for (int i = 0; i < k; i++) if (L[i]->id == raw) return (uint8_t)i;
+    return 0;
+  }
   if (!s.values) return raw >= 0 && raw < s.count ? (uint8_t)raw : 0;
   const int x = extraAt(p, s);
   if (x >= 0) return (uint8_t)x;
@@ -749,6 +766,7 @@ static uint8_t get(const NodePrefs& p, const Setting& s) {
 // Choice v; the field's own value, chosen, stays as it is.
 static void set(NodePrefs& p, const Setting& s, uint8_t v) {
   if (v >= choices(p, s)) return;
+  if (s.size == LANG_LIST) { writeRaw(p, s, i18n::languages(nullptr)[v]->id); return; }
   const uint8_t e = entry(p, s, v);
   if (e == CURRENT) return;
   writeRaw(p, s, s.values ? s.values[e] : e);

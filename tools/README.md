@@ -8,6 +8,8 @@ Helper scripts that run on your computer, not on the device.
 | `trail_export.py` | capture a GPX track from the device over USB serial |
 | `console.py` | the device's console (get / set settings, the radio, the name) over USB serial |
 | `route.py` | put a planned GPX route on the device to follow; list and delete routes |
+| `langpack.py` | put a language pack on the device (made from `po/<code>.po`), see which one it has, take it off |
+| `i18n.py` | the UI's texts: extract them, check the translations, make the language packs |
 | `config.py` | the whole configuration to a JSON backup and back; the melodies (RTTTL); the order of Home's pages; waypoints from a GPX |
 | `hwtest.py` | tests on a device plugged in: builds and flashes a firmware, then drives it over USB and checks what it does |
 | `companion.py` | the companion-protocol framing `console.py`, `route.py` and `config.py` share |
@@ -167,6 +169,19 @@ uv run tools/route.py upload walk.gpx -n 300 --name "Hala"  # fewer points, anot
 uv run tools/route.py upload walk.gpx --reverse --dry-run   # just the numbers, nothing sent
 uv run tools/route.py list                                  # numbered from 1
 uv run tools/route.py delete 2                              # route 2 of the list
+```
+
+### Language packs
+
+The screen in another language (ESP32 boards, flashed once over USB with the
+full image, which brings the `lang` partition). The pack is made from
+`examples/companion_radio/i18n/po/<code>.po`; see
+[docs/solo/developer/i18n.md](../docs/solo/developer/i18n.md).
+
+```sh
+uv run tools/langpack.py info
+uv run tools/langpack.py put pl          # Polish, shown at once
+uv run tools/langpack.py delete          # English again
 ```
 
 The GPX's track segments (or its route points) are joined into one line and

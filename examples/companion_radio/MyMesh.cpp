@@ -80,6 +80,7 @@
 #define CMD_RUN_CLI_COMMAND           66  // v14+
 #if FEAT_ROUTES
 #define CMD_ROUTE                      0x7D   // planned routes: list, upload, delete (Solo; MyMeshRoutes.h)
+#define CMD_LANG                       0x7C   // language packs: info, upload, delete (Solo; MyMeshLang.h)
 #endif
 #ifdef ENABLE_SCREENSHOT
 #define CMD_GET_SCREENSHOT             0x7E   // Request screenshot from display (Solo; 66 is upstream's CLI)
@@ -2832,6 +2833,8 @@ void MyMesh::handleCmdFrame(size_t len) {
   } else if (cmd_frame[0] == CMD_ROUTE) {
     handleRouteCommand(cmd_frame, len);
 #endif
+  } else if (cmd_frame[0] == CMD_LANG) {
+    handleLangCommand(cmd_frame, len);
 #ifdef ENABLE_SCREENSHOT
   } else if (cmd_frame[0] == CMD_GET_SCREENSHOT) {
     // bit 0: the host takes RLE; bit 1: "unchanged" too (it has a frame)
@@ -3250,5 +3253,6 @@ bool MyMesh::appFramesPending() const {
   return _iter_started;            // checkSerialInterface(): a contact a pass
 }
 #include "MyMeshRoutes.h"
+#include "MyMeshLang.h"
 #include "MyMeshBot.h"
 #include "MyMeshCli.h"

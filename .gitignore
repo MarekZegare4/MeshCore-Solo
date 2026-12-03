@@ -41,3 +41,6 @@ CLAUDE.md
 /dependencies.lock
 /managed_components/
 __pycache__/
+
+# language packs made by tools/i18n.py pack
+/build/i18n/

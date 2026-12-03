@@ -608,6 +608,7 @@ void UITask::schemaSection(int i) {
   if (sec == settings::SEC_PRIVACY) schemaRow(card, SETTING(advert_auto_interval_sec));   // all an advert carries, together
   for (int k = i; k < settings::COUNT && settings::ALL[k].section == sec; k++) {
     const settings::Setting& st = settings::ALL[k];
+    if (!settings::shown(st)) continue;   // Language with no pack on the device
     if (st.offset == offsetof(NodePrefsFields, msg_alert)) { msgBannerRow(card); continue; }   // no corner envelope here
     if (st.offset == offsetof(NodePrefsFields, autoadd_config) && st.bit > 0x01 && _prefs && !_prefs->manual_add_contacts)
       continue;   // the node types count only with "By type"
@@ -668,6 +669,13 @@ void UITask::setSchemaValue(int idx, int v) {
 // (and of the console's English scope, when it was set from there).
 void UITask::applyLanguage() {
   if (_screen == SCR_SETTINGS_NAV) rebuildSoon(&UITask::rebuildSchemaSettings);
+}
+
+// A language pack came or went (the configurator): Home, built again, so no
+// widget is left with the replaced pack's texts (a button matrix keeps the
+// pointers it was given; LangPack.h keeps that pack readable until the next).
+void UITask::languagePackChanged() {
+  rebuildSoon(&UITask::showHome);
 }
 
 void UITask::rebuildSchemaSettings() {

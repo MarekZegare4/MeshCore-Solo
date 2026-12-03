@@ -1220,7 +1220,7 @@ void UITask::navToolsPopup(bool back) {
   sectionTitle(list, TR("VIEW"));
   r = buttonBar(list);
   for (int v = 0; v < mapframe::VIEW_COUNT; v++)
-    toolButton(r, mapframe::viewName(v), (uint8_t)(navmap::TL_VIEW_BASE + v), _prefs && _prefs->map_view == v);
+    toolButton(r, i18n::tr(mapframe::viewName(v)), (uint8_t)(navmap::TL_VIEW_BASE + v), _prefs && _prefs->map_view == v);
 
   sectionTitle(list, TR("LIVE SHARE"));
   _nav_share_lbl = noteLabel(list, "", THEME_FONT_SMALL, theme::TEXT);

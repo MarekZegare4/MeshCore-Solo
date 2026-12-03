@@ -296,6 +296,29 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
     else { _prefs.airtime_factor = af; savePrefs(); snprintf(reply, n, "OK"); }
     return true;
   }
+  // The language pack (i18n/LangPack.h; put on by the configurator, CMD_LANG):
+  // "lang" says which, "lang delete" takes it off (English; display.language kept).
+  if (strcmp(command, "lang") == 0 || strcmp(command, "lang delete") == 0) {
+#if I18N_PACKS
+    i18n::pack::Packs& P = i18n::pack::packs();
+    const i18n::Lang* L = P.active();
+    if (!P.available()) snprintf(reply, n, "> No language pack partition: flash the full image over USB once");
+    else if (command[4]) {
+      if (!P.remove()) snprintf(reply, n, "Error, no language pack");
+      else { if (_listener) _listener->onLanguagePack(); snprintf(reply, n, "OK"); }
+    } else if (!L) snprintf(reply, n, "> No language pack: English");
+    else {
+      time_t t = (time_t)P.activeStamp();
+      struct tm tm;
+      gmtime_r(&t, &tm);
+      snprintf(reply, n, "> %s (%s), %lu texts, %lu bytes, made %04d-%02d-%02d", L->name, L->code,
+               (unsigned long)L->count, (unsigned long)P.activeSize(), tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
+    }
+#else
+    snprintf(reply, n, "> English only: this board takes no language packs");
+#endif
+    return true;
+  }
   if (strcmp(command, "gps diag") == 0) {   // issue #72: how and when the GPS answered
     sensors.formatGpsDiag(reply, n);
     return true;

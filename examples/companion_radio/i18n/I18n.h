@@ -26,11 +26,12 @@
 // (SettingsSchema's option labellers) runs the CLI's calls inside an
 // i18n::English scope.
 //
-// The tables are i18n/I18nTables.gen.h, made from i18n/po/*.po by
-// `python3 tools/i18n.py compile`. Every language is built in unless the env
-// sets SOLO_LANGS_CUSTOM, then only those with SOLO_LANG_<CODE>. nRF52 builds
-// (L1, Watch, ProMicro...) have no room for a whole language: they are English
-// only unless the env names one (-D SOLO_LANG_PL, for a test build).
+// A language comes as a pack (i18n/LangPack.h): `python3 tools/i18n.py pack`
+// makes one from i18n/po/<code>.po, the configurator puts it on the device,
+// and it is read where it lies in flash -- no RAM, and its texts stay valid
+// for as long as anything shows them. The firmware itself is English only.
+// A test build may still have a language built in (-D SOLO_LANG_PL: the
+// tables in i18n/I18nTables.gen.h, from `python3 tools/i18n.py compile`).
 
 #include <stdint.h>
 #include <stdio.h>
@@ -64,9 +65,9 @@ struct Lang {
   uint8_t         id;      // NodePrefs::ui_lang (i18n/languages.txt: fixed for good)
   const char*     code;    // "pl"
   const char*     name;    // in the language itself: "Polski"
-  uint16_t        count;
+  uint32_t        count;
   const uint32_t* hashes;  // sorted
-  const uint16_t* offsets; // into text
+  const uint32_t* offsets; // into text
   const char*     text;    // a plural's forms follow one another, each ending in \0
   uint8_t         plural;  // PluralRule
 };
@@ -149,18 +150,26 @@ __attribute__((noinline)) inline const char* trp(const char* one, const char* ma
 #define TRN(s)      s
 #define TRCN(c, s)  s
 
-#if defined(NRF52_PLATFORM) && !defined(SOLO_LANGS_CUSTOM)
-  #define SOLO_LANGS_CUSTOM
-#endif
 #include "I18nTables.gen.h"
 
 namespace i18n {
 
-// Languages built in, English first (it has no table: id 0, count 0).
+// The pack on the device (LangPack.h), or nullptr. A new pack is set up in a
+// Lang of its own and then put here in one store, so a lookup running beside
+// the switch sees one pack whole, never a mix of two.
+inline const Lang*& packRef() { static const Lang* P = nullptr; return P; }
+
+// The languages there are: English first (no table: id 0, count 0), any built
+// in (a test build), then the pack -- in place of a built-in one of its id.
 inline const Lang* const* languages(int* n) {
   static const Lang EN = { 0, "en", "English", 0, nullptr, nullptr, "", PL_ONE };
-  static const Lang* const L[] = { &EN I18N_GEN_LANGS };
-  if (n) *n = (int)(sizeof(L) / sizeof(L[0]));
+  static const Lang* const BUILT[] = { &EN I18N_GEN_LANGS };
+  static const Lang* L[sizeof(BUILT) / sizeof(BUILT[0]) + 1];
+  const Lang* P = packRef();
+  int k = 0;
+  for (const Lang* b : BUILT) if (!(P && b->id == P->id)) L[k++] = b;
+  if (P) L[k++] = P;
+  if (n) *n = k;
   return L;
 }
 inline const Lang* byId(uint8_t id) {
@@ -168,7 +177,8 @@ inline const Lang* byId(uint8_t id) {
   for (int i = 0; i < n; i++) if (L[i]->id == id) return L[i];
   return nullptr;
 }
-// From NodePrefs::ui_lang. A language this build lacks falls back to English.
+// From NodePrefs::ui_lang. A language not on the device falls back to English
+// (ui_lang keeps it: put its pack back, and it is the language again).
 inline void setLanguage(uint8_t id) {
   const Lang* L = byId(id);
   activeRef() = (L && L->count) ? L : nullptr;

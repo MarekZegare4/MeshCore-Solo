@@ -409,7 +409,7 @@ private:
     snprintf(_act_grid_label,   sizeof(_act_grid_label),
               TR("Grid: %s"),      _map_grid ? TR("ON") : TR("OFF"));
     snprintf(_act_view_label,   sizeof(_act_view_label),
-              TR("View: %s"),      _map_scale >= 0 ? TR("Manual") : mapframe::viewName(p ? p->map_view : 0));
+              TR("View: %s"),      _map_scale >= 0 ? TR("Manual") : i18n::tr(mapframe::viewName(p ? p->map_view : 0)));
     snprintf(_act_autopause_label, sizeof(_act_autopause_label),
               TR("Auto-pause: %s"), NodePrefs::trailAutoPauseLabel(p ? p->trail_autopause_idx : 0));
     snprintf(_act_mark_avg_label, sizeof(_act_mark_avg_label),
@@ -550,7 +550,7 @@ private:
     else if (_fit_width_m > 0) _map_scale = (int8_t)(in ? mapframe::zoomInFrom(_fit_width_m, imp) : mapframe::zoomOutFrom(_fit_width_m, imp));
     else if (in) _map_scale = 2;
     // The scale shows bottom left; a fitted map again says to what.
-    if (_map_scale < 0) _task->showAlert(mapframe::viewName(_task->getNodePrefs() ? _task->getNodePrefs()->map_view : 0), 600);
+    if (_map_scale < 0) _task->showAlert(i18n::tr(mapframe::viewName(_task->getNodePrefs() ? _task->getNodePrefs()->map_view : 0)), 600);
   }
 
   // GPS / unit helpers shared by the trail views and the map. (Waypoint list /
@@ -993,7 +993,7 @@ private:
     // bottom left, renderGrid's).
     const NodePrefs* np = _task->getNodePrefs();
     if (_map_scale < 0 && np && np->map_view) {
-      const char* tag = mapframe::viewName(np->map_view);
+      const char* tag = i18n::tr(mapframe::viewName(np->map_view));
       display.setCursor(area_x + area_w - (int)display.getTextWidth(tag), area_y + area_h - display.getLineHeight());
       display.print(tag);
     }

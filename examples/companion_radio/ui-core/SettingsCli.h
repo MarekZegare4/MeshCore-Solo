@@ -96,7 +96,7 @@ static const Key KEYS[] = {
   K("contacts.expiry", contact_expiry_idx), K("contacts.fav.first", fav_sort), K("contacts.channel.order", ch_sort), K("map.flow", flow_show), K("map.view", map_view), K("dm.resend", dm_resend_count), K("messages.keep", msg_keep), K("messages.expire", msg_expire),
   K("display.brightness", display_brightness), K("display.off", auto_off_secs), K("display.wake", msg_wake),
   K("display.alert", msg_alert), K("lock", auto_lock), K("lock.clock", lock_compact),
-#if I18N_HAS_LANGS
+#if I18N_HAS_LANGS || I18N_PACKS
   K("display.language", ui_lang),
 #endif
   K("display.text.size", ui_text_scale), K("display.icon.size", ui_icon_scale),
@@ -676,6 +676,7 @@ static bool hereKey(UiCore& core, const Key& k) {
   if (!strncmp(k.key, "coverage", 8)) return core.coverage.available();
   if (!strncmp(k.key, "keyboard.", 9)) return !core.host() || core.host()->hasKeyboard();
   if (!strcmp(k.key, "gps")) return core.gpsAvailable();
+  if (row(k) >= 0 && !settings::shown(settings::ALL[row(k)])) return false;   // Language with no pack
   if (k.offset == XKEY && (k.bit == XW_NETS || k.bit == XW_ADD)) return core.host() && core.host()->savedWifiCount() >= 0;
   if (k.offset == XKEY && frontKey(k.bit)) return core.host() && core.host()->frontValue(k.bit - XF_FIRST) >= 0;
   return true;
@@ -697,6 +698,7 @@ static bool parse(const NodePrefs& p, const settings::Setting& st, const char* v
   for (int i = 0; i < settings::choices(p, st); i++) {
     settings::option(p, st, (uint8_t)i, buf, sizeof(buf));
     if (sameText(v, buf)) { index = i; return true; }
+    if (st.size == settings::LANG_LIST && sameText(v, i18n::languages(nullptr)[i]->code)) { index = i; return true; }   // "pl"
   }
   char* end;
   double d = strtod(v, &end);

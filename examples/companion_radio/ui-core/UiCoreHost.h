@@ -67,6 +67,9 @@ public:
   virtual void applyDisplayPrefs() {}
   // NodePrefs::ui_lang changed (i18n::setLanguage done): redraw the texts.
   virtual void applyLanguage() {}
+  // A language pack came or went (UiCore::onLanguagePack): show it everywhere,
+  // the screen open now included.
+  virtual void languagePackChanged() { applyLanguage(); }
   // A sound pref changed through the schema (the volume): push it to the
   // speaker / buzzer.
   virtual void applySoundPrefs() {}

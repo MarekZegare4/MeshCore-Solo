@@ -612,7 +612,7 @@ void UITask::buildHomeClock(lv_obj_t* box) {
   char opts[200];
   int o = 0;
   for (int k = 0; k < telemetry::COUNT && o < (int)sizeof(opts) - 24; k++)   // 137 bytes today; the list only grows
-    o += snprintf(opts + o, sizeof(opts) - o, "%s%s", k ? "\n" : "", telemetry::NAME[k]);
+    o += snprintf(opts + o, sizeof(opts) - o, "%s%s", k ? "\n" : "", i18n::tr(telemetry::NAME[k]));
   for (int i = 0; i < FIELDS; i++) {
     uint8_t f = _prefs ? _prefs->dashboard_fields[i] : uint8_t(telemetry::NONE);
     if (f >= telemetry::COUNT) f = telemetry::NONE;
@@ -636,7 +636,7 @@ void UITask::buildHomeClock(lv_obj_t* box) {
     if (f) {
       lv_obj_add_event_cb(c, onFieldHold, LV_EVENT_LONG_PRESSED, (void*)(uintptr_t)i);
       lv_obj_add_event_cb(c, onFieldTap, LV_EVENT_CLICKED, (void*)(uintptr_t)i);
-      label(c, telemetry::NAME[f], THEME_FONT_SMALL, theme::TEXT_MUTED);
+      label(c, i18n::tr(telemetry::NAME[f]), THEME_FONT_SMALL, theme::TEXT_MUTED);
       s_field_val[i] = label(c, "--", THEME_FONT_TITLE, theme::TEXT);
     } else {   // a tap is enough on an empty one
       lv_obj_add_event_cb(c, onFieldHold, LV_EVENT_CLICKED, (void*)(uintptr_t)i);
@@ -674,7 +674,7 @@ void UITask::homeSensorsPopup() {
     char v[24];
     homeFieldText(f, v, sizeof(v));
     if (!strcmp(v, "--")) continue;
-    infoRow(card, telemetry::NAME[f], v);
+    infoRow(card, i18n::tr(telemetry::NAME[f]), v);
     rows++;
   }
   if (!rows) infoRow(card, TR("On the bus"), TR("none reading"), theme::TEXT_MUTED);

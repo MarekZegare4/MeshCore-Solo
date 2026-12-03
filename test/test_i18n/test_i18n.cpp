@@ -5,7 +5,9 @@
 // UI translations (examples/companion_radio/i18n/I18n.h): the lookup, plural
 // forms, the CLI's English scope, and that the compiler's key hashes match
 // the ones tools/i18n.py sorted the tables by.
+#define SOLO_LANG_PL   // Polish built in, as a test build has it (the firmware's come as packs)
 #include "../../examples/companion_radio/i18n/I18n.h"
+#include "../../examples/companion_radio/i18n/LangPack.h"
 
 namespace {
 struct Lang {   // each test starts in English and leaves it so
@@ -100,4 +102,63 @@ TEST(I18n, Join) {
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
+}
+
+// A pack (i18n/LangPack.h) read back as the table it was made from; anything
+// not a whole, sound pack refused.
+namespace {
+std::vector<uint8_t> tinyPack() {
+  // two rows, sorted by hash: "Sound" -> "Ton", "Yes" -> "Ja"
+  struct Row { uint32_t h; const char* t; } r[2] = { { i18n::fnv1a("Sound"), "Ton" }, { i18n::fnv1a("Yes"), "Ja" } };
+  if (r[0].h > r[1].h) std::swap(r[0], r[1]);
+  std::string text = std::string(r[0].t) + '\0' + r[1].t + '\0';
+  const uint32_t size = 64 + 16 + (uint32_t)text.size();
+  std::vector<uint8_t> p(size, 0);
+  memcpy(&p[0], "SLNG", 4);
+  i18n::pack::wr32(&p[8], size);
+  p[12] = 1; p[13] = 7; p[14] = i18n::PL_ONE;
+  i18n::pack::wr32(&p[16], 2);
+  memcpy(&p[24], "de", 2);
+  memcpy(&p[32], "Deutsch", 7);
+  i18n::pack::wr32(&p[64], r[0].h); i18n::pack::wr32(&p[68], r[1].h);
+  i18n::pack::wr32(&p[72], 0); i18n::pack::wr32(&p[76], (uint32_t)strlen(r[0].t) + 1);
+  memcpy(&p[80], text.data(), text.size());
+  i18n::pack::wr32(&p[4], i18n::pack::crc32(&p[8], size - 8));
+  return p;
+}
+}
+
+TEST(I18nPack, ReadBack) {
+  std::vector<uint8_t> p = tinyPack();
+  i18n::Lang L = {};
+  ASSERT_TRUE(i18n::pack::parse(p.data(), (uint32_t)p.size(), L));
+  EXPECT_EQ(L.id, 7);
+  EXPECT_STREQ(L.code, "de");
+  EXPECT_STREQ(L.name, "Deutsch");
+  EXPECT_EQ(L.count, 2u);
+  i18n::activeRef() = &L;
+  EXPECT_STREQ(TR("Sound"), "Ton");
+  EXPECT_STREQ(TR("Yes"), "Ja");
+  EXPECT_STREQ(TR("No"), "No");
+  i18n::activeRef() = nullptr;
+}
+
+TEST(I18nPack, CrcMatchesZlib) {   // tools/i18n.py writes zlib.crc32
+  EXPECT_EQ(i18n::pack::crc32((const uint8_t*)"123456789", 9), 0xCBF43926u);
+}
+
+TEST(I18nPack, Refused) {
+  i18n::Lang L = {};
+  std::vector<uint8_t> p = tinyPack();
+  EXPECT_FALSE(i18n::pack::parse(p.data(), (uint32_t)p.size() - 1, L));   // cut short
+  p[p.size() - 2] ^= 1;
+  EXPECT_FALSE(i18n::pack::parse(p.data(), (uint32_t)p.size(), L));       // crc
+  p = tinyPack(); p[12] = 2;                                               // a later format
+  i18n::pack::wr32(&p[4], i18n::pack::crc32(&p[8], (uint32_t)p.size() - 8));
+  EXPECT_FALSE(i18n::pack::parse(p.data(), (uint32_t)p.size(), L));
+  p = tinyPack(); i18n::pack::wr32(&p[76], 99);                            // an offset past the text
+  i18n::pack::wr32(&p[4], i18n::pack::crc32(&p[8], (uint32_t)p.size() - 8));
+  EXPECT_FALSE(i18n::pack::parse(p.data(), (uint32_t)p.size(), L));
+  p = tinyPack(); memcpy(&p[0], "\0\0\0\0", 4);                           // marked old
+  EXPECT_FALSE(i18n::pack::parse(p.data(), (uint32_t)p.size(), L));
 }

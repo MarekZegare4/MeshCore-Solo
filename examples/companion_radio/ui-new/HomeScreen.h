@@ -1125,7 +1125,7 @@ public:
         if ((int)d.getTextWidth(t) <= cw - 2) d.drawTextCentered(x0 + cw / 2, yy, t);
         else d.drawTextEllipsized(x0 + 1, yy, cw - 2, t);
       };
-      cell(lab_y, telemetry::LABEL[fields[k]]);
+      cell(lab_y, i18n::tr(telemetry::LABEL[fields[k]]));
       cell(val_y, val);
     }
   }
@@ -1185,7 +1185,7 @@ public:
         if (hint && y + lh >= pill_y) break;   // the hint pill takes the bottom
         char val[20];
         clockFieldValue(rows[k], val, sizeof(val));
-        info::valueRow(d, y, telemetry::LABEL[rows[k]], val, false, m - 2, m);
+        info::valueRow(d, y, i18n::tr(telemetry::LABEL[rows[k]]), val, false, m - 2, m);
       }
     } else {
       if (!synced) {
@@ -1245,7 +1245,7 @@ public:
     if (nf) refresh_sensors();
     for (int k = 0; k < nf && n < 6; k++) {
       if (fields[k] == telemetry::MSGS && unread > 0) continue;   // already a row
-      clockFieldValue(fields[k], add(nullptr, telemetry::LABEL[fields[k]]), sizeof(rows[0].value));
+      clockFieldValue(fields[k], add(nullptr, i18n::tr(telemetry::LABEL[fields[k]])), sizeof(rows[0].value));
     }
     const int rows_h = n * step;
     if (calendar::height(d, ti) + d.getLineHeight() / 2 + rows_h <= bottom - y) {

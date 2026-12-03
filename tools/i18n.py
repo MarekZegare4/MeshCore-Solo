@@ -2,7 +2,10 @@
 """UI translations for the solo firmware (docs/solo/developer/i18n.md).
 
   python3 tools/i18n.py extract   sources -> i18n/solo.pot, merged into i18n/po/*.po
-  python3 tools/i18n.py compile   i18n/po/*.po -> i18n/I18nTables.gen.h
+  python3 tools/i18n.py compile   i18n/po/*.po -> i18n/I18nTables.gen.h (test builds' built-in tables)
+  python3 tools/i18n.py pack [-o DIR] [CODE...]
+                                  i18n/po/<code>.po -> DIR/lang-<code>.bin, the pack the
+                                  configurator puts on a device (i18n/LangPack.h)
   python3 tools/i18n.py check     fail if solo.pot or the header is stale (CI)
   python3 tools/i18n.py stats     translated share and flash bytes per language
 
@@ -13,7 +16,10 @@ compute alike. No dependencies beyond the standard library.
 """
 import os
 import re
+import struct
 import sys
+import time
+import zlib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SRC = os.path.join(ROOT, "examples", "companion_radio")
@@ -464,19 +470,17 @@ def formats(s):
     return [f for f in FMT_RE.findall(s) if f != "%%"]
 
 
-def build_tables():
-    """Returns (header text, errors, stats)."""
-    msgs, errors = extract_messages()
+def language_rows(errors):
+    """[(lid, code, rule, name, rows, done, total)]: each language's sorted (hash, [texts]) rows."""
+    msgs, errs = extract_messages()
+    errors += errs
     keys = {}
     for (ctx, msgid) in msgs:
         h = fnv1a(key_bytes(ctx, msgid))
         if h in keys and keys[h] != (ctx, msgid):
             errors.append("hash collision: %r and %r -- add a context to one" % (keys[h], (ctx, msgid)))
         keys[h] = (ctx, msgid)
-    out = ["// Made by `python3 tools/i18n.py compile` from i18n/po/*.po: do not edit.",
-           "#pragma once", "", "namespace i18n {", "namespace gen {", ""]
-    tails = []
-    stats = []
+    langs = []
     for lid, code, rule, name in read_langs():
         nforms = PLURALS[rule]
         path = os.path.join(PO_DIR, code + ".po")
@@ -515,6 +519,27 @@ def build_tables():
             rows.append((fnv1a(key_bytes(e.ctx, e.msgid)), texts))
             done += 1
         rows.sort(key=lambda r: r[0])
+        langs.append((lid, code, rule, name, rows, done, total))
+    return langs
+
+
+def text_pool(rows):
+    pool = b""
+    offs = []
+    for h, texts in rows:
+        offs.append(len(pool))
+        pool += b"".join(t.encode("utf-8") + b"\0" for t in texts)
+    return pool, offs
+
+
+def build_tables():
+    """Returns (header text, errors, stats)."""
+    errors = []
+    out = ["// Made by `python3 tools/i18n.py compile` from i18n/po/*.po: do not edit.",
+           "#pragma once", "", "namespace i18n {", "namespace gen {", ""]
+    tails = []
+    stats = []
+    for lid, code, rule, name, rows, done, total in language_rows(errors):
         pool = b""
         offs = []
         lits = []
@@ -523,18 +548,16 @@ def build_tables():
             offs.append(len(pool))
             pool += data
             lits.append(c_literal(data))
-        if len(pool) > 0xFFFF:
-            errors.append("%s: %d bytes of text, over the 16-bit offsets" % (code, len(pool)))
         guard = "SOLO_LANG_" + code.upper().replace("-", "_")
         fn = "lang_" + code.replace("-", "_")
-        out.append("#if !defined(SOLO_LANGS_CUSTOM) || defined(%s)" % guard)
+        out.append("#if defined(%s)" % guard)
         out.append("inline const Lang* %s() {" % fn)
         if rows:
             out.append("  static const uint32_t H[] = {")
             for i in range(0, len(rows), 6):
                 out.append("    " + " ".join("0x%08Xu," % h for h, _ in rows[i:i + 6]))
             out.append("  };")
-            out.append("  static const uint16_t O[] = {")
+            out.append("  static const uint32_t O[] = {")
             for i in range(0, len(offs), 10):
                 out.append("    " + " ".join("%d," % o for o in offs[i:i + 10]))
             out.append("  };")
@@ -560,7 +583,7 @@ def build_tables():
         out.append("#endif")
         out.append("")
         tails.append("I18N_GEN_%s" % code.upper().replace("-", "_"))
-        stats.append((code, done, total, len(pool) + 6 * len(rows)))
+        stats.append((code, done, total, len(pool) + 8 * len(rows)))
     out += ["}  // namespace gen", "}  // namespace i18n", "",
             "#define I18N_GEN_LANGS " + " ".join(tails),
             "#define I18N_GEN_IDS " + " ".join(t.replace("I18N_GEN_", "I18N_GEN_ID_") for t in tails),
@@ -588,6 +611,56 @@ def cmd_compile(check=False):
     return 0
 
 
+RULE_INDEX = ["one", "one01", "slavic", "east", "czech", "none"]   # i18n/I18n.h's PluralRule, in order
+PACK_SLOT = 128 * 1024   # i18n/LangPack.h's SLOT_SIZE: the largest pack
+
+
+def make_pack(lid, code, rule, name, rows, stamp):
+    """The pack's bytes (i18n/LangPack.h has the layout)."""
+    pool, offs = text_pool(rows)
+    code_b, name_b = code.encode("utf-8"), name.encode("utf-8")
+    if len(code_b) > 7 or len(name_b) > 31:
+        raise SystemExit("%s: code or name too long for the pack header" % code)
+    body = struct.pack("<BBBBII8s32s", 1, lid, RULE_INDEX.index(rule), 0, len(rows), stamp, code_b, name_b)
+    body += struct.pack("<%dI" % len(rows), *[h for h, _ in rows])
+    body += struct.pack("<%dI" % len(offs), *offs)
+    body += pool
+    size = 12 + len(body)   # magic, crc, size, then the rest
+    tail = struct.pack("<I", size) + body
+    return b"SLNG" + struct.pack("<I", zlib.crc32(tail) & 0xFFFFFFFF) + tail
+
+
+def cmd_pack(args):
+    out_dir = os.path.join(ROOT, "build", "i18n")
+    if args[:1] == ["-o"] and len(args) > 1:
+        out_dir, args = args[1], args[2:]
+    errors = []
+    langs = language_rows(errors)
+    for e in errors:
+        print("error: " + e, file=sys.stderr)
+    if errors:
+        return 1
+    wanted = set(args)
+    unknown = wanted - {l[1] for l in langs}
+    if unknown:
+        print("error: no po/%s.po" % ", po/".join(sorted(unknown)), file=sys.stderr)
+        return 1
+    os.makedirs(out_dir, exist_ok=True)
+    stamp = int(os.environ.get("SOURCE_DATE_EPOCH", time.time()))
+    for lid, code, rule, name, rows, done, total in langs:
+        if wanted and code not in wanted:
+            continue
+        data = make_pack(lid, code, rule, name, rows, stamp)
+        if len(data) > PACK_SLOT:
+            print("error: %s: the pack is %d bytes, over the %d a device holds" % (code, len(data), PACK_SLOT), file=sys.stderr)
+            return 1
+        path = os.path.join(out_dir, "lang-%s.bin" % code)
+        with open(path, "wb") as fh:
+            fh.write(data)
+        print("%s: %d/%d translated, %d bytes -> %s" % (code, done, total, len(data), os.path.relpath(path, ROOT)))
+    return 0
+
+
 def cmd_stats():
     _, errors, stats = build_tables()
     for e in errors:
@@ -608,6 +681,8 @@ def main():
         return cmd_extract(check=True) or cmd_compile(check=True)
     if cmd == "stats":
         return cmd_stats()
+    if cmd == "pack":
+        return cmd_pack(sys.argv[2:])
     print(__doc__)
     return 2
 
