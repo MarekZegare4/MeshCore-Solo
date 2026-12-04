@@ -18,7 +18,11 @@
   #define FEAT_BRIGHTNESS_SETTING         0
   #define FEAT_CLOCK_SECONDS_SETTING      0
   #define FEAT_DISPLAY_ROTATION_SETTING   1
-  #define FEAT_JOYSTICK_ROTATION_SETTING  1
+  #if defined(UI_HAS_JOYSTICK) && UI_HAS_JOYSTICK   // not the T-Echo's buttons nor the T-Echo Lite's keys
+    #define FEAT_JOYSTICK_ROTATION_SETTING  1
+  #else
+    #define FEAT_JOYSTICK_ROTATION_SETTING  0
+  #endif
   #define FEAT_FULL_REFRESH_SETTING       1
 #else
   // OLED build: fast refresh, fixed orientation

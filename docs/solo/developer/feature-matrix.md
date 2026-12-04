@@ -112,7 +112,9 @@ build flag it needs.
 | Screen lock, PIN | yes | yes | yes | yes | yes, slide to unlock |
 | Magnetic cover (`PIN_HALL_SENSOR`) | yes | yes | yes | yes | — |
 | Brightness | yes (OLED, TFT) | — | — | — | yes |
-| Rotation, joystick rotation, full refresh | — | yes | yes | yes | — |
+| Rotation, joystick rotation, full refresh | — (T-Echo Lite: rotation and full refresh) | yes | yes | yes | — |
+
+E-ink S (the T-Echo) gets rotation and full refresh, but no joystick rotation: it has no joystick.
 | Power off | Shutdown page (hibernate) | same | same | same | Settings › System |
 | Firmware update | over USB | same | same | same | over WiFi from GitHub |
 | Screenshot (`ENABLE_SCREENSHOT`) | over USB | same | same | same | side + top button to SD, or over USB |

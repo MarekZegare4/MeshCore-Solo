@@ -227,9 +227,9 @@ chats the lists show (`chats.dm`, `chats.channels`, `chats.rooms`: `All` /
 `Favourites`), the keyboard (`keyboard.alphabet`, `keyboard.additional`;
 on the L1 also `keyboard.type` and, with a CardKB, `keyboard.cardkb`; none
 on a one-button device without a CardKB, whose strip types Latin only), the
-radio's `radio.powersave` (`Off`, `On`, `Max`), and on the e-ink L1s
-`display.rotation`, `display.joystick`, `display.full.refresh` and
-`display.panel.sleep`. Live share's target, `share.to` (a channel's name,
+radio's `radio.powersave` (`Off`, `On`, `Max`), and on e-ink
+`display.rotation`, `display.full.refresh` and `display.panel.sleep`
+(`display.joystick` too on the L1s, which have one). Live share's target, `share.to` (a channel's name,
 else a contact's), and `share.scope` (`Target's` follows the target, or a
 name from the scope list); the channels' own options, as lists of names:
 `channels.favourite`, `channels.muted`, `channels.always` (a sound even in
