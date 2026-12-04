@@ -553,4 +553,38 @@ TEST(CompanionCli, AdcMultiplierUnsupported) {
   EXPECT_EQ(cli("set adc.multiplier 11"), "Error, must be from 0 to 10");
 }
 
+// Hours as upstream takes and gives them (5.5, 5.75) or a clock's 5:30;
+// quarter hours only. Saved as hours.
+TEST(CompanionCli, TimeZoneQuarterHours) {
+  EXPECT_EQ(cli("set tz.offset 5.5"), "OK");
+  EXPECT_EQ(cli("get tz.offset"), "> 5.5");
+  EXPECT_NE(prefsFile().find("tz_offset:5.5000"), std::string::npos) << prefsFile();
+  EXPECT_EQ(cli("set tz.offset -3:30"), "OK");
+  EXPECT_EQ(cli("get tz.offset"), "> -3.5");
+  EXPECT_EQ(cli("set tz.offset 5.75"), "OK");
+  const std::string err = "Error, must be from -12 to +14 in quarter hours (5.5 or 5:30)";
+  EXPECT_EQ(cli("set tz.offset 5.3"), err);
+  EXPECT_EQ(cli("set tz.offset 15"), err);
+  EXPECT_EQ(cli("set tz.offset abc"), err);
+  EXPECT_EQ(cli("get tz.offset"), "> 5.75");
+  EXPECT_EQ(cli("set tz.offset 2"), "OK");
+  EXPECT_EQ(cli("get tz.offset"), "> 2");
+  EXPECT_EQ(cli("set tz.offset 0"), "OK");
+}
+
+// Upstream's "buzzer": the sound switch ("sound"), its replies lower case.
+TEST(CompanionCli, BuzzerIsTheSoundSwitch) {
+  EXPECT_EQ(cli("set buzzer off"), "OK");
+  EXPECT_EQ(cli("get buzzer"), "> off");
+  EXPECT_EQ(get("sound"), "Off");
+  EXPECT_NE(prefsFile().find("buzz_q:1"), std::string::npos) << prefsFile();
+  EXPECT_EQ(cli("set sound Auto"), "OK");
+  EXPECT_EQ(cli("get buzzer"), "> auto");
+  EXPECT_EQ(cli("set buzzer loud"), "Error: state must be on or off");
+  EXPECT_EQ(cli("set buzzer on"), "OK");
+  EXPECT_EQ(cli("get buzzer"), "> on");
+  EXPECT_EQ(get("sound"), "On");
+  EXPECT_NE(prefsFile().find("buzz_q:0"), std::string::npos) << prefsFile();
+}
+
 FIRMWARE_TEST_MAIN()

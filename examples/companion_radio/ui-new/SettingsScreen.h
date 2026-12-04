@@ -183,7 +183,7 @@ class SettingsScreen : public UIScreen {
       } else if (cur >= 0 && isSchemaGroup(i)) {
         for (int k = 0; k < settings::COUNT && _sec_count[cur] < MAX_PER_SEC; k++)
           if (schemaIn(i, settings::ALL[k].section) && settings::shown(settings::ALL[k])) {
-            if (settings::ALL[k].offset == offsetof(NodePrefsFields, tz_offset_hours) && _sec_count[cur] < MAX_PER_SEC - 1)
+            if (settings::ALL[k].offset == offsetof(NodePrefsFields, tz_offset_min) && _sec_count[cur] < MAX_PER_SEC - 1)
               _sec_items[cur][_sec_count[cur]++] = (uint8_t)SET_CLOCK;
             _sec_items[cur][_sec_count[cur]++] = (uint8_t)(SCHEMA_ITEM + k);
             if (settings::ALL[k].offset == offsetof(NodePrefsFields, auto_lock) && _sec_count[cur] < MAX_PER_SEC)

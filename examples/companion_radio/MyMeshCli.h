@@ -82,10 +82,12 @@ bool MyMesh::handleCliCommand(const char* command, char* reply, int n) {
       now = t;
     }
     struct tm lt;
-    int8_t tz = tzHoursAt(_prefs, now);
+    const int16_t tz = tzMinAt(_prefs, now);
     if (!localTm(now, tz, lt)) { snprintf(reply, n, "> not set"); return true; }
-    snprintf(reply, n, "> %04d-%02d-%02d %02d:%02d:%02d UTC%+d%s", lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday,
-             lt.tm_hour, lt.tm_min, lt.tm_sec, (int)tz, _prefs.gps_time_off ? "" : ", set by the GPS too");
+    char zone[12];
+    tzLabel(tz, zone, sizeof(zone));
+    snprintf(reply, n, "> %04d-%02d-%02d %02d:%02d:%02d %s%s", lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday,
+             lt.tm_hour, lt.tm_min, lt.tm_sec, zone, _prefs.gps_time_off ? "" : ", set by the GPS too");
     return true;
   }
   if (memcmp(command, "set pin ", 8) == 0) {
@@ -118,11 +120,18 @@ bool MyMesh::handleCliCommand(const char* command, char* reply, int n) {
 #endif
     return true;
   }
-  if (strcmp(command, "get tz.offset") == 0) { snprintf(reply, n, "> %d", _prefs.tz_offset_hours); return true; }
+  // Hours, as upstream's: 2, -3.5, 5.75 (or 5:45). Quarter hours only, which
+  // every time zone in use is.
+  if (strcmp(command, "get tz.offset") == 0) {
+    char h[8];
+    tzHoursText(_prefs.tz_offset_min, h, sizeof(h));
+    snprintf(reply, n, "> %s", h);
+    return true;
+  }
   if (memcmp(command, "set tz.offset ", 14) == 0) {
-    int tz = atoi(&command[14]);
-    if (tz < -12 || tz > 14) snprintf(reply, n, "Error, must be from -12 to +14");
-    else { _prefs.tz_offset_hours = (int8_t)tz; savePrefs(); snprintf(reply, n, "OK"); }
+    int16_t tz;
+    if (!tzParse(&command[14], tz)) snprintf(reply, n, "Error, must be from -12 to +14 in quarter hours (5.5 or 5:30)");
+    else { _prefs.tz_offset_min = tz; savePrefs(); snprintf(reply, n, "OK"); }
     return true;
   }
 #ifdef ENABLE_WIFI_INTERFACE

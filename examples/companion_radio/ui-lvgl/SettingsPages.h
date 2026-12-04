@@ -766,7 +766,7 @@ void UITask::settingsGroup(int i) {
     listRow(g, i18n::Join(LV_SYMBOL_VOLUME_MAX "  ", TR("Sound")), sub, onOpenSchemaPage, (void*)(uintptr_t)settings::PG_SOUND);
     snprintf(sub, sizeof(sub), TR("Battery display, shutdown at %s, curve"), settingText(*_prefs, SETTING(low_batt_mv), v1, sizeof(v1)));
     listRow(g, i18n::Join(LV_SYMBOL_BATTERY_FULL "  ", TR("Power")), sub, onOpenSchemaPage, (void*)(uintptr_t)PG_POWER);
-    snprintf(sub, sizeof(sub), "%s%s, %s, %s", settingText(*_prefs, SETTING(tz_offset_hours), v1, sizeof(v1)),
+    snprintf(sub, sizeof(sub), "%s%s, %s, %s", settingText(*_prefs, SETTING(tz_offset_min), v1, sizeof(v1)),
              inSummerTime(*_prefs, rtc_clock.getCurrentTime()) ? TR(" summer") : "", _prefs->clock_12h ? "12 h" : "24 h",
              _prefs->units_imperial ? TR("imperial") : TR("metric"));
     listRow(g, i18n::Join(UI_SYMBOL_CLOCK "  ", TR("Time & units")), sub, onOpenSchemaPage, (void*)(uintptr_t)PG_TIME);

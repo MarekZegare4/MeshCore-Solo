@@ -7,7 +7,7 @@
 //
 // Each entry picks one of `count` values. By default the NodePrefs field is a
 // uint8_t holding that index; with a `values` table the field (1, 2 or 4 bytes,
-// `size`) holds values[index] instead -- seconds, millivolts, an hour offset,
+// `size`) holds values[index] instead -- seconds, millivolts, a time zone's minutes,
 // or {1, 0} for a switch whose field is stored inverted. count == 2 with no
 // option labeller is an on/off switch. A `bit` mask makes it a switch over that
 // one bit of a uint8_t field; size FLOAT_X100 is a float field with values in
@@ -171,12 +171,14 @@ static void optLowBatt(uint8_t v, char* b, int n, const NodePrefs&) {
   else if (mv % 100) snprintf(b, n, "%ld.%02ld V", (long)(mv / 1000), (long)(mv % 1000 / 10));
   else snprintf(b, n, "%ld.%ld V", (long)(mv / 1000), (long)(mv % 1000 / 100));
 }
-static const int32_t TZ[] = { -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0,
-                              1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 };
-static void optTz(uint8_t v, char* b, int n, const NodePrefs&) {
-  const int32_t h = at(TZ, v);
-  if (h == 0) snprintf(b, n, "UTC"); else snprintf(b, n, "UTC%+ld", (long)h);
-}
+// Minutes from UTC: every offset in use (the half and quarter hours: Marquesas,
+// Newfoundland, Iran, Afghanistan, India, Nepal, Myanmar, Eucla, South
+// Australia, Lord Howe, Chatham). Another quarter hour, set from the console,
+// shows as one more choice.
+static const int32_t TZ[] = { -720, -660, -600, -570, -540, -480, -420, -360, -300, -240, -210, -180,
+                              -120, -60, 0, 60, 120, 180, 210, 240, 270, 300, 330, 345, 360, 390,
+                              420, 480, 525, 540, 570, 600, 630, 660, 720, 765, 780, 840 };
+static void optTz(uint8_t v, char* b, int n, const NodePrefs&) { tzLabel((int16_t)at(TZ, v), b, n); }
 // The same steps as ui-new's Tools > Auto-Advert.
 static const int32_t AUTO_ADVERT[] = { 0, 30, 60, 120, 300, 600, 1800, 3600 };
 static void optAutoAdvert(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, at(AUTO_ADVERT, v), TRN("Off")); }
@@ -464,7 +466,7 @@ static const Setting ALL[] = {
   MAP("GPS power saving", "Sleep between fixes", SEC_POWER, gps_interval, GPS_DUTY, optGpsDuty, applyGpsDuty),
 #endif
 
-  MAP("Time zone", "Winter time: the clock and alarm", SEC_TIME, tz_offset_hours, TZ, optTz, nullptr),
+  MAP("Time zone", "Winter time: the clock and alarm", SEC_TIME, tz_offset_min, TZ, optTz, nullptr),
   IDX("Summer time", "An hour ahead, changed by itself", SEC_TIME, dst_rule, NodePrefs::DST_COUNT, optDst, nullptr),
   SW("12-hour clock", "AM / PM instead of 24 h", SEC_TIME, clock_12h, nullptr),
 #if FEAT_CLOCK_SECONDS_SETTING   // not on e-ink: no redraw every second

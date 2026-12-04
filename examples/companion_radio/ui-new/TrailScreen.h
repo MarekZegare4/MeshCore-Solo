@@ -742,7 +742,7 @@ private:
       if (idx < 0) break;
       const TrailPoint& pt = _store->at(idx);
 
-      time_t lt = (time_t)((int32_t)pt.ts + (int32_t)tzHoursAt(p, pt.ts) * 3600);
+      time_t lt = (time_t)((int32_t)pt.ts + (int32_t)tzMinAt(p, pt.ts) * 60);
       struct tm* ti = gmtime(&lt);
 
       char dist[12];

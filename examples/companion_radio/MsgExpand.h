@@ -33,7 +33,7 @@ struct BotInbound {
 
 inline void expandMsg(const char* tmpl, char* out, int out_len,
                       double lat, double lon, bool gps_valid,
-                      uint32_t utc_ts, int8_t tz_hours,
+                      uint32_t utc_ts, int16_t tz_min,
                       SensorManager* sm = nullptr,
                       float batt_volts  = -1.0f,
                       const char* sender_name = nullptr,
@@ -100,7 +100,7 @@ inline void expandMsg(const char* tmpl, char* out, int out_len,
       APPEND(lb, strlen(lb)); p += 5;
     } else if (strncmp(p, "{time}", 6) == 0) {
       struct tm ti;
-      if (localTm(utc_ts, tz_hours, ti)) {
+      if (localTm(utc_ts, tz_min, ti)) {
         char tb[8];
         snprintf(tb, sizeof(tb), "%02d:%02d", ti.tm_hour, ti.tm_min);
         APPEND(tb, strlen(tb));

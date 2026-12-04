@@ -152,7 +152,7 @@
 
     function prepare(inst) {
       inst.call('sim_test_sync_time', 'number', ['number'], [Date.now() / 1000]);
-      inst.call('sim_test_set_timezone_hours', 'number', ['number'], [-Math.round(new Date().getTimezoneOffset() / 60)]);
+      inst.call('sim_test_set_timezone_minutes', 'number', ['number'], [-new Date().getTimezoneOffset()]);
       inst.call('sim_test_disable_screen_timeout', 'number');
     }
 

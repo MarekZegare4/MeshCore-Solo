@@ -142,7 +142,7 @@ void UITask::buildBot() {
     if (log.count() == 0) label(g, TR("No replies yet"), THEME_FONT_BODY, theme::TEXT_MUTED);
     for (int i = 0; i < log.count(); i++) {
       const BotLogEntry& e = log.at(i);
-      const uint32_t t = e.ts + (int32_t)tzHoursAt(p, e.ts) * 3600;
+      const uint32_t t = e.ts + (int32_t)tzMinAt(p, e.ts) * 60;
       static const char* const WHERE[] = { TRN("DM"), TRN("channel"), TRN("room") };
       char hd[64];
       snprintf(hd, sizeof(hd), "%02u:%02u  %s  (%s)", (unsigned)(t / 3600 % 24), (unsigned)(t / 60 % 60),

@@ -49,6 +49,62 @@ static inline float defaultRepeaterFreqForBand(float companion_freq) {
 #define ADVERT_SOUND_SCOPE_ALL        0
 #define ADVERT_SOUND_SCOPE_ZERO_HOP   1
 
+// Time zones: minutes from UTC, -12 h to +14 h in quarter hours (India +5:30,
+// Nepal +5:45, Newfoundland -3:30, the Chatham Islands +12:45).
+static const int16_t TZ_MIN_LO = -12 * 60, TZ_MIN_HI = 14 * 60;
+// Hours (upstream's float, 5.75) to minutes, rounded to a quarter hour and kept in range.
+static inline int16_t tzMinFromHours(float h) {
+  int q = (int)(h * 4 + (h < 0 ? -0.5f : 0.5f));
+  if (q < TZ_MIN_LO / 15) q = TZ_MIN_LO / 15;
+  if (q > TZ_MIN_HI / 15) q = TZ_MIN_HI / 15;
+  return (int16_t)(q * 15);
+}
+// Text to minutes: hours, as upstream takes them ("2", "-3.5", "5.75") or as
+// a clock reads them ("+5:30"). False for anything else, or an offset that
+// isn't a quarter hour from -12 to +14.
+static inline bool tzParse(const char* s, int16_t& out) {
+  while (*s == ' ') s++;
+  const int sign = *s == '-' ? -1 : 1;
+  if (*s == '+' || *s == '-') s++;
+  if (*s < '0' || *s > '9') return false;
+  long h = 0, m = 0;
+  while (*s >= '0' && *s <= '9') { h = h * 10 + (*s++ - '0'); if (h > 99) return false; }
+  if (*s == ':') {
+    s++;
+    if (s[0] < '0' || s[0] > '5' || s[1] < '0' || s[1] > '9') return false;
+    m = (s[0] - '0') * 10 + (s[1] - '0');
+    s += 2;
+  } else if (*s == '.') {
+    long frac = 0, scale = 1;
+    if (s[1] < '0' || s[1] > '9') return false;
+    for (s++; *s >= '0' && *s <= '9'; s++) {
+      if (scale >= 10000) return false;
+      frac = frac * 10 + (*s - '0'); scale *= 10;
+    }
+    if (frac * 60 % scale) return false;
+    m = frac * 60 / scale;
+  }
+  while (*s == ' ') s++;
+  if (*s) return false;
+  const long t = sign * (h * 60 + m);
+  if (t % 15 || t < TZ_MIN_LO || t > TZ_MIN_HI) return false;
+  out = (int16_t)t;
+  return true;
+}
+// Minutes as hours, the way upstream's `get tz.offset` gives them: 2, -3.5, 5.75.
+static inline void tzHoursText(int16_t min, char* b, int n) {
+  static const char* const FRAC[4] = { "", ".25", ".5", ".75" };
+  const int a = min < 0 ? -min : min;
+  snprintf(b, n, "%s%d%s", min < 0 ? "-" : "", a / 60, FRAC[a % 60 / 15]);
+}
+// Minutes as a label: UTC, UTC+2, UTC-3:30, UTC+5:45.
+static inline void tzLabel(int16_t min, char* b, int n) {
+  const int a = min < 0 ? -min : min;
+  if (!min) snprintf(b, n, "UTC");
+  else if (a % 60) snprintf(b, n, "UTC%c%d:%02d", min < 0 ? '-' : '+', a / 60, a % 60);
+  else snprintf(b, n, "UTC%c%d", min < 0 ? '-' : '+', a / 60);
+}
+
 // The settings' fields. NodePrefs (below) adds how they're saved: /prefs.json,
 // one key per field (NodePrefs::structure()). A new field goes anywhere here
 // and gets a key there; a file without it leaves the default (MyMesh's
@@ -215,7 +271,7 @@ struct NodePrefsFields {
   uint8_t display_brightness;   // 0=min..4=max, default 2 (medium)
   uint16_t auto_off_secs;       // display auto-off: 0=never, else seconds (default 15)
   uint8_t  auto_lock;           // 0=disabled, 1=lock screen when display turns off
-  int8_t tz_offset_hours;       // timezone offset from UTC, -12..+14 (default 0)
+  int16_t tz_offset_min;        // time zone offset from UTC in minutes, -12 h..+14 h in quarter hours (default 0)
   uint8_t  display_rotation;    // 0-3; only used on e-ink displays
   uint8_t  joystick_rotation;   // 0-3 steps CW; independent of display_rotation
   uint8_t  eink_full_refresh_every; // index into {0,5,10,20,30}: full refresh every N partials (0=off)
@@ -291,8 +347,8 @@ struct NodePrefsFields {
   uint8_t  clock_hide_seconds; // 0=show HH:MM:SS/refresh 1s (default), 1=hide/refresh 60s
   uint8_t  clock_12h;          // 0=24h (default), 1=12h with AM/PM
   // Summer time: the rule that puts the clock an hour ahead for part of the
-  // year, on top of tz_offset_hours (then the standard, winter offset). Every
-  // local time goes through tzHoursAt() below.
+  // year, on top of tz_offset_min (then the standard, winter offset). Every
+  // local time goes through tzMinAt() below.
   enum : uint8_t { DST_OFF, DST_EU, DST_US, DST_AU, DST_NZ, DST_COUNT };
   uint8_t  dst_rule;
   // 1: a GPS fix leaves the clock alone (a spoofed GPS, a clock set by hand). Default 0.
@@ -940,7 +996,11 @@ class NodePrefs : public NodePrefsFields, public ConfigSerializer {
     s.def("auto_add", autoadd_config); s.def("man_add", manual_add_contacts);
     s.def("tel_base", telemetry_mode_base); s.def("tel_loc", telemetry_mode_loc);
     s.def("tel_env", telemetry_mode_env);
-    s.def("tz_offset", tz_offset_hours);
+    // Hours as upstream keeps them (a float: 5.5, 5.75), so a file from
+    // before quarter hours, "tz_offset:2", reads as it was written.
+    float tz = tz_offset_min / 60.0f;
+    s.def("tz_offset", tz);
+    tz_offset_min = tzMinFromHours(tz);
     s.def("ble_name", ble_name, sizeof(ble_name)); s.def("adc_mult", adc_multiplier);
   }
 
@@ -1241,29 +1301,29 @@ static inline bool inSummerTime(const NodePrefs& p, uint32_t utc) {
   };
   if (p.dst_rule == NodePrefs::DST_OFF || p.dst_rule >= NodePrefs::DST_COUNT || utc < 1000000000UL) return false;
   const Rule& r = RULES[p.dst_rule - 1];
-  const int64_t std_off = r.utc ? 0 : (int64_t)p.tz_offset_hours * 3600;
-  time_t lt = (time_t)((int64_t)utc + (int64_t)p.tz_offset_hours * 3600);
+  const int64_t std_off = r.utc ? 0 : (int64_t)p.tz_offset_min * 60;
+  time_t lt = (time_t)((int64_t)utc + (int64_t)p.tz_offset_min * 60);
   const int y = gmtime(&lt)->tm_year + 1900;
   const int64_t on  = (int64_t)nthSunday(y, r.on_mon, r.on_nth) * 86400 + r.on_hour * 3600 - std_off;
   const int64_t off = (int64_t)nthSunday(y, r.off_mon, r.off_nth) * 86400 + r.off_hour * 3600 - std_off;
   const int64_t t = utc;
   return on < off ? (t >= on && t < off) : (t >= on || t < off);   // southern summers span New Year
 }
-// The offset from UTC in force at `utc`, in hours: the time zone plus summer time.
-static inline int8_t tzHoursAt(const NodePrefs& p, uint32_t utc) {
-  return (int8_t)(p.tz_offset_hours + (inSummerTime(p, utc) ? 1 : 0));
+// The offset from UTC in force at `utc`, in minutes: the time zone plus summer time.
+static inline int16_t tzMinAt(const NodePrefs& p, uint32_t utc) {
+  return (int16_t)(p.tz_offset_min + (inSummerTime(p, utc) ? 60 : 0));
 }
-static inline int8_t tzHoursAt(const NodePrefs* p, uint32_t utc) { return p ? tzHoursAt(*p, utc) : 0; }
+static inline int16_t tzMinAt(const NodePrefs* p, uint32_t utc) { return p ? tzMinAt(*p, utc) : 0; }
 // The local hour from a UTC time; false while the clock isn't set.
-static inline bool localHour(uint32_t utc, int8_t tz_hours, int& h) {
+static inline bool localHour(uint32_t utc, int16_t tz_min, int& h) {
   if (utc < 1000000000UL) return false;
-  h = (int)(((int64_t)utc + (int64_t)tz_hours * 3600) / 3600 % 24);
+  h = (int)(((int64_t)utc + (int64_t)tz_min * 60) / 3600 % 24);
   return true;
 }
 // A UTC time as the local calendar date and time; false while the clock isn't set.
-static inline bool localTm(uint32_t utc, int8_t tz_hours, struct tm& out) {
+static inline bool localTm(uint32_t utc, int16_t tz_min, struct tm& out) {
   if (utc < 1000000000UL) return false;
-  time_t t = (time_t)((int64_t)utc + (int64_t)tz_hours * 3600);
+  time_t t = (time_t)((int64_t)utc + (int64_t)tz_min * 60);
   out = *gmtime(&t);
   return true;
 }
@@ -1275,14 +1335,14 @@ static inline uint32_t utcFromLocal(const NodePrefs& p, int y, int mo, int d, in
   if (y < 2024 || y > 2105 || mo < 1 || mo > 12 || d < 1 || d > DAYS[mo - 1] || h < 0 || h > 23 || mi < 0 || mi > 59 || s < 0 || s > 59) return 0;
   if (mo == 2 && d == 29 && !(y % 4 == 0 && (y % 100 != 0 || y % 400 == 0))) return 0;
   const int64_t local = (int64_t)daysFromCivil(y, mo, d) * 86400 + h * 3600 + mi * 60 + s;
-  int64_t utc = local - (int64_t)tzHoursAt(p, (uint32_t)(local - p.tz_offset_hours * 3600)) * 3600;
-  utc = local - (int64_t)tzHoursAt(p, (uint32_t)utc) * 3600;
+  int64_t utc = local - (int64_t)tzMinAt(p, (uint32_t)(local - p.tz_offset_min * 60)) * 60;
+  utc = local - (int64_t)tzMinAt(p, (uint32_t)utc) * 60;
   return (uint32_t)utc;
 }
 // Settings > Sound > Quiet hours in force at `utc` (never with the clock unset).
 static inline bool inQuietHours(const NodePrefs& p, uint32_t utc) {
   int h;
-  return p.quiet_hours && localHour(utc, tzHoursAt(p, utc), h) && hourInWindow(h, p.quiet_from, p.quiet_to);
+  return p.quiet_hours && localHour(utc, tzMinAt(p, utc), h) && hourInWindow(h, p.quiet_from, p.quiet_to);
 }
 
 // Bounds for a usable repeater radio profile. The frequency range is passed in

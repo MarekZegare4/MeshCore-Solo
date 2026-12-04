@@ -195,7 +195,8 @@ so its documentation applies:
 | `gps fix`, `gps once`, `gps sync`, `gps firstfix 2m`, `gps fix_stats`, `gps diag` | The last fix; one fix now; the clock from the next fix; how long to search before the first fix (`0` no limit); time to fix; what the receiver sent |
 | `lang`, `lang delete` | The language pack on the device (put on by the configurator or `tools/langpack.py`); take it off: English again (ESP32 boards, nRF52 boards with QSPI flash) |
 | `get adc.multiplier`, `set adc.multiplier 1.5` | Battery voltage scale, on the boards that have one (`0` the board's own) |
-| `get tz.offset`, `set tz.offset 1` | Time zone, in hours from UTC (the winter one when summer time is on) |
+| `get tz.offset`, `set tz.offset 1` | Time zone, in hours from UTC (the winter one when summer time is on), in quarter hours: `5.5` or `5:30`, `5.75`, `-3.5` |
+| `get buzzer`, `set buzzer off` | The sound switch, as upstream names it: `on`, `off` (or `auto`); the same as the `sound` key |
 | `clock`, `time 2026-11-14 12:30`, `time 1794655800` | The local date and time; set it as local time or as seconds since 1970 (UTC), back too |
 | `get lat`, `set lat …`, `get lon`, `set lon …` | The fixed position |
 | `ver`, `board` | Firmware version, hardware |

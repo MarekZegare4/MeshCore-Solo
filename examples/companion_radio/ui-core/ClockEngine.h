@@ -70,12 +70,12 @@ private:
   // meant to be after its start (02:30 rings at 03:30). Summer time ending
   // repeats one: the first of the two counts.
   int64_t wallToUtc(int64_t local) const {
-    const int8_t tz = _prefs->tz_offset_hours;
-    for (int8_t h = tz + 1; h >= tz; h--) {   // the summer offset gives the earlier instant
-      int64_t u = local - (int64_t)h * 3600;
-      if (tzHoursAt(_prefs, (uint32_t)u) == h) return u;
+    const int16_t tz = _prefs->tz_offset_min;
+    for (int16_t m = tz + 60; m >= tz; m -= 60) {   // the summer offset gives the earlier instant
+      int64_t u = local - (int64_t)m * 60;
+      if (tzMinAt(_prefs, (uint32_t)u) == m) return u;
     }
-    return local - (int64_t)tz * 3600;          // skipped
+    return local - (int64_t)tz * 60;            // skipped
   }
 
   // Next absolute wall instant matching alarm_hour:alarm_min in local time,
@@ -86,7 +86,7 @@ private:
   // is turned into UTC with that day's offset, so summer time starting or
   // ending in between doesn't move it.
   uint32_t computeAlarmNextFire(uint32_t now_wall) const {
-    int64_t now_local = (int64_t)now_wall + (int64_t)tzHoursAt(_prefs, now_wall) * 3600;
+    int64_t now_local = (int64_t)now_wall + (int64_t)tzMinAt(_prefs, now_wall) * 60;
     time_t t = (time_t)now_local;
     struct tm* ti = gmtime(&t);
     int64_t sod = ti->tm_hour * 3600 + ti->tm_min * 60 + ti->tm_sec;  // secs since local midnight
@@ -115,7 +115,7 @@ private:
     // A time zone change (Settings, CLI tz.offset, the app) or summer time
     // starting / ending moves the local alarm time: reschedule here rather
     // than trusting every caller to say so.
-    const int8_t tz = tzHoursAt(_prefs, now_wall);
+    const int16_t tz = tzMinAt(_prefs, now_wall);
     if (_alarm_tz != tz) { _alarm_tz = tz; _alarm_next_fire = 0; }
     if (_alarm_next_fire == 0) _alarm_next_fire = computeAlarmNextFire(now_wall);
     if (now_wall < _alarm_next_fire) return;
@@ -140,7 +140,7 @@ private:
   NodePrefs*    _prefs  = nullptr;
   UiEventQueue* _events = nullptr;
   uint32_t _alarm_next_fire = 0;   // unix; 0 = (re)compute lazily once time is valid
-  int8_t   _alarm_tz = 0;          // the offset (tzHoursAt) _alarm_next_fire was computed with
+  int16_t  _alarm_tz = 0;          // the offset (tzMinAt) _alarm_next_fire was computed with
   uint32_t _alarm_check_ms  = 0;   // throttle the wall-clock read to ~2 Hz
   bool     _timer_running = false;
   uint32_t _timer_deadline_ms = 0;

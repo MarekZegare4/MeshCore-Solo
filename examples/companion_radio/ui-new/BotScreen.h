@@ -191,7 +191,7 @@ public:
     drawList(display, log.count(), _sel, _scroll, [&](int i, int y, bool sel, int reserve) {
       drawRowSelection(display, y, sel, reserve);
       char line[200];
-      botcfg::logLine(log.at(i), tzHoursAt(_prefs, log.at(i).ts), line, sizeof(line));
+      botcfg::logLine(log.at(i), tzMinAt(_prefs, log.at(i).ts), line, sizeof(line));
       char filt[200];
       display.translateUTF8ToBlocks(filt, line, sizeof(filt));
       int r = display.drawTextEllipsized(2, y, display.width() - 2 - reserve, filt, sel);

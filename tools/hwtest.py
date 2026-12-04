@@ -308,10 +308,10 @@ def t_clock(d, out):
         now = int(time.time())
         r = d.cli.get(f"time {now - 120}")
         check(abs(device_time(d) - (now - 120)) <= 3, f"time <seconds>: {r!r}, the device at {device_time(d)}")
-        m = re.search(r"UTC([+-]\d+)", r)
+        m = re.search(r"UTC(?:([+-])(\d+)(?::(\d\d))?)?\b", r)   # UTC, UTC+2, UTC-3:30
         check(m, f"no UTC offset in {r!r}")
-        tz = int(m.group(1))
-        local = datetime.datetime.fromtimestamp(now - 600, datetime.timezone.utc) + datetime.timedelta(hours=tz)
+        tz = (-1 if m.group(1) == "-" else 1) * (int(m.group(2) or 0) * 60 + int(m.group(3) or 0))
+        local = datetime.datetime.fromtimestamp(now - 600, datetime.timezone.utc) + datetime.timedelta(minutes=tz)
         r = d.cli.get("time " + local.strftime("%Y-%m-%d %H:%M"))
         want = (now - 600) // 60 * 60
         check(abs(device_time(d) - want) <= 3, f"time <local>: {r!r}, the device at {device_time(d)}, not {want}")
@@ -326,7 +326,8 @@ def t_clock(d, out):
         app_set_time(d, int(time.time()))
     drift = device_time(d) - int(time.time())
     check(abs(drift) <= 3, f"the clock {drift} s off after the test")
-    return f"UTC{tz:+d}, CLI back 2 and 10 min, the app back 30 min taken and 2.5 h refused"
+    zone = f"UTC{'-' if tz < 0 else '+'}{abs(tz) // 60}" + (f":{abs(tz) % 60:02d}" if tz % 60 else "")
+    return f"{zone}, CLI back 2 and 10 min, the app back 30 min taken and 2.5 h refused"
 
 
 def opts(d, key):
@@ -431,6 +432,55 @@ def t_persist(d, out):
     finally:
         d.cli.put(f"set {key} {o['value']}")
     return "kept over a restart" + (", saved by the batch's idle timeout" if batch else "")
+
+
+@test("time-zone", needs_reboot=True)
+def t_time_zone(d, out):
+    """A half-hour time zone (upstream's hours, 5.5): the clock's local time
+    moves by its minutes, and it is there after a restart; an offset that
+    isn't a quarter hour is refused."""
+    was = d.cli.get("get tz.offset")
+    if d.cli.run("set tz.offset 5.5") != "OK":
+        raise Skip("whole hours only (older firmware)")
+    try:
+        check(d.cli.get("get tz.offset") == "5.5", "5.5 doesn't read back")
+        check(d.cli.run("set tz.offset 5.3").startswith("Error"), "5.3 taken")
+        check(d.cli.put("set tz.offset +5:45") and d.cli.get("get tz.offset") == "5.75", "+5:45 isn't 5.75")
+        d.cli.put("set tz.offset 5.5")
+        r = d.cli.get("clock")
+        m = re.search(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) UTC([+-])(\d+):(\d\d)", r)
+        check(m, f"no half-hour offset in {r!r}")
+        off = (-1 if m.group(2) == "-" else 1) * (int(m.group(3)) * 60 + int(m.group(4)))
+        check(off in (330, 390), f"UTC{m.group(2)}{m.group(3)}:{m.group(4)}, not 5:30 (6:30 in summer time)")
+        local = datetime.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S").replace(tzinfo=datetime.timezone.utc)
+        utc = local - datetime.timedelta(minutes=off)
+        drift = utc.timestamp() - time.time()
+        # A wrong offset is a quarter hour out at least; the clock itself may
+        # be seconds behind after a restart (the clock test checks that).
+        check(abs(drift) <= 60, f"the local time {m.group(1)} is {drift:+.0f} s off UTC+{off // 60}:{off % 60:02d}")
+        d.reboot()
+        check(d.cli.get("get tz.offset") == "5.5", "5.5 wasn't kept over a restart")
+    finally:
+        d.cli.put(f"set tz.offset {was}")
+    return f"UTC+{off // 60}:{off % 60:02d} on the clock, kept over a restart, {was} put back"
+
+
+@test("buzzer")
+def t_buzzer(d, out):
+    """Upstream's "buzzer" is the sound switch ("sound")."""
+    r = d.cli.run("get buzzer")
+    if not r.startswith("> "):
+        raise Skip("no buzzer command (no buzzer, or older firmware)")
+    was = d.cli.get("get sound")
+    try:
+        d.cli.put("set buzzer off")
+        check(d.cli.get("get buzzer") == "off" and d.cli.get("get sound") == "Off", "buzzer off isn't sound Off")
+        d.cli.put("set buzzer on")
+        check(d.cli.get("get buzzer") == "on" and d.cli.get("get sound") == "On", "buzzer on isn't sound On")
+        check(d.cli.run("set buzzer loud").startswith("Error"), "loud taken")
+    finally:
+        d.cli.put(f"set sound {was}")
+    return f"off and on as the sound switch, {was} put back"
 
 
 @test("pages")
@@ -2185,42 +2235,56 @@ def suite(d, args, want):
         d.cli.get("usb clear")
     m0 = mem(d)
     up = m0[1] if m0 else None
-    for rnd in range(args.repeat):
-        if args.repeat > 1:
-            print(f" round {rnd + 1}/{args.repeat}")
-        for name, fn, rb in TESTS:
-            if want and name not in want:
-                continue
-            if rb and not args.reboot and not (want and name in want):
-                continue
-            d.current = name
-            r, trace = run_one(name, fn, d, out)
-            if r["status"] == "ERROR" and re.search(r"PortNotOpen|SerialException|Errno 6|Device not configured", r["note"]):
-                d.close()   # the link went (a restart gone wrong): back to the same board, if it comes
-                p = wait_port(40, board=d.board, prefer=d.port)
-                if not p:
-                    results.append(r); show(r)
-                    print("  the device is gone: the rest skipped")
-                    break
-                d.port = p
-                d.open()
-            if trace:
-                (out / f"{name}.trace.txt").write_text(trace)
-            m = None
-            try:
-                m = mem(d)
-            except (DeviceError, serial.SerialException, OSError):
-                pass
-            if m and up is not None and not rb and m[1] < up:   # the clock since boot went back: it restarted
-                r["status"], r["note"] = "FAIL", f"the device restarted during this test ({r['note']})".rstrip(" ()")
+    # The tests read the screen's texts in English (alerts, labels): a
+    # language pack's language is put back after them.
+    lang = d.cli.run("get display.language")
+    lang = lang[2:] if lang.startswith("> ") and lang[2:] != "English" else None
+    if lang:
+        d.cli.put("set display.language English")
+        print(f"  the screen in English for the tests, {lang} after")
+    try:
+        for rnd in range(args.repeat):
+            if args.repeat > 1:
+                print(f" round {rnd + 1}/{args.repeat}")
+            for name, fn, rb in TESTS:
+                if want and name not in want:
+                    continue
+                if rb and not args.reboot and not (want and name in want):
+                    continue
+                d.current = name
+                r, trace = run_one(name, fn, d, out)
+                if r["status"] == "ERROR" and re.search(r"PortNotOpen|SerialException|Errno 6|Device not configured", r["note"]):
+                    d.close()   # the link went (a restart gone wrong): back to the same board, if it comes
+                    p = wait_port(40, board=d.board, prefer=d.port)
+                    if not p:
+                        results.append(r); show(r)
+                        print("  the device is gone: the rest skipped")
+                        break
+                    d.port = p
+                    d.open()
+                if trace:
+                    (out / f"{name}.trace.txt").write_text(trace)
+                m = None
+                try:
+                    m = mem(d)
+                except (DeviceError, serial.SerialException, OSError):
+                    pass
+                if m and up is not None and not rb and m[1] < up:   # the clock since boot went back: it restarted
+                    r["status"], r["note"] = "FAIL", f"the device restarted during this test ({r['note']})".rstrip(" ()")
+                if m:
+                    up = m[1]
+                r["round"] = rnd + 1
+                results.append(r)
+                show(r)
+            m = mem(d)
             if m:
-                up = m[1]
-            r["round"] = rnd + 1
-            results.append(r)
-            show(r)
-        m = mem(d)
-        if m:
-            marks.append(m[0])
+                marks.append(m[0])
+    finally:
+        if lang:
+            try:
+                d.cli.put(f"set display.language {lang}")
+            except (DeviceError, serial.SerialException, OSError) as e:
+                print(f"  display.language not put back to {lang}: {e}")
     if m0 and marks:   # free heap: the first round's end against the last's (or the start against the end)
         base, last = (marks[0], marks[-1]) if len(marks) > 1 else (m0[0], marks[-1])
         drop = base - last

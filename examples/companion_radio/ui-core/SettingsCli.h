@@ -1121,6 +1121,26 @@ static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
   if (chatHistory(core, cmd, reply, n)) return true;
   if (battCurve(p, cmd, reply, n)) return true;
   if (repeaterScopes(p, cmd, reply, n)) return true;
+#ifdef PIN_BUZZER
+  // Upstream's name for the sound switch, with its replies: "get buzzer" /
+  // "set buzzer on|off" (and auto, which upstream hasn't). The "sound" key.
+  if (!strcmp(cmd, "get buzzer") && s_host) {
+    const int m = s_host->frontValue(UiCoreHost::FK_SOUND);
+    if (m < 0) return false;
+    snprintf(reply, n, "> %s", m == soundctl::MODE_OFF ? "off" : m == soundctl::MODE_AUTO ? "auto" : "on");
+    return true;
+  }
+  if (!strncmp(cmd, "set buzzer ", 11) && s_host) {
+    const char* v = cmd + 11;
+    const int m = !strcmp(v, "on") ? soundctl::MODE_ON : !strcmp(v, "off") ? soundctl::MODE_OFF
+                : !strcmp(v, "auto") ? soundctl::MODE_AUTO : -1;
+    if (m < 0) { snprintf(reply, n, "Error: state must be on or off"); return true; }
+    s_host->setFrontValue(UiCoreHost::FK_SOUND, m);
+    the_mesh.savePrefs();
+    snprintf(reply, n, "OK");
+    return true;
+  }
+#endif
   if (!strcmp(cmd, "keys") || !strncmp(cmd, "keys ", 5)) {   // the key names, a frame's worth a page
     int page = cmd[4] ? atoi(cmd + 5) : 1, pg = 1, o = 0;
     bool more = false;

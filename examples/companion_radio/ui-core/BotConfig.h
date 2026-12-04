@@ -155,9 +155,9 @@ static const char* GAP_LABELS[NodePrefs::BOT_GAP_COUNT + 1] = { "10s", "30s", "1
 // message it answers; {loc} / {time} and the sensor ones come from here.
 // Most useful first (a frontend short of room shows a prefix).
 // A log entry's one-line form: "14:30 Bob: !snr > SNR 6.5dB ...", the time
-// local (tz hours); a room / channel entry marked with # / @.
-static void logLine(const BotLogEntry& e, int8_t tz, char* out, size_t n) {
-  uint32_t t = e.ts + (int32_t)tz * 3600;
+// local (tz: minutes from UTC); a room / channel entry marked with # / @.
+static void logLine(const BotLogEntry& e, int16_t tz, char* out, size_t n) {
+  uint32_t t = e.ts + (int32_t)tz * 60;
   const char* mark = e.where == BotLog::CHANNEL ? "#" : e.where == BotLog::ROOM ? "@" : "";
   snprintf(out, n, "%02u:%02u %s%s: %s > %s", (unsigned)(t / 3600 % 24), (unsigned)(t / 60 % 60), mark,
            e.who[0] ? e.who : "?", e.req, e.reply);

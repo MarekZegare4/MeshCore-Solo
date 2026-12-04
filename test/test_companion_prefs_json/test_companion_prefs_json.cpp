@@ -102,7 +102,7 @@ TEST(NodePrefsJson, EveryFieldRoundTrips) {
 TEST(NodePrefsJson, UpstreamKeysWhereUpstreamHasThem) {
   NodePrefs a;
   strcpy(a.node_name, "Kraków 1");
-  a.freq = 869.618f; a.sf = 8; a.tx_power_dbm = 22; a.client_repeat = 1; a.tz_offset_hours = 2;
+  a.freq = 869.618f; a.sf = 8; a.tx_power_dbm = 22; a.client_repeat = 1; a.tz_offset_min = 120;
   StringOut out;
   ASSERT_TRUE(a.saveSerial(out));
   const std::string& t = out.text;
@@ -111,13 +111,89 @@ TEST(NodePrefsJson, UpstreamKeysWhereUpstreamHasThem) {
   EXPECT_NE(std::string::npos, t.find("sf:8"));
   EXPECT_NE(std::string::npos, t.find("tx:22"));
   EXPECT_NE(std::string::npos, t.find("repeat:{disable:0}"));
-  EXPECT_NE(std::string::npos, t.find("tz_offset:2"));
+  EXPECT_NE(std::string::npos, t.find("tz_offset:2.0000"));   // hours, a float, as upstream's
+}
+
+// The time zone is minutes on the device, hours in the file: a file from
+// before quarter hours (whole hours) or from upstream (a float) reads as written.
+TEST(NodePrefsJson, TimeZoneHoursInTheFile) {
+  struct { const char* file; int16_t min; } cases[] = {
+    { "{comp:{tz_offset:2}}", 120 }, { "{comp:{tz_offset:-5}}", -300 }, { "{comp:{tz_offset:5.5}}", 330 },
+    { "{comp:{tz_offset:5.75}}", 345 }, { "{comp:{tz_offset:-3.5}}", -210 }, { "{comp:{tz_offset:-9.5000}}", -570 },
+    { "{comp:{tz_offset:20}}", 840 },   // out of range: the nearest
+  };
+  for (const auto& c : cases) {
+    NodePrefs p;
+    p.tz_offset_min = 60;
+    const std::string text(c.file);   // StringIn keeps a reference
+    StringIn in(text);
+    ASSERT_TRUE(p.loadSerial(in)) << c.file;
+    EXPECT_EQ(c.min, p.tz_offset_min) << c.file;
+  }
+  for (int16_t m : { (int16_t)345, (int16_t)-570, (int16_t)765, (int16_t)0 }) {
+    NodePrefs a, b;
+    a.tz_offset_min = m;
+    StringOut out;
+    ASSERT_TRUE(a.saveSerial(out));
+    StringIn in(out.text);
+    ASSERT_TRUE(b.loadSerial(in));
+    EXPECT_EQ(m, b.tz_offset_min) << out.text;
+  }
+}
+
+TEST(TimeZone, ParseHoursOrClock) {
+  int16_t m = 0;
+  struct { const char* in; int16_t min; } ok[] = {
+    { "2", 120 }, { "+2", 120 }, { "-5", -300 }, { "0", 0 }, { "5.5", 330 }, { "5.75", 345 }, { "5.50", 330 },
+    { "-3.5", -210 }, { "+5:30", 330 }, { "5:45", 345 }, { "-9:30", -570 }, { "14", 840 }, { "-12", -720 },
+    { " 8.75 ", 525 }, { "-0.5", -30 },
+  };
+  for (const auto& c : ok) { EXPECT_TRUE(tzParse(c.in, m)) << c.in; EXPECT_EQ(c.min, m) << c.in; }
+  for (const char* bad : { "", "x", "5.3", "5:20", "5:5", "5:60", "15", "-13", "14.25", "2h", "5.", "+", "1e1" })
+    EXPECT_FALSE(tzParse(bad, m)) << bad;
+}
+
+TEST(TimeZone, AsHoursAndAsALabel) {
+  char b[16];
+  struct { int16_t min; const char* hours; const char* label; } c[] = {
+    { 0, "0", "UTC" }, { 120, "2", "UTC+2" }, { -300, "-5", "UTC-5" }, { 330, "5.5", "UTC+5:30" },
+    { 345, "5.75", "UTC+5:45" }, { -210, "-3.5", "UTC-3:30" }, { -30, "-0.5", "UTC-0:30" }, { 765, "12.75", "UTC+12:45" },
+  };
+  for (const auto& x : c) {
+    tzHoursText(x.min, b, sizeof(b)); EXPECT_STREQ(x.hours, b);
+    tzLabel(x.min, b, sizeof(b));     EXPECT_STREQ(x.label, b);
+  }
+}
+
+// A half-hour zone moves the local time by its minutes, summer time included:
+// Newfoundland, UTC-3:30, summer time as in North America.
+TEST(TimeZone, HalfHourLocalTimeAndSummerTime) {
+  NodePrefs p;
+  p.tz_offset_min = -210;
+  p.dst_rule = NodePrefs::DST_US;
+  struct tm t;
+  const uint32_t jan = 1767268800;   // 2026-01-01 12:00 UTC
+  EXPECT_EQ(-210, tzMinAt(p, jan));
+  ASSERT_TRUE(localTm(jan, tzMinAt(p, jan), t));
+  EXPECT_EQ(8, t.tm_hour); EXPECT_EQ(30, t.tm_min);
+  const uint32_t jul = 1782907200;   // 2026-07-01 12:00 UTC
+  EXPECT_EQ(-150, tzMinAt(p, jul));
+  ASSERT_TRUE(localTm(jul, tzMinAt(p, jul), t));
+  EXPECT_EQ(9, t.tm_hour); EXPECT_EQ(30, t.tm_min);
+  EXPECT_EQ(jul, utcFromLocal(p, 2026, 7, 1, 9, 30, 0));
+  EXPECT_EQ(jan, utcFromLocal(p, 2026, 1, 1, 8, 30, 0));
+  int h;
+  p.tz_offset_min = 345;   // Nepal: 12:00 UTC is 17:45
+  p.dst_rule = NodePrefs::DST_OFF;
+  ASSERT_TRUE(localHour(jan, tzMinAt(p, jan), h));
+  EXPECT_EQ(17, h);
 }
 
 TEST(NodePrefsJson, AMissingKeyKeepsItsDefault) {
   NodePrefs b;
   b.sf = 9; b.buzzer_volume = 3;
-  StringIn in(std::string("{radio:{sf:11}}"));
+  const std::string text("{radio:{sf:11}}");   // StringIn keeps a reference
+  StringIn in(text);
   ASSERT_TRUE(b.loadSerial(in));
   EXPECT_EQ(11, b.sf);
   EXPECT_EQ(3, b.buzzer_volume);

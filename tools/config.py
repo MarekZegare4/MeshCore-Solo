@@ -234,7 +234,8 @@ def cmd_export(args):
                "device": info}
         progress("name and radio")
         try:
-            tz = int(float(cli.get("get tz.offset")))
+            tz = float(cli.get("get tz.offset"))   # hours: 2, 5.5, 5.75
+            tz = int(tz) if tz.is_integer() else tz
         except (DeviceError, ValueError):
             tz = 0
         out["identity"] = {"name": cli.get("get name"), "tz": tz}

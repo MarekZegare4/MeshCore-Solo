@@ -1605,7 +1605,7 @@ void UITask::flowHistoryPopup() {
     const bool named = f.n && f.node[0] >= 0 && the_mesh.getContactByIdx(f.node[0], c) && c.name[0];
     snprintf(title, sizeof(title), "%s%s%s%.24s", i18n::tr(FLOW_KINDS[h.kind < PacketFlow::K_COUNT ? h.kind : uint8_t(PacketFlow::K_OTHER)]),
              named ? "  " : "", named && h.routed ? TR("to ") : named && !f.origin ? TR("via ") : "", named ? c.name : "");
-    const uint32_t t = h.ts + (int32_t)tzHoursAt(_prefs, h.ts) * 3600;
+    const uint32_t t = h.ts + (int32_t)tzMinAt(_prefs, h.ts) * 60;
     int o = snprintf(sub, sizeof(sub), "%02u:%02u:%02u  ", (unsigned)(t / 3600 % 24), (unsigned)(t / 60 % 60), (unsigned)(t % 60));
     if (h.routed)         o += snprintf(sub + o, sizeof(sub) - o, TRP("passing by, %u hop to go", "passing by, %u hops to go", h.hops), (unsigned)h.hops);
     else if (h.hops == 0) o += snprintf(sub + o, sizeof(sub) - o, "%s", TR("direct"));

@@ -384,7 +384,7 @@ public:
   // The local date and time now, the clock's own fields; false while it isn't set.
   bool localNow(struct tm& t) const {
     uint32_t now = rtc_clock.getCurrentTime();
-    return localTm(now, tzHoursAt(_prefs, now), t);
+    return localTm(now, tzMinAt(_prefs, now), t);
   }
 
   // Settings > System > Factory reset: everything erased, then a restart
@@ -749,7 +749,7 @@ private:
     const bool has_alt = fix && course.currentAltitude(alt);
     char hhmm[8] = "";
     struct tm ti;
-    if (localTm(now, tzHoursAt(_prefs, now), ti)) snprintf(hhmm, sizeof(hhmm), "%02d:%02d", ti.tm_hour, ti.tm_min);
+    if (localTm(now, tzMinAt(_prefs, now), ti)) snprintf(hhmm, sizeof(hhmm), "%02d:%02d", ti.tm_hour, ti.tm_min);
     char text[MAX_TEXT_LEN + 1];
     SosEngine::compose(text, sizeof(text), _prefs->sos_msg, where, lat, lon, has_alt ? &alt : nullptr,
                        age_min, hhmm, _host->battPercent());

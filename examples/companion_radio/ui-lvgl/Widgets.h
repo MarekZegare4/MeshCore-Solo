@@ -1302,7 +1302,7 @@ static void tileBadge(lv_obj_t* tile, int n) {
 
 // Local time (time zone + summer time), now or at `utc`; false before the clock is set.
 static bool localTime(const NodePrefs* p, struct tm& out, uint32_t utc = rtc_clock.getCurrentTime()) {
-  return localTm(utc, tzHoursAt(p, utc), out);
+  return localTm(utc, tzMinAt(p, utc), out);
 }
 #include "../ui-core/CalendarMath.h"   // day and month names, the 12-hour clock
 // "14:05", or "2:05" (+ " PM" with suffix) with Settings > 12-hour clock;
