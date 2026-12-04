@@ -99,7 +99,7 @@ TEST(I18n, TablesSorted) {   // the binary search needs them so
 
 TEST(I18n, Join) {
   Lang pl(PL);
-  EXPECT_STREQ((const char*)i18n::Join("> ", TR("Play")), "> Graj");
+  EXPECT_STREQ((const char*)i18n::Join("> ", TR("Play")), "> Odtwórz");
 }
 
 int main(int argc, char** argv) {
