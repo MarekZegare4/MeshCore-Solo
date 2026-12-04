@@ -120,6 +120,10 @@ static const char* waypointsFull() {
 
 static UITask* s_ui = nullptr;   // for LVGL's C callbacks
 static bool s_hdr_fit;           // the title bar's contents changed: fitHeader() before the next frame
+// The title bar's battery, as Settings > Power > Battery display has it, and
+// whether fitHeader() put the icon in its place (a long title).
+static char s_hdr_batt_full[12], s_hdr_batt_icon[8];
+static bool s_hdr_batt_short;
 
 #if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
 #include <emscripten.h>
@@ -880,8 +884,9 @@ static void placeLeftOf(lv_obj_t* o, lv_obj_t* base, int32_t dx) {
 
 // Whether the title fits its bar. The bar is a row where the title takes what
 // the rest leave, so the rest gives way: the words of the screen's buttons
-// (their icons stay, last button first). Only when that is not enough is the
-// title cut with "...".
+// (their icons stay, last button first), then the battery's % or volts on the
+// clock pill (its icon stays). Only when that is not enough is the title cut,
+// on its one line, with "...".
 // A label with a space after its icon is collapsible: clipped to the icon's
 // width, its text untouched, so a screen may rewrite it later.
 static void collapseLabel(lv_obj_t* l, const lv_font_t* font, bool on) {
@@ -926,10 +931,16 @@ void UITask::fitHeader() {
     return lv_obj_get_width(_hdr_title) >= tsz.x;
   };
   for (int i = 0; i < n; i++) collapseLabel(lbl[i], THEME_FONT_SMALL, false);
+  if (_hdr_batt && s_hdr_batt_full[0]) { s_hdr_batt_short = false; setText(_hdr_batt, s_hdr_batt_full); }
   if (place()) return;
   for (int i = n - 1; i >= 0; i--) {
     collapseLabel(lbl[i], THEME_FONT_SMALL, true);
     if (place()) return;
+  }
+  if (_hdr_batt && s_hdr_batt_icon[0] && strcmp(s_hdr_batt_full, s_hdr_batt_icon) != 0) {
+    s_hdr_batt_short = true;
+    setText(_hdr_batt, s_hdr_batt_icon);
+    place();
   }
 }
 
@@ -980,10 +991,15 @@ void UITask::refreshStatusBar() {
   setText(_status_batt, batt);
   const bool chg = _board->isExternalPowered();
   if (_hdr_clock) {   // the title bar's: the time over the battery, green on the charger
+    snprintf(s_hdr_batt_full, sizeof(s_hdr_batt_full), "%s", batt);
+    snprintf(s_hdr_batt_icon, sizeof(s_hdr_batt_icon), "%s", pct > 80 ? LV_SYMBOL_BATTERY_FULL : pct > 55 ? LV_SYMBOL_BATTERY_3
+                                       : pct > 30 ? LV_SYMBOL_BATTERY_2 : pct > 10 ? LV_SYMBOL_BATTERY_1
+                                       : LV_SYMBOL_BATTERY_EMPTY);
+    const char* hb = s_hdr_batt_short ? s_hdr_batt_icon : s_hdr_batt_full;
     // the pill's width changes with these: fitHeader() before the next frame
-    if (!labelShows(_hdr_time, lv_label_get_text(_status_time)) || !labelShows(_hdr_batt, batt)) s_hdr_fit = true;
+    if (!labelShows(_hdr_time, lv_label_get_text(_status_time)) || !labelShows(_hdr_batt, hb)) s_hdr_fit = true;
     setText(_hdr_time, lv_label_get_text(_status_time));
-    setText(_hdr_batt, batt);
+    setText(_hdr_batt, hb);
     setTextColor(_hdr_batt, chg ? theme::OK : theme::TEXT_MUTED);
   }
   lv_obj_t* left_of = _status_batt;   // the icons pack up to this
@@ -1415,6 +1431,7 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
     lv_obj_t* t = label(hdr, title, THEME_FONT_TITLE, theme::TEXT);
     lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_width(t, 1);
+    lv_obj_set_height(t, lv_font_get_line_height(THEME_FONT_TITLE));   // one line: cut with "...", never wrapped
     lv_obj_set_flex_grow(t, 1);   // what the actions leave
     _hdr_title = t;
     s_hdr_fit = true;
