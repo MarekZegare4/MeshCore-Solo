@@ -12,7 +12,7 @@ msgstr "Łaciński"
 #: examples/companion_radio/NodePrefs.h:326
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:774
 msgid "Cyrillic"
-msgstr "Cyrylica"
+msgstr "Cyrylicki"
 
 #: examples/companion_radio/NodePrefs.h:326
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:774
@@ -38,11 +38,11 @@ msgstr "Weekendy"
 
 #: examples/companion_radio/NodePrefs.h:768
 msgid "Arrive"
-msgstr "Dotarcie"
+msgstr "Przybycie"
 
 #: examples/companion_radio/NodePrefs.h:768
 msgid "Leave"
-msgstr "Opuszczenie"
+msgstr "Odejście"
 
 #: examples/companion_radio/NodePrefs.h:768
 msgid "Both"
@@ -172,16 +172,16 @@ msgstr "Nauka zacznie się po odłączeniu"
 
 #: examples/companion_radio/ui-core/BattLearn.h:185
 msgid "Learning: starting, keep it on battery"
-msgstr "Nauka: start, zostaw na baterii"
+msgstr "Nauka: początek, nie podłączaj zasilania"
 
 #: examples/companion_radio/ui-core/BattLearn.h:186
 msgid "To learn: charge it to 3.9 V or more, unplug"
-msgstr "By się uczyć: naładuj do 3,9 V lub więcej, odłącz"
+msgstr "Aby nauczyć: naładuj do min. 3,9 V i odłącz zasilanie"
 
 #: examples/companion_radio/ui-core/BattLearn.h:188
 #, c-format
 msgid "Learning: %lu h, keep it on battery until it turns off"
-msgstr "Nauka: %lu godz., zostaw na baterii do wyłączenia"
+msgstr "Nauka: %lu godz., nie podłączaj, aż się wyłączy"
 
 #: examples/companion_radio/ui-core/BotCommands.h:22
 msgid "Answers pong"
@@ -215,7 +215,7 @@ msgstr "Wył.: ukryta też w !status, !dist, !gps fix"
 
 #: examples/companion_radio/ui-core/BotCommands.h:27
 msgid "Hops the command took"
-msgstr "Przeskoki komendy"
+msgstr "Ile przeskoków przeszła komenda"
 
 #: examples/companion_radio/ui-core/BotCommands.h:28
 msgid "The route it came by"
@@ -223,7 +223,7 @@ msgstr "Trasa, którą przyszła"
 
 #: examples/companion_radio/ui-core/BotCommands.h:29
 msgid "How its last hop was heard"
-msgstr "Jak słychać ostatni przeskok"
+msgstr "Jakość odbioru ostatniego przeskoku"
 
 #: examples/companion_radio/ui-core/BotCommands.h:30
 msgid "How far the sender is, and which way"
@@ -305,7 +305,7 @@ msgstr "Bot"
 
 #: examples/companion_radio/ui-core/BotConfig.h:42
 msgid "Two, each its own"
-msgstr "Dwa, każdy swój"
+msgstr "Dwa niezależne"
 
 #: examples/companion_radio/ui-core/BotConfig.h:43
 #: examples/companion_radio/ui-core/BotConfig.h:52
@@ -348,7 +348,7 @@ msgstr "!ping, !help, ..."
 #: examples/companion_radio/ui-core/BotConfig.h:65
 #: examples/companion_radio/ui-core/SettingsSchema.h:246
 msgid "Allowed"
-msgstr "Wybrani"
+msgstr "Dozwolone"
 
 #: examples/companion_radio/ui-core/BotConfig.h:46
 #: examples/companion_radio/ui-core/BotConfig.h:55
@@ -598,7 +598,7 @@ msgstr "Kanał już istnieje"
 
 #: examples/companion_radio/ui-core/ClockEngine.h:37
 msgid "Timer done"
-msgstr "Minutnik skończył"
+msgstr "Czas minął"
 
 #: examples/companion_radio/ui-core/ClockEngine.h:124
 #, c-format
@@ -647,7 +647,7 @@ msgstr "GPS wyłączony"
 
 #: examples/companion_radio/ui-core/CompassView.h:82
 msgid "Move to set the heading"
-msgstr "Rusz się, by ustalić kierunek"
+msgstr "Idź, by wyznaczyć kierunek"
 
 #: examples/companion_radio/ui-core/CompassView.h:83
 msgid "Not calibrated"
@@ -659,7 +659,7 @@ msgstr "Trasa zaimportowana"
 
 #: examples/companion_radio/ui-core/GpxImport.h:31
 msgid "Can't read the file"
-msgstr "Nie mogę odczytać pliku"
+msgstr "Nie można odczytać pliku"
 
 #: examples/companion_radio/ui-core/GpxImport.h:32
 msgid "No track or route in it"
@@ -671,11 +671,11 @@ msgstr "Za duży do importu"
 
 #: examples/companion_radio/ui-core/GpxImport.h:34
 msgid "Route slots full: delete one"
-msgstr "Sloty tras pełne: usuń jedną"
+msgstr "Brak miejsca na trasy: usuń jedną"
 
 #: examples/companion_radio/ui-core/GpxImport.h:35
 msgid "Can't write the route"
-msgstr "Nie mogę zapisać trasy"
+msgstr "Nie można zapisać trasy"
 
 #: examples/companion_radio/ui-core/HopRoute.h:107
 #, c-format
@@ -706,7 +706,7 @@ msgstr "Blisko: %s"
 #: examples/companion_radio/ui-core/LocatorEngine.h:167
 #, c-format
 msgid "Arrived: %s"
-msgstr "Dotarto: %s"
+msgstr "Przybycie: %s"
 
 #: examples/companion_radio/ui-core/LocatorEngine.h:168
 #, c-format
@@ -716,7 +716,7 @@ msgstr "Daleko: %s"
 #: examples/companion_radio/ui-core/LocatorEngine.h:168
 #, c-format
 msgid "Left: %s"
-msgstr "Opuszczono: %s"
+msgstr "Odejście: %s"
 
 #: examples/companion_radio/ui-core/MapFrame.h:25
 #: examples/companion_radio/ui-core/NearbyModel.h:58
@@ -913,12 +913,12 @@ msgstr "ŚLAD"
 #: examples/companion_radio/ui-core/SettingsSchema.h:60
 #: examples/companion_radio/ui-lvgl/NavMap.h:1225
 msgid "LIVE SHARE"
-msgstr "UDOSTĘPNIANIE NA ŻYWO"
+msgstr "POZYCJA NA ŻYWO"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:60
 #: examples/companion_radio/ui-lvgl/NavMap.h:1262
 msgid "ARRIVAL ALERT"
-msgstr "ALARM DOTARCIA"
+msgstr "ALARM PRZYBYCIA"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:60
 msgid "ON THE MAP"
@@ -964,7 +964,7 @@ msgstr "DŹWIĘK"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:63
 msgid "PLAYS FOR"
-msgstr "GRA DLA"
+msgstr "DŹWIĘK DLA"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:63
 msgid "QUIET HOURS"
@@ -1207,7 +1207,7 @@ msgstr "Nowa Zelandia"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:224
 msgid "Slots"
-msgstr "Sloty"
+msgstr "Numer"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:224
 msgid "Newest"
@@ -1282,7 +1282,7 @@ msgstr "Wszystkie"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:254
 msgid "Any"
-msgstr "Dowolnie"
+msgstr "Bez limitu"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:256
 #, c-format
@@ -1441,11 +1441,11 @@ msgstr "Przestań udostępniać po"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:412
 msgid "Send after moving"
-msgstr "Wyślij po przejściu"
+msgstr "Wysyłaj po przejściu"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:414
 msgid "At most every"
-msgstr "Najwyżej co"
+msgstr "Nie częściej niż co"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:416
 #: examples/companion_radio/ui-new/LiveShareScreen.h:36
@@ -1458,7 +1458,7 @@ msgstr "Ponawiaj, gdy stoisz"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:418
 msgid "Arrival alert"
-msgstr "Alarm dotarcia"
+msgstr "Alarm przybycia"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:418
 msgid "When you reach the target"
@@ -1476,7 +1476,7 @@ msgstr "Alarm przy"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:424
 msgid "Proximity beeper"
-msgstr "Piszczek zbliżenia"
+msgstr "Sygnał zbliżania"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:424
 msgid "Ticks faster when closer"
@@ -1488,7 +1488,7 @@ msgstr "Widok mapy"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:425
 msgid "What the map fits in"
-msgstr "Co mapa obejmuje"
+msgstr "Co mieści się na mapie"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:427
 msgid "Packet flow"
@@ -1505,7 +1505,7 @@ msgstr "Auto-ogłoszenie"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:428
 msgid "Your advert, on a timer"
-msgstr "Twoje ogłoszenie, co jakiś czas"
+msgstr "Twoje ogłoszenie, wysyłane cyklicznie"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:438
 #: examples/companion_radio/ui-new/HomeScreen.h:321
@@ -1522,11 +1522,11 @@ msgstr "Bez dotyku"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:443
 msgid "Wake on message"
-msgstr "Budź przy wiadomości"
+msgstr "Wybudzaj przy wiadomości"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:443
 msgid "Screen on for new messages"
-msgstr "Ekran wł. przy nowej wiadomości"
+msgstr "Włącza ekran przy nowej wiadomości"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:444
 msgid "Message alert"
@@ -1547,7 +1547,7 @@ msgstr "Przesuń, by odblokować po uśpieniu"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:447
 msgid "Lock clock"
-msgstr "Zegar blokady"
+msgstr "Zegar na blokadzie"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:447
 msgid "Big, or compact with the clock fields"
@@ -1563,7 +1563,7 @@ msgstr "Na pasku stanu"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:450
 msgid "Signal bars"
-msgstr "Kreski sygnału"
+msgstr "Paski zasięgu"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:450
 msgid "How well repeaters were heard lately"
@@ -1587,7 +1587,7 @@ msgstr "Ikony stanu na ekranie głównym"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:460
 msgid "Battery shutdown"
-msgstr "Wyłączenie przy baterii"
+msgstr "Próg wyłączenia"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:460
 msgid "Power off below this voltage"
@@ -1595,11 +1595,11 @@ msgstr "Wyłącz poniżej tego napięcia"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:463
 msgid "Learn battery"
-msgstr "Ucz się baterii"
+msgstr "Nauka baterii"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:463
 msgid "Curve from a run to shutdown"
-msgstr "Krzywa z rozładowania do wyłączenia"
+msgstr "Krzywa z pełnego rozładowania"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:466
 msgid "GPS power saving"
@@ -1623,7 +1623,7 @@ msgstr "Czas letni"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:470
 msgid "An hour ahead, changed by itself"
-msgstr "Godzina do przodu, zmienia się sam"
+msgstr "+1 godz., przestawia się sam"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:471
 msgid "12-hour clock"
@@ -1635,11 +1635,11 @@ msgstr "AM / PM zamiast 24 h"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:473
 msgid "Clock seconds"
-msgstr "Sekundy zegara"
+msgstr "Sekundy na zegarze"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:473
 msgid "On the home clock"
-msgstr "Na zegarze głównym"
+msgstr "Na ekranie głównym"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:475
 msgid "Time from GPS"
@@ -1663,7 +1663,7 @@ msgstr "Ponawiaj wiadomości prywatne"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:478
 msgid "Retries without a tick"
-msgstr "Próby bez potwierdzenia"
+msgstr "Ponowienia bez potwierdzenia"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:482
 msgid "Keep messages"
@@ -1671,7 +1671,7 @@ msgstr "Przechowuj wiadomości"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:482
 msgid "On flash, after a power-off too"
-msgstr "We flashu, także po wyłączeniu"
+msgstr "W pamięci, także po wyłączeniu"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:484
 msgid "Delete after"
@@ -1679,7 +1679,7 @@ msgstr "Usuń po"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:484
 msgid "Messages older than this"
-msgstr "Wiadomości starsze niż to"
+msgstr "Wiadomości starsze niż ten czas"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:487
 msgid "Contact expiry"
@@ -1687,7 +1687,7 @@ msgstr "Wygasanie kontaktów"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:487
 msgid "Prune after inactivity"
-msgstr "Usuwaj po braku aktywności"
+msgstr "Usuwaj nieaktywne po"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:490
 msgid "Favourites first"
@@ -1703,7 +1703,7 @@ msgstr "Kolejność kanałów"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:491
 msgid "Slots, newest message or name"
-msgstr "Sloty, najnowsza wiadomość lub nazwa"
+msgstr "Numer, najnowsza wiadomość lub nazwa"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:495
 msgid "Add heard nodes"
@@ -1738,7 +1738,7 @@ msgstr "Czujniki"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:500
 msgid "Up to"
-msgstr "Do"
+msgstr "Najdalej"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:500
 msgid "How far away a node may be"
@@ -1811,7 +1811,7 @@ msgstr "Pozycja w ogłoszeniach"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:517
 msgid "Your adverts carry your location"
-msgstr "Twoje ogłoszenia niosą Twoją lokalizację"
+msgstr "Twoje ogłoszenia zawierają Twoją pozycję"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:519
 msgid "Precision"
@@ -1819,7 +1819,7 @@ msgstr "Dokładność"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:519
 msgid "Rounded so it can't be pinpointed"
-msgstr "Zaokrąglona, by nie dało się wskazać"
+msgstr "Zaokrąglona, by nie wskazywała dokładnie"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:522
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:452
@@ -1832,7 +1832,7 @@ msgstr "Stan"
 #: examples/companion_radio/ui-core/SettingsSchema.h:522
 #: examples/companion_radio/ui-lvgl/NodesView.h:362
 msgid "Battery; the two below need it"
-msgstr "Bateria; dwie niżej jej wymagają"
+msgstr "Bateria; potrzebna do dwóch poniżej"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:523
 #: examples/companion_radio/ui-lvgl/NodesView.h:363
@@ -2032,7 +2032,7 @@ msgstr "Pisk"
 #: examples/companion_radio/ui-core/SettingsSchema.h:570
 #: examples/companion_radio/ui-lvgl/SosScreen.h:344
 msgid "To be found by"
-msgstr "Żeby znaleźli"
+msgstr "Widoczne dla"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:571
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:298
@@ -2073,7 +2073,7 @@ msgstr "Wysyłaj automatycznie"
 #: examples/companion_radio/ui-core/SettingsSchema.h:577
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:448
 msgid "Over the saved WiFi, joined for it"
-msgstr "Przez zapisane WiFi, łączone w tym celu"
+msgstr "Przez zapisane WiFi, łączy się w tym celu"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:580
 msgid "GPIO 1"
@@ -2098,7 +2098,7 @@ msgstr "Obrót"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:588
 msgid "The screen turned round"
-msgstr "Ekran odwrócony"
+msgstr "Obrót ekranu"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:591
 #: examples/companion_radio/ui-new/SettingsScreen.h:569
@@ -2107,7 +2107,7 @@ msgstr "Joystick"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:591
 msgid "Its directions turned by"
-msgstr "Jego kierunki obrócone o"
+msgstr "Obrót kierunków o"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:594
 msgid "Pace on the trail"
@@ -2123,7 +2123,7 @@ msgstr "Pełne odświeżanie"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:597
 msgid "Clears the ghosting of partial ones"
-msgstr "Usuwa duchy po częściowych"
+msgstr "Usuwa smugi po częściowych"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:599
 #: examples/companion_radio/ui-new/SettingsScreen.h:577
@@ -2156,7 +2156,7 @@ msgstr "Dodatkowy"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:605
 msgid "The same as Alphabet: none"
-msgstr "Ten sam co Alfabet: brak"
+msgstr "Taki sam jak Alfabet: brak"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:608
 msgid "CardKB"
@@ -2292,7 +2292,7 @@ msgstr "Wygasanie"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:641
 msgid "Favs top"
-msgstr "Ulub. 1."
+msgstr "Ulub. najp."
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:641
 msgid "Ch order"
@@ -2433,7 +2433,7 @@ msgstr "Następne za %d min"
 
 #: examples/companion_radio/ui-core/SoundControl.h:55
 msgid "Built-in"
-msgstr "Standard"
+msgstr "Wbudowany"
 
 #: examples/companion_radio/ui-core/SoundControl.h:55
 #: examples/companion_radio/ui-lvgl/SoundScreen.h:34
@@ -2682,7 +2682,7 @@ msgstr "Room server"
 
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:114
 msgid "No repeaters or room servers yet. They show up here once their advert is heard."
-msgstr "Brak repeaterów i room serverów. Pojawią się tu, gdy usłyszymy ich ogłoszenie."
+msgstr "Brak repeaterów i room serverów. Pojawią się tu, gdy urządzenie usłyszy ich ogłoszenie."
 
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:153
 msgid "Admin password for this node"
@@ -2728,7 +2728,7 @@ msgstr "Czekam na odpowiedź...  (dotknij, by przerwać)"
 
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:236
 msgid "It's offline until it comes back."
-msgstr "Będzie offline, dopóki nie wróci."
+msgstr "Do jego powrotu będzie niedostępny."
 
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:330
 msgid "A mismatch cuts the node off."
@@ -2783,7 +2783,7 @@ msgstr "Nie jesteś adminem tego węzła"
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:390
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:160
 msgid "Login failed - wrong password?"
-msgstr "Logowanie nieudane - złe hasło?"
+msgstr "Nie udało się zalogować - złe hasło?"
 
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:391
 msgid "No answer to the login - out of range?"
@@ -2796,7 +2796,7 @@ msgstr "Brak odpowiedzi na logowanie - poza zasięgiem?"
 #: examples/companion_radio/ui-new/NearbyScreen.h:106
 #: examples/companion_radio/ui-new/NearbyScreen.h:271
 msgid "Send failed"
-msgstr "Wysyłanie nieudane"
+msgstr "Nie udało się wysłać"
 
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:393
 msgid "Couldn't read the value; try again"
@@ -2850,7 +2850,7 @@ msgstr "wysłano %u"
 #: examples/companion_radio/ui-new/BotScreen.h:187
 #: examples/companion_radio/ui-new/NearbyScreen.h:1462
 msgid "No replies yet"
-msgstr "Jeszcze bez odpowiedzi"
+msgstr "Brak odpowiedzi"
 
 #: examples/companion_radio/ui-lvgl/BotScreen.h:146
 #: examples/companion_radio/ui-lvgl/MapScreen.h:336
@@ -3124,7 +3124,7 @@ msgstr "%d nowe"
 
 #: examples/companion_radio/ui-lvgl/ChatList.h:175
 msgid "Read all"
-msgstr "Przeczytaj wszystko"
+msgstr "Przeczytane"
 
 #: examples/companion_radio/ui-lvgl/ChatList.h:224
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:564
@@ -3147,7 +3147,7 @@ msgstr "PRYWATNE"
 
 #: examples/companion_radio/ui-lvgl/ChatList.h:285
 msgid "No conversations yet - the pencil, top right"
-msgstr "Brak rozmów - ołówek u góry po prawej"
+msgstr "Brak rozmów - ołówek w prawym górnym rogu"
 
 #: examples/companion_radio/ui-lvgl/ChatList.h:305
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:156
@@ -3289,7 +3289,7 @@ msgstr "Najpierw ustaw czas"
 
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:486
 msgid "Dismiss"
-msgstr "Odrzuć"
+msgstr "Wyłącz"
 
 #: examples/companion_radio/ui-lvgl/CompassScreen.h:207
 #: examples/companion_radio/ui-lvgl/CompassScreen.h:216
@@ -3329,7 +3329,7 @@ msgstr "  -  bezpośrednio"
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:119
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:143
 msgid "Login failed - not sent"
-msgstr "Logowanie nieudane - nie wysłano"
+msgstr "Nie udało się zalogować - nie wysłano"
 
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:130
 msgid "Room password (may be empty)"
@@ -3345,7 +3345,7 @@ msgstr "Zalogowano: możesz pisać"
 
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:184
 msgid "Not logged in this session"
-msgstr "Niezalogowano w tej sesji"
+msgstr "Nie zalogowano w tej sesji"
 
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:194
 msgid "Login"
@@ -3358,7 +3358,7 @@ msgstr "Wyloguj"
 
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:232
 msgid "Logged out - password forgotten"
-msgstr "Wylogowano - hasło zapomniane"
+msgstr "Wylogowano - hasło nie jest pamiętane"
 
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:291
 msgid "My message"
@@ -3454,7 +3454,7 @@ msgstr "Żaden z przeskoków nie ma pozycji"
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:127
 #, c-format
 msgid "Can't read %s"
-msgstr "Nie mogę odczytać %s"
+msgstr "Nie można odczytać %s"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:117
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:141
@@ -3517,7 +3517,7 @@ msgstr[2] "Wysłano %d plików"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:233
 msgid "A test build uploads nothing"
-msgstr "Build testowy nic nie wysyła"
+msgstr "Wersja testowa nic nie wysyła"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:240
 msgid "Nothing to upload"
@@ -3621,7 +3621,7 @@ msgstr[2] "Usunięto %d punktów w strefie domu"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:362
 msgid "Uploading - try again when it's done"
-msgstr "Trwa wysyłanie - spróbuj po jego końcu"
+msgstr "Trwa wysyłanie - spróbuj, gdy się skończy"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:363
 #: examples/companion_radio/ui-lvgl/NodesView.h:525
@@ -3678,7 +3678,7 @@ msgstr "(bez nazwy)"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:386
 msgid "No waypoints yet: the map's pin button (Places) marks one."
-msgstr "Brak punktów: przycisk pinezki na mapie (Miejsca) go zaznacza."
+msgstr "Brak punktów: zaznacz je pinezką na mapie (Miejsca)."
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:387
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:274
@@ -3696,7 +3696,7 @@ msgstr "Brak pozycji GPS - spróbuj na zewnątrz"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:418
 msgid "Help draw MatterMap, a MeshCore coverage map by MatterMesh OS. Voluntary: off unless you turn it on."
-msgstr "Pomóż rysować MatterMap, mapę zasięgu MeshCore od MatterMesh OS. Dobrowolnie: wyłączone, dopóki go nie włączysz."
+msgstr "Pomóż rysować MatterMap, mapę zasięgu MeshCore od MatterMesh OS. Dobrowolnie: wyłączone, dopóki tego nie włączysz."
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:420
 msgid "HOW IT WORKS"
@@ -3736,7 +3736,7 @@ msgstr "Na karcie SD (meshcore/coverage), aż zostanie wysłane."
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:426
 msgid "To mattermeshos.com over your saved WiFi, with the board, the firmware version and a device number made from a hash (not your node's key or address)."
-msgstr "Do mattermeshos.com przez zapisane WiFi, z płytką, wersją firmware'u i numerem urządzenia z hasha (nie kluczem ani adresem Twojego węzła)."
+msgstr "Do mattermeshos.com przez zapisane WiFi, z modelem płytki, wersją firmware'u i numerem urządzenia z hasha (nie kluczem ani adresem Twojego węzła)."
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:428
 msgid "On the map"
@@ -3775,7 +3775,7 @@ msgstr "Usuń zapisane punkty"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:454
 msgid "Everything on the SD card: waiting, being recorded and already sent. What the map has stays there."
-msgstr "Wszystko na karcie SD: czekające, zapisywane i już wysłane. To, co ma mapa, tam zostaje."
+msgstr "Wszystko na karcie SD: czekające, zapisywane i już wysłane. To, co jest już na mapie, zostaje."
 
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:111
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:518
@@ -3830,7 +3830,7 @@ msgstr "przesuń, by odblokować"
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:316
 #, c-format
 msgid "Too many tries - wait %lu s"
-msgstr "Za dużo prób - czekaj %lu s"
+msgstr "Za dużo prób - odczekaj %lu s"
 
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:317
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:318
@@ -3883,7 +3883,7 @@ msgstr "Jeszcze raz, by potwierdzić, potem"
 
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:384
 msgid "Didn't match - new PIN again"
-msgstr "Nie pasuje - nowy PIN jeszcze raz"
+msgstr "Nie zgadza się - wpisz nowy PIN od nowa"
 
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:393
 msgid "PIN set - asked each time the screen wakes"
@@ -3895,7 +3895,7 @@ msgstr "PIN usunięty"
 
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:426
 msgid "Accent colour"
-msgstr "Kolor akcentu"
+msgstr "Kolor wyróżnień"
 
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:482
 #: examples/companion_radio/ui-lvgl/NodesView.h:324
@@ -4037,7 +4037,7 @@ msgstr "Ostatni start"
 
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:234
 msgid "Last crash"
-msgstr "Ostatni crash"
+msgstr "Ostatnia awaria"
 
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:234
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:187
@@ -4228,7 +4228,7 @@ msgstr "cichy odbiornik"
 
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:488
 msgid "Raised, flat"
-msgstr "Podniesiony, płaski"
+msgstr "Wyższy, równy"
 
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:488
 msgid "charger / power supply"
@@ -4236,11 +4236,11 @@ msgstr "ładowarka / zasilacz"
 
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:489
 msgid "One spike"
-msgstr "Jeden szczyt"
+msgstr "Jeden pik"
 
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:489
 msgid "a clock nearby"
-msgstr "zegar w pobliżu"
+msgstr "taktowanie w pobliżu"
 
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:504
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:571
@@ -4316,7 +4316,7 @@ msgstr "Hash ścieżki"
 
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:576
 msgid "On USB power: no estimate while charging"
-msgstr "Na zasilaniu USB: brak szacunku podczas ładowania"
+msgstr "Na zasilaniu USB: brak prognozy podczas ładowania"
 
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:577
 msgid "Time left: after 30 min on battery"
@@ -4324,12 +4324,12 @@ msgstr "Pozostały czas: po 30 min na baterii"
 
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:578
 msgid "Time left: no drain to measure"
-msgstr "Pozostały czas: brak rozładowania do zmierzenia"
+msgstr "Pozostały czas: rozładowanie zbyt małe do pomiaru"
 
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:579
 #, c-format
 msgid "About %s left, at %d.%d %% an hour"
-msgstr "Zostało ok. %s, %d.%d %% na godzinę"
+msgstr "Zostało ok. %s, %d,%d %% na godzinę"
 
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:581
 #, c-format
@@ -4392,7 +4392,7 @@ msgstr "%s  -  %u punktów%s"
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:295
 #: examples/companion_radio/ui-lvgl/RouteMap.h:159
 msgid "  -  following"
-msgstr "  -  prowadzi"
+msgstr "  -  aktywna"
 
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:299
 msgid "No routes yet. Put a .gpx in /routes on the card, or send one over USB from the Solo site."
@@ -4457,7 +4457,7 @@ msgstr "Starsze"
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:444
 #: examples/companion_radio/ui-lvgl/NavMap.h:1486
 msgid "Can't read this file"
-msgstr "Nie mogę odczytać tego pliku"
+msgstr "Nie można odczytać tego pliku"
 
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:479
 #: examples/companion_radio/ui-lvgl/MapAreas.h:403
@@ -4486,7 +4486,7 @@ msgstr "Usuń"
 #: examples/companion_radio/ui-lvgl/NavMap.h:1509
 #: examples/companion_radio/ui-lvgl/RouteMap.h:269
 msgid "Delete failed"
-msgstr "Usuwanie nieudane"
+msgstr "Nie udało się usunąć"
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:129
 msgid "The trail is recorded from the GPS."
@@ -4494,7 +4494,7 @@ msgstr "Ślad jest zapisywany z GPS."
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:129
 msgid "Live share sends the GPS position."
-msgstr "Udostępnianie na żywo wysyła pozycję GPS."
+msgstr "Pozycja na żywo korzysta z GPS."
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:129
 msgid "Track back follows the GPS."
@@ -4502,7 +4502,7 @@ msgstr "Powrót po śladzie korzysta z GPS."
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:130
 msgid "The map finds you by the GPS."
-msgstr "Mapa znajduje Cię przez GPS."
+msgstr "Mapa wie, gdzie jesteś, dzięki GPS."
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:130
 msgid "This needs a GPS fix."
@@ -4587,7 +4587,7 @@ msgstr "Pozycja"
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:420
 msgid "Correction"
-msgstr "Korekcja"
+msgstr "Korekta"
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:424
 msgid "POSITION"
@@ -4643,7 +4643,7 @@ msgstr "ODBIORNIK"
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:438
 msgid "Average signal, used"
-msgstr "Średni sygnał, użyte"
+msgstr "Średni sygnał (użytych)"
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:439
 msgid "Strongest"
@@ -4772,7 +4772,7 @@ msgstr "Na magistrali"
 
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:680
 msgid "none reading"
-msgstr "żaden nie odczytuje"
+msgstr "żaden nie daje odczytu"
 
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:805
 msgid "You"
@@ -4809,7 +4809,7 @@ msgstr "Restart"
 
 #: examples/companion_radio/ui-lvgl/LvglPort.h:720
 msgid "Crash"
-msgstr "Crash"
+msgstr "Awaria"
 
 #: examples/companion_radio/ui-lvgl/LvglPort.h:723
 msgid "Watchdog"
@@ -4964,7 +4964,7 @@ msgstr "Pobieram brakujące"
 #: examples/companion_radio/ui-lvgl/MapAreas.h:450
 #: examples/companion_radio/ui-lvgl/MapAreas.h:463
 msgid "Still deleting - try again shortly"
-msgstr "Wciąż usuwa - spróbuj za chwilę"
+msgstr "Trwa usuwanie - spróbuj za chwilę"
 
 #: examples/companion_radio/ui-lvgl/MapAreas.h:453
 msgid "Removing its trails"
@@ -4989,7 +4989,7 @@ msgstr "  -  poziomice"
 
 #: examples/companion_radio/ui-lvgl/MapRegions.h:46
 msgid "Packs in /vmap on the SD card, made with tools/maps/osm_vector.py --pack."
-msgstr "Paczki w /vmap na karcie SD, robione przez tools/maps/osm_vector.py --pack."
+msgstr "Paczki w /vmap na karcie SD, tworzone przez tools/maps/osm_vector.py --pack."
 
 #: examples/companion_radio/ui-lvgl/MapRegions.h:47
 msgid "No regions yet. Make a pack with tools/maps/osm_vector.py --pack and copy it to /vmap on the SD card."
@@ -5152,7 +5152,7 @@ msgid ""
 "Carries on in the background"
 msgstr ""
 "%lu nowych kafelków z %s\n"
-"Działa w tle"
+"Pobiera w tle"
 
 #: examples/companion_radio/ui-lvgl/MapScreen.h:1904
 #, c-format
@@ -5306,7 +5306,7 @@ msgstr "Odległość"
 #: examples/companion_radio/ui-lvgl/NavMap.h:906
 #: examples/companion_radio/ui-lvgl/ThreadView.h:417
 msgid "Go"
-msgstr "Idź"
+msgstr "Prowadź"
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:908
 msgid "Share"
@@ -5414,7 +5414,7 @@ msgstr "%d na karcie"
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1214
 msgid "None - packs go in /vmap"
-msgstr "Brak - paczki idą do /vmap"
+msgstr "Brak - paczki wgraj do /vmap"
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1220
 msgid "VIEW"
@@ -5560,7 +5560,7 @@ msgstr "Zapisano trails/%s"
 #: examples/companion_radio/ui-lvgl/NavMap.h:1576
 #: examples/companion_radio/ui-lvgl/NavMap.h:1626
 msgid "Can't write to the SD card"
-msgstr "Nie mogę pisać na kartę SD"
+msgstr "Nie można zapisać na karcie SD"
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1539
 #: examples/companion_radio/ui-lvgl/NavMap.h:1586
@@ -5572,7 +5572,7 @@ msgstr "Ślad wczytany"
 #: examples/companion_radio/ui-lvgl/NavMap.h:1586
 #: examples/companion_radio/ui-new/TrailScreen.h:363
 msgid "Load failed"
-msgstr "Wczytywanie nieudane"
+msgstr "Błąd wczytywania"
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1564
 msgid "Recording the trail"
@@ -5594,7 +5594,7 @@ msgstr "Ślad zapisany"
 #: examples/companion_radio/ui-lvgl/NavMap.h:1580
 #: examples/companion_radio/ui-new/TrailScreen.h:358
 msgid "Save failed"
-msgstr "Zapis nieudany"
+msgstr "Błąd zapisu"
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1586
 #: examples/companion_radio/ui-new/TrailScreen.h:363
@@ -5613,7 +5613,7 @@ msgstr "Brak śladu do powrotu"
 #: examples/companion_radio/ui-lvgl/NavMap.h:1614
 #: examples/companion_radio/ui-new/RoutesView.h:148
 msgid "Can't save the trail"
-msgstr "Nie mogę zapisać śladu"
+msgstr "Błąd zapisu śladu"
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1623
 msgid "No trail to export"
@@ -5682,7 +5682,7 @@ msgstr "Nikt nie udostępnia pozycji."
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1780
 msgid "Add by coordinates"
-msgstr "Dodaj po współrzędnych"
+msgstr "Dodaj ze współrzędnych"
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1803
 msgid "Use decimal degrees, e.g. 50.06142, 19.93721"
@@ -5699,7 +5699,7 @@ msgstr "Dodaj punkt"
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1828
 msgid "Go here"
-msgstr "Idź tutaj"
+msgstr "Prowadź tutaj"
 
 #: examples/companion_radio/ui-lvgl/NodeViz.h:142
 #: examples/companion_radio/ui-new/MessagesScreen.h:498
@@ -5796,7 +5796,7 @@ msgstr "(nieznany)"
 #: examples/companion_radio/ui-lvgl/NodesView.h:203
 #: examples/companion_radio/ui-lvgl/NodesView.h:394
 msgid "not a contact"
-msgstr "nie w kontaktach"
+msgstr "spoza kontaktów"
 
 #: examples/companion_radio/ui-lvgl/NodesView.h:204
 msgid "  -  live"
@@ -5862,7 +5862,7 @@ msgstr "Przypnij do ekranu głównego"
 
 #: examples/companion_radio/ui-lvgl/NodesView.h:349
 msgid "Route and trace"
-msgstr "Trasa i śledzenie"
+msgstr "Trasa i sprawdzanie"
 
 #: examples/companion_radio/ui-lvgl/NodesView.h:351
 #: examples/companion_radio/ui-new/NearbyScreen.h:697
@@ -5950,7 +5950,7 @@ msgstr "Brak opublikowanego wydania"
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:80
 #, c-format
 msgid "GitHub answered %d"
-msgstr "GitHub odpowiedział %d"
+msgstr "GitHub zwrócił %d"
 
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:87
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:92
@@ -5960,7 +5960,7 @@ msgstr "Nieoczekiwana odpowiedź GitHuba"
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:89
 #, c-format
 msgid "%s has no image for this device"
-msgstr "%s nie ma obrazu dla tego urządzenia"
+msgstr "%s nie ma pliku dla tego urządzenia"
 
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:100
 msgid "Bad download URL"
@@ -5969,11 +5969,11 @@ msgstr "Zły URL pobierania"
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:104
 #, c-format
 msgid "Download answered %d"
-msgstr "Pobieranie odpowiedziało %d"
+msgstr "Serwer pobierania zwrócił %d"
 
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:109
 msgid "Download size doesn't match the release"
-msgstr "Rozmiar pobrania nie zgadza się z wydaniem"
+msgstr "Rozmiar pobranego pliku nie zgadza się z wydaniem"
 
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:110
 #, c-format
@@ -5991,12 +5991,12 @@ msgstr "To nie jest obraz firmware'u dla tego układu"
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:133
 #, c-format
 msgid "Flash write failed: %s"
-msgstr "Zapis do flasha nieudany: %s"
+msgstr "Błąd zapisu do pamięci flash: %s"
 
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:139
 #, c-format
 msgid "Image rejected: %s"
-msgstr "Obraz odrzucony: %s"
+msgstr "Plik odrzucony: %s"
 
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:166
 msgid "Out of memory (update task)"
@@ -6018,7 +6018,7 @@ msgstr "Najnowsze wydanie"
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:205
 #, c-format
 msgid "From github.com/%s releases, over WiFi. About a minute; keep the device charged. Settings, contacts and messages are kept."
-msgstr "Z wydań github.com/%s, przez WiFi. Około minuty; trzymaj urządzenie naładowane. Ustawienia, kontakty i wiadomości zostają."
+msgstr "Z wydań github.com/%s, przez WiFi. Około minuty; urządzenie powinno być naładowane. Ustawienia, kontakty i wiadomości zostają."
 
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:215
 msgid "Check for update"
@@ -6034,7 +6034,7 @@ msgstr "Niedostępne w symulatorze."
 
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:227
 msgid "Not available in this build (needs the Arduino-ESP32 3.x firmware line)."
-msgstr "Niedostępne w tym buildzie (wymaga linii firmware'u Arduino-ESP32 3.x)."
+msgstr "Niedostępne w tej wersji (wymaga linii firmware'u Arduino-ESP32 3.x)."
 
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:232
 msgid "Asking GitHub for the latest release..."
@@ -6079,7 +6079,7 @@ msgstr "Trwa pobieranie mapy - najpierw je zatrzymaj"
 
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:309
 msgid "Updating - wait for it to finish"
-msgstr "Aktualizacja - poczekaj na koniec"
+msgstr "Trwa aktualizacja - poczekaj na koniec"
 
 #: examples/companion_radio/ui-lvgl/PerfTest.h:525
 msgid "A popup row"
@@ -6160,7 +6160,7 @@ msgstr "Szybkie"
 
 #: examples/companion_radio/ui-lvgl/QuickScreen.h:75
 msgid "Insert, filled in when sent:"
-msgstr "Wstaw, uzupełniane przy wysłaniu:"
+msgstr "Wstaw (uzupełniane przy wysyłaniu):"
 
 #: examples/companion_radio/ui-lvgl/QuickScreen.h:77
 msgid "Send now:"
@@ -6186,7 +6186,7 @@ msgstr "Wysyłane z \"+\" w czacie; pola są uzupełniane."
 #: examples/companion_radio/ui-lvgl/QuickScreen.h:138
 #, c-format
 msgid "Quick message %d (empty clears it)"
-msgstr "Szybka wiadomość %d (pusta ją czyści)"
+msgstr "Szybka wiadomość %d (pusta = usuń)"
 
 #: examples/companion_radio/ui-lvgl/QuickScreen.h:160
 msgid "Quick message saved"
@@ -6215,7 +6215,7 @@ msgstr "Przez całą sieć"
 #: examples/companion_radio/ui-lvgl/QuickScreen.h:194
 #: examples/companion_radio/ui-new/HomeScreen.h:448
 msgid "Advert failed"
-msgstr "Ogłoszenie nieudane"
+msgstr "Błąd ogłoszenia"
 
 #: examples/companion_radio/ui-lvgl/QuickScreen.h:194
 msgid "Flood advert sent"
@@ -6243,7 +6243,7 @@ msgstr "Zapisz bieżące ustawienia"
 
 #: examples/companion_radio/ui-lvgl/RadioExtras.h:49
 msgid "All 4 used - a new name replaces the oldest."
-msgstr "Wszystkie 4 zajęte - nowa nazwa zastąpi najstarszy."
+msgstr "Wszystkie 4 zajęte - nowy zastąpi najstarszy."
 
 #: examples/companion_radio/ui-lvgl/RadioExtras.h:51
 msgid "SCOPE"
@@ -6284,7 +6284,7 @@ msgstr "Usunąć %s?"
 
 #: examples/companion_radio/ui-lvgl/RadioExtras.h:93
 msgid "Removes the saved preset. The radio settings stay as they are."
-msgstr "Usuwa zapisany preset. Ustawienia radia zostają, jak są."
+msgstr "Usuwa zapisany preset. Ustawienia radia się nie zmieniają."
 
 #: examples/companion_radio/ui-lvgl/RadioExtras.h:112
 #: examples/companion_radio/ui-new/RepeaterScreen.h:226
@@ -6341,7 +6341,7 @@ msgstr "*  (bez zakresu)"
 
 #: examples/companion_radio/ui-lvgl/RadioExtras.h:164
 msgid "A scope keeps messages within a region's repeaters. The default is used for direct messages and relaying; each channel picks its own in its options."
-msgstr "Zakres trzyma wiadomości w repeaterach regionu. Domyślny służy wiadomościom prywatnym i przekazywaniu; każdy kanał wybiera swój w opcjach."
+msgstr "Zakres ogranicza wiadomości do repeaterów regionu. Domyślny służy wiadomościom prywatnym i przekazywaniu; każdy kanał wybiera swój w opcjach."
 
 #: examples/companion_radio/ui-lvgl/RadioExtras.h:173
 msgid "* (no scope)"
@@ -6398,7 +6398,7 @@ msgstr "NADAWANIE"
 
 #: examples/companion_radio/ui-lvgl/RadioScreen.h:112
 msgid "Ceiling for auto power"
-msgstr "Pułap dla automatycznej mocy"
+msgstr "Maksimum dla automatycznej mocy"
 
 #: examples/companion_radio/ui-lvgl/RadioScreen.h:114
 msgid "Auto power"
@@ -6425,7 +6425,7 @@ msgstr "Radio zawsze słucha"
 
 #: examples/companion_radio/ui-lvgl/RadioScreen.h:125
 msgid "Not at these radio settings"
-msgstr "Nie przy tych ustawieniach radia"
+msgstr "Niedostępne przy tych ustawieniach radia"
 
 #: examples/companion_radio/ui-lvgl/RadioScreen.h:126
 #, c-format
@@ -6467,7 +6467,7 @@ msgstr "Brak zakresów (Ustawienia > Radio)"
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:42
 #, c-format
 msgid "%d of %u relayed besides the default"
-msgstr "%d z %u przekazywane obok domyślnego"
+msgstr "%d z %u przekazywane oprócz domyślnego"
 
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:57
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:127
@@ -6508,7 +6508,7 @@ msgstr "Najpierw ustaw zakresy w Ustawienia > Radio"
 
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:150
 msgid "Relayed besides the default scope."
-msgstr "Przekazywane obok domyślnego zakresu."
+msgstr "Przekazywane oprócz domyślnego zakresu."
 
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:152
 msgid "Default - always relayed"
@@ -6572,11 +6572,11 @@ msgstr "Trasa usunięta"
 
 #: examples/companion_radio/ui-lvgl/RouteMap.h:304
 msgid "Not following a route."
-msgstr "Nie prowadzi po trasie."
+msgstr "Brak aktywnej trasy."
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:109
 msgid "The route is learned again"
-msgstr "Trasa będzie wyuczona na nowo"
+msgstr "Trasa zostanie ustalona na nowo"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:109
 msgid "Route kept"
@@ -6588,7 +6588,7 @@ msgstr "Zachowana po zapisaniu"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:116
 msgid "Not a contact"
-msgstr "Nie w kontaktach"
+msgstr "Spoza kontaktów"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:127
 msgid "Keep"
@@ -6596,13 +6596,13 @@ msgstr "Zachowaj"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:138
 msgid "Find where"
-msgstr "Znajdź, gdzie"
+msgstr "Znajdź koniec"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:155
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:274
 #: examples/companion_radio/ui-new/NearbyScreen.h:181
 msgid "Trace"
-msgstr "Śledź"
+msgstr "Sprawdź"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:189
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:207
@@ -6615,7 +6615,7 @@ msgstr "tylko hash"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:209
 msgid "not traced"
-msgstr "nieśledzony"
+msgstr "niesprawdzony"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:218
 msgid "Direct: sent straight to the node. Add the repeaters to route through them."
@@ -6623,11 +6623,11 @@ msgstr "Bezpośrednio: wysyłane prosto do węzła. Dodaj repeatery, by kierowa�
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:219
 msgid "Add the repeaters the node is reached through, in order (Add, or tap them on the Map). Saved empty, messages go straight to the node."
-msgstr "Dodaj repeatery, przez które osiąga się węzeł, po kolei (Dodaj albo dotknij ich na mapie). Zapisane puste: wiadomości idą prosto do węzła."
+msgstr "Dodaj po kolei repeatery, przez które dociera się do węzła (Dodaj albo dotknij ich na mapie). Zapisane puste: wiadomości idą prosto do węzła."
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:222
 msgid "Tap a hop to move or remove it. The trace goes to the node and back: tap it to stop at the last repeater."
-msgstr "Dotknij przeskok, by go przesunąć lub usunąć. Śledzenie idzie do węzła i z powrotem: dotknij go, by zatrzymać na ostatnim repeaterze."
+msgstr "Dotknij przeskok, by go przesunąć lub usunąć. Sprawdzenie idzie do węzła i z powrotem: dotknij go, by zatrzymać na ostatnim repeaterze."
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:223
 msgid "Tap a hop to move or remove it. The node is left out: only one that repeats can answer. Tap it to include it."
@@ -6646,9 +6646,9 @@ msgstr "Szukam, gdzie się kończy: do %s..."
 #, c-format
 msgid "Tracing %d node out and back..."
 msgid_plural "Tracing %d nodes out and back..."
-msgstr[0] "Śledzę %d węzeł tam i z powrotem..."
-msgstr[1] "Śledzę %d węzły tam i z powrotem..."
-msgstr[2] "Śledzę %d węzłów tam i z powrotem..."
+msgstr[0] "Sprawdzam %d węzeł tam i z powrotem..."
+msgstr[1] "Sprawdzam %d węzły tam i z powrotem..."
+msgstr[2] "Sprawdzam %d węzłów tam i z powrotem..."
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:243
 #, c-format
@@ -6689,7 +6689,7 @@ msgstr "Tym razem odpowiedział każdy repeater"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:262
 msgid "Can't trace: a repeater has no key known (add it from contacts)"
-msgstr "Nie mogę śledzić: repeater ma nieznany klucz (dodaj go z kontaktów)"
+msgstr "Nie można sprawdzić: repeater ma nieznany klucz (dodaj go z kontaktów)"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:263
 msgid "A ping is on its way: try again in a moment"
@@ -6697,11 +6697,11 @@ msgstr "Ping jest w drodze: spróbuj za chwilę"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:264
 msgid "Nothing to trace: add a repeater, or trace to the node"
-msgstr "Nic do śledzenia: dodaj repeater albo śledź do węzła"
+msgstr "Nic do sprawdzenia: dodaj repeater albo sprawdź do węzła"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:265
 msgid "The trace couldn't be sent"
-msgstr "Nie udało się wysłać śledzenia"
+msgstr "Nie udało się wysłać sprawdzenia"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:269
 #, c-format
@@ -6735,11 +6735,11 @@ msgstr "ZNAJDŹ TRASĘ"
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:353
 #: examples/companion_radio/ui-new/NearbyScreen.h:189
 msgid "Discover"
-msgstr "Odkryj"
+msgstr "Wyszukaj"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:305
 msgid "Ask the node which way it's reached: a flood each try, 20 s apart"
-msgstr "Zapytaj węzeł, którędy jest osiągalny: flood przy każdej próbie, co 20 s"
+msgstr "Zapytaj węzeł o drogę do niego: flood przy każdej próbie, co 20 s"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:311
 msgid "Couldn't send the request"
@@ -6764,9 +6764,9 @@ msgstr "%d z %d odpowiedziało"
 #, c-format
 msgid "No answer to %d try. A companion answers only if its Settings > Privacy > Status lets you, a repeater after a login"
 msgid_plural "No answer to %d tries. A companion answers only if its Settings > Privacy > Status lets you, a repeater after a login"
-msgstr[0] "Brak odpowiedzi na %d próbę. Companion odpowiada tylko, jeśli pozwala na to jego Ustawienia > Prywatność > Stan, repeater po zalogowaniu"
-msgstr[1] "Brak odpowiedzi na %d próby. Companion odpowiada tylko, jeśli pozwala na to jego Ustawienia > Prywatność > Stan, repeater po zalogowaniu"
-msgstr[2] "Brak odpowiedzi na %d prób. Companion odpowiada tylko, jeśli pozwala na to jego Ustawienia > Prywatność > Stan, repeater po zalogowaniu"
+msgstr[0] "Brak odpowiedzi na %d próbę. Companion odpowiada tylko, jeśli pozwalają na to jego Ustawienia > Prywatność > Stan, repeater po zalogowaniu"
+msgstr[1] "Brak odpowiedzi na %d próby. Companion odpowiada tylko, jeśli pozwalają na to jego Ustawienia > Prywatność > Stan, repeater po zalogowaniu"
+msgstr[2] "Brak odpowiedzi na %d prób. Companion odpowiada tylko, jeśli pozwalają na to jego Ustawienia > Prywatność > Stan, repeater po zalogowaniu"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:335
 msgid " (too long to use)"
@@ -6804,11 +6804,11 @@ msgstr "Za długa: najwyżej 7 repeaterów"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:375
 msgid "The way back, turned round, in the list: Trace to check it"
-msgstr "Droga powrotna, odwrócona, na liście: Śledź, by ją sprawdzić"
+msgstr "Droga powrotna, odwrócona, na liście: Sprawdź ją"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:375
 msgid "In the list: Trace to check it, Save to use it"
-msgstr "Na liście: Śledź, by sprawdzić, Zapisz, by użyć"
+msgstr "Na liście: Sprawdź, by przetestować, Zapisz, by użyć"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:384
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:475
@@ -6822,7 +6822,7 @@ msgstr "Za długa do edycji - najpierw usuń wszystkie przeskoki"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:406
 msgid "Can't save this route"
-msgstr "Nie mogę zapisać tej trasy"
+msgstr "Nie można zapisać tej trasy"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:407
 msgid "Route saved and kept"
@@ -6851,7 +6851,7 @@ msgstr "%s  -  przeskok %d"
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:466
 msgid "No repeaters yet. They show up here once their advert is heard."
-msgstr "Brak repeaterów. Pojawią się tu, gdy usłyszymy ich ogłoszenie."
+msgstr "Brak repeaterów. Pojawią się tu, gdy urządzenie usłyszy ich ogłoszenie."
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:476
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:493
@@ -6868,7 +6868,7 @@ msgstr "Nowa wiadomość wsuwa się z góry"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:75
 msgid "Contact expiry is off"
-msgstr "Wygasanie kontaktów jest wył."
+msgstr "Wygasanie kontaktów jest wyłączone"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:75
 #: examples/companion_radio/ui-new/SettingsScreen.h:1315
@@ -6896,12 +6896,12 @@ msgstr[2] "Usunięto %d kontaktów"
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:130
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:169
 msgid "Starting in the light theme."
-msgstr "Start w jasnym motywie."
+msgstr "Uruchamiam w jasnym motywie."
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:130
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:169
 msgid "Starting in the dark theme."
-msgstr "Start w ciemnym motywie."
+msgstr "Uruchamiam w ciemnym motywie."
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:187
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:779
@@ -6938,7 +6938,7 @@ msgstr "Ogłoszenia i prywatność"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:205
 msgid "Tap to wake"
-msgstr "Budź dotykiem"
+msgstr "Wybudzanie dotykiem"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:205
 msgid "Off: only the top button wakes it"
@@ -7018,7 +7018,7 @@ msgstr "PIN Bluetooth"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:329
 msgid "6 digits, empty for a random one"
-msgstr "6 cyfr, puste dla losowego"
+msgstr "6 cyfr, puste = losowy"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:340
 msgid "Six digits, not starting with 0"
@@ -7026,7 +7026,7 @@ msgstr "Sześć cyfr, nie od 0"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:343
 msgid "Used from the next start"
-msgstr "Działa od następnego startu"
+msgstr "Zadziała po ponownym uruchomieniu"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:386
 msgid "Year - month - day, hour : minute; local time."
@@ -7087,7 +7087,7 @@ msgstr "Skasuj"
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:437
 #: examples/companion_radio/ui-new/SettingsScreen.h:1047
 msgid "Erase failed"
-msgstr "Kasowanie nieudane"
+msgstr "Błąd kasowania"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:475
 msgid "Remove inactive contacts now"
@@ -7096,16 +7096,16 @@ msgstr "Usuń teraz nieaktywne kontakty"
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:477
 #, c-format
 msgid "%d of %d set  -  sent with one tap"
-msgstr "%d z %d  -  wysyłane dotknięciem"
+msgstr "%d z %d ustawione  -  wysyłane jednym dotknięciem"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:488
 msgid "SCRIPTS"
-msgstr "PISMA"
+msgstr "ALFABETY"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:490
 #: examples/companion_radio/ui-new/SettingsScreen.h:556
 msgid "Main"
-msgstr "Główne"
+msgstr "Główny"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:490
 msgid ""
@@ -7114,12 +7114,12 @@ msgid ""
 "Greek"
 msgstr ""
 "Łaciński\n"
-"Cyrylica\n"
+"Cyrylicki\n"
 "Grecki"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:492
 msgid "The globe key switches to it"
-msgstr "Klawisz globu przełącza na nie"
+msgstr "Klawisz z globusem przełącza na niego"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:492
 msgid ""
@@ -7130,7 +7130,7 @@ msgid ""
 msgstr ""
 "Brak\n"
 "Łaciński\n"
-"Cyrylica\n"
+"Cyrylicki\n"
 "Grecki"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:494
@@ -7196,7 +7196,7 @@ msgstr "Ponawianie, dodawanie, wygasanie, szybkie wiadomości"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:787
 msgid "Trail, live sharing, arrival alert"
-msgstr "Ślad, udostępnianie na żywo, alarm dotarcia"
+msgstr "Ślad, pozycja na żywo, alarm przybycia"
 
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:789
 msgid "Auto-advert, position, telemetry"
@@ -7239,7 +7239,7 @@ msgstr "SOS: brak odbiorców"
 
 #: examples/companion_radio/ui-lvgl/SosScreen.h:125
 msgid "Emergency SOS"
-msgstr "Alarmowe SOS"
+msgstr "SOS – wezwanie pomocy"
 
 #: examples/companion_radio/ui-lvgl/SosScreen.h:129
 #, c-format
@@ -7264,7 +7264,7 @@ msgstr "Wysyła Twoją pozycję na %s i do %s"
 
 #: examples/companion_radio/ui-lvgl/SosScreen.h:134
 msgid "slide for SOS"
-msgstr "przesuń dla SOS"
+msgstr "przesuń, by wysłać SOS"
 
 #: examples/companion_radio/ui-lvgl/SosScreen.h:135
 #: examples/companion_radio/ui-lvgl/SosScreen.h:161
@@ -7337,7 +7337,7 @@ msgstr "Kontakt %d"
 
 #: examples/companion_radio/ui-lvgl/SosScreen.h:336
 msgid "After the position, which always goes"
-msgstr "Po pozycji, która idzie zawsze"
+msgstr "Po pozycji, wysyłanej zawsze"
 
 #: examples/companion_radio/ui-lvgl/SosScreen.h:341
 msgid "With each send, and each Repeat gap (5 min with it off)"
@@ -7419,7 +7419,7 @@ msgstr "Pusta  -  dotknij, by skomponować"
 
 #: examples/companion_radio/ui-lvgl/SoundScreen.h:270
 msgid "Per chat: hold it in Chats for its options."
-msgstr "Dla czatu: przytrzymaj go w Czatach, by zobaczyć opcje."
+msgstr "Dla rozmowy: przytrzymaj ją na liście Wiadomości, by zobaczyć opcje."
 
 #: examples/companion_radio/ui-lvgl/SoundScreen.h:289
 msgid "Melodies"
@@ -7429,7 +7429,7 @@ msgstr "Melodie"
 #: examples/companion_radio/ui-lvgl/SoundScreen.h:339
 #: examples/companion_radio/ui-new/RingtoneEditorScreen.h:81
 msgid "Play"
-msgstr "Graj"
+msgstr "Odtwórz"
 
 #: examples/companion_radio/ui-lvgl/SoundScreen.h:298
 msgid "Tempo"
@@ -7508,7 +7508,7 @@ msgstr "Najnowsze na karcie, %u KB na 100"
 
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:346
 msgid "Kept per chat"
-msgstr "Na czat"
+msgstr "Na rozmowę"
 
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:347
 msgid "Delete message history"
@@ -7524,11 +7524,11 @@ msgstr "Pobierane przy przeglądaniu"
 
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:354
 msgid "Keep up to"
-msgstr "Trzymaj do"
+msgstr "Maksymalnie"
 
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:354
 msgid "Past it, the oldest go first"
-msgstr "Powyżej najstarsze idą pierwsze"
+msgstr "Po przekroczeniu najstarsze są usuwane"
 
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:355
 msgid "Delete live map tiles"
@@ -7540,7 +7540,7 @@ msgstr "Pobrane obszary zostają."
 
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:365
 msgid "Can't read the card"
-msgstr "Nie mogę odczytać karty"
+msgstr "Nie można odczytać karty"
 
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:370
 #, c-format
@@ -7674,7 +7674,7 @@ msgstr "Za długie"
 #: examples/companion_radio/ui-lvgl/UITask.cpp:113
 #, c-format
 msgid "Waypoints full (%d)"
-msgstr "Punkty pełne (%d)"
+msgstr "Brak miejsca na punkty (%d)"
 
 #: examples/companion_radio/ui-lvgl/UITask.cpp:220
 #, c-format
@@ -7870,7 +7870,7 @@ msgstr "Wysłano, czekam..."
 
 #: examples/companion_radio/ui-new/AdminScreen.h:144
 msgid "Not admin on this node"
-msgstr "Nie admin tego węzła"
+msgstr "Brak uprawnień admina"
 
 #: examples/companion_radio/ui-new/AdminScreen.h:145
 #: examples/companion_radio/ui-new/MessagesScreen.h:1112
@@ -7999,7 +7999,7 @@ msgstr "Czas"
 
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:157
 msgid "Armed"
-msgstr "Uzbrojony"
+msgstr "Ustawiony"
 
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:208
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:243
@@ -8077,7 +8077,7 @@ msgstr "Skalibrowany."
 #: examples/companion_radio/ui-new/CompassCalView.h:119
 #, c-format
 msgid "%.1f %% off the sphere"
-msgstr "%.1f %% od sfery"
+msgstr "%.1f %% poza sferą"
 
 #: examples/companion_radio/ui-new/CompassCalView.h:121
 #, c-format
@@ -8104,7 +8104,7 @@ msgstr "Brak dopasowania"
 #: examples/companion_radio/ui-new/CompassCalView.h:128
 #, c-format
 msgid "(%.1f %% off the sphere)."
-msgstr "(%.1f %% od sfery)."
+msgstr "(%.1f %% poza sferą)."
 
 #: examples/companion_radio/ui-new/CompassCalView.h:132
 msgid "Something moved near"
@@ -8527,7 +8527,7 @@ msgstr "+ Dodaj kanał"
 
 #: examples/companion_radio/ui-new/MessagesPick.h:162
 msgid "DM options"
-msgstr "Opcje prywatnej"
+msgstr "Opcje rozmowy"
 
 #: examples/companion_radio/ui-new/MessagesPick.h:162
 #: examples/companion_radio/ui-new/MessagesPick.h:511
@@ -8542,7 +8542,7 @@ msgstr "Opcje pokoju"
 #: examples/companion_radio/ui-new/MessagesPick.h:164
 #: examples/companion_radio/ui-new/MessagesPick.h:512
 msgid "Mark all read"
-msgstr "Oznacz wszystko"
+msgstr "Wszystko przeczyt."
 
 #: examples/companion_radio/ui-new/MessagesPick.h:327
 #: examples/companion_radio/ui-new/MessagesPick.h:351
@@ -8700,9 +8700,9 @@ msgstr "Zalogowano"
 #, c-format
 msgid "%d marked read"
 msgid_plural "%d marked read"
-msgstr[0] "%d oznaczona"
-msgstr[1] "%d oznaczone"
-msgstr[2] "%d oznaczonych"
+msgstr[0] "%d przeczytana"
+msgstr[1] "%d przeczytane"
+msgstr[2] "%d przeczytanych"
 
 #: examples/companion_radio/ui-new/MessagesScreen.h:1515
 msgid "Rooms not supported"
@@ -8816,7 +8816,7 @@ msgstr "Zajęte, ponów"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:106
 msgid "Nothing to trace"
-msgstr "Nic do śledzenia"
+msgstr "Nic do sprawdzenia"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:149
 #, c-format
@@ -8825,7 +8825,7 @@ msgstr "Próba %d/%d"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:150
 msgid "Tracing..."
-msgstr "Śledzę..."
+msgstr "Sprawdzam..."
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:154
 #, c-format
@@ -8834,7 +8834,7 @@ msgstr "Dotarło %d/%d"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:155
 msgid "Can't trace"
-msgstr "Nie mogę śledzić"
+msgstr "Nie można sprawdzić"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:180
 msgid "+ Add repeater"
@@ -8880,7 +8880,7 @@ msgstr "Zachowaj ścieżkę"
 #: examples/companion_radio/ui-new/NearbyScreen.h:187
 #, c-format
 msgid "Discover %d/%d..."
-msgstr "Odkrywam %d/%d..."
+msgstr "Szukam %d/%d..."
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:188
 #, c-format
@@ -8919,7 +8919,7 @@ msgstr "Za długa do edycji"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:265
 msgid "Can't save"
-msgstr "Nie mogę zapisać"
+msgstr "Nie można zapisać"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:266
 msgid "Path saved"
@@ -8935,7 +8935,7 @@ msgstr "Powrót na liście"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:278
 msgid "In list: Trace, Save"
-msgstr "Lista: Śledź, Zapisz"
+msgstr "Lista: Sprawdź/Zapisz"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:303
 msgid "Kept once saved"
@@ -9018,7 +9018,7 @@ msgstr "Dodaj kontakt"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:696
 msgid "Path / trace"
-msgstr "Ścieżka / śledź"
+msgstr "Ścieżka / sprawdź"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:698
 msgid "Share nearby"
@@ -9026,7 +9026,7 @@ msgstr "Udostępnij wokół"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:702
 msgid "Discover scan"
-msgstr "Skan odkrywania"
+msgstr "Wyszukaj węzły"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:702
 msgid "Rescan"
@@ -9225,11 +9225,11 @@ msgstr "Brak kontaktów"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:1474
 msgid "Hold: discover"
-msgstr "Trzymaj: odkryj"
+msgstr "Trzymaj: szukaj"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:1474
 msgid "Enter: discover"
-msgstr "Enter: odkryj"
+msgstr "Enter: szukaj"
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:1675
 msgid "Already the last hop"
@@ -9534,7 +9534,7 @@ msgstr "Szer, dł"
 
 #: examples/companion_radio/ui-new/SettingsScreen.h:1043
 msgid "Keys too. Sure?"
-msgstr "Też klucze. Pewne?"
+msgstr "I klucze. Na pewno?"
 
 #: examples/companion_radio/ui-new/SettingsScreen.h:1060
 msgid "History deleted"
@@ -9905,7 +9905,7 @@ msgstr "Wysokość śladu"
 
 #: examples/companion_radio/ui-new/TrailScreen.h:157
 msgid "Trail list"
-msgstr "Lista śladu"
+msgstr "Lista punktów"
 
 #: examples/companion_radio/ui-new/TrailScreen.h:227
 msgid "GPS on, tracking started"
@@ -9931,7 +9931,7 @@ msgstr "Zapis rozpoczęty"
 #: examples/companion_radio/ui-new/TrailScreen.h:362
 #: examples/companion_radio/ui-new/TrailScreen.h:375
 msgid "FS unavailable"
-msgstr "FS niedostępny"
+msgstr "Pamięć niedostępna"
 
 #: examples/companion_radio/ui-new/TrailScreen.h:366
 #: examples/companion_radio/ui-new/TrailScreen.h:373
@@ -9940,7 +9940,7 @@ msgstr "Najpierw podłącz USB"
 
 #: examples/companion_radio/ui-new/TrailScreen.h:381
 msgid "Bad saved file"
-msgstr "Zły zapisany plik"
+msgstr "Uszkodzony plik"
 
 #: examples/companion_radio/ui-new/TrailScreen.h:391
 #, c-format
