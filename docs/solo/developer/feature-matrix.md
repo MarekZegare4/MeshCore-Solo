@@ -17,6 +17,7 @@ to some screens, adds or corrects its row here in the same commit.
 | **Small** | Wio Tracker L1 (OLED), Heltec V3/V4, GAT562 30S, Mesh Tracker Pro and Watch13, ProMicro, Cardputer ADV (TFT), T-Echo Lite (e-ink) | 128 × 64, 6 × 9 | The T-Echo Lite is e-ink, so it also gets what's marked *e-ink* |
 | **E-ink L** | Wio Tracker L1 e-ink, landscape | 250 × 122, 8 × 13 | Larger icons |
 | **E-ink P** | Wio Tracker L1 e-ink, portrait | 122 × 250, 6 × 9 | |
+| **E-ink S** | LilyGO T-Echo (`LilyGo_T-Echo_companion_solo_dual`) | 200 × 200, 8 × 13 | Square, laid out as landscape: 25 × 15; gets what E-ink L gets |
 | **E-ink 4.2"** | Wio Tracker L1 with the 4.2" 400 × 300 panel (`WioTrackerL1Eink42_solo_dual`) | 400 × 300, 9 × 15 | Its own icon set |
 | **E-ink 4.26"** | Wio Tracker L1 with the 4.26" 800 × 480 panel (`WioTrackerL1Eink426_solo_dual`) | 400 × 240 at 2x, 9 × 15 | Text and icon size settings; "wide" like the 4.2", 16 lines |
 | **L2** | Wio Tracker L2 | 320 × 240 touch, ui-lvgl | |
@@ -25,11 +26,11 @@ What decides it in ui-new (look for these when adding a screen):
 
 | Test | Where it's true |
 | --- | --- |
-| `Features::IS_EINK`, `display.isEink()` | E-ink L, E-ink P, E-ink 4.2", E-ink 4.26", T-Echo Lite |
-| `expandHistory()`: 9 or more lines | E-ink L, E-ink P, E-ink 4.2", E-ink 4.26" |
+| `Features::IS_EINK`, `display.isEink()` | E-ink L, E-ink P, E-ink S, E-ink 4.2", E-ink 4.26", T-Echo Lite |
+| `expandHistory()`: 9 or more lines | E-ink L, E-ink P, E-ink S, E-ink 4.2", E-ink 4.26" |
 | `height() >= 18 * lineHeight` | E-ink P, E-ink 4.2" |
 | `width() >= 40 * charWidth` ("wide") | E-ink 4.2", E-ink 4.26" |
-| `isLandscape()` | Small, E-ink L, E-ink 4.2", E-ink 4.26" |
+| `isLandscape()` | Small, E-ink L, E-ink S, E-ink 4.2", E-ink 4.26" |
 
 The tables below have no E-ink 4.26" column: it gets what the E-ink 4.2"
 column says, except what hangs on the height test above (the keyboard's

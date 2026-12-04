@@ -164,7 +164,7 @@
 
   <div id="log"></div>
 
-  <!-- ?build=meshcore_sim_eink_landscape (or _portrait, _wide, _big; any with _test: the test hooks in) loads another build of
+  <!-- ?build=meshcore_sim_eink_landscape (or _portrait, _wide, _big, _square; any with _test: the test hooks in) loads another build of
        the same UI; the e-ink driver sizes the canvas itself. -->
   <script>
     document.write('<script src="build/' +
@@ -221,7 +221,7 @@
       }
     }
 
-    const SimFactory = window.MeshCoreSimEinkLandscape || window.MeshCoreSimEinkPortrait || window.MeshCoreSimEinkWide || window.MeshCoreSimEinkBig || window.MeshCoreSim;
+    const SimFactory = window.MeshCoreSimEinkLandscape || window.MeshCoreSimEinkPortrait || window.MeshCoreSimEinkWide || window.MeshCoreSimEinkBig || window.MeshCoreSimEinkSquare || window.MeshCoreSim;
     if (typeof SimFactory !== 'function') {
       statusEl.textContent = 'error: build/meshcore_sim.js missing or failed to load -- run variants/sim/build_wasm.sh first.';
     } else {

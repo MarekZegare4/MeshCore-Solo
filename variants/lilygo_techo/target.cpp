@@ -24,7 +24,13 @@ EnvironmentSensorManager sensors = EnvironmentSensorManager();
 #ifdef DISPLAY_CLASS
   DISPLAY_CLASS display;
   MomentaryButton user_btn(PIN_USER_BTN, 1000, true);
+  #ifdef BACKLIGHT_BTN
   MomentaryButton backlight_btn(BACKLIGHT_BTN, 1000, true);
+  #endif
+  #ifdef PIN_BACK_BTN
+  // The touch key as the UI's second button (Solo): Back, held the front light.
+  MomentaryButton back_btn(PIN_BACK_BTN, 1000, true, false, false);
+  #endif
 #endif
 
 bool radio_init() {

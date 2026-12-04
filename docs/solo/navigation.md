@@ -84,7 +84,7 @@ Hold Enter on the route you follow for **Guide** (the navigation view) or
 **Stop**. One route at a time: following another, or Track back, stops it.
 
 Routes are kept on the flash where messages are: the Wio Tracker L1 (OLED and
-e-ink), the Watch13, the Heltec V3/V4 and the Cardputer.
+e-ink), the Watch13, the T-Echo, the Heltec V3/V4 and the Cardputer.
 
 > [!NOTE]
 > **Wio Tracker L2:** **Map tools › Route**: the routes, Follow / Follow

@@ -68,6 +68,12 @@ public:
   MomentaryButton(int8_t pin, int long_press_mills, int analog_threshold);
   virtual void begin();
   virtual int check(bool repeat_click=false);  // returns one of BUTTON_EVENT_*
+  // The raw presses and releases instead of check()'s events, each with the
+  // time it happened -- with BUTTON_USE_INTERRUPTS also those caught while the
+  // loop was blocked (an e-ink refresh). True while there is one; call until
+  // false. For a caller that times its own gestures (ui-new/OneButton.h): a
+  // button is read either this way or by check(), never both.
+  bool nextEdge(bool& pressed, uint32_t& at);
   void cancelClick();  // suppress next BUTTON_EVENT_CLICK (if already in DOWN state)
   uint8_t getPin() { return _pin; }
   bool isPressed() const;

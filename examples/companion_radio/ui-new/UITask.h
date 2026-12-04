@@ -196,6 +196,7 @@ class UITask : public UITaskBase, public UiCoreHost {
   bool _ob_used = false;   // gestures came in (the sim; a one-button build always)
   bool _remote_keys = false;   // "key" from the console since the button was last used (oneButtonUi())
   void oneButtonGesture(OneButton::Gesture g);
+  void pollOneButton();
   void renderEditCue();
 
   // Key FIFO: a burst of taps captured during a blocking refresh (e-ink) is

@@ -74,7 +74,7 @@ A few notes:
   is; **Reset** lets learning take over again. The device works the curve out
   as if it drew the same current all the time, so the more evenly it is used
   over a run, the closer the curve.
-- **Keep messages** (Wio Tracker L1, Watch13, Heltec V3 / V4, Cardputer ADV) saves messages on the flash, across a
+- **Keep messages** (Wio Tracker L1, Watch13, T-Echo, Heltec V3 / V4, Cardputer ADV) saves messages on the flash, across a
   power-off and past what fits in memory (see
   [How much is kept](./messages.md#how-much-is-kept)): **Off**, 500, 1000 or
   2500 in total. When the limit is reached the oldest go, in batches. **Off**

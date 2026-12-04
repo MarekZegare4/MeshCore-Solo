@@ -60,12 +60,27 @@ public:
     return NONE;
   }
 
+  // An edge at the time it happened, replayed after the loop stood still (an
+  // e-ink refresh: MomentaryButton::nextEdge()). The timers run up to it first,
+  // so a click that ended before this press is a click, not half of a double.
+  // Each gesture that completes goes to emit, in order.
+  template <class Emit> void feedEdge(bool pressed, uint32_t at, Emit emit) {
+    Gesture g;
+    while ((g = update(_level, at)) != NONE) emit(g);
+    if ((g = update(pressed, at)) != NONE) emit(g);
+    _level = pressed;
+  }
+  // The state the last fed edge left: update(level(), now) runs the timers
+  // between edges, and takes an edge the debounce dropped once it has held.
+  bool level() const { return _level; }
+
   // Held long enough that letting go now is a LONG (for a cue on screen).
   bool holding(uint32_t now) const { return _down && !_spent && now - _down_at >= LONG_MS; }
   bool busy() const { return _down || _clicks; }
 
 private:
   bool _down = false, _spent = false, _sos = false;
+  bool _level = false;   // feedEdge()'s last edge
   uint8_t _clicks = 0;
   uint32_t _edge_at = 0, _down_at = 0, _up_at = 0;
 };

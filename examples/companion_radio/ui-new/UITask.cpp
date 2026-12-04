@@ -1631,20 +1631,20 @@ void UITask::pollInput() {
   // MomentaryButton's events, as before one-button boards.
   momentaryKeys(user_btn.check());
 #elif defined(PIN_USER_BTN)
-  // One button: its gestures timed here from the raw state (OneButton.h), not
-  // the MomentaryButton's events.
-#ifdef SOLO_TEST_HOOKS
-  oneButtonGesture(_one_btn.update(user_btn.isPressed() || _test_btn, millis()));   // or tools/hwtest.py's "btn"
-#else
-  oneButtonGesture(_one_btn.update(user_btn.isPressed(), millis()));
-#endif
+  pollOneButton();
 #if defined(PIN_BACK_BTN)
-  // A second button (the Watch13): Back, as the double click is -- leaving an
-  // edit too. Locked, it only wakes the screen or shows the hint.
-  if (back_btn.check() == BUTTON_EVENT_CLICK) {
+  // A second button (the Watch13, the T-Echo's touch key): Back, as the double
+  // click is -- leaving an edit too. Locked, it only wakes the screen or shows
+  // the hint. Held, the panel's front light on or off (the T-Echo), locked too.
+  const int back_ev = back_btn.check();
+  if (back_ev == BUTTON_EVENT_CLICK) {
     _ob_used = true;
     if (_ob_edit) { _ob_edit = false; checkDisplayOn(0); _next_refresh = 0; }
     else enqueueKey(checkDisplayOn(_locked ? KEY_STEP : KEY_CANCEL));
+  } else if (back_ev == BUTTON_EVENT_LONG_PRESS && _display && _display->hasFrontlight()) {
+    const bool was_on = _display->isOn();
+    checkDisplayOn(0);
+    _display->setFrontlight(!was_on || !_display->frontlight());   // a dark screen wakes lit
   }
 #endif
 #elif defined(SIM_PLATFORM) && !defined(__EMSCRIPTEN__)
@@ -2224,6 +2224,24 @@ char UITask::handleLongPress(char c) {
 // click +1, double -1, long (or very long) done. Otherwise click the next row
 // (KEY_STEP: the screen's stepKey()), double back, long OK -- or, on a value
 // row, the edit mode -- very long the context menu.
+#if UI_ONE_BUTTON && defined(PIN_USER_BTN)
+// One button: its gestures timed here (OneButton.h), not by the MomentaryButton's
+// events. Fed edge by edge, each at the time it happened: on e-ink the loop
+// stands still through a refresh, and the presses made meanwhile (caught by
+// BUTTON_USE_INTERRUPTS) still count as the clicks and holds they were.
+void UITask::pollOneButton() {
+  bool pressed;
+  uint32_t at;
+  while (user_btn.nextEdge(pressed, at))
+    _one_btn.feedEdge(pressed, at, [this](OneButton::Gesture g) { oneButtonGesture(g); });
+#ifdef SOLO_TEST_HOOKS
+  oneButtonGesture(_one_btn.update(_one_btn.level() || _test_btn, millis()));   // or tools/hwtest.py's "btn"
+#else
+  oneButtonGesture(_one_btn.update(_one_btn.level(), millis()));
+#endif
+}
+#endif
+
 void UITask::oneButtonGesture(OneButton::Gesture g) {
   if (g == OneButton::NONE) return;
   _ob_used = true;

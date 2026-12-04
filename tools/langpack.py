@@ -15,7 +15,7 @@ Usage:
 Firmware side: examples/companion_radio/MyMeshLang.h and i18n/LangPack.h.
 Needs a firmware with language packs: an ESP32 board flashed once over USB
 with the full image (the "lang" partition comes with it), or an nRF52 board
-with QSPI flash (the L1s, Watch13, GAT562 30S), where the pack is a file.
+with QSPI flash (the L1s, Watch13, GAT562 30S, T-Echo), where the pack is a file.
 """
 
 import argparse

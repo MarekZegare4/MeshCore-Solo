@@ -159,6 +159,46 @@ void MomentaryButton::applyTransition(int btn, unsigned long at) {
   prev = btn;
 }
 
+bool MomentaryButton::nextEdge(bool& pressed, uint32_t& at) {
+  if (_pin < 0) return false;
+#ifdef BUTTON_USE_INTERRUPTS
+  if (_isr_slot >= 0) {
+    uint8_t lvl; uint32_t t;
+    while (popEdge(lvl, t)) {
+      if (lvl == prev) continue;   // a bounce the ISR guard let through: no change
+      prev = lvl;
+      _healing = false;
+      pressed = isPressed(lvl);
+      at = t;
+      return true;
+    }
+    // An edge lost (as in check()): the live pin taken once it has differed for
+    // ISR_DEBOUNCE_MS, so one read mid-bounce makes no phantom press.
+    int live = digitalRead(_pin);
+    uint32_t now = millis();
+    if (live == prev) { _healing = false; return false; }
+    if (!_healing || live != _heal_level) {
+      _healing = true;
+      _heal_level = (uint8_t)live;
+      _heal_since = now;
+      return false;
+    }
+    if ((uint32_t)(now - _heal_since) < ISR_DEBOUNCE_MS) return false;
+    _healing = false;
+    prev = live;
+    pressed = isPressed(live);
+    at = now;
+    return true;
+  }
+#endif
+  int btn = _threshold > 0 ? (analogRead(_pin) < _threshold) : digitalRead(_pin);
+  if (btn == prev) return false;
+  prev = btn;
+  pressed = isPressed(btn);
+  at = millis();
+  return true;
+}
+
 int MomentaryButton::check(bool repeat_click) {
   if (_pin < 0) return BUTTON_EVENT_NONE;
 

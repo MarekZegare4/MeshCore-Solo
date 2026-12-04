@@ -58,6 +58,15 @@
   #endif
 #endif
 
+// The panel's light: with the screen (a ThinkNode), on the board's own touch
+// button (the stock T-Echo, BACKLIGHT_BTN), or by hand (EINK_FRONTLIGHT_BY_HAND,
+// the Solo T-Echo, whose touch button is the UI's Back).
+#if (defined(DISP_BACKLIGHT) || defined(EXP_PIN_BACKLIGHT)) && !defined(BACKLIGHT_BTN) && defined(EINK_FRONTLIGHT_BY_HAND)
+  #define GXEPD_FRONTLIGHT_BY_HAND 1
+#else
+  #define GXEPD_FRONTLIGHT_BY_HAND 0
+#endif
+
 // Odd rotations (1, 3) swap width and height.
 #define EINK_DISP_W ((DISPLAY_ROTATION & 1) ? EINK_PANEL_H : EINK_PANEL_W)
 #define EINK_DISP_H ((DISPLAY_ROTATION & 1) ? EINK_PANEL_W : EINK_PANEL_H)
@@ -76,6 +85,10 @@ struct GxEPDPanel {
 class GxEPDDisplay : private GxEPDPanel, public EinkGfxDisplay {
   bool _init = false;
   bool _isOn = false;
+#if GXEPD_FRONTLIGHT_BY_HAND
+  bool _light = false;              // lit by hand (setFrontlight()), until the screen goes off
+#endif
+  void writeLight(bool on);
   uint8_t _full_refresh_interval = 0;
   uint8_t _partial_count = 0;
   bool _panel_sleep = false;        // Settings > Display > Panel sleep
@@ -110,6 +123,11 @@ public:
   bool begin();
 
   bool isOn() override { return _isOn; }
+#if GXEPD_FRONTLIGHT_BY_HAND
+  bool hasFrontlight() const override { return true; }
+  bool frontlight() const override { return _light; }
+  void setFrontlight(bool on) override;
+#endif
   void turnOn() override;
   void turnOff() override;
   void showPoweredOff() override;

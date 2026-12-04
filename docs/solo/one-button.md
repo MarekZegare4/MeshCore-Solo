@@ -2,8 +2,8 @@
 
 A board with nothing but its own button runs the whole interface from it: a
 bare Heltec V3 or V4 (the `_button` builds, which use the PRG button), the
-GAT562 Watch13 and a ProMicro (a push button from P1.00 to GND; the pin's
-pull-up is on, nothing else is needed). On a ProMicro a CardKB, when plugged
+GAT562 Watch13, the LilyGO T-Echo (its side button) and a ProMicro (a push
+button from P1.00 to GND; the pin's pull-up is on, nothing else is needed). On a ProMicro a CardKB, when plugged
 in, takes over as the keyboard. The screens are the same as on a joystick device
 ([Getting started](./getting-started.md)); only the way you move through
 them changes.
@@ -27,7 +27,13 @@ the screen answers a moment after you let go. A held press shows when it has
 become a hold; let go then.
 
 The Watch13 has a second button: **Back**, the same as a double click, and
-the way out of editing a value.
+the way out of editing a value. On the T-Echo the touch key under the screen
+is that Back; held for a second it switches the screen's front light on or off
+(also on the lock screen, and a dark screen wakes lit). The light goes off with
+the screen.
+
+On the T-Echo's e-ink, presses made while the screen is still drawing count
+as they were made: two clicks stay two clicks, a hold stays a hold.
 
 ## Values
 

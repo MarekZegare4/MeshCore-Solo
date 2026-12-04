@@ -158,7 +158,7 @@ A route planned beforehand (a GPX from any planner) to follow on the device:
 **Tools › Trail › Hold Enter › Routes** (on the Wio Tracker L2: **Map ›
 tools › Route**). The device points the way to the next bend, shows how far is
 left, and beeps when you leave the route and when you reach its end. Needs
-Solo 2.3 or newer on a Wio Tracker L1, Watch13, Heltec V3/V4, Cardputer (8
+Solo 2.3 or newer on a Wio Tracker L1, Watch13, T-Echo, Heltec V3/V4, Cardputer (8
 routes, up to 4000 points each) or Wio Tracker L2 (up to 10 000 points; it
 also imports a .gpx straight from its SD card, from `/routes` or the card's top
 folder).
@@ -175,7 +175,7 @@ uv run tools/route.py delete 2                              # route 2 of the lis
 
 The screen in another language: ESP32 boards flashed once over USB with the
 full image, which brings the `lang` partition, and nRF52 boards with QSPI
-flash (the L1s, Watch13, GAT562 30S), where the pack is a file. The pack is made from
+flash (the L1s, Watch13, GAT562 30S, T-Echo), where the pack is a file. The pack is made from
 `examples/companion_radio/i18n/po/<code>.po`; see
 [docs/solo/developer/i18n.md](../docs/solo/developer/i18n.md).
 

@@ -59,24 +59,40 @@ bool GxEPDDisplay::begin() {
   return true;
 }
 
+void GxEPDDisplay::writeLight(bool on) {
+#if defined(DISP_BACKLIGHT) && !defined(BACKLIGHT_BTN)
+  digitalWrite(DISP_BACKLIGHT, on ? HIGH : LOW);
+#elif defined(EXP_PIN_BACKLIGHT) && !defined(BACKLIGHT_BTN)
+  expander.digitalWrite(EXP_PIN_BACKLIGHT, on ? HIGH : LOW);
+#else
+  (void)on;
+#endif
+}
+
 void GxEPDDisplay::turnOn() {
   if (!_init) begin();
-#if defined(DISP_BACKLIGHT) && !defined(BACKLIGHT_BTN)
-  digitalWrite(DISP_BACKLIGHT, HIGH);
-#elif defined(EXP_PIN_BACKLIGHT) && !defined(BACKLIGHT_BTN)
-  expander.digitalWrite(EXP_PIN_BACKLIGHT, HIGH);
+#if GXEPD_FRONTLIGHT_BY_HAND
+  writeLight(_light);
+#else
+  writeLight(true);
 #endif
   _isOn = true;
 }
 
 void GxEPDDisplay::turnOff() {
-#if defined(DISP_BACKLIGHT) && !defined(BACKLIGHT_BTN)
-  digitalWrite(DISP_BACKLIGHT, LOW);
-#elif defined(EXP_PIN_BACKLIGHT) && !defined(BACKLIGHT_BTN)
-  expander.digitalWrite(EXP_PIN_BACKLIGHT, LOW);
+  writeLight(false);
+#if GXEPD_FRONTLIGHT_BY_HAND
+  _light = false;   // not left to light up the next wake
 #endif
   _isOn = false;
 }
+
+#if GXEPD_FRONTLIGHT_BY_HAND
+void GxEPDDisplay::setFrontlight(bool on) {
+  _light = on;
+  if (_isOn) writeLight(on);
+}
+#endif
 
 // The last frame the panel will show, then the controller into deep sleep. Only
 // a shutdown gets here: a power switch cuts the board with no warning. A full

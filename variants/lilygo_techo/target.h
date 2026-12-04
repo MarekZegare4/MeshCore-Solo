@@ -22,7 +22,12 @@ extern EnvironmentSensorManager sensors;
 #ifdef DISPLAY_CLASS
   extern DISPLAY_CLASS display;
   extern MomentaryButton user_btn;
+  #ifdef BACKLIGHT_BTN
   extern MomentaryButton backlight_btn;
+  #endif
+  #ifdef PIN_BACK_BTN
+  extern MomentaryButton back_btn;
+  #endif
 #endif
 
 bool radio_init();

@@ -58,7 +58,7 @@ haven't read, its unread count gets a **+** (for example `48+`).
 > scrolls back through everything on the card.
 
 > [!NOTE]
-> **Wio Tracker L1, GAT562 Watch13, Heltec V3 / V4, Cardputer ADV:** with
+> **Wio Tracker L1, GAT562 Watch13, LilyGO T-Echo, Heltec V3 / V4, Cardputer ADV:** with
 > **Keep messages** on (Settings › Messages, off by default) messages are also saved on the flash, 500, 1000 or 2500 in total:
 > two thirds for channels, one third for direct messages and rooms. The newest
 > come back after a power-off. Scrolling past the oldest message of a

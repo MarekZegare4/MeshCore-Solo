@@ -551,6 +551,11 @@ public:
   }
   
   virtual void setBrightness(uint8_t level) { }  // level 0-4 (min to max), no-op default
+  // A front light over an e-ink panel (the T-Echo), switched by hand: lit only
+  // while the screen is on, and dark again at the next wake.
+  virtual bool hasFrontlight() const { return false; }
+  virtual bool frontlight() const { return false; }
+  virtual void setFrontlight(bool on) { }
   virtual void setDisplayRotation(uint8_t rot) { }  // 0-3, no-op for fixed-orientation displays
   virtual void setFullRefreshInterval(uint8_t n) { }  // e-ink: do full refresh every n partial refreshes (0=never)
   virtual void setPanelSleep(bool on) { }   // e-ink: the panel sleeps a second after its last refresh
