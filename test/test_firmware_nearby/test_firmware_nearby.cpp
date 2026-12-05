@@ -128,6 +128,21 @@ TEST_F(Nearby, ByTime) {
             (std::vector<std::string>{ "Minute ago", "Hour ago", "Day ago" }));
 }
 
+// Starring a contact on the device leaves when it was last heard: a repeater
+// starred an hour after its advert isn't "seen 0s", nor the latest by time.
+TEST_F(Nearby, StarringKeepsTheTimeHeard) {
+  const uint32_t now = deviceTime();
+  at(0x61, "Hour ago", 1, ADV_CHAT, 0, now - 3600);
+  at(0x62, "Minute ago", 2, ADV_CHAT, 0, now - 60);
+  ASSERT_EQ(cli("set contacts.fav.first off"), "OK");
+  ASSERT_EQ(cli("set contacts.favourite Hour ago"), "OK");
+  const List l = nearby(F_ALL, SORT_TIME).contacts();
+  EXPECT_EQ(l.names(), (std::vector<std::string>{ "Minute ago", "Hour ago" }));
+  ASSERT_NE(l.find("Hour ago"), nullptr);
+  EXPECT_EQ(l.find("Hour ago")->fav, 1);
+  cli("set contacts.favourite none");
+}
+
 TEST_F(Nearby, Filters) {
   at(0x61, "Chat", 1, ADV_CHAT);
   at(0x62, "Rpt", 2, ADV_REPEATER);

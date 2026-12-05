@@ -32,13 +32,17 @@ bool MyMesh::deleteContactByKey(const uint8_t* pub_key) {
   return true;
 }
 
-// lastmod is bumped so the app's next 'since'-filtered contact sync picks the
-// change up; the write itself is lazy, like every other contact edit.
+// Edits made on the device leave lastmod alone. It is when the contact was
+// last heard: what Nearby shows as "seen", sorts by time and prunes on, and the
+// app shows as last heard. Bumping it made a repeater starred an hour after its
+// last advert read "seen 0s". The app takes the change at its next contact
+// sync -- a full one on every connect (meshcore-open; the 'since' filter only
+// for an unknown sender) -- as it does an edit made while it was away.
+// The writes are lazy, like every other contact edit.
 bool MyMesh::setContactFavourite(const uint8_t* pub_key, bool fav) {
   ContactInfo* c = lookupContactByPubKey(pub_key, PUB_KEY_SIZE);
   if (!c) return false;
   if (fav) c->flags |= 0x01; else c->flags &= ~0x01;
-  c->lastmod = getRTCClock()->getCurrentTime();
   dirty_contacts_expiry = futureMillis(LAZY_CONTACTS_WRITE_DELAY);
   return true;
 }
@@ -47,7 +51,6 @@ bool MyMesh::setContactTelemetry(const uint8_t* pub_key, uint8_t perms) {
   ContactInfo* c = lookupContactByPubKey(pub_key, PUB_KEY_SIZE);
   if (!c) return false;
   c->flags = (c->flags & ~0x0E) | ((perms & 0x07) << 1);
-  c->lastmod = getRTCClock()->getCurrentTime();
   dirty_contacts_expiry = futureMillis(LAZY_CONTACTS_WRITE_DELAY);
   return true;
 }
@@ -63,14 +66,12 @@ bool MyMesh::factoryReset() {
   return false;
 }
 
-// lastmod bumped (unlike CMD_RESET_PATH, which the app sent itself) so the
-// app's copy of the contact drops the old path too.
+// A route ended on the device: lastmod left alone, as for the favourite above.
 bool MyMesh::resetContactPath(const uint8_t* pub_key) {
   ContactInfo* c = lookupContactByPubKey(pub_key, PUB_KEY_SIZE);
   if (!c) return false;
   c->out_path_len = OUT_PATH_UNKNOWN;
   c->flags &= ~CONTACT_FLAG_ROUTE_PINNED;   // a deliberate reset ends a kept route
-  c->lastmod = getRTCClock()->getCurrentTime();
   dirty_contacts_expiry = futureMillis(LAZY_CONTACTS_WRITE_DELAY);
   return true;
 }
@@ -79,15 +80,14 @@ bool MyMesh::setContactPinned(const uint8_t* pub_key, bool pin) {
   ContactInfo* c = lookupContactByPubKey(pub_key, PUB_KEY_SIZE);
   if (!c) return false;
   if (pin) c->flags |= CONTACT_FLAG_ROUTE_PINNED; else c->flags &= ~CONTACT_FLAG_ROUTE_PINNED;
-  c->lastmod = getRTCClock()->getCurrentTime();
   dirty_contacts_expiry = futureMillis(LAZY_CONTACTS_WRITE_DELAY);
   return true;
 }
 
 // A route typed on the device (ui-core/PathEditor.h): `hops` hashes of
 // `hash_size` bytes into the contact's out_path (0 hops: direct), the packed length byte as
-// the mesh stores a learned path (top 2 bits: size - 1). lastmod bumped, as
-// for resetContactPath(), so the app's copy follows.
+// the mesh stores a learned path (top 2 bits: size - 1). lastmod left alone,
+// as for setContactFavourite().
 bool MyMesh::setContactPath(const uint8_t* pub_key, const uint8_t* path, uint8_t hash_size, uint8_t hops, bool pin) {
   if (hash_size < 1 || hash_size > 3 || hops > 63 || hops * hash_size > MAX_PATH_SIZE) return false;
   ContactInfo* c = lookupContactByPubKey(pub_key, PUB_KEY_SIZE);
@@ -95,18 +95,16 @@ bool MyMesh::setContactPath(const uint8_t* pub_key, const uint8_t* path, uint8_t
   memcpy(c->out_path, path, hops * hash_size);
   c->out_path_len = (uint8_t)(((hash_size - 1) << 6) | hops);
   if (pin) c->flags |= CONTACT_FLAG_ROUTE_PINNED; else c->flags &= ~CONTACT_FLAG_ROUTE_PINNED;
-  c->lastmod = getRTCClock()->getCurrentTime();
   dirty_contacts_expiry = futureMillis(LAZY_CONTACTS_WRITE_DELAY);
   return true;
 }
 
 // Shared staleness test for the Settings > Contacts "Prune now" sweep.
 //
-// Caveats on lastmod, deliberately accepted: it's "last touched", not purely
-// "last heard over the air" -- setContactFavourite() above bumps it, and the
-// app can write it outright (CMD_IMPORT_CONTACT / the contact-update handler).
-// Every one of those pushes a contact *away* from being pruned, never towards
-// it, so the error only ever errs on the side of keeping data.
+// Caveat on lastmod, deliberately accepted: edits on the device leave it alone
+// (setContactFavourite() above), but the app can write it outright
+// (CMD_IMPORT_CONTACT / the contact-update handler) -- with its own copy of it,
+// or the time of the edit, which only ever keeps a contact longer.
 //
 // Favourites are always exempt; a contact never actually heard from
 // (lastmod==0, shouldn't happen for a real saved contact, but a defensive
