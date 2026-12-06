@@ -16,6 +16,13 @@
 // the run has some (the screen's load pulls it down by tens of mV), and a
 // mean of neighbouring samples.
 //
+// The run is kept on flash as it goes (UiCore: /battlearn), so it survives
+// the device going dark on its own -- a shutdown set under where the cell's
+// protection or the regulator gives out, as 3.0 V on the L2 -- and a restart.
+// The next start on battery takes the run up again; a start after charging
+// (on USB, or charged while off) finishes it when it ended low, with the last
+// voltage as its 0 %.
+//
 // A new run is weighed against the curve learned before (the second 1/2, the
 // third 1/3, then 1/4 each; a partial run less), so one odd run can't spoil
 // it and an ageing cell still shows. A curve set by hand (the editor, the
@@ -44,6 +51,10 @@ namespace battlearn {
 
 // NodePrefs::batt_curve_src
 enum Src : uint8_t { BUILTIN, MANUAL, LEARNED };
+
+// NodePrefs::batt_learn_note: what the last run came to, told at the next
+// battery check (0: nothing to tell).
+enum Note : uint8_t { NOTE_NONE, NOTE_LEARNED, NOTE_SHORT };
 
 // Where the curve in use came from: an unset curve is the built-in one, a set
 // one not marked learned was set by hand (also every curve set before 2.4).
@@ -84,6 +95,8 @@ public:
   static const int MIN_SLOTS = 16;
   static const int MIN_START_MV = 3900, FULL_MV = 4100;
   static const int RISE_MV = 150;                  // above the run's lowest: charging after all
+  static const int TAIL_PCT = 20;                  // under it the run is saved every first-slot length
+  static const int DARK_PCT = 15;                  // a run that went dark at or under it is finished
 
   // Every few seconds: the smoothed voltage, on USB, the screen lit.
   void tick(uint32_t now, int mv, bool external, bool screen_on) {
@@ -112,6 +125,63 @@ public:
     }
     _sum_all += mv; _n_all++;
     if (!screen_on) { _sum_off += mv; _n_off++; }
+    _last_mv = mv;
+    // The tail, where the voltage falls fastest, saved more often than its
+    // slots close: going dark loses no more than one first-slot length.
+    if (battery::rawPercent(mv) <= TAIL_PCT && now - _saved_t >= FIRST_SLOT_MS) _save_due = true;
+  }
+
+  // ── Kept on flash (UiCore) ────────────────────────────────────────────
+  // A run under way as a record, times relative to now (millis() starts over
+  // with each boot).
+  struct Saved {
+    uint32_t magic;
+    uint16_t n, min_mv, last_mv, pad;
+    uint32_t slot_ms, run_ms, part_ms;
+    int16_t all[N], off[N];
+  };
+  static const uint32_t MAGIC = 0x424C3031;   // "BL01"
+
+  // A save asked for: a slot closed, or the tail. Taken by save().
+  bool saveDue() const { return _save_due && _state == RUNNING; }
+  void save(uint32_t now, Saved& o) {
+    memset(&o, 0, sizeof(o));
+    o.magic = MAGIC;
+    o.n = (uint16_t)_n; o.min_mv = (uint16_t)_min_mv;
+    o.last_mv = (uint16_t)(_n_all ? _sum_all / (int32_t)_n_all : _last_mv);
+    o.slot_ms = _slot_ms; o.run_ms = now - _ts; o.part_ms = now - _slot_t;
+    memcpy(o.all, _all, sizeof(_all)); memcpy(o.off, _off, sizeof(_off));
+    _save_due = false;
+    _saved_t = now;
+  }
+
+  // At the first reading after a boot (`mv`), a run found on flash. Still
+  // where it was, on battery: it goes on (the time the device was off drew
+  // nothing). On USB, or charged since (RISE_MV over its last voltage): it
+  // went dark -- finished like finish(), its 0 % the last voltage, when that
+  // was low (DARK_PCT on the curve in use), else dropped (switched off higher
+  // up, then charged); on battery the next run then starts as at any boot.
+  // RESUMED / LEARNED_DARK (`out` set) / NOT_COUNTED / DROPPED.
+  enum Restored : uint8_t { DROPPED, RESUMED, LEARNED_DARK, NOT_COUNTED };
+  Restored restore(uint32_t now, const Saved& in, int mv, bool external,
+                   const uint16_t* old, uint8_t runs, uint16_t* out) {
+    if (in.magic != MAGIC || in.n < 1 || in.n > N || in.slot_ms < FIRST_SLOT_MS ||
+        in.part_ms > in.slot_ms || in.run_ms < (uint32_t)(in.n - 1) * in.slot_ms || !in.last_mv) return DROPPED;
+    reset();
+    memcpy(_all, in.all, sizeof(_all)); memcpy(_off, in.off, sizeof(_off));
+    _n = in.n; _min_mv = in.min_mv; _slot_ms = in.slot_ms;
+    _ts = now - in.run_ms; _slot_t = now - in.part_ms;
+    _state = RUNNING; _armed = false; _last_mv = in.last_mv;
+    if (!external && mv <= in.last_mv + RISE_MV) { _saved_t = now; return RESUMED; }
+    Restored r = NOT_COUNTED;
+    if (battery::rawPercent(in.last_mv) > DARK_PCT) r = DROPPED;
+    else {
+      _sum_all = in.last_mv; _n_all = 1;   // the slot it went dark in
+      if (finish(now, in.last_mv, old, runs, out)) r = LEARNED_DARK;
+    }
+    reset();      // what finish() turned down, or a run dropped
+    _armed = true;
+    return r;
   }
 
   State state() const { return _state; }
@@ -125,13 +195,14 @@ public:
   // before (0: replaces it). `low_mv`: the shutdown voltage. False when the
   // run doesn't count; `out` is then untouched.
   bool finish(uint32_t now, int low_mv, const uint16_t* old, uint8_t runs, uint16_t* out) {
+    _short = false;
     if (_state != RUNNING || low_mv <= 0) return false;
     if (_n_all) {   // the slot under way, with its own length
       _part_ms = now - _slot_t;
       if (!closeSlot(false)) return false;
     } else _part_ms = _slot_ms;
     const uint32_t len = now - _ts;
-    if (len < MIN_RUN_MS || _n < MIN_SLOTS) return false;
+    if (len < MIN_RUN_MS || _n < MIN_SLOTS) { _short = true; reset(); return false; }
 
     float v[N];
     series(v);
@@ -168,6 +239,8 @@ public:
     return true;
   }
   bool lastFull() const { return _full; }
+  // The last finish() false because the run was under MIN_RUN_MS.
+  bool lastTooShort() const { return _short; }
 
   // "14 h", "Waiting" ... for a value column (8 characters).
   void shortText(uint32_t now, char* o, int n) const {
@@ -196,7 +269,9 @@ private:
   int _n = 0;
   State _state = WAITING;
   bool _armed = true;         // a boot on battery starts a run too
-  bool _full = false;
+  bool _full = false, _short = false, _save_due = false;
+  uint32_t _saved_t = 0;
+  int _last_mv = 0;
   uint32_t _t0 = 0, _ts = 0, _slot_t = 0, _slot_ms = FIRST_SLOT_MS, _part_ms = FIRST_SLOT_MS;
   int32_t _sum_all = 0, _sum_off = 0;
   uint32_t _n_all = 0, _n_off = 0;
@@ -220,6 +295,7 @@ private:
     _all[_n] = (int16_t)a;
     _off[_n] = (int16_t)f;
     _n++;
+    _save_due = true;
     if (compact && _n == N) {
       for (int i = 0; i < N / 2; i++) {
         _all[i] = (int16_t)((_all[2 * i] + _all[2 * i + 1]) / 2);

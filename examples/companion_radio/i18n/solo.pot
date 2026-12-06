@@ -132,51 +132,51 @@ msgstr ""
 msgid "Flood"
 msgstr ""
 
-#: examples/companion_radio/ui-core/BattLearn.h:65
+#: examples/companion_radio/ui-core/BattLearn.h:76
 #, c-format
 msgid "Learned (%u run)"
 msgid_plural "Learned (%u runs)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: examples/companion_radio/ui-core/BattLearn.h:66
+#: examples/companion_radio/ui-core/BattLearn.h:77
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:219
 msgid "Set by hand"
 msgstr ""
 
-#: examples/companion_radio/ui-core/BattLearn.h:67
+#: examples/companion_radio/ui-core/BattLearn.h:78
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:219
 #: examples/companion_radio/ui-new/BatteryCurveScreen.h:55
 #: examples/companion_radio/ui-new/SettingsScreen.h:535
 msgid "Built in"
 msgstr ""
 
-#: examples/companion_radio/ui-core/BattLearn.h:175
+#: examples/companion_radio/ui-core/BattLearn.h:248
 #: examples/companion_radio/ui-new/HomeScreen.h:339
 msgid "Waiting"
 msgstr ""
 
-#: examples/companion_radio/ui-core/BattLearn.h:176
+#: examples/companion_radio/ui-core/BattLearn.h:249
 msgid "Starting"
 msgstr ""
 
-#: examples/companion_radio/ui-core/BattLearn.h:177
+#: examples/companion_radio/ui-core/BattLearn.h:250
 msgid "Charge"
 msgstr ""
 
-#: examples/companion_radio/ui-core/BattLearn.h:184
+#: examples/companion_radio/ui-core/BattLearn.h:257
 msgid "Learning starts when unplugged"
 msgstr ""
 
-#: examples/companion_radio/ui-core/BattLearn.h:185
+#: examples/companion_radio/ui-core/BattLearn.h:258
 msgid "Learning: starting, keep it on battery"
 msgstr ""
 
-#: examples/companion_radio/ui-core/BattLearn.h:186
+#: examples/companion_radio/ui-core/BattLearn.h:259
 msgid "To learn: charge it to 3.9 V or more, unplug"
 msgstr ""
 
-#: examples/companion_radio/ui-core/BattLearn.h:188
+#: examples/companion_radio/ui-core/BattLearn.h:261
 #, c-format
 msgid "Learning: %lu h, keep it on battery until it turns off"
 msgstr ""
@@ -629,7 +629,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-core/CompassView.h:80
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:379
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1103
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1107
 msgid "Waiting for a GPS fix"
 msgstr ""
 
@@ -2642,14 +2642,22 @@ msgstr ""
 msgid "%.1f dB just now"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:375
+#: examples/companion_radio/ui-core/UiCore.h:226
+msgid "Battery run under 6 h: not learned"
+msgstr ""
+
+#: examples/companion_radio/ui-core/UiCore.h:226
+msgid "Battery curve learned"
+msgstr ""
+
+#: examples/companion_radio/ui-core/UiCore.h:388
 #, c-format
 msgid "%lu day"
 msgid_plural "%lu days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: examples/companion_radio/ui-core/UiCore.h:381
+#: examples/companion_radio/ui-core/UiCore.h:394
 #, c-format
 msgid "Adverts, logins wait %s"
 msgstr ""
@@ -3478,7 +3486,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:355
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:438
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:116
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1254
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1258
 msgid "Out of memory"
 msgstr ""
 
@@ -3602,7 +3610,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:364
 #: examples/companion_radio/ui-lvgl/MapAreas.h:329
 #: examples/companion_radio/ui-lvgl/MapScreen.h:1949
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1207
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1211
 msgid "No SD card"
 msgstr ""
 
@@ -3621,8 +3629,8 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:379
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:397
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1080
-#: examples/companion_radio/ui-new/UITask.cpp:2346
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1084
+#: examples/companion_radio/ui-new/UITask.cpp:2350
 msgid "No GPS on this device"
 msgstr ""
 
@@ -5285,7 +5293,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/SosScreen.h:211
 #: examples/companion_radio/ui-new/NavView.h:38
 #: examples/companion_radio/ui-new/SosScreen.h:295
-#: examples/companion_radio/ui-new/UITask.cpp:2153
+#: examples/companion_radio/ui-new/UITask.cpp:2157
 #: examples/companion_radio/ui-new/WaypointsView.h:295
 #: examples/companion_radio/ui-new/WaypointsView.h:329
 msgid "No GPS fix"
@@ -7607,46 +7615,41 @@ msgstr ""
 msgid "CLI rescue on the USB serial"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:543
-#: examples/companion_radio/ui-new/UITask.cpp:2039
-msgid "Battery curve learned"
-msgstr ""
-
-#: examples/companion_radio/ui-lvgl/UITask.cpp:551
+#: examples/companion_radio/ui-lvgl/UITask.cpp:555
 msgid "Low battery - shutting down"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:623
+#: examples/companion_radio/ui-lvgl/UITask.cpp:627
 #: examples/companion_radio/ui-new/UITask.cpp:518
 #, c-format
 msgid "SOS: %s"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:629
+#: examples/companion_radio/ui-lvgl/UITask.cpp:633
 #: examples/companion_radio/ui-new/UITask.cpp:525
 #, c-format
 msgid "SOS over: %s"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:642
+#: examples/companion_radio/ui-lvgl/UITask.cpp:646
 #: examples/companion_radio/ui-new/UITask.cpp:491
 msgid "Live share ended"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1128
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1132
 msgid "Restarting..."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1220
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1224
 msgid "Screenshots folder full"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1224
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1254
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1228
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1258
 msgid "Couldn't save the screenshot"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1271
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1275
 #, c-format
 msgid "Saved scr_%04d.bmp"
 msgstr ""
@@ -10068,69 +10071,69 @@ msgstr ""
 msgid "Wrong PIN, %u left"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:1442
+#: examples/companion_radio/ui-new/UITask.cpp:1445
 msgid "Open a text field first"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:1774
+#: examples/companion_radio/ui-new/UITask.cpp:1777
 msgid "No GPS found. Power switch off, then on"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:1776
+#: examples/companion_radio/ui-new/UITask.cpp:1779
 msgid "No GPS found"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2052
+#: examples/companion_radio/ui-new/UITask.cpp:2056
 msgid "Low Battery"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2053
+#: examples/companion_radio/ui-new/UITask.cpp:2057
 msgid "Shutting down"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2126
+#: examples/companion_radio/ui-new/UITask.cpp:2130
 msgid "Target set"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2155
+#: examples/companion_radio/ui-new/UITask.cpp:2159
 msgid "Position shared"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2167
-#: examples/companion_radio/ui-new/UITask.cpp:2172
+#: examples/companion_radio/ui-new/UITask.cpp:2171
+#: examples/companion_radio/ui-new/UITask.cpp:2176
 #: examples/companion_radio/ui-new/WaypointsView.h:74
 #: examples/companion_radio/ui-new/WaypointsView.h:97
 #: examples/companion_radio/ui-new/WaypointsView.h:296
 msgid "Waypoints full"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2169
+#: examples/companion_radio/ui-new/UITask.cpp:2173
 msgid "Waypoint saved"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2345
+#: examples/companion_radio/ui-new/UITask.cpp:2349
 msgid "Looking for the GPS..."
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2351
+#: examples/companion_radio/ui-new/UITask.cpp:2355
 msgid "GPS: Enabled"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2351
+#: examples/companion_radio/ui-new/UITask.cpp:2355
 msgid "GPS: Disabled"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2880
-#: examples/companion_radio/ui-new/UITask.cpp:2900
+#: examples/companion_radio/ui-new/UITask.cpp:2884
+#: examples/companion_radio/ui-new/UITask.cpp:2904
 msgid "Buzzer: Off"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2880
-#: examples/companion_radio/ui-new/UITask.cpp:2900
+#: examples/companion_radio/ui-new/UITask.cpp:2884
+#: examples/companion_radio/ui-new/UITask.cpp:2904
 msgid "Buzzer: On"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2900
+#: examples/companion_radio/ui-new/UITask.cpp:2904
 msgid "Buzzer: Auto"
 msgstr ""
 

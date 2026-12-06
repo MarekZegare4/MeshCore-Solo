@@ -126,6 +126,130 @@ TEST(BattLearn, LaterRunsAreAveragedIn) {
   for (int k = 2; k < 10; k++) EXPECT_NEAR(second[k], first[k] + 50, 30) << "point " << k * 10 << " %";
 }
 
+TEST(BattLearn, ATooShortRunIsTold) {
+  battlearn::Learner L;
+  battery::useCurve(LIPO);
+  uint16_t out[11] = {};
+  EXPECT_FALSE(run(L, 1.0f, LIPO, 0, out, 0, 5));
+  EXPECT_TRUE(L.lastTooShort());
+  EXPECT_EQ(L.state(), battlearn::WAITING);
+  ASSERT_TRUE(run(L, 1.0f, LIPO, 0, out));
+  EXPECT_FALSE(L.lastTooShort());
+}
+
+// The same cell step by step, the run kept as a frontend keeps it on flash
+// (UiCore::battLearnTick): a record each time one is due.
+struct Drain {
+  battlearn::Learner* L;
+  Cell c;
+  uint32_t t = 0;      // the device's millis(), from 0 again after a restart
+  uint32_t shift = 0;  // the cell's own time = t + shift (its day goes on)
+  float q;
+  uint16_t ema = 0;
+  bool scr = false;
+  uint32_t scr_until = 0;
+  battlearn::Learner::Saved rec{};
+  int saves = 0;
+  Drain(battlearn::Learner& l, float q0) : L(&l), q(q0) {
+    for (int i = 0; i < 10; i++) { L->tick(t, 4200, true, true); t += 8000; }
+  }
+  void step() {
+    const float h = (t + shift) / 3.6e6f, hod = fmodf(h + 8, 24);
+    const bool day = hod > 8 && hod < 23;
+    if (t + shift >= scr_until) { scr = day && c.rnd() < 0.2f; scr_until = t + shift + 60000; }
+    const float I = scr ? 70 : (day ? 22 : 15);
+    q -= I * 8 / 3600.0f / 1500;
+    const float v = ocv(q) - I * 0.6f + (c.rnd() - 0.5f) * 30;
+    ema = ema ? (uint16_t)((ema * 4 + (uint16_t)v) / 5) : (uint16_t)v;
+    L->tick(t, ema, false, scr);
+    if (L->saveDue()) { L->save(t, rec); saves++; }
+    t += 8000;
+  }
+  void until_h(float h) { while (t < h * 3.6e6f) step(); }
+  void until_mv(int mv) { while (!ema || ema >= mv) step(); }
+};
+
+// Gone dark on its own above the shutdown (the cell's protection, the
+// regulator): finished at the next start on USB, its 0 % where it went dark.
+TEST(BattLearn, ARunThatWentDarkIsFinishedOnUsb) {
+  battery::useCurve(LIPO);
+  battlearn::Learner L;
+  Drain d(L, 1.0f);
+  d.until_mv(3460);   // dark here, the shutdown set lower (3.0 V)
+  EXPECT_LT(d.saves, 400);   // the flash's share
+
+  uint16_t want[11], out[11];
+  battlearn::Learner ref;
+  ASSERT_TRUE(run(ref, 1.0f, LIPO, 0, want));
+
+  battlearn::Learner B;   // the next boot, on USB
+  ASSERT_EQ(B.restore(3000, d.rec, 4150, true, LIPO, 0, out), battlearn::Learner::LEARNED_DARK);
+  EXPECT_NEAR(out[0], 3460, 40);
+  EXPECT_TRUE(battery::validCurve(out));
+  for (int k = 3; k < 10; k++) EXPECT_NEAR(out[k], want[k], 40) << "point " << k * 10 << " %";
+  EXPECT_EQ(B.state(), battlearn::WAITING);
+}
+
+// A restart on battery (a crash, an update): the run goes on from the record.
+TEST(BattLearn, ARestartOnBatteryGoesOn) {
+  battery::useCurve(LIPO);
+  battlearn::Learner L;
+  Drain d(L, 1.0f);
+  d.until_h(12);
+
+  battlearn::Learner B;
+  uint16_t out[11];
+  ASSERT_EQ(B.restore(2000, d.rec, d.ema, false, LIPO, 0, out), battlearn::Learner::RESUMED);
+  EXPECT_EQ(B.state(), battlearn::RUNNING);
+  EXPECT_NEAR(B.runMs(2000) / 3.6e6, 11.5, 0.6);   // 12 h less the settling half hour
+  d.L = &B;
+  d.shift = d.t - 2000;   // a restart takes seconds: the cell's day goes on
+  d.t = 2000;
+  d.until_mv(LOW);
+  ASSERT_TRUE(B.finish(d.t, LOW, LIPO, 0, out));
+  uint16_t want[11];
+  truth(want);
+  for (int k = 1; k < 10; k++) EXPECT_NEAR(out[k], want[k], 60) << "point " << k * 10 << " %";
+}
+
+// Gone dark, then charged switched off, and started on battery: finished as
+// on USB, and the next run starts.
+TEST(BattLearn, ARunThatWentDarkIsFinishedWhenChargedOff) {
+  battery::useCurve(LIPO);
+  battlearn::Learner L;
+  Drain d(L, 1.0f);
+  d.until_mv(3460);
+  battlearn::Learner B;
+  uint16_t out[11];
+  ASSERT_EQ(B.restore(3000, d.rec, 4150, false, LIPO, 0, out), battlearn::Learner::LEARNED_DARK);
+  EXPECT_TRUE(battery::validCurve(out));
+  B.tick(11000, 4150, false, false);
+  EXPECT_EQ(B.state(), battlearn::SETTLING);
+}
+
+// Switched off high up and then charged: nothing to learn from.
+TEST(BattLearn, ARunEndedHighUpIsDropped) {
+  battery::useCurve(LIPO);
+  battlearn::Learner L;
+  Drain d(L, 1.0f);
+  d.until_h(10);
+  battlearn::Learner B;
+  uint16_t out[11] = {};
+  EXPECT_EQ(B.restore(2000, d.rec, 4150, true, LIPO, 0, out), battlearn::Learner::DROPPED);
+  EXPECT_EQ(B.state(), battlearn::WAITING);
+  EXPECT_EQ(out[5], 0);
+}
+
+TEST(BattLearn, ABadRecordIsDropped) {
+  battlearn::Learner B;
+  battlearn::Learner::Saved r{};
+  uint16_t out[11];
+  EXPECT_EQ(B.restore(0, r, 4000, true, LIPO, 0, out), battlearn::Learner::DROPPED);
+  r.magic = battlearn::Learner::MAGIC; r.n = 200; r.slot_ms = 120000; r.last_mv = 3400;
+  EXPECT_EQ(B.restore(0, r, 4000, false, LIPO, 0, out), battlearn::Learner::DROPPED);
+  EXPECT_EQ(B.state(), battlearn::WAITING);
+}
+
 TEST(BattLearn, SourceAndMarks) {
   struct P { uint16_t batt_curve_mv[11]; uint8_t batt_curve_src, batt_learn_runs; uint32_t batt_learn_date; } p = {};
   EXPECT_EQ(battlearn::source(p.batt_curve_mv, p.batt_curve_src), battlearn::BUILTIN);

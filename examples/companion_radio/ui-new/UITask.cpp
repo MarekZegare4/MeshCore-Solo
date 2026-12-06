@@ -1130,6 +1130,9 @@ void UITask::shutdown(bool restart){
 #ifdef HIST_FLASH
   _core->history_log.onShutdown();
 #endif
+#if BATT_LEARN
+  if (!restart) _core->battLearnOnPowerOff();   // a restart keeps the run, to go on
+#endif
 
   #ifdef PIN_BUZZER
   /* note: we have a choice here -
@@ -2031,12 +2034,13 @@ void UITask::loop() {
 #endif
     }
 #if BATT_LEARN
-    _core->batt_learn.tick(millis(), _batt_mv, board.isExternalPowered(), _display && _display->isOn());
-    if (_node_prefs && _node_prefs->batt_learn_note) {   // the last run, down to the shutdown, learned the curve
+    _core->battLearnTick(millis(), _batt_mv, board.isExternalPowered(), _display && _display->isOn());
+    if (_node_prefs && _node_prefs->batt_learn_note) {   // what the last run came to
+      const char* note = UiCore::battLearnNoteText(_node_prefs->batt_learn_note);
       _node_prefs->batt_learn_note = 0;
       bool dirty = true;
       savePrefsIfDirty(dirty);
-      showAlert(TR("Battery curve learned"), 3000);
+      showAlert(note, 3000);
     }
 #endif
     if (lowBatteryShutdownDue(_batt_mv, _node_prefs)) {

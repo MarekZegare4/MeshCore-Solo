@@ -519,6 +519,9 @@ void UITask::shutdown(bool restart) {
   s_prefs_dirty_ms = s_prefs_save_at = 0;
   saveBeforeShutdown();
   if (!trailJournalTick(true)) _core->trail.onShutdown();   // no card: the internal slot, if enabled
+#if BATT_LEARN
+  if (!restart) _core->battLearnOnPowerOff();   // a restart keeps the run, to go on
+#endif
 #ifdef PIN_BUZZER
   _buzzer.shutdown();   // the goodbye sound, unless muted
 #ifndef SIM_PLATFORM   // the sim's single thread would freeze the page
@@ -536,11 +539,12 @@ void UITask::checkLowBattery() {
   uint16_t raw = getBattMilliVolts();
   if (raw > 0) _batt_mv = battEma(_batt_mv, raw);
 #if BATT_LEARN
-  _core->batt_learn.tick(millis(), _batt_mv, _board->isExternalPowered(), !_asleep);
-  if (_prefs && _prefs->batt_learn_note) {   // the last run, down to the shutdown, learned the curve
+  _core->battLearnTick(millis(), _batt_mv, _board->isExternalPowered(), !_asleep);
+  if (_prefs && _prefs->batt_learn_note) {   // what the last run came to
+    const char* note = UiCore::battLearnNoteText(_prefs->batt_learn_note);
     _prefs->batt_learn_note = 0;
     prefsSave();
-    showToast(TR("Battery curve learned"), 3000);
+    showToast(note, 3000);
   }
 #endif
   if (!lowBatteryShutdownDue(_batt_mv, _prefs)) return;

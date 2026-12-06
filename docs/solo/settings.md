@@ -67,7 +67,13 @@ A few notes:
   hours and started at 3.9 V or more (a full charge, 4.1 V or more half an
   hour after unplugging, gives the whole curve; a partial one the part below
   where it started). Each later run is averaged in, so one unusual run doesn't
-  spoil it and an ageing cell still shows. **Learn** on the Battery curve
+  spoil it and an ageing cell still shows. The run is kept on the flash as
+  it goes: a restart on battery carries on with it, and if the device goes
+  dark on its own before its shutdown (the shutdown set under where the
+  battery or the board gives out, such as 3.0 V on the L2), the curve is
+  worked out at the next start after charging, with 0 % where it went dark. Switched
+  off by hand, the run ends. A run that stopped short of 6 hours says
+  **Battery run under 6 h: not learned** at the next start. **Learn** on the Battery curve
   screen shows how the run is going: **Waiting** (on USB: it starts when
   unplugged), **Starting** (the first half hour), the hours so far, or
   **Charge** (it started too low). A curve you edit yourself is kept as it

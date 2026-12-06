@@ -196,21 +196,34 @@ public:
     return _prefs && _prefs->batt_learn &&
            battlearn::source(_prefs->batt_curve_mv, _prefs->batt_curve_src) != battlearn::MANUAL;
   }
+  // Every few seconds from the frontend's battery check, for tick(): the run
+  // kept on flash as it goes, and at the first reading a run found there
+  // taken up again or finished (BattLearn.h).
+  void battLearnTick(uint32_t now, int mv, bool external, bool screen_on) {
+    if (mv <= 0) return;
+    if (!_bl_restored) { _bl_restored = true; battLearnRestore(now, mv, external); }
+    const bool was = batt_learn.state() == battlearn::RUNNING;
+    batt_learn.tick(now, mv, external, screen_on);
+    if (batt_learn.state() != battlearn::RUNNING) { if (was) battLearnForget(); return; }
+    if (batt_learn.saveDue() && battLearning()) battLearnSave(now);
+  }
   // At the low-battery shutdown, before the prefs are saved: the run's curve
   // into them, when the run counts.
   bool battLearnOnShutdown() {
     if (!battLearning()) return false;
     uint16_t old[battery::CURVE_PTS], out[battery::CURVE_PTS];
-    for (int k = 0; k < battery::CURVE_PTS; k++) old[k] = (uint16_t)battery::curveMvAt(k);
-    const bool learned = battlearn::source(_prefs->batt_curve_mv, _prefs->batt_curve_src) == battlearn::LEARNED;
-    const uint8_t runs = learned ? _prefs->batt_learn_runs : 0;
-    if (!batt_learn.finish(millis(), _prefs->low_batt_mv, old, runs, out)) return false;
-    memcpy(_prefs->batt_curve_mv, out, sizeof(out));
-    _prefs->batt_curve_src = battlearn::LEARNED;
-    _prefs->batt_learn_runs = runs < 250 ? runs + 1 : runs;
-    _prefs->batt_learn_date = rtc_clock.getCurrentTime();
-    _prefs->batt_learn_note = 1;
-    return true;
+    const uint8_t runs = battLearnOld(old);
+    const bool ok = batt_learn.finish(millis(), _prefs->low_batt_mv, old, runs, out);
+    battLearnForget();
+    if (ok) battLearnApply(out, runs);
+    else if (batt_learn.lastTooShort()) _prefs->batt_learn_note = battlearn::NOTE_SHORT;
+    return ok;
+  }
+  // Switched off by hand: the run ends (a restart keeps it, to go on).
+  void battLearnOnPowerOff() { battLearnForget(); }
+  // NodePrefs::batt_learn_note's message, shown at the next battery check.
+  static const char* battLearnNoteText(uint8_t note) {
+    return note == battlearn::NOTE_SHORT ? TR("Battery run under 6 h: not learned") : TR("Battery curve learned");
   }
 #endif
 
@@ -683,6 +696,68 @@ public:
   bool botGetGPIOAnalog(int idx, int& millivolts) override { return _host->botGetGPIOAnalog(idx, millivolts); }
 
 private:
+#if BATT_LEARN
+  static constexpr const char* BATT_LEARN_FILE = "/battlearn";
+  static constexpr const char* BATT_LEARN_TMP  = "/battlearn.tmp";
+  bool _bl_restored = false;
+  // The curve in use and the runs learned into it before (0: not learned).
+  uint8_t battLearnOld(uint16_t* old) const {
+    for (int k = 0; k < battery::CURVE_PTS; k++) old[k] = (uint16_t)battery::curveMvAt(k);
+    const bool learned = battlearn::source(_prefs->batt_curve_mv, _prefs->batt_curve_src) == battlearn::LEARNED;
+    return learned ? _prefs->batt_learn_runs : 0;
+  }
+  void battLearnApply(const uint16_t* out, uint8_t runs) {
+    memcpy(_prefs->batt_curve_mv, out, sizeof(_prefs->batt_curve_mv));
+    _prefs->batt_curve_src = battlearn::LEARNED;
+    _prefs->batt_learn_runs = runs < 250 ? runs + 1 : runs;
+    _prefs->batt_learn_date = rtc_clock.getCurrentTime();
+    _prefs->batt_learn_note = battlearn::NOTE_LEARNED;
+  }
+  static battlearn::Learner::Saved& battLearnRec() {
+    static battlearn::Learner::Saved r;   // ~400 B: off the loop stack
+    return r;
+  }
+  void battLearnSave(uint32_t now) {
+    battlearn::Learner::Saved& r = battLearnRec();
+    batt_learn.save(now, r);
+    DataStore* ds = the_mesh.getDataStore();
+    if (!ds) return;
+    // Through a temp file: power lost mid-write keeps the previous record.
+    File f = ds->openWrite(BATT_LEARN_TMP);
+    if (!f) return;
+    const bool ok = f.write((const uint8_t*)&r, sizeof(r)) == sizeof(r);
+    f.close();
+    if (ok) ds->commitFile(BATT_LEARN_TMP, BATT_LEARN_FILE);
+    else ds->removeFile(BATT_LEARN_TMP);
+  }
+  void battLearnForget() {
+    DataStore* ds = the_mesh.getDataStore();
+    if (ds) ds->removeFile(BATT_LEARN_FILE);
+  }
+  void battLearnRestore(uint32_t now, int mv, bool external) {
+    DataStore* ds = the_mesh.getDataStore();
+    if (!ds) return;
+    File f = ds->openRead(BATT_LEARN_FILE);
+    if (!f) return;
+    battlearn::Learner::Saved& r = battLearnRec();
+    const bool read = f.read((uint8_t*)&r, sizeof(r)) == sizeof(r);
+    f.close();
+    if (read && battLearning()) {
+      uint16_t old[battery::CURVE_PTS], out[battery::CURVE_PTS];
+      const uint8_t runs = battLearnOld(old);
+      switch (batt_learn.restore(now, r, mv, external, old, runs, out)) {
+        case battlearn::Learner::RESUMED: return;   // the record stays, the run goes on
+        case battlearn::Learner::LEARNED_DARK: battLearnApply(out, runs); break;
+        case battlearn::Learner::NOT_COUNTED:
+          if (batt_learn.lastTooShort()) _prefs->batt_learn_note = battlearn::NOTE_SHORT;
+          break;
+        default: break;
+      }
+    }
+    battLearnForget();
+  }
+#endif
+
   uint32_t _next_reconcile_ms = 0;   // loop(): dm_unread against the ring, once a second
   void sosLoop() {
     int32_t lat, lon;
