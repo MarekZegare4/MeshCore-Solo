@@ -1,3 +1,28 @@
+## Solo v2.4.1
+
+Solo now runs on **MeshCore 1.19** (companion v1.19.0).
+
+**New**
+- **Language packs.** The screens can now be in another language: the configurator's Device tab puts a pack on the device, and Settings > Display > **Language** switches between it and English. **Polish** is the first. It works on the ESP32 boards (L2, Heltec V3/V4, Cardputer, the Sharp devboard) and on the nRF52 boards with QSPI flash (L1, T-Echo). A pack survives updates; `lang delete` takes it off. Want to translate Solo into your language? See [Contributing a translation](https://github.com/MarekZegare4/MeshCore-Solo/blob/main/docs/solo/developer/i18n.md).
+- **New board: LilyGO T-Echo** (experimental): the side button runs the [one-button](https://github.com/MarekZegare4/MeshCore-Solo/blob/main/docs/solo/one-button.md) UI, the touch key is Back (held: the front light), 200x200 e-ink. Not tested on hardware by us; reports welcome.
+- **Time zones in quarter hours** (#75): `set tz.offset 5.5` (or `5:30`, `5.75`, `-3.5`), and the Time zone menu lists all 38 zones in use. Whole-hour settings are kept as they were.
+- **From MeshCore 1.19:**
+  - GPS commands: `gps period` (any time, e.g. `2m`), `gps firstfix` (how long to search for the first fix), `gps once`, `gps sync`, `gps fix_stats`.
+  - `ble.name` for your own Bluetooth name, `adc.multiplier` to scale the battery voltage, and `get/set buzzer` as upstream names the sound switch.
+  - Upstream's security and stability fixes, among them the CLI reply buffers and contact names from the app.
+
+**Fixes**
+- **Starring a contact** (or changing its path, telemetry or pin on the device) made it look just heard: "seen 0 s" in Nearby, and it moved to the top. The time it was last heard is now kept.
+- **Learning the battery curve** was lost when the device went dark before the low-battery shutdown (e.g. the shutdown level was changed during the run, or the cell gave out first). The run is now kept on the flash: after charging, the curve is worked out from it. A restart on battery carries on with the run. A run under 6 h says so instead of ending silently.
+- **A setting with a value none of the menu's steps has** (set from the console or the app, e.g. `gps period 2m`) showed the nearest step. It now shows the real value.
+- **L2:** the screen title fits on one line.
+- **Polish wording**, less literal throughout.
+
+**Notes**
+- No settings are reset.
+- **Language packs on the L2 and other ESP32 boards need a full flash over USB once** (the `-merged.bin` at `0x0`, e.g. from the website's flasher): the pack has its own flash partition, which an update over WiFi can't add. Without it the device says so. Everything else works after an update over WiFi.
+- L2 updates over WiFi from Settings > Firmware update once this release is published.
+
 ## Solo v2.4.0
 
 **New**
