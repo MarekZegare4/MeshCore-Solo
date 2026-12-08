@@ -26,6 +26,9 @@ older and newer one.
 **Hold Enter** on a message for its options:
 
 - **Reply**: starts a message addressed to the sender (`@[name]`).
+- **Send again**, **Edit and send** on your own message: sends the same text
+  once more, or opens the keyboard with it to change first. For a long
+  message that didn't get through, with no need to type it again.
 - **Navigate**, **Save waypoint**, **Set as target**: when the message
   contains a location (see [Navigation](./navigation.md)).
 - **Path** on a received message: the repeaters it came through.
@@ -40,7 +43,8 @@ older and newer one.
 
 > [!NOTE]
 > **Wio Tracker L2:** hold a bubble. The card shows when it was sent, the hop
-> count, the path as a diagram, and **Reply** / **Set target**, plus **Route**
+> count, the path as a diagram (on your own DM whether it was delivered), and
+> **Reply** / **Set target**, or **Send again** / **Edit** on your own, plus **Route**
 > when the message has a route in it: the nodes map opens with the route drawn
 > and its hops numbered, and the names along the bottom; **Done** goes back to
 > the conversation.

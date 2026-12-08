@@ -17,7 +17,7 @@
 namespace convview {
 
 enum : uint8_t { A_FAV, A_READ, A_LOGIN, A_LOGOUT, A_PIN };
-enum : uint8_t { M_REPLY, M_TARGET, M_ROUTE };
+enum : uint8_t { M_REPLY, M_TARGET, M_ROUTE, M_RESEND, M_EDIT };
 
 static uint8_t s_key[PUB_KEY_SIZE];     // the conversation the popup is about
 static uint8_t s_login_key[PUB_KEY_SIZE];
@@ -370,10 +370,17 @@ void UITask::messageMenu(int idx) {
   }
 
   bool can_reply = !m.own && m.from[0] && _compose_ta;
+  // Ours: sent again as it went, or into the field to change first (a long
+  // text that didn't get through needn't be typed again).
+  const bool again = m.own && m.pos >= 0 && _compose_ta;
   const bool route = HopRoute::has(body);   // a bot's {path} reply: the route on the map
-  if (!can_reply && m.loc < 0 && !route) return;
+  if (!can_reply && !again && m.loc < 0 && !route) return;
   lv_obj_t* acts = buttonBar(panel);
   if (can_reply) barButton(acts, i18n::Join(LV_SYMBOL_EDIT " ", TR("Reply")), onMsgAction, M_REPLY, false);
+  if (again) {
+    barButton(acts, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Send again")), onMsgAction, M_RESEND, false);
+    barButton(acts, i18n::Join(LV_SYMBOL_EDIT " ", TR("Edit")), onMsgAction, M_EDIT, false);
+  }
   if (m.loc >= 0) barButton(acts, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Set target")), onMsgAction, M_TARGET, false);
   if (route) barButton(acts, i18n::Join(UI_SYMBOL_MAP " ", TR("Route")), onMsgAction, M_ROUTE, false);
 }
@@ -429,6 +436,18 @@ void UITask::messageAction(uint8_t act) {
     char msg[48];
     snprintf(msg, sizeof(msg), TR("Target: %s"), l.label);
     showToast(msg);
+  } else if ((act == M_RESEND || act == M_EDIT) && m.own && m.pos >= 0 && _compose_ta) {
+    // The text as it went: a channel post is filed "Me: ...", a DM as sent.
+    char text[MSG_TEXT_BUF];
+    const char* t = m.channel ? s_th_ch[m.pos].text : s_th_dm[m.pos].text;
+    if (m.channel && strncmp(t, "Me: ", 4) == 0) t += 4;
+    snprintf(text, sizeof(text), "%s", t);
+    if (act == M_RESEND) {
+      if (sendThreadText(text)) refreshThread();
+    } else {
+      lv_textarea_set_text(_compose_ta, text);
+      setKeyboardVisible(true);
+    }
   } else if (act == M_ROUTE && m.pos >= 0) {
     // The way our message went to whoever wrote this: from here, to them.
     const char* text = m.channel ? s_th_ch[m.pos].text : s_th_dm[m.pos].text;

@@ -629,10 +629,11 @@ void UITask::buildThreadRow(int i, bool room) {
     if (!e.outgoing && room) text = contactctl::splitRoomPost(e.text, who, sizeof(who));
     else if (!e.outgoing) contactName(_thread_key, who, sizeof(who));
     int loc = e.outgoing ? -1 : noteMsgLocation(i, text, who);
-    m = { i, false, false, loc, "" };
+    m = { i, false, e.outgoing != 0, loc, "" };
     textfit::copy(m.from, sizeof(m.from), who);
+    // Held, our own DM too: whether it was delivered, Send again, Edit.
     row = bubble(_thread_list, room && !e.outgoing ? who : NULL, text, e.outgoing, e.timestamp, st, col,
-                 loc >= 0, !e.outgoing, 0, &age);   // nothing to show for our own DM
+                 loc >= 0, true, 0, &age);
   }
   s_th_rows[i] = { threadRowKey(i), threadRowState(i), row, age };
 }

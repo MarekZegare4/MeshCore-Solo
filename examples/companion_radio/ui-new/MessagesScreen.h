@@ -96,8 +96,10 @@ class MessagesScreen : public UIScreen {
   // location (a {loc} string or a [WAY] share), plus Path/Relayed by when the
   // entry has hop data recorded. _fs_act maps each visible row back to an
   // action so the index math survives the conditional layout.
-  enum FsAct : uint8_t { FS_REPLY, FS_NAV, FS_SAVE, FS_TARGET, FS_PATH, FS_ROUTE };
-  uint8_t   _fs_act[6];   // Reply, Navigate / Save / Target, Path, Show route
+  // Our own message instead gets Send again / Edit and send (a long text that
+  // didn't get through needn't be typed again).
+  enum FsAct : uint8_t { FS_REPLY, FS_NAV, FS_SAVE, FS_TARGET, FS_PATH, FS_ROUTE, FS_RESEND, FS_EDIT };
+  uint8_t   _fs_act[7];   // Reply or Send again + Edit and send, Navigate / Save / Target, Path, Show route
   int       _fs_act_n = 0;
   // Which history entry the currently-open Options menu (and, after FS_PATH is
   // chosen, the path/relay detail popup) refers to -- set by buildFsMenu().
@@ -125,7 +127,7 @@ class MessagesScreen : public UIScreen {
   // prepared message; the user picks a recipient and the text lands prefilled
   // in the keyboard to confirm/edit before sending.
   bool      _share_mode = false;
-  char      _share_text[160] = "";
+  char      _share_text[KB_MAX_LEN + 1] = "";   // also Send again / Edit and send's text
   // Live-share target picker: reuse the recipient chooser to set the persistent
   // auto-share target (channel / DM) instead of composing a message.
   bool      _pick_target = false;
@@ -377,12 +379,21 @@ class MessagesScreen : public UIScreen {
     }
     bool has_path_item = hop_count > 0;
     const bool has_route = HopRoute::has(body);   // a bot's {path} reply: the route on a map
+    // Ours: a DM sent (to a contact or a room), or a channel post filed "Me: ...".
+    const char* own = nullptr;
+    if (ring_pos >= 0) {
+      if (is_channel) { if (strncmp(body, "Me: ", 4) == 0) own = body + 4; }
+      else if (_history.dmAtPos(ring_pos).outgoing) own = body;
+    }
+    if (own) textfit::copy(_share_text, sizeof(_share_text), own);
 
-    int n = (reply_allowed ? 1 : 0) + (has_loc ? 3 : 0) + (has_path_item ? 1 : 0) + (has_route ? 1 : 0);
+    int n = (reply_allowed ? 1 : 0) + (own ? 2 : 0) + (has_loc ? 3 : 0) + (has_path_item ? 1 : 0) + (has_route ? 1 : 0);
     if (n == 0) return;
     _fs_act_n = 0;
     _ctx_menu.begin(TR("Options"), n);
     if (reply_allowed) { _ctx_menu.addItem(TR("Reply"));         _fs_act[_fs_act_n++] = FS_REPLY; }
+    if (own)           { _ctx_menu.addItem(TR("Send again"));    _fs_act[_fs_act_n++] = FS_RESEND;
+                         _ctx_menu.addItem(TR("Edit and send")); _fs_act[_fs_act_n++] = FS_EDIT; }
     if (has_loc)       { _ctx_menu.addItem(TR("Navigate"));      _fs_act[_fs_act_n++] = FS_NAV;
                          _ctx_menu.addItem(TR("Save waypoint")); _fs_act[_fs_act_n++] = FS_SAVE;
                          _ctx_menu.addItem(TR("Set as target")); _fs_act[_fs_act_n++] = FS_TARGET; }
@@ -537,6 +548,16 @@ class MessagesScreen : public UIScreen {
       showPathDetail();
     } else if (a == FS_ROUTE) {
       showRoute();
+    } else if (a == FS_RESEND) {
+      // As it was sent (placeholders already filled in), as a new message.
+      _sending_to_channel = channel;
+      _reply_mode = false;
+      bool ok = sendText(_share_text);
+      if (ok) (channel ? _fs : _dm_fs).active = false;
+      afterSend(ok);
+    } else if (a == FS_EDIT) {
+      (channel ? _fs : _dm_fs).active = false;
+      beginShareCompose(channel);   // the keyboard holding the text; Back: the quick messages, then the thread
     }
   }
 
