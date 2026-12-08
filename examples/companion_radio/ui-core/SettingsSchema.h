@@ -326,7 +326,7 @@ static void optDashField(uint8_t v, char* b, int n, const NodePrefs&) {
 }
 static void optKbType(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? "T9" : "ABC"); }
 static void optAlphabet(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", i18n::tr(NodePrefs::keyboardAlphabetLabel(v))); }
-#if defined(CARDKB_I2C)
+#if defined(CARDKB_I2C) || defined(CARDPUTER_ADV)   // UI_EXT_KEYBOARD (ui-new/UITask.h)
 static void optCardKb(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? TR("Compact") : TR("Full")); }
 #endif
 #if FEAT_RX_POWERSAVE
@@ -604,7 +604,7 @@ static const Setting ALL[] = {
   IDX("Alphabet", nullptr, SEC_KEYBOARD, keyboard_main_alphabet, NodePrefs::KB_ALPHABET_COUNT, optAlphabet, nullptr),
   IDX("Additional", "The same as Alphabet: none", SEC_KEYBOARD, keyboard_alt_alphabet, NodePrefs::KB_ALPHABET_COUNT,
       optAlphabet, nullptr),
-#if defined(CARDKB_I2C)
+#if defined(CARDKB_I2C) || defined(CARDPUTER_ADV)   // UI_EXT_KEYBOARD (ui-new/UITask.h)
   IDX("CardKB", "The external keyboard's layout", SEC_KEYBOARD, keyboard_cardkb_compact, 2, optCardKb, nullptr),
 #endif
   MAPB("Direct messages", nullptr, SEC_CHATS, dm_show_all, INVERTED, optAllFav, nullptr),

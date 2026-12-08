@@ -49,6 +49,13 @@
 #if !defined(CARDKB_I2C) && defined(ENV_PIN_SDA) && defined(ENV_PIN_SCL)
   #define CARDKB_I2C Wire1
 #endif
+// A keyboard that speaks the CardKB's bytes (UITask::handleCardKBByte()): the
+// CardKB itself, or the Cardputer ADV's own, whose driver sends the same.
+#if defined(CARDKB_I2C) || defined(CARDPUTER_ADV)
+  #define UI_EXT_KEYBOARD 1
+#else
+  #define UI_EXT_KEYBOARD 0
+#endif
 #include "../Waypoint.h"
 #include "../LiveTrack.h"
 #include "KeyboardWidget.h"
@@ -303,6 +310,9 @@ private:
   void handleSimpsonKeypadKey(uint8_t key);
 #endif
   void handleCardKBByte(uint8_t raw);
+#if defined(CARDPUTER_ADV)
+  void handleCardputerKey(uint8_t k);   // its keyboard's byte: arrows and Back outside a text field
+#endif
   void setCardKBBackground(bool on);   // no-op without CardKB / the poll task
   void startCardKBCapture();           // end of begin(): start the poll task
 

@@ -7,7 +7,8 @@ messages still arrive, alarms still ring and the phone app still connects.
 ## Locking and unlocking
 
 **Hold Back and press Enter three times** within 3 seconds; the same locks
-and unlocks. With a CardKB, **Fn+Esc** does it in one press.
+and unlocks. With a CardKB, **Fn+Esc** does it in one press; on the Cardputer ADV,
+which has no Back to hold, **Fn+Backspace**.
 
 **Settings › Display › Lock screen** locks the device whenever the screen
 turns off by itself.

@@ -1741,6 +1741,9 @@ void UITask::pollInput() {
   {
     extern char tca8418_keypad_read();   // provided by the active variant
     char k = tca8418_keypad_read();
+#if defined(CARDPUTER_ADV)
+    if (k) handleCardputerKey((uint8_t)k);
+#else
     if (k) {
       if (k == KEY_HOME) {
         checkDisplayOn(k);   // wake/extend same as every other key here, even though Home has no nav action
@@ -1752,6 +1755,7 @@ void UITask::pollInput() {
         enqueueKey(checkDisplayOn(k));
       }
     }
+#endif
   }
 #endif
 #if defined(BACKLIGHT_BTN)

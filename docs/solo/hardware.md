@@ -59,10 +59,24 @@ Ext. KB = Compact.
 
 ### Built-in keyboards
 
-The Cardputer ADV has a QWERTY keyboard, the T-Echo Lite a T9 keypad on its
-KeyShield add-on (without it the board has no usable input). Their keymaps
-are in each board's driver under `variants/`; they don't follow the CardKB's
-Fn shortcuts.
+The Cardputer ADV's QWERTY keyboard works as a [CardKB](#cardkb), with
+Settings › Keyboard › **Ext. KB** too. Its arrows are printed on `;` `.` `,` `/`:
+
+| Key | Does |
+| --- | ---- |
+| `;` `.` `,` `/` | Up, down, left, right outside a text field; with **Fn** everywhere |
+| `` ` `` (Esc), Backspace | Back outside a text field; **Fn+`** everywhere |
+| Enter | Enter |
+| **Fn+Enter** | Submits the field |
+| **Fn+letter** | Accents for that letter |
+| **Tab** | Hold Enter (options menus) |
+| **Fn+Backspace** | Locks / unlocks the screen |
+
+In a text field `;` `.` `,` `/` `` ` `` type themselves and Backspace
+deletes.
+
+The T-Echo Lite has a T9 keypad on its KeyShield add-on (without it the
+board has no usable input); its keymap is in its driver under `variants/`.
 
 ## E-ink
 

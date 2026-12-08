@@ -19,7 +19,7 @@
 #define TCA8418_REG_DEBOUNCE    0x29
 
 // --- modifier key event-kódok (nyers TCA8418 "code", key_index előtti érték) ---
-#define TCA_CODE_TAB    2   // egyelőre nem használt
+#define TCA_CODE_TAB    2   // a key of its own: Tab (key_index 1)
 #define TCA_CODE_FN     3
 #define TCA_CODE_CTRL   4   // egyelőre nincs funkció
 #define TCA_CODE_SHIFT  7
@@ -48,10 +48,18 @@ static uint8_t tca_read(uint8_t reg) {
   return Wire.available() ? Wire.read() : 0;
 }
 
-// Map a TCA8418 key-event number to a UI value.
+// Map a TCA8418 key-event number to a UI value. The keys come out as the
+// M5Stack CardKB's bytes (ui-new/CardKB.h, UITask::handleCardKBByte()), so
+// this keyboard works as a CardKB does: Esc (`), Enter, Backspace, Tab (the
+// Hold-Enter menu), printable ASCII, and for Fn: the arrows (; . , /),
+// Fn+Enter to submit a text field (0xA3), Fn+Backspace to lock or unlock
+// (0x80, CardKB's Fn+Esc) and Fn+<letter> for its accents (0x80 + CardKB's
+// key index, see fnLetter()). Outside a text field UITask turns the plain
+// arrow keys and Esc / Backspace into directions and Back
+// (UITask::handleCardputerKey()), since the arrows are printed on them.
 // normal
 static const unsigned char keymap[7*8] = {
-  '\'', KEY_CONTEXT_MENU, 0, 0,
+  '`', '\t', 0, 0,
   '1', 'q', 0, 0,
   '2', 'w', 'a', 0,
   '3', 'e', 's', 'z',
@@ -66,9 +74,9 @@ static const unsigned char keymap[7*8] = {
   '=', ']', '\'', '/',
   '\b', '\\', KEY_ENTER, ' '
 };
-// Fn pressed
+// Fn pressed (letters: fnLetter())
 static const unsigned char keymapFN[7*8] = {
-  KEY_CANCEL, KEY_CONTEXT_MENU, 0, 0,
+  KEY_CANCEL, '\t', 0, 0,
   '1', 'q', 0, 0,
   '2', 'w', 'a', 0,
   '3', 'e', 's', 'z',
@@ -81,11 +89,11 @@ static const unsigned char keymapFN[7*8] = {
   '0', 'p', 'l', KEY_LEFT,
   '_', '[', KEY_UP, KEY_DOWN,
   '=', ']', '\'', KEY_RIGHT,
-  '\b', '\\', KEY_KB_ENTER, ' '
+  0x80, '\\', 0xA3, ' '
 };
 // Shift pressed
 static const unsigned char keymapSH[7*8] = {
-  '~', 0, 0, 0,
+  '~', '\t', 0, 0,
   '!', 'Q', 0, 0,
   '@', 'W', 'A', 0,
   '#', 'E', 'S', 'Z',
@@ -100,6 +108,18 @@ static const unsigned char keymapSH[7*8] = {
   '+', ')', '"', '?',
   '\b', '|', KEY_SELECT, ' '
 };
+
+// Fn+<letter> as the CardKB sends it: 0x80 + the key's index in its key map
+// (the rows q-p, a-l, z-m start at 13, 26 and 38; CARDKB_FN_BASE in
+// ui-new/CardKB.h turns it back into the letter). 0: not a letter.
+static unsigned char fnLetter(unsigned char c) {
+  static const char* const ROWS[3] = { "qwertyuiop", "asdfghjkl", "zxcvbnm" };
+  static const uint8_t START[3] = { 13, 26, 38 };
+  for (int r = 0; r < 3; r++)
+    for (int i = 0; ROWS[r][i]; i++)
+      if (ROWS[r][i] == c) return (unsigned char)(0x80 + START[r] + i);
+  return 0;
+}
 
 
 static void keypad_init() {
@@ -155,12 +175,12 @@ char tca8418_keypad_read() {
   uint8_t key_index = row * 8 + col;
   if (key_index >= 7*8) return 0;   // védelem, ha valamiért kilógna
 
-  // --- prioritás: Fn > Shift > normal (ctrl/opt/alt egyelőre nincs saját map) ---
-  const unsigned char* active_map = keymap;
-  if (mod_fn)         active_map = keymapFN;
-  else if (mod_shift)  active_map = keymapSH;
-
-  return active_map[key_index];
+  // Fn before Shift; Ctrl / Opt / Alt have no map of their own
+  if (mod_fn) {
+    unsigned char l = fnLetter(keymap[key_index]);
+    return (char)(l ? l : keymapFN[key_index]);
+  }
+  return (char)(mod_shift ? keymapSH[key_index] : keymap[key_index]);
 }
 
 #endif

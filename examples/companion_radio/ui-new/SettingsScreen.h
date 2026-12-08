@@ -63,7 +63,7 @@ class SettingsScreen : public UIScreen {
     KEYBOARD_TYPE,
     KEYBOARD_MAIN_ALPHABET,
     KEYBOARD_ALPHABET,
-#if defined(CARDKB_I2C)
+#if defined(CARDKB_I2C) || defined(CARDPUTER_ADV)   // UI_EXT_KEYBOARD (ui-new/UITask.h)
     KEYBOARD_CARDKB_COMPACT,
 #endif
     // Contacts section
@@ -556,7 +556,7 @@ class SettingsScreen : public UIScreen {
       val(TR("Main"), NodePrefs::keyboardAlphabetLabel(p ? p->keyboard_main_alphabet : 0));
     } else if (item == KEYBOARD_ALPHABET) {
       val(TR("Additional"), NodePrefs::keyboardAlphabetLabel(p ? p->keyboard_alt_alphabet : 0));
-#if defined(CARDKB_I2C)
+#if defined(CARDKB_I2C) || defined(CARDPUTER_ADV)   // UI_EXT_KEYBOARD (ui-new/UITask.h)
     } else if (item == KEYBOARD_CARDKB_COMPACT) {
       val(TR("Ext. KB"), (p && p->keyboard_cardkb_compact) ? TR("Compact") : TR("Full"));
 #endif
@@ -1253,7 +1253,7 @@ public:
       _dirty = true;
       return true;
     }
-#if defined(CARDKB_I2C)
+#if defined(CARDKB_I2C) || defined(CARDPUTER_ADV)   // UI_EXT_KEYBOARD (ui-new/UITask.h)
     if (_selected == KEYBOARD_CARDKB_COMPACT && p && (left || right || enter)) {
       p->keyboard_cardkb_compact ^= 1;
       _dirty = true;

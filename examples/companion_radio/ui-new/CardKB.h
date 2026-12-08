@@ -21,7 +21,7 @@ struct CardKBBusLock {
 };
 #endif
 
-#if defined(CARDKB_I2C)
+#if UI_EXT_KEYBOARD
 // CardKB's "fn" column (key_map in M5Stack's unit_CardKB.cpp): Fn+<physical
 // key> sends 0x80 + that key's row index, entirely disjoint from every other
 // code this UI recognises. Indexed by (raw - 0x80); non-letter slots (digits,
@@ -171,7 +171,7 @@ void UITask::setCardKBBackground(bool on) {
 }
 
 void UITask::handleCardKBByte(uint8_t raw) {
-#if defined(CARDKB_I2C)
+#if UI_EXT_KEYBOARD
 
   // Compact mode (Settings > Keyboard's "Ext. KB" row) hides the letter grid
   // entirely, and is meant to guarantee joystick-free operation: while it's
@@ -239,3 +239,24 @@ void UITask::handleCardKBByte(uint8_t raw) {
   enqueueKey(checkDisplayOn(key));
 #endif
 }
+
+#if defined(CARDPUTER_ADV)
+// The Cardputer's arrows are printed on ; . , / and Esc on `, and reached with
+// Fn (its driver, CardputerKeyboard.cpp). Outside a text field those keys
+// type nothing, so there they are the arrows and Back without Fn, Backspace
+// Back too; in a text field they type, as on a CardKB.
+void UITask::handleCardputerKey(uint8_t k) {
+  if (!_kb.isVisible()) {
+    switch (k) {
+      case ';':  k = (uint8_t)KEY_UP;    break;
+      case '.':  k = (uint8_t)KEY_DOWN;  break;
+      case ',':  k = (uint8_t)KEY_LEFT;  break;
+      case '/':  k = (uint8_t)KEY_RIGHT; break;
+      case '`':
+      case 0x08: k = (uint8_t)KEY_CANCEL; break;
+      default: break;
+    }
+  }
+  handleCardKBByte(k);
+}
+#endif

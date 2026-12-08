@@ -638,7 +638,7 @@ msgstr "Czekam na pozycję GPS"
 #: examples/companion_radio/ui-core/CompassView.h:81
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:132
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:513
-#: examples/companion_radio/ui-new/HomeScreen.h:1859
+#: examples/companion_radio/ui-new/HomeScreen.h:1861
 #: examples/companion_radio/ui-new/LiveShareScreen.h:132
 #: examples/companion_radio/ui-new/SkyView.h:222
 #: examples/companion_radio/ui-new/TrailScreen.h:482
@@ -2038,7 +2038,7 @@ msgstr "Widoczne dla"
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:298
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:139
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:155
-#: examples/companion_radio/ui-new/HomeScreen.h:1242
+#: examples/companion_radio/ui-new/HomeScreen.h:1244
 msgid "Alarm"
 msgstr "Budzik"
 
@@ -2535,7 +2535,7 @@ msgstr "Lux"
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:236
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:27
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:15
-#: examples/companion_radio/ui-new/HomeScreen.h:1240
+#: examples/companion_radio/ui-new/HomeScreen.h:1242
 #: examples/companion_radio/ui-new/MessagesPick.h:15
 #: examples/companion_radio/ui-new/SettingsScreen.h:167
 #: examples/companion_radio/ui-new/StatusScreen.h:312
@@ -2584,7 +2584,7 @@ msgid "AltG"
 msgstr "WysG"
 
 #: examples/companion_radio/ui-core/Telemetry.h:115
-#: examples/companion_radio/ui-new/HomeScreen.h:1348
+#: examples/companion_radio/ui-new/HomeScreen.h:1350
 #, c-format
 msgid "%d node"
 msgid_plural "%d nodes"
@@ -2603,7 +2603,7 @@ msgstr[2] "%d%s wiad."
 #: examples/companion_radio/ui-core/Telemetry.h:118
 #: examples/companion_radio/ui-new/HomeScreen.h:940
 #: examples/companion_radio/ui-new/HomeScreen.h:989
-#: examples/companion_radio/ui-new/HomeScreen.h:1326
+#: examples/companion_radio/ui-new/HomeScreen.h:1328
 #: examples/companion_radio/ui-new/StatusScreen.h:191
 #, c-format
 msgid "%ld sats"
@@ -3145,7 +3145,7 @@ msgstr "Brak ulubionych kanałów"
 
 #: examples/companion_radio/ui-lvgl/ChatList.h:261
 #: examples/companion_radio/ui-lvgl/ChatList.h:302
-#: examples/companion_radio/ui-new/HomeScreen.h:1627
+#: examples/companion_radio/ui-new/HomeScreen.h:1629
 msgid "Me: "
 msgstr "Ja: "
 
@@ -3661,7 +3661,7 @@ msgstr "Tam, gdzie teraz jesteś"
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:379
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:397
 #: examples/companion_radio/ui-lvgl/UITask.cpp:1084
-#: examples/companion_radio/ui-new/UITask.cpp:2350
+#: examples/companion_radio/ui-new/UITask.cpp:2354
 msgid "No GPS on this device"
 msgstr "To urządzenie nie ma GPS"
 
@@ -4589,7 +4589,7 @@ msgid "The fixed position stands in for the GPS while it's off: on the map and i
 msgstr "Stała pozycja zastępuje GPS, gdy jest wyłączony: na mapie i w ogłoszeniach."
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:419
-#: examples/companion_radio/ui-new/HomeScreen.h:1323
+#: examples/companion_radio/ui-new/HomeScreen.h:1325
 msgid "Fix"
 msgstr "Pozycja"
 
@@ -4728,13 +4728,13 @@ msgid "Nothing from the receiver"
 msgstr "Nic z odbiornika"
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:529
-#: examples/companion_radio/ui-new/HomeScreen.h:1321
+#: examples/companion_radio/ui-new/HomeScreen.h:1323
 #: examples/companion_radio/ui-new/SkyView.h:103
 msgid "2D fix"
 msgstr "Pozycja 2D"
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:529
-#: examples/companion_radio/ui-new/HomeScreen.h:1321
+#: examples/companion_radio/ui-new/HomeScreen.h:1323
 #: examples/companion_radio/ui-new/SkyView.h:103
 msgid "3D fix"
 msgstr "Pozycja 3D"
@@ -5346,7 +5346,7 @@ msgstr "Uśrednianie GPS...  %d s  (%lu pozycji)"
 #: examples/companion_radio/ui-lvgl/SosScreen.h:211
 #: examples/companion_radio/ui-new/NavView.h:38
 #: examples/companion_radio/ui-new/SosScreen.h:295
-#: examples/companion_radio/ui-new/UITask.cpp:2157
+#: examples/companion_radio/ui-new/UITask.cpp:2161
 #: examples/companion_radio/ui-new/WaypointsView.h:295
 #: examples/companion_radio/ui-new/WaypointsView.h:329
 msgid "No GPS fix"
@@ -6124,8 +6124,8 @@ msgstr "WiFi"
 #: examples/companion_radio/ui-lvgl/QuickPanel.h:317
 #: examples/companion_radio/ui-new/HomeScreen.h:937
 #: examples/companion_radio/ui-new/HomeScreen.h:942
-#: examples/companion_radio/ui-new/HomeScreen.h:1315
-#: examples/companion_radio/ui-new/HomeScreen.h:1333
+#: examples/companion_radio/ui-new/HomeScreen.h:1317
+#: examples/companion_radio/ui-new/HomeScreen.h:1335
 msgid "No GPS"
 msgstr "Brak GPS"
 
@@ -7277,7 +7277,7 @@ msgstr "przesuń, by wysłać SOS"
 #: examples/companion_radio/ui-lvgl/SosScreen.h:135
 #: examples/companion_radio/ui-lvgl/SosScreen.h:161
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:450
-#: examples/companion_radio/ui-new/HomeScreen.h:1861
+#: examples/companion_radio/ui-new/HomeScreen.h:1863
 #: examples/companion_radio/ui-new/LiveShareScreen.h:134
 #: examples/companion_radio/ui-new/PopupMenu.h:85
 #: examples/companion_radio/ui-new/TrailScreen.h:484
@@ -8227,7 +8227,7 @@ msgstr "wył. %s"
 
 #: examples/companion_radio/ui-new/HomeScreen.h:912
 #: examples/companion_radio/ui-new/HomeScreen.h:939
-#: examples/companion_radio/ui-new/HomeScreen.h:1317
+#: examples/companion_radio/ui-new/HomeScreen.h:1319
 #: examples/companion_radio/ui-new/SkyView.h:103
 msgid "No fix"
 msgstr "Brak poz."
@@ -8298,88 +8298,92 @@ msgid "No time sync"
 msgstr "Brak sync czasu"
 
 #: examples/companion_radio/ui-new/HomeScreen.h:1207
-#: examples/companion_radio/ui-new/HomeScreen.h:1240
+#: examples/companion_radio/ui-new/HomeScreen.h:1242
 #, c-format
 msgid "%d%s new"
 msgstr "%d%s nowe"
 
 #: examples/companion_radio/ui-new/HomeScreen.h:1213
+msgid "Fn+Del to unlock"
+msgstr "Fn+Del: odblok."
+
+#: examples/companion_radio/ui-new/HomeScreen.h:1215
 msgid "Back+3xEnter/Fn+Esc"
 msgstr "Back+3xEnter/Fn+Esc"
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1213
 #: examples/companion_radio/ui-new/HomeScreen.h:1215
+#: examples/companion_radio/ui-new/HomeScreen.h:1217
 msgid "Hold Back + 3xEnter"
 msgstr "Trzym. Back+3xEnter"
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1217
+#: examples/companion_radio/ui-new/HomeScreen.h:1219
 msgid "Hold 2 s to unlock"
 msgstr "Trzym. 2 s: odblok."
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1218
+#: examples/companion_radio/ui-new/HomeScreen.h:1220
 msgid "Enter x2 more..."
 msgstr "Enter x2 jeszcze..."
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1218
+#: examples/companion_radio/ui-new/HomeScreen.h:1220
 msgid "Enter x1 more..."
 msgstr "Enter x1 jeszcze..."
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1306
+#: examples/companion_radio/ui-new/HomeScreen.h:1308
 #, c-format
 msgid "Noise %d dBm"
 msgstr "Szum %d dBm"
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1316
+#: examples/companion_radio/ui-new/HomeScreen.h:1318
 msgid "GPS off"
 msgstr "GPS wył."
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1349
+#: examples/companion_radio/ui-new/HomeScreen.h:1351
 #, c-format
 msgid "%d in 1 h"
 msgstr "%d w 1 h"
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1479
+#: examples/companion_radio/ui-new/HomeScreen.h:1481
 msgid "! No time sync"
 msgstr "! Brak sync czasu"
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1480
+#: examples/companion_radio/ui-new/HomeScreen.h:1482
 msgid "Enable GPS or"
 msgstr "Włącz GPS lub"
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1481
+#: examples/companion_radio/ui-new/HomeScreen.h:1483
 msgid "connect app"
 msgstr "połącz aplikację"
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1628
+#: examples/companion_radio/ui-new/HomeScreen.h:1630
 msgid "No messages"
 msgstr "Brak wiadomości"
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1677
+#: examples/companion_radio/ui-new/HomeScreen.h:1679
 msgid "hibernating..."
 msgstr "hibernacja..."
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1727
+#: examples/companion_radio/ui-new/HomeScreen.h:1729
 #: examples/companion_radio/ui-new/TrailScreen.h:233
 msgid "GPS on, share once it has a fix"
 msgstr "GPS wł., wyśle po złapaniu poz."
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1766
+#: examples/companion_radio/ui-new/HomeScreen.h:1768
 msgid "Slot options"
 msgstr "Opcje slotu"
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1767
+#: examples/companion_radio/ui-new/HomeScreen.h:1769
 msgid "Unpin"
 msgstr "Odepnij"
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1768
+#: examples/companion_radio/ui-new/HomeScreen.h:1770
 msgid "Replace"
 msgstr "Zastąp"
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1791
+#: examples/companion_radio/ui-new/HomeScreen.h:1793
 msgid "Contact not found"
 msgstr "Brak kontaktu"
 
-#: examples/companion_radio/ui-new/HomeScreen.h:1860
+#: examples/companion_radio/ui-new/HomeScreen.h:1862
 #: examples/companion_radio/ui-new/TrailScreen.h:483
 msgid "Enable GPS"
 msgstr "Włącz GPS"
@@ -10165,65 +10169,65 @@ msgstr "Zły PIN, zostało %u"
 msgid "Open a text field first"
 msgstr "Otwórz pole tekstowe"
 
-#: examples/companion_radio/ui-new/UITask.cpp:1777
+#: examples/companion_radio/ui-new/UITask.cpp:1781
 msgid "No GPS found. Power switch off, then on"
 msgstr "Brak GPS. Wyłącz i włącz zasilanie"
 
-#: examples/companion_radio/ui-new/UITask.cpp:1779
+#: examples/companion_radio/ui-new/UITask.cpp:1783
 msgid "No GPS found"
 msgstr "Nie znaleziono GPS"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2056
+#: examples/companion_radio/ui-new/UITask.cpp:2060
 msgid "Low Battery"
 msgstr "Słaba bateria"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2057
+#: examples/companion_radio/ui-new/UITask.cpp:2061
 msgid "Shutting down"
 msgstr "Wyłączanie"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2130
+#: examples/companion_radio/ui-new/UITask.cpp:2134
 msgid "Target set"
 msgstr "Cel ustawiony"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2159
+#: examples/companion_radio/ui-new/UITask.cpp:2163
 msgid "Position shared"
 msgstr "Pozycja udostępniona"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2171
-#: examples/companion_radio/ui-new/UITask.cpp:2176
+#: examples/companion_radio/ui-new/UITask.cpp:2175
+#: examples/companion_radio/ui-new/UITask.cpp:2180
 #: examples/companion_radio/ui-new/WaypointsView.h:74
 #: examples/companion_radio/ui-new/WaypointsView.h:97
 #: examples/companion_radio/ui-new/WaypointsView.h:296
 msgid "Waypoints full"
 msgstr "Punkty pełne"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2173
+#: examples/companion_radio/ui-new/UITask.cpp:2177
 msgid "Waypoint saved"
 msgstr "Punkt zapisany"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2349
+#: examples/companion_radio/ui-new/UITask.cpp:2353
 msgid "Looking for the GPS..."
 msgstr "Szukam GPS..."
 
-#: examples/companion_radio/ui-new/UITask.cpp:2355
+#: examples/companion_radio/ui-new/UITask.cpp:2359
 msgid "GPS: Enabled"
 msgstr "GPS: włączony"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2355
+#: examples/companion_radio/ui-new/UITask.cpp:2359
 msgid "GPS: Disabled"
 msgstr "GPS: wyłączony"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2884
-#: examples/companion_radio/ui-new/UITask.cpp:2904
+#: examples/companion_radio/ui-new/UITask.cpp:2888
+#: examples/companion_radio/ui-new/UITask.cpp:2908
 msgid "Buzzer: Off"
 msgstr "Brzęczyk: wył."
 
-#: examples/companion_radio/ui-new/UITask.cpp:2884
-#: examples/companion_radio/ui-new/UITask.cpp:2904
+#: examples/companion_radio/ui-new/UITask.cpp:2888
+#: examples/companion_radio/ui-new/UITask.cpp:2908
 msgid "Buzzer: On"
 msgstr "Brzęczyk: wł."
 
-#: examples/companion_radio/ui-new/UITask.cpp:2904
+#: examples/companion_radio/ui-new/UITask.cpp:2908
 msgid "Buzzer: Auto"
 msgstr "Brzęczyk: auto"
 
