@@ -308,9 +308,16 @@ static void optGpio(uint8_t v, char* b, int n, const NodePrefs&) {
 
 // PG_MORE's: the screen, the keyboard, the radio's power save.
 #if FEAT_DISPLAY_ROTATION_SETTING && defined(DISPLAY_ROTATION)
+#if DISPLAY_ROTATION_QUARTERS
+// A square panel: every quarter turn, counted from the build's own.
+static const int32_t ROTATION[] = { DISPLAY_ROTATION & 3, (DISPLAY_ROTATION + 1) & 3,
+                                    (DISPLAY_ROTATION + 2) & 3, (DISPLAY_ROTATION + 3) & 3 };
+static void optRotation(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, TR("%u deg"), (unsigned)(v & 3) * 90); }
+#else
 // Each build turns its own shape upside down only (ui-new UITask::applyRotation).
 static const int32_t ROTATION[] = { DISPLAY_ROTATION & 3, (DISPLAY_ROTATION ^ 2) & 3 };
 static void optRotation(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? TR("Upside down") : TR("Normal")); }
+#endif
 #endif
 #if FEAT_JOYSTICK_ROTATION_SETTING
 static void optJoystick(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, TR("%u deg"), (unsigned)(v & 3) * 90); }

@@ -1262,7 +1262,11 @@ public:
 #endif
 #if FEAT_DISPLAY_ROTATION_SETTING
     if (_selected == ROTATION && p && (left || right || enter)) {
+#if DISPLAY_ROTATION_QUARTERS
+      p->display_rotation = (uint8_t)((p->display_rotation + (left ? 3 : 1)) & 3);   // a square panel: any quarter turn
+#else
       p->display_rotation ^= 2;   // the build's shape, either way up
+#endif
       _task->applyRotation();
       _dirty = true;
       return true;

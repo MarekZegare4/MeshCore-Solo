@@ -2584,8 +2584,9 @@ void UITask::applyRotation() {
     // Each build is laid out for one shape and only turns it upside down: a
     // rotation of the other shape (a fresh device's 0, another build's, or
     // from before the split) comes back to this build's own.
+    // A square panel (DISPLAY_ROTATION_QUARTERS) has one shape whichever way.
     uint8_t& rot = _node_prefs->display_rotation;
-    if ((rot ^ DISPLAY_ROTATION) & 1) rot = DISPLAY_ROTATION & 3;
+    if (!DISPLAY_ROTATION_QUARTERS && ((rot ^ DISPLAY_ROTATION) & 1)) rot = DISPLAY_ROTATION & 3;
 #endif
     _display->setDisplayRotation(_node_prefs->display_rotation);
     _next_refresh = 0;

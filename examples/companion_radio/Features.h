@@ -1,5 +1,11 @@
 #pragma once
 
+// A square panel (the T-Echo's 200x200): Settings > Rotation in quarter turns,
+// as every one has the same layout. Other builds turn their shape upside down.
+#ifndef DISPLAY_ROTATION_QUARTERS
+  #define DISPLAY_ROTATION_QUARTERS 0
+#endif
+
 // Build-time feature flags derived from board defines. Two flavours:
 //
 //   FEAT_* preprocessor macros — for conditional compilation of struct

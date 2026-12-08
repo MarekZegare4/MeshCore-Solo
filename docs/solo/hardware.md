@@ -118,7 +118,8 @@ so the screen goes grey or dark soon after: hibernate first to keep it clean.
 
 Settings › Display has a few settings of its own:
 
-- **Rotation** turns the screen upside down; the joystick turns with it.
+- **Rotation** turns the screen upside down; the joystick turns with it. On
+  the T-Echo, whose screen is square, it turns in quarters: 0°, 90°, 180°, 270°.
 - **Joystick** rotation, for a joystick mounted another way.
 - **Full rfsh**: how many partial updates between full ones, against
   ghosting (10 by default).
