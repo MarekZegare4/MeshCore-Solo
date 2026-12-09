@@ -127,6 +127,9 @@ class MessagesScreen : public UIScreen {
   // prepared message; the user picks a recipient and the text lands prefilled
   // in the keyboard to confirm/edit before sending.
   bool      _share_mode = false;
+  // The keyboard holds our own message to change (Edit and send): Back goes
+  // to the conversation, not the quick messages.
+  bool      _edit_mode = false;
   char      _share_text[KB_MAX_LEN + 1] = "";   // also Send again / Edit and send's text
   // Live-share target picker: reuse the recipient chooser to set the persistent
   // auto-share target (channel / DM) instead of composing a message.
@@ -350,9 +353,10 @@ class MessagesScreen : public UIScreen {
   }
 
   // Recipient chosen while sharing — open the keyboard with the prepared text.
-  void beginShareCompose(bool channel) {
+  void beginShareCompose(bool channel, bool edit = false) {
     _sending_to_channel = channel;
     _reply_mode = false;
+    _edit_mode = edit;
     _kb->begin(_share_text);
     setComposePrompt();
     _phase = KEYBOARD;
@@ -557,7 +561,7 @@ class MessagesScreen : public UIScreen {
       afterSend(ok);
     } else if (a == FS_EDIT) {
       (channel ? _fs : _dm_fs).active = false;
-      beginShareCompose(channel);   // the keyboard holding the text; Back: the quick messages, then the thread
+      beginShareCompose(channel, true);   // the keyboard holding the text; Back: the conversation
     }
   }
 
@@ -788,6 +792,7 @@ class MessagesScreen : public UIScreen {
     }
     _reply_mode = false;
     _share_mode = false;
+    _edit_mode = false;
     dropOlder();                     // a reply from an older page: back to the newest
     if (_sending_to_channel) {
       _hist_sel = 0;
@@ -1720,8 +1725,9 @@ public:
       return true;
     }
     if (res == KeyboardWidget::CANCELLED) {
-      if (_share_mode) { _share_mode = false; _task->gotoHomeScreen(); }
-      else             { _phase = MSG_PICK; }
+      if (_share_mode)     { _share_mode = false; _task->gotoHomeScreen(); }
+      else if (_edit_mode) { _edit_mode = false; _phase = _sending_to_channel ? CHANNEL_HIST : DM_HIST; }
+      else                 { _phase = MSG_PICK; }
     } else if (res == KeyboardWidget::DONE) {
       int prefix_len = _reply_mode ? (int)strlen(_reply_prefix) : 0;
       if (_kb->len > prefix_len) {
@@ -1756,6 +1762,7 @@ public:
     if (c == KEY_DOWN) { _msg_sel = (_msg_sel < total_msg_items - 1) ? _msg_sel + 1 : 0; return true; }
     if (c == KEY_ENTER) {
       if (_msg_sel == 0) {
+        _edit_mode = false;
         _kb->begin(_reply_mode ? _reply_prefix : "");
         setComposePrompt();
         kbAddSensorPlaceholders(*_kb, &sensors);

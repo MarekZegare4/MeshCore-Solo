@@ -27,8 +27,9 @@ older and newer one.
 
 - **Reply**: starts a message addressed to the sender (`@[name]`).
 - **Send again**, **Edit and send** on your own message: sends the same text
-  once more, or opens the keyboard with it to change first. For a long
-  message that didn't get through, with no need to type it again.
+  once more, or opens the keyboard with it to change first (Back returns to
+  the conversation). For a long message that didn't get through, with no
+  need to type it again.
 - **Navigate**, **Save waypoint**, **Set as target**: when the message
   contains a location (see [Navigation](./navigation.md)).
 - **Path** on a received message: the repeaters it came through.
