@@ -65,6 +65,7 @@ static const Field ACTION_FIELDS[] = {
   { "Sync clock",           "clock sync",     nullptr },
   { "Reboot",               "reboot",         nullptr },   // confirmPrompt()
   { "Start OTA",            "start ota",      nullptr },   // confirmPrompt()
+  { "Start GDFU",           "start gdfu",     nullptr },   // confirmPrompt(); GDFU bootloaders only
   { "Custom command...",    nullptr,          nullptr },
 };
 
@@ -92,6 +93,7 @@ static const char* confirmPrompt(const Field& f) {
   if (!f.isAction()) return nullptr;
   if (!strcmp(f.get_cmd, "reboot")) return "Reboot node?";
   if (!strcmp(f.get_cmd, "start ota")) return "Start OTA update?";
+  if (!strcmp(f.get_cmd, "start gdfu")) return "Start radio update?";
   return nullptr;
 }
 
@@ -100,7 +102,7 @@ static const char* confirmPrompt(const Field& f) {
 // excluded). Entries taking a value end in a space.
 static const char* const CLI_COMMANDS[] = {
   "reboot", "poweroff", "shutdown", "clkreboot", "clock", "clock sync",
-  "advert", "advert.zerohop", "start ota", "erase",
+  "advert", "advert.zerohop", "start ota", "start gdfu", "erase",
   "neighbors", "neighbor.remove ", "discover.neighbors",
   "ver", "board",
   "get radio", "set radio ", "get tx", "set tx ", "tempradio ",
