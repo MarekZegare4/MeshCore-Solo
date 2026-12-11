@@ -361,6 +361,9 @@ enum { RF_TIMEOUT = 0, RF_ACK = 1, RF_ABORTED = -1000 };
 // so a lost frame or a lost ACK costs one resend interval instead of a full timeout.
 // Returns RF_ACK, -nack_code, RF_TIMEOUT or RF_ABORTED.
 uint32_t g_last_draw_ms = 0;
+// E-ink: a refresh blocks for ~0.5 s and the status lines change all the time, so redraw
+// at most every 5 s there (OLED/TFT: every second).
+uint32_t drawIntervalMs() { return (g_disp && g_disp->isEink()) ? 5000u : 1000u; }
 int exchange(uint8_t type, uint32_t offset, const uint8_t* payload, uint16_t len, uint32_t total_ms,
              uint32_t resend_ms, uint32_t* ack_offset, bool abortable) {
   memset(&g_frame, 0, sizeof(g_frame));
@@ -377,7 +380,7 @@ int exchange(uint8_t type, uint32_t offset, const uint8_t* payload, uint16_t len
 
   // Screen refresh only here, right before transmitting: while waiting for a reply the radio
   // must stay in RX (a TFT redraw takes tens of ms).
-  if (millis() - g_last_draw_ms >= 1000) { g_last_draw_ms = millis(); drawScreen(); }
+  if (millis() - g_last_draw_ms >= drawIntervalMs()) { g_last_draw_ms = millis(); drawScreen(); }
 
   uint32_t const t0 = millis();
   uint8_t sends = 0;
@@ -847,6 +850,8 @@ const char* stateName() {
 void drawScreen() {
   if (!g_disp) return;
   char line[40];
+  int lh = g_disp->getLineHeight() + 2;   // OLED: 12 px as before; e-ink large font: taller
+  if (lh < 12) lh = 12;
   g_disp->startFrame();
   g_disp->setColor(UIColor::primary_txt);
   g_disp->setTextSize(1);
@@ -855,13 +860,13 @@ void drawScreen() {
     g_disp->print("GDFU PROXY");
     snprintf(line, sizeof(line), "%lu.%03lu MHz %ddBm", (unsigned long)(GdfuRadio::profileFrequency(g_profile) / 1000000UL),
              (unsigned long)((GdfuRadio::profileFrequency(g_profile) / 1000UL) % 1000UL), g_tx_dbm + g_cfg->pa_gain_db);
-    g_disp->setCursor(0, 12); g_disp->print(line);
+    g_disp->setCursor(0, lh); g_disp->print(line);
     snprintf(line, sizeof(line), "App:%s  %s", g_connected ? "on" : "--", stateName());
-    g_disp->setCursor(0, 24); g_disp->print(line);
+    g_disp->setCursor(0, 2 * lh); g_disp->print(line);
     snprintf(line, sizeof(line), "T:%u rx%lu/%lu/%lu", g_ntargets, (unsigned long)g_rx_pkts,
              (unsigned long)g_rx_frames, (unsigned long)g_rx_beacons);
-    g_disp->setCursor(0, 36); g_disp->print(line);
-    g_disp->setCursor(0, 48); g_disp->print("RESET = exit");
+    g_disp->setCursor(0, 3 * lh); g_disp->print(line);
+    g_disp->setCursor(0, 4 * lh); g_disp->print("RESET = exit");
   } else {
     // during / after an update: state + progress, then the last 3 radio events
     if (g_state == ST_ERROR) snprintf(line, sizeof(line), "%s e%u", stateName(), g_err);
@@ -871,10 +876,10 @@ void drawScreen() {
     g_disp->setCursor(0, 0); g_disp->print(line);
     snprintf(line, sizeof(line), "rx%lu/%lu/%lu", (unsigned long)g_rx_pkts, (unsigned long)g_rx_frames,
              (unsigned long)g_rx_beacons);
-    g_disp->setCursor(0, 12); g_disp->print(line);
+    g_disp->setCursor(0, lh); g_disp->print(line);
     for (uint8_t i = 0; i < g_log_n; i++) {
       uint8_t const idx = (g_log_head + 3 - g_log_n + i) % 3;
-      g_disp->setCursor(0, 24 + 12 * i);
+      g_disp->setCursor(0, (2 + i) * lh);
       g_disp->print(g_log[idx]);
     }
   }
@@ -889,6 +894,8 @@ void gdfuProxyRun(const GdfuProxyBoardConfig& cfg, DisplayDriver* disp) {
   W = new ProxyWork();   // zeroed; never freed: the mode ends by reset
   g_cfg = &cfg;
   g_disp = disp;
+  // E-ink: keep the watchdog fed while the panel refresh blocks.
+  if (g_disp && g_disp->isEink()) g_disp->setBusyHook(feedWatchdog);
   g_profile = cfg.default_profile;
   if (cfg.led >= 0) pinMode(cfg.led, OUTPUT);
 
@@ -951,6 +958,9 @@ void gdfuProxyRun(const GdfuProxyBoardConfig& cfg, DisplayDriver* disp) {
     if (now - last_pub >= 1000) {
       last_pub = now;
       publishDiscovery();
+    }
+    if (now - g_last_draw_ms >= drawIntervalMs()) {
+      g_last_draw_ms = now;
       drawScreen();
     }
     if (cfg.led >= 0 && now - last_led >= (g_streaming ? 100u : 500u)) {
