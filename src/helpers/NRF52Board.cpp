@@ -23,8 +23,40 @@ static void disconnect_callback(uint16_t conn_handle, uint8_t reason) {
   MESH_DEBUG_PRINTLN("BLE client disconnected");
 }
 
+#if defined(PIN_WIRE_SDA) && defined(PIN_WIRE_SCL)
+// A soft reset (watchdog, reboot, DFU, the reset button) doesn't power-cycle the I2C
+// devices, so one caught mid-read can still hold SDA low, and the first transfer after
+// Wire.begin() never finishes: the board hangs before the radio starts, and again after
+// every watchdog reset (upstream PR #3455, seen on the T-Echo with its PCF8563). This is
+// the bus clear of the I2C spec (UM10204 3.1.16): clock SCL until the device lets SDA go,
+// then a STOP. Open-drain, and on a healthy bus only the STOP. Runs before any board
+// begins Wire (every board's begin() starts with this one).
+static void i2cBusClear() {
+  pinMode(PIN_WIRE_SCL, OUTPUT_S0D1);   // open drain, the bus pull-ups pull high
+  pinMode(PIN_WIRE_SDA, INPUT_PULLUP);
+  digitalWrite(PIN_WIRE_SCL, HIGH);
+  delayMicroseconds(10);
+  for (int i = 0; i < 18 && digitalRead(PIN_WIRE_SDA) == LOW; i++) {
+    digitalWrite(PIN_WIRE_SCL, LOW);
+    delayMicroseconds(10);
+    digitalWrite(PIN_WIRE_SCL, HIGH);
+    delayMicroseconds(10);
+  }
+  pinMode(PIN_WIRE_SDA, OUTPUT_S0D1);   // STOP: SDA low to high while SCL is high
+  digitalWrite(PIN_WIRE_SDA, LOW);
+  delayMicroseconds(10);
+  digitalWrite(PIN_WIRE_SDA, HIGH);
+  delayMicroseconds(10);
+  pinMode(PIN_WIRE_SDA, INPUT);
+  pinMode(PIN_WIRE_SCL, INPUT);
+}
+#endif
+
 void NRF52Board::begin() {
   startup_reason = BD_STARTUP_NORMAL;
+#if defined(PIN_WIRE_SDA) && defined(PIN_WIRE_SCL)
+  i2cBusClear();
+#endif
 
   #ifdef USE_CC310_HW_CRYPTO
     // CC310 TRNG is higher quality and environment-independent vs radio RSSI noise.
