@@ -2020,7 +2020,8 @@ void UITask::loop() {
   vibration.loop();
 #endif
 
-  if ((int32_t)(millis() - next_batt_chck) >= 0) {
+  // Not during or just after a transmit: its sag isn't the charge (MainBoard::isBattReadSafe)
+  if ((int32_t)(millis() - next_batt_chck) >= 0 && board.isBattReadSafe(millis())) {
     uint16_t raw = UITaskBase::getBattMilliVolts();
     if (raw > 0) {
 #ifdef SIM_PLATFORM

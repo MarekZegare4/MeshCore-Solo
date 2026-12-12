@@ -354,6 +354,7 @@ void RadioLibWrapper::pumpRecvDuringBlockingWait() {
     // report it (see _tx_done_early).
     _radio->finishTransmit();
     _board->onAfterTransmit();
+    _board->notifyTxComplete(millis());
     n_sent++;
     _tx_done_early = true;
     state = STATE_IDLE;
@@ -392,6 +393,7 @@ uint32_t RadioLibWrapper::getEstAirtimeFor(int len_bytes) {
 
 bool RadioLibWrapper::startSendRaw(const uint8_t* bytes, int len) {
   _board->onBeforeTransmit();
+  _board->notifyTxStart();
   int err = _radio->startTransmit((uint8_t *) bytes, len);
   if (err == RADIOLIB_ERR_NONE) {
     state = STATE_TX_WAIT;
@@ -400,6 +402,7 @@ bool RadioLibWrapper::startSendRaw(const uint8_t* bytes, int len) {
   MESH_DEBUG_PRINTLN("RadioLibWrapper: error: startTransmit(%d)", err);
   idle();   // trigger another startRecv()
   _board->onAfterTransmit();
+  _board->notifyTxComplete(millis());
   return false;
 }
 
@@ -422,6 +425,7 @@ void RadioLibWrapper::onSendFinished() {
   }
   _radio->finishTransmit();
   _board->onAfterTransmit();
+  _board->notifyTxComplete(millis());
   state = STATE_IDLE;
 }
 

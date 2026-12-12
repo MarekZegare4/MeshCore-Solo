@@ -62,6 +62,20 @@ public:
   virtual uint32_t getGpio() { return 0; }
   virtual void setGpio(uint32_t values) {}
   virtual uint8_t getStartupReason() const = 0;
+
+  // A LoRa transmit pulls a LiPo's voltage down for a moment, most of all below about
+  // half charge: a battery read then sees a sag, not the charge, and the low-battery
+  // shutdown can trip early (upstream PR #4022). The radio layer reports each transmit
+  // here; periodic battery reads wait until isBattReadSafe(). Not virtual, so a board's
+  // onBefore/AfterTransmit() override can't skip the bookkeeping.
+#ifndef POST_TX_BATT_SETTLE_MS
+#define POST_TX_BATT_SETTLE_MS 250
+#endif
+  void notifyTxStart() { _tx_active = true; }
+  void notifyTxComplete(uint32_t now_ms) { _tx_active = false; _last_tx_complete_ms = now_ms; }
+  bool isBattReadSafe(uint32_t now_ms, uint32_t settle_ms = POST_TX_BATT_SETTLE_MS) const {
+    return !_tx_active && now_ms - _last_tx_complete_ms >= settle_ms;
+  }
   virtual bool getBootloaderVersion(char* version, size_t max_len) { return false; }
   virtual bool startOTAUpdate(const char* id, char reply[]) { return false; }   // not supported
 
@@ -90,6 +104,10 @@ public:
   // Called from the example main loops. Lets a board feed its watchdog and
   // run periodic housekeeping. Default no-op.
   virtual void loop() { /* no op */ }
+
+private:
+  bool _tx_active = false;
+  uint32_t _last_tx_complete_ms = 0;
 };
 
 /**

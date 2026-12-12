@@ -535,6 +535,7 @@ void UITask::shutdown(bool restart) {
 // ui-new does it: a smoothed reading every 8 s, never while on USB power.
 void UITask::checkLowBattery() {
   if ((int32_t)(millis() - _next_batt_ms) < 0) return;
+  if (!_board->isBattReadSafe(millis())) return;   // a transmit's sag isn't the charge: next pass
   _next_batt_ms = millis() + 8000;
   uint16_t raw = getBattMilliVolts();
   if (raw > 0) _batt_mv = battEma(_batt_mv, raw);
