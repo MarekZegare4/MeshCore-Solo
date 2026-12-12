@@ -32,6 +32,10 @@ EnvironmentSensorManager sensors;
 #ifdef DISPLAY_CLASS
 DISPLAY_CLASS display(&board.periph_power);
 MomentaryButton user_btn(PIN_USER_BTN, 1000, true);
+#ifdef PIN_BACK_BTN
+// The second button as the UI's Back beside the one-button gestures (Solo).
+MomentaryButton back_btn(PIN_BACK_BTN, 1000, true, false, false);
+#endif
 #endif
 
 bool radio_init() {

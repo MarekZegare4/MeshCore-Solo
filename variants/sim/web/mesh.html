@@ -238,7 +238,7 @@
   </script>
   <script>
     const logEl = document.getElementById('log');
-    const FactoryA = (opts) => (window.MeshCoreSimEinkLandscape || window.MeshCoreSimEinkPortrait || window.MeshCoreSimEinkWide || window.MeshCoreSimEinkBig || window.MeshCoreSimEinkSquare || window.MeshCoreSimEinkColour || MeshCoreSim)(opts);
+    const FactoryA = (opts) => (window.MeshCoreSimEinkLandscape || window.MeshCoreSimEinkPortrait || window.MeshCoreSimEinkWide || window.MeshCoreSimEinkBig || window.MeshCoreSimEinkSquare || window.MeshCoreSimEinkColour || window.MeshCoreSimEinkT1 || MeshCoreSim)(opts);
     function log(msg) {
       const line = document.createElement('div');
       line.textContent = '[' + new Date().toISOString().substr(11, 12) + '] ' + msg;

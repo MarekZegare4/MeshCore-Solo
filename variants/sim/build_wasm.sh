@@ -215,8 +215,9 @@ if [ -n "$SIM_EINK" ]; then
     wide)      EINK_DEFS=(-DDISPLAY_ROTATION=0 -DEINK_LARGE_FONT=2 -DSIM_EINK_PANEL_W=400 -DSIM_EINK_PANEL_H=300); EXPORT_NAME=MeshCoreSimEinkWide ;;
     big)       EINK_DEFS=(-DDISPLAY_ROTATION=0 -DEINK_LARGE_FONT=2 -DEINK_FONT_SCALE=2 -DSTATUS_ICON_SCALE=0 -DSIM_EINK_PANEL_W=800 -DSIM_EINK_PANEL_H=480); EXPORT_NAME=MeshCoreSimEinkBig ;;
     colour)    EINK_DEFS=(-DDISPLAY_ROTATION=1 -DEINK_LARGE_FONT=1 -DEINK_COLORS=4 -DSIM_EINK_PANEL_W=122 -DSIM_EINK_PANEL_H=250); EXPORT_NAME=MeshCoreSimEinkColour ;;
+    t1)        EINK_DEFS=(-DDISPLAY_ROTATION=0 -DEINK_FONT_SCALE=1 -DSIM_EINK_PANEL_W=160 -DSIM_EINK_PANEL_H=80);  EXPORT_NAME=MeshCoreSimEinkT1 ;;
     square)    EINK_DEFS=(-DDISPLAY_ROTATION=0 -DDISPLAY_ROTATION_QUARTERS=1 -DEINK_LARGE_FONT=1 -DSIM_EINK_PANEL_W=200 -DSIM_EINK_PANEL_H=200); EXPORT_NAME=MeshCoreSimEinkSquare ;;
-    *) echo "error: SIM_EINK must be landscape, portrait, wide, big, square or colour" >&2; exit 1 ;;
+    *) echo "error: SIM_EINK must be landscape, portrait, wide, big, square, colour or t1" >&2; exit 1 ;;
   esac
   OUT_NAME="meshcore_sim_eink_$SIM_EINK"
   # Distinct factories (set above): web/mesh.html?a=... loads one beside

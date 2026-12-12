@@ -11,7 +11,11 @@
 
 #ifdef DISPLAY_CLASS
 #include <helpers/ui/MomentaryButton.h>
+#ifdef ST7735_GFX_DISPLAY
+#include <helpers/ui/ST7735GfxDisplay.h>   // the Solo build: the panel at its own 160x80
+#else
 #include <helpers/ui/ST7735Display.h>
+#endif
 #else
 #include "helpers/ui/NullDisplayDriver.h"
 #endif
@@ -24,6 +28,9 @@ extern EnvironmentSensorManager sensors;
 #ifdef DISPLAY_CLASS
 extern DISPLAY_CLASS display;
 extern MomentaryButton user_btn;
+#ifdef PIN_BACK_BTN
+extern MomentaryButton back_btn;
+#endif
 #endif
 
 bool radio_init();
