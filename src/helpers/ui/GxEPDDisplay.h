@@ -71,9 +71,44 @@
 #define EINK_DISP_W ((DISPLAY_ROTATION & 1) ? EINK_PANEL_H : EINK_PANEL_W)
 #define EINK_DISP_H ((DISPLAY_ROTATION & 1) ? EINK_PANEL_W : EINK_PANEL_H)
 
+// EINK_COLORS=4: a black / white / yellow / red panel (GxEPD2_4C, 2 bits a
+// pixel). Every refresh is a full one: these panels have no fast partial
+// update, and the picture keeps without voltage. The UI draws in black and
+// white as on any e-ink; Status > Colors shows the four inks.
+#if defined(EINK_COLORS) && EINK_COLORS == 4
+  #define GXEPD_4C 1
+#else
+  #define GXEPD_4C 0
+#endif
+
+#if defined(EINK_DISPLAY_MODEL) && GXEPD_4C
+// The colour 2.13" (GDEY0213F51) has 128 columns in its controller and 122
+// under the glass, the glass on columns 0..121. The rotations that count
+// columns down from the far end (1 and 2) would put the frame's first rows on
+// the 6 hidden columns -- the top of the tab bar cut off -- so they draw that
+// many pixels further in.
+template <class Panel>
+class GxEPD2_4C_Glass : public GxEPD2_4C<Panel, Panel::HEIGHT> {
+  typedef GxEPD2_4C<Panel, Panel::HEIGHT> Base;
+public:
+  explicit GxEPD2_4C_Glass(Panel epd) : Base(epd) {}
+  void drawPixel(int16_t x, int16_t y, uint16_t color) override {
+    const int16_t hidden = Panel::WIDTH - Panel::WIDTH_VISIBLE;
+    switch (this->getRotation()) {
+      case 1: y += hidden; break;
+      case 2: x += hidden; break;
+    }
+    Base::drawPixel(x, y, color);
+  }
+};
+#endif
+
 // The panel object, as a base so it's built before EinkGfxDisplay draws on it.
 struct GxEPDPanel {
-#if defined(EINK_DISPLAY_MODEL)
+#if defined(EINK_DISPLAY_MODEL) && GXEPD_4C
+  GxEPD2_4C_Glass<EINK_PANEL_TYPE> display;
+  GxEPDPanel() : display(EINK_PANEL_TYPE(PIN_DISPLAY_CS, PIN_DISPLAY_DC, PIN_DISPLAY_RST, PIN_DISPLAY_BUSY)) {}
+#elif defined(EINK_DISPLAY_MODEL)
   GxEPD2_BW<EINK_PANEL_TYPE, EINK_PANEL_TYPE::HEIGHT> display;
   GxEPDPanel() : display(EINK_PANEL_TYPE(PIN_DISPLAY_CS, PIN_DISPLAY_DC, PIN_DISPLAY_RST, PIN_DISPLAY_BUSY)) {}
 #else
@@ -92,6 +127,22 @@ class GxEPDDisplay : private GxEPDPanel, public EinkGfxDisplay {
   uint8_t _full_refresh_interval = 0;
   uint8_t _partial_count = 0;
   bool _panel_sleep = false;        // Settings > Display > Panel sleep
+#if GXEPD_4C
+  // Every refresh takes ~20 s with the whole panel flashing, so a changed
+  // frame waits: until it has stayed the same a moment (a slide or a toast
+  // coming in is one refresh, at its end), and, when no key was pressed since
+  // the last refresh, until a few minutes have passed (a clock, the battery).
+  // A second of settling lets a run of key presses (five steps left to a
+  // tab) end in one refresh; presses made during a refresh are kept by the
+  // buttons' edge capture and replayed after it.
+  static const unsigned long SETTLE_MS = 1000;
+  static const unsigned long BACKGROUND_GAP_MS = 3UL * 60 * 1000;
+  bool _pending = false;            // the buffer holds a frame the panel doesn't show yet
+  uint32_t _pending_hash = 0;
+  unsigned long _pending_since = 0;
+  bool _input = true;               // a key since the last refresh (and at boot)
+  void refreshIfDue();
+#endif
   bool _awake = false;              // controller out of deep sleep: a refresh since the last idle() sleep
   unsigned long _refreshed_at = 0;
 
@@ -110,7 +161,8 @@ class GxEPDDisplay : private GxEPDPanel, public EinkGfxDisplay {
 public:
   GxEPDDisplay() : EinkGfxDisplay(EINK_DISP_W, EINK_DISP_H, display) {}
 
-#ifdef ENABLE_SCREENSHOT
+// The screenshot sends a 1-bit frame: none from a colour panel (yet).
+#if defined(ENABLE_SCREENSHOT) && !GXEPD_4C
   const uint8_t* getBuffer() override { return display.getBuffer(); }
   uint16_t getBufferSize() override { return display.getBufferSize(); }
   uint8_t getDisplayType() override { return 1; }  // 1 = e-ink
@@ -137,4 +189,7 @@ public:
   void setPanelSleep(bool on) override { _panel_sleep = on; }
   void endFrame() override;
   void idle() override;
+#if GXEPD_4C
+  void noteInput() override { _input = true; }
+#endif
 };

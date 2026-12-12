@@ -55,6 +55,12 @@ protected:
     return true;
   }
   void forceRedraw() { _force = true; }
+  // The same, in two steps, for a panel that may hold a changed frame back
+  // (a colour one, ~20 s a refresh): whether this frame differs from the one
+  // on the panel and which it is, then that it has been shown.
+  bool frameDiffers() const { return _force || _hash != _shown_hash; }
+  uint32_t frameHash() const { return _hash; }
+  void frameShown() { _shown_hash = _hash; _force = false; }
 
 public:
   // Size 4 is the huge built-in font (6x8 cell x 7), only for the stacked

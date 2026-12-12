@@ -34,11 +34,12 @@ extern MyMesh the_mesh;
 //   Mesh   -- packet counts with a traffic line, nodes heard, contacts.
 //             Hold Enter resets the counters.
 //   System -- uptime, firmware, device, memory, queue, errors, a font card.
+//   Colors -- a colour e-ink's test card (EINK_COLORS=4 builds only).
 //             Enter shows the QR code of the Solo site; any key closes it.
 // Replaces Tools › Diagnostics and Tools › Satellites. Drawn with InfoKit.h.
 class StatusScreen : public UIScreen {
 public:
-  enum Tab : uint8_t { TAB_RADIO, TAB_GPS, TAB_SKY, TAB_POWER, TAB_MESH, TAB_SYSTEM, TAB_ALL };
+  enum Tab : uint8_t { TAB_RADIO, TAB_GPS, TAB_SKY, TAB_POWER, TAB_MESH, TAB_SYSTEM, TAB_COLORS, TAB_ALL };
 
 private:
   UITask* _task;
@@ -403,6 +404,38 @@ private:
     }
   }
 
+#if defined(EINK_COLORS) && EINK_COLORS == 4
+  // Colors (a black / white / yellow / red e-ink): a test card, one row an
+  // ink. The left half filled with it and named in an ink that reads on it;
+  // then "Aa" in it on white, and on black.
+  void renderColors(DisplayDriver& d, int top) {
+    // Black and white as the UI's own ink and paper (the sim's canvas has
+    // other values for them); red and yellow as GxEPD2 names them.
+    const ColorVal K = UIColor::primary_txt, W = UIColor::window_bkg;
+    const struct { ColorVal ink, on; const char* name; } INK[] = {
+      { K, W, TRN("Black") },       { W, K, TRN("White") },
+      { 0xF800, W, TRN("Red") },    { 0xFFE0, K, TRN("Yellow") },
+    };
+    const int n = 4, lh = d.getLineHeight(), w = d.width(), h = d.height() - top;
+    const int half = w / 2, q = w / 4;
+    for (int i = 0; i < n; i++) {
+      const int y = top + i * h / n, rh = top + (i + 1) * h / n - y, ty = y + (rh - lh) / 2;
+      d.setColor(INK[i].ink);
+      d.fillRect(0, y, half, rh);
+      d.setColor(INK[i].on);
+      d.drawTextCentered(half / 2, ty, i18n::tr(INK[i].name));
+      // On white (white on white: the cell's outline), then on black.
+      d.setColor(K);
+      if (INK[i].ink == W) d.drawRect(half + 2, y + 1, q - 4, rh - 2);
+      d.fillRect(half + q, y, w - half - q, rh);
+      d.setColor(INK[i].ink);
+      if (INK[i].ink != W) d.drawTextCentered(half + q / 2, ty, "Aa");
+      if (INK[i].ink != K) d.drawTextCentered(half + q + (w - half - q) / 2, ty, "Aa");
+    }
+    d.setColor(UIColor::primary_txt);
+  }
+#endif
+
   // All of a tab's blocks, drawn (or, through a measuring Flow, only counted).
   void layout(DisplayDriver& d, info::Flow& f, int rsv) {
     switch (tab()) {
@@ -429,6 +462,9 @@ public:
     addTab(TAB_POWER, TR("Power"));
     addTab(TAB_MESH, TR("Mesh"));
     addTab(TAB_SYSTEM, TR("System"));
+#if defined(EINK_COLORS) && EINK_COLORS == 4
+    addTab(TAB_COLORS, TR("Colors"));
+#endif
   }
 
   // Open on a given tab (Status page: Radio; the GPS shortcuts: GPS / Sky).
@@ -482,6 +518,12 @@ public:
 #ifdef STATUS_HAS_SKY
     if (tab() == TAB_SKY) {
       next = skyview::render(display, top, _signal, _task->getGPSState());
+    } else
+#endif
+#if defined(EINK_COLORS) && EINK_COLORS == 4
+    if (tab() == TAB_COLORS) {
+      renderColors(display, top);
+      next = 60000;
     } else
 #endif
     {

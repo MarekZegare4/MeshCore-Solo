@@ -202,7 +202,8 @@ if [ "$SIM_UI" = "lvgl" ]; then
 fi
 
 # SIM_EINK=landscape|portrait|wide|big|square: ui-new on the Wio Tracker L1
-# E-ink's 2.13" panel (122x250, solo/wio-tracker-l1-eink's two builds), the
+# E-ink's 2.13" panel (122x250, solo/wio-tracker-l1-eink's two builds; colour:
+# the black / white / yellow / red one, Status > Colors), the
 # 4.2" one (400x300, its third), the 4.26" one (800x480, its fourth) or the
 # T-Echo's 1.54" (200x200, solo/lilygo_techo) instead of the OLED ->
 # web/index.html?build=meshcore_sim_eink_landscape (or _portrait, ...).
@@ -213,8 +214,9 @@ if [ -n "$SIM_EINK" ]; then
     portrait)  EINK_DEFS=(-DDISPLAY_ROTATION=0 -DSIM_EINK_PANEL_W=122 -DSIM_EINK_PANEL_H=250);                     EXPORT_NAME=MeshCoreSimEinkPortrait ;;
     wide)      EINK_DEFS=(-DDISPLAY_ROTATION=0 -DEINK_LARGE_FONT=2 -DSIM_EINK_PANEL_W=400 -DSIM_EINK_PANEL_H=300); EXPORT_NAME=MeshCoreSimEinkWide ;;
     big)       EINK_DEFS=(-DDISPLAY_ROTATION=0 -DEINK_LARGE_FONT=2 -DEINK_FONT_SCALE=2 -DSTATUS_ICON_SCALE=0 -DSIM_EINK_PANEL_W=800 -DSIM_EINK_PANEL_H=480); EXPORT_NAME=MeshCoreSimEinkBig ;;
+    colour)    EINK_DEFS=(-DDISPLAY_ROTATION=1 -DEINK_LARGE_FONT=1 -DEINK_COLORS=4 -DSIM_EINK_PANEL_W=122 -DSIM_EINK_PANEL_H=250); EXPORT_NAME=MeshCoreSimEinkColour ;;
     square)    EINK_DEFS=(-DDISPLAY_ROTATION=0 -DDISPLAY_ROTATION_QUARTERS=1 -DEINK_LARGE_FONT=1 -DSIM_EINK_PANEL_W=200 -DSIM_EINK_PANEL_H=200); EXPORT_NAME=MeshCoreSimEinkSquare ;;
-    *) echo "error: SIM_EINK must be landscape, portrait, wide, big or square" >&2; exit 1 ;;
+    *) echo "error: SIM_EINK must be landscape, portrait, wide, big, square or colour" >&2; exit 1 ;;
   esac
   OUT_NAME="meshcore_sim_eink_$SIM_EINK"
   # Distinct factories (set above): web/mesh.html?a=... loads one beside

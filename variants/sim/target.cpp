@@ -179,8 +179,15 @@ void SimDisplayDriverCanvas::print(const char* str) {
 #include <helpers/ui/EinkGfxDisplayImpl.h>
 
 // The panel's RAM: 1 bit a pixel, ink = 1. GFXcanvas1 rotates like GxEPD2 does.
+// A colour panel (EINK_COLORS=4): 16 bits, paper 0, ink 1, red and yellow as
+// GxEPD2 names them.
+#if defined(EINK_COLORS) && EINK_COLORS == 4
+  typedef GFXcanvas16 SimEinkCanvas;
+#else
+  typedef GFXcanvas1 SimEinkCanvas;
+#endif
 Adafruit_GFX& SimEinkDisplay::canvas() {
-  static GFXcanvas1 c(PANEL_W, PANEL_H);
+  static SimEinkCanvas c(PANEL_W, PANEL_H);
   return c;
 }
 
@@ -230,9 +237,13 @@ void SimEinkDisplay::endFrame() {
   if (!frameChanged()) return;
   const int w = width(), h = height();
   static uint8_t px[SIM_EINK_PANEL_W * SIM_EINK_PANEL_H];
-  const GFXcanvas1& c = (const GFXcanvas1&)canvas();
+  const SimEinkCanvas& c = (const SimEinkCanvas&)canvas();
+  // 0 paper, 1 ink, 2 red, 3 yellow.
   for (int y = 0; y < h; y++)
-    for (int x = 0; x < w; x++) px[y * w + x] = c.getPixel(x, y);
+    for (int x = 0; x < w; x++) {
+      const uint16_t v = c.getPixel(x, y);
+      px[y * w + x] = v == 0xF800 ? 2 : v == 0xFFE0 ? 3 : v ? 1 : 0;
+    }
   EM_ASM({
     if (!Module.__simCtx) return;
     var w = $1;
@@ -242,9 +253,9 @@ void SimEinkDisplay::endFrame() {
     for (var i = 0; i < w * h; i++) {
       var ink = HEAPU8[$0 + i];
       var o = i * 4;
-      d[o] = ink ? 0x1a : 0xdc;
-      d[o + 1] = ink ? 0x1a : 0xdc;
-      d[o + 2] = ink ? 0x1a : 0xd2;
+      d[o] = ink == 1 ? 0x1a : ink == 2 ? 0xb8 : ink == 3 ? 0xe8 : 0xdc;
+      d[o + 1] = ink == 1 ? 0x1a : ink == 2 ? 0x22 : ink == 3 ? 0xc0 : 0xdc;
+      d[o + 2] = ink == 1 ? 0x1a : ink == 2 ? 0x1c : ink == 3 ? 0x1a : 0xd2;
       d[o + 3] = 255;
     }
     Module.__simCtx.putImageData(img, 0, 0);
