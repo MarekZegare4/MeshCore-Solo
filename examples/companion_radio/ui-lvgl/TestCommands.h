@@ -5,6 +5,7 @@
 
 #ifdef SOLO_TEST_HOOKS
 #include "SdBench.h"   // sdbench, tilebench
+#include <helpers/Uptime.h>
 
 bool UITask::testCommand(const char* command, char* reply, int n) {
   // tools/hwtest.py: ui-core/TestHooks.h's, and "ui" as ui-new's (the screen,
@@ -47,7 +48,7 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "> %lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%u,%lu", (unsigned long)m.free_size,
              (unsigned long)m.total_size, (unsigned long)(m.total_size - m.max_used), (unsigned long)m.free_biggest_size,
              (unsigned long)m.used_cnt, (unsigned long)m.free_cnt, in_free, in_big, (unsigned long)c.objs,
-             (unsigned long)c.screens, (unsigned long)timers, (unsigned)lv_anim_count_running(), (unsigned long)(millis() / 1000));
+             (unsigned long)c.screens, (unsigned long)timers, (unsigned)lv_anim_count_running(), (unsigned long)(uptimeMillis() / 1000));
     return true;
   }
   // "shot": a screenshot to the card, as the quick panel's; "> <the toast it left>".

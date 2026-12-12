@@ -1,5 +1,6 @@
 #pragma once
 #include <helpers/ui/DisplayDriver.h>
+#include <helpers/Uptime.h>
 #include <helpers/ui/UIScreen.h>
 #include <Arduino.h>
 #include <math.h>
@@ -325,7 +326,7 @@ private:
 
   void tabSystem(DisplayDriver& d, info::Flow& f, int rsv) {
     char a[32];
-    uint32_t up = millis() / 1000;
+    uint32_t up = (uint32_t)(uptimeMillis() / 1000);
     unsigned long dd = up / 86400, h = (up % 86400) / 3600, m = (up % 3600) / 60;
     if (dd) snprintf(a, sizeof(a), TR("%lud %luh %lum"), dd, h, m);
     else    snprintf(a, sizeof(a), TR("%luh %lum"), h, m);

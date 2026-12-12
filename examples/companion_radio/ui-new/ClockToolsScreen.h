@@ -29,6 +29,7 @@
 // Included by UITask.cpp after the other screen fragments.
 
 #include "InfoKit.h"
+#include <helpers/Uptime.h>
 #include "../NodePrefs.h"
 #include "../ui-core/CalendarMath.h"   // month names
 #include "icons.h"        // drawList / drawRowSelection
@@ -51,7 +52,7 @@ class ClockToolsScreen : public UIScreen {
 
   // Stopwatch (millis — display-only, no background action).
   bool     _sw_running = false;
-  uint32_t _sw_start_ms = 0;
+  uint64_t _sw_start_ms = 0;   // uptimeMillis(): a stopwatch left running past the nRF52 millis wrap stays right
   uint32_t _sw_accum_ms = 0;
 
   // Alarm time's own digit cursor (same shape as the timer's, just HH:MM —
@@ -82,7 +83,7 @@ class ClockToolsScreen : public UIScreen {
   }
 
   uint32_t stopwatchMs() const {
-    return _sw_accum_ms + (_sw_running ? (millis() - _sw_start_ms) : 0);
+    return _sw_accum_ms + (_sw_running ? ((uint32_t)(uptimeMillis() - _sw_start_ms)) : 0);
   }
 
   // Step the digit under the timer cursor by dir (+1/−1), wrapping within that
@@ -376,8 +377,8 @@ class ClockToolsScreen : public UIScreen {
   bool inputStopwatch(char c) {
     if (c == KEY_CANCEL) { _view = V_MENU; _sel = 0; return true; }  // keeps running in background
     if (c == KEY_ENTER) {
-      if (_sw_running) { _sw_accum_ms += millis() - _sw_start_ms; _sw_running = false; }
-      else             { _sw_start_ms = millis(); _sw_running = true; }
+      if (_sw_running) { _sw_accum_ms += (uint32_t)(uptimeMillis() - _sw_start_ms); _sw_running = false; }
+      else             { _sw_start_ms = uptimeMillis(); _sw_running = true; }
       return true;
     }
     if ((c == KEY_UP || c == KEY_DOWN) && !_sw_running) { _sw_accum_ms = 0; return true; }

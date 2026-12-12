@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <helpers/Uptime.h>
 #include <math.h>
 #include <stdint.h>
 #include <time.h>
@@ -91,13 +92,13 @@ public:
   void setActive(bool a) {
     if (a && !_active) {
       // off → on: start a new session timer.
-      _session_start_ms = millis();
+      _session_start_ms = uptimeMillis();
       _paused = false;
     } else if (_active && !a) {
       // on → off: bank the elapsed of this session and arm a segment break
       // so the renderer doesn't draw a straight line through the dead time.
       if (_session_start_ms != 0) {
-        _accumulated_ms   += millis() - _session_start_ms;
+        _accumulated_ms   += (uint32_t)(uptimeMillis() - _session_start_ms);
         _session_start_ms  = 0;
       }
       flushPending();
@@ -117,13 +118,13 @@ public:
     if (!_active || p == _paused) return;
     if (p) {
       if (_session_start_ms != 0) {
-        _accumulated_ms  += millis() - _session_start_ms;
+        _accumulated_ms  += (uint32_t)(uptimeMillis() - _session_start_ms);
         _session_start_ms = 0;
       }
       flushPending();
       _pending_seg_break = true;
     } else {
-      _session_start_ms = millis();  // resume timing from now
+      _session_start_ms = uptimeMillis();  // resume timing from now
     }
     _paused = p;
   }
@@ -249,7 +250,7 @@ public:
   // millis()-based so it doesn't depend on RTC sync.
   uint32_t elapsedSeconds() const {
     uint32_t ms = _accumulated_ms;
-    if (_active && _session_start_ms != 0) ms += millis() - _session_start_ms;
+    if (_active && _session_start_ms != 0) ms += (uint32_t)(uptimeMillis() - _session_start_ms);
     return ms / 1000;
   }
 
@@ -471,7 +472,7 @@ public:
 
   uint32_t currentAccumulatedMs() const {
     uint32_t ms = _accumulated_ms;
-    if (_active && _session_start_ms != 0) ms += millis() - _session_start_ms;
+    if (_active && _session_start_ms != 0) ms += (uint32_t)(uptimeMillis() - _session_start_ms);
     return ms;
   }
 
@@ -489,7 +490,7 @@ private:
   bool     _paused           = false;  // auto-paused (active but timer/sampling frozen)
   bool     _pending_seg_break = false;  // next addPoint flags itself SEG_START
   uint32_t _accumulated_ms   = 0;       // banked active time across previous sessions
-  uint32_t _session_start_ms = 0;       // millis() of the current active session, 0 if none
+  uint64_t _session_start_ms = 0;       // uptimeMillis() of the current active session, 0 if none
   float    _dist_m           = 0;       // totalDistanceMeters() without the pending candidate
   uint32_t _gen              = 0;       // see gen() / seq()
   uint32_t _seq              = 0;

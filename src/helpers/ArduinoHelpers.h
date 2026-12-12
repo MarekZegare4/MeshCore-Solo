@@ -2,21 +2,19 @@
 
 #include <Mesh.h>
 #include <Arduino.h>
+#include "Uptime.h"
 
+// The time as set, plus the time since (uptimeMillis(): millis() differences
+// gained 28 h at the nRF52's 48.5-day millis wrap, upstream #3565).
 class VolatileRTCClock : public mesh::RTCClock {
   uint32_t base_time;
-  uint64_t accumulator;
-  unsigned long prev_millis;
+  uint64_t base_ms;
 public:
-  VolatileRTCClock() { base_time = 1715770351; accumulator = 0; prev_millis = millis(); }   // 15 May 2024, 8:50pm
-  uint32_t getCurrentTime() override { return base_time + accumulator/1000; }
-  void setCurrentTime(uint32_t time) override { base_time = time; accumulator = 0; prev_millis = millis(); }
+  VolatileRTCClock() { base_time = 1715770351; base_ms = uptimeMillis(); }   // 15 May 2024, 8:50pm
+  uint32_t getCurrentTime() override { return base_time + (uint32_t)((uptimeMillis() - base_ms) / 1000); }
+  void setCurrentTime(uint32_t time) override { base_time = time; base_ms = uptimeMillis(); }
 
-  void tick() override {
-    unsigned long now = millis();
-    accumulator += (now - prev_millis);
-    prev_millis = now;
-  }
+  void tick() override { uptimeMillis(); }   // every loop: no tick wrap goes unseen
 };
 
 class ArduinoMillis : public mesh::MillisecondClock {

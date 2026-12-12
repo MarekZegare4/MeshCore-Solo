@@ -10,6 +10,7 @@
 // readable on a 128x64 OLED.
 
 #include <helpers/DeviceDiag.h>
+#include <helpers/Uptime.h>
 #include <stdarg.h>
 
 namespace diag {
@@ -45,7 +46,7 @@ inline uint32_t sumByTypes(bool recv, const uint8_t* types, int n) {
 // Live counters, label / value. Returns the row count.
 inline int liveRows(Row* rows) {
   int n = 0;
-  uint32_t up = millis() / 1000;
+  uint32_t up = (uint32_t)(uptimeMillis() / 1000);
   unsigned long d = up / 86400, h = (up % 86400) / 3600, m = (up % 3600) / 60, s = up % 60;
   if (d > 0) addRow(rows, n, "Uptime", "%lud %02lu:%02lu:%02lu", d, h, m, s);
   else       addRow(rows, n, "Uptime", "%02lu:%02lu:%02lu", h, m, s);

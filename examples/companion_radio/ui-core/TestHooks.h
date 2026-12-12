@@ -66,6 +66,7 @@
 
 #ifdef SOLO_TEST_HOOKS
 #include <helpers/sensors/EnvironmentSensorManager.h>
+#include <helpers/Uptime.h>
 #include <helpers/DeviceDiag.h>
 #include <helpers/ArduinoSerialInterface.h>   // g_serial_tx
 #ifdef ESP32
@@ -432,7 +433,7 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     DeviceDiag::getHeapStats(fr, total);
 #endif
     snprintf(reply, n, "> %lu,%lu,%lu,%lu", (unsigned long)fr, (unsigned long)total,
-             (unsigned long)DeviceDiag::getStackFreeBytes(), (unsigned long)(millis() / 1000));
+             (unsigned long)DeviceDiag::getStackFreeBytes(), (unsigned long)(uptimeMillis() / 1000));
     return true;
   }
   if (!strcmp(cmd, "lastdm")) {
