@@ -89,7 +89,9 @@ public:
   bool supportsRxBoostedGain() const override { return true; }
   bool setRxBoostedGainMode(bool en) override {
     _wd_rx_boosted_gain = en;
-    return ((CustomSX1262 *)_radio)->setRxBoostedGainMode(en) == RADIOLIB_ERR_NONE;
+    bool ok = ((CustomSX1262 *)_radio)->setRxBoostedGainMode(en) == RADIOLIB_ERR_NONE;
+    ((CustomSX1262 *)_radio)->applyAgcLockupFix();   // its retention-list entry, which the call above dropped
+    return ok;
   }
   bool getRxBoostedGainMode() const override {
     return ((CustomSX1262 *)_radio)->getRxBoostedGainMode();
@@ -124,7 +126,8 @@ public:
     // the board's SX126X_RX_BOOSTED_GAIN compile default, so the OFF case
     // needs reapplying just as much as ON.
     ((CustomSX1262 *)_radio)->setRxBoostedGainMode(_wd_rx_boosted_gain);
+    ((CustomSX1262 *)_radio)->applyAgcLockupFix();   // after the gain call, which rewrites the retention list
     return true;
   }
-  void doResetAGC() override { sx126xResetAGC((SX126x *)_radio, getRxBoostedGainMode()); }
+  void doResetAGC() override { sx126xResetAGC((SX126x *)_radio, getRxBoostedGainMode()); ((CustomSX1262 *)_radio)->applyAgcLockupFix(); }
 };

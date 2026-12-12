@@ -3,6 +3,10 @@
 #include <RadioLib.h>
 #include "MeshCore.h"
 
+#ifndef SX126X_REGISTER_PATCH
+  #define SX126X_REGISTER_PATCH 1
+#endif
+
 #ifndef SOLO_TCXO_DELAY_US
   #define SOLO_TCXO_DELAY_US 1600   // the TCXO's start-up allowance on each wake (std_init())
 #endif
@@ -117,17 +121,43 @@ class CustomSX1262 : public SX1262 {
       setRfSwitchPins(SX126X_RXEN, SX126X_TXEN);
   #endif 
 
-  // for improved RX with Heltec v4
-  #ifdef SX126X_REGISTER_PATCH
-    uint8_t r_data = 0;
-    readRegister(0x8B5, &r_data, 1);
-    r_data |= 0x01;
-    writeRegister(0x8B5, &r_data, 1);
-  #endif
+      applyAgcLockupFix();
 
       MESH_DEBUG_PRINTLN("SX1262 status=0x%02X device_errors=0x%04X", getStatus(), getDeviceErrors());
 
       return true;  // success
+    }
+
+    // Prevent AGC lockup under strong off-channel interference (upstream #3824:
+    // without it a strong signal a few MHz off channel can leave the AGC stuck
+    // at low gain, the node deaf until receive restarts; measured on the Wio
+    // Tracker L1 among others). Build with -D SX126X_REGISTER_PATCH=0 to disable.
+    // Also put on the chip's sleep retention list: the power-save RX duty cycle
+    // sleeps the chip between listens. Call again after setRxBoostedGainMode(),
+    // which rewrites that list with its own register alone.
+    void applyAgcLockupFix() {
+    #if SX126X_REGISTER_PATCH
+      uint8_t r_data = 0;
+      readRegister(0x8B5, &r_data, 1);
+      r_data |= 0x01;
+      writeRegister(0x8B5, &r_data, 1);
+      retainRegister(0x8B5);
+    #endif
+    }
+
+    // Adds a register to the list the SX126x restores on waking from warm
+    // sleep (datasheet 9.6: count at 0x029F, then up to 4 big-endian addresses).
+    void retainRegister(uint16_t reg) {
+      uint8_t list[9] = { 0 };
+      if (readRegister(RADIOLIB_SX126X_REG_RX_GAIN_RETENTION_0, list, sizeof(list)) != RADIOLIB_ERR_NONE) return;
+      uint8_t n = list[0] > 4 ? 0 : list[0];
+      for (uint8_t i = 0; i < n; i++)
+        if (((uint16_t)list[1 + 2 * i] << 8 | list[2 + 2 * i]) == reg) return;
+      if (n == 4) return;
+      list[1 + 2 * n] = reg >> 8;
+      list[2 + 2 * n] = reg & 0xFF;
+      list[0] = n + 1;
+      writeRegister(RADIOLIB_SX126X_REG_RX_GAIN_RETENTION_0, list, sizeof(list));
     }
 
     uint32_t tcxoDelayUs() const { return _tcxo ? _tcxo_us : 0; }
