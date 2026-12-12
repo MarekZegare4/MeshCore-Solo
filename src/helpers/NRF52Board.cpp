@@ -23,7 +23,17 @@ static void disconnect_callback(uint16_t conn_handle, uint8_t reason) {
   MESH_DEBUG_PRINTLN("BLE client disconnected");
 }
 
-#if defined(PIN_WIRE_SDA) && defined(PIN_WIRE_SCL)
+// The bus Wire runs on: a board that moves it with Wire.setPins() names it PIN_BOARD_SDA/SCL
+// (ProMicro and Simpson: PIN_WIRE_SDA there is the user button, not I2C)
+#if defined(PIN_BOARD_SDA) && defined(PIN_BOARD_SCL)
+#define I2C_CLEAR_SDA PIN_BOARD_SDA
+#define I2C_CLEAR_SCL PIN_BOARD_SCL
+#elif defined(PIN_WIRE_SDA) && defined(PIN_WIRE_SCL)
+#define I2C_CLEAR_SDA PIN_WIRE_SDA
+#define I2C_CLEAR_SCL PIN_WIRE_SCL
+#endif
+
+#ifdef I2C_CLEAR_SDA
 // A soft reset (watchdog, reboot, DFU, the reset button) doesn't power-cycle the I2C
 // devices, so one caught mid-read can still hold SDA low, and the first transfer after
 // Wire.begin() never finishes: the board hangs before the radio starts, and again after
@@ -32,29 +42,29 @@ static void disconnect_callback(uint16_t conn_handle, uint8_t reason) {
 // then a STOP. Open-drain, and on a healthy bus only the STOP. Runs before any board
 // begins Wire (every board's begin() starts with this one).
 static void i2cBusClear() {
-  pinMode(PIN_WIRE_SCL, OUTPUT_S0D1);   // open drain, the bus pull-ups pull high
-  pinMode(PIN_WIRE_SDA, INPUT_PULLUP);
-  digitalWrite(PIN_WIRE_SCL, HIGH);
+  pinMode(I2C_CLEAR_SCL, OUTPUT_S0D1);   // open drain, the bus pull-ups pull high
+  pinMode(I2C_CLEAR_SDA, INPUT_PULLUP);
+  digitalWrite(I2C_CLEAR_SCL, HIGH);
   delayMicroseconds(10);
-  for (int i = 0; i < 18 && digitalRead(PIN_WIRE_SDA) == LOW; i++) {
-    digitalWrite(PIN_WIRE_SCL, LOW);
+  for (int i = 0; i < 18 && digitalRead(I2C_CLEAR_SDA) == LOW; i++) {
+    digitalWrite(I2C_CLEAR_SCL, LOW);
     delayMicroseconds(10);
-    digitalWrite(PIN_WIRE_SCL, HIGH);
+    digitalWrite(I2C_CLEAR_SCL, HIGH);
     delayMicroseconds(10);
   }
-  pinMode(PIN_WIRE_SDA, OUTPUT_S0D1);   // STOP: SDA low to high while SCL is high
-  digitalWrite(PIN_WIRE_SDA, LOW);
+  pinMode(I2C_CLEAR_SDA, OUTPUT_S0D1);   // STOP: SDA low to high while SCL is high
+  digitalWrite(I2C_CLEAR_SDA, LOW);
   delayMicroseconds(10);
-  digitalWrite(PIN_WIRE_SDA, HIGH);
+  digitalWrite(I2C_CLEAR_SDA, HIGH);
   delayMicroseconds(10);
-  pinMode(PIN_WIRE_SDA, INPUT);
-  pinMode(PIN_WIRE_SCL, INPUT);
+  pinMode(I2C_CLEAR_SDA, INPUT);
+  pinMode(I2C_CLEAR_SCL, INPUT);
 }
 #endif
 
 void NRF52Board::begin() {
   startup_reason = BD_STARTUP_NORMAL;
-#if defined(PIN_WIRE_SDA) && defined(PIN_WIRE_SCL)
+#ifdef I2C_CLEAR_SDA
   i2cBusClear();
 #endif
 
