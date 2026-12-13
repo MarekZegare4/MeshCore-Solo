@@ -1,4 +1,4 @@
-// littlefs 2's lfs_migrate() (lib/Adafruit_LittleFS) on the nRF52 core's
+// littlefs 2's lfs_migrate() (lib_nrf52/Adafruit_LittleFS) on the nRF52 core's
 // littlefs 1 InternalFS: every file comes over, and a v1 tail list closed into
 // a loop (metadata torn by a power cut, upstream #3401) is refused instead of
 // walked forever -- the check lfs.c's lfs1_mount() has and upstream's lacks.
@@ -28,7 +28,7 @@ int er(const lfs_config*, lfs_block_t b) {
 }
 int sy(const lfs_config*) { return 0; }
 
-// As lib/InternalFileSytem configures the legacy area.
+// As lib_nrf52/InternalFileSytem configures the legacy area.
 lfs_config config() {
   lfs_config c = {};
   c.read = rd; c.prog = pr; c.erase = er; c.sync = sy;
