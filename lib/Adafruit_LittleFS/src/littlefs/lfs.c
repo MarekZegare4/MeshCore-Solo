@@ -5719,6 +5719,24 @@ static int lfs1_mount(lfs_t *lfs, struct lfs1 *lfs1,
             goto cleanup;
         }
 
+        // MeshCore: every v1 directory is threaded on one tail list, and
+        // every walk below follows it with no end but a null tail. Metadata
+        // torn by a power cut can close it into a loop, and v1 has no cycle
+        // check: refuse here, as v2's own mount refuses a cycle, rather than
+        // migrate forever. There are at most block_count/2 pairs.
+        lfs_size_t hops = 0;
+        while (!lfs_pair_isnull(dir.d.tail)) {
+            if (++hops > lfs->cfg->block_count / 2) {
+                LFS_ERROR("Cycle detected in v1 tail list");
+                err = LFS_ERR_CORRUPT;
+                goto cleanup;
+            }
+            err = lfs1_dir_fetch(lfs, &dir, dir.d.tail);
+            if (err) {
+                goto cleanup;
+            }
+        }
+
         return 0;
     }
 
