@@ -45,6 +45,16 @@ bool flash_nrf5x_program (uint32_t dst, void const * src, uint32_t len);
 int flash_nrf5x_write (uint32_t dst, void const * src, uint32_t len);
 int flash_nrf5x_read (void* dst, uint32_t src, uint32_t len);
 
+#ifdef SOLO_TEST_HOOKS
+// Test builds: every flash operation (an internal page erase, a program, a
+// QSPI erase or program) calls this first. With flash_nrf5x_cut_in at n > 0,
+// the n-th call from then restarts the chip instead: the flash as a power cut
+// between two operations leaves it (TestHooks.h, fscut).
+extern volatile int32_t  flash_nrf5x_cut_in;
+extern volatile uint32_t flash_nrf5x_ops;
+void flash_nrf5x_cut_point (void);
+#endif
+
 //--------------------------------------------------------------------+
 // Write helper
 //--------------------------------------------------------------------+

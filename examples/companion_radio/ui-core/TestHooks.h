@@ -70,6 +70,13 @@
 //                              written into it (tests the move from a littlefs 1 image)
 //   fsls <0|1> <i>             (nRF52) entry i of the filesystem, depth first: "> <path>,<size>,
 //                              <dir 0/1>", or "> end"
+//   fscut <n> move|prefs|file0|file1  (nRF52) a restart just before the n-th flash operation
+//                              (0: none) of the move from the legacy area, 8 settings saves, or
+//                              8 saves of a test file /cut on filesystem 0/1, as a power cut
+//                              between two would leave the flash. Not reached: "> <operations>"
+//   fscheck <0|1>              (nRF52) /cut on that filesystem: "> <seq>,<only the temp file
+//                              0/1>", "> none", "> bad" (damaged)
+//   fsrm <0|1> <path>          (nRF52) a file removed: "> 1", or "> 0" when there was none
 //
 // The frontends add their own (ui-new/UITask.cpp: ui, btn down|up, screen on|off;
 // ui-lvgl/SettingsPages.h: ui, screen on|off, and on the L2 sdbench -- the SD card's
@@ -314,6 +321,98 @@ inline void fstreeCmd(bool second, char* reply, int n) {
   const bool removed = fs->rmdir_r("/fstree") && !fs->exists("/fstree");
   if (!made) { snprintf(reply, n, "Error, tree not made"); return; }
   snprintf(reply, n, "> %ld,%ld,%ld,%d,%d", before, with, used(), (int)refused, (int)removed);
+}
+#endif
+#if defined(NRF52_PLATFORM) && LFS_VERSION >= 0x00020000
+// "fscut", "fscheck": power cuts. /cut is saved as DataStore saves its files (a
+// temp file, the old one removed, the temp renamed), each time with a new
+// sequence number and length; its header carries a sum of the rest.
+struct CutHdr { uint32_t magic, seq, len, sum; };
+static const uint32_t CUT_MAGIC = 0x31545543;   // "CUT1"
+inline uint8_t cutByte(uint32_t seq, uint32_t i) { return (uint8_t)(seq * 31u + i * 7u + (i >> 8)); }
+inline uint32_t cutLen(uint32_t seq) { return 200u + (seq * 2654435761u) % 9000u; }
+
+inline bool cutWrite(FILESYSTEM* fs, uint32_t seq) {
+  const uint32_t len = cutLen(seq);
+  CutHdr h = { CUT_MAGIC, seq, len, 0 };
+  for (uint32_t i = 0; i < len; i++) h.sum = (h.sum ^ cutByte(seq, i)) * 16777619u;
+  fs->remove("/cut.tmp");
+  File f = fs->open("/cut.tmp", FILE_O_WRITE);
+  if (!f) return false;
+  bool ok = f.write((const uint8_t*)&h, sizeof(h)) == sizeof(h);
+  uint8_t buf[64];
+  for (uint32_t i = 0; ok && i < len; i += sizeof(buf)) {
+    const uint32_t k = len - i < sizeof(buf) ? len - i : sizeof(buf);
+    for (uint32_t j = 0; j < k; j++) buf[j] = cutByte(seq, i + j);
+    ok = f.write(buf, k) == k;
+  }
+  f.close();
+  if (!ok) return false;
+  fs->remove("/cut");
+  return fs->rename("/cut.tmp", "/cut");
+}
+
+// The sequence number of a whole /cut, -1 none, -2 damaged.
+inline long cutRead(FILESYSTEM* fs, const char* path) {
+  File f = fs->open(path, FILE_O_READ);
+  if (!f) return -1;
+  CutHdr h;
+  bool ok = f.read((uint8_t*)&h, sizeof(h)) == (int)sizeof(h) && h.magic == CUT_MAGIC &&
+            h.len == cutLen(h.seq) && f.size() == sizeof(h) + h.len;
+  uint32_t sum = 0;
+  uint8_t buf[64];
+  for (uint32_t i = 0; ok && i < h.len; i += sizeof(buf)) {
+    const uint32_t k = h.len - i < sizeof(buf) ? h.len - i : sizeof(buf);
+    ok = f.read(buf, k) == (int)k;
+    for (uint32_t j = 0; ok && j < k; j++) {
+      ok = buf[j] == cutByte(h.seq, i + j);
+      sum = (sum ^ buf[j]) * 16777619u;
+    }
+  }
+  f.close();
+  return ok && sum == h.sum ? (long)h.seq : -2;
+}
+
+inline FILESYSTEM* cutFs(int which) {
+  DataStore* ds = the_mesh.getDataStore();
+  return ds ? (which ? ds->getSecondaryFS() : ds->getPrimaryFS()) : nullptr;
+}
+
+// "> <seq>,<0: /cut, 1: only /cut.tmp (cut between the remove and the rename)>",
+// "> none", "> bad". /cut there must be whole: littlefs commits a file whole.
+inline void fscheckCmd(int which, char* reply, int n) {
+  FILESYSTEM* fs = cutFs(which);
+  if (!fs) { snprintf(reply, n, "Error, no such filesystem"); return; }
+  long seq = cutRead(fs, "/cut");
+  int from_tmp = 0;
+  if (seq == -1) { seq = cutRead(fs, "/cut.tmp"); from_tmp = 1; }
+  if (seq == -1) snprintf(reply, n, "> none");
+  else if (seq < 0) snprintf(reply, n, "> bad");
+  else snprintf(reply, n, "> %ld,%d", seq, from_tmp);
+}
+
+// A restart just before the n-th flash operation (n 0: none) of: the move from
+// the legacy area (the own area erased first), 8 settings saves, or 8 saves of
+// /cut on filesystem 0 or 1. Not reached: "> <operations it took>".
+inline void fscutCmd(const char* a, char* reply, int n) {
+  long cut = 0;
+  char what[8] = "";
+  if (sscanf(a, "%ld %7s", &cut, what) != 2) { snprintf(reply, n, "Error, fscut <n> move|prefs|file0|file1"); return; }
+  const bool move = !strcmp(what, "move"), prefs = !strcmp(what, "prefs");
+  FILESYSTEM* fs = !strcmp(what, "file0") ? cutFs(0) : !strcmp(what, "file1") ? cutFs(1) : nullptr;
+  if (!move && !prefs && !fs) { snprintf(reply, n, "Error, fscut <n> move|prefs|file0|file1"); return; }
+  if (move && !InternalFS.eraseOwnArea()) { snprintf(reply, n, "Error, no own area"); return; }
+  long seq = fs ? cutRead(fs, "/cut") : 0;
+  if (fs && seq < 0) seq = cutRead(fs, "/cut.tmp");
+  const uint32_t ops0 = flash_nrf5x_ops;
+  flash_nrf5x_cut_in = cut > 0 ? cut : -1;
+  bool ok = true;
+  if (move) ok = InternalFS.begin();
+  else if (prefs) for (int i = 0; i < 8; i++) the_mesh.savePrefs();
+  else for (int i = 0; i < 8 && ok; i++) ok = cutWrite(fs, (uint32_t)(seq < 0 ? 0 : seq) + 1 + i);
+  flash_nrf5x_cut_in = -1;
+  if (!ok) { snprintf(reply, n, "Error, failed"); return; }
+  snprintf(reply, n, "> %lu", (unsigned long)(flash_nrf5x_ops - ops0));
 }
 #endif
 
@@ -568,6 +667,14 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
 #endif
 #if defined(NRF52_PLATFORM) && LFS_VERSION >= 0x00020000
   if (!strncmp(cmd, "fstree ", 7)) { fstreeCmd(cmd[7] == '1', reply, n); return true; }
+  if (!strncmp(cmd, "fscut ", 6)) { fscutCmd(cmd + 6, reply, n); return true; }
+  if (!strncmp(cmd, "fscheck ", 8)) { fscheckCmd(cmd[8] == '1', reply, n); return true; }
+  if (!strncmp(cmd, "fsrm ", 5) && cmd[5] && cmd[6] == ' ') {   // a file removed: "> 1" gone, "> 0" none there
+    FILESYSTEM* fs = cutFs(cmd[5] == '1');
+    if (!fs) { snprintf(reply, n, "Error, no such filesystem"); return true; }
+    snprintf(reply, n, "> %d", (int)fs->remove(cmd + 7));
+    return true;
+  }
 #endif
   if (!strcmp(cmd, "mem")) {
     uint32_t fr = 0, total = 0;

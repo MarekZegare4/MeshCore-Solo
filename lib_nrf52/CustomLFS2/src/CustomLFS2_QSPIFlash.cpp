@@ -221,6 +221,9 @@ int CustomLFS2_QSPIFlash::_qspi_erase(const struct lfs_config *c, lfs_block_t bl
 {
   CustomLFS2_QSPIFlash* fs = (CustomLFS2_QSPIFlash*)c->context;
   uint32_t addr = block * c->block_size;
+#ifdef SOLO_TEST_HOOKS
+  flash_nrf5x_cut_point();
+#endif
   
   bool result = fs->qspiErase(addr);
   if (!result) {
@@ -238,6 +241,9 @@ int CustomLFS2_QSPIFlash::_qspi_prog(const struct lfs_config *c, lfs_block_t blo
 {
   CustomLFS2_QSPIFlash* fs = (CustomLFS2_QSPIFlash*)c->context;
   uint32_t addr = block * c->block_size + off;
+#ifdef SOLO_TEST_HOOKS
+  flash_nrf5x_cut_point();
+#endif
   
   bool result = fs->qspiWrite(addr, buffer, size);
   if (!result) {

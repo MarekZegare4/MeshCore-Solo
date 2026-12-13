@@ -175,6 +175,20 @@ bool flash_nrf5x_program (uint32_t dst, void const * src, uint32_t len)
 //--------------------------------------------------------------------+
 // The semaphore the SoftDevice's completion event gives: made on the first
 // flash operation, whichever kind it is.
+#ifdef SOLO_TEST_HOOKS
+volatile int32_t  flash_nrf5x_cut_in = -1;
+volatile uint32_t flash_nrf5x_ops = 0;
+
+void flash_nrf5x_cut_point (void)
+{
+  flash_nrf5x_ops++;
+  if ( flash_nrf5x_cut_in > 0 && --flash_nrf5x_cut_in == 0 ) NVIC_SystemReset();
+}
+#define CUT_POINT() flash_nrf5x_cut_point()
+#else
+#define CUT_POINT()
+#endif
+
 static bool flash_sem_ready (void)
 {
   if ( _sem == NULL ) _sem = xSemaphoreCreateBinary();
@@ -184,6 +198,7 @@ static bool flash_sem_ready (void)
 static bool fal_erase (uint32_t addr)
 {
   VERIFY(flash_sem_ready());
+  CUT_POINT();
 
   // Erase the page: Multiple attempts if needed
   for (uint8_t attempt = 0; attempt < MAX_RETRY; ++attempt) {
@@ -200,6 +215,7 @@ static bool fal_erase (uint32_t addr)
 // helper for fal_program()
 static bool fal_sub_program(uint32_t dst, void const * src, uint32_t len) {
   VERIFY(flash_sem_ready());
+  CUT_POINT();
   for (uint8_t attempt = 0; attempt < MAX_RETRY; ++attempt) {
     if (NRF_SUCCESS == sd_flash_write((uint32_t*) dst, (uint32_t const *) src, len/4)) {
       if (NRF_SUCCESS == wait_for_async_flash_op_completion()) {

@@ -12,6 +12,7 @@ Helper scripts that run on your computer, not on the device.
 | `i18n.py` | the UI's texts: extract them, check the translations, make the language packs |
 | `config.py` | the whole configuration to a JSON backup and back; the melodies (RTTTL); the order of Home's pages; waypoints from a GPX |
 | `hwtest.py` | tests on a device plugged in: builds and flashes a firmware, then drives it over USB and checks what it does |
+| `powercut.py` | on an nRF52 test build: restarts the board before each flash write in turn (moving the filesystem, saving settings, a file) and checks it comes up whole |
 | `companion.py` | the companion-protocol framing `console.py`, `route.py` and `config.py` share |
 | `gpx-downloader/index.html` | the same GPX capture in a browser, via Web Serial |
 | `bdf2mono.py` | convert a fixed-cell BDF font to a MonoFont header |
