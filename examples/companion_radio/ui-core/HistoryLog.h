@@ -60,11 +60,19 @@ public:
     _fs = ds ? ds->getSecondaryFS() : nullptr;
 #endif
     _on = _fs && prefs && prefs->msg_keep;
+    if (_fs && offMarked()) {
+      // Keep messages turned off since the last start (loop()). Only that
+      // deletes the log: Keep off read from settings that were lost (a
+      // formatted internal FS starts from the defaults, where it is off)
+      // must not take the messages on the other flash with them.
+      forget();
+      setOffMark(false);
+    }
     if (_on) {
       scan();
       restore();
     } else if (_fs && hasLog()) {
-      forget();   // Keep messages off since the last start, see loop()
+      scan();   // kept as it is; turned on again, new messages go after it
     }
     _next_prune = millis() + SAVE_DELAY_MS;
     history->setArchive(this);
@@ -85,9 +93,11 @@ public:
     bool on = _fs && _prefs && _prefs->msg_keep;
     if (on != _on) {
       _on = on;
-      // Off only stops the saving; begin() deletes the log, so a value stepped
-      // past on the way to another costs nothing, and the wait comes at a start.
+      // Off only stops the saving and marks the log; begin() deletes it, so a
+      // value stepped past on the way to another costs nothing, and the wait
+      // comes at a start.
       if (on) touch(); else _dirty = false;
+      setOffMark(!on);
     }
     if (_dirty && (int32_t)(millis() - _due) >= 0) flush(false);
     if (_on && (int32_t)(millis() - _next_prune) >= 0) {
@@ -194,6 +204,8 @@ public:
 
 private:
   static constexpr const char* ROOT = "/h";
+  // Keep messages turned off by the user, beside ROOT on the same flash.
+  static constexpr const char* OFF_MARK = "/h.off";
   // arc_id of a message that stays in the ring: a channel with Save off. Above
   // any _ch_done, so it never counts as in the log (pageBeginCh).
   static const uint32_t NOT_SAVED = 0xFFFFFFFFUL;
@@ -422,6 +434,12 @@ private:
   File openAppend(const char* p) { return _fs->open(p, "a"); }
   void rmdir(const char*) {}   // SPIFFS has none (and logs an error for trying)
 #endif
+  bool offMarked() { return _fs->exists(OFF_MARK); }
+  void setOffMark(bool on) {
+    if (!on) { if (offMarked()) _fs->remove(OFF_MARK); return; }
+    File f = _fs->open(OFF_MARK, "w");
+    if (f) f.close();
+  }
   void makeSegment(const Log&, uint32_t) {}
   void dropSegment(const Log& l, uint32_t seg) {
     char p[24];
@@ -475,6 +493,12 @@ private:
   File noFile() { return File(*_fs); }
   File openRead(const char* p) { return _fs->open(p, FILE_O_READ); }
   File openAppend(const char* p) { return _fs->open(p, FILE_O_WRITE); }   // at the end of the file
+  bool offMarked() { return _fs->exists(OFF_MARK); }
+  void setOffMark(bool on) {
+    if (!on) { if (offMarked()) _fs->remove(OFF_MARK); return; }
+    File f = _fs->open(OFF_MARK, FILE_O_WRITE);
+    if (f) f.close();
+  }
   void makeSegment(const Log& l, uint32_t seg) {
     char p[24];
     _fs->mkdir(ROOT);

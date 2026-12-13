@@ -413,12 +413,43 @@ TEST_F(Log, DeleteHistoryClearsTheLogAndTheRings) {
   EXPECT_EQ(0, hist->dmHistCount());
 }
 
-TEST_F(Log, KeepOffAtAStartDeletesTheLog) {
+TEST_F(Log, KeepTurnedOffDeletesTheLogAtTheNextStart) {
+  dmIn(KEY_A, "y");
+  restart();
+  prefs.msg_keep = 0;
+  tick(1);
+  EXPECT_TRUE(fs.exists("/h"));   // the wait comes at a start
+  restart();
+  EXPECT_FALSE(fs.exists("/h"));
+  EXPECT_FALSE(fs.exists("/h.off"));
+}
+
+TEST_F(Log, KeepTurnedOffAndOnAgainKeepsTheLog) {
+  dmIn(KEY_A, "y");
+  restart();
+  prefs.msg_keep = 0;
+  tick(1);
+  prefs.msg_keep = 1;
+  tick(1);
+  restart();
+  EXPECT_EQ((std::vector<std::string>{"y"}), dmTexts(KEY_A));
+}
+
+// Settings lost (an internal FS formatted) come back with Keep off, the
+// default: the log on the other flash stays, and is there when it's on again.
+TEST_F(Log, KeepOffFromLostSettingsKeepsTheLog) {
   dmIn(KEY_A, "y");
   restart();
   prefs.msg_keep = 0;
   start();
-  EXPECT_FALSE(fs.exists("/h"));
+  EXPECT_TRUE(fs.exists("/h"));
+  EXPECT_EQ(0, hist->dmHistCount());
+  dmIn(KEY_A, "unsaved");
+  prefs.msg_keep = 1;
+  tick(1);
+  dmIn(KEY_A, "z");
+  restart();
+  EXPECT_EQ((std::vector<std::string>{"y", "unsaved", "z"}), dmTexts(KEY_A));
 }
 
 // ── The flash failing ──────────────────────────────────────────────────────
