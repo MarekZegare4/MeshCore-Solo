@@ -1,7 +1,7 @@
 // MECP's English texts: the severities and the codes, for showing a message.
 // See mecp_text.h.
 //
-// Generated from mecp-org/MECP languages/en.json (MECP 1.4.1), CC BY 4.0:
+// Generated from mecp-org/MECP languages/en.json (MECP 1.5.0), CC BY 4.0:
 // https://github.com/mecp-org/MECP (LICENSE-LANGUAGES). Em dashes made ASCII
 // (", "), as the small screens' fonts are.
 
@@ -33,6 +33,10 @@ const Entry kCodes[] = {
   { 'M', 14, "Persons located alive" },
   { 'M', 15, "Area searched, no victims found" },
   { 'M', 16, "Medical supply drop needed" },
+  { 'M', 17, "Heat stroke" },
+  { 'M', 18, "Stroke" },
+  { 'M', 19, "Head trauma" },
+  { 'M', 20, "Medical evacuation needed" },
   { 'T', 1, "Road blocked" },
   { 'T', 2, "Bridge out" },
   { 'T', 3, "Building collapsed" },
@@ -50,18 +54,24 @@ const Entry kCodes[] = {
   { 'T', 15, "Chemical spill / HAZMAT" },
   { 'T', 16, "Vehicle accident" },
   { 'T', 17, "Vehicle fire" },
+  { 'T', 18, "Railroad track damage / derailment" },
+  { 'T', 19, "Dam damaged / collapsed" },
+  { 'T', 20, "Power line / tower down" },
   { 'W', 1, "Storm approaching" },
   { 'W', 2, "Visibility zero" },
   { 'W', 3, "Extreme cold" },
   { 'W', 4, "Extreme heat" },
   { 'W', 5, "Air quality danger" },
   { 'W', 6, "Tsunami / tidal surge warning" },
+  { 'W', 7, "Tornado" },
+  { 'W', 8, "Tropical cyclone / hurricane" },
   { 'S', 1, "Need water" },
   { 'S', 2, "Need food" },
   { 'S', 3, "Need medication" },
   { 'S', 4, "Need battery / power" },
   { 'S', 5, "Need fuel" },
   { 'S', 6, "Need tools / equipment" },
+  { 'S', 7, "Need shelter / space for [N]pax" },
   { 'P', 1, "Stranded / stuck" },
   { 'P', 2, "Evacuating toward" },
   { 'P', 3, "Sheltering in place" },
@@ -88,6 +98,7 @@ const Entry kCodes[] = {
   { 'D', 2, "This is a test" },
   { 'D', 3, "End of drill" },
   { 'D', 4, "Ignore previous, sent in error" },
+  { 'D', 5, "End of test" },
   { 'L', 1, "Beer / drinks" },
   { 'L', 2, "Coffee" },
   { 'L', 3, "Food ready" },

@@ -134,6 +134,8 @@ TEST(MecpText, Shown) {
 TEST(MecpText, CodeTextAndFreeText) {
   EXPECT_STREQ("Injury", mecp::codeText({ 'M', 1 }));
   EXPECT_STREQ("Rendezvous at", mecp::codeText({ 'C', 8 }));
+  EXPECT_STREQ("Medical evacuation needed", mecp::codeText({ 'M', 20 }));
+  EXPECT_STREQ("End of test", mecp::codeText({ 'D', 5 }));
   EXPECT_EQ(nullptr, mecp::codeText({ 'Q', 1 }));
   EXPECT_STREQ("hi", mecp::freeText("MECP/0/B01 M01 hi", [] { mecp::Message m; mecp::Message::decode("MECP/0/B01 M01 hi", m); return m; }()));
 }
