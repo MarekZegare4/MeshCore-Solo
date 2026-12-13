@@ -69,7 +69,7 @@ static void recoverTempFile(FILESYSTEM* fs, const char* tmp, const char* final_p
   if (!fs->exists(final_path) && fs->exists(tmp)) fs->rename(tmp, final_path);
 }
 
-#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
+#if (defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)) && LFS_VERSION < 0x00020000
   static uint32_t _ContactsChannelsTotalBlocks = 0;
 #endif
 
@@ -79,7 +79,9 @@ void DataStore::begin() {
 #endif
 
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
+#if LFS_VERSION < 0x00020000
   _ContactsChannelsTotalBlocks = _getContactsChannelsFS()->_getFS()->cfg->block_count;
+#endif
   checkAdvBlobFile();
   #if defined(EXTRAFS) || defined(QSPIFLASH)
   migrateToSecondaryFS();
@@ -96,16 +98,29 @@ void DataStore::begin() {
 #elif defined(RP2040_PLATFORM)
   #include <LittleFS.h>
 #elif defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
-  #if defined(QSPIFLASH)
-    #include <CustomLFS_QSPIFlash.h>
-  #elif defined(EXTRAFS)
-    #include <CustomLFS.h>
+  #if defined(NRF52_PLATFORM) && defined(QSPIFLASH)
+    #include <CustomLFS2_QSPIFlash.h>
+  #elif defined(NRF52_PLATFORM) && defined(EXTRAFS)
+    #include <CustomLFS2.h>
   #else 
     #include <InternalFileSystem.h>
   #endif
 #endif
 
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
+#if LFS_VERSION >= 0x00020000
+// littlefs 2 checks each block it meets against block_count (LFS_ERR_CORRUPT).
+lfs_ssize_t _getLfsUsedBlockCount(FILESYSTEM* fs) {
+  fs->_lockFS();
+  lfs_ssize_t n = lfs_fs_size(fs->_getFS());
+  fs->_unlockFS();
+  if (n < 0) {
+    MESH_DEBUG_PRINTLN("ERROR: lfs_fs_size() error: %d", (int)n);
+    return 0;
+  }
+  return n;
+}
+#else
 int _countLfsBlock(void *p, lfs_block_t block){
       if (block > _ContactsChannelsTotalBlocks) {
         MESH_DEBUG_PRINTLN("ERROR: Block %d exceeds filesystem bounds - CORRUPTION DETECTED!", block);
@@ -125,6 +140,7 @@ lfs_ssize_t _getLfsUsedBlockCount(FILESYSTEM* fs) {
   }
   return size;
 }
+#endif
 #endif
 
 uint32_t DataStore::getStorageUsedKb() const {

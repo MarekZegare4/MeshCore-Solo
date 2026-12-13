@@ -36,6 +36,12 @@
 void flash_nrf5x_flush (void);
 bool flash_nrf5x_erase(uint32_t addr);
 
+// Uncached: for blocks that are whole pages. erase_page takes a page address;
+// program takes a word-aligned address and a length in whole words, into
+// erased flash. A page the cache holds is written out first.
+bool flash_nrf5x_erase_page (uint32_t addr);
+bool flash_nrf5x_program (uint32_t dst, void const * src, uint32_t len);
+
 int flash_nrf5x_write (uint32_t dst, void const * src, uint32_t len);
 int flash_nrf5x_read (void* dst, uint32_t src, uint32_t len);
 

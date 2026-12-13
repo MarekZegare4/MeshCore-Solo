@@ -819,7 +819,10 @@ void CustomLFS2_QSPIFlash::_configure_lfs(const lfs_config* override)
     _lfs_config.prog_size = 64;          // keeps metadata appends small, to reduce compaction overhead
     _lfs_config.lookahead_size = 64;     // lookahead buffer in bytes (64*8 = 512 blocks)
     _lfs_config.block_cycles = 512;      // wear levelling interval
-    _lfs_config.cache_size = 2048;       // approx ram usage for buffers is ((2 * cache_size) + lookahead_size) in bytes
+    // RAM is ((2 + open files) * cache_size) + lookahead_size: 256 as the
+    // littlefs 1 setup had, since the nRF52 heap is short. Also the largest
+    // inline file (smaller files live in their directory's metadata).
+    _lfs_config.cache_size = 256;
   }
   
   // Update parent class members

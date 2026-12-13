@@ -48,7 +48,7 @@
   #define I18N_PACKS 1
   #define I18N_PACK_FILES 0
 #elif defined(NRF52_PLATFORM) && defined(QSPIFLASH)
-  #include <CustomLFS_QSPIFlash.h>
+  #include <CustomLFS2_QSPIFlash.h>
   #define I18N_PACKS 1
   #define I18N_PACK_FILES 1
 #elif defined(SIM_PLATFORM)
@@ -394,11 +394,16 @@ class Packs {
   bool map(const char* path, int s) {
     lfs_t* fs = QSPIFlash._getFS();
     lfs_file_t f;
-    if (lfs_file_open(fs, &f, path, LFS_O_RDONLY) < 0) return false;
-    const lfs_block_t head = f.head;
-    const lfs_size_t size = f.size;
-    lfs_file_close(fs, &f);
-    if (size < HEADER || size > SLOT_SIZE) return false;
+    QSPIFlash._lockFS();
+    const bool opened = lfs_file_open(fs, &f, path, LFS_O_RDONLY) >= 0;
+    // An inline file (one up to cache_size, kept in its directory's metadata)
+    // has no blocks of its own; no pack is that small.
+    const bool inl = opened && (f.flags & LFS_F_INLINE);
+    const lfs_block_t head = opened ? f.ctz.head : 0;
+    const lfs_size_t size = opened ? f.ctz.size : 0;
+    if (opened) lfs_file_close(fs, &f);
+    QSPIFlash._unlockFS();
+    if (!opened || inl || size < HEADER || size > SLOT_SIZE) return false;
     const uint8_t* xip = (const uint8_t*)XIP_BASE - NRF_QSPI->XIPOFFSET;
     Pages& P = _pages[s];
     if (!pagesOf(P, xip, fs->cfg->block_size, fs->cfg->block_count, head, size)) return false;

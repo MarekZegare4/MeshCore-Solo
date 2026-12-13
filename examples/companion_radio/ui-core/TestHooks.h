@@ -58,6 +58,9 @@
 //   gpx <file> [max points]    (the sim) a GPX file imported into a route slot as the L2 imports
 //                              one off its card (ui-core/GpxImport.h): "> <result>,<slot>,<points>,
 //                              <heights 0/1>,<stray dm>,<name>" (result: gpximport::Result)
+//   fstree <0|1>               (nRF52) a tree of folders and files made on the primary (0) or
+//                              secondary (1) filesystem, then removed by rmdir_r: "> <blocks
+//                              before>,<with the tree>,<after>,<rmdir refused 0/1>,<gone 0/1>"
 //
 // The frontends add their own (ui-new/UITask.cpp: ui, btn down|up, screen on|off;
 // ui-lvgl/SettingsPages.h: ui, screen on|off, and on the L2 sdbench -- the SD card's
@@ -273,6 +276,34 @@ inline void pathCmd(PathEditor& r, const char* a, char* reply, int n) {
   ok(false, "path open|add|rm|up|down|clear|tonode|pin|trace|probe|stop|save|link|disc|found|use");
 }
 
+#if defined(NRF52_PLATFORM) && LFS_VERSION >= 0x00020000
+// "fstree": rmdir_r on a tree three folders deep, each with a file too big to
+// be inline. Blocks in use back where they were shows nothing was left behind
+// (littlefs 1's patched lfs_remove() left a folder's entries as orphans).
+inline void fstreeCmd(bool second, char* reply, int n) {
+  DataStore* ds = the_mesh.getDataStore();
+  FILESYSTEM* fs = ds ? (second ? ds->getSecondaryFS() : ds->getPrimaryFS()) : nullptr;
+  if (!fs) { snprintf(reply, n, "Error, no such filesystem"); return; }
+  auto used = [fs]() { fs->_lockFS(); lfs_ssize_t u = lfs_fs_size(fs->_getFS()); fs->_unlockFS(); return (long)u; };
+  const long before = used();
+  static const char* const files[] = { "/fstree/f", "/fstree/a/f", "/fstree/a/b/f", "/fstree/a/b/g" };
+  uint8_t buf[64];
+  for (int i = 0; i < (int)sizeof(buf); i++) buf[i] = (uint8_t)i;
+  bool made = fs->mkdir("/fstree/a/b");
+  for (const char* f : files) {
+    File w = fs->open(f, FILE_O_WRITE);
+    if (!w) { made = false; continue; }
+    for (int k = 0; k < 20; k++) w.write(buf, sizeof(buf));   // 1280 bytes
+    w.close();
+  }
+  const long with = used();
+  const bool refused = !fs->rmdir("/fstree");
+  const bool removed = fs->rmdir_r("/fstree") && !fs->exists("/fstree");
+  if (!made) { snprintf(reply, n, "Error, tree not made"); return; }
+  snprintf(reply, n, "> %ld,%ld,%ld,%d,%d", before, with, used(), (int)refused, (int)removed);
+}
+#endif
+
 // "nearby ...": the list rebuilt for each ask (on the heap only while it's
 // asked: a test build of a small board has no 3 KB to keep for it).
 template <typename Core>
@@ -424,6 +455,9 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     if (cmd[3]) memset(&g_serial_tx, 0, sizeof(g_serial_tx));
     return true;
   }
+#if defined(NRF52_PLATFORM) && LFS_VERSION >= 0x00020000
+  if (!strncmp(cmd, "fstree ", 7)) { fstreeCmd(cmd[7] == '1', reply, n); return true; }
+#endif
   if (!strcmp(cmd, "mem")) {
     uint32_t fr = 0, total = 0;
 #ifdef ESP32

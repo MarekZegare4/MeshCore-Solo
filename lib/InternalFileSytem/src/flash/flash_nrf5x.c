@@ -53,6 +53,7 @@ static bool fal_erase (uint32_t addr);
 static uint32_t fal_program (uint32_t dst, void const * src, uint32_t len);
 static uint32_t fal_read (void* dst, uint32_t src, uint32_t len);
 static bool fal_verify (uint32_t addr, void const * buf, uint32_t len);
+static bool fal_sub_program (uint32_t dst, void const * src, uint32_t len);
 
 static uint8_t _cache_buffer[FLASH_CACHE_SIZE] __attribute__((aligned(4)));
 
@@ -121,16 +122,68 @@ bool flash_nrf5x_erase(uint32_t addr)
   return fal_erase(addr);
 }
 
+// Direct access, for a filesystem whose blocks are whole pages: no cache in
+// between, so an erase takes out only the block littlefs asked for. A page the
+// cache still holds is written out first, or a later flush would put it back.
+static void settle_cache_for (uint32_t addr, uint32_t len)
+{
+  uint32_t const ca = _cache.cache_addr;
+  if ( ca != FLASH_CACHE_INVALID_ADDR && addr < ca + FLASH_CACHE_SIZE && ca < addr + len )
+  {
+    flash_cache_flush(&_cache);
+  }
+}
+
+bool flash_nrf5x_erase_page (uint32_t addr)
+{
+  VERIFY((addr & (FLASH_NRF52_PAGE_SIZE - 1)) == 0);
+  VERIFY(addr >= ((uint32_t) __flash_arduino_start) && addr < BOOTLOADER_ADDR);
+  settle_cache_for(addr, FLASH_NRF52_PAGE_SIZE);
+  return fal_erase(addr);
+}
+
+bool flash_nrf5x_program (uint32_t dst, void const * src, uint32_t len)
+{
+  VERIFY((dst & 3) == 0 && (len & 3) == 0);
+  VERIFY(dst >= ((uint32_t) __flash_arduino_start) && dst + len <= BOOTLOADER_ADDR);
+  settle_cache_for(dst, len);
+
+  // sd_flash_write() takes whole words from a word-aligned source; S140 v6.1.1
+  // asserts on a whole page in one write (see fal_program), so at most half.
+  uint8_t const * src8 = (uint8_t const *) src;
+  uint32_t bounce[64];
+  while ( len )
+  {
+    uint32_t n = len < FLASH_NRF52_PAGE_SIZE / 2 ? len : FLASH_NRF52_PAGE_SIZE / 2;
+    void const * from = src8;
+    if ( ((uint32_t) src8) & 3 )
+    {
+      if ( n > sizeof(bounce) ) n = sizeof(bounce);
+      memcpy(bounce, src8, n);
+      from = bounce;
+    }
+    VERIFY(fal_sub_program(dst, from, n));
+    dst += n;
+    src8 += n;
+    len -= n;
+  }
+  return true;
+}
+
 //--------------------------------------------------------------------+
 // HAL for caching
 //--------------------------------------------------------------------+
+// The semaphore the SoftDevice's completion event gives: made on the first
+// flash operation, whichever kind it is.
+static bool flash_sem_ready (void)
+{
+  if ( _sem == NULL ) _sem = xSemaphoreCreateBinary();
+  return _sem != NULL;
+}
+
 static bool fal_erase (uint32_t addr)
 {
-  // Init semaphore for first call
-  if ( _sem == NULL ) {
-    _sem = xSemaphoreCreateBinary();
-    VERIFY(_sem);
-  }
+  VERIFY(flash_sem_ready());
 
   // Erase the page: Multiple attempts if needed
   for (uint8_t attempt = 0; attempt < MAX_RETRY; ++attempt) {
@@ -146,6 +199,7 @@ static bool fal_erase (uint32_t addr)
 
 // helper for fal_program()
 static bool fal_sub_program(uint32_t dst, void const * src, uint32_t len) {
+  VERIFY(flash_sem_ready());
   for (uint8_t attempt = 0; attempt < MAX_RETRY; ++attempt) {
     if (NRF_SUCCESS == sd_flash_write((uint32_t*) dst, (uint32_t const *) src, len/4)) {
       if (NRF_SUCCESS == wait_for_async_flash_op_completion()) {

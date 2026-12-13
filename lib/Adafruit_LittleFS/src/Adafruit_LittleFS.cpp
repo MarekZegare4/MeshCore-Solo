@@ -221,18 +221,58 @@ bool Adafruit_LittleFS::rmdir (char const *filepath)
   return LFS_ERR_OK == err;
 }
 
+// Remove path: a file, or a folder after everything in it, depth first.
+// littlefs 2 refuses a non-empty folder (LFS_ERR_NOTEMPTY), as it must: the
+// v1-era patch that let lfs_remove() drop one left its entries as orphans.
+// A folder is reopened after each removal, as littlefs does not promise an
+// open lfs_dir_t survives a change to that folder, and closed before going
+// down, so a level costs one lfs_dir_t; info (its name is 256 bytes) is shared.
+// Called with the lock held.
+static int remove_tree (lfs_t* lfs, char* path, size_t cap, struct lfs_info* info)
+{
+  int err = lfs_stat(lfs, path, info);
+  if ( err ) return err;
+  bool const root = (path[0] == '/' && path[1] == 0);
+  if ( info->type == LFS_TYPE_DIR )
+  {
+    size_t const len = strlen(path);
+    for (;;)
+    {
+      lfs_dir_t dir;
+      err = lfs_dir_open(lfs, &dir, path);
+      if ( err ) return err;
+      int rc;
+      do {
+        rc = lfs_dir_read(lfs, &dir, info);
+      } while ( rc > 0 && (!strcmp(".", info->name) || !strcmp("..", info->name)) );
+      lfs_dir_close(lfs, &dir);
+      if ( rc < 0 ) return rc;
+      if ( rc == 0 ) break;   // empty now
+
+      size_t const at = root ? len : len + 1;
+      if ( at + strlen(info->name) + 1 > cap ) return LFS_ERR_NAMETOOLONG;
+      path[len] = '/';
+      strcpy(path + at, info->name);
+      err = remove_tree(lfs, path, cap, info);
+      path[len] = 0;
+      if ( root ) path[0] = '/';
+      if ( err ) return err;
+    }
+  }
+  return root ? LFS_ERR_OK : lfs_remove(lfs, path);   // the root itself stays
+}
+
 // Remove a folder recursively
 bool Adafruit_LittleFS::rmdir_r (char const *filepath)
 {
-  /* adafruit: lfs is modified to remove non-empty folder,
-   According to below issue, comment these 2 line won't corrupt filesystem
-   at least when using LFS v1.  If moving to LFS v2, see tracked issue
-   to see if issues (such as the orphans in threaded linked list) are resolved.
-   https://github.com/ARMmbed/littlefs/issues/43
-   */
+  char path[128];
+  if ( strlen(filepath) >= sizeof(path) ) return false;
+  strcpy(path, filepath);
+  struct lfs_info info;
+
   _lockFS();
 
-  int err = lfs_remove(&_lfs, filepath);
+  int err = remove_tree(&_lfs, path, sizeof(path), &info);
   PRINT_LFS_ERR(err);
 
   _unlockFS();

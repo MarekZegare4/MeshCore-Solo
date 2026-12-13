@@ -106,16 +106,20 @@ static struct lfs_config _InternalFSConfig =
   .erase = _internal_flash_erase,
   .sync = _internal_flash_sync,
 
-  .read_size = LFS_BLOCK_SIZE,
-  .prog_size = LFS_BLOCK_SIZE,
+  // littlefs 2. A commit is padded to prog_size, so a small one keeps several
+  // commits in a 128-byte metadata block before it has to be compacted.
+  .read_size = 16,
+  .prog_size = 16,
   .block_size = LFS_BLOCK_SIZE,
   .block_count = LFS_FLASH_TOTAL_SIZE / LFS_BLOCK_SIZE,
-  .lookahead = 128,
+  .block_cycles = 512,
+  .cache_size = LFS_BLOCK_SIZE,
+  .lookahead_size = 32,   // bytes: a bit per block, 224 blocks
 
+  // Buffers (NULL: allocated by littlefs)
   .read_buffer = NULL,
   .prog_buffer = NULL,
-  .lookahead_buffer = NULL,
-  .file_buffer = NULL
+  .lookahead_buffer = NULL
 };
 
 InternalFileSystem InternalFS;
@@ -132,8 +136,11 @@ InternalFileSystem::InternalFileSystem(void)
 
 bool InternalFileSystem::begin(void)
 {
-  // failed to mount, erase all sector then format and mount again
-  if ( !Adafruit_LittleFS::begin() )
+  // Not littlefs 2: a littlefs 1 filesystem (from a firmware before the move
+  // to littlefs 2) is converted where it is, keeping its files. Only when that
+  // fails too, erase all sectors, then format and mount again.
+  if ( !Adafruit_LittleFS::begin() &&
+       !(lfs_migrate(&_lfs, &_InternalFSConfig) == LFS_ERR_OK && Adafruit_LittleFS::begin()) )
   {
     // Erase all sectors of internal flash region for Filesystem.
     for ( uint32_t addr = LFS_FLASH_ADDR; addr < LFS_FLASH_ADDR + LFS_FLASH_TOTAL_SIZE; addr += FLASH_NRF52_PAGE_SIZE )

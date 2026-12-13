@@ -59,24 +59,7 @@ int CustomLFS2::_flash_prog(const struct lfs_config *c, lfs_block_t block, lfs_o
   }
 
   if (c->block_size >= FLASH_NRF52_PAGE_SIZE) {
-    // Serial.printf("LFS prog direct: block=%u off=%u size=%u addr=0x%08X\n", block, off, size, addr);
-    uint32_t remaining = size;
-
-    #if defined(NRF52840_XXAA)
-    // workaround for nRF52840 S140 v6.1.1 bug: full page writes cause an assert
-    const uint32_t max_chunk = FLASH_NRF52_PAGE_SIZE / 2;
-    #else
-    const uint32_t max_chunk = FLASH_NRF52_PAGE_SIZE;
-    #endif
-
-    while (remaining) {
-        uint32_t chunk = (remaining > max_chunk) ? max_chunk : remaining;
-        if (!fal_sub_program(addr, src, chunk)) return LFS_ERR_IO;
-        addr += chunk;
-        src += chunk;
-        remaining -= chunk;
-    }
-    return 0;
+    return flash_nrf5x_program(addr, src, size) ? 0 : LFS_ERR_IO;
   }
   
   // Serial.printf("LFS prog cache: block=%u off=%u size=%u addr=0x%08X\n", block, off, size, addr);
@@ -92,8 +75,7 @@ int CustomLFS2::_flash_erase(const struct lfs_config *c, lfs_block_t block)
 
   // if block size == page size we can bypass the cache and do a direct erase
   if (c->block_size >= FLASH_NRF52_PAGE_SIZE) {
-      // Serial.printf("LFS erase direct: block=%u addr=0x%08X\n", block, addr);
-      return fal_erase(addr) ? 0 : LFS_ERR_IO;
+      return flash_nrf5x_erase_page(addr) ? 0 : LFS_ERR_IO;
   }
 
   // Implement as write 0xff to whole block address
@@ -302,7 +284,7 @@ bool CustomLFS2::begin(bool autoFormat) {
 
   // erase all sectors in our flash region and format the filesystem
   for (uint32_t addr = _flash_addr; addr < _flash_addr + _flash_total_size; addr += FLASH_NRF52_PAGE_SIZE) {
-    VERIFY(flash_nrf5x_erase(addr));
+    VERIFY(flash_nrf5x_erase_page(addr));
   }
   this->format();
 
@@ -331,7 +313,7 @@ bool CustomLFS2::formatRegion(void)
   
   // Erase all sectors in our flash region
   for (uint32_t addr = _flash_addr; addr < _flash_addr + _flash_total_size; addr += FLASH_NRF52_PAGE_SIZE) {
-    if (!flash_nrf5x_erase(addr)) {
+    if (!flash_nrf5x_erase_page(addr)) {
       return false;
     }
   }

@@ -35,13 +35,13 @@ static void pumpRadioDuringDisplayBusyWait(void*) {
 // platform file system
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
   #include <InternalFileSystem.h>
-  #if defined(QSPIFLASH)
-    #include <CustomLFS_QSPIFlash.h>
+  #if defined(NRF52_PLATFORM) && defined(QSPIFLASH)
+    #include <CustomLFS2_QSPIFlash.h>
     DataStore store(InternalFS, QSPIFlash, rtc_clock);
   #else
-    #if defined(EXTRAFS)
-      #include <CustomLFS.h>
-      CustomLFS ExtraFS(0xD4000, 0x19000, 128);
+    #if defined(NRF52_PLATFORM) && defined(EXTRAFS)
+      #include <CustomLFS2.h>
+      CustomLFS2 ExtraFS(0xD4000, 0x19000, 128);
       DataStore store(InternalFS, ExtraFS, rtc_clock);
     #else
       DataStore store(InternalFS, rtc_clock);
@@ -257,16 +257,16 @@ void setup() {
 
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
   InternalFS.begin();
-  #if defined(QSPIFLASH)
+  #if defined(NRF52_PLATFORM) && defined(QSPIFLASH)
     if (!QSPIFlash.begin()) {
       // debug output might not be available at this point, might be too early. maybe should fall back to InternalFS here?
-      MESH_DEBUG_PRINTLN("CustomLFS_QSPIFlash: failed to initialize");
+      MESH_DEBUG_PRINTLN("CustomLFS2_QSPIFlash: failed to initialize");
     } else {
-      MESH_DEBUG_PRINTLN("CustomLFS_QSPIFlash: initialized successfully");
+      MESH_DEBUG_PRINTLN("CustomLFS2_QSPIFlash: initialized successfully");
     }
   #else
-  #if defined(EXTRAFS)
-      ExtraFS.begin();
+  #if defined(NRF52_PLATFORM) && defined(EXTRAFS)
+      ExtraFS.begin(true);   // a littlefs 1 one is converted; format only if that fails
   #endif
   #endif
   store.begin();

@@ -536,6 +536,32 @@ def t_melodies(d, out):
     check(d.cli.get("get melody.2") == raw, "melody 2 didn't go back")
 
 
+@test("fs-tree")
+def t_fs_tree(d, out):
+    """(nRF52) A folder tree made and removed by rmdir_r on both filesystems: refused by rmdir, gone, no blocks left behind."""
+    need_hooks(d)
+    got = []
+    for fs in (0, 1):
+        t, d.dev.timeout = d.dev.timeout, 60.0   # 128-byte blocks: every erase rewrites a 4 KB page
+        try:
+            r = d.cli.run(f"fstree {fs}")
+        finally:
+            d.dev.timeout = t
+        if re.match(r"(?i)unknown", r):
+            raise Skip("no fstree (not an nRF52 build on littlefs 2)")
+        if fs == 1 and r.startswith("Error, no such"):
+            continue   # one filesystem only
+        m = re.match(r"^> (\d+),(\d+),(\d+),([01]),([01])$", r)
+        check(m, f"fstree {fs}: {r!r}")
+        before, with_tree, after = int(m[1]), int(m[2]), int(m[3])
+        check(m[4] == "1", f"fs {fs}: rmdir took a folder that isn't empty")
+        check(m[5] == "1", f"fs {fs}: rmdir_r left the tree")
+        check(with_tree > before, f"fs {fs}: the tree took no blocks ({before} -> {with_tree})")
+        check(after == before, f"fs {fs}: {after - before} blocks left behind ({before} -> {with_tree} -> {after})")
+        got.append(f"fs {fs}: {before}->{with_tree}->{after} blocks")
+    return ", ".join(got)
+
+
 @test("waypoints")
 def t_waypoints(d, out):
     """A waypoint added, read back, refused twice, deleted."""
