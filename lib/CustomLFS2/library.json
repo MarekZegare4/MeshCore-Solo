@@ -1,0 +1,19 @@
+{
+  "name": "CustomLFS2",
+  "version": "0.3.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/oltaco/CustomLFS2.git"
+  },
+  "authors": [
+    {
+      "name": "Huw Duddy / oltaco",
+      "email": "taco@sly.nu",
+      "maintainer": true
+    }
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/oltaco/CustomLFS2",
+  "frameworks": ["*"],
+  "platforms": ["*"]
+}
