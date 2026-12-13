@@ -199,9 +199,9 @@ class Dut:
         except Exception:
             pass
 
-    def reboot(self):
+    def reboot(self, cmd="reboot"):
         try:
-            self.cli.run("reboot")
+            self.cli.run(cmd)
         except (DeviceError, serial.SerialException, OSError):
             pass   # the port goes away mid-reply
         self.close()
@@ -560,6 +560,35 @@ def t_fs_tree(d, out):
         check(after == before, f"fs {fs}: {after - before} blocks left behind ({before} -> {with_tree} -> {after})")
         got.append(f"fs {fs}: {before}->{with_tree}->{after} blocks")
     return ", ".join(got)
+
+
+@test("fs-move", needs_reboot=True)
+def t_fs_move(d, out):
+    """(nRF52, 4 KB internal area) The internal filesystem's area erased: on the
+    restart its files come over from the legacy area again, the key with them;
+    the next restart mounts it as it is, and a setting changed in between is kept."""
+    need_hooks(d)
+    r = d.cli.run("fsinfo")
+    if re.match(r"(?i)unknown", r) or not r.startswith("> ") or r.split(",")[1] != "4096":
+        raise Skip("no 4 KB internal area here")
+    key = lambda: d.dev.ask(bytes([1, 3]) + b"\0" * 6 + b"hwtest", 5)[4:36].hex()
+    k0 = key()
+    d.reboot("fsmove")
+    moved = r = d.cli.run("fsinfo")
+    check(r.startswith("> 1,4096,"), f"not moved on the restart after fsmove: {r!r}")
+    check(key() == k0, "the key changed over the move")
+    o = opts(d, "units.imperial")
+    other = "on" if o["value"] == "off" else "off"
+    d.cli.put(f"set units.imperial {other}")
+    try:
+        d.reboot()
+        r = d.cli.run("fsinfo")
+        check(r.startswith("> 0,4096,"), f"the restart after the move didn't just mount: {r!r}")
+        check(opts(d, "units.imperial")["value"] == other, "a setting changed after the move wasn't kept")
+        check(key() == k0, "the key changed over the restart")
+    finally:
+        d.cli.put(f"set units.imperial {o['value']}")
+    return f"moved ({moved[2:]}), then mounted ({r[2:]}) with a setting kept, key {k0[:8]}"
 
 
 @test("waypoints")

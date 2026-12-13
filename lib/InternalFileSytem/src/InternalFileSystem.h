@@ -34,6 +34,24 @@ class InternalFileSystem : public Adafruit_LittleFS
 
     // overwrite to also perform low level format (sector erase of whole flash region)
     bool begin(void);
+
+    // How begin() found it: 0 mounted, 1 files moved from the legacy area,
+    // 2 formatted (nothing to keep).
+    uint8_t bootState(void) const { return _boot_state; }
+
+    // Unmount and erase the filesystem's own area (INTERNAL_FS_ADDR), so the
+    // next begin() moves the legacy area's files over again. For tests: false
+    // where the filesystem is the legacy area itself.
+    bool eraseOwnArea(void);
+
+    // The core's own area (7 pages under the bootloader), whose files begin()
+    // moves into ours.
+    static uint32_t legacyAddr(void);
+    static uint32_t legacySize(void);
+
+  private:
+    uint8_t _boot_state = 0;
+    bool _moveFromLegacy(void);   // the files of the core's own area into ours (INTERNAL_FS_ADDR)
 };
 
 extern InternalFileSystem InternalFS;

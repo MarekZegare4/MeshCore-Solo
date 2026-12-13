@@ -40,6 +40,9 @@ static void pumpRadioDuringDisplayBusyWait(void*) {
     DataStore store(InternalFS, QSPIFlash, rtc_clock);
   #else
     #if defined(NRF52_PLATFORM) && defined(EXTRAFS)
+      #if defined(INTERNAL_FS_ADDR)
+        #error "INTERNAL_FS_ADDR puts the internal filesystem where ExtraFS is: only with QSPIFLASH"
+      #endif
       #include <CustomLFS2.h>
       CustomLFS2 ExtraFS(0xD4000, 0x19000, 128);
       DataStore store(InternalFS, ExtraFS, rtc_clock);

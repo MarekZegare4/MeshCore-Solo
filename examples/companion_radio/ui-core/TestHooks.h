@@ -61,6 +61,15 @@
 //   fstree <0|1>               (nRF52) a tree of folders and files made on the primary (0) or
 //                              secondary (1) filesystem, then removed by rmdir_r: "> <blocks
 //                              before>,<with the tree>,<after>,<rmdir refused 0/1>,<gone 0/1>"
+//   fsinfo                     (nRF52) "> <InternalFS at boot: 0 mounted, 1 moved from the
+//                              legacy area, 2 formatted>,<block size>,<blocks>"
+//   fsmove                     (nRF52, INTERNAL_FS_ADDR) InternalFS's own area erased and a
+//                              restart, no reply: its files are moved from the legacy area again
+//   fscat <0|1> <offset> <path>  (nRF52) up to 48 bytes of a file: "> <size>,<hex>"
+//   legacyw erase|<offset> <hex>  (nRF52, INTERNAL_FS_ADDR) the legacy area erased, or words
+//                              written into it (tests the move from a littlefs 1 image)
+//   fsls <0|1> <i>             (nRF52) entry i of the filesystem, depth first: "> <path>,<size>,
+//                              <dir 0/1>", or "> end"
 //
 // The frontends add their own (ui-new/UITask.cpp: ui, btn down|up, screen on|off;
 // ui-lvgl/SettingsPages.h: ui, screen on|off, and on the L2 sdbench -- the SD card's
@@ -71,6 +80,10 @@
 #include <helpers/sensors/EnvironmentSensorManager.h>
 #include <helpers/Uptime.h>
 #include <helpers/DeviceDiag.h>
+#if defined(NRF52_PLATFORM)
+  #include <InternalFileSystem.h>
+  #include <flash/flash_nrf5x.h>
+#endif
 #include <helpers/ArduinoSerialInterface.h>   // g_serial_tx
 #ifdef ESP32
   #include <esp_heap_caps.h>
@@ -304,6 +317,87 @@ inline void fstreeCmd(bool second, char* reply, int n) {
 }
 #endif
 
+#if defined(NRF52_PLATFORM)
+// "fsls": walks the tree to entry want, depth first (each ask walks again).
+// A File has no destructor: every one opened is closed on every way out.
+inline bool fslsWalk(FILESYSTEM* fs, char* path, size_t cap, int& i, int want, char* reply, int n) {
+  File dir = fs->open(path, FILE_O_READ);
+  if (!dir) return false;
+  bool found = false;
+  const size_t len = strlen(path);
+  if (dir.isDirectory()) {
+    while (!found) {
+      File f = dir.openNextFile();
+      if (!f) break;
+      const bool sub = f.isDirectory();
+      snprintf(path + len, cap - len, "%s%s", len > 1 ? "/" : "", f.name());
+      if (i++ == want) {
+        snprintf(reply, n, "> %s,%lu,%d", path, sub ? 0UL : (unsigned long)f.size(), (int)sub);
+        found = true;
+      }
+      f.close();
+      if (!found && sub) found = fslsWalk(fs, path, cap, i, want, reply, n);
+      path[len] = 0;
+    }
+  }
+  dir.close();
+  return found;
+}
+
+inline void fscatCmd(const char* a, char* reply, int n) {
+  int which = 0;
+  unsigned long off = 0;
+  char path[96];
+  DataStore* ds = the_mesh.getDataStore();
+  if (sscanf(a, "%d %lu %95s", &which, &off, path) != 3 || !ds) { snprintf(reply, n, "Error, fscat <0|1> <offset> <path>"); return; }
+  FILESYSTEM* fs = which ? ds->getSecondaryFS() : ds->getPrimaryFS();
+  File f = fs ? fs->open(path, FILE_O_READ) : File(InternalFS);
+  if (!f) { snprintf(reply, n, "Error, no such file"); return; }
+  uint8_t buf[48];
+  int got = 0;
+  const unsigned long size = f.size();
+  if (f.seek(off)) got = f.read(buf, sizeof(buf));
+  f.close();
+  int o = snprintf(reply, n, "> %lu,", size);
+  for (int i = 0; i < got && o + 2 < n; i++) o += snprintf(reply + o, n - o, "%02x", buf[i]);
+}
+
+#if defined(INTERNAL_FS_ADDR)
+inline void legacywCmd(const char* a, char* reply, int n) {
+  const uint32_t base = InternalFileSystem::legacyAddr(), size = InternalFileSystem::legacySize();
+  if (!strcmp(a, "erase")) {
+    bool ok = true;
+    for (uint32_t p = 0; p < size; p += 4096) ok = ok && flash_nrf5x_erase_page(base + p);
+    snprintf(reply, n, ok ? "OK" : "Error, erase failed");
+    return;
+  }
+  unsigned long off = 0;
+  char hex[100];
+  if (sscanf(a, "%lu %99s", &off, hex) != 2) { snprintf(reply, n, "Error, legacyw erase|<offset> <hex>"); return; }
+  uint32_t words[12];
+  const size_t len = strlen(hex) / 2;
+  if (len == 0 || len % 4 || len > sizeof(words) || off % 4 || off + len > size) { snprintf(reply, n, "Error, whole words inside the area"); return; }
+  for (size_t i = 0; i < len; i++) {
+    unsigned v;
+    sscanf(hex + 2 * i, "%2x", &v);
+    ((uint8_t*)words)[i] = (uint8_t)v;
+  }
+  snprintf(reply, n, flash_nrf5x_program(base + off, words, len) ? "OK" : "Error, write failed");
+}
+#endif
+
+inline void fslsCmd(const char* a, char* reply, int n) {
+  int which = 0, want = 0;
+  DataStore* ds = the_mesh.getDataStore();
+  if (sscanf(a, "%d %d", &which, &want) != 2 || !ds) { snprintf(reply, n, "Error, fsls <0|1> <i>"); return; }
+  FILESYSTEM* fs = which ? ds->getSecondaryFS() : ds->getPrimaryFS();
+  if (!fs) { snprintf(reply, n, "Error, no such filesystem"); return; }
+  char path[96] = "/";
+  int i = 0;
+  if (!fslsWalk(fs, path, sizeof(path), i, want, reply, n)) snprintf(reply, n, "> end");
+}
+#endif
+
 // "nearby ...": the list rebuilt for each ask (on the heap only while it's
 // asked: a test build of a small board has no 3 KB to keep for it).
 template <typename Core>
@@ -455,6 +549,23 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     if (cmd[3]) memset(&g_serial_tx, 0, sizeof(g_serial_tx));
     return true;
   }
+#if defined(NRF52_PLATFORM)
+  if (!strncmp(cmd, "fsls ", 5)) { fslsCmd(cmd + 5, reply, n); return true; }
+  if (!strncmp(cmd, "fscat ", 6)) { fscatCmd(cmd + 6, reply, n); return true; }
+#if defined(INTERNAL_FS_ADDR)
+  if (!strncmp(cmd, "legacyw ", 8)) { legacywCmd(cmd + 8, reply, n); return true; }
+#endif
+  if (!strcmp(cmd, "fsmove")) {   // the own area erased, then a restart: begin() moves the files again
+    if (!InternalFS.eraseOwnArea()) { snprintf(reply, n, "Error, no own area"); return true; }
+    NVIC_SystemReset();
+  }
+  if (!strcmp(cmd, "fsinfo")) {   // "> <boot: 0 mounted, 1 moved, 2 formatted>,<block size>,<blocks>"
+    lfs_t* l = InternalFS._getFS();
+    snprintf(reply, n, "> %d,%lu,%lu", (int)InternalFS.bootState(), (unsigned long)l->cfg->block_size,
+             (unsigned long)l->block_count);
+    return true;
+  }
+#endif
 #if defined(NRF52_PLATFORM) && LFS_VERSION >= 0x00020000
   if (!strncmp(cmd, "fstree ", 7)) { fstreeCmd(cmd[7] == '1', reply, n); return true; }
 #endif
