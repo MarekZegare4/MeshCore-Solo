@@ -1,43 +1,17 @@
 #pragma once
 
-#include "DisplayDriver.h"
-#include <Wire.h>
-#include <Adafruit_GFX.h>
-#define SH110X_NO_SPLASH
-#include <Adafruit_SH110X.h>
+// SH1107 128x128 OLED (Muzi Base superIO): SH110xDisplay (SH110xDisplay.h) on
+// Adafruit's SH1107. On turn-on the oscillator goes to its top frequency
+// (0xD5 0xF0), and the contrast tops out at 120: the panel flickered at the
+// controller's default settings (upstream's SH1107Display did the same).
+#include "SH110xDisplay.h"
 
-#ifndef PIN_OLED_RESET
-#define PIN_OLED_RESET -1
-#endif
-
-#ifndef DISPLAY_ADDRESS
-#define DISPLAY_ADDRESS 0x3c
-#endif
-
-class SH1107Display : public DisplayDriver
-{
-  Adafruit_SH1107 display;
-  bool _isOn;
-  uint8_t _color;
-
-  bool i2c_probe(TwoWire &wire, uint8_t addr);
-
+class SH1107Display : public SH110xDisplay<Adafruit_SH1107, 128> {
+protected:
+  void panelOn() override {
+    uint8_t cmd[] = { 0xD5, 0xF0 };
+    display.oled_commandList(cmd, 2);
+  }
 public:
-  SH1107Display() : DisplayDriver(128, 128), display(128, 128, &Wire, PIN_OLED_RESET) { _isOn = false; }
-  bool begin();
-
-  bool isOn() override { return _isOn; }
-  void turnOn() override;
-  void turnOff() override;
-  void clear() override;
-  void startFrame(ColorVal bkg = UIColor::window_bkg) override;
-  void setTextSize(int sz) override;
-  void setColor(ColorVal c) override;
-  void setCursor(int x, int y) override;
-  void print(const char *str) override;
-  void fillRect(int x, int y, int w, int h) override;
-  void drawRect(int x, int y, int w, int h) override;
-  void drawXbm(int x, int y, const uint8_t *bits, int w, int h) override;
-  uint16_t getTextWidth(const char *str) override;
-  void endFrame() override;
+  SH1107Display() : SH110xDisplay(120) { }
 };

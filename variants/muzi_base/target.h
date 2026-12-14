@@ -26,6 +26,10 @@
   extern MomentaryButton joystick_left;
   extern MomentaryButton joystick_right;
   extern MomentaryButton back_btn;
+  #if UI_HAS_JOYSTICK_UPDOWN
+    extern MomentaryButton joystick_up;
+    extern MomentaryButton joystick_down;
+  #endif
 #elif defined(DISPLAY_CLASS)
   #include "helpers/ui/NullDisplayDriver.h"
   extern DISPLAY_CLASS display;
@@ -37,7 +41,8 @@ extern WRAPPER_CLASS radio_driver;
 extern AutoDiscoverRTCClock rtc_clock;
 
 // muzi sensor manager, polled from main loop via sensors.loop():
-//  - user button: USER_BTN_POWER_OFF_CLICKS quick presses -> power off (all builds)
+//  - user button: USER_BTN_POWER_OFF_CLICKS quick presses -> power off (0: none,
+//    for a UI where that button is Enter)
 // gps mode is now handled by GpsDriver on superIO
 class MuziBaseSensorManager : public EnvironmentSensorManager {
   unsigned long _pwr_last_click = 0;

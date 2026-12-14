@@ -20,6 +20,7 @@ AutoDiscoverRTCClock rtc_clock(fallback_clock);
   MuziBaseSensorManager sensors;
 #endif
 
+#if USER_BTN_POWER_OFF_CLICKS > 0
 // user button for the N-click power-off. single-click mode (multiclick off) so
 // each press is its own CLICK; we count them ourselves. reliable across the
 // idle-sleep loop because it's the same MomentaryButton the UI navigates with.
@@ -36,13 +37,17 @@ static void muziPowerOff() {
   nrf_gpio_cfg_sense_input(g_ADigitalPinMap[PIN_USER_BTN], NRF_GPIO_PIN_PULLUP, NRF_GPIO_PIN_SENSE_LOW);
   board.powerOff();   // shutdownPeripherals() + SYSTEMOFF
 }
+#endif
 
 bool MuziBaseSensorManager::begin() {
+#if USER_BTN_POWER_OFF_CLICKS > 0
   pwr_btn.begin();
+#endif
   return EnvironmentSensorManager::begin();
 }
 
 void MuziBaseSensorManager::loop() {
+#if USER_BTN_POWER_OFF_CLICKS > 0
   // user button: USER_BTN_POWER_OFF_CLICKS quick clicks -> power off
   if (pwr_btn.check() == BUTTON_EVENT_CLICK) {
     unsigned long t = millis();
@@ -50,6 +55,7 @@ void MuziBaseSensorManager::loop() {
     _pwr_last_click = t;
     if (++_pwr_clicks >= USER_BTN_POWER_OFF_CLICKS) muziPowerOff();
   }
+#endif
 #if ENV_INCLUDE_GPS
   // the ATGM336H keeps its nmea output config across power cycles (backup
   // supply), and other firmware may have turned every sentence off. re-enable
@@ -71,6 +77,10 @@ void MuziBaseSensorManager::loop() {
   MomentaryButton joystick_left(JOYSTICK_LEFT, 1000, true, false, false);
   MomentaryButton joystick_right(JOYSTICK_RIGHT, 1000, true, false, false);
   MomentaryButton back_btn(PIN_BACK_BTN, 1000, true, false, true);
+  #if UI_HAS_JOYSTICK_UPDOWN
+    MomentaryButton joystick_up(JOYSTICK_UP, 1000, true, false, false);
+    MomentaryButton joystick_down(JOYSTICK_DOWN, 1000, true, false, false);
+  #endif
 #endif
 
 #if defined(USE_LR1121)
