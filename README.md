@@ -45,6 +45,7 @@
 | M5Stack Cardputer ADV *(experimental)* | ESP32-S3 | ST7789 TFT 240 × 135 | `solo-<version>-M5Stack-Cardputer-ADV-merged.bin` |
 | LilyGO T-Echo *(experimental)* | nRF52840 | GxEPD2 200 × 200 | `solo-<version>-LilyGo-T-Echo.uf2` |
 | LilyGO T-Echo Lite + KeyShield *(experimental)* | nRF52840 | GxEPD2 250 × 122 | `solo-<version>-LilyGo-T-Echo-Lite-keyshield.uf2` |
+| MuziWorks Base + Super IO *(experimental)* | nRF52840 | SH1107 128 × 128 | `solo-<version>-Muzi-Base-Uno-superIO.uf2` (SX1262) or `-Muzi-Base-Duo-superIO.uf2` (LR1121) |
 | ProMicro *(experimental)* | nRF52840 | SSD1306 128 × 64 | `solo-<version>-ProMicro.uf2` |
 | Simpson (DIY, [schematic](./docs/solo/hardware.md#simpson)) *(experimental)* | nRF52840 | SH1106 128 × 64 | `solo-<version>-Simpson.uf2` |
 

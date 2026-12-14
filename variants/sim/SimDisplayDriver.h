@@ -8,6 +8,12 @@
 #include <emscripten.h>
 #endif
 
+// Height of the OLED canvas build (SimDisplayDriverCanvas): 64, or 128 for a
+// square SH1107 (build_wasm.sh SIM_OLED=square).
+#ifndef SIM_OLED_H
+  #define SIM_OLED_H 64
+#endif
+
 // DisplayDriver implementation for the native sim build. Shaped like
 // src/helpers/ui/NullDisplayDriver.h (same pure-virtual overrides -- start
 // from that file, per the Phase-1 plan) but instead of no-ops, maintains an
@@ -202,7 +208,7 @@ class SimDisplayDriverCanvas : public DisplayDriver {
   int _text_sz = 1;
 
 public:
-  SimDisplayDriverCanvas() : DisplayDriver(128, 64) { }
+  SimDisplayDriverCanvas() : DisplayDriver(128, SIM_OLED_H) { }
 
   bool begin() {
     _on = true;
@@ -211,9 +217,16 @@ public:
       var id = tag ? ('sim-canvas-' + tag) : 'sim-canvas';
       var c = document.getElementById(id);
       if (!c) { console.error('[sim] #' + id + ' not found in the host page'); return; }
+      // The page's canvas is the 128x64 one; a taller panel (SIM_OLED=square:
+      // the Muzi Base's 128x128 SH1107) resizes it, CSS scale kept.
+      if (c.height !== $0) {
+        var scale = c.clientWidth ? c.clientWidth / c.width : 4;
+        c.height = $0;
+        c.style.height = Math.round($0 * scale) + 'px';
+      }
       Module.__simCtx = c.getContext('2d');
       Module.__simCtx.imageSmoothingEnabled = false;
-    });
+    }, SIM_OLED_H);
     return true;
   }
 
@@ -224,8 +237,8 @@ public:
     EM_ASM({
       if (!Module.__simCtx) return;
       Module.__simCtx.fillStyle = '#000';
-      Module.__simCtx.fillRect(0, 0, 128, 64);
-    });
+      Module.__simCtx.fillRect(0, 0, 128, $0);
+    }, SIM_OLED_H);
   }
   void clear() override { turnOff(); _on = true; }
 
@@ -234,8 +247,8 @@ public:
     EM_ASM({
       if (!Module.__simCtx) return;
       Module.__simCtx.fillStyle = '#000';
-      Module.__simCtx.fillRect(0, 0, 128, 64);
-    });
+      Module.__simCtx.fillRect(0, 0, 128, $0);
+    }, SIM_OLED_H);
   }
 
   void setTextSize(int sz) override { _text_sz = sz; }
@@ -356,14 +369,14 @@ public:
   // codepoint and call getTextWidth() on it.
   uint16_t getCodepointWidth(uint32_t cp) override;
 
-  // The canvas is the frame (128x64 native, CSS-scaled), so the slide reads
+  // The canvas is the frame (128 x SIM_OLED_H native, CSS-scaled), so the slide reads
   // it back: the kept rows now, the new ones at compose time.
   bool slideBegin(int y0) override {
     EM_ASM({
       if (!Module.__simCtx) return;
       Module.__simSlideY = $0;
-      Module.__simSlide = Module.__simCtx.getImageData(0, $0, 128, 64 - $0);
-    }, y0);
+      Module.__simSlide = Module.__simCtx.getImageData(0, $0, 128, $1 - $0);
+    }, y0, SIM_OLED_H);
     return true;
   }
   void slideCompose(int dx) override {
@@ -372,10 +385,10 @@ public:
       var old = Module.__simSlide;
       if (!c || !old) return;
       var y = Module.__simSlideY;
-      var fresh = c.getImageData(0, y, 128, 64 - y);
+      var fresh = c.getImageData(0, y, 128, $1 - y);
       c.putImageData(old, -$0, y);
       c.putImageData(fresh, $0 >= 0 ? 128 - $0 : -128 - $0, y);
-    }, dx);
+    }, dx, SIM_OLED_H);
   }
 
   // Every draw call above already lands directly on the visible canvas

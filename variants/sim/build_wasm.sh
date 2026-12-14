@@ -26,6 +26,7 @@
 #   variants/sim/build_wasm.sh debug       # -O0 -g, easier to debug in devtools
 #   SIM_UI=lvgl variants/sim/build_wasm.sh            # the L2 (web/lvgl.html)
 #   SIM_EINK=landscape variants/sim/build_wasm.sh     # the L1 E-ink, also portrait
+#   SIM_OLED=square variants/sim/build_wasm.sh        # 128x128 OLED (Muzi Base)
 #   SIM_TEST_HOOKS=1 variants/sim/build_wasm.sh       # with the test hooks, as <name>_test.js
 #
 # Requires emsdk 6.0.9 (pinned; see variants/sim/tools/emsdk/ -- installed by
@@ -230,6 +231,22 @@ if [ -n "$SIM_EINK" ]; then
   # (Features.h: the e-ink settings and timings), which the sim doesn't build.
   DEFINES=("${kept[@]}" -DDISPLAY_CLASS=SimEinkDisplay
            -DEINK_DISPLAY_MODEL=SimEinkPanel -DMAX_GROUP_CHANNELS=40 "${EINK_DEFS[@]}")
+fi
+
+# SIM_OLED=square: the same OLED ui-new on a 128x128 SH1107 (Muzi Base Super
+# IO, solo/muzi_base) -> web/index.html?build=meshcore_sim_oled_square.
+SIM_OLED="${SIM_OLED:-}"
+if [ -n "$SIM_OLED" ]; then
+  case "$SIM_OLED" in
+    square) DEFINES+=(-DSIM_OLED_H=128 -DMAX_GROUP_CHANNELS=40); EXPORT_NAME=MeshCoreSimOledSquare ;;
+    *) echo "error: SIM_OLED must be square" >&2; exit 1 ;;
+  esac
+  kept=()
+  for d in "${DEFINES[@]}"; do
+    case "$d" in -DMAX_GROUP_CHANNELS=8) ;; *) kept+=("$d") ;; esac
+  done
+  DEFINES=("${kept[@]}")
+  OUT_NAME="meshcore_sim_oled_$SIM_OLED"
 fi
 
 # -funsigned-char: carried over from Phase 1 verbatim -- real ARM cores

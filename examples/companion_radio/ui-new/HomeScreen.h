@@ -192,7 +192,8 @@ class HomeScreen : public UIScreen {
   // acts on it. The rows are the Settings list's own (value, switch, bar).
   enum QKind : uint8_t { Q_VALUE, Q_SWITCH, Q_BAR, Q_BADGE, Q_MORE };
   enum QAct  : uint8_t { QA_NONE, QA_MORE, QA_BRIGHTNESS, QA_GPS, QA_CHAT, QA_BT,
-                         QA_ADVERT, QA_AUTO_ADVERT, QA_TOOL, QA_LOCK, QA_HIBERNATE };
+                         QA_ADVERT, QA_AUTO_ADVERT, QA_TOOL, QA_LOCK, QA_HIBERNATE,
+                         QA_SETTING, QA_BUZZER };
   struct QRow {
     const char* label;
     char    value[16];
@@ -201,11 +202,12 @@ class HomeScreen : public UIScreen {
     uint8_t n;          // switch on, bar level, unread count, QA_TOOL's action
     bool    overflow;   // unread past what the badge can count
     bool    is_ch;      // QA_CHAT: a channel (ch) or a DM / room (prefix)
-    uint8_t ch;
+    uint8_t ch;         // QA_CHAT: the channel; QA_SETTING: its settings::ALL index
     uint8_t prefix[4];
     char    name[24];   // QA_CHAT: the label's storage
   };
   static const int QUICK_MAX = 8;
+  static_assert(settings::COUNT <= 255, "QRow::ch holds a settings::ALL index");
   // How many rows a quick panel has room for (at least the 3 a 128x64 OLED
   // fits): a taller screen lists more recent chats.
   int quickFit() const {
@@ -323,6 +325,29 @@ class HomeScreen : public UIScreen {
 #if ENV_INCLUDE_GPS == 1
       if (sensors.getLocationProvider()) add(TR("GPS"), Q_SWITCH, QA_GPS, _task->getGPSState() ? 1 : 0);
 #endif
+      // A taller screen: the display settings changed most often, while
+      // there is room for them.
+      const int fit = quickFit();
+#ifdef PIN_BUZZER
+      if (n < fit) {
+        static const char* modes[] = { TRN("On"), TRN("Off"), TRN("Auto") };
+        const int m = _task->getBuzzerMode();
+        add(TR("Buzzer"), Q_VALUE, QA_BUZZER, 0);
+        snprintf(rows[n - 1].value, sizeof(rows[0].value), "%s", i18n::tr(modes[m < 3 ? m : 0]));
+      }
+#endif
+      static const uint16_t more[] = { offsetof(NodePrefsFields, auto_off_secs), offsetof(NodePrefsFields, msg_alert),
+                                       offsetof(NodePrefsFields, auto_lock) };
+      for (uint16_t off : more) {
+        const int idx = settings::indexOf(off);
+        if (n >= fit || idx < 0 || !_node_prefs) continue;   // not in this build (a screen that never goes off)
+        const settings::Setting& st = settings::ALL[idx];
+        const bool is_switch = !st.option;
+        add(settings::shortLabel(st), is_switch ? Q_SWITCH : Q_VALUE, QA_SETTING,
+            is_switch ? (settings::get(*_node_prefs, st) ? 1 : 0) : 0);
+        rows[n - 1].ch = (uint8_t)idx;
+        if (!is_switch) settings::text(*_node_prefs, st, rows[n - 1].value, sizeof(rows[0].value));
+      }
     } else if (page == QUICK_MSG) {
       add(TR("All messages"), Q_MORE, QA_MORE, 0);
       n += recentChats(rows + n, quickFit() - 1);
@@ -351,7 +376,8 @@ class HomeScreen : public UIScreen {
                                   _node_prefs ? _node_prefs->advert_auto_interval_sec : 0)]));
     } else if (page == TOOLS) {
       add(TR("All tools"), Q_MORE, QA_MORE, 0);
-      for (int i = 0; i < ToolsScreen::RECENT_MAX; i++) {
+      const int shown = quickFit() - 1;   // as many recent tools as the screen has rows for
+      for (int i = 0; i < ToolsScreen::RECENT_MAX && i < shown; i++) {
         const ToolsScreen::Action a = ToolsScreen::s_recent[i];
         add(ToolsScreen::labelOf(a), Q_VALUE, QA_TOOL, (uint8_t)a);
         toolState(a, rows[n - 1].value, sizeof(rows[0].value));
@@ -451,6 +477,16 @@ class HomeScreen : public UIScreen {
       case QA_LOCK: _task->lockScreen(); break;
       case QA_HIBERNATE: _shutdown_init = true; break;   // waits for the button to be released
       case QA_GPS: _task->toggleGPS(false); break;
+      case QA_BUZZER: { _task->cycleBuzzerMode(); bool dirty = true; _task->savePrefsIfDirty(dirty); break; }
+      case QA_SETTING: {
+        if (!_node_prefs || r.ch >= settings::COUNT) break;
+        const settings::Setting& st = settings::ALL[r.ch];
+        if (st.option) { _quick_edit = true; break; }   // a value: Left/Right change it, as Brightness
+        settings::step(*_node_prefs, st, 1, _task->core());   // a switch flips
+        bool dirty = true;
+        _task->savePrefsIfDirty(dirty);
+        break;
+      }
       case QA_CHAT:
         if (r.is_ch) { _task->openChannelHistory(r.ch); break; }
         {
@@ -1801,7 +1837,8 @@ public:
       if ((c == KEY_LEFT || c == KEY_RIGHT) && _node_prefs) {
         QRow rows[QUICK_MAX];
         const int n = buildQuick(_page, rows);
-        const QAct act = n > 0 ? rows[_quick_sel < n ? _quick_sel : n - 1].act : QA_NONE;
+        const QRow* row = n > 0 ? &rows[_quick_sel < n ? _quick_sel : n - 1] : nullptr;
+        const QAct act = row ? row->act : QA_NONE;
         const int d = c == KEY_RIGHT ? 1 : -1;
         if (act == QA_BRIGHTNESS) {
           uint8_t& b = _node_prefs->display_brightness;
@@ -1814,6 +1851,9 @@ public:
             _node_prefs->advert_auto_interval_sec = AutoAdvertScreen::OPTS[i];
             _quick_dirty = true;
           }
+        } else if (act == QA_SETTING && row->ch < settings::COUNT) {
+          settings::step(*_node_prefs, settings::ALL[row->ch], d, _task->core());
+          _quick_dirty = true;
         }
         return true;
       }

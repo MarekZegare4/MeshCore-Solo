@@ -11,6 +11,7 @@ same with nothing plugged in.
 | GAT562 30S Mesh Kit | — | built in |
 | GAT562 Mesh Tracker Pro | — | built in |
 | Heltec V3 / V4 | soldered (below) | soldered (below) |
+| MuziWorks Base + Super IO | — | built in (and a Back button) |
 | ProMicro | on the main I2C bus (or [one button](./one-button.md) on P1.00) | — |
 | LilyGO T-Echo | — ([one button](./one-button.md) and the touch key) | — |
 | Cardputer ADV, T-Echo Lite + KeyShield, Simpson | built-in keyboard instead | — |

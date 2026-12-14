@@ -92,25 +92,25 @@ mesh::LocalIdentity radio_new_identity() {
 #include <Adafruit_GFX.h>
 #include <helpers/ui/MiscFixedRenderer.h>
 
-// Adafruit_GFX subclass that plots into a plain 128x64 byte buffer (one
+// Adafruit_GFX subclass that plots into a plain 128 x SIM_OLED_H byte buffer (one
 // pixel per byte, 0/1) instead of real display hardware -- drawPixel() is
 // the only thing MiscFixedRenderer.h's glyph-plotting code and
 // Adafruit_GFX's own fillRect()/writeFillRect() (used for the "unmapped
 // codepoint" substitution box) ultimately call down to.
 class SimGfxCanvas : public Adafruit_GFX {
 public:
-  uint8_t px[128 * 64];
+  uint8_t px[128 * SIM_OLED_H];
   // Inclusive bounding box of everything plotted since the last resetDirty().
   // Without it, print() blitted all 8192 cells on every single call -- and a
   // busy screen makes dozens of print() calls per frame, at 60fps, so the
   // JS-side pixel loop dominated the whole frame budget for what is usually
   // one short row of text.
   int dx0, dy0, dx1, dy1;
-  SimGfxCanvas() : Adafruit_GFX(128, 64) { memset(px, 0, sizeof(px)); resetDirty(); }
-  void resetDirty() { dx0 = 128; dy0 = 64; dx1 = -1; dy1 = -1; }
+  SimGfxCanvas() : Adafruit_GFX(128, SIM_OLED_H) { memset(px, 0, sizeof(px)); resetDirty(); }
+  void resetDirty() { dx0 = 128; dy0 = SIM_OLED_H; dx1 = -1; dy1 = -1; }
   bool isDirty() const { return dx1 >= dx0 && dy1 >= dy0; }
   void drawPixel(int16_t x, int16_t y, uint16_t color) override {
-    if ((unsigned)x >= 128 || (unsigned)y >= 64) return;
+    if ((unsigned)x >= 128 || (unsigned)y >= SIM_OLED_H) return;
     px[y * 128 + x] = (color != 0) ? 1 : 0;
     if (x < dx0) dx0 = x;
     if (x > dx1) dx1 = x;
