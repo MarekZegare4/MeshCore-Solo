@@ -34,6 +34,7 @@
 | ------ | --- | ------- | ------------- |
 | Seeed Wio Tracker L1 (OLED) | nRF52840 | SSD1306 / SH1106 128 × 64 | `solo-<version>-WioTrackerL1.uf2` |
 | Seeed Wio Tracker L1 (E-ink 2.13") | nRF52840 | 250 × 122, landscape or portrait | `solo-<version>-WioTrackerL1Eink-landscape.uf2` or `-portrait.uf2` |
+| Seeed Wio Tracker L1 (E-ink 2.13" 4-colour) *(experimental)* | nRF52840 | 250 × 122, black / white / yellow / red | `solo-<version>-WioTrackerL1Eink213c.uf2` |
 | Seeed Wio Tracker L1 (E-ink 4.2") | nRF52840 | 400 × 300 | `solo-<version>-WioTrackerL1Eink42.uf2` |
 | Seeed Wio Tracker L1 (E-ink 4.26") | nRF52840 | 800 × 480 | `solo-<version>-WioTrackerL1Eink426.uf2` |
 | Seeed Wio Tracker L2 | ESP32-S3 | 320 × 240 touch LCD | `solo-<version>-Wio-Tracker-L2-merged.bin` |
@@ -42,9 +43,10 @@
 | GAT562 Mesh Watch13 *(experimental)* | nRF52840 | SSD1306 128 × 64 | `solo-<version>-GAT562-Mesh-Watch13.uf2` |
 | Heltec LoRa32 V3 *(experimental)* | ESP32-S3 | SSD1306 128 × 64 | `solo-<version>-Heltec-v3-merged.bin`, or `-Heltec-v3-button-merged.bin` for its own button alone |
 | Heltec LoRa32 V4 *(experimental)* | ESP32-S3 | SSD1306 128 × 64 | `solo-<version>-heltec-v4-merged.bin`, or `-heltec-v4-button-merged.bin` for its own button alone |
+| Heltec Mesh Node T1 *(experimental)* | nRF52840 | ST7735 LCD 160 × 80 | `solo-<version>-Heltec-t1.uf2` |
 | M5Stack Cardputer ADV *(experimental)* | ESP32-S3 | ST7789 TFT 240 × 135 | `solo-<version>-M5Stack-Cardputer-ADV-merged.bin` |
 | LilyGO T-Echo *(experimental)* | nRF52840 | GxEPD2 200 × 200 | `solo-<version>-LilyGo-T-Echo.uf2` |
-| LilyGO T-Echo Lite + KeyShield *(experimental)* | nRF52840 | GxEPD2 250 × 122 | `solo-<version>-LilyGo-T-Echo-Lite-keyshield.uf2` |
+| LilyGO T-Echo Lite + KeyShield *(experimental)* | nRF52840 | 1.22" e-ink 192 × 176 | `solo-<version>-LilyGo-T-Echo-Lite-keyshield.uf2` |
 | MuziWorks Base + Super IO *(experimental)* | nRF52840 | SH1107 128 × 128 | `solo-<version>-Muzi-Base-Uno-superIO.uf2` (SX1262) or `-Muzi-Base-Duo-superIO.uf2` (LR1121) |
 | ProMicro *(experimental)* | nRF52840 | SSD1306 128 × 64 | `solo-<version>-ProMicro.uf2` |
 | Simpson (DIY, [schematic](./docs/solo/hardware.md#simpson)) *(experimental)* | nRF52840 | SH1106 128 × 64 | `solo-<version>-Simpson.uf2` |

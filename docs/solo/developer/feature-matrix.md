@@ -14,8 +14,9 @@ to some screens, adds or corrects its row here in the same commit.
 
 | Column | Boards | Logical size, font | Notes |
 | --- | --- | --- | --- |
-| **Small** | Wio Tracker L1 (OLED), Heltec V3/V4, GAT562 30S, Mesh Tracker Pro and Watch13, ProMicro, Cardputer ADV (TFT), T-Echo Lite (e-ink) | 128 × 64, 6 × 9 | The T-Echo Lite is e-ink, so it also gets what's marked *e-ink* |
-| **E-ink L** | Wio Tracker L1 e-ink, landscape | 250 × 122, 8 × 13 | Larger icons |
+| **Small** | Wio Tracker L1 (OLED), Heltec V3/V4, GAT562 30S, Mesh Tracker Pro and Watch13, ProMicro, Simpson, Cardputer ADV (TFT), T-Echo Lite (e-ink), Heltec T1 (LCD) | 128 × 64, 6 × 9 | The T-Echo Lite is e-ink, so it also gets what's marked *e-ink*; the T1 is 160 × 80 (26 × 8), still short of the height tests below |
+| **Tall OLED** | MuziWorks Base + Super IO (`Muzi_Base_*_superIO_solo_dual`) | 128 × 128, 6 × 9 | Small's column, but `expandHistory()` holds (whole bubbles) and the quick panels have more rows (`quickFit()`) |
+| **E-ink L** | Wio Tracker L1 e-ink, landscape; the 4-colour 2.13" (`WioTrackerL1Eink213c_solo_dual`) | 250 × 122, 8 × 13 | Larger icons; the 4-colour one adds Status › Colors (`EINK_COLORS=4`) |
 | **E-ink P** | Wio Tracker L1 e-ink, portrait | 122 × 250, 6 × 9 | |
 | **E-ink S** | LilyGO T-Echo (`LilyGo_T-Echo_companion_solo_dual`) | 200 × 200, 8 × 13 | Square, laid out as landscape: 25 × 15; gets what E-ink L gets |
 | **E-ink 4.2"** | Wio Tracker L1 with the 4.2" 400 × 300 panel (`WioTrackerL1Eink42_solo_dual`) | 400 × 300, 9 × 15 | Its own icon set |
@@ -27,10 +28,11 @@ What decides it in ui-new (look for these when adding a screen):
 | Test | Where it's true |
 | --- | --- |
 | `Features::IS_EINK`, `display.isEink()` | E-ink L, E-ink P, E-ink S, E-ink 4.2", E-ink 4.26", T-Echo Lite |
-| `expandHistory()`: 9 or more lines | E-ink L, E-ink P, E-ink S, E-ink 4.2", E-ink 4.26" |
+| `expandHistory()`: 9 or more lines | Tall OLED, E-ink L, E-ink P, E-ink S, E-ink 4.2", E-ink 4.26" |
+| `quickFit()`: quick-panel rows the height holds | 3 on Small, 8 on Tall OLED; more rows add Settings switches and recent tools |
 | `height() >= 18 * lineHeight` | E-ink P, E-ink 4.2" |
 | `width() >= 40 * charWidth` ("wide") | E-ink 4.2", E-ink 4.26" |
-| `isLandscape()` | Small, E-ink L, E-ink S, E-ink 4.2", E-ink 4.26" |
+| `isLandscape()` | Small, Tall OLED, E-ink L, E-ink S, E-ink 4.2", E-ink 4.26" |
 
 The tables below have no E-ink 4.26" column: it gets what the E-ink 4.2"
 column says, except what hangs on the height test above (the keyboard's
@@ -61,7 +63,7 @@ build flag it needs.
 | --- | --- | --- | --- | --- | --- |
 | Home | pages, Left / Right | same | same | same | swiped pages, apps six to a page |
 | Favourites | 6 slots, 3 columns | 3 columns | 2 columns | 3 columns | favourite chats page |
-| Quick panel | per-page quick rows | same | same | same | pull-down panel |
+| Quick panel | per-page quick rows, as many as the height holds | same | same | same | pull-down panel |
 | Nearby nodes | list | list, direction arrows | list, direction arrows | list + detail pane | Nodes app |
 | Map of nodes | yes (Nodes › Map) | yes | yes | yes | yes, on the tile map |
 | Contact details | yes | + compass rose, path hops | + compass rose, path hops | + compass rose, path hops | card with actions |

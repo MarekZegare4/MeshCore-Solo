@@ -16,7 +16,7 @@ Lists wrap around at both ends. Any key wakes a dark screen without acting on it
 
 Keyboard devices use the same controls, from the arrow keys (or their Fn
 combinations), Enter and Esc. [Hardware](./hardware.md) has the key maps.
-A device with only its own button (a bare Heltec, the Watch13, the T-Echo) does it all
+A device with only its own button (a bare Heltec, the Heltec T1, the Watch13, the T-Echo) does it all
 with clicks and holds: [One button](./one-button.md).
 
 The [configurator](./configurator.md) sets the device up from a computer
@@ -49,7 +49,9 @@ order:
 
 Most pages are **quick panels**: a few rows, the first of which opens the
 full screen, the rest shortcuts. **Up / Down** picks a row and **Enter** acts
-on it. A value row
+on it. A taller screen (the MuziWorks Super IO's 128 × 128) fits more rows:
+more recent tools, and on Settings also the buzzer, auto-off, the message
+alert and auto-lock, each switched or changed right there. A value row
 (brightness, auto-advert) goes into editing: **Left / Right** change it while
 you watch, **Enter** or **Back** keeps it.
 

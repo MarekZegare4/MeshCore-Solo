@@ -57,6 +57,8 @@ existing `solo/<board>/platformio.ini` for what's already claimed).
 | `PIN_GPIO1` .. `PIN_GPIO4` | Up to four general-purpose pins, each independently switchable between Off / Input / Output (GPIO1/GPIO2 also get an Analog step, if wired to an ADC-capable pin) from Tools › GPIO, and via the `!gpio1`..`!gpio4` bot commands. Not restricted to any particular board — works anywhere the pins are actually free. See [Tools › GPIO](../tools.md#gpio). |
 | `PIN_HALL_SENSOR` + `HALL_ACTIVE_HIGH=1` (optional) | A Hall-effect or reed sensor for a magnetic flip cover: closing locks and blanks the screen instantly, opening unlocks and wakes it, no combo either way. `HALL_ACTIVE_HIGH` is only for a module wired to pull the pin high (rather than low) when the magnet is near. See [Screen lock › Magnetic cover](../lock.md#magnetic-cover). |
 | `UI_ENTER_DOUBLE_BACK=1` | Double-click Enter goes back, for a joystick whose Back button is hard to reach. Delays a single Enter by ~280 ms; in text entry a double is two Enters. Only the GAT562 30S target wires it up; off by default. |
+| `HAS_COMPASS=1` | A magnetometer + accelerometer: the board's `board_compass_read()` feeds `ui-core/Compass.h` (tilt-compensated heading, calibration on the Compass, `compass.align`). The MuziWorks Super IO's ICM-20948. |
+| `USER_BTN_POWER_OFF_CLICKS=<n>` | MuziWorks Base: how many quick clicks of the user button turn the board off; 0 in the solo builds, where that button is the joystick's Enter. |
 
 ---
 
@@ -66,6 +68,7 @@ existing `solo/<board>/platformio.ini` for what's already claimed).
 | --- | --- |
 | `PIN_BUZZER` (+ `PIN_BUZZER_EN`, optional) | A passive piezo buzzer, driven by direct PWM (nRF52) or the `NonBlockingRtttl` library (everything else) for RTTTL ringtones and UI beeps. `PIN_BUZZER_EN` is an optional enable line some boards wire separately from the signal pin. |
 | `PIN_VIBRATION` | A vibration motor for haptic notification, via `GenericVibration`. |
+| `DISABLE_BLE_LED` | nRF52: Bluefruit leaves the blue LED alone (no blinking while advertising, no light while connected); the status bar's Bluetooth icon says the same. On in every nRF52 solo build that has the LED. |
 
 ---
 
@@ -85,11 +88,14 @@ existing `solo/<board>/platformio.ini` for what's already claimed).
 | --- | --- |
 | `OLED_MISC_FIXED_FONT=1` | Pulls in a full Latin/Greek/Cyrillic 6×9 fixed font (~5 KB flash) so typed text in those alphabets renders as itself instead of block placeholders. Worth it on any board with a keyboard; skip it on space-constrained builds without one. |
 | `DISPLAY_ROTATION=<0-3>` | Rotates the panel in 90° steps, for a board mounted sideways or upside down. |
+| `DISPLAY_ROTATION_QUARTERS=1` | Settings › Display › Rotation in quarter turns (0°, 90°, 180°, 270°) instead of upright / upside down, for a square screen (the T-Echo). |
 | `EINK_LARGE_FONT=1` | E-ink: writes in the 8×13 font at the panel's own resolution, with the larger icon set. The landscape e-ink build sets it; the narrow portrait screen keeps the 6×9. |
+| `EINK_COLORS=4` | A four-colour e-ink panel (black / white / yellow / red, the L1's GDEY0213F51): a 2-bit frame, every refresh a full one, Status › Colors as a test card, no screenshot. |
 | `JOYSTICK_UPRIGHT_ROTATION=<0-3>` | The display rotation at which the joystick reads upright; the joystick then turns with the screen. Set by the e-ink builds. |
 | `ENABLE_SCREENSHOT` | Lets the site's [configurator](https://solo.marekzegarek.com/configure.html#screen) (or `tools/screenshot.py`) capture the screen over USB. A colour screen (the L2) renders a fresh frame and sends it as RGB565, run-length coded when the host asks for it (2.4: a second byte with bit 0 set after the command; the reply's type is 3, its chunks' count 0xFFFF but the last's), and with bit 1 set too answers type 0xFF, no data, when nothing has changed on the panel since the last. An RLE frame comes from a copy of the panel kept from the first, a band per loop. |
 | `KEEP_DISPLAY_ON_USB` | Refreshes the auto-off deadline continuously while externally (USB) powered, so the auto-off timer only starts counting once power is actually removed. Off by default because OLED panels burn in quickly with a permanently-lit screen — only worth enabling for an LCD/e-ink target, or a display you don't mind replacing. |
 | `AUTO_OFF_MILLIS=<ms>` | How long the display stays on before auto-off. Default 15000 (15s); `0` disables auto-off entirely. |
+| `ST7735_GFX_DISPLAY` | The Heltec T1's ST7735 LCD drawn at its own 160 × 80 (`ST7735GfxDisplay`: one bit a pixel, only changed rows sent) in place of the stock driver's 128 × 64 stretched. |
 
 ---
 

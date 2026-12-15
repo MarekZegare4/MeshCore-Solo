@@ -12,6 +12,7 @@ same with nothing plugged in.
 | GAT562 Mesh Tracker Pro | — | built in |
 | Heltec V3 / V4 | soldered (below) | soldered (below) |
 | MuziWorks Base + Super IO | — | built in (and a Back button) |
+| Heltec Mesh Node T1 | — ([one button](./one-button.md)) | — |
 | ProMicro | on the main I2C bus (or [one button](./one-button.md) on P1.00) | — |
 | LilyGO T-Echo | — ([one button](./one-button.md) and the touch key) | — |
 | Cardputer ADV, T-Echo Lite + KeyShield, Simpson | built-in keyboard instead | — |
@@ -81,11 +82,16 @@ board has no usable input); its keymap is in its driver under `variants/`.
 
 ## E-ink
 
-The e-ink Wio Tracker L1 comes in four builds, one per screen and
+The e-ink Wio Tracker L1 comes in five builds, one per screen and
 orientation, since every screen is laid out for one shape:
 
 - **Landscape** (250 × 122) writes in a larger 8 × 13 font, with larger icons.
 - **Portrait** (250 × 122) keeps the 6 × 9 font and fits more lines.
+- **4-colour 2.13"** (250 × 122, black / white / yellow / red, Good Display
+  GDEY0213F51, in place of the black-and-white 2.13" on the same wiring),
+  *experimental*: the landscape layout, plus Status › Colors, a test card of
+  the four inks. Every refresh is a full one and takes about 20 seconds, so
+  the screen catches up with a short delay, and there are no screenshots.
 - **4.2"** (400 × 300, Good Display GDEY042T81, on the same wiring in place of
   the 2.13") writes in a 9 × 15 font with its own icon set, and uses the
   room for tiles on the status page, a node list with a detail pane, charts,
@@ -146,6 +152,29 @@ minute (no seconds counting up), and clock seconds are hidden by default.
 The board's schematic is in the maker's
 [GAT562-family](https://github.com/gat-iot/GAT562-family) repository; the
 build is `solo-<version>-GAT562-Mesh-Tracker-Pro.uf2`.
+
+## MuziWorks Base + Super IO
+
+*Experimental, not yet tried on the hardware by us.* Two builds: `Uno`
+(SX1262) and `Duo` (LR1121).
+
+- **Screen**: the Super IO's 128 × 128 OLED. The extra height goes to longer
+  quick panels (more rows on each Home page) and whole message bubbles.
+- **Buttons**: the five-way joystick, as on the Wio Tracker L1; its centre
+  is Enter, the separate key is Back. Five quick clicks don't turn it off
+  here (the stock firmware's habit): Hibernate on the Shutdown page does, and
+  the joystick's centre wakes it.
+- **Compass**: the Super IO's magnetometer gives a heading standing still
+  ([Navigation](./navigation.md)); calibrate it once first.
+- **GPS** and the **buzzer** are on switched power: GPS off in Settings and
+  Hibernate cut them.
+
+## Heltec Mesh Node T1
+
+*Experimental.* The 0.96" 160 × 80 LCD in the 6 × 9 font (26 × 8
+characters); Settings › Display › Text size doubles it. Its user button
+runs the whole interface ([One button](./one-button.md)). The build is
+`solo-<version>-Heltec-t1.uf2`.
 
 ## Simpson
 

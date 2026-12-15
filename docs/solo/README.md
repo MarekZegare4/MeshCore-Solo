@@ -38,9 +38,9 @@ These docs mark the differences with notes like this:
 
 | Group | Devices | Controls |
 | ----- | ------- | -------- |
-| **Joystick** | Wio Tracker L1 (OLED / e-ink), GAT562 30S and Mesh Tracker Pro, Heltec V3/V4 with a joystick | Four directions, Enter, Back |
-| **One button** | Heltec V3/V4 on its own, GAT562 Watch13, LilyGO T-Echo | Click, double click, hold ([One button](./one-button.md)) |
-| **Keyboard** | M5Stack Cardputer ADV, T-Echo Lite + KeyShield, any board with a CardKB | Keys; arrows or their Fn combinations for the directions |
+| **Joystick** | Wio Tracker L1 (OLED / e-ink), GAT562 30S and Mesh Tracker Pro, MuziWorks Base + Super IO, Heltec V3/V4 with a joystick | Four directions, Enter, Back |
+| **One button** | Heltec V3/V4 on its own, Heltec Mesh Node T1, GAT562 Watch13, LilyGO T-Echo, ProMicro with a button | Click, double click, hold ([One button](./one-button.md)) |
+| **Keyboard** | M5Stack Cardputer ADV, T-Echo Lite + KeyShield, Simpson, any board with a CardKB | Keys; arrows or their Fn combinations for the directions |
 | **Touch** | Wio Tracker L2 | Taps, swipes and holds; two side buttons |
 
 | OLED | E-ink | Wio Tracker L2 |
@@ -61,7 +61,7 @@ history on the SD card and updates over WiFi.
 - [Tools](./tools.md): clock tools, SOS, bot, auto-advert, repeater, ringtones, flashlight, the Status screen, GPIO
 - [Settings](./settings.md): what is where
 - [Screen lock](./lock.md): locking, auto-lock, PIN
-- [Hardware](./hardware.md): external keyboards and joysticks, e-ink, the Simpson board, the Wio Tracker L2's buttons, SD card and WiFi
+- [Hardware](./hardware.md): external keyboards and joysticks, e-ink (colour too), the MuziWorks Super IO, the Heltec T1, the Simpson board, the Wio Tracker L2's buttons, SD card and WiFi
 - [One button](./one-button.md): the whole interface from a single button
 - [Configurator](./configurator.md): settings, Home's pages, quick messages, melodies, routes and a backup, from a computer over USB
 - [Coverage map](./coverage-map.md): help draw MatterMap, a map of where the mesh is heard (Wio Tracker L2, voluntary)
