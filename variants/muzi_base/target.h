@@ -17,6 +17,9 @@
 #include <helpers/AutoDiscoverRTCClock.h>
 #include <helpers/sensors/EnvironmentSensorManager.h>  // Added: Include for EnvironmentSensorManager
 #include <helpers/ui/MomentaryButton.h>
+#if HAS_COMPASS
+  #include <helpers/sensors/Icm20948Imu.h>
+#endif
 
 
 #ifdef MUZI_BASE_SUPERIO
@@ -67,3 +70,13 @@ uint32_t radio_get_rng_seed();
 void radio_set_params(float freq, float bw, uint8_t sf, uint8_t cr);
 void radio_set_tx_power(int8_t dbm);
 mesh::LocalIdentity radio_new_identity();
+
+#if HAS_COMPASS
+// The Super IO's ICM-20948 on the second I2C bus (P0.04 / P0.06), read by the
+// compass through board_compass_read() in target.cpp.
+extern Icm20948Imu imu;
+// The board's own console command (MyMeshCli), for a tester's report:
+//   imu  one reading, in the chip's own axes: acceleration (m/s2), field (uT)
+#define BOARD_CLI 1
+bool board_cli(const char* cmd, char* reply, int n);
+#endif

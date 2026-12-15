@@ -20,6 +20,11 @@ AutoDiscoverRTCClock rtc_clock(fallback_clock);
   MuziBaseSensorManager sensors;
 #endif
 
+#if HAS_COMPASS
+  #include "../../examples/companion_radio/ui-core/MagCal.h"
+  Icm20948Imu imu;
+#endif
+
 #if USER_BTN_POWER_OFF_CLICKS > 0
 // user button for the N-click power-off. single-click mode (multiclick off) so
 // each press is its own CLICK; we count them ourselves. reliable across the
@@ -42,6 +47,10 @@ static void muziPowerOff() {
 bool MuziBaseSensorManager::begin() {
 #if USER_BTN_POWER_OFF_CLICKS > 0
   pwr_btn.begin();
+#endif
+#if HAS_COMPASS
+  Wire1.begin();   // the IMU's own bus (variant.h's PIN_WIRE1_*): nothing else on it
+  imu.begin(Wire1);
 #endif
   return EnvironmentSensorManager::begin();
 }
@@ -166,3 +175,30 @@ mesh::LocalIdentity radio_new_identity() {
   RadioNoiseListener rng(radio);
   return mesh::LocalIdentity(&rng);  // create new random identity
 }
+
+#if HAS_COMPASS
+// The compass's readings (ui-core/Compass.h) in the device's frame: x to the
+// top of the screen, y to its right, z into it. The ICM-20948 lies face up
+// under the screen with its y to the screen's top and its x to the right,
+// which is Meshtastic's muzi_base (COMPASS_ORIENTATION 270 over the chip's
+// own x forward). Not yet checked on a board: a heading that turns the wrong
+// way when the device turns means a mirrored axis here. (A change here wants
+// the compass calibrated again: the fit is in this frame.)
+bool board_compass_read(magcal::Vec& acc, magcal::Vec& mag) {
+  Icm20948Imu::Raw r;
+  if (!imu.read(r)) return false;
+  acc = { r.ay, r.ax, -r.az };
+  mag = { r.my, r.mx, -r.mz };
+  return true;
+}
+
+bool board_cli(const char* cmd, char* reply, int n) {
+  if (!strcmp(cmd, "imu")) {
+    Icm20948Imu::Raw r;
+    if (!imu.read(r)) { snprintf(reply, n, "Error, no IMU (acc %02X, mag %02X)", imu.accAddr(), imu.magAddr()); return true; }
+    snprintf(reply, n, "acc %.2f %.2f %.2f  mag %.1f %.1f %.1f", r.ax, r.ay, r.az, r.mx, r.my, r.mz);
+    return true;
+  }
+  return false;
+}
+#endif
