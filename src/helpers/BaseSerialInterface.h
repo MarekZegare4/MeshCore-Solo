@@ -30,6 +30,11 @@ public:
   virtual bool hasPendingFrames() const { return true; }
 
   virtual bool isWriteBusy() const = 0;
+  // Room to take one more frame now. A link that sends from a short queue
+  // (Bluetooth) says false while it's full, so a long run of frames (a
+  // screenshot) can wait for it instead of having its writes refused; one
+  // that can't tell, or that blocks in writeFrame() instead, says true.
+  virtual bool canWriteFrame() const { return true; }
   // Several links at once (MultiSerialInterface): the one a reply goes back to,
   // the link the last command came in on. A single link has nothing to choose.
   virtual int replyTarget() const { return -1; }

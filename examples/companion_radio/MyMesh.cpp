@@ -3079,7 +3079,7 @@ void MyMesh::checkSerialInterface() {
 
 void MyMesh::loop() {
   BaseChatMesh::loop();
-#if defined(ENABLE_SCREENSHOT) && defined(DISPLAY_CLASS) && defined(UI_SCREENSHOT_RGB565)
+#ifdef ENABLE_SCREENSHOT
   shotPump();
 #endif
 
@@ -3248,8 +3248,8 @@ bool MyMesh::hasPendingWork() const {
 #include "MyMeshScreenshot.h"
 
 bool MyMesh::appFramesPending() const {
-#if defined(ENABLE_SCREENSHOT) && defined(DISPLAY_CLASS) && defined(UI_SCREENSHOT_RGB565)
-  if (s_tx.pumping) return true;   // MyMeshScreenshot.h: a band a pass
+#ifdef ENABLE_SCREENSHOT
+  if (shotPending()) return true;   // MyMeshScreenshot.h: chunks as the link takes them
 #endif
   return _iter_started;            // checkSerialInterface(): a contact a pass
 }

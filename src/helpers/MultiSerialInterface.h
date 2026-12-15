@@ -199,6 +199,15 @@ public:
     return false;
   }
 
+  // A reply goes to one link (writeFrame() below), anything else to all.
+  bool canWriteFrame() const override {
+    if (!_enabled) return true;
+    if (usable(_reply_to)) return _interfaces[_reply_to].instance->canWriteFrame();
+    for (int i = 0; i < MAX_INTERFACES; i++)
+      if (usable(i) && !_interfaces[i].instance->canWriteFrame()) return false;
+    return true;
+  }
+
   int replyTarget() const override { return _reply_to; }
   void setReplyTarget(int target) override { _reply_to = target; }
 

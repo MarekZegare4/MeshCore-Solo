@@ -108,6 +108,8 @@ public:
 
   bool hasPendingFrames() const override { return send_queue_len > 0 || uxQueueMessagesWaiting(recv_queue) > 0; }
   bool isWriteBusy() const override;
+  // Not connected: true, so the write is tried and refused, not waited for.
+  bool canWriteFrame() const override { return !deviceConnected || send_queue_len < FRAME_QUEUE_SIZE; }
   size_t writeFrame(const uint8_t src[], size_t len) override;
   size_t checkRecvFrame(uint8_t dest[]) override;
 };
