@@ -3,6 +3,7 @@
 #include <MeshCore.h>
 #include <Arduino.h>
 #include <helpers/NRF52Board.h>
+#include <nrf_gpio.h>
 
 // ============================================================
 // T-Echo Lite battery pins — hardcoded from LilyGo t_echo_lite_config.h
@@ -30,6 +31,14 @@ public:
     digitalWrite(P_LORA_TX_LED, HIGH);   // turn TX LED off
   }
   #endif
+
+  // Off until the user button (BOOT button) is pressed again: pressed is low, a
+  // sense on it wakes SYSTEMOFF with a reset. The UI's Hibernate waits for the
+  // button's release before this.
+  void powerOff() override {
+    nrf_gpio_cfg_sense_input(g_ADigitalPinMap[PIN_USER_BTN], NRF_GPIO_PIN_PULLUP, NRF_GPIO_PIN_SENSE_LOW);
+    NRF52Board::powerOff();
+  }
 
   void shutdownPeripherals() override {
     NRF52Board::shutdownPeripherals();

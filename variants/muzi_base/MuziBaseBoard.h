@@ -16,6 +16,10 @@
 #endif
 
 class MuziBaseBoard : public NRF52BoardDCDC {
+  // What stays powered through SYSTEMOFF unless turned off: the GPIO outputs
+  // keep their level there, so the Super IO's 12 V boost (the display) and the
+  // GPS switch would run on, and the IMU keeps sampling.
+  void loadsOff();
 protected:
 #ifdef NRF52_POWER_MANAGEMENT
   void initiateShutdown(uint8_t reason) override;
@@ -24,6 +28,9 @@ protected:
 public:
   MuziBaseBoard() : NRF52Board(MUZI_BASE_OTA_NAME) {}
   void begin();
+  void shutdownPeripherals() override;
+  // Off until the user button (the joystick's centre) is pressed again.
+  void powerOff() override;
 
   #define BATTERY_SAMPLES 8
 

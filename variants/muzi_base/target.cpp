@@ -31,16 +31,14 @@ AutoDiscoverRTCClock rtc_clock(fallback_clock);
 // idle-sleep loop because it's the same MomentaryButton the UI navigates with.
 static MomentaryButton pwr_btn(PIN_USER_BTN, 0, true, true, false);
 
-// power off, arming the user button as a wake source first so a later press
-// turns it back on. wait for the button to release (the 5th click already fires
-// on release, so this returns quickly), then set nRF52 GPIO SENSE (press = LOW);
-// it survives into SYSTEMOFF because shutdownPeripherals() doesn't touch this pin.
+// power off; board.powerOff() arms the user button as the wake source, so wait
+// for it to be released first (the 5th click already fires on release, so this
+// returns quickly) or the press still held would wake it at once.
 static void muziPowerOff() {
   uint32_t t0 = millis();
   while (digitalRead(PIN_USER_BTN) == USER_BTN_PRESSED && (millis() - t0) < 3000) { delay(5); }
   delay(50);   // settle
-  nrf_gpio_cfg_sense_input(g_ADigitalPinMap[PIN_USER_BTN], NRF_GPIO_PIN_PULLUP, NRF_GPIO_PIN_SENSE_LOW);
-  board.powerOff();   // shutdownPeripherals() + SYSTEMOFF
+  board.powerOff();   // button wake + shutdownPeripherals() + SYSTEMOFF
 }
 #endif
 

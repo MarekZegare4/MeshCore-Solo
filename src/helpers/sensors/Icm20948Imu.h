@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <Wire.h>
+#include <initializer_list>   // begin()'s loop over the two addresses
 
 // TDK's ICM-20948 on I2C (the MuziWorks Super IO's IMU): an accelerometer and
 // gyro, with an AK09916 magnetometer inside behind its own I2C master.

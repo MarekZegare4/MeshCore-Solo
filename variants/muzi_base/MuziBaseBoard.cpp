@@ -2,6 +2,34 @@
 #include <Wire.h>
 
 #include "MuziBaseBoard.h"
+#include <nrf_gpio.h>
+#if HAS_COMPASS
+  #include <helpers/sensors/Icm20948Imu.h>
+  extern Icm20948Imu imu;   // target.cpp
+#endif
+
+void MuziBaseBoard::loadsOff() {
+  digitalWrite(SCREEN_12V_ENABLE, LOW);
+  digitalWrite(PIN_GPS_EN, LOW);
+  digitalWrite(BUZZER_PIN, LOW);
+#if HAS_COMPASS
+  imu.sleep();
+#endif
+}
+
+void MuziBaseBoard::shutdownPeripherals() {
+  NRF52Board::shutdownPeripherals();
+  loadsOff();
+}
+
+void MuziBaseBoard::powerOff() {
+#ifdef PIN_USER_BTN
+  // Pressed is low (the pin pulled up); a sense on it wakes SYSTEMOFF with a
+  // reset. The UI's Hibernate waits for the button's release before this.
+  nrf_gpio_cfg_sense_input(g_ADigitalPinMap[PIN_USER_BTN], NRF_GPIO_PIN_PULLUP, NRF_GPIO_PIN_SENSE_LOW);
+#endif
+  NRF52Board::powerOff();   // shutdownPeripherals() + SYSTEMOFF
+}
 
 #ifdef NRF52_POWER_MANAGEMENT
 const PowerMgtConfig power_config = {
@@ -17,6 +45,7 @@ void MuziBaseBoard::initiateShutdown(uint8_t reason) {
     configureVoltageWake(power_config.lpcomp_ain_channel, power_config.lpcomp_refsel);
   }
 
+  loadsOff();
   enterSystemOff(reason);
 }
 #endif // NRF52_POWER_MANAGEMENT
