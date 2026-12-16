@@ -3,7 +3,6 @@
 #include <MeshCore.h>
 #include <Arduino.h>
 #include <helpers/NRF52Board.h>
-#include <nrf_gpio.h>
 
 // built-ins
 #define VBAT_MV_PER_LSB   (0.73242188F)   // 3.0V ADC range and 12-bit ADC resolution = 3000mV/4096
@@ -24,13 +23,10 @@ public:
     return "LilyGo T-Echo";
   }
 
-  // Off until the user button (side button) is pressed again: pressed is low, a
-  // sense on it wakes SYSTEMOFF with a reset. The UI's Hibernate waits for the
-  // button's release before this.
-  void powerOff() override {
-    nrf_gpio_cfg_sense_input(g_ADigitalPinMap[PIN_USER_BTN], NRF_GPIO_PIN_PULLUP, NRF_GPIO_PIN_SENSE_LOW);
-    NRF52Board::powerOff();
-  }
+  // No button wake from Hibernate, only the reset button: the bootloader takes
+  // the side button held at reset for "enter BLE OTA DFU", and the press that would
+  // wake it is still held when the bootloader looks, so the device came up in
+  // OTA (the blue LED only) instead of the firmware.
 
   void shutdownPeripherals() override {
     NRF52Board::shutdownPeripherals();
