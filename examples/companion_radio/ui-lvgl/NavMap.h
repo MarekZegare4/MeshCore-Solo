@@ -1204,7 +1204,7 @@ void UITask::navToolsPopup(bool back) {
 
   // What the map shows, right under the trail: used more than what follows.
   lv_obj_t* g = group(list, TR("LAYERS"));
-  choiceRow(g, TR("Map"), TR("Topo, light, dark or satellite"), mapview::LAYER_OPTS, mapview::s_layer, onMapLayer);
+  choiceRow(g, TR("Map"), TR("The list: layers.txt on the card"), mapview::layerOpts(), mapview::s_layer, onMapLayer);
   switchRow(g, TR("Hiking trails"), TR("Marked routes in their colours"), lvport::trailsOn(), onTrails);
   schemaRow(g, SETTING(flow_show));
 #ifdef MAP_VECTOR   // unfinished (LvglPort.h vectorOn)

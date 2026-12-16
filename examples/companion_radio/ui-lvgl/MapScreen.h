@@ -37,13 +37,13 @@ static PSRAM_BSS AreaStore          s_areas("/sdcard/maps");
 // The base layer `i` (MapLayers.h) for everything that reads or writes tiles;
 // false while a download or an area's deletion works in the current one's folder.
 static bool applyLayer(int i) {
-  if (i < 0 || i >= LAYER_COUNT) i = 0;
+  if (i < 0 || i >= layerCount()) i = 0;
   if (i == s_layer) return true;
   if (s_dl.active() || s_areas.deleting()) return false;
   s_layer = (uint8_t)i;
-  s_raster.setRoots(LAYERS[i].root, LAYERS[i].live);
+  s_raster.setRoots(layer(i).root, layer(i).live);
   s_dl.setLayer(s_layer);
-  s_areas.setRoot(LAYERS[i].root);
+  s_areas.setRoot(layer(i).root);
   s_cache.invalidate();
   return true;
 }

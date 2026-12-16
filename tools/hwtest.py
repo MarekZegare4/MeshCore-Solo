@@ -773,11 +773,29 @@ def t_storage_room(d, out):
     room, ms, kept, kept_ms, blocks = (int(x) for x in m.groups())
     check(room != 0xFFFFFFFF, "the bulk filesystem's size unknown")
     check(room > 0, "no room left for the history")
-    check(kept == room, f"kept as {kept}, counted {room}")
-    check(kept_ms < 5, f"the kept room took {kept_ms} ms")
+    check(kept == room, f"kept as {kept}, counted {room} ({r})")
+    check(kept_ms < 5, f"the kept room took {kept_ms} ms ({r})")
     check(ms < 5000, f"counting the room took {ms} ms")
     used = f", {blocks} blocks used" if blocks >= 0 else ""
     return f"{room // 1024} KB for the bulk files, counted in {ms} ms{used}, then kept"
+
+
+@test("map-layers")
+def t_map_layers(d, out):
+    """(L2) The map's layers from the card's /sdcard/layers.txt (map/MapLayers.h), written with the
+    built-in ones when it isn't there."""
+    need_hooks(d)
+    r = d.cli.run("layers")
+    if re.match(r"(?i)unknown", r):
+        raise Skip("no map layers (not an L2)")
+    m = re.match(r"^> ([01]),(\d+),(\d+),(.*)$", r)
+    check(m, f"layers: {r!r}")
+    card, count, shown, names = int(m[1]), int(m[2]), int(m[3]), m[4].split("|")
+    if not card:
+        raise Skip("no card in the device")
+    check(1 <= count <= 12 and len(names) == count, f"{count} layers: {names}")
+    check(shown < count, f"layer {shown} shown of {count}")
+    return f"{count} layers from the card: {', '.join(names)}"
 
 
 @test("lang-pack")

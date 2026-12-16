@@ -359,7 +359,7 @@ private:
   uint32_t _placeholder_hash = 0;
   uint8_t  _placeholder_hits = 0;
   char     _url_tpl[256] = "";   // source.txt line 1: long enough for an API key
-  char     _attr[96] = "";
+  char     _attr[128] = "";   // as MapLayer::attr
   char     _host[48] = "";
   int      _src_zmax = 17;
   char     _msg[64] = "";
@@ -563,9 +563,11 @@ private:
     size_t o = 0;
     for (const char* p = layer ? TRAILS_URL : _url_tpl; *p && o + 12 < n; p++) {
       if (p[0] == '{' && p[1] && p[2] == '}') {
+        if (p[1] == 's') { out[o++] = 'a'; p += 2; continue; }   // a subdomain: the first
         int v = p[1] == 'z' ? z : p[1] == 'x' ? x : p[1] == 'y' ? y : -1;
         if (v >= 0) { o += snprintf(out + o, n - o, "%d", v); p += 2; continue; }
       }
+      if (!strncmp(p, "{-y}", 4)) { o += snprintf(out + o, n - o, "%d", (1 << z) - 1 - y); p += 3; continue; }   // TMS: rows from the south
       out[o++] = *p;
     }
     out[o] = '\0';
@@ -580,7 +582,10 @@ private:
     snprintf(path, sizeof(path), "%s/source.txt", _root);
     if (FILE* f = fopen(path, "r")) {
       char line[256];
-      if (fgets(line, sizeof(line), f)) { trim(line); if (strstr(line, "{z}")) { snprintf(_url_tpl, sizeof(_url_tpl), "%s", line); _src_zmax = -1; } }
+      if (fgets(line, sizeof(line), f)) {
+        if ((uint8_t)line[0] == 0xEF && (uint8_t)line[1] == 0xBB && (uint8_t)line[2] == 0xBF) memmove(line, line + 3, strlen(line + 3) + 1);   // a BOM
+        trim(line);
+        if (strstr(line, "{z}")) { snprintf(_url_tpl, sizeof(_url_tpl), "%s", line); _src_zmax = -1; } }
       if (fgets(line, sizeof(line), f)) { trim(line); if (line[0]) textfit::copy(_attr, sizeof(_attr), line); }   // "©" and the like: cut on a whole character
       if (fgets(line, sizeof(line), f)) { int z = atoi(line); if (z >= 1 && z <= 22) _src_zmax = z; }
       fclose(f);

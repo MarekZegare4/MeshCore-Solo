@@ -151,6 +151,13 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "> %s,%d,%d,%s", s_crash_file, ev, bt, last);
     return true;
   }
+  // The map layers (map/MapLayers.h): "> <from the card 0/1>,<count>,<shown>,<name|name|...>".
+  if (!strcmp(command, "layers")) {
+    const int k = mapview::layerCount();
+    int o = snprintf(reply, n, "> %d,%d,%d,", mapview::s_layers_read ? 1 : 0, k, (int)mapview::s_layer);
+    for (int i = 0; i < k && o < n; i++) o += snprintf(reply + o, n - o, "%s%s", i ? "|" : "", mapview::layer(i).name);
+    return true;
+  }
   if (!strcmp(command, "sdbench")) { sdbench::run(reply, n); return true; }   // SdBench.h
   if (!strncmp(command, "tilebench", 9)) { sdbench::tiles(reply, n, atoi(command + 9)); return true; }   // [zoom]
 #endif

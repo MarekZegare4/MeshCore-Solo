@@ -62,7 +62,7 @@ static bool tileDir(const char* root, char* out, size_t n, int only_z = 0) {
 static void tiles(char* reply, int n, int z) {
   if (!lvport::mountStorage()) { snprintf(reply, n, "Error: no card"); return; }
   char dir[80];
-  if (!tileDir(mapview::LAYERS[mapview::s_layer].root, dir, sizeof(dir), z)) { snprintf(reply, n, "Error: no tiles"); return; }
+  if (!tileDir(mapview::layer().root, dir, sizeof(dir), z)) { snprintf(reply, n, "Error: no tiles"); return; }
   static const int MAXN = 24;
   uint8_t* buf[MAXN]; uint32_t len[MAXN]; int cnt = 0;
   DIR* d = opendir(dir);
@@ -127,7 +127,7 @@ static void run(char* reply, int n) {
   // Files: the tiles of one folder, opened and read whole as the map does.
   char dir[80];
   uint32_t files = 0, bytes = 0, t_open = 0, t_read = 0;
-  if (tileDir(mapview::LAYERS[mapview::s_layer].root, dir, sizeof(dir))) {
+  if (tileDir(mapview::layer().root, dir, sizeof(dir))) {
     DIR* d = opendir(dir);
     struct dirent* e;
     while (d && files < 30 && (e = readdir(d))) {

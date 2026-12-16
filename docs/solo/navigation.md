@@ -202,6 +202,28 @@ It is framed by the trail map's View. **Enter** opens the trail map;
 >   (`/sdcard/maps-light`, `-dark`, `-sat`, `-esritopo`; Topo stays in
 >   `/sdcard/maps`). The Esri layers are meant for personal use: their terms
 >   don't cover downloading large areas.
+>
+>   The list comes from `/sdcard/layers.txt`, which the device writes with
+>   these layers the first time the card is in. Edit it on a computer to
+>   change, reorder, remove or add layers (at most 12). The device reads it
+>   again after it restarts, which it does by itself once the card is given
+>   back as a USB drive:
+>
+>   ```
+>   [Wikimedia]
+>   url = https://maps.wikimedia.org/osm-intl/{z}/{x}/{y}.png
+>   folder = maps-wikimedia
+>   attribution = © OpenStreetMap contributors, Wikimedia Maps
+>   maxzoom = 18
+>   ```
+>
+>   Only `url` is needed: `{z}` `{x}` `{y}` (`{-y}` for a TMS server, `{s}`
+>   becomes `a`). `folder` is `maps` or `maps-<something>` on the card
+>   (default `maps-<the name>`); live tiles go to
+>   `/sdcard/maps-live/<something>`. Tiles are 256 × 256 Web Mercator, PNG
+>   or JPEG. A layer that can't be used is left out; delete the file to get
+>   the list as it came. Check the server's terms before downloading areas
+>   from it.
 > - **Vector regions** (only in a build with `-D MAP_VECTOR`, unfinished):
 >   whole regions as packs made with `tools/maps/osm_vector.py`, copied to
 >   the card.

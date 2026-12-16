@@ -948,6 +948,7 @@ static void fetchTask(void*) {
   http.setConnectTimeout(10000);
   http.setTimeout(15000);
   http.setUserAgent("MeshCore-Solo/1.0 (LoRa handheld; offline map download)");
+  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);   // a server of layers.txt that moved its tiles
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     s_fstate = F_BUSY;

@@ -4817,7 +4817,7 @@ msgid "time not synced"
 msgstr "czas niezsynchronizowany"
 
 #: examples/companion_radio/ui-lvgl/LvglPort.h:718
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1136
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1137
 msgid "Power on"
 msgstr "Włączenie"
 
@@ -4845,23 +4845,23 @@ msgstr "Wybudzenie"
 msgid "Reset pin"
 msgstr "Pin reset"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:965
+#: examples/companion_radio/ui-lvgl/LvglPort.h:966
 msgid "too slow (30 s)"
 msgstr "za wolno (30 s)"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:965
+#: examples/companion_radio/ui-lvgl/LvglPort.h:966
 msgid "read failed / out of memory"
 msgstr "błąd odczytu / brak pamięci"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:978
+#: examples/companion_radio/ui-lvgl/LvglPort.h:979
 msgid "bad URL"
 msgstr "zły URL"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1209
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1210
 msgid "HTTP error"
 msgstr "błąd HTTP"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1209
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1210
 msgid "network / CORS"
 msgstr "sieć / CORS"
 
@@ -5406,8 +5406,8 @@ msgid "Map"
 msgstr "Mapa"
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1207
-msgid "Topo, light, dark or satellite"
-msgstr "Topo, jasna, ciemna lub satelitarna"
+msgid "The list: layers.txt on the card"
+msgstr "Lista: layers.txt na karcie"
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1208
 msgid "Hiking trails"
@@ -10317,6 +10317,9 @@ msgstr "+ Dodaj po współrz."
 #: examples/companion_radio/ui-new/WaypointsView.h:339
 msgid "Back at start"
 msgstr "Znów na starcie"
+
+#~ msgid "Topo, light, dark or satellite"
+#~ msgstr "Topo, jasna, ciemna lub satelitarna"
 
 #~ msgid "Language"
 #~ msgstr "Język (Language)"

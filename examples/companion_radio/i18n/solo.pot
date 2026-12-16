@@ -4781,7 +4781,7 @@ msgid "time not synced"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/LvglPort.h:718
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1136
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1137
 msgid "Power on"
 msgstr ""
 
@@ -4809,23 +4809,23 @@ msgstr ""
 msgid "Reset pin"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:965
+#: examples/companion_radio/ui-lvgl/LvglPort.h:966
 msgid "too slow (30 s)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:965
+#: examples/companion_radio/ui-lvgl/LvglPort.h:966
 msgid "read failed / out of memory"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:978
+#: examples/companion_radio/ui-lvgl/LvglPort.h:979
 msgid "bad URL"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1209
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1210
 msgid "HTTP error"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1209
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1210
 msgid "network / CORS"
 msgstr ""
 
@@ -5353,7 +5353,7 @@ msgid "Map"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1207
-msgid "Topo, light, dark or satellite"
+msgid "The list: layers.txt on the card"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1208
