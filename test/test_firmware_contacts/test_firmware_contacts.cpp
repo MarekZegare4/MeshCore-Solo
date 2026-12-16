@@ -1,6 +1,8 @@
 #include "../firmware/Harness.h"
 
 #include "MyMesh.h"
+#include <helpers/MultiSerialInterface.h>
+#include <SimSerialInterface.h>
 
 // The contacts on the filesystem (DataStore::saveContacts / loadContacts), on
 // the whole firmware (test/firmware/Harness.h), its files in .pio/sim_test_data:
@@ -12,6 +14,7 @@ using namespace fw;
 namespace fsys = std::filesystem;
 
 extern MyMesh the_mesh;
+extern MultiSerialInterface interface_manager;
 
 // A list of contacts the DataStore saves from and loads into.
 struct Host : DataStoreHost {
@@ -199,6 +202,110 @@ TEST(Contacts, MetTwiceTheNewerStays) {
     if (!memcmp(x.id.pub_key, c.id.pub_key, 32)) copies++;
   EXPECT_EQ(copies, 1);
   the_mesh.removeContact(*the_mesh.lookupContactByPubKey(c.id.pub_key, PUB_KEY_SIZE));
+}
+
+// The frames a link got: how many contacts, and whether the list ended.
+struct Listing { int contacts = 0, starts = 0, ends = 0, errors = 0; };
+static void tally(const uint8_t* out, int n, Listing& l) {
+  for (int at = 0; at + 2 <= n;) {
+    const int len = out[at] | out[at + 1] << 8;
+    const uint8_t code = len ? out[at + 2] : 0xFF;
+    if (code == 2) l.starts++;               // RESP_CODE_CONTACTS_START
+    else if (code == RESP_CONTACT) l.contacts++;
+    else if (code == RESP_END_OF_CONTACTS) l.ends++;
+    else if (code == RESP_ERR) l.errors++;
+    at += 2 + len;
+  }
+}
+
+TEST(Contacts, EachLinkGetsItsWholeList) {
+  for (int i = 0; i < 30; i++) {
+    char nm[16];
+    snprintf(nm, sizeof(nm), "list %d", i);
+    ASSERT_EQ(addContact((uint8_t)(0x60 + i), nm), RESP_OK);
+  }
+  // the list leaves out the anonymous slots at the start
+  ContactInfo x;
+  int all = 0;
+  for (uint32_t i = MAX_ANON_CONTACTS; the_mesh.getContactByIdx(i, x); i++) all++;
+
+  SimSerialInterface phone;   // a second link, as Bluetooth beside USB
+  ASSERT_TRUE(interface_manager.addInterface(InterfaceType::Bluetooth, &phone));
+  static uint8_t out[65536];
+  Listing usb, ble;
+  const uint8_t get[] = { 4 };   // CMD_GET_CONTACTS
+  ASSERT_TRUE(sim_frame_send(get, 1));
+  for (int i = 0; i < 6; i++) { loop(); tally(out, sim_frame_recv(out, sizeof(out)), usb); }
+  ASSERT_GT(usb.contacts, 0);
+  ASSERT_EQ(usb.ends, 0) << "the USB list should still be on its way";
+
+  // the phone connects: CMD_APP_START, then its own list
+  const uint8_t start[] = { CMD_APP_START, 0, 0, 0, 0, 0, 0, 0, 'p', 'h', 'o', 'n', 'e' };
+  ASSERT_TRUE(phone.queueIn(start, sizeof(start)));
+  for (int i = 0; i < 3; i++) {
+    loop();
+    tally(out, sim_frame_recv(out, sizeof(out)), usb);
+    phone.takeOut(out, sizeof(out));   // its self info
+  }
+  ASSERT_TRUE(phone.queueIn(get, 1));
+  for (int i = 0; i < 400 && (usb.ends == 0 || ble.ends == 0); i++) {
+    loop();
+    tally(out, sim_frame_recv(out, sizeof(out)), usb);
+    tally(out, (int)phone.takeOut(out, sizeof(out)), ble);
+  }
+  interface_manager.removeInterface(&phone);
+  EXPECT_EQ(usb.starts, 1);
+  EXPECT_EQ(usb.contacts, all) << "USB's list";
+  EXPECT_EQ(usb.ends, 1) << "USB's list never ended";
+  EXPECT_EQ(ble.starts, 1);
+  EXPECT_EQ(ble.contacts, all) << "the phone's list";
+  EXPECT_EQ(ble.ends, 1);
+  EXPECT_EQ(usb.errors + ble.errors, 0);
+  for (int i = 0; i < 30; i++) removeContact((uint8_t)(0x60 + i));
+}
+
+TEST(Contacts, AListWhoseLinkWentAwayStops) {
+  for (int i = 0; i < 30; i++) {
+    char nm[16];
+    snprintf(nm, sizeof(nm), "gone %d", i);
+    ASSERT_EQ(addContact((uint8_t)(0x90 + i), nm), RESP_OK);
+  }
+  SimSerialInterface phone;
+  ASSERT_TRUE(interface_manager.addInterface(InterfaceType::Bluetooth, &phone));
+  static uint8_t out[65536];
+  Listing usb, ble;
+  const uint8_t get[] = { 4 };
+  ASSERT_TRUE(phone.queueIn(get, 1));
+  for (int i = 0; i < 4; i++) { loop(); tally(out, (int)phone.takeOut(out, sizeof(out)), ble); tally(out, sim_frame_recv(out, sizeof(out)), usb); }
+  ASSERT_GT(ble.contacts, 0);
+  ASSERT_EQ(ble.ends, 0) << "the phone's list should still be on its way";
+  interface_manager.removeInterface(&phone);   // Bluetooth turned off mid-list
+  for (int i = 0; i < 200; i++) { loop(); tally(out, sim_frame_recv(out, sizeof(out)), usb); }
+  EXPECT_EQ(usb.starts + usb.contacts + usb.ends, 0) << "the phone's list went out on USB";
+  // and USB's own list still works
+  ASSERT_TRUE(sim_frame_send(get, 1));
+  for (int i = 0; i < 400 && usb.ends == 0; i++) { loop(); tally(out, sim_frame_recv(out, sizeof(out)), usb); }
+  EXPECT_EQ(usb.ends, 1);
+  EXPECT_EQ(usb.errors, 0);
+  for (int i = 0; i < 30; i++) removeContact((uint8_t)(0x90 + i));
+}
+
+TEST(Contacts, AskedAgainWhileOnItsWayIsBusy) {
+  ASSERT_EQ(addContact(0x5A, "busy one"), RESP_OK);
+  ASSERT_EQ(addContact(0x5B, "busy two"), RESP_OK);
+  static uint8_t out[65536];
+  Listing usb;
+  const uint8_t get[] = { 4 };
+  ASSERT_TRUE(sim_frame_send(get, 1));
+  loop();
+  tally(out, sim_frame_recv(out, sizeof(out)), usb);
+  ASSERT_TRUE(sim_frame_send(get, 1));   // the same link again, before its list ended
+  for (int i = 0; i < 400 && usb.ends == 0; i++) { loop(); tally(out, sim_frame_recv(out, sizeof(out)), usb); }
+  EXPECT_EQ(usb.starts, 1);
+  EXPECT_EQ(usb.errors, 1) << "ERR_CODE_BAD_STATE for the second ask";
+  EXPECT_EQ(usb.ends, 1);
+  removeContact(0x5A);
+  removeContact(0x5B);
 }
 
 FIRMWARE_TEST_MAIN()

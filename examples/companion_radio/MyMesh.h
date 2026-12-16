@@ -737,12 +737,23 @@ private:
   BaseSerialInterface *_serial;
   Listener* _listener;
 
-  ContactsIterator _iter;
-  uint32_t _iter_filter_since;
-  uint32_t _most_recent_lastmod;
+  // A contact list on its way (CMD_GET_CONTACTS), one for each link that asked:
+  // an app on Bluetooth and a tool on USB each get theirs, and the phone's
+  // CMD_APP_START on connecting stops only its own. One shared list once ended
+  // the other link's in the middle: it never got its RESP_CODE_END_OF_CONTACTS.
+  struct ContactListing {
+    ContactsIterator it{0};
+    uint32_t since = 0;         // the 'since' filter
+    uint32_t most_recent = 0;   // for the RESP_CODE_END_OF_CONTACTS frame
+    int target = -1;            // the link (MultiSerialInterface), -1 with one
+    bool active = false;
+  };
+  static const int CONTACT_LISTINGS = 4;   // MultiSerialInterface's MAX_INTERFACES
+  ContactListing _listings[CONTACT_LISTINGS];
+  uint8_t _listing_turn = 0;   // the next to send a contact, in turn
+  ContactListing* listingOf(int target);
+  bool anyListing() const;
   uint32_t _active_ble_pin;
-  bool _iter_started;
-  int _iter_target = -1;   // the link that asked for the contact list (MultiSerialInterface)
   bool _cli_rescue;
   // The CLI batch (savePrefs above): open, inside a CLI command, a save held
   // back, and when it closes by itself should the page go quiet mid-way.

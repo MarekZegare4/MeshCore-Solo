@@ -1434,8 +1434,7 @@ MyMesh::MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMe
     // silently drops every incoming packet — DMs and channels included — until a slot
     // frees up.
     : BaseChatMesh(radio, *new ArduinoMillis(), rng, rtc, *new StaticPoolPacketManager(32), tables),
-      _store(&store), _serial(NULL), _listener(NULL), _iter(0), telemetry(MAX_PACKET_PAYLOAD - 4) {
-  _iter_started = false;
+      _store(&store), _serial(NULL), _listener(NULL), telemetry(MAX_PACKET_PAYLOAD - 4) {
   _cli_rescue = false;
   cli_command[0] = 0;
   for (int i = 0; i < RELAY_RING; i++) _relay[i].pending = false;
@@ -1762,7 +1761,8 @@ void MyMesh::handleCmdFrame(size_t len) {
     cmd_frame[len] = 0; // null-terminate the app name (cmd_frame[8..]) for the debug line
     MESH_DEBUG_PRINTLN("App %s connected", (char *)&cmd_frame[8]);
 
-    _iter_started = false; // stop any left-over ContactsIterator
+    // this link's left-over contact list stops; another link's goes on
+    if (ContactListing* l = listingOf(_serial->replyTarget())) l->active = false;
     int i = 0;
     out_frame[i++] = RESP_CODE_SELF_INFO;
     out_frame[i++] = ADV_TYPE_CHAT; // what this node Advert identifies as (maybe node's pronouns too?? :-)
@@ -1939,14 +1939,16 @@ void MyMesh::handleCmdFrame(size_t len) {
       writeErrFrame(ERR_CODE_TABLE_FULL);
     }
   } else if (cmd_frame[0] == CMD_GET_CONTACTS) { // get Contact list
-    if (_iter_started) {
-      writeErrFrame(ERR_CODE_BAD_STATE); // iterator is currently busy
+    const int target = _serial->replyTarget();
+    ContactListing* l = listingOf(target);
+    if (l && l->active) {
+      writeErrFrame(ERR_CODE_BAD_STATE); // this link's list is still on its way
     } else {
-      if (len >= 5) { // has optional 'since' param
-        memcpy(&_iter_filter_since, &cmd_frame[1], 4);
-      } else {
-        _iter_filter_since = 0;
-      }
+      for (int i = 0; !l && i < CONTACT_LISTINGS; i++)
+        if (!_listings[i].active) l = &_listings[i];
+      if (!l) { writeErrFrame(ERR_CODE_BAD_STATE); return; }   // more links than lists
+      l->since = 0;
+      if (len >= 5) memcpy(&l->since, &cmd_frame[1], 4);   // the optional 'since'
 
       uint8_t reply[5];
       reply[0] = RESP_CODE_CONTACTS_START;
@@ -1954,11 +1956,10 @@ void MyMesh::handleCmdFrame(size_t len) {
       memcpy(&reply[1], &count, 4);
       _serial->writeFrame(reply, 5);
 
-      // start iterator
-      _iter = startContactsIterator();
-      _iter_started = true;
-      _iter_target = _serial->replyTarget();
-      _most_recent_lastmod = 0;
+      l->it = startContactsIterator();
+      l->target = target;
+      l->most_recent = 0;
+      l->active = true;
     }
   } else if (cmd_frame[0] == CMD_SET_ADVERT_NAME && len >= 2) {
     int nlen = len - 1;
@@ -3050,26 +3051,31 @@ void MyMesh::checkSerialInterface() {
   size_t len = _serial->checkRecvFrame(cmd_frame);
   if (len > 0) {
     handleCmdFrame(len);
-  } else if (_iter_started              // check if our ContactsIterator is 'running'
-             && !_serial->isWriteBusy() // don't spam the Serial Interface too quickly!
-  ) {
-    // The list goes on to the link that asked for it, whatever came in since.
+  } else if (anyListing() && !_serial->isWriteBusy()) { // don't spam the Serial Interface too quickly!
+    // A contact a pass, the lists in turn, each to the link that asked for it,
+    // whatever came in since.
+    ContactListing* l = nullptr;
+    for (int n = 0; n < CONTACT_LISTINGS && !l; n++) {
+      ContactListing& c = _listings[(_listing_turn + n) % CONTACT_LISTINGS];
+      if (c.active) { l = &c; _listing_turn = (uint8_t)((&c - _listings + 1) % CONTACT_LISTINGS); }
+    }
+    if (l->target >= 0 && !_serial->isTargetUsable(l->target)) {
+      l->active = false;   // its link turned off: the rest would go out to all the others
+      return;
+    }
     int prev_target = _serial->replyTarget();
-    _serial->setReplyTarget(_iter_target);
+    _serial->setReplyTarget(l->target);
     ContactInfo contact;
-    if (_iter.hasNext(this, contact)) {
-      if (contact.lastmod > _iter_filter_since) { // apply the 'since' filter
+    if (l->it.hasNext(this, contact)) {
+      if (contact.lastmod > l->since) { // apply the 'since' filter
         writeContactRespFrame(RESP_CODE_CONTACT, contact);
-        if (contact.lastmod > _most_recent_lastmod) {
-          _most_recent_lastmod = contact.lastmod; // save for the RESP_CODE_END_OF_CONTACTS frame
-        }
+        if (contact.lastmod > l->most_recent) l->most_recent = contact.lastmod;
       }
     } else { // EOF
       out_frame[0] = RESP_CODE_END_OF_CONTACTS;
-      memcpy(&out_frame[1], &_most_recent_lastmod,
-             4); // include the most recent lastmod, so app can update their 'since'
+      memcpy(&out_frame[1], &l->most_recent, 4); // the most recent lastmod, so the app can update its 'since'
       _serial->writeFrame(out_frame, 5);
-      _iter_started = false;
+      l->active = false;
     }
     _serial->setReplyTarget(prev_target);
   //} else if (!_serial->isWriteBusy()) {
@@ -3251,7 +3257,19 @@ bool MyMesh::appFramesPending() const {
 #ifdef ENABLE_SCREENSHOT
   if (shotPending()) return true;   // MyMeshScreenshot.h: chunks as the link takes them
 #endif
-  return _iter_started;            // checkSerialInterface(): a contact a pass
+  return anyListing();             // checkSerialInterface(): a contact a pass
+}
+
+MyMesh::ContactListing* MyMesh::listingOf(int target) {
+  for (ContactListing& l : _listings)
+    if (l.active && l.target == target) return &l;
+  return nullptr;
+}
+
+bool MyMesh::anyListing() const {
+  for (const ContactListing& l : _listings)
+    if (l.active) return true;
+  return false;
 }
 #include "MyMeshRoutes.h"
 #include "MyMeshLang.h"
