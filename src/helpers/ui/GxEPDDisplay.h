@@ -141,6 +141,7 @@ class GxEPDDisplay : private GxEPDPanel, public EinkGfxDisplay {
   uint32_t _pending_hash = 0;
   unsigned long _pending_since = 0;
   bool _input = true;               // a key since the last refresh (and at boot)
+  uint32_t _refresh_ms = 25000;     // how long the last full refresh took (GxEPD2's figure until one is timed)
   void refreshIfDue();
 #endif
   bool _awake = false;              // controller out of deep sleep: a refresh since the last idle() sleep
@@ -191,5 +192,7 @@ public:
   void idle() override;
 #if GXEPD_4C
   void noteInput() override { _input = true; }
+  // A key's frame settles, then takes a whole refresh: longer in the cold.
+  uint32_t frameLagMs() const override { return SETTLE_MS + _refresh_ms; }
 #endif
 };

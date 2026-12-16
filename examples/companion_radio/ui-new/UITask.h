@@ -676,6 +676,7 @@ public:
   void applyFullRefreshInterval();
   void applyUiScale();   // Settings > Display > Text size / Icon size, from the prefs
   uint32_t autoOffMillis() const;
+  bool seenFor(unsigned long deadline) const;
 
 
   // from UITaskBase

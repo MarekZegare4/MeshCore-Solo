@@ -383,6 +383,15 @@ void UITask::sosKey(char c) {
   }
 }
 
+// A "shown for N seconds" deadline, set from the key or event that drew the frame,
+// is past: counted from when that frame reached the glass, which on a colour
+// e-ink is some 20 s later (frameLagMs()). Counted from the key, the screen went
+// off, and a lockscreen blanked, before the user ever saw what they woke it for.
+bool UITask::seenFor(unsigned long deadline) const {
+  const uint32_t lag = _display ? _display->frameLagMs() : 0;
+  return (int32_t)(millis() - (deadline + lag)) >= 0;
+}
+
 // begin() asks before _core exists: no SOS runs yet then. Reading through the null
 // _core only went unnoticed on the nRF52 (address 0x3c1c is flash there); an ESP32
 // faulted on it at every start (issue #58).
@@ -1906,7 +1915,7 @@ void UITask::loop() {
     setCardKBBackground(true);   // keep sampling the keyboard while the frame blocks
     setSoundBackground(true);    // and keep the buzzer's time
     // Lock-screen password prompt
-    if (_locked && _unlock_kb && (int32_t)(millis() - _lock_wake_until) >= 0) {
+    if (_locked && _unlock_kb && seenFor(_lock_wake_until)) {
       cancelUnlockPrompt(); // Cancel unlock attempt on idle
       _next_refresh = 0;
     }
@@ -1917,7 +1926,7 @@ void UITask::loop() {
         _next_refresh = millis() + ((SosScreen*)sos_screen)->renderStatus(*_display);
         _display->endFrame();
       }
-    } else if (_locked && !_unlock_kb && (int32_t)(millis() - _lock_wake_until) >= 0) {
+    } else if (_locked && !_unlock_kb && seenFor(_lock_wake_until)) {
       _display->turnOff();
     } else if (_locked && _unlock_kb && refreshDue()) {
       // While the prompt is up the password keyboard replaces the lockscreen view
@@ -2000,7 +2009,7 @@ void UITask::loop() {
       uint32_t aoff = autoOffMillis();
       _auto_off = millis() + (aoff > 0 ? aoff : AUTO_OFF_MILLIS);
     }
-    if (!_locked && autoOffMillis() > 0 && (int32_t)(millis() - _auto_off) >= 0 && !isRinging() && !sosViewOpen()) {
+    if (!_locked && autoOffMillis() > 0 && seenFor(_auto_off) && !isRinging() && !sosViewOpen()) {
       _display->turnOff();
 #ifdef PIN_LED
       digitalWrite(PIN_LED, LOW);  // turn off status LED with display to save power

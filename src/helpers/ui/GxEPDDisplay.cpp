@@ -198,6 +198,7 @@ void GxEPDDisplay::refreshIfDue() {
   _pending = false;
   _awake = true;
   _refreshed_at = millis();
+  _refresh_ms = _refreshed_at - now;
 }
 #endif
 

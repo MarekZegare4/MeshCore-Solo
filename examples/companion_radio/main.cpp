@@ -27,6 +27,13 @@ static bool g_sim_ready = false;
 // back to listening -- see RadioLibWrapper::pumpRecvDuringBlockingWait().
 static void pumpUiDuringDisplayBusyWait();
 static void pumpRadioDuringDisplayBusyWait(void*) {
+#ifdef NRF52_PLATFORM
+  // The loop isn't stuck, it waits on the panel, and GxEPD2 bounds that wait
+  // (50 s on the colour 2.13"). A colour e-ink's full refresh is ~21 s warm and
+  // longer in the cold: on top of the rest of the loop pass, past the 30 s
+  // watchdog, which then reset the device in the middle of drawing.
+  NRF_WDT->RR[0] = 0x6E524635UL;
+#endif
   radio_driver.pumpRecvDuringBlockingWait();
   pumpUiDuringDisplayBusyWait();   // and the buzzer: a tick a second keeps its time through a refresh
 }
