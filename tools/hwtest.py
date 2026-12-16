@@ -604,7 +604,7 @@ def t_lfs_bench(d, out):
     kb = min(int(m[1]) // 4 * 4, 100)
     if kb < 24:
         raise Skip(f"only {m[1]} KB free past the app")
-    blobs = 100 * 190 if kb >= 96 else 20 * 190
+    blobs = 100 * 180 if kb >= 96 else 20 * 180
     contacts = max(10, int((kb * 1024 * 0.7 - blobs - 2720) / (2 * 152)))
     t, d.dev.timeout = d.dev.timeout, 120.0
     try:
@@ -641,47 +641,51 @@ def t_contacts_bench(d, out):
         r = d.cli.run(f"contactsbench {kb} {contacts}")
     finally:
         d.dev.timeout = t
-    m = re.match(r"^> (\d+),(\d+),(\d+),([01]),(\d+),(\d+),([01])$", r)
+    m = re.match(r"^> (\d+),(\d+),(\d+),([01]),(\d+),(\d+),([01]),([01]),(\d+)$", r)
     check(m, f"contactsbench {kb} {contacts}: {r!r}")
-    move, change, files, gone, used, blocks, same = (int(x) for x in m.groups())
+    move, change, files, gone, used, blocks, same, blobs_ok, blob_ms = (int(x) for x in m.groups())
     check(gone == 1, "/contacts3 still there after the move")
     check(files == (contacts + 24) // 25, f"{files} files for {contacts} contacts")
     check(same == 1, "the contacts didn't load as saved")
     check(change < 10000, f"one contact changed took {change} ms")
+    check(blobs_ok == 1, "an advert blob couldn't be replaced with the list full")
+    check(blob_ms < 10000, f"an advert blob took {blob_ms} ms")
     return (f"{kb} KB, {contacts} contacts ({contacts * 152 // 1024} KB, twice that would not fit): "
-            f"moved in {move} ms to {files} files, one changed {change} ms, {used}/{blocks} blocks, loaded back")
+            f"moved in {move} ms to {files} files, one changed {change} ms, {used}/{blocks} blocks, loaded back; "
+            f"advert blobs replaced, the slowest {blob_ms} ms")
 
 
 @test("contacts-move", needs_reboot=True)
 def t_contacts_move(d, out):
     """(nRF52) An update from before 2.5.1: the contacts put back into the one /contacts3 it kept,
-    a restart loads them from it, a save moves them to the files of 25 (timed), and the
-    restart after that loads the same contacts from the files."""
+    a restart moves them to the files of 25 as it loads them (the restart timed, against one
+    with nothing to move), and the restart after that loads the same contacts from the files."""
     need_hooks(d)
     if re.match(r"(?i)unknown", d.cli.run("contactssave")):
         raise Skip("no contactssave (not an nRF52 build on littlefs 2)")
     keys = lambda: sorted(c["key"] for c in list_contacts(d)[1])
     k0 = keys()
+    t0 = time.monotonic()
+    d.reboot()
+    plain = time.monotonic() - t0
+    check(keys() == k0, "not the same contacts after a plain restart")
     r = d.cli.run("contactslegacy")
     check(r.startswith("> "), f"contactslegacy: {r!r}")
+    t0 = time.monotonic()
     d.reboot()
-    check(keys() == k0, "not the same contacts loaded from /contacts3")
-    t, d.dev.timeout = d.dev.timeout, 60.0
-    try:
-        r = d.cli.run("contactssave")
-    finally:
-        d.dev.timeout = t
+    moving = time.monotonic() - t0
+    check(keys() == k0, "not the same contacts after the move")
+    r = d.cli.run("contactssave")
     m = re.match(r"^> (\d+),(\d+),([01])$", r)
     check(m, f"contactssave: {r!r}")
     ms, files, legacy = int(m[1]), int(m[2]), int(m[3])
-    check(legacy == 0, "/contacts3 still there after the save")
+    check(legacy == 0, "/contacts3 still there after the restart")
     check(files == (len(k0) + 24) // 25, f"{files} files for {len(k0)} contacts")
-    check(ms < 20000, f"the move took {ms} ms")
+    check(moving - plain < 20, f"the move took {moving - plain:.1f} s")
     d.reboot()
     check(keys() == k0, "not the same contacts loaded from the files")
-    r = d.cli.run("contactssave")
-    m2 = re.match(r"^> (\d+),", r)
-    return f"{len(k0)} contacts moved to {files} files in {ms} ms, the same after a restart; a save with nothing changed {m2[1] if m2 else '?'} ms"
+    return (f"{len(k0)} contacts moved to {files} files by a restart ({moving:.1f} s, one with nothing "
+            f"to move {plain:.1f} s), the same after another; a save with nothing changed {ms} ms")
 
 
 @test("waypoints")

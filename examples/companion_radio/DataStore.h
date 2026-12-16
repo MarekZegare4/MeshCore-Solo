@@ -20,10 +20,6 @@ class DataStore {
   mesh::RTCClock* _clock;
   IdentityStore identity_store;
 
-#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
-  void checkAdvBlobFile();
-#endif
-
 public:
   DataStore(FILESYSTEM& fs, mesh::RTCClock& clock);
   DataStore(FILESYSTEM& fs, FILESYSTEM& fsExtra, mesh::RTCClock& clock);
@@ -76,8 +72,8 @@ public:
   // as contacts/channels: write everything to a .tmp, then commit. Returns
   // false if the swap fails (the previous good file is left untouched).
   bool commitFile(const char* tmp_path, const char* final_path);
-  File openWrite(FILESYSTEM* fs, const char* filename);
-  bool commitFile(FILESYSTEM* fs, const char* tmp_path, const char* final_path);
+  static File openWrite(FILESYSTEM* fs, const char* filename);   // uses no state
+  static bool commitFile(FILESYSTEM* fs, const char* tmp_path, const char* final_path);
   bool removeFile(const char* filename);
   bool removeFile(FILESYSTEM* fs, const char* filename);
   uint32_t getStorageUsedKb() const;

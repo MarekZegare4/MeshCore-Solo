@@ -52,12 +52,15 @@ static Host withContacts(int n) {
 
 static std::string file(int k) { return std::string(DATA) + "/contacts3_" + std::to_string(k); }
 static std::string legacy() { return std::string(DATA) + "/contacts3"; }
+static std::string marker() { return std::string(DATA) + "/contacts3.mv"; }
+static void touch(const std::string& p) { std::ofstream(p, std::ios::binary).close(); }
 static uintmax_t sizeOf(const std::string& p) { return fsys::exists(p) ? fsys::file_size(p) : 0; }
 
 static void clearFiles() {
   for (int k = 0; k < 64; k++) { fsys::remove(file(k)); fsys::remove(file(k) + ".tmp"); }
   fsys::remove(legacy());
   fsys::remove(legacy() + ".tmp");
+  fsys::remove(std::string(DATA) + "/contacts3.mv");
 }
 
 static bool sameContact(const ContactInfo& a, const ContactInfo& b) {
@@ -149,7 +152,8 @@ TEST(Contacts, AnOlderFirmwaresFileIsReadAndMoved) {
   Host h = withContacts(163);
   writeLegacy(h);
   EXPECT_EQ(sizeOf(legacy()), 163u * 152);
-  expectLoads(h, h.list);   // from /contacts3 alone
+  expectLoads(h, h.list);   // moved to the files as it loads
+  EXPECT_FALSE(fsys::exists(legacy()));
   the_mesh.getDataStore()->saveContacts(&h);
   EXPECT_FALSE(fsys::exists(legacy()));
   for (int k = 0; k < 6; k++) EXPECT_EQ(sizeOf(file(k)), 25u * 152) << k;
@@ -157,25 +161,43 @@ TEST(Contacts, AnOlderFirmwaresFileIsReadAndMoved) {
   expectLoads(h, h.list);
 }
 
-TEST(Contacts, AMoveCutOffIsReadFromBoth) {
-  // A restart in the move: /contacts3 still whole, and a file past where it
-  // ends -- read from both, the contact met twice handed over twice.
+TEST(Contacts, AMoveCutOffPicksUpAgain) {
+  // A restart in the move: its marker there, /contacts3 still whole, the
+  // first file already copied from it.
   Host h = withContacts(60);
   writeLegacy(h);
-  Host newer = h;
-  newer.list.push_back(makeContact(60));
   {
-    // file 2 as the move would write it: contacts 50..60
-    clearFiles();
-    the_mesh.getDataStore()->saveContacts(&newer);
-    fsys::rename(file(2), std::string(DATA) + "/keep");
-    writeLegacy(h);
-    fsys::rename(std::string(DATA) + "/keep", file(2));
+    std::ifstream in(legacy(), std::ios::binary);
+    std::vector<char> first(25 * 152);
+    in.read(first.data(), first.size());
+    std::ofstream(file(0), std::ios::binary).write(first.data(), first.size());
   }
-  h.loaded.clear();
-  the_mesh.getDataStore()->loadContacts(&h);
-  ASSERT_EQ(h.loaded.size(), 60u + 11u);   // /contacts3's 60, then file 2's 11
-  EXPECT_TRUE(sameContact(h.loaded.back(), newer.list.back()));
+  touch(marker());
+  expectLoads(h, h.list);
+  EXPECT_FALSE(fsys::exists(legacy()));
+  EXPECT_FALSE(fsys::exists(marker()));
+  EXPECT_EQ(sizeOf(file(0)), 25u * 152);
+  EXPECT_EQ(sizeOf(file(2)), 10u * 152);
+  clearFiles();
+}
+
+TEST(Contacts, FilesLeftFromBeforeADowngradeGo) {
+  // Files of this firmware, then an older one wrote /contacts3 afresh: with
+  // no move under way, the files are older than it and go.
+  Host before = withContacts(90);
+  clearFiles();
+  the_mesh.getDataStore()->saveContacts(&before);   // files 0..3
+  Host h = withContacts(30);
+  writeLegacy(h);                                    // takes them away...
+  for (int k = 0; k < 4; k++) touch(file(k));        // ...as a downgrade wouldn't
+  {
+    std::ofstream f(file(3), std::ios::binary);
+    uint8_t r[152] = { 1 };
+    f.write((const char*)r, sizeof(r));
+  }
+  expectLoads(h, h.list);
+  EXPECT_FALSE(fsys::exists(file(2)));
+  EXPECT_FALSE(fsys::exists(file(3)));
   clearFiles();
 }
 

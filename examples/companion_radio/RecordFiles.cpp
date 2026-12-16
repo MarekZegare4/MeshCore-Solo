@@ -1,0 +1,235 @@
+#include "RecordFiles.h"
+#include <helpers/Watchdog.h>
+
+static const int MAX_REC = 192;   // the largest record a RecordFiles takes
+
+void RecordFiles::path(char* buf, int k, bool tmp) const {
+  snprintf(buf, PATH_LEN, tmp ? "%s_%d.tmp" : "%s_%d", _base, k);
+}
+
+// A restart between a commit's remove and rename (the platforms that can't
+// rename over a file) leaves only the temp file, whole.
+static void recover(FILESYSTEM* fs, const char* tmp, const char* final_path) {
+  if (!fs->exists(final_path) && fs->exists(tmp)) fs->rename(tmp, final_path);
+}
+
+uint32_t RecordFiles::recordsIn(const char* p) {
+  File f = DataStore::openRead(_fs, p);
+  if (!f) return 0;
+  const uint32_t n = f.size() / _rec;
+  f.close();
+  return n;
+}
+
+uint32_t RecordFiles::count() {
+  char p[PATH_LEN], t[PATH_LEN];
+  uint32_t n = 0;
+  for (int k = 0; ; k++) {
+    path(p, k, false);
+    path(t, k, true);
+    recover(_fs, t, p);
+    if (!_fs->exists(p)) break;
+    n += recordsIn(p);
+  }
+  return n;
+}
+
+// Records [k*per, (k+1)*per) of the legacy file into file k.
+bool RecordFiles::copyLegacyFile(int k, uint32_t legacy_records) {
+  feedWatchdog();
+  char p[PATH_LEN], t[PATH_LEN];
+  path(p, k, false);
+  path(t, k, true);
+  File in = DataStore::openRead(_fs, _legacy);
+  if (!in) return false;
+  File out = DataStore::openWrite(_fs, t);
+  if (!out) { in.close(); return false; }
+  uint8_t r[MAX_REC];
+  const uint32_t first = (uint32_t)k * _per;
+  bool ok = in.seek(first * _rec);
+  for (uint32_t i = first; ok && i < legacy_records && i < first + _per; i++)
+    ok = in.read(r, _rec) == _rec && out.write(r, _rec) == _rec;
+  in.close();
+  out.close();
+  if (ok && DataStore::commitFile(_fs, t, p)) return true;
+  _fs->remove(t);
+  return false;
+}
+
+// The move's marker: there while a move is under way. Without it, files beside
+// the legacy one are left from before an older firmware took over again (a
+// downgrade, then this one again): the legacy file is the list, they go.
+bool RecordFiles::migrateLegacy() {
+  if (!_legacy) return true;
+  char lt[PATH_LEN], mark[PATH_LEN];
+  snprintf(lt, sizeof(lt), "%s.tmp", _legacy);
+  snprintf(mark, sizeof(mark), "%s.mv", _base);
+  recover(_fs, lt, _legacy);
+  if (!_fs->exists(_legacy)) { _fs->remove(mark); return true; }
+  if (!_fs->exists(mark)) {
+    removeFrom(0);
+    File m = DataStore::openWrite(_fs, mark);
+    if (!m) return false;
+    m.close();
+  }
+  uint32_t total = recordsIn(_legacy);
+  const int files = (int)((total + _per - 1) / _per);
+#if defined(NRF52_PLATFORM)
+  for (int k = files - 1; k >= 0; k--) {
+    if (!copyLegacyFile(k, total)) return false;   // the legacy file still has the rest
+    File legacy = _fs->open(_legacy, FILE_O_WRITE);
+    if (!legacy) return false;
+    const uint32_t keep = (uint32_t)k * _per * _rec;
+    const bool cut = legacy.size() <= keep || legacy.truncate(keep);
+    legacy.close();
+    if (!cut) return false;
+    total = (uint32_t)k * _per;
+  }
+#else
+  for (int k = 0; k < files; k++)
+    if (!copyLegacyFile(k, total)) return false;   // the legacy file still whole
+#endif
+  _fs->remove(_legacy);
+  _fs->remove(lt);
+  _fs->remove(mark);
+  return true;
+}
+
+// A legacy file still there (its move failed: the flash full): its records
+// first, then the files from the one where it ends -- the move writes the last
+// file first, so a file it overlaps holds records met again (the sink keeps the
+// first, or the newer: DataStore's).
+void RecordFiles::load(Sink& sink) {
+  uint8_t r[MAX_REC];
+  uint32_t i = 0;
+  int k0 = 0;
+  if (_legacy && _fs->exists(_legacy)) {
+    const uint32_t n = recordsIn(_legacy);
+    File f = DataStore::openRead(_fs, _legacy);
+    for (uint32_t j = 0; f && j < n; j++) {
+      if (f.read(r, _rec) != _rec) break;
+      if (!sink.take(i++, r)) { f.close(); return; }
+    }
+    if (f) f.close();
+    k0 = (int)(n / _per);
+  }
+  char p[PATH_LEN], t[PATH_LEN];
+  for (int k = k0; ; k++) {
+    path(p, k, false);
+    path(t, k, true);
+    recover(_fs, t, p);
+    File f = DataStore::openRead(_fs, p);
+    if (!f) break;
+    for (int j = 0; j < _per && f.read(r, _rec) == _rec; j++)
+      if (!sink.take(i++, r)) { f.close(); return; }
+    f.close();
+  }
+}
+
+// File k's records: the next per the source keeps, from *idx. Written only
+// if they differ from what the file holds; *idx moves past them, *n is how
+// many there were.
+bool RecordFiles::saveFile(int k, Source& src, uint32_t* idx, int* n) {
+  feedWatchdog();
+  char p[PATH_LEN], t[PATH_LEN];
+  path(p, k, false);
+  path(t, k, true);
+  uint8_t r[MAX_REC], old[MAX_REC];
+  File f = DataStore::openRead(_fs, p);
+  bool same = (bool)f;
+  uint32_t i = *idx;
+  int kept = 0;
+  for (int got; kept < _per && (got = src.get(i, r)) >= 0; i++) {
+    if (got == 0) continue;
+    if (same) same = f.read(old, _rec) == _rec && memcmp(old, r, _rec) == 0;
+    kept++;
+  }
+  if (f) {
+    same = same && f.size() == (uint32_t)kept * _rec;
+    f.close();
+  }
+  const uint32_t first = *idx;
+  *idx = i;
+  *n = kept;
+  if (same || kept == 0) return true;
+
+  File out = DataStore::openWrite(_fs, t);
+  if (!out) return false;
+  bool ok = true;
+  for (uint32_t j = first; j < i && ok; j++) {
+    const int got = src.get(j, r);
+    if (got < 0) break;
+    if (got == 0) continue;
+    ok = out.write(r, _rec) == _rec;   // short once the flash is full
+  }
+  out.close();
+  if (ok && DataStore::commitFile(_fs, t, p)) return true;
+  _fs->remove(t);   // the file's previous contents stay
+  return false;
+}
+
+void RecordFiles::removeFrom(int k) {
+  char p[PATH_LEN];
+  for (;; k++) {
+    path(p, k, true);
+    _fs->remove(p);
+    path(p, k, false);
+    if (!_fs->exists(p)) break;
+    _fs->remove(p);
+  }
+}
+
+// In order, the first file first: a record removed moves the ones after it a
+// place down, into the file before; cut off in between, a restart finds such a
+// record twice, never not at all.
+bool RecordFiles::save(Source& src) {
+  if (!migrateLegacy()) return false;
+  uint32_t idx = 0;
+  int n = 0, k = 0;
+  for (;; k++) {
+    if (!saveFile(k, src, &idx, &n)) return false;   // the rest as it was
+    if (n < _per) break;
+  }
+  removeFrom(n ? k + 1 : k);   // the list got shorter
+  return true;
+}
+
+bool RecordFiles::read(uint32_t i, uint8_t* r) {
+  char p[PATH_LEN];
+  path(p, (int)(i / _per), false);
+  File f = DataStore::openRead(_fs, p);
+  if (!f) return false;
+  const bool ok = f.seek((i % _per) * _rec) && f.read(r, _rec) == _rec;
+  f.close();
+  return ok;
+}
+
+bool RecordFiles::write(uint32_t i, const uint8_t* r) {
+  feedWatchdog();
+  const int k = (int)(i / _per), at = (int)(i % _per);
+  char p[PATH_LEN], t[PATH_LEN];
+  path(p, k, false);
+  path(t, k, true);
+  recover(_fs, t, p);
+  File in = DataStore::openRead(_fs, p);
+  const int had = in ? (int)(in.size() / _rec) : 0;
+  File out = DataStore::openWrite(_fs, t);
+  if (!out) { if (in) in.close(); return false; }
+  uint8_t b[MAX_REC];
+  bool ok = true;
+  const int n = had > at + 1 ? had : at + 1;
+  for (int j = 0; j < n && ok; j++) {
+    bool got = j < had && in.read(b, _rec) == _rec;
+    if (j < had && !got) ok = false;
+    if (j == at) ok = ok && out.write(r, _rec) == _rec;
+    else {
+      if (!got) memset(b, 0, _rec);
+      ok = ok && out.write(b, _rec) == _rec;
+    }
+  }
+  if (in) in.close();
+  out.close();
+  if (ok && DataStore::commitFile(_fs, t, p)) return true;
+  _fs->remove(t);
+  return false;
+}

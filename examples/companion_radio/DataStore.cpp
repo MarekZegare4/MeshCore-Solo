@@ -2,7 +2,11 @@
 #include "DataStore.h"
 #include "Features.h"   // FEAT_JOYSTICK_ROTATION_SETTING (else `#if !FEAT_…` is always true)
 #include "ui-core/Battery.h"   // validCurve() for the saved battery curve
-#include <helpers/Watchdog.h>
+#include "RecordFiles.h"
+
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(SIM_PLATFORM)
+static RecordFiles blobFiles(FILESYSTEM* fs);   // the advert blobs' files, below
+#endif
 #include <target.h>     // radio_driver — repeater-profile freq bounds (getFreqBounds)
 
 #if defined(EXTRAFS) || defined(QSPIFLASH)
@@ -83,10 +87,12 @@ void DataStore::begin() {
 #if LFS_VERSION < 0x00020000
   _ContactsChannelsTotalBlocks = _getContactsChannelsFS()->_getFS()->cfg->block_count;
 #endif
-  checkAdvBlobFile();
   #if defined(EXTRAFS) || defined(QSPIFLASH)
   migrateToSecondaryFS();
   #endif
+#endif
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(SIM_PLATFORM)
+  blobFiles(_getContactsChannelsFS()).migrateLegacy();   // an older firmware's /adv_blobs
 #else
   // init 'blob store' support
   _fs->mkdir("/bl");
@@ -583,20 +589,19 @@ void DataStore::restoreRTCTime() {
 #endif
 }
 
-// ── Contacts: 25 to a file, /contacts3_0, /contacts3_1, ...
+// ── Contacts: 25 to a file, /contacts3_0, /contacts3_1, ... (RecordFiles.h).
 // One file held them all once (/contacts3), rewritten whole for any change, by
 // way of a temp file: the old copy and the new one had to fit side by side.
 // The 100 KB ExtraFS of the boards without QSPI flash took ~240 that way, not
 // the 350 they keep, and every save past that failed, slowly. Now a save
-// rewrites only the files whose records changed (an advert: one file of 3.8 KB),
-// each by its own temp file, so the room needed past the data is one file's.
-// A contact's record is the same 152 bytes as in /contacts3.
+// rewrites only the files whose records changed (an advert: one file of 3.8 KB).
+// A contact's record is the same 152 bytes as in /contacts3, which an older
+// firmware's is moved from on the first load.
 static const int CONTACT_REC = 152;
 static const int CONTACTS_PER_FILE = 25;
-static const char LEGACY_CONTACTS[] = "/contacts3";
 
-static void contactsPath(char* buf, size_t n, int k, bool tmp) {
-  snprintf(buf, n, tmp ? "/contacts3_%d.tmp" : "/contacts3_%d", k);
+static RecordFiles contactFiles(FILESYSTEM* fs) {
+  return RecordFiles(fs, "/contacts3", CONTACT_REC, CONTACTS_PER_FILE, "/contacts3");
 }
 
 static void packContact(const ContactInfo& c, uint8_t* r) {
@@ -629,169 +634,44 @@ static void unpackContact(const uint8_t* r, ContactInfo& c) {
   memcpy(&c.gps_lon, r, 4);
 }
 
-// Records [skip, max) of a file to the host: false once the host is full.
-static bool loadContactsFile(FILESYSTEM* fs, const char* path, uint32_t max, DataStoreHost* host) {
-  File file = DataStore::openRead(fs, path);
-  if (!file) return true;
-  bool room = true;
-  uint8_t r[CONTACT_REC];
-  for (uint32_t i = 0; i < max && room && file.read(r, CONTACT_REC) == CONTACT_REC; i++) {
+namespace {
+struct ContactSink : RecordFiles::Sink {
+  DataStoreHost* host;
+  bool take(uint32_t, const uint8_t* r) override {
     ContactInfo c;
     unpackContact(r, c);
-    room = host->onContactLoaded(c);
+    return host->onContactLoaded(c);
   }
-  file.close();
-  return room;
-}
-
-static uint32_t contactsIn(FILESYSTEM* fs, const char* path) {
-  File f = DataStore::openRead(fs, path);
-  if (!f) return 0;
-  const uint32_t n = f.size() / CONTACT_REC;
-  f.close();
-  return n;
-}
-
-// A file left over from a save moved on to /contacts3_<n>: what is still in
-// /contacts3 comes first, the files from the one where it ends. While the move
-// runs (nRF52), /contacts3 is cut back at a file's boundary each time that
-// file is written; a restart in between finds the records in one or the other,
-// and a file it overlaps is read again from the start (the host takes the newer
-// of a contact met twice, MyMesh::onContactLoaded()).
-void DataStore::loadContacts(DataStoreHost* host) {
-  FILESYSTEM* fs = _getContactsChannelsFS();
-  recoverTempFile(fs, "/contacts3.tmp", LEGACY_CONTACTS);
-  const uint32_t legacy = contactsIn(fs, LEGACY_CONTACTS);
-  if (legacy && !loadContactsFile(fs, LEGACY_CONTACTS, legacy, host)) return;
-  char path[24], tmp[24];
-  for (int k = legacy / CONTACTS_PER_FILE; ; k++) {
-    contactsPath(path, sizeof(path), k, false);
-    contactsPath(tmp, sizeof(tmp), k, true);
-    recoverTempFile(fs, tmp, path);
-    if (!fs->exists(path)) break;
-    if (!loadContactsFile(fs, path, CONTACTS_PER_FILE, host)) break;
-  }
-}
-
-// File k's contacts start at host index *idx: the next CONTACTS_PER_FILE the
-// filter keeps. Written (by a temp file) only if they differ from what the file
-// holds. *idx moves past them; *count is how many there were.
-static bool saveContactsFile(FILESYSTEM* fs, int k, DataStoreHost* host, bool (*filter)(const ContactInfo&),
-                             uint32_t* idx, int* count) {
-  // A file is a step of ~2 s on the 128-byte ExtraFS: a save that rewrites
-  // all 14 (the move from /contacts3, the first contact removed) is one job of
-  // bounded steps, past the watchdog's 30 s only all together.
-  feedWatchdog();
-  char path[24], tmp[24];
-  contactsPath(path, sizeof(path), k, false);
-  contactsPath(tmp, sizeof(tmp), k, true);
-  uint8_t r[CONTACT_REC], old[CONTACT_REC];
-  ContactInfo c;
-  // the same as the file holds?
-  File f = DataStore::openRead(fs, path);
-  bool same = (bool)f;
-  uint32_t i = *idx;
-  int n = 0;
-  while (n < CONTACTS_PER_FILE && host->getContactForSave(i, c)) {
-    i++;
-    if (filter && !filter(c)) continue;
-    if (same) {
-      packContact(c, r);
-      same = f.read(old, CONTACT_REC) == CONTACT_REC && memcmp(old, r, CONTACT_REC) == 0;
-    }
-    n++;
-  }
-  if (f) {
-    same = same && f.size() == (uint32_t)n * CONTACT_REC;
-    f.close();
-  }
-  const uint32_t first = *idx;
-  *idx = i;
-  *count = n;
-  if (same || n == 0) return true;
-
-  File out = ::openWrite(fs, tmp);
-  if (!out) return false;
-  bool ok = true;
-  for (uint32_t j = first; j < i && ok; j++) {
-    if (!host->getContactForSave(j, c)) break;
-    if (filter && !filter(c)) continue;
+};
+struct ContactSource : RecordFiles::Source {
+  DataStoreHost* host;
+  bool (*filter)(const ContactInfo&);
+  int get(uint32_t i, uint8_t* r) override {
+    ContactInfo c;
+    if (!host->getContactForSave(i, c)) return -1;
+    if (filter && !filter(c)) return 0;
     packContact(c, r);
-    ok = out.write(r, CONTACT_REC) == CONTACT_REC;   // short once the flash is full
+    return 1;
   }
-  out.close();
-  if (ok && commitTempFile(fs, tmp, path)) return true;
-  fs->remove(tmp);   // the file's previous contents stay
-  return false;
-}
+};
+}  // namespace
 
-// The host index file k's contacts start at.
-static uint32_t firstOfFile(DataStoreHost* host, bool (*filter)(const ContactInfo&), int k) {
-  ContactInfo c;
-  uint32_t i = 0;
-  for (int kept = 0; kept < k * CONTACTS_PER_FILE && host->getContactForSave(i, c); i++)
-    if (!filter || filter(c)) kept++;
-  return i;
-}
-
-static void removeContactsFrom(FILESYSTEM* fs, int k) {
-  char path[24];
-  for (;; k++) {
-    contactsPath(path, sizeof(path), k, true);
-    fs->remove(path);
-    contactsPath(path, sizeof(path), k, false);
-    if (!fs->exists(path)) break;
-    fs->remove(path);
-  }
+// A /contacts3 still there after the move (it failed: the flash full) is read
+// with the files; a contact met twice, the host keeps its newer copy
+// (MyMesh::onContactLoaded()).
+void DataStore::loadContacts(DataStoreHost* host) {
+  RecordFiles files = contactFiles(_getContactsChannelsFS());
+  files.migrateLegacy();
+  ContactSink sink;
+  sink.host = host;
+  files.load(sink);
 }
 
 void DataStore::saveContacts(DataStoreHost* host, bool (*filter)(const ContactInfo& c)) {
-  FILESYSTEM* fs = _getContactsChannelsFS();
-  int count = 0;
-  uint32_t idx = 0;
-  if (!fs->exists(LEGACY_CONTACTS)) {
-    // In order, the first file first: a contact removed moves the ones after it
-    // a place down, into the file before; cut off in between, a restart finds
-    // such a contact twice, never not at all.
-    int k = 0;
-    for (;; k++) {
-      if (!saveContactsFile(fs, k, host, filter, &idx, &count)) return;   // the rest as it was
-      if (count < CONTACTS_PER_FILE) break;
-    }
-    removeContactsFrom(fs, count ? k + 1 : k);   // the list got shorter
-    return;
-  }
-
-  // The move from /contacts3. Every file's place is known first: the contacts
-  // the filter keeps, counted.
-  int files = 0;
-  {
-    ContactInfo c;
-    uint32_t kept = 0;
-    for (uint32_t i = 0; host->getContactForSave(i, c); i++)
-      if (!filter || filter(c)) kept++;
-    files = (kept + CONTACTS_PER_FILE - 1) / CONTACTS_PER_FILE;
-  }
-#if defined(NRF52_PLATFORM)
-  // Last file first, /contacts3 cut back to where that file starts once it is
-  // written: the room it takes is one file's, not a second copy of the list.
-  for (int k = files - 1; k >= 0; k--) {
-    uint32_t at = firstOfFile(host, filter, k);
-    if (!saveContactsFile(fs, k, host, filter, &at, &count)) return;   // /contacts3 still has the rest
-    File legacy = fs->open(LEGACY_CONTACTS, FILE_O_WRITE);
-    if (!legacy) return;
-    const uint32_t keep = (uint32_t)k * CONTACTS_PER_FILE * CONTACT_REC;
-    const bool cut = legacy.size() <= keep || legacy.truncate(keep);
-    legacy.close();
-    if (!cut) return;
-  }
-#else
-  for (int k = 0; k < files; k++)
-    if (!saveContactsFile(fs, k, host, filter, &idx, &count)) return;   // /contacts3 still whole
-#endif
-  removeContactsFrom(fs, files);
-  fs->remove(LEGACY_CONTACTS);
-  fs->remove("/contacts3.tmp");
+  ContactSource src;
+  src.host = host;
+  src.filter = filter;
+  contactFiles(_getContactsChannelsFS()).save(src);
 }
 
 bool DataStore::loadChannels(DataStoreHost* host) {
@@ -981,31 +861,19 @@ void DataStore::saveScopeList(const ScopeList& list) {
   }
 }
 
-#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
-
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(SIM_PLATFORM)
+// An advert blob's record (the files' and an older firmware's /adv_blobs')
 #define MAX_ADVERT_PKT_LEN   (2 + 32 + PUB_KEY_SIZE + 4 + SIGNATURE_SIZE + MAX_ADVERT_DATA_SIZE)
 
 struct BlobRec {
-  uint32_t timestamp;
-  uint8_t  key[7];
+  uint32_t timestamp;   // when it was stored; 0: an empty slot
+  uint8_t  key[7];      // the pub key's prefix
   uint8_t  len;
   uint8_t  data[MAX_ADVERT_PKT_LEN];
 };
+#endif
 
-void DataStore::checkAdvBlobFile() {
-  if (!_getContactsChannelsFS()->exists("/adv_blobs")) {
-    File file = ::openWrite(_getContactsChannelsFS(), "/adv_blobs");
-    if (file) {
-      BlobRec zeroes;
-      memset(&zeroes, 0, sizeof(zeroes));
-      for (int i = 0; i < MAX_BLOBRECS; i++) {     // pre-allocate to fixed size
-        file.write((uint8_t *) &zeroes, sizeof(zeroes));
-      }
-      file.close();
-    }
-  }
-}
-
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
 void DataStore::migrateToSecondaryFS() {
   // migrate old adv_blobs, contacts3 and channels2 files to secondary FS if they don't already exist
   if (!_fsExtra->exists("/adv_blobs")) {
@@ -1113,63 +981,77 @@ void DataStore::migrateToSecondaryFS() {
     _fsExtra->remove("/new_prefs");
   }
 }
+#endif
+
+// ── Advert blobs: each contact's last advert packet, as received (sharing a
+// contact sends it on). A ring of MAX_BLOBRECS, the oldest replaced, kept 10
+// to a file (RecordFiles.h): one file of them all (/adv_blobs, an older
+// firmware's) had to fit twice whenever a record near its start changed, which
+// a full ExtraFS (350 contacts) didn't have room for. The ESP32 and the RP2040
+// keep a file per key instead (below).
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(SIM_PLATFORM)
+
+static const int BLOBS_PER_FILE = 10;
+
+static RecordFiles blobFiles(FILESYSTEM* fs) {
+  return RecordFiles(fs, "/adv_blobs", sizeof(BlobRec), BLOBS_PER_FILE, "/adv_blobs");
+}
+
+namespace {
+// The record of a key, or else the slot to take: the first past the end while
+// the ring isn't full, then the oldest.
+struct BlobFind : RecordFiles::Sink {
+  const uint8_t* key;
+  BlobRec found;
+  int32_t match = -1, oldest = -1;
+  uint32_t oldest_ts = 0xFFFFFFFF, n = 0;
+  bool take(uint32_t i, const uint8_t* r) override {
+    if (i >= MAX_BLOBRECS) return false;   // past a smaller ring's end (a board's limit lowered)
+    n = i + 1;
+    BlobRec b;
+    memcpy(&b, r, sizeof(b));   // r needn't be aligned for the timestamp
+    if (b.timestamp && memcmp(key, b.key, sizeof(b.key)) == 0) {
+      found = b;
+      match = (int32_t)i;
+      return false;
+    }
+    if (b.timestamp < oldest_ts) { oldest_ts = b.timestamp; oldest = (int32_t)i; }
+    return true;
+  }
+};
+}  // namespace
 
 uint8_t DataStore::getBlobByKey(const uint8_t key[], int key_len, uint8_t dest_buf[]) {
-  File file = openRead(_getContactsChannelsFS(), "/adv_blobs");
-  uint8_t len = 0;  // 0 = not found
-  if (file) {
-    BlobRec tmp;
-    while (file.read((uint8_t *) &tmp, sizeof(tmp)) == sizeof(tmp)) {
-      if (memcmp(key, tmp.key, sizeof(tmp.key)) == 0) {  // only match by 7 byte prefix
-        len = tmp.len;
-        memcpy(dest_buf, tmp.data, len);
-        break;
-      }
-    }
-    file.close();
-  }
-  return len;
+  RecordFiles files = blobFiles(_getContactsChannelsFS());
+  BlobFind find;
+  find.key = key;
+  files.load(find);
+  if (find.match < 0) return 0;  // not found
+  memcpy(dest_buf, find.found.data, find.found.len);
+  return find.found.len;
 }
 
 bool DataStore::putBlobByKey(const uint8_t key[], int key_len, const uint8_t src_buf[], uint8_t len) {
   if (len < PUB_KEY_SIZE+4+SIGNATURE_SIZE || len > MAX_ADVERT_PKT_LEN) return false;
-  checkAdvBlobFile();
-  File file = _getContactsChannelsFS()->open("/adv_blobs", FILE_O_WRITE);
-  if (file) {
-    uint32_t pos = 0, found_pos = 0;
-    uint32_t min_timestamp = 0xFFFFFFFF;
-
-    // search for matching key OR evict by oldest timestamp
-    BlobRec tmp;
-    file.seek(0);
-    while (file.read((uint8_t *) &tmp, sizeof(tmp)) == sizeof(tmp)) {
-      if (memcmp(key, tmp.key, sizeof(tmp.key)) == 0) {  // only match by 7 byte prefix
-        found_pos = pos;
-        break;
-      }
-      if (tmp.timestamp < min_timestamp) {
-        min_timestamp = tmp.timestamp;
-        found_pos = pos;
-      }
-
-      pos += sizeof(tmp);
-    }
-
-    memcpy(tmp.key, key, sizeof(tmp.key));  // just record 7 byte prefix of key
-    memcpy(tmp.data, src_buf, len);
-    tmp.len = len;
-    tmp.timestamp = _clock->getCurrentTime();
-
-    file.seek(found_pos);
-    file.write((uint8_t *) &tmp, sizeof(tmp));
-
-    file.close();
-    return true;
-  }
-  return false; // error
+  RecordFiles files = blobFiles(_getContactsChannelsFS());
+  files.migrateLegacy();   // nothing to do once moved
+  BlobFind find;
+  find.key = key;
+  files.load(find);
+  const uint32_t slot = find.match >= 0 ? (uint32_t)find.match
+                      : find.n < MAX_BLOBRECS ? find.n : (uint32_t)find.oldest;
+  BlobRec rec;
+  memset(&rec, 0, sizeof(rec));
+  memcpy(rec.key, key, sizeof(rec.key));  // just record 7 byte prefix of key
+  memcpy(rec.data, src_buf, len);
+  rec.len = len;
+  rec.timestamp = _clock->getCurrentTime();
+  if (rec.timestamp == 0) rec.timestamp = 1;   // 0 is an empty slot
+  return files.write(slot, (const uint8_t*)&rec);
 }
+
 bool DataStore::deleteBlobByKey(const uint8_t key[], int key_len) {
-  return true; // this is just a stub on NRF52/STM32 platforms
+  return true; // the slot is taken again in its turn
 }
 #else
 inline void makeBlobPath(const uint8_t key[], int key_len, char* path, size_t path_size) {

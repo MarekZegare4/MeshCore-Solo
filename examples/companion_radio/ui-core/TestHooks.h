@@ -86,12 +86,14 @@
 //                              again and read back: "> <page rewrite ms>,<save ms>,<blob avg
 //                              ms>,<blob worst ms>,<page writes in the save>,<read back 0/1>".
 //                              The area is erased after. Feeds the watchdog itself.
-//   contactsbench <kb> <contacts>  (nRF52) the same area and files, then the DataStore's own
+//   contactsbench <kb> <contacts>  (nRF52) the same area, the blobs in DataStore's files of 10
+//                              and /channels3, then the DataStore's own
 //                              contacts: a /contacts3 as a firmware before 2.5.1 left it, moved
 //                              by a save to the files of 25 (last first, /contacts3 cut back),
 //                              one contact changed and saved, mounted again and loaded: "> <move
 //                              ms>,<one change ms>,<files>,</contacts3 gone 0/1>,<blocks used>,
-//                              <blocks>,<all loaded as saved 0/1>"
+//                              <blocks>,<all loaded as saved 0/1>,<6 advert blobs replaced with
+//                              the list full 0/1>,<the slowest of them ms>"
 //   contactslegacy             (nRF52) the contacts' files of 25 put back together as the one
 //                              /contacts3 a firmware before 2.5.1 kept (its files removed), as
 //                              after an update: "> <records>". A restart then loads it.
@@ -563,11 +565,30 @@ inline void contactsbenchCmd(const char* a, char* reply, int n) {
   bool ok = fs && fs->formatRegion() && fs->begin();
   uint8_t buf[192];
   memset(buf, 0, sizeof(buf));
+  // the advert blobs as DataStore keeps them: 10 records to a file (its
+  // BlobRec: timestamp, 7 bytes of key, length, the packet; 180 bytes), each
+  // a key of its own
+  static const int BLOB_REC = 180;
+  auto blobKey = [](int i, uint8_t* key) { for (int b = 0; b < 32; b++) key[b] = (uint8_t)(0xB0 + i * 3 + b); };
+  for (int k = 0; ok && k * 10 < nblobs; k++) {
+    char path[24];
+    snprintf(path, sizeof(path), "/adv_blobs_%d", k);
+    File f = fs->open(path, FILE_O_WRITE);
+    for (int i = k * 10; f && ok && i < nblobs && i < k * 10 + 10; i++) {
+      uint8_t r[BLOB_REC], key[32];
+      memset(r, 0, sizeof(r));
+      const uint32_t ts = 1000 + i;
+      memcpy(r, &ts, 4);
+      blobKey(i, key);
+      memcpy(r + 4, key, 7);
+      r[11] = 166;
+      ok = f.write(r, sizeof(r)) == sizeof(r);
+    }
+    if (f) f.close(); else ok = false;
+    feed();
+  }
   if (ok) {
-    File f = fs->open("/adv_blobs", FILE_O_WRITE);
-    for (int i = 0; f && i < nblobs; i++) { f.write(buf, 190); feed(); }
-    if (f) f.close();
-    f = fs->open("/channels3", FILE_O_WRITE);
+    File f = fs->open("/channels3", FILE_O_WRITE);
     for (int i = 0; f && i < 40; i++) f.write(buf, 68);
     if (f) f.close();
   }
@@ -591,8 +612,8 @@ inline void contactsbenchCmd(const char* a, char* reply, int n) {
     }
     if (f) f.close();
   }
-  uint32_t move_ms = 0, change_ms = 0, files = 0, used = 0, blocks = 0;
-  bool legacy_gone = false;
+  uint32_t move_ms = 0, change_ms = 0, files = 0, used = 0, blocks = 0, blob_ms = 0;
+  bool legacy_gone = false, blobs_ok = true;
   if (ok) {
     DataStore ds(*fs, rtc_clock);
     uint32_t t0 = millis();
@@ -605,6 +626,19 @@ inline void contactsbenchCmd(const char* a, char* reply, int n) {
     ds.saveContacts(&host);
     change_ms = millis() - t0;
     feed();
+    // adverts with the list full: the first blob (its file the one rewritten
+    // first) and a few more, each replaced
+    uint8_t pkt[166], key[32];
+    memset(pkt, 0x5C, sizeof(pkt));
+    for (int i = 0; i < 6; i++) {
+      blobKey(i == 0 ? 0 : (i * 17) % nblobs, key);
+      t0 = millis();
+      const bool put = ds.putBlobByKey(key, 32, pkt, sizeof(pkt));
+      const uint32_t d = millis() - t0;
+      if (!put) blobs_ok = false;
+      if (d > blob_ms) blob_ms = d;
+      feed();
+    }
     char path[24];
     for (;; files++) { snprintf(path, sizeof(path), "/contacts3_%lu", (unsigned long)files); if (!fs->exists(path)) break; }
     used = (uint32_t)lfs_fs_size(fs->_getFS());
@@ -620,8 +654,9 @@ inline void contactsbenchCmd(const char* a, char* reply, int n) {
   for (uint32_t p = base; p < top; p += 4096) { flash_nrf5x_erase_page(p); feed(); }
   delete fs;
   if (!ok) { snprintf(reply, n, "Error, failed"); return; }
-  snprintf(reply, n, "> %lu,%lu,%lu,%d,%lu,%lu,%d", (unsigned long)move_ms, (unsigned long)change_ms, (unsigned long)files,
-           legacy_gone ? 1 : 0, (unsigned long)used, (unsigned long)blocks, host.all_same && host.loaded == contacts ? 1 : 0);
+  snprintf(reply, n, "> %lu,%lu,%lu,%d,%lu,%lu,%d,%d,%lu", (unsigned long)move_ms, (unsigned long)change_ms, (unsigned long)files,
+           legacy_gone ? 1 : 0, (unsigned long)used, (unsigned long)blocks, host.all_same && host.loaded == contacts ? 1 : 0,
+           blobs_ok ? 1 : 0, (unsigned long)blob_ms);
 }
 #endif
 
