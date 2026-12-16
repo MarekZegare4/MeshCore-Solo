@@ -3,9 +3,12 @@
 #include "Features.h"   // FEAT_JOYSTICK_ROTATION_SETTING (else `#if !FEAT_…` is always true)
 #include "ui-core/Battery.h"   // validCurve() for the saved battery curve
 #include "RecordFiles.h"
+#include "StorageMap.h"
+#include "Waypoint.h"   // WAYPOINT_CAPACITY
 
+static RecordFiles contactFiles(FILESYSTEM* fs);   // the contacts' files, below
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(SIM_PLATFORM)
-static RecordFiles blobFiles(FILESYSTEM* fs);   // the advert blobs' files, below
+static RecordFiles blobFiles(FILESYSTEM* fs);      // the advert blobs' files, below
 #endif
 #include <target.h>     // radio_driver — repeater-profile freq bounds (getFreqBounds)
 
@@ -185,6 +188,133 @@ uint32_t DataStore::getStorageTotalKb() const {
 #endif
 }
 
+// ── Room for bulk files (StorageMap.h) ──
+namespace {
+struct FsGeo { uint32_t total = 0, used = 0, block = 0, prog = 0; };
+}
+
+// used: what's taken counted too (on littlefs a walk of every file's blocks).
+static bool fsGeo(FILESYSTEM* fs, FsGeo& g, bool used = true) {
+  if (!fs) return false;
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
+  const lfs_config* c = fs->_getFS()->cfg;
+  g.block = c->block_size;
+  g.prog = c->prog_size;
+  g.total = c->block_size * c->block_count;
+  if (used) g.used = (uint32_t)_getLfsUsedBlockCount(fs) * c->block_size;
+  return true;
+#elif defined(ESP32)
+  g.total = ESP32_FS.totalBytes();
+  g.used = ESP32_FS.usedBytes();
+  #ifdef ESP32_LITTLEFS
+  g.block = 4096; g.prog = 16;
+  #else
+  g.block = 256; g.prog = 256;   // SPIFFS: its pages
+  #endif
+  return true;
+#elif defined(RP2040_PLATFORM)
+  FSInfo info;
+  if (!fs->info(info)) return false;
+  g.total = info.totalBytes; g.used = info.usedBytes; g.block = info.blockSize; g.prog = info.pageSize;
+  return true;
+#elif defined(SIM_PLATFORM)
+  g.total = fs->totalBytes();
+  g.used = fs->usedBytes();
+  g.block = SimFS::BLOCK; g.prog = 256;
+  return true;
+#else
+  return false;
+#endif
+}
+
+uint32_t DataStore::blockSize(FILESYSTEM* fs) {
+  FsGeo g;
+  return fsGeo(fs, g, false) ? g.block : 4096;
+}
+
+// What the kept files on fs take now, counted as the map counts them. The
+// advert blobs kept a file per key (ESP32, RP2040) aren't walked: counted as
+// none, so all their room is held.
+uint32_t DataStore::keptUsed(FILESYSTEM* fs, uint32_t block) {
+  uint32_t n = 0;
+  auto add = [&](const char* p) {
+    if (!fs->exists(p)) return false;   // not opened: an ESP32 logs an error for a missing file
+    File f = openRead(fs, p);
+    if (!f) return false;
+    n += storage::fileBytes(f.size(), block) + storage::ENTRY_BYTES;
+    f.close();
+    return true;
+  };
+  char p[RecordFiles::PATH_LEN];
+  if (fs == _getContactsChannelsFS()) {
+    RecordFiles contacts = contactFiles(fs);
+    for (int k = 0; ; k++) { contacts.path(p, k, false); if (!add(p)) break; }
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(SIM_PLATFORM)
+    RecordFiles blobs = blobFiles(fs);
+    for (int k = 0; ; k++) { blobs.path(p, k, false); if (!add(p)) break; }
+#endif
+    add("/channels3");
+  }
+  if (fs == _fs) {
+    static const char* const PRIMARY[] = { "/prefs.json", "/identity/_main.id", "/_main.id", "/rtc_save",
+                                           "/scopes1", "/room_pw", "/battlearn", "/waypoints" };
+    for (const char* f : PRIMARY) add(f);
+  }
+  return n;
+}
+
+uint32_t DataStore::bulkRoom(FILESYSTEM* fs) {
+  if (!fs) return UINT32_MAX;
+  RoomCount* c = roomCount(fs);
+  if (c->fs != fs || c->room < bulkMargin(fs)) {
+    c->room = countRoom(fs);
+    c->fs = fs;
+  }
+  return c->room;
+}
+
+void DataStore::bulkSpent(FILESYSTEM* fs, uint32_t bytes) {
+  RoomCount* c = roomCount(fs);
+  if (c->fs != fs || c->room == UINT32_MAX) return;
+  c->room = c->room > bytes ? c->room - bytes : 0;
+}
+
+void DataStore::bulkFreed(FILESYSTEM* fs) {
+  if (fs) roomCount(fs)->fs = nullptr;
+}
+
+uint32_t DataStore::bulkMargin(FILESYSTEM* fs) {
+  FsGeo g;
+  if (!fsGeo(fs, g, false)) return 0;
+  const uint32_t m = g.total / 64;
+  return m > 8 * g.block ? m : 8 * g.block;
+}
+
+uint32_t DataStore::countRoom(FILESYSTEM* fs) {
+  FsGeo g;
+  if (!fsGeo(fs, g) || !g.total) return UINT32_MAX;
+  storage::Limits l;
+  l.contacts = _max_contacts;
+  l.channels = _max_channels;
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(SIM_PLATFORM)
+  l.blobs = MAX_BLOBRECS;
+  l.blob_files = (MAX_BLOBRECS + storage::BLOBS_PER_FILE - 1) / storage::BLOBS_PER_FILE;
+#else
+  l.blobs = l.blob_files = _max_contacts;   // a file a key
+#endif
+  l.waypoints = WAYPOINT_CAPACITY;
+  storage::Use u;
+  if (fs == _getContactsChannelsFS()) u = u + storage::contactsUse(l, g.block);
+  if (fs == _fs) u = u + storage::primaryUse(l, g.block);
+  const uint32_t free = g.total > g.used ? g.total - g.used : 0;
+  if (!u.files) return free;   // nothing kept there
+  const uint32_t reserve = storage::reserveBytes(u, g.block, g.prog);
+  // Free for twice the kept files' most: the room is more than that most, and
+  // what they take now (a file opened each, slow on the QSPI flash) not looked at.
+  if (free / 2 >= reserve) return free - reserve;
+  return storage::bulkRoom(g.total, g.used, reserve, keptUsed(fs, g.block));
+}
+
 File DataStore::openRead(const char* filename) {
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
   return _fs->open(filename, FILE_O_READ);
@@ -222,14 +352,17 @@ bool DataStore::commitFile(FILESYSTEM* fs, const char* tmp_path, const char* fin
 }
 
 bool DataStore::removeFile(const char* filename) {
+  bulkFreed(_fs);
   return _fs->remove(filename);
 }
 
 bool DataStore::removeFile(FILESYSTEM* fs, const char* filename) {
+  bulkFreed(fs);
   return fs->remove(filename);
 }
 
 bool DataStore::formatFileSystem() {
+  _rooms[0].fs = _rooms[1].fs = nullptr;
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
   if (_fsExtra == nullptr) {
     return _fs->format();
@@ -597,8 +730,8 @@ void DataStore::restoreRTCTime() {
 // rewrites only the files whose records changed (an advert: one file of 3.8 KB).
 // A contact's record is the same 152 bytes as in /contacts3, which an older
 // firmware's is moved from on the first load.
-static const int CONTACT_REC = 152;
-static const int CONTACTS_PER_FILE = 25;
+static const int CONTACT_REC = storage::CONTACT_REC;
+static const int CONTACTS_PER_FILE = storage::CONTACTS_PER_FILE;
 
 static RecordFiles contactFiles(FILESYSTEM* fs) {
   return RecordFiles(fs, "/contacts3", CONTACT_REC, CONTACTS_PER_FILE, "/contacts3");
@@ -991,7 +1124,8 @@ void DataStore::migrateToSecondaryFS() {
 // keep a file per key instead (below).
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(SIM_PLATFORM)
 
-static const int BLOBS_PER_FILE = 10;
+static const int BLOBS_PER_FILE = storage::BLOBS_PER_FILE;
+static_assert(sizeof(BlobRec) == storage::BLOB_REC, "StorageMap.h's blob record");
 
 static RecordFiles blobFiles(FILESYSTEM* fs) {
   return RecordFiles(fs, "/adv_blobs", sizeof(BlobRec), BLOBS_PER_FILE, "/adv_blobs");

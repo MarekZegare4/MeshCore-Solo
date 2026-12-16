@@ -318,7 +318,13 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
 #endif
     else if (command[4]) {
       if (!P.remove()) snprintf(reply, n, "Error, no language pack");
-      else { if (_listener) _listener->onLanguagePack(); snprintf(reply, n, "OK"); }
+      else {
+#if I18N_PACK_FILES
+        _store->bulkFreed(_store->getBulkFS());
+#endif
+        if (_listener) _listener->onLanguagePack();
+        snprintf(reply, n, "OK");
+      }
     } else if (!L) snprintf(reply, n, "> No language pack: English");
     else {
       time_t t = (time_t)P.activeStamp();

@@ -1475,8 +1475,8 @@ void UITask::savedTrailPopup(int idx) {
     char path[64];
     snprintf(path, sizeof(path), "%s/%s", navmap::TRAILS_DIR, navmap::s_st_names[idx]);
     if (FILE* f = fopen(path, "rb")) { navmap::FileRW io{ f }; ok = navmap::trailSummary(io, pts, m, secs, &prof, true); fclose(f); }
-  } else if (DataStore* ds = the_mesh.getDataStore()) {
-    File f = ds->openRead(TrailEngine::TRAIL_FILE);
+  } else if (the_mesh.getDataStore()) {
+    File f = TrailEngine::openSaved();
     if (f) { ok = navmap::trailSummary(f, pts, m, secs, &prof, true); f.close(); }
   }
   char dist[12], dur[12], info[64];
@@ -1505,7 +1505,7 @@ void UITask::savedTrailAction(uint8_t act) {
   if (act == navmap::TL_ST_DELETE) {
     if (!tapConfirmed(navmap::s_st_del_lbl, TR("Delete?"))) return;
     bool ok = idx >= 0 ? remove(path) == 0
-                       : (the_mesh.getDataStore() && the_mesh.getDataStore()->removeFile(TrailEngine::TRAIL_FILE));
+                       : TrailEngine::removeSaved();
     showToast(ok ? TR("Trail deleted") : TR("Delete failed"));
     savedTrailsPopup();
     return;
@@ -1577,7 +1577,7 @@ void UITask::navToolAction(uint8_t act) {
         break;
       }
       TrailEngine::FileResult r = tr.save();
-      showToast(r == TrailEngine::FILE_OK ? TR("Trail saved") : TR("Save failed"));
+      showToast(r == TrailEngine::FILE_OK ? TR("Trail saved") : r == TrailEngine::FILE_NO_ROOM ? TR("No room on flash") : TR("Save failed"));
       break;
     }
     case navmap::TL_TRAIL_LOAD: {

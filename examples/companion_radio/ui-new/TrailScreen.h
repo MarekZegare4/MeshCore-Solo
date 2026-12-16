@@ -355,7 +355,8 @@ private:
   }
   void handleSave() {
     TrailEngine::FileResult r = _task->core().trail.save();
-    _task->showAlert(r == TrailEngine::FILE_OK ? TR("Trail saved") : r == TrailEngine::FILE_NO_FS ? TR("FS unavailable") : TR("Save failed"), 800);
+    _task->showAlert(r == TrailEngine::FILE_OK ? TR("Trail saved") : r == TrailEngine::FILE_NO_FS ? TR("FS unavailable")
+                     : r == TrailEngine::FILE_NO_ROOM ? TR("No room on flash") : TR("Save failed"), 800);
   }
   void handleLoad() {
     TrailEngine::FileResult r = _task->core().trail.load();
@@ -371,9 +372,8 @@ private:
 
   void handleExportSaved() {
     if (!Serial) { _task->showAlert(TR("Connect USB first"), 1200); return; }
-    DataStore* ds = the_mesh.getDataStore();
-    if (!ds) { _task->showAlert(TR("FS unavailable"), 800); return; }
-    File f = ds->openRead(TRAIL_FILE);
+    if (!the_mesh.getDataStore()) { _task->showAlert(TR("FS unavailable"), 800); return; }
+    File f = TrailEngine::openSaved();
     if (!f) { _task->showAlert(TR("No saved trail"), 800); return; }
     BoundedSerialPrint out{300};
     size_t n = TrailStore::exportGpxFromFile(f, out, _task->waypoints());
@@ -392,8 +392,6 @@ private:
     else                         snprintf(alert, sizeof(alert), TR("GPX %u B - disc. app"), (unsigned)n);
     _task->showAlert(alert, 1500);
   }
-
-  static constexpr const char* TRAIL_FILE = "/trail";
 
   // Refresh the three settings/action labels in-place. Pointer identity is
   // preserved, so PopupMenu picks up the new text on the next render.

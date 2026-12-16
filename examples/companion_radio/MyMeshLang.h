@@ -72,7 +72,19 @@ void MyMesh::handleLangCommand(const uint8_t* frame, size_t len) {
   if (!P.available()) { writeErrFrame(ERR_CODE_UNSUPPORTED_CMD); return; }
   if (sub == BEGIN) {
     if (len < 6) { writeErrFrame(ERR_CODE_ILLEGAL_ARG); return; }
-    const i18n::pack::Packs::Result r = P.beginUpload(get32(&frame[2]));
+    const uint32_t size = get32(&frame[2]);
+    const i18n::pack::Packs::Result r = P.beginUpload(size);
+#if I18N_PACK_FILES
+    // A file on the bulk filesystem (StorageMap.h), beside the one in use:
+    // only with room for it, the contacts' and settings' most held for them.
+    // beginUpload() dropped the pack two back, so the room is counted again.
+    _store->bulkFreed(_store->getBulkFS());
+    if (r == i18n::pack::Packs::OK) {
+      FILESYSTEM* fs = _store->getBulkFS();
+      if (_store->bulkRoom(fs) < size + 4 * _store->blockSize(fs)) { P.abort(); writeErrFrame(ERR_CODE_TABLE_FULL); return; }
+      _store->bulkSpent(fs, size + _store->blockSize(fs));
+    }
+#endif
     if (r == i18n::pack::Packs::TOO_BIG) { writeErrFrame(ERR_CODE_ILLEGAL_ARG); return; }
     if (r != i18n::pack::Packs::OK) { writeErrFrame(ERR_CODE_FILE_IO_ERROR); return; }
     out_frame[i++] = RESP_CODE_LANG;
@@ -110,6 +122,12 @@ void MyMesh::handleLangCommand(const uint8_t* frame, size_t len) {
   } else {
     writeErrFrame(ERR_CODE_UNSUPPORTED_CMD);
   }
+#if I18N_PACK_FILES
+  // Ended, dropped or a pack deleted: files went, counted again. (An error's
+  // return above skips this: the count is then short, which only means it's
+  // counted again sooner.)
+  if (sub != BEGIN && !P.uploading()) _store->bulkFreed(_store->getBulkFS());
+#endif
 #else
   writeErrFrame(ERR_CODE_UNSUPPORTED_CMD);
 #endif

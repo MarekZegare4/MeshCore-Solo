@@ -113,6 +113,12 @@ public:
     auto it = _files.find(p);
     return it == _files.end() ? nullptr : &it->second;
   }
+  // The bytes of the files under p.
+  uint32_t bytesUnder(const std::string& p) const {
+    uint32_t n = 0;
+    for (const auto& e : _files) if (under(e.first, p)) n += (uint32_t)e.second.size();
+    return n;
+  }
   int dirsUnder(const std::string& p) const {
     int n = 0;
     for (const auto& d : _dirs) if (parent(d) == p) n++;

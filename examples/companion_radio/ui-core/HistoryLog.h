@@ -344,6 +344,10 @@ private:
            uint8_t path_len, const uint8_t* path, const char* text) {
     Log& l = w.l;
     if (w.f && (l.in_last >= segRecords(l) || w.n == WRITE_MAX) && !endWrite(w)) return false;
+    const int text_len = (int)strnlen(text, MSG_TEXT_BUF - 1);
+    const uint32_t bytes = sizeof(Rec) + pathBytes(path_len) + text_len + 1;
+    const bool new_seg = !w.f && (!l.last || l.in_last >= segRecords(l));
+    if (!haveRoom(bytes + (new_seg ? 3 * blockSize() : 0), w)) return false;   // a segment: its directory and file
     if (!w.f) {
       if (!l.last || l.in_last >= segRecords(l)) nextSegment(l);
       char p[24];
@@ -356,7 +360,7 @@ private:
       w.n = 0;
     }
     uint8_t buf[REC_MAX];
-    Rec r = { key, ts, msg_ts, flags, path_len, (uint8_t)strnlen(text, MSG_TEXT_BUF - 1) };
+    Rec r = { key, ts, msg_ts, flags, path_len, (uint8_t)text_len };
     int pn = pathBytes(path_len), n = 0;
     memcpy(buf, &r, sizeof(r));                  n += sizeof(r);
     memcpy(buf + n, path, pn);                   n += pn;
@@ -391,6 +395,40 @@ private:
     w.l.in_last = end < size ? segRecords(w.l) : (uint16_t)(w.in_last0 + k);
     w.n = 0;
     return all;
+  }
+
+  // Room (StorageMap.h): the log shares its filesystem with the contacts,
+  // channels and settings, whose most is held for them. Short of room for
+  // what's next and a margin, the oldest segments of the longer log go --
+  // never a log's newest (the one written to) -- till the margin is there
+  // again: the room is counted again only once that much has been written
+  // (DataStore::bulkRoom()). Nothing left to give and short of what's next:
+  // false, the record waits (as with the flash full).
+  uint32_t blockSize() {
+    DataStore* ds = the_mesh.getDataStore();
+    return ds ? ds->blockSize(_fs) : 4096;
+  }
+  void freed() {
+    DataStore* ds = the_mesh.getDataStore();
+    if (ds) ds->bulkFreed(_fs);
+  }
+  bool haveRoom(uint32_t need, const Writer&) {
+    DataStore* ds = the_mesh.getDataStore();
+    if (!ds) return true;
+    need += blockSize();   // a block more as it crosses into the next
+    const uint32_t want = need + ds->bulkMargin(_fs);
+    uint32_t room;
+    while ((room = ds->bulkRoom(_fs)) < want) {
+      Log* a = &_ch;
+      Log* b = &_dm;
+      if (b->last - b->first > a->last - a->first) { Log* t = a; a = b; b = t; }
+      Log* l = a->first && a->first < a->last ? a : b->first && b->first < b->last ? b : nullptr;
+      if (!l) break;
+      dropSegment(*l, l->first++);
+    }
+    if (room < need) return false;
+    ds->bulkSpent(_fs, need - blockSize());
+    return true;
   }
 
   void nextSegment(Log& l) {
@@ -447,6 +485,7 @@ private:
     _fs->remove(p);
     dirPath(l, seg, p, sizeof(p));
     rmdir(p);
+    freed();
   }
   // fn(kind, seg) for each segment file, by its full path: SPIFFS lists every
   // file under "/" flat, LittleFS a level at a time.
@@ -509,6 +548,7 @@ private:
     char p[24];
     dirPath(l, seg, p, sizeof(p));
     _fs->rmdir_r(p);
+    freed();
   }
   template <class F> void eachSegment(F fn) {
     File dir = _fs->open(ROOT, FILE_O_READ);
@@ -522,7 +562,7 @@ private:
     dir.close();
   }
   bool hasLog() { return _fs->exists(ROOT); }
-  void dropAll() { _fs->rmdir_r(ROOT); }
+  void dropAll() { _fs->rmdir_r(ROOT); freed(); }
 #endif
 
   // ── Reading ────────────────────────────────────────────────────────────────

@@ -163,8 +163,34 @@ class SimFS {
     return ok;
   }
 
+  // Bytes the files under path take, each in whole BLOCKs (a directory a block).
+  static uint64_t usedUnder(const std::string& path) {
+    DIR* d = opendir(path.c_str());
+    if (!d) return 0;
+    uint64_t n = BLOCK;
+    struct dirent* ent;
+    while ((ent = readdir(d)) != nullptr) {
+      std::string nm = ent->d_name;
+      if (nm == "." || nm == "..") continue;
+      std::string p = path + "/" + nm;
+      struct stat st;
+      if (stat(p.c_str(), &st) != 0) continue;
+      if (S_ISDIR(st.st_mode)) n += usedUnder(p);
+      else n += st.st_size ? (st.st_size + BLOCK - 1) / BLOCK * BLOCK : BLOCK;
+    }
+    closedir(d);
+    return n;
+  }
+
 public:
   explicit SimFS(const std::string& root) : _root(root) { mkdirsRecursive(root); }
+
+  // As a flash filesystem's: its size (capacity(), 16 MB unless a test makes
+  // it smaller, to see a full one) and what its files take (DataStore::bulkRoom()).
+  static const uint32_t BLOCK = 4096;
+  static uint32_t& capacity() { static uint32_t c = 16u << 20; return c; }
+  uint32_t totalBytes() const { return capacity(); }
+  uint32_t usedBytes() const { return (uint32_t)usedUnder(_root); }
 
   bool mkdir(const char* path) {
     mkdirsRecursive(fullPath(path));

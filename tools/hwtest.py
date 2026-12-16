@@ -759,6 +759,27 @@ def t_routes(d, out):
     return f"{len(pts)} points, {want:.0f} m, slot {slot}"
 
 
+@test("storage-room")
+def t_storage_room(d, out):
+    """The room the history, routes, saved trail and language pack may take (StorageMap.h), beside
+    what's held for the contacts and settings: counted whole (a walk of the filesystem), then kept,
+    so a history flush doesn't count it again."""
+    need_hooks(d)
+    r = d.cli.run("room")
+    if re.match(r"(?i)unknown", r):
+        raise Skip("no room hook")
+    m = re.match(r"^> (\d+),(\d+),(\d+),(\d+),(-?\d+)$", r)
+    check(m, f"room: {r!r}")
+    room, ms, kept, kept_ms, blocks = (int(x) for x in m.groups())
+    check(room != 0xFFFFFFFF, "the bulk filesystem's size unknown")
+    check(room > 0, "no room left for the history")
+    check(kept == room, f"kept as {kept}, counted {room}")
+    check(kept_ms < 5, f"the kept room took {kept_ms} ms")
+    check(ms < 5000, f"counting the room took {ms} ms")
+    used = f", {blocks} blocks used" if blocks >= 0 else ""
+    return f"{room // 1024} KB for the bulk files, counted in {ms} ms{used}, then kept"
+
+
 @test("lang-pack")
 def t_lang_pack(d, out):
     """A language pack (Polish, made from po/pl.po) put on: the screen in it, the console English; then the device as it was (its own pack made again from its .po)."""

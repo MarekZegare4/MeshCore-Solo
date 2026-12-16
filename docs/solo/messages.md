@@ -69,6 +69,11 @@ haven't read, its unread count gets a **+** (for example `48+`).
 > come back after a power-off. Scrolling past the oldest message of a
 > conversation goes on to the saved ones, twelve at a time; **Back** returns
 > to the newest.
+> The flash is shared with the contacts, channels and settings, and room for
+> all of them at their most is always kept: where the flash is small (the
+> Heltec T1's 100 KB beside up to 350 contacts) fewer messages fit than the
+> limit, the oldest going first. Planned routes and the saved trail share
+> that room too, and are refused with **No room on flash** when it's gone.
 >
 > Messages are saved within a minute of arriving, or sooner in a burst.
 > Cutting the power (the L1's switch, a pulled cable) can lose that last

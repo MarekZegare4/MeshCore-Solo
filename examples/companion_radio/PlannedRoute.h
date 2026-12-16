@@ -128,6 +128,7 @@ public:
     if (!f || !validSlot(slot)) return false;
     char p[8]; slotPath(slot, p, sizeof(p));
     bool ok = f->remove(p);
+    the_mesh.getDataStore()->bulkFreed(f);
     generation()++;
     return ok;
   }
@@ -163,15 +164,30 @@ public:
   // begin() -> add() count times -> finish(). abort() drops it. `import`: a
   // GPX import on the device, through its own .tmp, so it can't meet a USB
   // upload's half-written file (the upload's frames come over many loops).
+  // Room for a route of count points beside what's there (DataStore::bulkRoom(),
+  // StorageMap.h): the contacts' and settings' most is held for them, so on a
+  // small filesystem (the ExtraFS of the Heltec T1) a route can be refused.
+  // Its temp file and the slot's old file are there together until the rename.
+  // begin() says what it takes (DataStore::bulkSpent()); the old file it
+  // replaces, or the temp file an abort drops, gives room back (bulkFreed()).
+  static uint32_t bytesFor(uint16_t count) { return (uint32_t)count * sizeof(RoutePoint) + sizeof(RouteInfo); }
+  static bool roomFor(uint16_t count) {
+    FILESYSTEM* f = fs();
+    DataStore* ds = the_mesh.getDataStore();
+    if (!f || !ds) return false;
+    return ds->bulkRoom(f) >= bytesFor(count) + 4 * ds->blockSize(f);
+  }
+
   bool begin(int slot, uint16_t count, uint8_t flags, const char* name, bool import = false) {
     abort();
     FILESYSTEM* f = fs();
     DataStore* ds = the_mesh.getDataStore();
-    if (!f || !ds || !validSlot(slot) || count < 2 || count > MAX_POINTS) return false;
+    if (!f || !ds || !validSlot(slot) || count < 2 || count > MAX_POINTS || !roomFor(count)) return false;
     _slot = slot;
     _import = import;
     _file = new File(ds->openWrite(f, tmp()));
     if (!*_file) { delete _file; _file = nullptr; return false; }
+    ds->bulkSpent(f, bytesFor(count) + ds->blockSize(f));
     memset(&_info, 0, sizeof(_info));
     _info.magic = MAGIC;
     _info.version = VERSION;
@@ -221,6 +237,7 @@ public:
     char p[8]; slotPath(_slot, p, sizeof(p));
     if (ok) ok = ds->commitFile(fs(), tmp(), p);
     if (!ok) fs()->remove(tmp());
+    ds->bulkFreed(fs());
     generation()++;
     return ok;
   }
@@ -229,6 +246,7 @@ public:
     if (!_open) return;
     closeFile();
     if (fs()) fs()->remove(tmp());
+    if (DataStore* ds = the_mesh.getDataStore()) ds->bulkFreed(fs());
   }
 
   // The first empty slot, else -1. One an upload is still writing isn't.

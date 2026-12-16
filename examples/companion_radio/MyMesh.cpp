@@ -1573,6 +1573,16 @@ MyMesh::MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMe
 
 void MyMesh::begin() {
   BaseChatMesh::begin();
+#ifdef MAX_GROUP_CHANNELS
+  _store->setKeptLimits(MAX_CONTACTS, MAX_GROUP_CHANNELS);
+#else
+  _store->setKeptLimits(MAX_CONTACTS, 0);
+#endif
+#if defined(EXTRAFS) && defined(NRF52_PLATFORM)
+  // test/test_storage_budget runs the 100 KB ExtraFS with up to these
+  static_assert(MAX_CONTACTS <= 350 && MAX_GROUP_CHANNELS <= 40,
+                "more than test/test_storage_budget's ExtraFS keeps: raise its Limits and run it");
+#endif
 
   if (!_store->loadMainIdentity(self_id)) {
     self_id = radio_new_identity(); // create new random identity

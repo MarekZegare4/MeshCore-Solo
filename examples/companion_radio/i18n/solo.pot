@@ -640,7 +640,7 @@ msgstr ""
 #: examples/companion_radio/ui-new/HomeScreen.h:1902
 #: examples/companion_radio/ui-new/LiveShareScreen.h:132
 #: examples/companion_radio/ui-new/SkyView.h:222
-#: examples/companion_radio/ui-new/TrailScreen.h:482
+#: examples/companion_radio/ui-new/TrailScreen.h:480
 msgid "GPS is off"
 msgstr ""
 
@@ -733,7 +733,7 @@ msgstr ""
 #: examples/companion_radio/ui-new/NearbyScreen.h:1247
 #: examples/companion_radio/ui-new/ToolsScreen.h:132
 #: examples/companion_radio/ui-new/TrailScreen.h:158
-#: examples/companion_radio/ui-new/TrailScreen.h:448
+#: examples/companion_radio/ui-new/TrailScreen.h:446
 msgid "Trail"
 msgstr ""
 
@@ -2825,7 +2825,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/NavMap.h:1189
 #: examples/companion_radio/ui-new/BatteryCurveScreen.h:70
 #: examples/companion_radio/ui-new/StatusScreen.h:577
-#: examples/companion_radio/ui-new/TrailScreen.h:494
+#: examples/companion_radio/ui-new/TrailScreen.h:492
 msgid "Reset"
 msgstr ""
 
@@ -3268,13 +3268,13 @@ msgstr ""
 #: examples/companion_radio/ui-new/NearbyScreen.h:190
 #: examples/companion_radio/ui-new/RingtoneEditorScreen.h:81
 #: examples/companion_radio/ui-new/RoutesView.h:119
-#: examples/companion_radio/ui-new/TrailScreen.h:420
+#: examples/companion_radio/ui-new/TrailScreen.h:418
 msgid "Stop"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:421
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:428
-#: examples/companion_radio/ui-new/TrailScreen.h:420
+#: examples/companion_radio/ui-new/TrailScreen.h:418
 msgid "Start"
 msgstr ""
 
@@ -4595,7 +4595,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:429
 #: examples/companion_radio/ui-new/StatusScreen.h:212
-#: examples/companion_radio/ui-new/TrailScreen.h:408
+#: examples/companion_radio/ui-new/TrailScreen.h:406
 msgid "Speed"
 msgstr ""
 
@@ -4731,7 +4731,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:29
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:722
 #: examples/companion_radio/ui-new/SettingsScreen.h:730
-#: examples/companion_radio/ui-new/TrailScreen.h:516
+#: examples/companion_radio/ui-new/TrailScreen.h:514
 msgid "Settings"
 msgstr ""
 
@@ -5467,7 +5467,7 @@ msgid "Stop back"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1301
-#: examples/companion_radio/ui-new/TrailScreen.h:467
+#: examples/companion_radio/ui-new/TrailScreen.h:465
 msgid "Track back"
 msgstr ""
 
@@ -5529,13 +5529,13 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1539
 #: examples/companion_radio/ui-lvgl/NavMap.h:1586
-#: examples/companion_radio/ui-new/TrailScreen.h:362
+#: examples/companion_radio/ui-new/TrailScreen.h:363
 msgid "Trail loaded"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1539
 #: examples/companion_radio/ui-lvgl/NavMap.h:1586
-#: examples/companion_radio/ui-new/TrailScreen.h:363
+#: examples/companion_radio/ui-new/TrailScreen.h:364
 msgid "Load failed"
 msgstr ""
 
@@ -5557,12 +5557,17 @@ msgid "Trail saved"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1580
-#: examples/companion_radio/ui-new/TrailScreen.h:358
+#: examples/companion_radio/ui-new/TrailScreen.h:359
+msgid "No room on flash"
+msgstr ""
+
+#: examples/companion_radio/ui-lvgl/NavMap.h:1580
+#: examples/companion_radio/ui-new/TrailScreen.h:359
 msgid "Save failed"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1586
-#: examples/companion_radio/ui-new/TrailScreen.h:363
+#: examples/companion_radio/ui-new/TrailScreen.h:364
 #: examples/companion_radio/ui-new/TrailScreen.h:377
 msgid "No saved trail"
 msgstr ""
@@ -5605,7 +5610,7 @@ msgid "Places"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1705
-#: examples/companion_radio/ui-new/TrailScreen.h:461
+#: examples/companion_radio/ui-new/TrailScreen.h:459
 msgid "Mark here"
 msgstr ""
 
@@ -7205,7 +7210,7 @@ msgstr ""
 #: examples/companion_radio/ui-new/HomeScreen.h:1904
 #: examples/companion_radio/ui-new/LiveShareScreen.h:134
 #: examples/companion_radio/ui-new/PopupMenu.h:85
-#: examples/companion_radio/ui-new/TrailScreen.h:484
+#: examples/companion_radio/ui-new/TrailScreen.h:482
 msgid "Cancel"
 msgstr ""
 
@@ -7853,7 +7858,7 @@ msgstr ""
 #: examples/companion_radio/ui-new/BatteryCurveScreen.h:55
 #: examples/companion_radio/ui-new/BatteryCurveScreen.h:63
 #: examples/companion_radio/ui-new/SettingsScreen.h:535
-#: examples/companion_radio/ui-new/TrailScreen.h:412
+#: examples/companion_radio/ui-new/TrailScreen.h:410
 msgid "Manual"
 msgstr ""
 
@@ -8198,7 +8203,7 @@ msgid "Lon"
 msgstr ""
 
 #: examples/companion_radio/ui-new/HomeScreen.h:1043
-#: examples/companion_radio/ui-new/TrailScreen.h:628
+#: examples/companion_radio/ui-new/TrailScreen.h:626
 #, c-format
 msgid "%luh %02lum"
 msgstr ""
@@ -8212,8 +8217,8 @@ msgid "Rec"
 msgstr ""
 
 #: examples/companion_radio/ui-new/HomeScreen.h:1046
-#: examples/companion_radio/ui-new/TrailScreen.h:636
-#: examples/companion_radio/ui-new/TrailScreen.h:637
+#: examples/companion_radio/ui-new/TrailScreen.h:634
+#: examples/companion_radio/ui-new/TrailScreen.h:635
 msgid "Points"
 msgstr ""
 
@@ -8313,7 +8318,7 @@ msgid "Contact not found"
 msgstr ""
 
 #: examples/companion_radio/ui-new/HomeScreen.h:1903
-#: examples/companion_radio/ui-new/TrailScreen.h:483
+#: examples/companion_radio/ui-new/TrailScreen.h:481
 msgid "Enable GPS"
 msgstr ""
 
@@ -8789,8 +8794,8 @@ msgstr ""
 #: examples/companion_radio/ui-new/NearbyScreen.h:183
 #: examples/companion_radio/ui-new/NearbyScreen.h:185
 #: examples/companion_radio/ui-new/NearbyScreen.h:721
-#: examples/companion_radio/ui-new/TrailScreen.h:410
-#: examples/companion_radio/ui-new/TrailScreen.h:418
+#: examples/companion_radio/ui-new/TrailScreen.h:408
+#: examples/companion_radio/ui-new/TrailScreen.h:416
 msgid "ON"
 msgstr ""
 
@@ -8798,8 +8803,8 @@ msgstr ""
 #: examples/companion_radio/ui-new/NearbyScreen.h:185
 #: examples/companion_radio/ui-new/NearbyScreen.h:721
 #: examples/companion_radio/ui-new/StatusScreen.h:187
-#: examples/companion_radio/ui-new/TrailScreen.h:410
-#: examples/companion_radio/ui-new/TrailScreen.h:418
+#: examples/companion_radio/ui-new/TrailScreen.h:408
+#: examples/companion_radio/ui-new/TrailScreen.h:416
 msgid "OFF"
 msgstr ""
 
@@ -9880,13 +9885,13 @@ msgid "Tracking started"
 msgstr ""
 
 #: examples/companion_radio/ui-new/TrailScreen.h:358
-#: examples/companion_radio/ui-new/TrailScreen.h:362
+#: examples/companion_radio/ui-new/TrailScreen.h:363
 #: examples/companion_radio/ui-new/TrailScreen.h:375
 msgid "FS unavailable"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:366
-#: examples/companion_radio/ui-new/TrailScreen.h:373
+#: examples/companion_radio/ui-new/TrailScreen.h:367
+#: examples/companion_radio/ui-new/TrailScreen.h:374
 msgid "Connect USB first"
 msgstr ""
 
@@ -9904,181 +9909,181 @@ msgstr ""
 msgid "GPX %u B - disc. app"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:403
+#: examples/companion_radio/ui-new/TrailScreen.h:401
 #, c-format
 msgid "Min dist: %s"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:408
+#: examples/companion_radio/ui-new/TrailScreen.h:406
 #, c-format
 msgid "Readout: %s"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:408
+#: examples/companion_radio/ui-new/TrailScreen.h:406
 msgid "Pace"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:410
+#: examples/companion_radio/ui-new/TrailScreen.h:408
 #, c-format
 msgid "Grid: %s"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:412
+#: examples/companion_radio/ui-new/TrailScreen.h:410
 #, c-format
 msgid "View: %s"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:414
+#: examples/companion_radio/ui-new/TrailScreen.h:412
 #, c-format
 msgid "Auto-pause: %s"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:416
+#: examples/companion_radio/ui-new/TrailScreen.h:414
 #, c-format
 msgid "Mark avg: %s"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:418
+#: examples/companion_radio/ui-new/TrailScreen.h:416
 #, c-format
 msgid "Auto-save: %s"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:420
+#: examples/companion_radio/ui-new/TrailScreen.h:418
 #, c-format
 msgid "%s tracking"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:452
+#: examples/companion_radio/ui-new/TrailScreen.h:450
 msgid "Track back guide"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:452
+#: examples/companion_radio/ui-new/TrailScreen.h:450
 msgid "Route guide"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:459
+#: examples/companion_radio/ui-new/TrailScreen.h:457
 msgid "Zoom in"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:459
+#: examples/companion_radio/ui-new/TrailScreen.h:457
 msgid "Zoom out"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:464
+#: examples/companion_radio/ui-new/TrailScreen.h:462
 msgid "Waypoints..."
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:466
+#: examples/companion_radio/ui-new/TrailScreen.h:464
 msgid "Stop track back"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:469
+#: examples/companion_radio/ui-new/TrailScreen.h:467
 msgid "Routes..."
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:471
+#: examples/companion_radio/ui-new/TrailScreen.h:469
 msgid "Share my pos"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:472
+#: examples/companion_radio/ui-new/TrailScreen.h:470
 msgid "Trail file..."
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:473
+#: examples/companion_radio/ui-new/TrailScreen.h:471
 msgid "Settings..."
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:483
+#: examples/companion_radio/ui-new/TrailScreen.h:481
 msgid "Enable GPS & start"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:494
+#: examples/companion_radio/ui-new/TrailScreen.h:492
 msgid "Reset trail?"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:501
+#: examples/companion_radio/ui-new/TrailScreen.h:499
 msgid "Trail file"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:503
+#: examples/companion_radio/ui-new/TrailScreen.h:501
 msgid "Save trail"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:504
+#: examples/companion_radio/ui-new/TrailScreen.h:502
 msgid "Load trail"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:505
+#: examples/companion_radio/ui-new/TrailScreen.h:503
 msgid "Export (live)"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:506
+#: examples/companion_radio/ui-new/TrailScreen.h:504
 msgid "Export (saved)"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:507
+#: examples/companion_radio/ui-new/TrailScreen.h:505
 msgid "Reset trail"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:595
+#: examples/companion_radio/ui-new/TrailScreen.h:593
 #, c-format
 msgid "Avg: %u mph"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:596
+#: examples/companion_radio/ui-new/TrailScreen.h:594
 #, c-format
 msgid "Avg: %u km/h"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:604
+#: examples/companion_radio/ui-new/TrailScreen.h:602
 #, c-format
 msgid "Pace: --:-- %s"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:610
+#: examples/companion_radio/ui-new/TrailScreen.h:608
 #, c-format
 msgid "Pace: %u:%02u %s"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:627
+#: examples/companion_radio/ui-new/TrailScreen.h:625
 #, c-format
 msgid "%lum %02lus"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:630
+#: examples/companion_radio/ui-new/TrailScreen.h:628
 msgid "stopped"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:630
+#: examples/companion_radio/ui-new/TrailScreen.h:628
 msgid "paused"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:631
+#: examples/companion_radio/ui-new/TrailScreen.h:629
 msgid "waiting fix"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:631
+#: examples/companion_radio/ui-new/TrailScreen.h:629
 msgid "tracking"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:675
+#: examples/companion_radio/ui-new/TrailScreen.h:673
 msgid "No altitude yet"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:709
+#: examples/companion_radio/ui-new/TrailScreen.h:707
 #, c-format
 msgid "max %d m"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:723
+#: examples/companion_radio/ui-new/TrailScreen.h:721
 msgid "No trail yet"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:750
+#: examples/companion_radio/ui-new/TrailScreen.h:748
 msgid "start"
 msgstr ""
 
-#: examples/companion_radio/ui-new/TrailScreen.h:910
+#: examples/companion_radio/ui-new/TrailScreen.h:908
 msgid "No GPS / no trail"
 msgstr ""
 

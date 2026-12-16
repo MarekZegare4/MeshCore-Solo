@@ -20,7 +20,10 @@
 //   guidesave <ms>             the guide saves progress at most this often (2 min; till a restart)
 //   trackback                  Track back: the trail walked backwards, as Trail > Track back
 //   trail on|off|clear         record the trail, stop, empty it (as Trail's own actions)
+//   trail save|load            Trail > Save / Load: "> <TrailEngine::FileResult>"
 //   trail                      "> <recording 0/1>,<points>"
+//   room                       the bulk FS's room counted: "> <bytes>,<ms>,<bytes kept>,<ms>,<used blocks>"
+//                              (DataStore::bulkRoom(): counted whole, then as kept)
 //   usb [clear]                the USB serial's frames since boot (or the last clear):
 //                              "> <sent>,<cut at the 300 ms limit>,<over 50 ms>,<longest ms>"
 //   mem                        "> <free heap>,<total>,<stack free>,<uptime s>" (0: unknown;
@@ -127,6 +130,10 @@
 #endif
 
 extern uint32_t g_loop_passes, g_loop_busy_us;   // main.cpp
+
+#if defined(NRF52_PLATFORM)
+lfs_ssize_t _getLfsUsedBlockCount(FILESYSTEM* fs);   // DataStore.cpp
+#endif
 
 namespace testhooks {
 
@@ -892,8 +899,29 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     if (!strcmp(a, "on")) core.trail.setActive(true);
     else if (!strcmp(a, "off")) core.trail.setActive(false);
     else if (!strcmp(a, "clear")) core.trail.reset();
-    else { snprintf(reply, n, "Error, trail on/off/clear"); return true; }
+    else if (!strcmp(a, "save")) { snprintf(reply, n, "> %d", (int)core.trail.save()); return true; }
+    else if (!strcmp(a, "load")) { snprintf(reply, n, "> %d", (int)core.trail.load()); return true; }
+    else { snprintf(reply, n, "Error, trail on/off/clear/save/load"); return true; }
     snprintf(reply, n, "OK");
+    return true;
+  }
+  if (!strcmp(cmd, "room")) {
+    DataStore* ds = the_mesh.getDataStore();
+    if (!ds) { snprintf(reply, n, "Error, no DataStore"); return true; }
+    FILESYSTEM* fs = ds->getBulkFS();
+    ds->bulkFreed(fs);   // a whole count, then the kept one
+    const uint32_t t0 = millis();
+    const uint32_t room = ds->bulkRoom(fs);
+    const uint32_t t1 = millis();
+    const uint32_t again = ds->bulkRoom(fs);
+    const uint32_t t2 = millis();
+#if defined(NRF52_PLATFORM)
+    const long blocks = (long)_getLfsUsedBlockCount(fs);
+#else
+    const long blocks = -1;
+#endif
+    snprintf(reply, n, "> %lu,%lu,%lu,%lu,%ld", (unsigned long)room, (unsigned long)(t1 - t0),
+             (unsigned long)again, (unsigned long)(t2 - t1), blocks);
     return true;
   }
   if (!strcmp(cmd, "loops")) {

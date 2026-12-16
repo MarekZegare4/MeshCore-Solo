@@ -25,9 +25,34 @@ struct FakeClock {
   uint32_t getCurrentTime() const { return now; }
 };
 
+// DataStore::bulkRoom(): the bytes the log may still take, here room_limit
+// less what its files hold (the contacts' share of the flash held, StorageMap.h),
+// kept as DataStore keeps it: counted once (counts), taken down by what the
+// log says it spends, counted again after a remove or below the margin.
 struct DataStore {
   Adafruit_LittleFS* fs = nullptr;
+  uint32_t room_limit = UINT32_MAX;
+  uint32_t margin = 512;
+  bool counted = false;
+  uint32_t room = 0;
+  int counts = 0;
   Adafruit_LittleFS* getSecondaryFS() { return fs; }
+  void setRoom(uint32_t limit) { room_limit = limit; counted = false; }   // as a route removed would
+  uint32_t bulkRoom(Adafruit_LittleFS*) {
+    if (!counted || room < margin) {
+      counts++;
+      counted = true;
+      if (room_limit == UINT32_MAX) room = UINT32_MAX;
+      else { const uint32_t used = fs->bytesUnder("/h"); room = used < room_limit ? room_limit - used : 0; }
+    }
+    return room;
+  }
+  void bulkSpent(Adafruit_LittleFS*, uint32_t bytes) {
+    if (counted && room != UINT32_MAX) room = room > bytes ? room - bytes : 0;
+  }
+  void bulkFreed(Adafruit_LittleFS*) { counted = false; }
+  uint32_t bulkMargin(Adafruit_LittleFS*) { return margin; }
+  uint32_t blockSize(Adafruit_LittleFS*) { return 128; }
 };
 
 struct FakeMesh {
@@ -453,6 +478,52 @@ TEST_F(Log, KeepOffFromLostSettingsKeepsTheLog) {
 }
 
 // ── The flash failing ──────────────────────────────────────────────────────
+
+// The log shares the flash with the contacts, whose most is held for them
+// (StorageMap.h): short of room, its oldest segments go, the newest stay.
+TEST_F(Log, ALogShortOfRoomDropsItsOldestSegments) {
+  the_mesh.store.setRoom(6000);
+  char t[48];
+  for (int i = 0; i < 400; i++) {
+    snprintf(t, sizeof(t), "message %d, a few words more", i);
+    ch(0, t);
+  }
+  log->onShutdown();
+  EXPECT_LE(fs.bytesUnder("/h"), 6000u);
+  EXPECT_LT(fs.dirsUnder("/h"), SEGMENTS) << "a segment past what the room holds was kept";
+  restart();
+  ASSERT_FALSE(chTexts(0).empty());
+  EXPECT_EQ(chTexts(0).back(), "message 399, a few words more");
+  EXPECT_EQ((int)chTexts(0).size(), CH_RING);
+}
+
+// Counting the room walks the filesystem (seconds on a full QSPI flash): it's
+// counted once and kept, not counted for each flush.
+TEST_F(Log, TheRoomIsntCountedForEachFlush) {
+  the_mesh.store.setRoom(1000000);
+  char t[48];
+  for (int i = 0; i < 60; i++) {
+    snprintf(t, sizeof(t), "message %d", i);
+    ch(0, t);
+    tick(HistoryLog::SAVE_DELAY_MS + 1);
+  }
+  EXPECT_LE(the_mesh.store.counts, 2) << "counted again with room to spare";
+  restart();
+  EXPECT_EQ(chTexts(0).back(), "message 59");
+}
+
+TEST_F(Log, NoRoomAtAllTheMessagesWait) {
+  the_mesh.store.setRoom(0);
+  ch(0, "waiting");
+  tick(HistoryLog::SAVE_DELAY_MS + 1);
+  EXPECT_EQ(fs.bytesUnder("/h"), 0u);
+  the_mesh.store.setRoom(UINT32_MAX);   // a contact or a route removed
+  tick(HistoryLog::SAVE_DELAY_MS + 1);
+  EXPECT_GT(fs.bytesUnder("/h"), 0u);
+  restart();
+  ASSERT_EQ(chTexts(0).size(), 1u);
+  EXPECT_EQ(chTexts(0)[0], "waiting");
+}
 
 TEST_F(Log, AFailedWriteIsTriedAgain) {
   dmIn(KEY_A, "d0");

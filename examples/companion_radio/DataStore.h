@@ -76,11 +76,38 @@ public:
   static bool commitFile(FILESYSTEM* fs, const char* tmp_path, const char* final_path);
   bool removeFile(const char* filename);
   bool removeFile(FILESYSTEM* fs, const char* filename);
+  // Room for bulk files (StorageMap.h): what the kept messages, the routes
+  // and the saved trail may still take on fs, the most the contacts, channels,
+  // blobs and settings there may yet need held back. MyMesh gives the limits
+  // it keeps them to (setKeptLimits()). No limit known: UINT32_MAX.
+  //
+  // Counting it walks the filesystem (littlefs has no free count), seconds
+  // on a full QSPI flash: it's counted once and then kept. Whoever writes a
+  // bulk file says so (bulkSpent(), counted before the write), whoever
+  // removes one too (bulkFreed(): counted again when next asked). The kept
+  // files' own writes change nothing: their room is held whether used or not.
+  // Below bulkMargin() it's counted each time it's asked: near full, what the
+  // writers said may be short of what littlefs took.
+  void setKeptLimits(uint32_t max_contacts, uint32_t max_channels) {
+    _max_contacts = max_contacts; _max_channels = max_channels;
+    _rooms[0].fs = _rooms[1].fs = nullptr;
+  }
+  uint32_t bulkRoom(FILESYSTEM* fs);
+  void bulkSpent(FILESYSTEM* fs, uint32_t bytes);
+  void bulkFreed(FILESYSTEM* fs);
+  uint32_t bulkMargin(FILESYSTEM* fs);
+  uint32_t blockSize(FILESYSTEM* fs);   // a file's least: what a new file or directory costs
   uint32_t getStorageUsedKb() const;
   uint32_t getStorageTotalKb() const;
   void saveRTCTime();
   void restoreRTCTime();
 
 private:
+  uint32_t _max_contacts = 0, _max_channels = 0;
+  struct RoomCount { FILESYSTEM* fs = nullptr; uint32_t room = 0; };   // fs null: not counted
+  RoomCount _rooms[2];   // the primary filesystem's, the extra one's
+  RoomCount* roomCount(FILESYSTEM* fs) { return fs == _fs ? &_rooms[0] : &_rooms[1]; }
+  uint32_t countRoom(FILESYSTEM* fs);
+  uint32_t keptUsed(FILESYSTEM* fs, uint32_t block);
   FILESYSTEM* _getContactsChannelsFS() const { if (_fsExtra) return _fsExtra; return _fs;};
 };
