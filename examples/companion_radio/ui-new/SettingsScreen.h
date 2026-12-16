@@ -2,6 +2,9 @@
 // Custom screen — not part of upstream UITask.cpp
 // Included by UITask.cpp after SensorPlaceholders.h is defined.
 
+#if defined(GDFU_PROXY) && defined(NRF52_PLATFORM)
+#include <helpers/gdfu/GdfuProxy.h>   // Settings > System > GDFU proxy
+#endif
 #include "../Features.h"
 #include "../RadioPresets.h"
 #include "RadioParamsEditor.h"
@@ -57,6 +60,9 @@ class SettingsScreen : public UIScreen {
     SCHEMA_SYSTEM,    // power, units
     BATT_CURVE,
     REBOOT,
+#if defined(GDFU_PROXY) && defined(NRF52_PLATFORM)
+    GDFU_PROXY_MODE,  // restart as a GDFU proxy (helpers/gdfu)
+#endif
     FACTORY_RESET,
     // Keyboard section
     SECTION_KEYBOARD,
@@ -536,6 +542,10 @@ class SettingsScreen : public UIScreen {
       val(TR("Batt curve"), i18n::tr(p ? SRC[battlearn::source(p->batt_curve_mv, p->batt_curve_src)] : SRC[0]));
     } else if (item == REBOOT) {
       display.print(TR("Reboot"));   // action row: Enter reboots this device
+#if defined(GDFU_PROXY) && defined(NRF52_PLATFORM)
+    } else if (item == GDFU_PROXY_MODE) {
+      display.print(TR("GDFU proxy"));   // action row: Enter restarts as a radio update proxy
+#endif
     } else if (item == FACTORY_RESET) {
       display.print(TR("Factory reset"));   // action row: asks twice, then erases everything
     } else if (item == OWN_POSITION) {
@@ -1207,6 +1217,14 @@ public:
       _task->shutdown(true);   // flushes prefs/RTC/contacts/trail, then reboots -- single choke point
       return true;
     }
+#if defined(GDFU_PROXY) && defined(NRF52_PLATFORM)
+    if (_selected == GDFU_PROXY_MODE && enter) {
+      _task->showAlert(TR("GDFU proxy..."), 800);
+      gdfuProxyRequestBoot();
+      _task->shutdown(true);   // flushes like Reboot; the proxy runs until the next reset
+      return true;
+    }
+#endif
     if (_selected == FACTORY_RESET && enter) {
       _reset_stage = 1;
       _reset_confirm.beginConfirm(TR("Erase everything?"), TR("Erase"));

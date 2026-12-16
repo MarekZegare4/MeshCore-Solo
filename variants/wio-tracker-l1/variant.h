@@ -142,4 +142,17 @@ extern const int MISO;
 extern const int MOSI;
 extern const int SCK;
 
+
+#ifdef GDFU_PROXY
+// GDFU proxy (helpers/gdfu), entered from Settings > System > GDFU proxy.
+// { NSS, RESET, BUSY, DIO1, RXEN, reset delay ms, profile mask (433|868), default profile,
+//   PA gain dB, LED, release string, SCK, MISO, MOSI }
+  #ifndef GDFU_PROXY_PROFILE
+    #define GDFU_PROXY_PROFILE 2
+  #endif
+  #define GDFU_PROXY_BOARD_CONFIG   { P_LORA_NSS, P_LORA_RESET, P_LORA_BUSY, P_LORA_DIO_1, SX126X_RXEN, 15, \
+                                      0x03, GDFU_PROXY_PROFILE, 0, PIN_LED, "solo-wiol1-proxy-1.0", \
+                                      P_LORA_SCLK, P_LORA_MISO, P_LORA_MOSI }
+#endif
+
 #endif
