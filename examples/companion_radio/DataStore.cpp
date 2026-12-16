@@ -614,7 +614,12 @@ static void removeTree(FILESYSTEM* fs, const char* path) {
 }
 #endif
 static void removeStrayDir(FILESYSTEM* fs, const char* path) {
-#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(ESP32)
+#if defined(ESP32) && !defined(ESP32_LITTLEFS)
+  // SPIFFS has no folders: what Meshtastic kept "in" /prefs are files named
+  // /prefs/..., no hindrance to /prefs.json. (And any path opens there as a
+  // folder, so the walk below would only try to remove one.)
+  (void)fs; (void)path;
+#elif defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(ESP32)
 #if defined(ESP32)
   File f = fs->open(path, "r", false);
 #else

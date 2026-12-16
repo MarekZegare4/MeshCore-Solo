@@ -7,6 +7,20 @@ void RecordFiles::path(char* buf, int k, bool tmp) const {
   snprintf(buf, PATH_LEN, tmp ? "%s_%d.tmp" : "%s_%d", _base, k);
 }
 
+// Only what's there removed or opened: an ESP32 logs an error for a missing
+// file, and the marker, a temp file or the file past the last often isn't.
+static void removeIf(FILESYSTEM* fs, const char* p) {
+  if (fs->exists(p)) fs->remove(p);
+}
+static File openIf(FILESYSTEM* fs, const char* p) {
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
+  if (!fs->exists(p)) return File(*fs);
+#else
+  if (!fs->exists(p)) return File();
+#endif
+  return DataStore::openRead(fs, p);
+}
+
 // A restart between a commit's remove and rename (the platforms that can't
 // rename over a file) leaves only the temp file, whole.
 static void recover(FILESYSTEM* fs, const char* tmp, const char* final_path) {
@@ -14,7 +28,7 @@ static void recover(FILESYSTEM* fs, const char* tmp, const char* final_path) {
 }
 
 uint32_t RecordFiles::recordsIn(const char* p) {
-  File f = DataStore::openRead(_fs, p);
+  File f = openIf(_fs, p);
   if (!f) return 0;
   const uint32_t n = f.size() / _rec;
   f.close();
@@ -52,7 +66,7 @@ bool RecordFiles::copyLegacyFile(int k, uint32_t legacy_records) {
   in.close();
   out.close();
   if (ok && DataStore::commitFile(_fs, t, p)) return true;
-  _fs->remove(t);
+  removeIf(_fs, t);
   return false;
 }
 
@@ -65,7 +79,7 @@ bool RecordFiles::migrateLegacy() {
   snprintf(lt, sizeof(lt), "%s.tmp", _legacy);
   snprintf(mark, sizeof(mark), "%s.mv", _base);
   recover(_fs, lt, _legacy);
-  if (!_fs->exists(_legacy)) { _fs->remove(mark); return true; }
+  if (!_fs->exists(_legacy)) { removeIf(_fs, mark); return true; }
   if (!_fs->exists(mark)) {
     removeFrom(0);
     File m = DataStore::openWrite(_fs, mark);
@@ -89,9 +103,9 @@ bool RecordFiles::migrateLegacy() {
   for (int k = 0; k < files; k++)
     if (!copyLegacyFile(k, total)) return false;   // the legacy file still whole
 #endif
-  _fs->remove(_legacy);
-  _fs->remove(lt);
-  _fs->remove(mark);
+  removeIf(_fs, _legacy);
+  removeIf(_fs, lt);
+  removeIf(_fs, mark);
   return true;
 }
 
@@ -118,7 +132,7 @@ void RecordFiles::load(Sink& sink) {
     path(p, k, false);
     path(t, k, true);
     recover(_fs, t, p);
-    File f = DataStore::openRead(_fs, p);
+    File f = openIf(_fs, p);   // past the last: none
     if (!f) break;
     for (int j = 0; j < _per && f.read(r, _rec) == _rec; j++)
       if (!sink.take(i++, r)) { f.close(); return; }
@@ -135,7 +149,7 @@ bool RecordFiles::saveFile(int k, Source& src, uint32_t* idx, int* n) {
   path(p, k, false);
   path(t, k, true);
   uint8_t r[MAX_REC], old[MAX_REC];
-  File f = DataStore::openRead(_fs, p);
+  File f = openIf(_fs, p);   // a new last file: none yet
   bool same = (bool)f;
   uint32_t i = *idx;
   int kept = 0;
@@ -164,7 +178,7 @@ bool RecordFiles::saveFile(int k, Source& src, uint32_t* idx, int* n) {
   }
   out.close();
   if (ok && DataStore::commitFile(_fs, t, p)) return true;
-  _fs->remove(t);   // the file's previous contents stay
+  removeIf(_fs, t);   // the file's previous contents stay
   return false;
 }
 
@@ -172,10 +186,10 @@ void RecordFiles::removeFrom(int k) {
   char p[PATH_LEN];
   for (;; k++) {
     path(p, k, true);
-    _fs->remove(p);
+    removeIf(_fs, p);
     path(p, k, false);
     if (!_fs->exists(p)) break;
-    _fs->remove(p);
+    removeIf(_fs, p);
   }
 }
 
@@ -197,7 +211,7 @@ bool RecordFiles::save(Source& src) {
 bool RecordFiles::read(uint32_t i, uint8_t* r) {
   char p[PATH_LEN];
   path(p, (int)(i / _per), false);
-  File f = DataStore::openRead(_fs, p);
+  File f = openIf(_fs, p);
   if (!f) return false;
   const bool ok = f.seek((i % _per) * _rec) && f.read(r, _rec) == _rec;
   f.close();
@@ -211,7 +225,7 @@ bool RecordFiles::write(uint32_t i, const uint8_t* r) {
   path(p, k, false);
   path(t, k, true);
   recover(_fs, t, p);
-  File in = DataStore::openRead(_fs, p);
+  File in = openIf(_fs, p);
   const int had = in ? (int)(in.size() / _rec) : 0;
   File out = DataStore::openWrite(_fs, t);
   if (!out) { if (in) in.close(); return false; }
@@ -230,6 +244,6 @@ bool RecordFiles::write(uint32_t i, const uint8_t* r) {
   if (in) in.close();
   out.close();
   if (ok && DataStore::commitFile(_fs, t, p)) return true;
-  _fs->remove(t);
+  removeIf(_fs, t);
   return false;
 }

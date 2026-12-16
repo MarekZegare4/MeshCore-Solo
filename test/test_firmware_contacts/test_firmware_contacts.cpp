@@ -87,6 +87,24 @@ TEST(Contacts, TwentyFiveToAFile) {
   expectLoads(h, h.list);
 }
 
+// The ESP32's SPIFFS opens a path that isn't there as an empty folder: the
+// files past the last have to be told by exists(), or loading them never ends
+// (32cbf28b: every SPIFFS board hung at boot).
+TEST(Contacts, OnSpiffsTheListEndsWhereItsFilesDo) {
+  clearFiles();
+  SimFS::spiffsLike() = true;
+  Host h = withContacts(60);
+  the_mesh.getDataStore()->saveContacts(&h);
+  h.list[30].lastmod += 5;
+  the_mesh.getDataStore()->saveContacts(&h);
+  expectLoads(h, h.list);
+  h.list.resize(20);   // its last files go
+  the_mesh.getDataStore()->saveContacts(&h);
+  expectLoads(h, h.list);
+  SimFS::spiffsLike() = false;
+  EXPECT_FALSE(fsys::exists(file(1)));
+}
+
 TEST(Contacts, OnlyTheChangedFileIsWritten) {
   clearFiles();
   Host h = withContacts(60);

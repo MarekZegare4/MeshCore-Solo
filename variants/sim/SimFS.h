@@ -26,6 +26,7 @@ class SimFile : public Stream {
   FILE* _fp = nullptr;
   DIR* _dir = nullptr;
   bool _is_dir = false;
+  bool _phantom = false;  // SPIFFS's answer for a path that isn't there (SimFS::spiffsLike())
   std::string _dirpath;   // full on-disk path, directory mode only
   std::string _name;      // basename
   size_t _size = 0;
@@ -37,7 +38,7 @@ class SimFile : public Stream {
 public:
   SimFile() { }
 
-  operator bool() const { return _fp != nullptr || _dir != nullptr; }
+  operator bool() const { return _fp != nullptr || _dir != nullptr || _phantom; }
 
   bool isDirectory() { return _is_dir; }
   const char* name() { return _name.c_str(); }
@@ -97,6 +98,7 @@ public:
   void close() {
     if (_fp) { fclose(_fp); _fp = nullptr; }
     if (_dir) { closedir(_dir); _dir = nullptr; }
+    _phantom = false;
   }
 };
 
@@ -221,6 +223,12 @@ public:
   // Matches the ESP32 fs::FS::open(path, mode, create) shape that
   // DataStore.cpp/IdentityStore.cpp's platform-agnostic "#else" fallback
   // branches already call.
+  // As the ESP32's SPIFFS answers: a path that isn't there opens for reading
+  // as an empty folder (SPIFFS has none, so any path may be one), true as a
+  // File, nothing to read. Code that opens files till one fails never stops
+  // there: it has to ask exists() (32cbf28b hung every SPIFFS board at boot).
+  static bool& spiffsLike() { static bool on = false; return on; }
+
   SimFile open(const char* path, const char* mode = "r", bool create = false) {
     std::string full = fullPath(path);
     struct stat st;
@@ -240,7 +248,11 @@ public:
       return SimFile(fp, basenameOf(path), 0);
     }
 
-    if (!file_exists) return SimFile();
+    if (!file_exists) {
+      SimFile f;
+      if (spiffsLike()) { f._phantom = true; f._is_dir = true; f._name = basenameOf(path); }
+      return f;
+    }
     FILE* fp = fopen(full.c_str(), "rb");
     if (!fp) return SimFile();
     return SimFile(fp, basenameOf(path), (size_t)st.st_size);
