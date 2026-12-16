@@ -333,7 +333,7 @@ void publishDiscovery() {
 // Decodes one received packet; beacons always go to the discovery table.
 // The firmware may have started the nRF52 hardware watchdog before the soft reset into proxy
 // mode (Solo: 30 s). A soft reset does not stop it, so keep reloading every enabled register.
-static inline void feedWatchdog() {
+static inline void gdfuFeedWatchdog() {
 #if defined(NRF52_PLATFORM)
   if (NRF_WDT->RUNSTATUS & 1) {
     for (int i = 0; i < 8; i++)
@@ -343,7 +343,7 @@ static inline void feedWatchdog() {
 }
 
 bool rxFrame(uint32_t timeout_ms) {
-  feedWatchdog();
+  gdfuFeedWatchdog();
   size_t len = 0;
   int8_t rssi = 0;
   if (!g_radio->recv(g_rxbuf, sizeof(g_rxbuf), &len, &rssi, timeout_ms)) return false;
@@ -890,12 +890,12 @@ void drawScreen() {
 
 // ---------------------------------------------------------------- entry point
 void gdfuProxyRun(const GdfuProxyBoardConfig& cfg, DisplayDriver* disp) {
-  feedWatchdog();
+  gdfuFeedWatchdog();
   W = new ProxyWork();   // zeroed; never freed: the mode ends by reset
   g_cfg = &cfg;
   g_disp = disp;
   // E-ink: keep the watchdog fed while the panel refresh blocks.
-  if (g_disp && g_disp->isEink()) g_disp->setBusyHook(feedWatchdog);
+  if (g_disp && g_disp->isEink()) g_disp->setBusyHook(gdfuFeedWatchdog);
   g_profile = cfg.default_profile;
   if (cfg.led >= 0) pinMode(cfg.led, OUTPUT);
 
@@ -919,7 +919,7 @@ void gdfuProxyRun(const GdfuProxyBoardConfig& cfg, DisplayDriver* disp) {
   uint32_t last_pub = 0, last_led = 0;
   bool led_on = false;
   for (;;) {
-    feedWatchdog();
+    gdfuFeedWatchdog();
     if (g_radio_reinit) {
       g_radio_reinit = false;
       if (!g_radio->begin(g_profile, g_tx_dbm)) setState(ST_ERROR, E_RADIO);
