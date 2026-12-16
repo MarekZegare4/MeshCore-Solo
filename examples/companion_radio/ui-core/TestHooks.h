@@ -77,6 +77,15 @@
 //   fscheck <0|1>              (nRF52) /cut on that filesystem: "> <seq>,<only the temp file
 //                              0/1>", "> none", "> bad" (damaged)
 //   fsrm <0|1> <path>          (nRF52) a file removed: "> 1", or "> 0" when there was none
+//   lfsbench <kb> <contacts>   (nRF52) an ExtraFS-like filesystem (CustomLFS2, 128-byte blocks
+//                              through the page cache) formatted on the <kb> of free flash just
+//                              below 0xD4000, past the app: /adv_blobs (100 x 190 B, 20 under
+//                              96 KB) and
+//                              /channels3 written, then a contacts save as DataStore's (records
+//                              to a temp file, renamed over), 20 advert blob updates, mounted
+//                              again and read back: "> <page rewrite ms>,<save ms>,<blob avg
+//                              ms>,<blob worst ms>,<page writes in the save>,<read back 0/1>".
+//                              The area is erased after. Feeds the watchdog itself.
 //
 // The frontends add their own (ui-new/UITask.cpp: ui, btn down|up, screen on|off;
 // ui-lvgl/SettingsPages.h: ui, screen on|off, and on the L2 sdbench -- the SD card's
@@ -89,6 +98,7 @@
 #include <helpers/DeviceDiag.h>
 #if defined(NRF52_PLATFORM)
   #include <InternalFileSystem.h>
+  #include <CustomLFS2.h>
   #include <flash/flash_nrf5x.h>
 #endif
 #include <helpers/ArduinoSerialInterface.h>   // g_serial_tx
@@ -416,6 +426,88 @@ inline void fscutCmd(const char* a, char* reply, int n) {
 }
 #endif
 
+#if defined(NRF52_PLATFORM) && LFS_VERSION >= 0x00020000
+extern "C" uint32_t __etext, __data_start__, __data_end__;
+// "lfsbench": what a contacts save and an advert cost on a 128-byte-block
+// filesystem (the ExtraFS boards'), on this chip, with the SoftDevice running.
+inline void lfsbenchCmd(const char* a, char* reply, int n) {
+  unsigned kb = 0, contacts = 0;
+  if (sscanf(a, "%u %u", &kb, &contacts) != 2 || kb < 24 || contacts == 0) { snprintf(reply, n, "Error, lfsbench <kb, 24 or more> <contacts>"); return; }
+  const uint32_t app_end = (uint32_t)&__etext + ((uint32_t)&__data_end__ - (uint32_t)&__data_start__);
+  const uint32_t top = 0xD4000, base = top - kb * 1024;
+  if (base % 4096 || base < ((app_end + 4095) & ~4095u)) { snprintf(reply, n, "Error, only %lu KB free below 0xD4000", (unsigned long)((top - ((app_end + 4095) & ~4095u)) / 1024)); return; }
+  auto feed = []() { NRF_WDT->RR[0] = 0x6E524635UL; };
+  const int nblobs = kb >= 96 ? 100 : 20;
+  // a page rewrite as the cache does it: erase, then the 4 KB programmed
+  static uint8_t page[4096];
+  memset(page, 0xA5, sizeof(page));
+  uint32_t t0 = millis();
+  for (int i = 0; i < 8; i++) { flash_nrf5x_erase_page(base); flash_nrf5x_program(base, page, sizeof(page)); feed(); }
+  const uint32_t rewrite_ms = (millis() - t0) / 8;
+  CustomLFS2* fs = new CustomLFS2(base, kb * 1024, 128);
+  bool ok = fs && fs->formatRegion() && fs->begin();
+  auto record = [](uint32_t i, int part, uint8_t* b, int len) { for (int k = 0; k < len; k++) b[k] = (uint8_t)(i * 31 + part * 7 + k); };
+  static const int parts[] = { 32, 32, 1, 1, 1, 4, 1, 4, 64, 4, 4, 4 };
+  uint8_t buf[192];
+  if (ok) {
+    File f = fs->open("/adv_blobs", FILE_O_WRITE);
+    memset(buf, 0, sizeof(buf));
+    for (int i = 0; f && i < nblobs; i++) { f.write(buf, 190); feed(); }
+    if (f) f.close();
+    f = fs->open("/channels3", FILE_O_WRITE);
+    for (int i = 0; f && i < 40; i++) f.write(buf, 68);
+    if (f) f.close();
+  }
+  uint32_t save_ms = 0, ops0 = flash_nrf5x_ops, save_ops = 0;
+  if (ok) {
+    t0 = millis();
+    fs->remove("/contacts3.tmp");
+    File f = fs->open("/contacts3.tmp", FILE_O_WRITE);
+    for (uint32_t i = 0; f && ok && i < contacts; i++) {
+      for (int p = 0; p < 12 && ok; p++) { record(i, p, buf, parts[p]); ok = f.write(buf, parts[p]) == (size_t)parts[p]; }
+      feed();
+    }
+    if (f) f.close(); else ok = false;
+    ok = ok && fs->rename("/contacts3.tmp", "/contacts3");
+    save_ms = millis() - t0;
+    save_ops = flash_nrf5x_ops - ops0;
+  }
+  uint32_t blob_sum = 0, blob_max = 0;
+  for (int i = 0; ok && i < 20; i++) {
+    t0 = millis();
+    File f = fs->open("/adv_blobs", FILE_O_WRITE);
+    if (!f) { ok = false; break; }
+    f.seek((uint32_t)((i * 37) % nblobs) * 190);
+    memset(buf, i + 1, 190);
+    f.write(buf, 190);
+    f.close();
+    const uint32_t d = millis() - t0;
+    blob_sum += d; if (d > blob_max) blob_max = d;
+    feed();
+  }
+  bool back = false;
+  if (ok) {
+    fs->end();
+    back = fs->begin();
+    File f = back ? fs->open("/contacts3", FILE_O_READ) : File(*fs);
+    back = back && f && f.size() == contacts * 152;
+    uint8_t want[64];
+    for (uint32_t i = 0; back && i < contacts; i++)
+      for (int p = 0; p < 12 && back; p++) {
+        record(i, p, want, parts[p]);
+        back = f.read(buf, parts[p]) == parts[p] && memcmp(buf, want, parts[p]) == 0;
+      }
+    if (f) f.close();
+    fs->end();
+  }
+  for (uint32_t p = base; p < top; p += 4096) { flash_nrf5x_erase_page(p); feed(); }
+  delete fs;
+  if (!ok) { snprintf(reply, n, "Error, failed (rewrite %lu ms)", (unsigned long)rewrite_ms); return; }
+  snprintf(reply, n, "> %lu,%lu,%lu,%lu,%lu,%d", (unsigned long)rewrite_ms, (unsigned long)save_ms,
+           (unsigned long)(blob_sum / 20), (unsigned long)blob_max, (unsigned long)save_ops, back ? 1 : 0);
+}
+#endif
+
 #if defined(NRF52_PLATFORM)
 // "fsls": walks the tree to entry want, depth first (each ask walks again).
 // A File has no destructor: every one opened is closed on every way out.
@@ -667,6 +759,7 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
 #endif
 #if defined(NRF52_PLATFORM) && LFS_VERSION >= 0x00020000
   if (!strncmp(cmd, "fstree ", 7)) { fstreeCmd(cmd[7] == '1', reply, n); return true; }
+  if (!strncmp(cmd, "lfsbench ", 9)) { lfsbenchCmd(cmd + 9, reply, n); return true; }
   if (!strncmp(cmd, "fscut ", 6)) { fscutCmd(cmd + 6, reply, n); return true; }
   if (!strncmp(cmd, "fscheck ", 8)) { fscheckCmd(cmd[8] == '1', reply, n); return true; }
   if (!strncmp(cmd, "fsrm ", 5) && cmd[5] && cmd[6] == ' ') {   // a file removed: "> 1" gone, "> 0" none there

@@ -591,6 +591,35 @@ def t_fs_move(d, out):
     return f"moved ({moved[2:]}), then mounted ({r[2:]}) with a setting kept, key {k0[:8]}"
 
 
+@test("lfs-bench")
+def t_lfs_bench(d, out):
+    """(nRF52) A 128-byte-block filesystem, as ExtraFS boards have, on the free flash past the
+    app: a page rewrite timed on this chip, a contacts save and advert updates, read back."""
+    need_hooks(d)
+    r = d.cli.run("lfsbench 9999 1")
+    if re.match(r"(?i)unknown", r):
+        raise Skip("no lfsbench (not an nRF52 build on littlefs 2)")
+    m = re.match(r"^Error, only (\d+) KB free", r)
+    check(m, f"lfsbench probe: {r!r}")
+    kb = min(int(m[1]) // 4 * 4, 100)
+    if kb < 24:
+        raise Skip(f"only {m[1]} KB free past the app")
+    blobs = 100 * 190 if kb >= 96 else 20 * 190
+    contacts = max(10, int((kb * 1024 * 0.7 - blobs - 2720) / (2 * 152)))
+    t, d.dev.timeout = d.dev.timeout, 120.0
+    try:
+        r = d.cli.run(f"lfsbench {kb} {contacts}")
+    finally:
+        d.dev.timeout = t
+    m = re.match(r"^> (\d+),(\d+),(\d+),(\d+),(\d+),([01])$", r)
+    check(m, f"lfsbench {kb} {contacts}: {r!r}")
+    rw, save, bavg, bmax, ops, back = (int(x) for x in m.groups())
+    check(back == 1, "the contacts didn't read back as written")
+    check(save < 20000, f"a save of {contacts} contacts took {save} ms")
+    return (f"{kb} KB, page rewrite {rw} ms; {contacts} contacts saved in {save} ms "
+            f"({ops} flash ops), advert {bavg} ms (worst {bmax}), read back")
+
+
 @test("waypoints")
 def t_waypoints(d, out):
     """A waypoint added, read back, refused twice, deleted."""

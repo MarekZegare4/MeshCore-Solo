@@ -78,13 +78,15 @@ int CustomLFS2::_flash_erase(const struct lfs_config *c, lfs_block_t block)
       return flash_nrf5x_erase_page(addr) ? 0 : LFS_ERR_IO;
   }
 
-  // Implement as write 0xff to whole block address
-  // Serial.printf("LFS erase cache: block=%u addr=0x%08X\n", block, addr);
-  for(int i = 0; i < fs->_block_size; i++)
+  // A block inside a page: 0xFF written through the cache, left there like a
+  // prog. littlefs syncs when what it wrote has to be on the flash, and that
+  // writes the page out; flushing here as well rewrote the whole 4 KB page for
+  // every 128-byte block (erase + program, up to ~130 ms): a contacts save of
+  // 150 took ~200 page rewrites, past the 30 s watchdog, ~11 without it.
+  for(uint32_t i = 0; i < fs->_block_size; i++)
   {
     flash_nrf5x_write8(addr + i, 0xFF);
   }
-  flash_nrf5x_flush();
 
   return 0;
 }

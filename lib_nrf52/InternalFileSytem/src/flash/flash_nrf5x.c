@@ -96,9 +96,41 @@ static uint32_t wait_for_async_flash_op_completion(void) {
 //--------------------------------------------------------------------+
 // Application API
 //--------------------------------------------------------------------+
+// One lock round every call below. The page cache is one for every
+// filesystem written through it (InternalFS's 128-byte blocks, ExtraFS), and
+// so is the semaphore the SoftDevice's completion event gives. Each
+// filesystem's mutex orders its own operations but not the two against each
+// other, and they run on different tasks (a bond save on Bluefruit's callback
+// task, a contacts save on the loop): a write preempted in the middle of its
+// copy into the page carried on into the other's page once that one had been
+// loaded, and an erase could take the other's completion event. Recursive, and
+// skipped until the scheduler runs.
+static SemaphoreHandle_t _lock = NULL;
+static StaticSemaphore_t _lock_storage;
+
+static bool lock_take (void)
+{
+  if ( xTaskGetSchedulerState() != taskSCHEDULER_RUNNING ) return false;
+  if ( _lock == NULL )
+  {
+    taskENTER_CRITICAL();
+    if ( _lock == NULL ) _lock = xSemaphoreCreateRecursiveMutexStatic(&_lock_storage);
+    taskEXIT_CRITICAL();
+  }
+  xSemaphoreTakeRecursive(_lock, portMAX_DELAY);
+  return true;
+}
+
+static void lock_give (bool taken)
+{
+  if ( taken ) xSemaphoreGiveRecursive(_lock);
+}
+
 void flash_nrf5x_flush (void)
 {
+  bool const t = lock_take();
   flash_cache_flush(&_cache);
+  lock_give(t);
 }
 
 int flash_nrf5x_write (uint32_t dst, void const * src, uint32_t len)
@@ -109,17 +141,26 @@ int flash_nrf5x_write (uint32_t dst, void const * src, uint32_t len)
   // Bootloader region
   VERIFY(dst < BOOTLOADER_ADDR, -1);
 
-  return flash_cache_write(&_cache, dst, src, len);
+  bool const t = lock_take();
+  int const r = flash_cache_write(&_cache, dst, src, len);
+  lock_give(t);
+  return r;
 }
 
 int flash_nrf5x_read (void* dst, uint32_t src, uint32_t len)
 {
-  return flash_cache_read(&_cache, dst, src, len);
+  bool const t = lock_take();
+  int const r = flash_cache_read(&_cache, dst, src, len);
+  lock_give(t);
+  return r;
 }
 
 bool flash_nrf5x_erase(uint32_t addr)
 {
-  return fal_erase(addr);
+  bool const t = lock_take();
+  bool const r = fal_erase(addr);
+  lock_give(t);
+  return r;
 }
 
 // Direct access, for a filesystem whose blocks are whole pages: no cache in
@@ -138,15 +179,20 @@ bool flash_nrf5x_erase_page (uint32_t addr)
 {
   VERIFY((addr & (FLASH_NRF52_PAGE_SIZE - 1)) == 0);
   VERIFY(addr >= ((uint32_t) __flash_arduino_start) && addr < BOOTLOADER_ADDR);
+  bool const t = lock_take();
   settle_cache_for(addr, FLASH_NRF52_PAGE_SIZE);
-  return fal_erase(addr);
+  bool const r = fal_erase(addr);
+  lock_give(t);
+  return r;
 }
 
 bool flash_nrf5x_program (uint32_t dst, void const * src, uint32_t len)
 {
   VERIFY((dst & 3) == 0 && (len & 3) == 0);
   VERIFY(dst >= ((uint32_t) __flash_arduino_start) && dst + len <= BOOTLOADER_ADDR);
+  bool const t = lock_take();
   settle_cache_for(dst, len);
+  bool ok = true;
 
   // sd_flash_write() takes whole words from a word-aligned source; S140 v6.1.1
   // asserts on a whole page in one write (see fal_program), so at most half.
@@ -162,12 +208,13 @@ bool flash_nrf5x_program (uint32_t dst, void const * src, uint32_t len)
       memcpy(bounce, src8, n);
       from = bounce;
     }
-    VERIFY(fal_sub_program(dst, from, n));
+    if ( !fal_sub_program(dst, from, n) ) { ok = false; break; }
     dst += n;
     src8 += n;
     len -= n;
   }
-  return true;
+  lock_give(t);
+  return ok;
 }
 
 //--------------------------------------------------------------------+
