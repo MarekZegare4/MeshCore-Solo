@@ -31,6 +31,7 @@ public:
   bool formatFileSystem();
   FILESYSTEM* getPrimaryFS() const { return _fs; }
   FILESYSTEM* getSecondaryFS() const { return _fsExtra; }
+  FILESYSTEM* getContactsFS() const { return _getContactsChannelsFS(); }
   // Where bulk files go (planned routes): the QSPI flash where there is one,
   // else the board's own FS (an ESP32's spiffs partition, the sim's disk).
   FILESYSTEM* getBulkFS() const { return _fsExtra ? _fsExtra : _fs; }
@@ -68,7 +69,7 @@ public:
   bool putBlobByKey(const uint8_t key[], int key_len, const uint8_t src_buf[], uint8_t len);
   bool deleteBlobByKey(const uint8_t key[], int key_len);
   File openRead(const char* filename);
-  File openRead(FILESYSTEM* fs, const char* filename);
+  static File openRead(FILESYSTEM* fs, const char* filename);   // uses no state
   File openWrite(const char* filename);
   // Atomically replace final_path with a fully-written temp file (see
   // openWrite()). Use for small custom records that want the same crash-safety

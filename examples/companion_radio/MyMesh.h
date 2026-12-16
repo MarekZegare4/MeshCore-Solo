@@ -386,7 +386,16 @@ public:
 private:
 
   // DataStoreHost methods
-  bool onContactLoaded(const ContactInfo& contact) override { return addContact(contact); }
+  // A contact met twice while loading (a save of the contact files cut off
+  // after a removal moved it a file down, DataStore::saveContacts()): the newer
+  // copy stays, in the first one's place.
+  bool onContactLoaded(const ContactInfo& contact) override {
+    if (ContactInfo* had = lookupContactByPubKey(contact.id.pub_key, PUB_KEY_SIZE)) {
+      if (contact.lastmod > had->lastmod) { *had = contact; had->shared_secret_valid = false; }
+      return true;
+    }
+    return addContact(contact);
+  }
   bool getContactForSave(uint32_t idx, ContactInfo& contact) override { return getContactByIdx(idx, contact); }
   bool onChannelLoaded(uint8_t channel_idx, const ChannelDetails& ch) override { return setChannel(channel_idx, ch); }
   bool getChannelForSave(uint8_t channel_idx, ChannelDetails& ch) override { return getChannel(channel_idx, ch); }

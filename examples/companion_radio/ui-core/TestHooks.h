@@ -86,6 +86,17 @@
 //                              again and read back: "> <page rewrite ms>,<save ms>,<blob avg
 //                              ms>,<blob worst ms>,<page writes in the save>,<read back 0/1>".
 //                              The area is erased after. Feeds the watchdog itself.
+//   contactsbench <kb> <contacts>  (nRF52) the same area and files, then the DataStore's own
+//                              contacts: a /contacts3 as a firmware before 2.5.1 left it, moved
+//                              by a save to the files of 25 (last first, /contacts3 cut back),
+//                              one contact changed and saved, mounted again and loaded: "> <move
+//                              ms>,<one change ms>,<files>,</contacts3 gone 0/1>,<blocks used>,
+//                              <blocks>,<all loaded as saved 0/1>"
+//   contactslegacy             (nRF52) the contacts' files of 25 put back together as the one
+//                              /contacts3 a firmware before 2.5.1 kept (its files removed), as
+//                              after an update: "> <records>". A restart then loads it.
+//   contactssave               (nRF52) the contacts saved now, as the lazy write saves them:
+//                              "> <ms>,<files>,</contacts3 still there 0/1>"
 //
 // The frontends add their own (ui-new/UITask.cpp: ui, btn down|up, screen on|off;
 // ui-lvgl/SettingsPages.h: ui, screen on|off, and on the L2 sdbench -- the SD card's
@@ -508,6 +519,150 @@ inline void lfsbenchCmd(const char* a, char* reply, int n) {
 }
 #endif
 
+#if defined(NRF52_PLATFORM) && LFS_VERSION >= 0x00020000
+// "contactsbench": the contacts list of contacts contacts, made up, for the DataStore.
+struct BenchContacts : DataStoreHost {
+  uint32_t count = 0, changed = 0xFFFFFFFF, loaded = 0;
+  bool all_same = true;
+  static void make(uint32_t i, ContactInfo& c, uint32_t bump) {
+    memset(&c, 0, sizeof(c));
+    uint8_t key[32];
+    for (int b = 0; b < 32; b++) key[b] = (uint8_t)(i * 7 + b + 1);
+    key[0] = (uint8_t)i; key[1] = (uint8_t)(i >> 8);
+    c.id = mesh::Identity(key);
+    snprintf(c.name, sizeof(c.name), "bench %lu", (unsigned long)i);
+    c.type = ADV_TYPE_CHAT;
+    c.out_path_len = OUT_PATH_UNKNOWN;
+    c.lastmod = 1000 + i + bump;
+  }
+  bool getContactForSave(uint32_t idx, ContactInfo& c) override {
+    if (idx >= count) return false;
+    make(idx, c, idx == changed ? 7 : 0);
+    return true;
+  }
+  bool onContactLoaded(const ContactInfo& c) override {
+    ContactInfo want;
+    make(loaded, want, loaded == changed ? 7 : 0);
+    all_same = all_same && !memcmp(c.id.pub_key, want.id.pub_key, 32) && !strcmp(c.name, want.name) && c.lastmod == want.lastmod;
+    loaded++;
+    return true;
+  }
+  bool onChannelLoaded(uint8_t, const ChannelDetails&) override { return true; }
+  bool getChannelForSave(uint8_t, ChannelDetails&) override { return false; }
+};
+
+inline void contactsbenchCmd(const char* a, char* reply, int n) {
+  unsigned kb = 0, contacts = 0;
+  if (sscanf(a, "%u %u", &kb, &contacts) != 2 || kb < 24 || contacts == 0) { snprintf(reply, n, "Error, contactsbench <kb, 24 or more> <contacts>"); return; }
+  const uint32_t app_end = (uint32_t)&__etext + ((uint32_t)&__data_end__ - (uint32_t)&__data_start__);
+  const uint32_t top = 0xD4000, base = top - kb * 1024;
+  if (base % 4096 || base < ((app_end + 4095) & ~4095u)) { snprintf(reply, n, "Error, only %lu KB free below 0xD4000", (unsigned long)((top - ((app_end + 4095) & ~4095u)) / 1024)); return; }
+  auto feed = []() { NRF_WDT->RR[0] = 0x6E524635UL; };
+  const int nblobs = kb >= 96 ? 100 : 20;
+  CustomLFS2* fs = new CustomLFS2(base, kb * 1024, 128);
+  bool ok = fs && fs->formatRegion() && fs->begin();
+  uint8_t buf[192];
+  memset(buf, 0, sizeof(buf));
+  if (ok) {
+    File f = fs->open("/adv_blobs", FILE_O_WRITE);
+    for (int i = 0; f && i < nblobs; i++) { f.write(buf, 190); feed(); }
+    if (f) f.close();
+    f = fs->open("/channels3", FILE_O_WRITE);
+    for (int i = 0; f && i < 40; i++) f.write(buf, 68);
+    if (f) f.close();
+  }
+  BenchContacts host;
+  host.count = contacts;
+  // /contacts3 as before: one file, the records one after another
+  if (ok) {
+    File f = fs->open("/contacts3", FILE_O_WRITE);
+    ok = (bool)f;
+    ContactInfo c;
+    for (uint32_t i = 0; ok && i < contacts; i++) {
+      host.getContactForSave(i, c);
+      // DataStore's record: what packContact() writes
+      uint8_t r[152], *p = r;
+      memcpy(p, c.id.pub_key, 32); p += 32; memcpy(p, c.name, 32); p += 32;
+      *p++ = c.type; *p++ = c.flags; *p++ = 0; memcpy(p, &c.sync_since, 4); p += 4; *p++ = c.out_path_len;
+      memcpy(p, &c.last_advert_timestamp, 4); p += 4; memcpy(p, c.out_path, 64); p += 64;
+      memcpy(p, &c.lastmod, 4); p += 4; memcpy(p, &c.gps_lat, 4); p += 4; memcpy(p, &c.gps_lon, 4);
+      ok = f.write(r, sizeof(r)) == sizeof(r);
+      feed();
+    }
+    if (f) f.close();
+  }
+  uint32_t move_ms = 0, change_ms = 0, files = 0, used = 0, blocks = 0;
+  bool legacy_gone = false;
+  if (ok) {
+    DataStore ds(*fs, rtc_clock);
+    uint32_t t0 = millis();
+    ds.saveContacts(&host);
+    move_ms = millis() - t0;
+    feed();
+    legacy_gone = !fs->exists("/contacts3");
+    host.changed = contacts / 2;
+    t0 = millis();
+    ds.saveContacts(&host);
+    change_ms = millis() - t0;
+    feed();
+    char path[24];
+    for (;; files++) { snprintf(path, sizeof(path), "/contacts3_%lu", (unsigned long)files); if (!fs->exists(path)) break; }
+    used = (uint32_t)lfs_fs_size(fs->_getFS());
+    blocks = fs->_getFS()->cfg->block_count;
+    fs->end();
+    ok = fs->begin();
+    if (ok) {
+      DataStore again(*fs, rtc_clock);
+      again.loadContacts(&host);
+    }
+    fs->end();
+  }
+  for (uint32_t p = base; p < top; p += 4096) { flash_nrf5x_erase_page(p); feed(); }
+  delete fs;
+  if (!ok) { snprintf(reply, n, "Error, failed"); return; }
+  snprintf(reply, n, "> %lu,%lu,%lu,%d,%lu,%lu,%d", (unsigned long)move_ms, (unsigned long)change_ms, (unsigned long)files,
+           legacy_gone ? 1 : 0, (unsigned long)used, (unsigned long)blocks, host.all_same && host.loaded == contacts ? 1 : 0);
+}
+#endif
+
+#if defined(NRF52_PLATFORM) && LFS_VERSION >= 0x00020000
+inline void contactsLegacyCmd(char* reply, int n) {
+  FILESYSTEM* fs = the_mesh.getDataStore()->getContactsFS();
+  File out = fs->open("/contacts3.tmp", FILE_O_WRITE);
+  if (!out) { snprintf(reply, n, "Error, can't write"); return; }
+  uint32_t bytes = 0;
+  uint8_t buf[152];
+  char path[24];
+  for (int k = 0;; k++) {
+    snprintf(path, sizeof(path), "/contacts3_%d", k);
+    File in = fs->open(path, FILE_O_READ);
+    if (!in) break;
+    for (int got; (got = in.read(buf, sizeof(buf))) > 0;) { out.write(buf, got); bytes += got; }
+    in.close();
+  }
+  out.close();
+  fs->rename("/contacts3.tmp", "/contacts3");
+  for (int k = 0;; k++) {
+    snprintf(path, sizeof(path), "/contacts3_%d", k);
+    if (!fs->exists(path)) break;
+    fs->remove(path);
+  }
+  snprintf(reply, n, "> %lu", (unsigned long)(bytes / 152));
+}
+
+inline void contactsSaveCmd(char* reply, int n) {
+  DataStore* ds = the_mesh.getDataStore();
+  const uint32_t t0 = millis();
+  ds->saveContacts(&the_mesh, [](const ContactInfo& c) { return c.type != ADV_TYPE_NONE; });   // MyMesh's save_filter
+  const uint32_t ms = millis() - t0;
+  FILESYSTEM* fs = ds->getContactsFS();
+  int files = 0;
+  char path[24];
+  for (;; files++) { snprintf(path, sizeof(path), "/contacts3_%d", files); if (!fs->exists(path)) break; }
+  snprintf(reply, n, "> %lu,%d,%d", (unsigned long)ms, files, fs->exists("/contacts3") ? 1 : 0);
+}
+#endif
+
 #if defined(NRF52_PLATFORM)
 // "fsls": walks the tree to entry want, depth first (each ask walks again).
 // A File has no destructor: every one opened is closed on every way out.
@@ -760,6 +915,9 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
 #if defined(NRF52_PLATFORM) && LFS_VERSION >= 0x00020000
   if (!strncmp(cmd, "fstree ", 7)) { fstreeCmd(cmd[7] == '1', reply, n); return true; }
   if (!strncmp(cmd, "lfsbench ", 9)) { lfsbenchCmd(cmd + 9, reply, n); return true; }
+  if (!strncmp(cmd, "contactsbench ", 14)) { contactsbenchCmd(cmd + 14, reply, n); return true; }
+  if (!strcmp(cmd, "contactslegacy")) { contactsLegacyCmd(reply, n); return true; }
+  if (!strcmp(cmd, "contactssave")) { contactsSaveCmd(reply, n); return true; }
   if (!strncmp(cmd, "fscut ", 6)) { fscutCmd(cmd + 6, reply, n); return true; }
   if (!strncmp(cmd, "fscheck ", 8)) { fscheckCmd(cmd[8] == '1', reply, n); return true; }
   if (!strncmp(cmd, "fsrm ", 5) && cmd[5] && cmd[6] == ' ') {   // a file removed: "> 1" gone, "> 0" none there

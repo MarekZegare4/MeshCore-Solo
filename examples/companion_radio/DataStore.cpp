@@ -2,6 +2,7 @@
 #include "DataStore.h"
 #include "Features.h"   // FEAT_JOYSTICK_ROTATION_SETTING (else `#if !FEAT_…` is always true)
 #include "ui-core/Battery.h"   // validCurve() for the saved battery curve
+#include <helpers/Watchdog.h>
 #include <target.h>     // radio_driver — repeater-profile freq bounds (getFreqBounds)
 
 #if defined(EXTRAFS) || defined(QSPIFLASH)
@@ -582,82 +583,215 @@ void DataStore::restoreRTCTime() {
 #endif
 }
 
+// ── Contacts: 25 to a file, /contacts3_0, /contacts3_1, ...
+// One file held them all once (/contacts3), rewritten whole for any change, by
+// way of a temp file: the old copy and the new one had to fit side by side.
+// The 100 KB ExtraFS of the boards without QSPI flash took ~240 that way, not
+// the 350 they keep, and every save past that failed, slowly. Now a save
+// rewrites only the files whose records changed (an advert: one file of 3.8 KB),
+// each by its own temp file, so the room needed past the data is one file's.
+// A contact's record is the same 152 bytes as in /contacts3.
+static const int CONTACT_REC = 152;
+static const int CONTACTS_PER_FILE = 25;
+static const char LEGACY_CONTACTS[] = "/contacts3";
+
+static void contactsPath(char* buf, size_t n, int k, bool tmp) {
+  snprintf(buf, n, tmp ? "/contacts3_%d.tmp" : "/contacts3_%d", k);
+}
+
+static void packContact(const ContactInfo& c, uint8_t* r) {
+  memcpy(r, c.id.pub_key, 32);           r += 32;
+  memcpy(r, c.name, 32);                 r += 32;
+  *r++ = c.type;
+  *r++ = c.flags;
+  *r++ = 0;                              // unused
+  memcpy(r, &c.sync_since, 4);           r += 4;   // was 'reserved'
+  *r++ = (uint8_t)c.out_path_len;
+  memcpy(r, &c.last_advert_timestamp, 4); r += 4;
+  memcpy(r, c.out_path, 64);             r += 64;
+  memcpy(r, &c.lastmod, 4);              r += 4;
+  memcpy(r, &c.gps_lat, 4);              r += 4;
+  memcpy(r, &c.gps_lon, 4);
+}
+
+static void unpackContact(const uint8_t* r, ContactInfo& c) {
+  c.id = mesh::Identity(r);              r += 32;
+  memcpy(c.name, r, 32);                 r += 32;
+  c.type = *r++;
+  c.flags = *r++;
+  r++;                                   // unused
+  memcpy(&c.sync_since, r, 4);           r += 4;
+  c.out_path_len = *r++;
+  memcpy(&c.last_advert_timestamp, r, 4); r += 4;
+  memcpy(c.out_path, r, 64);             r += 64;
+  memcpy(&c.lastmod, r, 4);              r += 4;
+  memcpy(&c.gps_lat, r, 4);              r += 4;
+  memcpy(&c.gps_lon, r, 4);
+}
+
+// Records [skip, max) of a file to the host: false once the host is full.
+static bool loadContactsFile(FILESYSTEM* fs, const char* path, uint32_t max, DataStoreHost* host) {
+  File file = DataStore::openRead(fs, path);
+  if (!file) return true;
+  bool room = true;
+  uint8_t r[CONTACT_REC];
+  for (uint32_t i = 0; i < max && room && file.read(r, CONTACT_REC) == CONTACT_REC; i++) {
+    ContactInfo c;
+    unpackContact(r, c);
+    room = host->onContactLoaded(c);
+  }
+  file.close();
+  return room;
+}
+
+static uint32_t contactsIn(FILESYSTEM* fs, const char* path) {
+  File f = DataStore::openRead(fs, path);
+  if (!f) return 0;
+  const uint32_t n = f.size() / CONTACT_REC;
+  f.close();
+  return n;
+}
+
+// A file left over from a save moved on to /contacts3_<n>: what is still in
+// /contacts3 comes first, the files from the one where it ends. While the move
+// runs (nRF52), /contacts3 is cut back at a file's boundary each time that
+// file is written; a restart in between finds the records in one or the other,
+// and a file it overlaps is read again from the start (the host takes the newer
+// of a contact met twice, MyMesh::onContactLoaded()).
 void DataStore::loadContacts(DataStoreHost* host) {
-recoverTempFile(_getContactsChannelsFS(), "/contacts3.tmp", "/contacts3");
-File file = openRead(_getContactsChannelsFS(), "/contacts3");
-    if (file) {
-      bool full = false;
-      while (!full) {
-        ContactInfo c;
-        uint8_t pub_key[32];
-        uint8_t unused;
+  FILESYSTEM* fs = _getContactsChannelsFS();
+  recoverTempFile(fs, "/contacts3.tmp", LEGACY_CONTACTS);
+  const uint32_t legacy = contactsIn(fs, LEGACY_CONTACTS);
+  if (legacy && !loadContactsFile(fs, LEGACY_CONTACTS, legacy, host)) return;
+  char path[24], tmp[24];
+  for (int k = legacy / CONTACTS_PER_FILE; ; k++) {
+    contactsPath(path, sizeof(path), k, false);
+    contactsPath(tmp, sizeof(tmp), k, true);
+    recoverTempFile(fs, tmp, path);
+    if (!fs->exists(path)) break;
+    if (!loadContactsFile(fs, path, CONTACTS_PER_FILE, host)) break;
+  }
+}
 
-        bool success = (file.read(pub_key, 32) == 32);
-        success = success && (file.read((uint8_t *)&c.name, 32) == 32);
-        success = success && (file.read(&c.type, 1) == 1);
-        success = success && (file.read(&c.flags, 1) == 1);
-        success = success && (file.read(&unused, 1) == 1);
-        success = success && (file.read((uint8_t *)&c.sync_since, 4) == 4); // was 'reserved'
-        success = success && (file.read((uint8_t *)&c.out_path_len, 1) == 1);
-        success = success && (file.read((uint8_t *)&c.last_advert_timestamp, 4) == 4);
-        success = success && (file.read(c.out_path, 64) == 64);
-        success = success && (file.read((uint8_t *)&c.lastmod, 4) == 4);
-        success = success && (file.read((uint8_t *)&c.gps_lat, 4) == 4);
-        success = success && (file.read((uint8_t *)&c.gps_lon, 4) == 4);
-
-        if (!success) break; // EOF
-
-        c.id = mesh::Identity(pub_key);
-        if (!host->onContactLoaded(c)) full = true;
-      }
-      file.close();
+// File k's contacts start at host index *idx: the next CONTACTS_PER_FILE the
+// filter keeps. Written (by a temp file) only if they differ from what the file
+// holds. *idx moves past them; *count is how many there were.
+static bool saveContactsFile(FILESYSTEM* fs, int k, DataStoreHost* host, bool (*filter)(const ContactInfo&),
+                             uint32_t* idx, int* count) {
+  // A file is a step of ~2 s on the 128-byte ExtraFS: a save that rewrites
+  // all 14 (the move from /contacts3, the first contact removed) is one job of
+  // bounded steps, past the watchdog's 30 s only all together.
+  feedWatchdog();
+  char path[24], tmp[24];
+  contactsPath(path, sizeof(path), k, false);
+  contactsPath(tmp, sizeof(tmp), k, true);
+  uint8_t r[CONTACT_REC], old[CONTACT_REC];
+  ContactInfo c;
+  // the same as the file holds?
+  File f = DataStore::openRead(fs, path);
+  bool same = (bool)f;
+  uint32_t i = *idx;
+  int n = 0;
+  while (n < CONTACTS_PER_FILE && host->getContactForSave(i, c)) {
+    i++;
+    if (filter && !filter(c)) continue;
+    if (same) {
+      packContact(c, r);
+      same = f.read(old, CONTACT_REC) == CONTACT_REC && memcmp(old, r, CONTACT_REC) == 0;
     }
+    n++;
+  }
+  if (f) {
+    same = same && f.size() == (uint32_t)n * CONTACT_REC;
+    f.close();
+  }
+  const uint32_t first = *idx;
+  *idx = i;
+  *count = n;
+  if (same || n == 0) return true;
+
+  File out = ::openWrite(fs, tmp);
+  if (!out) return false;
+  bool ok = true;
+  for (uint32_t j = first; j < i && ok; j++) {
+    if (!host->getContactForSave(j, c)) break;
+    if (filter && !filter(c)) continue;
+    packContact(c, r);
+    ok = out.write(r, CONTACT_REC) == CONTACT_REC;   // short once the flash is full
+  }
+  out.close();
+  if (ok && commitTempFile(fs, tmp, path)) return true;
+  fs->remove(tmp);   // the file's previous contents stay
+  return false;
+}
+
+// The host index file k's contacts start at.
+static uint32_t firstOfFile(DataStoreHost* host, bool (*filter)(const ContactInfo&), int k) {
+  ContactInfo c;
+  uint32_t i = 0;
+  for (int kept = 0; kept < k * CONTACTS_PER_FILE && host->getContactForSave(i, c); i++)
+    if (!filter || filter(c)) kept++;
+  return i;
+}
+
+static void removeContactsFrom(FILESYSTEM* fs, int k) {
+  char path[24];
+  for (;; k++) {
+    contactsPath(path, sizeof(path), k, true);
+    fs->remove(path);
+    contactsPath(path, sizeof(path), k, false);
+    if (!fs->exists(path)) break;
+    fs->remove(path);
+  }
 }
 
 void DataStore::saveContacts(DataStoreHost* host, bool (*filter)(const ContactInfo& c)) {
   FILESYSTEM* fs = _getContactsChannelsFS();
-  // Write to a temp file, then atomically rename it over /contacts3 only once
-  // every record has written cleanly. The old code truncated /contacts3 up
-  // front and wrote in place, so a crash, reset or full flash mid-save wiped
-  // the entire contact list. Now an interrupted save leaves the previous good
-  // file untouched.
-  File file = ::openWrite(fs, "/contacts3.tmp");
-  if (!file) return;
-
-  bool ok = true;
+  int count = 0;
   uint32_t idx = 0;
-  ContactInfo c;
-  uint8_t unused = 0;
-
-  while (host->getContactForSave(idx, c)) {
-    if (filter && !filter(c)) {
-      idx++;  // advance to next contact
-      continue;
+  if (!fs->exists(LEGACY_CONTACTS)) {
+    // In order, the first file first: a contact removed moves the ones after it
+    // a place down, into the file before; cut off in between, a restart finds
+    // such a contact twice, never not at all.
+    int k = 0;
+    for (;; k++) {
+      if (!saveContactsFile(fs, k, host, filter, &idx, &count)) return;   // the rest as it was
+      if (count < CONTACTS_PER_FILE) break;
     }
-    bool success = (file.write(c.id.pub_key, 32) == 32);
-    success = success && (file.write((uint8_t *)&c.name, 32) == 32);
-    success = success && (file.write(&c.type, 1) == 1);
-    success = success && (file.write(&c.flags, 1) == 1);
-    success = success && (file.write(&unused, 1) == 1);
-    success = success && (file.write((uint8_t *)&c.sync_since, 4) == 4);
-    success = success && (file.write((uint8_t *)&c.out_path_len, 1) == 1);
-    success = success && (file.write((uint8_t *)&c.last_advert_timestamp, 4) == 4);
-    success = success && (file.write(c.out_path, 64) == 64);
-    success = success && (file.write((uint8_t *)&c.lastmod, 4) == 4);
-    success = success && (file.write((uint8_t *)&c.gps_lat, 4) == 4);
-    success = success && (file.write((uint8_t *)&c.gps_lon, 4) == 4);
-
-    if (!success) { ok = false; break; } // write failed (e.g. flash full)
-
-    idx++;  // advance to next contact
+    removeContactsFrom(fs, count ? k + 1 : k);   // the list got shorter
+    return;
   }
-  file.close();
 
-  if (ok) {
-    commitTempFile(fs, "/contacts3.tmp", "/contacts3");
-  } else {
-    fs->remove("/contacts3.tmp");   // keep the previous good /contacts3
+  // The move from /contacts3. Every file's place is known first: the contacts
+  // the filter keeps, counted.
+  int files = 0;
+  {
+    ContactInfo c;
+    uint32_t kept = 0;
+    for (uint32_t i = 0; host->getContactForSave(i, c); i++)
+      if (!filter || filter(c)) kept++;
+    files = (kept + CONTACTS_PER_FILE - 1) / CONTACTS_PER_FILE;
   }
+#if defined(NRF52_PLATFORM)
+  // Last file first, /contacts3 cut back to where that file starts once it is
+  // written: the room it takes is one file's, not a second copy of the list.
+  for (int k = files - 1; k >= 0; k--) {
+    uint32_t at = firstOfFile(host, filter, k);
+    if (!saveContactsFile(fs, k, host, filter, &at, &count)) return;   // /contacts3 still has the rest
+    File legacy = fs->open(LEGACY_CONTACTS, FILE_O_WRITE);
+    if (!legacy) return;
+    const uint32_t keep = (uint32_t)k * CONTACTS_PER_FILE * CONTACT_REC;
+    const bool cut = legacy.size() <= keep || legacy.truncate(keep);
+    legacy.close();
+    if (!cut) return;
+  }
+#else
+  for (int k = 0; k < files; k++)
+    if (!saveContactsFile(fs, k, host, filter, &idx, &count)) return;   // /contacts3 still whole
+#endif
+  removeContactsFrom(fs, files);
+  fs->remove(LEGACY_CONTACTS);
+  fs->remove("/contacts3.tmp");
 }
 
 bool DataStore::loadChannels(DataStoreHost* host) {

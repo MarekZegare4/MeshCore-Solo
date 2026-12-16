@@ -25,11 +25,7 @@ static bool g_sim_ready = false;
 // until loop(). A colour e-ink's first refresh (~21 s) and a filesystem moved or
 // converted on the first start after an update came past its 30 s, and the device
 // started again in the middle of starting. Fed between the long steps instead.
-static void feedWatchdog() {
-#ifdef NRF52_PLATFORM
-  NRF_WDT->RR[0] = 0x6E524635UL;   // ignored while it isn't running
-#endif
-}
+#include <helpers/Watchdog.h>
 
 #ifdef DISPLAY_HAS_BUSY_PUMP
 // Run from the e-ink driver's BUSY-pin wait (DisplayDriver::setBusyPumpFn(),

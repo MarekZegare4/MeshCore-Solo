@@ -1,0 +1,204 @@
+#include "../firmware/Harness.h"
+
+#include "MyMesh.h"
+
+// The contacts on the filesystem (DataStore::saveContacts / loadContacts), on
+// the whole firmware (test/firmware/Harness.h), its files in .pio/sim_test_data:
+// 25 to a file, /contacts3_<k>; only a file whose records changed rewritten;
+// a shorter list takes its last files away; a /contacts3 of an older firmware
+// read and moved to the files; a contact met twice keeps its newer copy.
+
+using namespace fw;
+namespace fsys = std::filesystem;
+
+extern MyMesh the_mesh;
+
+// A list of contacts the DataStore saves from and loads into.
+struct Host : DataStoreHost {
+  std::vector<ContactInfo> list;
+  std::vector<ContactInfo> loaded;
+  bool onContactLoaded(const ContactInfo& c) override { loaded.push_back(c); return true; }
+  bool getContactForSave(uint32_t idx, ContactInfo& c) override {
+    if (idx >= list.size()) return false;
+    c = list[idx];
+    return true;
+  }
+  bool onChannelLoaded(uint8_t, const ChannelDetails&) override { return true; }
+  bool getChannelForSave(uint8_t, ChannelDetails&) override { return false; }
+};
+
+static ContactInfo makeContact(int i) {
+  ContactInfo c;
+  memset(&c, 0, sizeof(c));
+  uint8_t key[32];
+  for (int b = 0; b < 32; b++) key[b] = (uint8_t)(i * 7 + b + 1);
+  c.id = mesh::Identity(key);
+  snprintf(c.name, sizeof(c.name), "contact %d", i);
+  c.type = ADV_CHAT;
+  c.out_path_len = OUT_PATH_UNKNOWN;
+  c.lastmod = 1000 + i;
+  c.gps_lat = i * 1000;
+  return c;
+}
+
+static Host withContacts(int n) {
+  Host h;
+  for (int i = 0; i < n; i++) h.list.push_back(makeContact(i));
+  return h;
+}
+
+static std::string file(int k) { return std::string(DATA) + "/contacts3_" + std::to_string(k); }
+static std::string legacy() { return std::string(DATA) + "/contacts3"; }
+static uintmax_t sizeOf(const std::string& p) { return fsys::exists(p) ? fsys::file_size(p) : 0; }
+
+static void clearFiles() {
+  for (int k = 0; k < 64; k++) { fsys::remove(file(k)); fsys::remove(file(k) + ".tmp"); }
+  fsys::remove(legacy());
+  fsys::remove(legacy() + ".tmp");
+}
+
+static bool sameContact(const ContactInfo& a, const ContactInfo& b) {
+  return memcmp(a.id.pub_key, b.id.pub_key, 32) == 0 && !strcmp(a.name, b.name) && a.lastmod == b.lastmod &&
+         a.gps_lat == b.gps_lat && a.type == b.type && a.out_path_len == b.out_path_len;
+}
+
+static void expectLoads(Host& h, const std::vector<ContactInfo>& want) {
+  h.loaded.clear();
+  the_mesh.getDataStore()->loadContacts(&h);
+  ASSERT_EQ(h.loaded.size(), want.size());
+  for (size_t i = 0; i < want.size(); i++) EXPECT_TRUE(sameContact(h.loaded[i], want[i])) << "contact " << i;
+}
+
+TEST(Contacts, TwentyFiveToAFile) {
+  clearFiles();
+  Host h = withContacts(60);
+  the_mesh.getDataStore()->saveContacts(&h);
+  EXPECT_EQ(sizeOf(file(0)), 25u * 152);
+  EXPECT_EQ(sizeOf(file(1)), 25u * 152);
+  EXPECT_EQ(sizeOf(file(2)), 10u * 152);
+  EXPECT_FALSE(fsys::exists(file(3)));
+  EXPECT_FALSE(fsys::exists(legacy()));
+  expectLoads(h, h.list);
+}
+
+TEST(Contacts, OnlyTheChangedFileIsWritten) {
+  clearFiles();
+  Host h = withContacts(60);
+  the_mesh.getDataStore()->saveContacts(&h);
+  const auto old = fsys::file_time_type::clock::now() - std::chrono::hours(1);
+  for (int k = 0; k < 3; k++) fsys::last_write_time(file(k), old);
+  h.list[30].lastmod += 5;   // in the second file
+  the_mesh.getDataStore()->saveContacts(&h);
+  EXPECT_EQ(fsys::last_write_time(file(0)), old);
+  EXPECT_NE(fsys::last_write_time(file(1)), old);
+  EXPECT_EQ(fsys::last_write_time(file(2)), old);
+  expectLoads(h, h.list);
+}
+
+TEST(Contacts, AShorterListTakesItsLastFilesAway) {
+  clearFiles();
+  Host h = withContacts(60);
+  the_mesh.getDataStore()->saveContacts(&h);
+  h.list.erase(h.list.begin() + 5, h.list.begin() + 35);   // 30 removed: the rest moves down
+  the_mesh.getDataStore()->saveContacts(&h);
+  EXPECT_EQ(sizeOf(file(0)), 25u * 152);
+  EXPECT_EQ(sizeOf(file(1)), 5u * 152);
+  EXPECT_FALSE(fsys::exists(file(2)));
+  expectLoads(h, h.list);
+
+  h.list.resize(25);   // exactly one file
+  the_mesh.getDataStore()->saveContacts(&h);
+  EXPECT_EQ(sizeOf(file(0)), 25u * 152);
+  EXPECT_FALSE(fsys::exists(file(1)));
+  expectLoads(h, h.list);
+
+  h.list.clear();
+  the_mesh.getDataStore()->saveContacts(&h);
+  EXPECT_FALSE(fsys::exists(file(0)));
+  expectLoads(h, h.list);
+}
+
+TEST(Contacts, FilteredOutAreNotSaved) {
+  clearFiles();
+  Host h = withContacts(30);
+  for (int i = 0; i < 30; i += 3) h.list[i].type = ADV_TYPE_NONE;
+  the_mesh.getDataStore()->saveContacts(&h, [](const ContactInfo& c) { return c.type != ADV_TYPE_NONE; });
+  std::vector<ContactInfo> kept;
+  for (auto& c : h.list) if (c.type != ADV_TYPE_NONE) kept.push_back(c);
+  EXPECT_EQ(sizeOf(file(0)), 20u * 152);
+  expectLoads(h, kept);
+}
+
+// /contacts3 as an older firmware left it: the files' records one after another.
+static void writeLegacy(Host& h) {
+  clearFiles();
+  the_mesh.getDataStore()->saveContacts(&h);
+  std::ofstream out(legacy(), std::ios::binary);
+  for (int k = 0; fsys::exists(file(k)); k++) {
+    std::ifstream in(file(k), std::ios::binary);
+    out << in.rdbuf();
+  }
+  out.close();
+  for (int k = 0; k < 64; k++) fsys::remove(file(k));
+}
+
+TEST(Contacts, AnOlderFirmwaresFileIsReadAndMoved) {
+  Host h = withContacts(163);
+  writeLegacy(h);
+  EXPECT_EQ(sizeOf(legacy()), 163u * 152);
+  expectLoads(h, h.list);   // from /contacts3 alone
+  the_mesh.getDataStore()->saveContacts(&h);
+  EXPECT_FALSE(fsys::exists(legacy()));
+  for (int k = 0; k < 6; k++) EXPECT_EQ(sizeOf(file(k)), 25u * 152) << k;
+  EXPECT_EQ(sizeOf(file(6)), 13u * 152);
+  expectLoads(h, h.list);
+}
+
+TEST(Contacts, AMoveCutOffIsReadFromBoth) {
+  // A restart in the move: /contacts3 still whole, and a file past where it
+  // ends -- read from both, the contact met twice handed over twice.
+  Host h = withContacts(60);
+  writeLegacy(h);
+  Host newer = h;
+  newer.list.push_back(makeContact(60));
+  {
+    // file 2 as the move would write it: contacts 50..60
+    clearFiles();
+    the_mesh.getDataStore()->saveContacts(&newer);
+    fsys::rename(file(2), std::string(DATA) + "/keep");
+    writeLegacy(h);
+    fsys::rename(std::string(DATA) + "/keep", file(2));
+  }
+  h.loaded.clear();
+  the_mesh.getDataStore()->loadContacts(&h);
+  ASSERT_EQ(h.loaded.size(), 60u + 11u);   // /contacts3's 60, then file 2's 11
+  EXPECT_TRUE(sameContact(h.loaded.back(), newer.list.back()));
+  clearFiles();
+}
+
+TEST(Contacts, MetTwiceTheNewerStays) {
+  DataStoreHost& host = the_mesh;
+  ContactInfo c = makeContact(200);
+  c.lastmod = 5000;
+  ASSERT_TRUE(host.onContactLoaded(c));
+  ContactInfo older = c;
+  older.lastmod = 4000;
+  snprintf(older.name, sizeof(older.name), "older");
+  ASSERT_TRUE(host.onContactLoaded(older));
+  ContactInfo* had = the_mesh.lookupContactByPubKey(c.id.pub_key, PUB_KEY_SIZE);
+  ASSERT_NE(had, nullptr);
+  EXPECT_STREQ(had->name, c.name);
+  ContactInfo newer = c;
+  newer.lastmod = 6000;
+  snprintf(newer.name, sizeof(newer.name), "newer");
+  ASSERT_TRUE(host.onContactLoaded(newer));
+  EXPECT_STREQ(the_mesh.lookupContactByPubKey(c.id.pub_key, PUB_KEY_SIZE)->name, "newer");
+  int copies = 0;
+  ContactInfo x;
+  for (uint32_t i = 0; the_mesh.getContactByIdx(i, x); i++)
+    if (!memcmp(x.id.pub_key, c.id.pub_key, 32)) copies++;
+  EXPECT_EQ(copies, 1);
+  the_mesh.removeContact(*the_mesh.lookupContactByPubKey(c.id.pub_key, PUB_KEY_SIZE));
+}
+
+FIRMWARE_TEST_MAIN()

@@ -620,6 +620,70 @@ def t_lfs_bench(d, out):
             f"({ops} flash ops), advert {bavg} ms (worst {bmax}), read back")
 
 
+@test("contacts-bench")
+def t_contacts_bench(d, out):
+    """(nRF52) The contacts' files of 25 on a 128-byte-block filesystem past the app: a /contacts3 of
+    an older firmware, more than one file of it and its copy fit, moved, one contact changed, loaded."""
+    need_hooks(d)
+    r = d.cli.run("contactsbench 9999 1")
+    if re.match(r"(?i)unknown", r):
+        raise Skip("no contactsbench (not an nRF52 build on littlefs 2)")
+    m = re.match(r"^Error, only (\d+) KB free", r)
+    check(m, f"contactsbench probe: {r!r}")
+    kb = min(int(m[1]) // 4 * 4, 100)
+    if kb < 24:
+        raise Skip(f"only {m[1]} KB free past the app")
+    blobs = 100 * 190 if kb >= 96 else 20 * 190
+    # past what a whole second copy left room for, short of the area's own size
+    contacts = int((kb * 1024 * 0.7 - blobs - 2720) / 152)   # filled as 350 fill a 100 KB ExtraFS
+    t, d.dev.timeout = d.dev.timeout, 120.0
+    try:
+        r = d.cli.run(f"contactsbench {kb} {contacts}")
+    finally:
+        d.dev.timeout = t
+    m = re.match(r"^> (\d+),(\d+),(\d+),([01]),(\d+),(\d+),([01])$", r)
+    check(m, f"contactsbench {kb} {contacts}: {r!r}")
+    move, change, files, gone, used, blocks, same = (int(x) for x in m.groups())
+    check(gone == 1, "/contacts3 still there after the move")
+    check(files == (contacts + 24) // 25, f"{files} files for {contacts} contacts")
+    check(same == 1, "the contacts didn't load as saved")
+    check(change < 10000, f"one contact changed took {change} ms")
+    return (f"{kb} KB, {contacts} contacts ({contacts * 152 // 1024} KB, twice that would not fit): "
+            f"moved in {move} ms to {files} files, one changed {change} ms, {used}/{blocks} blocks, loaded back")
+
+
+@test("contacts-move", needs_reboot=True)
+def t_contacts_move(d, out):
+    """(nRF52) An update from before 2.5.1: the contacts put back into the one /contacts3 it kept,
+    a restart loads them from it, a save moves them to the files of 25 (timed), and the
+    restart after that loads the same contacts from the files."""
+    need_hooks(d)
+    if re.match(r"(?i)unknown", d.cli.run("contactssave")):
+        raise Skip("no contactssave (not an nRF52 build on littlefs 2)")
+    keys = lambda: sorted(c["key"] for c in list_contacts(d)[1])
+    k0 = keys()
+    r = d.cli.run("contactslegacy")
+    check(r.startswith("> "), f"contactslegacy: {r!r}")
+    d.reboot()
+    check(keys() == k0, "not the same contacts loaded from /contacts3")
+    t, d.dev.timeout = d.dev.timeout, 60.0
+    try:
+        r = d.cli.run("contactssave")
+    finally:
+        d.dev.timeout = t
+    m = re.match(r"^> (\d+),(\d+),([01])$", r)
+    check(m, f"contactssave: {r!r}")
+    ms, files, legacy = int(m[1]), int(m[2]), int(m[3])
+    check(legacy == 0, "/contacts3 still there after the save")
+    check(files == (len(k0) + 24) // 25, f"{files} files for {len(k0)} contacts")
+    check(ms < 20000, f"the move took {ms} ms")
+    d.reboot()
+    check(keys() == k0, "not the same contacts loaded from the files")
+    r = d.cli.run("contactssave")
+    m2 = re.match(r"^> (\d+),", r)
+    return f"{len(k0)} contacts moved to {files} files in {ms} ms, the same after a restart; a save with nothing changed {m2[1] if m2 else '?'} ms"
+
+
 @test("waypoints")
 def t_waypoints(d, out):
     """A waypoint added, read back, refused twice, deleted."""
