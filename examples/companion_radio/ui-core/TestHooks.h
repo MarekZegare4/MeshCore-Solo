@@ -114,6 +114,7 @@
 #include <helpers/sensors/EnvironmentSensorManager.h>
 #include <helpers/Uptime.h>
 #include <helpers/DeviceDiag.h>
+#include <helpers/Watchdog.h>
 #if defined(NRF52_PLATFORM)
   #include <InternalFileSystem.h>
   #include <CustomLFS2.h>
@@ -460,14 +461,17 @@ inline void lfsbenchCmd(const char* a, char* reply, int n) {
   const uint32_t app_end = (uint32_t)&__etext + ((uint32_t)&__data_end__ - (uint32_t)&__data_start__);
   const uint32_t top = 0xD4000, base = top - kb * 1024;
   if (base % 4096 || base < ((app_end + 4095) & ~4095u)) { snprintf(reply, n, "Error, only %lu KB free below 0xD4000", (unsigned long)((top - ((app_end + 4095) & ~4095u)) / 1024)); return; }
-  auto feed = []() { NRF_WDT->RR[0] = 0x6E524635UL; };
+  auto feed = []() { watchdog::feed(); };
   const int nblobs = kb >= 96 ? 100 : 20;
   // a page rewrite as the cache does it: erase, then the 4 KB programmed
-  static uint8_t page[4096];
-  memset(page, 0xA5, sizeof(page));
+  // (on the heap for the run only: 4 KB of RAM is a lot on the nRF52)
+  uint8_t* page = (uint8_t*)malloc(4096);
+  if (!page) { snprintf(reply, n, "Error, no 4 KB of heap"); return; }
+  memset(page, 0xA5, 4096);
   uint32_t t0 = millis();
-  for (int i = 0; i < 8; i++) { flash_nrf5x_erase_page(base); flash_nrf5x_program(base, page, sizeof(page)); feed(); }
+  for (int i = 0; i < 8; i++) { flash_nrf5x_erase_page(base); flash_nrf5x_program(base, page, 4096); feed(); }
   const uint32_t rewrite_ms = (millis() - t0) / 8;
+  free(page);
   CustomLFS2* fs = new CustomLFS2(base, kb * 1024, 128);
   bool ok = fs && fs->formatRegion() && fs->begin();
   auto record = [](uint32_t i, int part, uint8_t* b, int len) { for (int k = 0; k < len; k++) b[k] = (uint8_t)(i * 31 + part * 7 + k); };
@@ -570,7 +574,7 @@ inline void contactsbenchCmd(const char* a, char* reply, int n) {
   const uint32_t app_end = (uint32_t)&__etext + ((uint32_t)&__data_end__ - (uint32_t)&__data_start__);
   const uint32_t top = 0xD4000, base = top - kb * 1024;
   if (base % 4096 || base < ((app_end + 4095) & ~4095u)) { snprintf(reply, n, "Error, only %lu KB free below 0xD4000", (unsigned long)((top - ((app_end + 4095) & ~4095u)) / 1024)); return; }
-  auto feed = []() { NRF_WDT->RR[0] = 0x6E524635UL; };
+  auto feed = []() { watchdog::feed(); };
   const int nblobs = kb >= 96 ? 100 : 20;
   CustomLFS2* fs = new CustomLFS2(base, kb * 1024, 128);
   bool ok = fs && fs->formatRegion() && fs->begin();
