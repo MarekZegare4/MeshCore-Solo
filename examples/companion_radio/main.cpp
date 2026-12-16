@@ -20,6 +20,17 @@ static bool g_sim_ready = false;
 #include <ESPmDNS.h>
 #endif
 
+// The nRF52's watchdog outlives a soft reset (a reboot from the menu, the 1200 baud
+// touch): once a run has started it, the next setup() runs on its clock, unfed
+// until loop(). A colour e-ink's first refresh (~21 s) and a filesystem moved or
+// converted on the first start after an update came past its 30 s, and the device
+// started again in the middle of starting. Fed between the long steps instead.
+static void feedWatchdog() {
+#ifdef NRF52_PLATFORM
+  NRF_WDT->RR[0] = 0x6E524635UL;   // ignored while it isn't running
+#endif
+}
+
 #ifdef DISPLAY_HAS_BUSY_PUMP
 // Run from the e-ink driver's BUSY-pin wait (DisplayDriver::setBusyPumpFn(),
 // wired in setup() below) so packets landing during a refresh are pulled off
@@ -27,16 +38,16 @@ static bool g_sim_ready = false;
 // back to listening -- see RadioLibWrapper::pumpRecvDuringBlockingWait().
 static void pumpUiDuringDisplayBusyWait();
 static void pumpRadioDuringDisplayBusyWait(void*) {
-#ifdef NRF52_PLATFORM
   // The loop isn't stuck, it waits on the panel, and GxEPD2 bounds that wait
   // (50 s on the colour 2.13"). A colour e-ink's full refresh is ~21 s warm and
   // longer in the cold: on top of the rest of the loop pass, past the 30 s
   // watchdog, which then reset the device in the middle of drawing.
-  NRF_WDT->RR[0] = 0x6E524635UL;
-#endif
+  feedWatchdog();
   radio_driver.pumpRecvDuringBlockingWait();
   pumpUiDuringDisplayBusyWait();   // and the buzzer: a tick a second keeps its time through a refresh
 }
+// In setup(), before the radio is up: the panel's first refresh only feeds the watchdog.
+static void feedWatchdogDuringDisplayBusyWait(void*) { feedWatchdog(); }
 #endif
 
 // platform file system
@@ -229,6 +240,7 @@ static void resolveBLEPin(bool has_display) {
 #endif
 
 void setup() {
+  feedWatchdog();
   Serial.begin(115200);
   board.begin();
 
@@ -238,6 +250,9 @@ void setup() {
 
 #ifdef DISPLAY_CLASS
   DisplayDriver* disp = NULL;
+#ifdef DISPLAY_HAS_BUSY_PUMP
+  display.setBusyPumpFn(feedWatchdogDuringDisplayBusyWait, nullptr);
+#endif
   if (display.begin()) {
     disp = &display;
   #if defined(SEEED_WIO_TRACKER_L2)
@@ -261,12 +276,14 @@ void setup() {
   }
 #endif
 
+  feedWatchdog();
   if (!radio_init()) { halt(); }
 
   fast_rng.begin(radio_driver.getRngSeed());
 
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
-  InternalFS.begin();
+  InternalFS.begin();   // a first start after an update moves or converts it
+  feedWatchdog();
   #if defined(NRF52_PLATFORM) && defined(QSPIFLASH)
     if (!QSPIFlash.begin()) {
       // debug output might not be available at this point, might be too early. maybe should fall back to InternalFS here?
@@ -279,6 +296,7 @@ void setup() {
       ExtraFS.begin(true);   // a littlefs 1 one is converted; format only if that fails
   #endif
   #endif
+  feedWatchdog();
   store.begin();
   the_mesh.begin();
   resolveBLEPin(
@@ -457,6 +475,7 @@ void setup() {
   // the loading screen is not stuck at full brightness.
   if (disp && the_mesh.getNodePrefs())
     disp->setBrightness(the_mesh.getNodePrefs()->display_brightness);
+  feedWatchdog();
   ui_task.begin(disp, &sensors, the_mesh.getNodePrefs());  // still want to pass this in as dependency, as prefs might be moved
   the_mesh.setListener(ui_task.meshListener());
 #ifdef DISPLAY_HAS_BUSY_PUMP
@@ -502,9 +521,7 @@ void loop() {
 #ifdef SOLO_TEST_HOOKS
   const uint32_t loop_t0 = micros(), loop_idle0 = g_loop_idle_us;
 #endif
-#ifdef NRF52_PLATFORM
-  NRF_WDT->RR[0] = 0x6E524635UL;  // pet watchdog
-#endif
+  feedWatchdog();
   the_mesh.loop();
   interface_manager.loop();
   sensors.loop();
