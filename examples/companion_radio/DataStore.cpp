@@ -204,8 +204,11 @@ static bool fsGeo(FILESYSTEM* fs, FsGeo& g, bool used = true) {
   if (used) g.used = (uint32_t)_getLfsUsedBlockCount(fs) * c->block_size;
   return true;
 #elif defined(ESP32)
-  g.total = ESP32_FS.totalBytes();
-  g.used = ESP32_FS.usedBytes();
+  // Each a filesystem info call, ~0.4 s on the L2: the size asked once.
+  static uint32_t total = 0;
+  if (!total) total = ESP32_FS.totalBytes();
+  g.total = total;
+  if (used) g.used = ESP32_FS.usedBytes();
   #ifdef ESP32_LITTLEFS
   g.block = 4096; g.prog = 16;
   #else
@@ -213,9 +216,14 @@ static bool fsGeo(FILESYSTEM* fs, FsGeo& g, bool used = true) {
   #endif
   return true;
 #elif defined(RP2040_PLATFORM)
-  FSInfo info;
-  if (!fs->info(info)) return false;
-  g.total = info.totalBytes; g.used = info.usedBytes; g.block = info.blockSize; g.prog = info.pageSize;
+  static FsGeo geo;   // info() walks the filesystem for what's used: the rest asked once
+  if (used || !geo.total) {
+    FSInfo info;
+    if (!fs->info(info)) return false;
+    geo.total = info.totalBytes; geo.block = info.blockSize; geo.prog = info.pageSize;
+    g.used = info.usedBytes;
+  }
+  g.total = geo.total; g.block = geo.block; g.prog = geo.prog;
   return true;
 #elif defined(SIM_PLATFORM)
   g.total = fs->totalBytes();
