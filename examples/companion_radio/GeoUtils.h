@@ -18,7 +18,7 @@
 namespace geo {
 
 // Great-circle distance between two 1e6-scaled lat/lon points, in kilometres.
-static inline float haversineKm(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2) {
+inline float haversineKm(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2) {
   static const float DEG2RAD = (float)M_PI / 180.0f;
   float la1 = lat1 * (1e-6f * DEG2RAD);
   float la2 = lat2 * (1e-6f * DEG2RAD);
@@ -29,7 +29,7 @@ static inline float haversineKm(int32_t lat1, int32_t lon1, int32_t lat2, int32_
 }
 
 // Initial bearing from point 1 to point 2, degrees 0..359 (0 = north).
-static inline int bearingDeg(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2) {
+inline int bearingDeg(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2) {
   static const float DEG2RAD = (float)M_PI / 180.0f;
   float la1 = lat1 * (1e-6f * DEG2RAD);
   float la2 = lat2 * (1e-6f * DEG2RAD);
@@ -46,27 +46,27 @@ static inline int bearingDeg(int32_t lat1, int32_t lon1, int32_t lat2, int32_t l
 }
 
 // 8-point cardinal label for a bearing in degrees.
-static inline const char* bearingCardinal(int deg) {
-  static const char* dirs[] = { "N","NE","E","SE","S","SW","W","NW" };
+inline const char* bearingCardinal(int deg) {
+  static const char* const dirs[] = { "N","NE","E","SE","S","SW","W","NW" };
   return dirs[((deg + 22) % 360) / 45];
 }
 
 // How far to turn from course `cog` to bearing `to` (degrees): -180..179, right
 // positive. Within AHEAD_DEG either way the target counts as straight on.
 static const int AHEAD_DEG = 12;
-static inline int turnDeg(int to, int cog) { return (((to - cog) % 360 + 540) % 360) - 180; }
-static inline bool isAhead(int turn) { return turn <= AHEAD_DEG && turn >= -AHEAD_DEG; }
+inline int turnDeg(int to, int cog) { return (((to - cog) % 360 + 540) % 360) - 180; }
+inline bool isAhead(int turn) { return turn <= AHEAD_DEG && turn >= -AHEAD_DEG; }
 
 // "50.06143,19.93658": a coordinate as messages carry it, and parseLatLon reads
 // back. `spaced` ("50.06143, 19.93658") to show it, or to edit it.
-static inline void fmtLatLon(char* buf, int n, int32_t lat_1e6, int32_t lon_1e6, bool spaced = false) {
+inline void fmtLatLon(char* buf, int n, int32_t lat_1e6, int32_t lon_1e6, bool spaced = false) {
   snprintf(buf, n, spaced ? "%.5f, %.5f" : "%.5f,%.5f", lat_1e6 / 1e6, lon_1e6 / 1e6);
 }
 
 // Human distance string. Metric: "850m" / "2.3km" / "140km". Imperial:
 // "850ft" / "2.3mi" / "140mi" (feet below ~1000 ft, then miles). `spaced`
 // puts a space before the unit ("850 m"), for value rows with room for it.
-static inline void fmtDist(char* buf, int n, float km, bool imperial, bool spaced = false) {
+inline void fmtDist(char* buf, int n, float km, bool imperial, bool spaced = false) {
   const char* sp = spaced ? " " : "";
   if (imperial) {
     float ft = km * 3280.84f;
@@ -92,7 +92,7 @@ static inline void fmtDist(char* buf, int n, float km, bool imperial, bool space
 // than reading the RTC itself, so this stays a pure function like the rest
 // of this file. An e-ink build says "<1m" for the first minute: a count of
 // seconds would refresh the panel every second.
-static inline void fmtAgeShort(char* buf, int n, uint32_t now, uint32_t lastmod) {
+inline void fmtAgeShort(char* buf, int n, uint32_t now, uint32_t lastmod) {
   if (lastmod == 0) { buf[0] = '\0'; return; }
   uint32_t age = (now > lastmod) ? (now - lastmod) : 0;
 #if defined(EINK_DISPLAY_MODEL)
@@ -108,7 +108,7 @@ static inline void fmtAgeShort(char* buf, int n, uint32_t now, uint32_t lastmod)
 // MECP (lib/mecp, github.com/mecp-org/MECP), read next to Solo's own tags:
 // "MECP/<severity 0-3>/<codes> <freetext>", e.g. "MECP/0/B01 P05 50.06,19.93".
 // Where one starts in `text`: at its start, or after a channel's "name: ".
-static inline const char* mecpStart(const char* text) {
+inline const char* mecpStart(const char* text) {
   if (!text) return nullptr;
   if (strncmp(text, "MECP/", 5) == 0) return text;
   const char* s = strstr(text, ": ");
@@ -117,7 +117,7 @@ static inline const char* mecpStart(const char* text) {
 
 // An MECP message of one code at a position (the GPS coordinates convention:
 // "lat,lon" after the codes), for Message::encode().
-static inline mecp::Message mecpAt(mecp::Severity sev, mecp::Code code, int32_t lat_1e6, int32_t lon_1e6) {
+inline mecp::Message mecpAt(mecp::Severity sev, mecp::Code code, int32_t lat_1e6, int32_t lon_1e6) {
   mecp::Message m;
   m.severity = sev;
   m.codes[m.code_count++] = code;
@@ -135,7 +135,7 @@ static inline mecp::Message mecpAt(mecp::Severity sev, mecp::Code code, int32_t 
 // text {loc} emits). If a WAYPOINT_MSG_TAG precedes it, the trailing text is
 // taken as the label; so in an MECP "Rendezvous at" (C08), "MECP/3/C08 lat,lon label". Returns true and fills lat/lon (1e6-scaled) on a valid,
 // in-range coordinate; label (optional) gets the trimmed tag suffix or "".
-static inline bool parseLatLon(const char* text, int32_t& lat_1e6, int32_t& lon_1e6,
+inline bool parseLatLon(const char* text, int32_t& lat_1e6, int32_t& lon_1e6,
                                char* label = nullptr, int label_n = 0) {
   if (label && label_n > 0) label[0] = '\0';
   if (!text) return false;
@@ -182,7 +182,7 @@ static inline bool parseLatLon(const char* text, int32_t& lat_1e6, int32_t& lon_
 // A waypoint for a message, as MECP's "Rendezvous at" (C08), which other apps
 // read too: "MECP/3/C08 lat,lon label". ("[WAY]lat,lon label", Solo's own
 // before, is still read, and is the fallback for a buffer too small.)
-static inline void fmtWaypointShare(char* buf, int n, int32_t lat_1e6, int32_t lon_1e6, const char* label) {
+inline void fmtWaypointShare(char* buf, int n, int32_t lat_1e6, int32_t lon_1e6, const char* label) {
   if (n <= 0) return;
   buf[0] = '\0';
   int o = (int)mecpAt(mecp::Severity::Routine, { 'C', 8 }, lat_1e6, lon_1e6).encode(buf, n);
@@ -203,7 +203,7 @@ static inline void fmtWaypointShare(char* buf, int n, int32_t lat_1e6, int32_t l
 #define LOCATION_MSG_TAG "[LOC]"
 
 // "[LOC]lat,lon", then `name` when given: a DM has no sender in front of it.
-static inline void fmtLocShare(char* buf, int n, int32_t lat_1e6, int32_t lon_1e6, const char* name = nullptr) {
+inline void fmtLocShare(char* buf, int n, int32_t lat_1e6, int32_t lon_1e6, const char* name = nullptr) {
   int o = snprintf(buf, n, LOCATION_MSG_TAG);
   if (o < 0 || o >= n) return;
   fmtLatLon(buf + o, n - o, lat_1e6, lon_1e6);
@@ -214,7 +214,7 @@ static inline void fmtLocShare(char* buf, int n, int32_t lat_1e6, int32_t lon_1e
 // coordinates" (P05): "MECP/3/P05 lat,lon". A live share stays [LOC]
 // (fmtLocShare): sent every few minutes, it would be a message each time in an
 // MECP app.
-static inline void fmtPositionOnce(char* buf, int n, int32_t lat_1e6, int32_t lon_1e6) {
+inline void fmtPositionOnce(char* buf, int n, int32_t lat_1e6, int32_t lon_1e6) {
   if (n <= 0) return;
   if (mecpAt(mecp::Severity::Routine, { 'P', 5 }, lat_1e6, lon_1e6).encode(buf, n)) return;
   fmtLocShare(buf, n, lat_1e6, lon_1e6);
@@ -228,7 +228,7 @@ static inline void fmtPositionOnce(char* buf, int n, int32_t lat_1e6, int32_t lo
 // An MECP message that is an SOS: a distress beacon (B01), or a MAYDAY that
 // isn't a drill or a test (D01, D02). Never an acknowledgement (B02) or a
 // call-off (B03), whatever their severity: another app may send them at 0.
-static inline bool isMecpSos(const mecp::Message& m) {
+inline bool isMecpSos(const mecp::Message& m) {
   const mecp::Beacon b = m.beacon();
   if (b == mecp::Beacon::Active) return true;
   if (b == mecp::Beacon::Ack || b == mecp::Beacon::Cancel) return false;
@@ -236,7 +236,7 @@ static inline bool isMecpSos(const mecp::Message& m) {
 }
 
 // An MECP message's position (the decoder's GPS coordinates convention).
-static inline bool mecpLatLon(const mecp::Message& m, int32_t& lat_1e6, int32_t& lon_1e6) {
+inline bool mecpLatLon(const mecp::Message& m, int32_t& lat_1e6, int32_t& lon_1e6) {
   if (!m.hasGPS()) return false;
   lat_1e6 = (int32_t)(m.gps.lat * 1e6 + (m.gps.lat < 0 ? -0.5 : 0.5));
   lon_1e6 = (int32_t)(m.gps.lon * 1e6 + (m.gps.lon < 0 ? -0.5 : 0.5));
@@ -244,7 +244,7 @@ static inline bool mecpLatLon(const mecp::Message& m, int32_t& lat_1e6, int32_t&
 }
 
 // `text` (without the sender's name in front) an SOS: "[SOS] ..." or an MECP one.
-static inline bool isSos(const char* text) {
+inline bool isSos(const char* text) {
   if (!text) return false;
   if (strncmp(text, SOS_MSG_TAG, strlen(SOS_MSG_TAG)) == 0) return true;
   mecp::Message m;
@@ -253,7 +253,7 @@ static inline bool isSos(const char* text) {
 
 // An MECP beacon's state in `text` (without the sender's name in front): B02 an
 // SOS acknowledged, B03 one called off. Beacon::None for anything else.
-static inline mecp::Beacon mecpBeacon(const char* text) {
+inline mecp::Beacon mecpBeacon(const char* text) {
   mecp::Message m;
   if (!text || strncmp(text, "MECP/", 5) != 0 || !mecp::Message::decode(text, m)) return mecp::Beacon::None;
   return m.beacon();
@@ -261,7 +261,7 @@ static inline mecp::Beacon mecpBeacon(const char* text) {
 
 // An SOS with a position: its first coordinate (the sender's {loc}, which goes
 // first unless the text puts it elsewhere; MECP: in the freetext).
-static inline bool parseSos(const char* text, int32_t& lat_1e6, int32_t& lon_1e6) {
+inline bool parseSos(const char* text, int32_t& lat_1e6, int32_t& lon_1e6) {
   if (!isSos(text)) return false;
   if (text[0] == '[') return parseLatLon(text + strlen(SOS_MSG_TAG), lat_1e6, lon_1e6);
   mecp::Message m;
@@ -275,7 +275,7 @@ static inline bool parseSos(const char* text, int32_t& lat_1e6, int32_t& lon_1e6
 // so ordinary messages that happen to contain digits don't move anyone's pin.
 // An MECP "at GPS coordinates" (P05) counts too, unless it's an SOS (that one
 // goes to parseSos): "MECP/3/P05 50.06143,19.93658".
-static inline bool parseLocShare(const char* text, int32_t& lat_1e6, int32_t& lon_1e6) {
+inline bool parseLocShare(const char* text, int32_t& lat_1e6, int32_t& lon_1e6) {
   if (!text) return false;
   const char* tag = strstr(text, LOCATION_MSG_TAG);
   if (tag) return parseLatLon(tag + strlen(LOCATION_MSG_TAG), lat_1e6, lon_1e6);

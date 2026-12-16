@@ -33,7 +33,7 @@
 // companion's own network (MyMesh.cpp begin(), DataStore.cpp) — a flat
 // single frequency could land outside the bands allowed where the operator
 // actually lives.
-static inline float defaultRepeaterFreqForBand(float companion_freq) {
+inline float defaultRepeaterFreqForBand(float companion_freq) {
   if (companion_freq < 500.0f) return 433.000f;
   if (companion_freq < 890.0f) return 869.495f;
   return 918.000f;
@@ -53,7 +53,7 @@ static inline float defaultRepeaterFreqForBand(float companion_freq) {
 // Nepal +5:45, Newfoundland -3:30, the Chatham Islands +12:45).
 static const int16_t TZ_MIN_LO = -12 * 60, TZ_MIN_HI = 14 * 60;
 // Hours (upstream's float, 5.75) to minutes, rounded to a quarter hour and kept in range.
-static inline int16_t tzMinFromHours(float h) {
+inline int16_t tzMinFromHours(float h) {
   int q = (int)(h * 4 + (h < 0 ? -0.5f : 0.5f));
   if (q < TZ_MIN_LO / 15) q = TZ_MIN_LO / 15;
   if (q > TZ_MIN_HI / 15) q = TZ_MIN_HI / 15;
@@ -62,7 +62,7 @@ static inline int16_t tzMinFromHours(float h) {
 // Text to minutes: hours, as upstream takes them ("2", "-3.5", "5.75") or as
 // a clock reads them ("+5:30"). False for anything else, or an offset that
 // isn't a quarter hour from -12 to +14.
-static inline bool tzParse(const char* s, int16_t& out) {
+inline bool tzParse(const char* s, int16_t& out) {
   while (*s == ' ') s++;
   const int sign = *s == '-' ? -1 : 1;
   if (*s == '+' || *s == '-') s++;
@@ -92,13 +92,13 @@ static inline bool tzParse(const char* s, int16_t& out) {
   return true;
 }
 // Minutes as hours, the way upstream's `get tz.offset` gives them: 2, -3.5, 5.75.
-static inline void tzHoursText(int16_t min, char* b, int n) {
+inline void tzHoursText(int16_t min, char* b, int n) {
   static const char* const FRAC[4] = { "", ".25", ".5", ".75" };
   const int a = min < 0 ? -min : min;
   snprintf(b, n, "%s%d%s", min < 0 ? "-" : "", a / 60, FRAC[a % 60 / 15]);
 }
 // Minutes as a label: UTC, UTC+2, UTC-3:30, UTC+5:45.
-static inline void tzLabel(int16_t min, char* b, int n) {
+inline void tzLabel(int16_t min, char* b, int n) {
   const int a = min < 0 ? -min : min;
   if (!min) snprintf(b, n, "UTC");
   else if (a % 60) snprintf(b, n, "UTC%c%d:%02d", min < 0 ? '-' : '+', a / 60, a % 60);
@@ -1268,12 +1268,12 @@ public:
 // Local hour `h` inside [start, end): a window with start > end wraps past
 // midnight; start == end is no window. Shared by the bot's quiet hours and the
 // sound's.
-static inline bool hourInWindow(int h, int start, int end) {
+inline bool hourInWindow(int h, int start, int end) {
   if (start == end) return false;
   return start < end ? (h >= start && h < end) : (h >= start || h < end);
 }
 // Days since 1970-01-01 of a calendar date (H. Hinnant's days_from_civil).
-static inline int32_t daysFromCivil(int y, int m, int d) {
+inline int32_t daysFromCivil(int y, int m, int d) {
   y -= m <= 2;
   const int era = (y >= 0 ? y : y - 399) / 400;
   const int yoe = y - era * 400;
@@ -1281,7 +1281,7 @@ static inline int32_t daysFromCivil(int y, int m, int d) {
   return era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
 }
 // The day (since 1970) of the n-th Sunday of a month, n = 1..4, 5 = the last.
-static inline int32_t nthSunday(int y, int m, int n) {
+inline int32_t nthSunday(int y, int m, int n) {
   const int32_t first = daysFromCivil(y, m, 1);
   int32_t d = first + (3 - first % 7 + 7) % 7 + (n - 1) * 7;   // 1970-01-01 was a Thursday
   if (n == 5 && d >= daysFromCivil(m == 12 ? y + 1 : y, m == 12 ? 1 : m + 1, 1)) d -= 7;
@@ -1293,7 +1293,7 @@ static inline int32_t nthSunday(int y, int m, int n) {
 // Australia first Sunday of October - first Sunday of April; New Zealand last
 // Sunday of September - first Sunday of April; those three forward at 02:00,
 // back at 02:00 summer time in America and at 03:00 in the other two.
-static inline bool inSummerTime(const NodePrefs& p, uint32_t utc) {
+inline bool inSummerTime(const NodePrefs& p, uint32_t utc) {
   // Hours in local standard time, or UTC with `utc` set.
   struct Rule { uint8_t on_mon, on_nth, on_hour, off_mon, off_nth, off_hour, utc; };
   static const Rule RULES[NodePrefs::DST_COUNT - 1] = {
@@ -1310,18 +1310,18 @@ static inline bool inSummerTime(const NodePrefs& p, uint32_t utc) {
   return on < off ? (t >= on && t < off) : (t >= on || t < off);   // southern summers span New Year
 }
 // The offset from UTC in force at `utc`, in minutes: the time zone plus summer time.
-static inline int16_t tzMinAt(const NodePrefs& p, uint32_t utc) {
+inline int16_t tzMinAt(const NodePrefs& p, uint32_t utc) {
   return (int16_t)(p.tz_offset_min + (inSummerTime(p, utc) ? 60 : 0));
 }
-static inline int16_t tzMinAt(const NodePrefs* p, uint32_t utc) { return p ? tzMinAt(*p, utc) : 0; }
+inline int16_t tzMinAt(const NodePrefs* p, uint32_t utc) { return p ? tzMinAt(*p, utc) : 0; }
 // The local hour from a UTC time; false while the clock isn't set.
-static inline bool localHour(uint32_t utc, int16_t tz_min, int& h) {
+inline bool localHour(uint32_t utc, int16_t tz_min, int& h) {
   if (utc < 1000000000UL) return false;
   h = (int)(((int64_t)utc + (int64_t)tz_min * 60) / 3600 % 24);
   return true;
 }
 // A UTC time as the local calendar date and time; false while the clock isn't set.
-static inline bool localTm(uint32_t utc, int16_t tz_min, struct tm& out) {
+inline bool localTm(uint32_t utc, int16_t tz_min, struct tm& out) {
   if (utc < 1000000000UL) return false;
   time_t t = (time_t)((int64_t)utc + (int64_t)tz_min * 60);
   out = *gmtime(&t);
@@ -1330,7 +1330,7 @@ static inline bool localTm(uint32_t utc, int16_t tz_min, struct tm& out) {
 // A local date and time (the time zone and summer time in force then) as UTC;
 // 0 for a date that isn't one. Across the hour summer time takes back, the
 // first of the two.
-static inline uint32_t utcFromLocal(const NodePrefs& p, int y, int mo, int d, int h, int mi, int s) {
+inline uint32_t utcFromLocal(const NodePrefs& p, int y, int mo, int d, int h, int mi, int s) {
   static const uint8_t DAYS[12] = { 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
   if (y < 2024 || y > 2105 || mo < 1 || mo > 12 || d < 1 || d > DAYS[mo - 1] || h < 0 || h > 23 || mi < 0 || mi > 59 || s < 0 || s > 59) return 0;
   if (mo == 2 && d == 29 && !(y % 4 == 0 && (y % 100 != 0 || y % 400 == 0))) return 0;
@@ -1340,7 +1340,7 @@ static inline uint32_t utcFromLocal(const NodePrefs& p, int y, int mo, int d, in
   return (uint32_t)utc;
 }
 // Settings > Sound > Quiet hours in force at `utc` (never with the clock unset).
-static inline bool inQuietHours(const NodePrefs& p, uint32_t utc) {
+inline bool inQuietHours(const NodePrefs& p, uint32_t utc) {
   int h;
   return p.quiet_hours && localHour(utc, tzMinAt(p, utc), h) && hourInWindow(h, p.quiet_from, p.quiet_to);
 }
@@ -1351,7 +1351,7 @@ static inline bool inQuietHours(const NodePrefs& p, uint32_t utc) {
 // effect on the radio, instead of a hard-coded cap (was 150-960, the SX1262
 // range) that would wrongly reject legal frequencies on any other chip. SF/BW/CR
 // are the chip-independent discrete LoRa sets.
-static inline bool isValidRepeaterProfile(float freq, float bw, uint8_t sf, uint8_t cr,
+inline bool isValidRepeaterProfile(float freq, float bw, uint8_t sf, uint8_t cr,
                                           float min_freq, float max_freq) {
   return freq >= min_freq && freq <= max_freq
       && sf >= 5 && sf <= 12
@@ -1361,7 +1361,7 @@ static inline bool isValidRepeaterProfile(float freq, float bw, uint8_t sf, uint
 
 // Seed a never-configured repeater profile in the same band as the companion's
 // own network (see defaultRepeaterFreqForBand() above for why).
-static inline void seedDefaultRepeaterProfile(NodePrefs& prefs) {
+inline void seedDefaultRepeaterProfile(NodePrefs& prefs) {
   prefs.repeater_use_profile = 1;
   prefs.repeater_freq = defaultRepeaterFreqForBand(prefs.freq);
   prefs.repeater_bw   = LORA_BW;
