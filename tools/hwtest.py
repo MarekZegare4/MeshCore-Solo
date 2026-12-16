@@ -1373,9 +1373,9 @@ def t_route_resume_away(d, out):
 
 @test("loop-watchdog", needs_reboot=True)
 def t_loop_watchdog(d, out):
-    """The L2's main loop stuck ("hang"): within 30 s the watchdog restarts the
-    device, and the reason and a core dump are there after ("boot", as
-    Diagnostics' "Last start" / "Last crash")."""
+    """The main loop stuck ("hang"): within 30 s the watchdog restarts the device
+    (helpers/Watchdog.h, every board), and the reason is there after ("boot"); on
+    the L2 a core dump too (Diagnostics' "Last start" / "Last crash")."""
     need_hooks(d)
     if not d.knows("boot"):
         raise Skip("no loop watchdog on this board")
@@ -1384,18 +1384,35 @@ def t_loop_watchdog(d, out):
     except (DeviceError, serial.SerialException, OSError):
         pass
     t0 = time.time()
-    d.close()
-    while time.time() - t0 < 45 and d.port in candidate_ports():   # stuck: the port stays till the restart
-        time.sleep(0.3)
-    check(d.port not in candidate_ports(), "still there after 45 s: frozen, no watchdog?")
-    p = wait_port(60, board=d.board, prefer=d.port)
-    check(p, "the device didn't come back from the hang (frozen: no watchdog?)")
+    # A C6's USB/JTAG port stays through the chip's reset, and opening it again
+    # restarts the chip (companion.py): asked on the same connection till it
+    # answers. An nRF52's port, or the L2's TinyUSB one, goes: opened again.
+    reply, t, d.dev.timeout = None, d.dev.timeout, 2.0
+    try:
+        while time.time() - t0 < 75 and d.port in candidate_ports():
+            try:
+                reply = d.cli.get("boot")
+                break
+            except DeviceError:   # stuck, or restarting: asked again
+                time.sleep(1)
+            except (serial.SerialException, OSError):   # the connection gone with the restart
+                break
+    finally:
+        d.dev.timeout = t
+    if reply is None:
+        d.close()
+        p = wait_port(max(5, 75 - (time.time() - t0)), board=d.board, prefer=d.port)
+        check(p, "the device didn't come back from the hang (frozen: no watchdog?)")
+        d.port = p
+        time.sleep(1)
+        d.open()
+        reply = d.cli.get("boot")
     secs = time.time() - t0
-    d.port = p
-    time.sleep(1)
-    d.open()
-    why, crash = d.cli.get("boot").split(",", 1)
-    check(why == "Watchdog", f"started again by {why!r}, not the watchdog")
+    check(secs > 20, f"answering {secs:.0f} s after the hang: the loop wasn't stuck")
+    why, crash = reply.split(",", 1)
+    check("watchdog" in why.lower(), f"started again by {why!r}, not the watchdog")
+    if crash.strip() == "-":   # a board that keeps no core dump
+        return f"restarted after {secs:.0f} s ({why})"
     check(crash.strip() != "", "no core dump of the hang")
     return f"restarted after {secs:.0f} s, last crash {crash}"
 
@@ -2279,8 +2296,14 @@ def esp_upload_port(port):
     sys.exit(f"The board on {port} didn't come up in download mode (no USB-JTAG port with serial {want}).")
 
 
-def flash(env, port, release, switch=False):
-    board = probe(port)[0]
+def flash(env, port, release, switch=False, board=None):
+    """`board`: as the caller's probe found it. Probed again right away, a board
+    on its USB/JTAG port (the C6) can still be busy answering the last one."""
+    if board is None:
+        found = probe(port)
+        if not found:
+            sys.exit(f"No Solo companion answers on {port}.")
+        board = found[0]
     key = device_key(port)
     known = flashed_envs()
     was = known.get(key)
@@ -2536,10 +2559,16 @@ def main():
             sys.exit(f"--pair needs two devices plugged in, found {len(ports)}.")
     else:
         port = pick_port(args)
-        board, fw = probe(port)
+        found = probe(port)
+        if not found:   # a board just flashed or restarted can miss the first ask
+            time.sleep(3)
+            found = probe(port)
+        if not found:
+            sys.exit(f"No Solo companion answers on {port}.")
+        board, fw = found
         print(f"{port}: {board}, {fw}")
         if args.flash:
-            port = flash(args.flash, port, args.release, args.switch)
+            port = flash(args.flash, port, args.release, args.switch, board)
         ports = [port]
 
     duts = [Dut(p) for p in ports]

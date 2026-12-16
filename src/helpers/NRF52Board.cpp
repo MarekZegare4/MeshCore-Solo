@@ -74,21 +74,51 @@ void NRF52Board::begin() {
   #endif
 }
 
-#ifdef NRF52_POWER_MANAGEMENT
+// The reset reason, on every board (power management or not): CommonCLI's
+// stats, and the watchdog's test (helpers/Watchdog.h).
 #include "nrf.h"
-
-// Power Management global variables
 uint32_t g_nrf52_reset_reason = 0;     // Reset/Startup reason
+#ifdef NRF52_POWER_MANAGEMENT
 uint8_t g_nrf52_shutdown_reason = 0;   // Shutdown reason
+#endif
 
 // Early constructor - runs before SystemInit() clears the registers
 // Priority 101 ensures this runs before SystemInit (102) and before
-// any C++ static constructors (default 65535)
+// any C++ static constructors (default 65535).
+// RESETREAS keeps its bits till they're cleared: cleared here, before the
+// SoftDevice owns the register, so the next start reads only its own reason.
 static void __attribute__((constructor(101))) nrf52_early_reset_capture() {
   g_nrf52_reset_reason = NRF_POWER->RESETREAS;
+  NRF_POWER->RESETREAS = 0xFFFFFFFF;   // write 1s to clear
+#ifdef NRF52_POWER_MANAGEMENT
   g_nrf52_shutdown_reason = NRF_POWER->GPREGRET2;
+#endif
 }
 
+uint32_t NRF52Board::getResetReason() const { return g_nrf52_reset_reason; }
+
+const char* NRF52Board::getResetReasonString(uint32_t reason) {
+  if (reason & POWER_RESETREAS_RESETPIN_Msk) return "Reset Pin";
+  if (reason & POWER_RESETREAS_DOG_Msk) return "Watchdog";
+  if (reason & POWER_RESETREAS_SREQ_Msk) return "Soft Reset";
+  if (reason & POWER_RESETREAS_LOCKUP_Msk) return "CPU Lockup";
+  #ifdef POWER_RESETREAS_LPCOMP_Msk
+    if (reason & POWER_RESETREAS_LPCOMP_Msk) return "Wake from LPCOMP";
+  #endif
+  #ifdef POWER_RESETREAS_VBUS_Msk
+    if (reason & POWER_RESETREAS_VBUS_Msk) return "Wake from VBUS";
+  #endif
+  #ifdef POWER_RESETREAS_OFF_Msk
+    if (reason & POWER_RESETREAS_OFF_Msk) return "Wake from GPIO";
+  #endif
+  #ifdef POWER_RESETREAS_DIF_Msk
+    if (reason & POWER_RESETREAS_DIF_Msk) return "Debug Interface";
+  #endif
+  return "Cold Boot";
+}
+
+
+#ifdef NRF52_POWER_MANAGEMENT
 void NRF52Board::pwrmgtInit() {
   if (pwrmgt_initialised) return;
   // Copy early-captured register values
@@ -118,26 +148,6 @@ void NRF52Board::pwrmgtInit() {
       getResetReasonString(reset_reason), (unsigned long)reset_reason);
   }
   pwrmgt_initialised = true;
-}
-
-const char* NRF52Board::getResetReasonString(uint32_t reason) {
-  if (reason & POWER_RESETREAS_RESETPIN_Msk) return "Reset Pin";
-  if (reason & POWER_RESETREAS_DOG_Msk) return "Watchdog";
-  if (reason & POWER_RESETREAS_SREQ_Msk) return "Soft Reset";
-  if (reason & POWER_RESETREAS_LOCKUP_Msk) return "CPU Lockup";
-  #ifdef POWER_RESETREAS_LPCOMP_Msk
-    if (reason & POWER_RESETREAS_LPCOMP_Msk) return "Wake from LPCOMP";
-  #endif
-  #ifdef POWER_RESETREAS_VBUS_Msk
-    if (reason & POWER_RESETREAS_VBUS_Msk) return "Wake from VBUS";
-  #endif
-  #ifdef POWER_RESETREAS_OFF_Msk
-    if (reason & POWER_RESETREAS_OFF_Msk) return "Wake from GPIO";
-  #endif
-  #ifdef POWER_RESETREAS_DIF_Msk
-    if (reason & POWER_RESETREAS_DIF_Msk) return "Debug Interface";
-  #endif
-  return "Cold Boot";
 }
 
 const char* NRF52Board::getShutdownReasonString(uint8_t reason) {

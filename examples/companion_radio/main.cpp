@@ -20,11 +20,10 @@ static bool g_sim_ready = false;
 #include <ESPmDNS.h>
 #endif
 
-// The nRF52's watchdog outlives a soft reset (a reboot from the menu, the 1200 baud
-// touch): once a run has started it, the next setup() runs on its clock, unfed
-// until loop(). A colour e-ink's first refresh (~21 s) and a filesystem moved or
-// converted on the first start after an update came past its 30 s, and the device
-// started again in the middle of starting. Fed between the long steps instead.
+// The loop's watchdog (helpers/Watchdog.h), started first thing in setup(). A
+// colour e-ink's first refresh (~21 s) and a filesystem moved or converted on
+// the first start after an update came past its 30 s, and the device started
+// again in the middle of starting: fed between setup()'s long steps.
 #include <helpers/Watchdog.h>
 
 #ifdef DISPLAY_HAS_BUSY_PUMP
@@ -38,12 +37,12 @@ static void pumpRadioDuringDisplayBusyWait(void*) {
   // (50 s on the colour 2.13"). A colour e-ink's full refresh is ~21 s warm and
   // longer in the cold: on top of the rest of the loop pass, past the 30 s
   // watchdog, which then reset the device in the middle of drawing.
-  feedWatchdog();
+  watchdog::feed();
   radio_driver.pumpRecvDuringBlockingWait();
   pumpUiDuringDisplayBusyWait();   // and the buzzer: a tick a second keeps its time through a refresh
 }
 // In setup(), before the radio is up: the panel's first refresh only feeds the watchdog.
-static void feedWatchdogDuringDisplayBusyWait(void*) { feedWatchdog(); }
+static void feedWatchdogDuringDisplayBusyWait(void*) { watchdog::feed(); }
 #endif
 
 // platform file system
@@ -182,9 +181,6 @@ SimpleMeshTables tables;
 // RAM, which WiFi + TLS + BLE need (PSRAM is on the heap before global
 // constructors run; internal RAM is the fallback).
 #include <new>
-#if defined(SEEED_WIO_TRACKER_L2)
-  #include <esp_task_wdt.h>
-#endif
 #include <esp_heap_caps.h>
 static MyMesh* newMesh() {
   void* p = heap_caps_malloc(sizeof(MyMesh), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -236,7 +232,12 @@ static void resolveBLEPin(bool has_display) {
 #endif
 
 void setup() {
-  feedWatchdog();
+  // Stuck for 30 s, the device starts again (the trail comes back from flash
+  // or card); unwatched, a hang stayed frozen until a reset. From here, so a
+  // hang in setup() too (32cbf28b's contacts load on SPIFFS left an ESP32
+  // frozen at boot): its long steps are fed below. The loop never idles more
+  // than 50 ms at a time; nothing in it should come near 30 s.
+  watchdog::start();
   Serial.begin(115200);
   board.begin();
 
@@ -272,14 +273,14 @@ void setup() {
   }
 #endif
 
-  feedWatchdog();
+  watchdog::feed();
   if (!radio_init()) { halt(); }
 
   fast_rng.begin(radio_driver.getRngSeed());
 
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
   InternalFS.begin();   // a first start after an update moves or converts it
-  feedWatchdog();
+  watchdog::feed();
   #if defined(NRF52_PLATFORM) && defined(QSPIFLASH)
     if (!QSPIFlash.begin()) {
       // debug output might not be available at this point, might be too early. maybe should fall back to InternalFS here?
@@ -292,7 +293,7 @@ void setup() {
       ExtraFS.begin(true);   // a littlefs 1 one is converted; format only if that fails
   #endif
   #endif
-  feedWatchdog();
+  watchdog::feed();
   store.begin();
   the_mesh.begin();
   resolveBLEPin(
@@ -471,34 +472,12 @@ void setup() {
   // the loading screen is not stuck at full brightness.
   if (disp && the_mesh.getNodePrefs())
     disp->setBrightness(the_mesh.getNodePrefs()->display_brightness);
-  feedWatchdog();
+  watchdog::feed();
   ui_task.begin(disp, &sensors, the_mesh.getNodePrefs());  // still want to pass this in as dependency, as prefs might be moved
   the_mesh.setListener(ui_task.meshListener());
 #ifdef DISPLAY_HAS_BUSY_PUMP
   if (disp) disp->setBusyPumpFn(pumpRadioDuringDisplayBusyWait, nullptr);
 #endif
-#endif
-
-#ifdef NRF52_PLATFORM
-  NRF_WDT->CONFIG      = 0x01;        // run during sleep; pause during debug halt
-  NRF_WDT->CRV         = 32768*30-1;  // 30 second timeout
-  NRF_WDT->RREN        = 0x01;        // enable reload register 0
-  NRF_WDT->TASKS_START = 1;
-#endif
-#if defined(SEEED_WIO_TRACKER_L2) && ESP_ARDUINO_VERSION_MAJOR >= 3
-  // The loop task watched too (as the NRF52's above): stuck for 30 s, a panic --
-  // the core dump keeps where (Diagnostics' "Last crash"), the device starts
-  // again and the trail comes back from the card. Unwatched, a hang stayed
-  // frozen until a reset and left nothing to look at. The loop never idles
-  // more than 50 ms at a time; nothing in it should come near 30 s.
-  {
-    esp_task_wdt_config_t c = {};
-    c.timeout_ms = 30000;
-    c.idle_core_mask = 1 << 0;   // as sdkconfig: core 0's idle task
-    c.trigger_panic = true;
-    esp_task_wdt_reconfigure(&c);
-    enableLoopWDT();
-  }
 #endif
   board.onBootComplete();
 #if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
@@ -511,13 +490,17 @@ void setup() {
 // time spent in them, not asleep (g_loop_idle_us: a frontend idling inside
 // its own loop, the L2's, adds what it slept).
 uint32_t g_loop_passes = 0, g_loop_busy_us = 0, g_loop_idle_us = 0;
+// "hang" / "boot" (ui-core/TestHooks.h): the watchdog's test, the loop stuck
+// from its next pass, and why the device last started.
+volatile bool g_test_hang = false;
+const char* testResetReason() { return board.getResetReasonString(board.getResetReason()); }
 #endif
 
 void loop() {
 #ifdef SOLO_TEST_HOOKS
   const uint32_t loop_t0 = micros(), loop_idle0 = g_loop_idle_us;
 #endif
-  feedWatchdog();
+  watchdog::feed();
   the_mesh.loop();
   interface_manager.loop();
   sensors.loop();
@@ -533,6 +516,7 @@ void loop() {
 #ifdef SOLO_TEST_HOOKS
   g_loop_passes++;
   g_loop_busy_us += micros() - loop_t0 - (g_loop_idle_us - loop_idle0);
+  while (g_test_hang) { }   // stuck, as a hang would be: the watchdog restarts it
 #endif
   // CPU sleeps until next interrupt (radio, timer, BLE) — but only when the
   // mesh has no pending work, so queued TX/processing isn't delayed.

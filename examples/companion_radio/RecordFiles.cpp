@@ -50,7 +50,7 @@ uint32_t RecordFiles::count() {
 
 // Records [k*per, (k+1)*per) of the legacy file into file k.
 bool RecordFiles::copyLegacyFile(int k, uint32_t legacy_records) {
-  feedWatchdog();
+  watchdog::feed();
   char p[PATH_LEN], t[PATH_LEN];
   path(p, k, false);
   path(t, k, true);
@@ -144,7 +144,7 @@ void RecordFiles::load(Sink& sink) {
 // if they differ from what the file holds; *idx moves past them, *n is how
 // many there were.
 bool RecordFiles::saveFile(int k, Source& src, uint32_t* idx, int* n) {
-  feedWatchdog();
+  watchdog::feed();
   char p[PATH_LEN], t[PATH_LEN];
   path(p, k, false);
   path(t, k, true);
@@ -219,7 +219,7 @@ bool RecordFiles::read(uint32_t i, uint8_t* r) {
 }
 
 bool RecordFiles::write(uint32_t i, const uint8_t* r) {
-  feedWatchdog();
+  watchdog::feed();
   const int k = (int)(i / _per), at = (int)(i % _per);
   char p[PATH_LEN], t[PATH_LEN];
   path(p, k, false);

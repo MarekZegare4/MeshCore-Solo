@@ -22,6 +22,8 @@
 //   trail on|off|clear         record the trail, stop, empty it (as Trail's own actions)
 //   trail save|load            Trail > Save / Load: "> <TrailEngine::FileResult>"
 //   trail                      "> <recording 0/1>,<points>"
+//   hang                       the loop stuck from its next pass (the watchdog's test)
+//   boot                       "> <why the device last started>,-" (the L2's: with its last crash)
 //   room                       the bulk FS's room counted: "> <bytes>,<ms>,<bytes kept>,<ms>,<used blocks>"
 //                              (DataStore::bulkRoom(): counted whole, then as kept)
 //   usb [clear]                the USB serial's frames since boot (or the last clear):
@@ -130,6 +132,8 @@
 #endif
 
 extern uint32_t g_loop_passes, g_loop_busy_us;   // main.cpp
+extern volatile bool g_test_hang;
+const char* testResetReason();
 
 #if defined(NRF52_PLATFORM)
 lfs_ssize_t _getLfsUsedBlockCount(FILESYSTEM* fs);   // DataStore.cpp
@@ -905,6 +909,10 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     snprintf(reply, n, "OK");
     return true;
   }
+  // The watchdog (helpers/Watchdog.h). The L2 answers both itself, with its
+  // core dump (ui-lvgl/TestCommands.h); here no dump: "-".
+  if (!strcmp(cmd, "hang")) { g_test_hang = true; snprintf(reply, n, "OK"); return true; }
+  if (!strcmp(cmd, "boot")) { snprintf(reply, n, "> %s,-", testResetReason()); return true; }
   if (!strcmp(cmd, "room")) {
     DataStore* ds = the_mesh.getDataStore();
     if (!ds) { snprintf(reply, n, "Error, no DataStore"); return true; }

@@ -60,12 +60,12 @@ public:
   bool isExternalPowered() override;
 
   void attachDynamicPrefs(KeyValueStore* prefs) { }  // no-op
+  virtual uint32_t getResetReason() const override;   // as captured at the start, whatever the board
+  const char* getResetReasonString(uint32_t reason) override;
 
 #ifdef NRF52_POWER_MANAGEMENT
   uint16_t getBootVoltage() override { return boot_voltage_mv; }
-  virtual uint32_t getResetReason() const override { return reset_reason; }
   uint8_t getShutdownReason() const override { return shutdown_reason; }
-  const char* getResetReasonString(uint32_t reason) override;
   const char* getShutdownReasonString(uint8_t reason) override;
   bool isPwrMgtInitialised() const override { return pwrmgt_initialised; }
   #ifdef PWRMGT_LPCOMP_AIN

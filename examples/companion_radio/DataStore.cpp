@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include "DataStore.h"
+#include <helpers/Watchdog.h>
 #include "Features.h"   // FEAT_JOYSTICK_ROTATION_SETTING (else `#if !FEAT_…` is always true)
 #include "ui-core/Battery.h"   // validCurve() for the saved battery curve
 #include "RecordFiles.h"
@@ -371,6 +372,7 @@ bool DataStore::removeFile(FILESYSTEM* fs, const char* filename) {
 
 bool DataStore::formatFileSystem() {
   _rooms[0].fs = _rooms[1].fs = nullptr;
+  watchdog::Pause hold;   // one call: SPIFFS erases its whole partition, tens of seconds on a big one
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
   if (_fsExtra == nullptr) {
     return _fs->format();

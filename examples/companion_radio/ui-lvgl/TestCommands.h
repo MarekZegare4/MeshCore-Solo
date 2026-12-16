@@ -112,9 +112,8 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "OK");
     return true;
   }
-  // "hang": the loop stuck from its next pass (the watchdog's test, main.cpp);
-  // "boot": "> why it last started,the last crash" (as Diagnostics shows).
-  if (!strcmp(command, "hang")) { s_test_hang = true; snprintf(reply, n, "OK"); return true; }
+  // "boot": "> why it last started,the last crash" (as Diagnostics shows);
+  // "hang" is ui-core/TestHooks.h's.
   if (!strcmp(command, "boot")) {
     char c[24] = "";
     lvport::crashSummary(c, sizeof(c));

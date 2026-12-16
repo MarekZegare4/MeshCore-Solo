@@ -32,7 +32,7 @@
 #include <helpers/UTF8Helpers.h>
 #include "../NodePrefs.h"
 #include "../GeoUtils.h"
-#include "LoopWdt.h"
+#include <helpers/Watchdog.h>
 
 class CoverageRecorder {
 public:
@@ -357,7 +357,7 @@ private:
     bool ok = true;
     uint32_t n = 0;
     while (fgets(line, sizeof(line), in)) {
-      if ((++n & 255) == 0) loopwdt::feed();   // scrubHome() goes through every file waiting
+      if ((++n & 255) == 0) watchdog::feed();   // scrubHome() goes through every file waiting
       if (line[0] != '#') {
         // t,lat,lon,...
         const char* la = strchr(line, ',');
@@ -495,7 +495,7 @@ private:
     char line[160];
     uint32_t n = 0;
     while (fgets(line, sizeof(line), f)) {
-      if ((++n & 255) == 0) loopwdt::feed();   // 8 files of 1.5 MB at the start
+      if ((++n & 255) == 0) watchdog::feed();   // 8 files of 1.5 MB at the start
       if (bytes) *bytes += strlen(line);
       if (line[0] == '#') continue;
       rows++;
