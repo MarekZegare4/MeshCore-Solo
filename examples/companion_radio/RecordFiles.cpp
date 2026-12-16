@@ -1,4 +1,5 @@
 #include "RecordFiles.h"
+#include "LongTask.h"
 #include <helpers/Watchdog.h>
 
 static const int MAX_REC = 192;   // the largest record a RecordFiles takes
@@ -88,6 +89,7 @@ bool RecordFiles::migrateLegacy() {
   }
   uint32_t total = recordsIn(_legacy);
   const int files = (int)((total + _per - 1) / _per);
+  longtask::progress(0, files);   // tens of seconds on a full list (an ExtraFS board)
 #if defined(NRF52_PLATFORM)
   for (int k = files - 1; k >= 0; k--) {
     if (!copyLegacyFile(k, total)) return false;   // the legacy file still has the rest
@@ -98,10 +100,13 @@ bool RecordFiles::migrateLegacy() {
     legacy.close();
     if (!cut) return false;
     total = (uint32_t)k * _per;
+    longtask::progress(files - k, files);
   }
 #else
-  for (int k = 0; k < files; k++)
+  for (int k = 0; k < files; k++) {
     if (!copyLegacyFile(k, total)) return false;   // the legacy file still whole
+    longtask::progress(k + 1, files);
+  }
 #endif
   removeIf(_fs, _legacy);
   removeIf(_fs, lt);

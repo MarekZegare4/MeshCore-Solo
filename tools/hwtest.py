@@ -669,7 +669,15 @@ def t_contacts_move(d, out):
     d.reboot()
     plain = time.monotonic() - t0
     check(keys() == k0, "not the same contacts after a plain restart")
-    r = d.cli.run("contactslegacy")
+    # One file of them all written, the files of 25 removed: on the L1's QSPI
+    # 10-20 s, past the usual reply timeout (seen twice, 2026-12-16).
+    t, d.dev.timeout = d.dev.timeout, 60.0
+    try:
+        t1 = time.monotonic()
+        r = d.cli.run("contactslegacy")
+        put_back = time.monotonic() - t1
+    finally:
+        d.dev.timeout = t
     check(r.startswith("> "), f"contactslegacy: {r!r}")
     t0 = time.monotonic()
     d.reboot()
@@ -684,8 +692,9 @@ def t_contacts_move(d, out):
     check(moving - plain < 20, f"the move took {moving - plain:.1f} s")
     d.reboot()
     check(keys() == k0, "not the same contacts loaded from the files")
-    return (f"{len(k0)} contacts moved to {files} files by a restart ({moving:.1f} s, one with nothing "
-            f"to move {plain:.1f} s), the same after another; a save with nothing changed {ms} ms")
+    return (f"{len(k0)} contacts put back in one file ({put_back:.1f} s), moved to {files} files by a restart "
+            f"({moving:.1f} s, one with nothing to move {plain:.1f} s), the same after another; "
+            f"a save with nothing changed {ms} ms")
 
 
 @test("waypoints")

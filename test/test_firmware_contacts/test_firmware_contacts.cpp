@@ -1,6 +1,7 @@
 #include "../firmware/Harness.h"
 
 #include "MyMesh.h"
+#include "LongTask.h"
 #include <helpers/MultiSerialInterface.h>
 #include <SimSerialInterface.h>
 
@@ -177,6 +178,28 @@ TEST(Contacts, AnOlderFirmwaresFileIsReadAndMoved) {
   for (int k = 0; k < 6; k++) EXPECT_EQ(sizeOf(file(k)), 25u * 152) << k;
   EXPECT_EQ(sizeOf(file(6)), 13u * 152);
   expectLoads(h, h.list);
+}
+
+// The move tells how far it is (main.cpp's "Please wait" bar): from 0 of
+// the files, one by one, to all of them.
+static std::vector<std::pair<uint32_t, uint32_t>> s_steps;
+TEST(Contacts, TheMoveSaysHowFarItIs) {
+  Host h = withContacts(163);
+  writeLegacy(h);
+  s_steps.clear();
+  longtask::hook() = [](uint32_t done, uint32_t total) { s_steps.push_back({done, total}); };
+  expectLoads(h, h.list);
+  longtask::hook() = nullptr;
+  ASSERT_EQ(s_steps.size(), 8u);   // the start and each of the 7 files
+  for (size_t i = 0; i < s_steps.size(); i++) {
+    EXPECT_EQ(s_steps[i].first, i) << i;
+    EXPECT_EQ(s_steps[i].second, 7u) << i;
+  }
+  s_steps.clear();
+  longtask::hook() = [](uint32_t done, uint32_t total) { s_steps.push_back({done, total}); };
+  expectLoads(h, h.list);   // moved: nothing more to tell
+  longtask::hook() = nullptr;
+  EXPECT_TRUE(s_steps.empty());
 }
 
 TEST(Contacts, AMoveCutOffPicksUpAgain) {
