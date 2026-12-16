@@ -209,10 +209,11 @@ class HomeScreen : public UIScreen {
   static const int QUICK_MAX = 8;
   static_assert(settings::COUNT <= 255, "QRow::ch holds a settings::ALL index");
   // How many rows a quick panel has room for (at least the 3 a 128x64 OLED
-  // fits): a taller screen lists more recent chats.
+  // fits): a taller screen lists more recent chats. With one button every row
+  // is one more click on the way to the next page, so there it stays at 3.
   int quickFit() const {
     DisplayDriver* d = _task->getDisplay();
-    if (!d) return 3;
+    if (!d || _task->oneButtonUi()) return 3;
     const int n = (d->height() - contentTop(*d) - 5) / (d->lineStep() + 1);
     return n < 3 ? 3 : n > QUICK_MAX ? QUICK_MAX : n;
   }

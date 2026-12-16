@@ -90,7 +90,9 @@ on `OK` when done.
 
 - **Home**: a click walks the rows of a quick panel, the Favourites tiles one
   by one, then on to the next page; a double click is the page before. Their
-  order: the configurator's **Home screen** tab.
+  order: the configurator's **Home screen** tab. A quick panel keeps to three
+  rows here, however tall the screen: the way into the full screen and two
+  shortcuts (the two latest chats, the two tools used last).
 - **Lists with tabs or filters** (Nodes, the Bot, remote admin, the trail):
   a click walks the list, then the next tab.
 - **A message opened full screen**: a click scrolls it, then on to the next
