@@ -128,6 +128,7 @@ SRCS=(
   examples/companion_radio/main.cpp
   examples/companion_radio/MyMesh.cpp
   examples/companion_radio/DataStore.cpp
+  examples/companion_radio/RecordFiles.cpp
   "examples/companion_radio/ui-$SIM_UI/UITask.cpp"
 )
 
