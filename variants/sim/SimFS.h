@@ -253,7 +253,10 @@ public:
       if (spiffsLike()) { f._phantom = true; f._is_dir = true; f._name = basenameOf(path); }
       return f;
     }
-    FILE* fp = fopen(full.c_str(), "rb");
+    // "r+": as littlefs opens a file to write (FILE_O_WRITE): kept as it is,
+    // written where seek() puts it
+    const bool update = mode && mode[0] == 'r' && mode[1] == '+';
+    FILE* fp = fopen(full.c_str(), update ? "r+b" : "rb");
     if (!fp) return SimFile();
     return SimFile(fp, basenameOf(path), (size_t)st.st_size);
   }

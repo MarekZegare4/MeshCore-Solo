@@ -231,6 +231,29 @@ bool RecordFiles::read(uint32_t i, uint8_t* r) {
   return ok;
 }
 
+// One record written into its file as the file is (padded with zeroes up to
+// it), on littlefs: the change goes to new blocks and becomes the file's at
+// close, whole or not at all (a write that fails leaves the file as it was),
+// so no temp file. Only the blocks from the record to the file's end are
+// written, and one commit: on the 128-byte ExtraFS (hwtest contacts-bench) an
+// advert blob took at most 4 page rewrites, 0.9 s, where the copy through the
+// temp file and its rename took 9, 2 s.
+static bool patchRecord(FILESYSTEM* fs, const char* p, uint32_t at, uint16_t rec, const uint8_t* r) {
+#if defined(SIM_PLATFORM)
+  File f = fs->open(p, "r+");
+#else
+  File f = fs->open(p, FILE_O_WRITE);
+#endif
+  if (!f) return false;
+  const uint32_t had = (uint32_t)(f.size() / rec);
+  bool ok = f.seek((had < at ? had : at) * rec);
+  static const uint8_t zero[MAX_REC] = { 0 };
+  for (uint32_t j = had; ok && j < at; j++) ok = f.write(zero, rec) == rec;
+  ok = ok && f.write(r, rec) == rec;
+  f.close();
+  return ok;
+}
+
 bool RecordFiles::write(uint32_t i, const uint8_t* r) {
   watchdog::feed();
   const int k = (int)(i / _per), at = (int)(i % _per);
@@ -238,6 +261,12 @@ bool RecordFiles::write(uint32_t i, const uint8_t* r) {
   path(p, k, false);
   path(t, k, true);
   recover(_fs, t, p);
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(SIM_PLATFORM)
+  if (_fs->exists(p)) {
+    removeIf(_fs, t);   // a save's cut short: the file is the one kept
+    return patchRecord(_fs, p, (uint32_t)at, _rec, r);
+  }
+#endif
   File in = openIf(_fs, p);
   const int had = in ? (int)(in.size() / _rec) : 0;
   File out = DataStore::openWrite(_fs, t);

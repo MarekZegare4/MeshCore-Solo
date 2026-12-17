@@ -1,6 +1,7 @@
 #include "../firmware/Harness.h"
 
 #include "MyMesh.h"
+#include <fstream>
 
 // The advert blobs (DataStore::putBlobByKey / getBlobByKey) on the whole
 // firmware (test/firmware/Harness.h), its files in .pio/sim_test_data: a ring
@@ -141,3 +142,22 @@ TEST(Blobs, AnOlderFirmwaresFileIsMoved) {
 }
 
 FIRMWARE_TEST_MAIN()
+
+// A record goes into its file as the file is (RecordFiles::write on
+// littlefs): the others kept, and a temp file a save's cut left beside it
+// removed, the file being the one kept.
+TEST(Blobs, ARecordIsWrittenIntoItsFile) {
+  clearBlobs();
+  for (int i = 0; i < 15; i++) ASSERT_TRUE(put(i));
+  { std::ofstream t(file(0) + ".tmp", std::ios::binary); t << "cut short"; }
+  ASSERT_TRUE(put(4, 9));
+  EXPECT_FALSE(fsys::exists(file(0) + ".tmp"));
+  EXPECT_EQ(sizeOf(file(0)), 10u * sizeof(BlobRec));
+  EXPECT_TRUE(has(4, 9));
+  for (int i = 0; i < 15; i++) if (i != 4) EXPECT_TRUE(has(i)) << i;
+  ASSERT_TRUE(put(15));   // file 1 grows by one
+  EXPECT_EQ(sizeOf(file(1)), 6u * sizeof(BlobRec));
+  the_mesh.getDataStore()->forgetBlobIndex();   // read back from the files
+  EXPECT_TRUE(has(4, 9));
+  EXPECT_TRUE(has(15));
+}

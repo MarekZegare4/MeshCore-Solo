@@ -98,7 +98,9 @@
 //                              one contact changed and saved, mounted again and loaded: "> <move
 //                              ms>,<one change ms>,<files>,</contacts3 gone 0/1>,<blocks used>,
 //                              <blocks>,<all loaded as saved 0/1>,<6 advert blobs replaced with
-//                              the list full 0/1>,<the slowest of them ms>"
+//                              the list full 0/1>,<the first ms (it reads the ring's index)>,
+//                              <the slowest of the other 5 ms>,<the most page writes one of
+//                              them took>"
 //   contactslegacy             (nRF52) the contacts' files of 25 put back together as the one
 //                              /contacts3 a firmware before 2.5.1 kept (its files removed), as
 //                              after an update: "> <records>". A restart then loads it.
@@ -627,7 +629,7 @@ inline void contactsbenchCmd(const char* a, char* reply, int n) {
     }
     if (f) f.close();
   }
-  uint32_t move_ms = 0, change_ms = 0, files = 0, used = 0, blocks = 0, blob_ms = 0;
+  uint32_t move_ms = 0, change_ms = 0, files = 0, used = 0, blocks = 0, blob_first = 0, blob_ms = 0, blob_ops = 0;
   bool legacy_gone = false, blobs_ok = true;
   if (ok) {
     DataStore ds(*fs, rtc_clock);
@@ -648,10 +650,13 @@ inline void contactsbenchCmd(const char* a, char* reply, int n) {
     for (int i = 0; i < 6; i++) {
       blobKey(i == 0 ? 0 : (i * 17) % nblobs, key);
       t0 = millis();
+      const uint32_t ops0 = flash_nrf5x_ops;
       const bool put = ds.putBlobByKey(key, 32, pkt, sizeof(pkt));
       const uint32_t d = millis() - t0;
+      if (i > 0 && flash_nrf5x_ops - ops0 > blob_ops) blob_ops = flash_nrf5x_ops - ops0;
       if (!put) blobs_ok = false;
-      if (d > blob_ms) blob_ms = d;
+      if (i == 0) blob_first = d;
+      else if (d > blob_ms) blob_ms = d;
       feed();
     }
     char path[24];
@@ -669,9 +674,9 @@ inline void contactsbenchCmd(const char* a, char* reply, int n) {
   for (uint32_t p = base; p < top; p += 4096) { flash_nrf5x_erase_page(p); feed(); }
   delete fs;
   if (!ok) { snprintf(reply, n, "Error, failed"); return; }
-  snprintf(reply, n, "> %lu,%lu,%lu,%d,%lu,%lu,%d,%d,%lu", (unsigned long)move_ms, (unsigned long)change_ms, (unsigned long)files,
+  snprintf(reply, n, "> %lu,%lu,%lu,%d,%lu,%lu,%d,%d,%lu,%lu,%lu", (unsigned long)move_ms, (unsigned long)change_ms, (unsigned long)files,
            legacy_gone ? 1 : 0, (unsigned long)used, (unsigned long)blocks, host.all_same && host.loaded == contacts ? 1 : 0,
-           blobs_ok ? 1 : 0, (unsigned long)blob_ms);
+           blobs_ok ? 1 : 0, (unsigned long)blob_first, (unsigned long)blob_ms, (unsigned long)blob_ops);
 }
 #endif
 

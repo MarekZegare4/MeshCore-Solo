@@ -9,9 +9,11 @@
 // flash didn't have past ~240 (upstream keeps 350). Here a change costs one
 // file's room, and only the files whose records changed are written.
 //
-// Every write goes through <base>_<k>.tmp, renamed over the file once whole
-// (DataStore's commit); a restart in between finds the old file or the new one,
-// and load() takes a temp file left alone for the file it was to replace.
+// A save writes a file through <base>_<k>.tmp, renamed over the file once
+// whole (DataStore's commit); a restart in between finds the old file or the
+// new one, and load() takes a temp file left alone for the file it was to
+// replace. One record written (write()) on littlefs goes into its file as it
+// is: littlefs makes the change the file's at close, whole or not at all.
 //
 // An older firmware's one file (`legacy`, usually <base> itself, the same
 // records one after another) is moved into the files by migrateLegacy(): on
@@ -47,8 +49,9 @@ public:
   bool save(Source& src);
   // One record: false past the end.
   bool read(uint32_t i, uint8_t* r);
-  // One record written, its file rewritten. Past the end, the file is padded
-  // with zeroes up to it (a file is never left with a gap of missing records).
+  // One record written: in its file on littlefs, elsewhere the file rewritten.
+  // Past the end, the file is padded with zeroes up to it (a file is never left
+  // with a gap of missing records).
   bool write(uint32_t i, const uint8_t* r);
   // Records in the files.
   uint32_t count();
