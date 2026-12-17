@@ -567,6 +567,15 @@ void CustomLFS2_QSPIFlash::resetOperationState()
 // Helper function - waitForOperation()
 bool CustomLFS2_QSPIFlash::waitForOperation(uint32_t timeout_ms)
 {
+  // A read is done in microseconds (256 bytes over quad SPI: ~20 us), a page
+  // program in a millisecond or two: wait for those here. delay(1) runs to the
+  // next 1 ms tick, so every read cost a millisecond, and littlefs reads in
+  // small pieces: a contacts save on the L1 was 700-3300 reads, 0.7-3.3 s of
+  // "Please wait" that the flash itself needed only tens of milliseconds for.
+  // An erase (tens of ms) still sleeps.
+  const uint32_t spin = micros();
+  while (_operation_pending && (micros() - spin) < 2000) { }
+
   uint32_t start = millis();
   
   while (_operation_pending && (millis() - start) < timeout_ms) {
