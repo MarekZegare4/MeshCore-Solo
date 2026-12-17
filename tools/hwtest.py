@@ -641,9 +641,9 @@ def t_contacts_bench(d, out):
         r = d.cli.run(f"contactsbench {kb} {contacts}")
     finally:
         d.dev.timeout = t
-    m = re.match(r"^> (\d+),(\d+),(\d+),([01]),(\d+),(\d+),([01]),([01]),(\d+),(\d+),(\d+)$", r)
+    m = re.match(r"^> (\d+),(\d+),(\d+),([01]),(\d+),(\d+),([01]),([01]),(\d+),(\d+),(\d+),(\d+)$", r)
     check(m, f"contactsbench {kb} {contacts}: {r!r}")
-    move, change, files, gone, used, blocks, same, blobs_ok, blob_first, blob_ms, blob_ops = (int(x) for x in m.groups())
+    move, change, files, gone, used, blocks, same, blobs_ok, blob_first, blob_ms, blob_ops, change_ops = (int(x) for x in m.groups())
     check(gone == 1, "/contacts3 still there after the move")
     check(files == (contacts + 24) // 25, f"{files} files for {contacts} contacts")
     check(same == 1, "the contacts didn't load as saved")
@@ -652,7 +652,7 @@ def t_contacts_bench(d, out):
     check(blob_first < 10000, f"the first advert blob took {blob_first} ms")
     check(blob_ms < 10000, f"an advert blob took {blob_ms} ms")
     return (f"{kb} KB, {contacts} contacts ({contacts * 152 // 1024} KB, twice that would not fit): "
-            f"moved in {move} ms to {files} files, one changed {change} ms, {used}/{blocks} blocks, loaded back; "
+            f"moved in {move} ms to {files} files, one changed {change} ms ({change_ops} page writes), {used}/{blocks} blocks, loaded back; "
             f"advert blobs replaced: the first {blob_first} ms (the index read), the others at most {blob_ms} ms ({blob_ops} page writes)")
 
 

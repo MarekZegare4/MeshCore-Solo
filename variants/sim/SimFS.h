@@ -90,6 +90,13 @@ public:
     return _fp ? fwrite(buf, 1, len, _fp) : 0;
   }
 
+  // as littlefs's: the file cut back to pos bytes
+  bool truncate(uint32_t pos) {
+    if (!_fp || fflush(_fp) != 0 || ftruncate(fileno(_fp), (off_t)pos) != 0) return false;
+    _size = pos;
+    return true;
+  }
+
   bool seek(uint32_t pos) {
     if (!_fp) return false;
     return fseek(_fp, (long)pos, SEEK_SET) == 0;

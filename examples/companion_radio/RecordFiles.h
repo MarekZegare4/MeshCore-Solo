@@ -68,6 +68,7 @@ private:
   uint32_t recordsIn(const char* p);
   bool saveFile(int k, Source& src, uint32_t* idx, int* n);
   bool writeFile(int k, const uint8_t* recs, int n);
+  bool patchFile(const char* p, Source& src, uint32_t first, uint32_t end, int differ, int kept);
   bool copyLegacyFile(int k, uint32_t legacy_records);
   void removeFrom(int k);
 };

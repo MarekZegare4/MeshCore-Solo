@@ -120,6 +120,31 @@ TEST(Contacts, OnlyTheChangedFileIsWritten) {
   expectLoads(h, h.list);
 }
 
+// A file's changed records go into it as it is (RecordFiles::patchFile on
+// littlefs): from the first that changed on, the file grown or cut back to
+// its records; a temp file a cut save left beside it removed.
+TEST(Contacts, AChangeIsWrittenIntoItsFile) {
+  clearFiles();
+  Host h = withContacts(60);
+  the_mesh.getDataStore()->saveContacts(&h);
+  touch(file(1) + ".tmp");
+  h.list[30].lastmod += 5;   // in the middle of the second file
+  h.list[45].gps_lat = 7;
+  the_mesh.getDataStore()->saveContacts(&h);
+  EXPECT_FALSE(fsys::exists(file(1) + ".tmp"));
+  EXPECT_EQ(sizeOf(file(1)), 25u * 152);
+  expectLoads(h, h.list);
+  h.list.push_back(makeContact(60));   // the last file one longer
+  the_mesh.getDataStore()->saveContacts(&h);
+  EXPECT_EQ(sizeOf(file(2)), 11u * 152);
+  expectLoads(h, h.list);
+  h.list[52] = h.list.back();   // a removal: the last into its place
+  h.list.pop_back();
+  the_mesh.getDataStore()->saveContacts(&h);
+  EXPECT_EQ(sizeOf(file(2)), 10u * 152);
+  expectLoads(h, h.list);
+}
+
 TEST(Contacts, AShorterListTakesItsLastFilesAway) {
   clearFiles();
   Host h = withContacts(60);

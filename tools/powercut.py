@@ -5,7 +5,11 @@
 # for file0/file1, a whole /cut. Run on a board with a QSPI filesystem
 # (L1 family): "move" erases the 4 KB area and moves the legacy one again.
 #   powercut.py --port /dev/cu.usbmodemX <what> [step] [start] [end]
-#   what: move | prefs | file0 | file1
+#   what: move | prefs | file0 | file1 | records
+# records: RecordFiles (the contacts' and advert blobs' files) on a 128-byte
+# littlefs below 0xD4000, `reccut`: each n runs the next step (a save or a
+# one-record write, in place) cut at its n-th operation; the list after the
+# restart must be each file whole, the step's or the one before (reccut check).
 # A save cut short leaves its temp file (/prefs.tmp) beside the old file: by
 # design, the next save overwrites it, so the tree check ignores *.tmp.
 # Test files are removed at the end; flash the release build back after.
@@ -18,7 +22,7 @@ import serial
 
 ap = argparse.ArgumentParser(description="power-cut sweep over flash operations")
 ap.add_argument("--port", required=True)
-ap.add_argument("what", choices=["move", "prefs", "file0", "file1"])
+ap.add_argument("what", choices=["move", "prefs", "file0", "file1", "records"])
 ap.add_argument("step", nargs="?", type=int, default=1)
 ap.add_argument("start", nargs="?", type=int, default=1)
 ap.add_argument("end", nargs="?", type=int, default=0)
@@ -41,13 +45,13 @@ def tree():
 def cut(n):
     """True when the device restarted, else the operation count."""
     try:
-        r = d.cli.run(f"fscut {n} {what}")
+        r = d.cli.run(f"reccut {n}" if what == "records" else f"fscut {n} {what}")
     except (DeviceError, serial.SerialException, OSError):
         r = None
     if r and r.startswith("> "):
         return int(r[2:])
     if r and r.startswith("Error"):
-        raise SystemExit(f"fscut {n}: {r}")
+        raise SystemExit(f"cut {n}: {r}")
     d.close()
     p = wait_port(60, gone_first=PORT, board=d.board, prefer=PORT)
     assert p, "no device after the cut"
@@ -59,7 +63,17 @@ def cut(n):
 k0 = key()
 t0 = tree() if what in ("move", "prefs") else None
 units0 = d.cli.run("get units.imperial")
-total = cut(0)
+if what == "records":
+    r = d.cli.run("reccut init")
+    if r != "> 1":
+        raise SystemExit(f"reccut init: {r}")
+    # the steps differ (a save, a write; longer, shorter): the most of a few
+    total = max(cut(0) for _ in range(6))
+    if total is True:
+        raise SystemExit("restarted without a cut")
+    total += 2
+else:
+    total = cut(0)
 if total is True:
     raise SystemExit("restarted without a cut")
 print(f"{what}: {total} flash operations uncut", flush=True)
@@ -80,7 +94,11 @@ for n in range(start, end + 1, step):
     if t0 is not None:
         t1 = tree()
         if t1 != t0: bad.append(f"TREE {sorted(set(t0) ^ set(t1))}")
-    if what.startswith("file"):
+    if what == "records":
+        c = d.cli.run("reccut check")
+        if not c.startswith("> ok"): bad.append(f"RECORDS {c}")
+        extra = c
+    elif what.startswith("file"):
         c = d.cli.run(f"fscheck {what[-1]}")
         if c in ("> bad",): bad.append("CUT FILE DAMAGED")
         extra = c
@@ -90,6 +108,8 @@ for n in range(start, end + 1, step):
     print(f"n={n:4d} {info} {extra} {'OK' if not bad else 'FAIL ' + ' '.join(bad)} {time.time()-t:.0f}s", flush=True)
     fails += bool(bad)
 print(f"done: {what} cuts {len(range(start, end + 1, step))}, failures {fails}, boot states {states}", flush=True)
+if what == "records":
+    d.cli.run("reccut end")
 for fs in (0, 1):
     for name in ("/cut", "/cut.tmp", "/prefs.tmp"):
         d.cli.run(f"fsrm {fs} {name}")

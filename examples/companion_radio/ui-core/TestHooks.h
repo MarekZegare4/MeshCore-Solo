@@ -100,7 +100,14 @@
 //                              <blocks>,<all loaded as saved 0/1>,<6 advert blobs replaced with
 //                              the list full 0/1>,<the first ms (it reads the ring's index)>,
 //                              <the slowest of the other 5 ms>,<the most page writes one of
-//                              them took>"
+//                              them took>,<the one change's page writes>"
+//   reccut init|<n>|check|end  (nRF52, QSPI) RecordFiles cut by a restart (power cut): init
+//                              formats the area below 0xD4000 and saves 15 records; <n> runs
+//                              the next step (a save, or a write of one record) with a restart
+//                              before its n-th flash operation (0: none), "> <operations>" if
+//                              not reached; check: "> ok,<generation>,<files of the step's
+//                              result, the old ones after>,<records>" or "> bad,..."; end
+//                              erases the area and the journal
 //   contactslegacy             (nRF52) the contacts' files of 25 put back together as the one
 //                              /contacts3 a firmware before 2.5.1 kept (its files removed), as
 //                              after an update: "> <records>". A restart then loads it.
@@ -120,6 +127,7 @@
 #if defined(NRF52_PLATFORM)
   #include <InternalFileSystem.h>
   #include <CustomLFS2.h>
+  #include "../RecordFiles.h"
   #include <flash/flash_nrf5x.h>
 #endif
 #include <helpers/ArduinoSerialInterface.h>   // g_serial_tx
@@ -629,7 +637,7 @@ inline void contactsbenchCmd(const char* a, char* reply, int n) {
     }
     if (f) f.close();
   }
-  uint32_t move_ms = 0, change_ms = 0, files = 0, used = 0, blocks = 0, blob_first = 0, blob_ms = 0, blob_ops = 0;
+  uint32_t move_ms = 0, change_ms = 0, files = 0, used = 0, blocks = 0, blob_first = 0, blob_ms = 0, blob_ops = 0, change_ops = 0;
   bool legacy_gone = false, blobs_ok = true;
   if (ok) {
     DataStore ds(*fs, rtc_clock);
@@ -640,8 +648,10 @@ inline void contactsbenchCmd(const char* a, char* reply, int n) {
     legacy_gone = !fs->exists("/contacts3");
     host.changed = contacts / 2;
     t0 = millis();
+    const uint32_t change0 = flash_nrf5x_ops;
     ds.saveContacts(&host);
     change_ms = millis() - t0;
+    change_ops = flash_nrf5x_ops - change0;
     feed();
     // adverts with the list full: the first blob (its file the one rewritten
     // first) and a few more, each replaced
@@ -674,10 +684,165 @@ inline void contactsbenchCmd(const char* a, char* reply, int n) {
   for (uint32_t p = base; p < top; p += 4096) { flash_nrf5x_erase_page(p); feed(); }
   delete fs;
   if (!ok) { snprintf(reply, n, "Error, failed"); return; }
-  snprintf(reply, n, "> %lu,%lu,%lu,%d,%lu,%lu,%d,%d,%lu,%lu,%lu", (unsigned long)move_ms, (unsigned long)change_ms, (unsigned long)files,
+  snprintf(reply, n, "> %lu,%lu,%lu,%d,%lu,%lu,%d,%d,%lu,%lu,%lu,%lu", (unsigned long)move_ms, (unsigned long)change_ms, (unsigned long)files,
            legacy_gone ? 1 : 0, (unsigned long)used, (unsigned long)blocks, host.all_same && host.loaded == contacts ? 1 : 0,
-           blobs_ok ? 1 : 0, (unsigned long)blob_first, (unsigned long)blob_ms, (unsigned long)blob_ops);
+           blobs_ok ? 1 : 0, (unsigned long)blob_first, (unsigned long)blob_ms, (unsigned long)blob_ops, (unsigned long)change_ops);
 }
+
+// "reccut": RecordFiles (records 152 B, 5 a file, 11..19 of them) on a 128-byte
+// littlefs on 24 KB of free flash below 0xD4000 (as contactsbench), cut by
+// a restart. Each step is a save() (from a record on changed, the list longer
+// or shorter: files patched in place, added, cut back, removed) or, every
+// other, a write() of one record (in place, or one more at the end). Before
+// it, a journal on the QSPI filesystem (its writes not counted, never cut):
+// the step's generation, what it changes and the records before it. After a
+// restart the list must be, file by file, the step's result up to some file
+// and what was there before from it on: a file whole one or the other.
+namespace reccut {
+static const uint16_t REC = 152, PER = 5, MAXN = 19;
+static const uint32_t KB = 24, TOP = 0xD4000, MAGIC = 0x52435554;
+struct Journal { uint32_t magic, g, op, from, before, after; };   // op 0: save, 1: write
+
+inline void make(uint8_t* r, uint32_t g, uint32_t j) {
+  memcpy(r, &g, 4);
+  memcpy(r + 4, &j, 4);
+  for (int b = 8; b < REC; b++) r[b] = (uint8_t)(g * 31 + j * 7 + b);
+}
+inline CustomLFS2* mount(bool format) {
+  const uint32_t app_end = (uint32_t)&__etext + ((uint32_t)&__data_end__ - (uint32_t)&__data_start__);
+  const uint32_t base = TOP - KB * 1024;
+  if (base < ((app_end + 4095) & ~4095u)) return nullptr;
+  CustomLFS2* fs = new CustomLFS2(base, KB * 1024, 128);
+  if (fs && ((format && !fs->formatRegion()) || !fs->begin())) { delete fs; return nullptr; }
+  return fs;
+}
+struct List : RecordFiles::Sink, RecordFiles::Source {
+  uint8_t* r;
+  uint32_t n = 0;
+  List() : r((uint8_t*)malloc((MAXN + PER) * REC)) { }
+  ~List() { free(r); }
+  bool take(uint32_t i, const uint8_t* rec) override {
+    if (n >= MAXN + PER) return false;   // a list past what a step leaves: bad
+    memcpy(r + n * REC, rec, REC);
+    n++;
+    return true;
+  }
+  int get(uint32_t i, uint8_t* rec) override {
+    if (i >= n) return -1;
+    memcpy(rec, r + i * REC, REC);
+    return 1;
+  }
+};
+// The step's result: the records before it with its own in [from, after) (a
+// save) or at from (a write).
+inline void result(const Journal& jr, const List& before, List& after) {
+  after.n = jr.after;
+  for (uint32_t j = 0; j < jr.after; j++) {
+    const bool mine = jr.op == 0 ? j >= jr.from : j == jr.from;
+    if (mine) make(after.r + j * REC, jr.g, j);
+    else memcpy(after.r + j * REC, before.r + j * REC, REC);
+  }
+}
+inline bool readJournal(FILESYSTEM* q, Journal& jr, List& before) {
+  File f = q->open("/rcj", FILE_O_READ);
+  if (!f) return false;
+  bool ok = f.read((uint8_t*)&jr, sizeof(jr)) == (int)sizeof(jr) && jr.magic == MAGIC && jr.before <= MAXN &&
+            jr.after <= MAXN && f.read(before.r, jr.before * REC) == (int)(jr.before * REC);
+  before.n = ok ? jr.before : 0;
+  f.close();
+  return ok;
+}
+inline bool writeJournal(FILESYSTEM* q, const Journal& jr, const List& before) {
+  q->remove("/rcj");
+  File f = q->open("/rcj", FILE_O_WRITE);
+  if (!f) return false;
+  const bool ok = f.write((const uint8_t*)&jr, sizeof(jr)) == sizeof(jr) &&
+                  f.write(before.r, jr.before * REC) == (size_t)(jr.before * REC);
+  f.close();
+  return ok;
+}
+
+inline void cmd(const char* a, char* reply, int n) {
+  FILESYSTEM* q = cutFs(1);
+  if (!q) { snprintf(reply, n, "Error, no QSPI filesystem for the journal"); return; }
+  if (!strcmp(a, "end")) {
+    for (uint32_t p = TOP - KB * 1024; p < TOP; p += 4096) { flash_nrf5x_erase_page(p); watchdog::feed(); }
+    q->remove("/rcj");
+    snprintf(reply, n, "> 1");
+    return;
+  }
+  const bool init = !strcmp(a, "init"), check = !strcmp(a, "check");
+  long cut = 0;
+  if (!init && !check && sscanf(a, "%ld", &cut) != 1) { snprintf(reply, n, "Error, reccut init|<n>|check|end"); return; }
+  CustomLFS2* fs = mount(init);
+  if (!fs) { snprintf(reply, n, "Error, no room below 0xD4000 or no filesystem there"); return; }
+  RecordFiles files(fs, "/r", REC, PER);
+  List before, after, now;
+  Journal jr;
+  if (!before.r || !after.r || !now.r) { delete fs; snprintf(reply, n, "Error, no heap"); return; }
+  if (init) {   // generation 0: 15 records, saved uncut
+    before.n = 15;
+    for (uint32_t j = 0; j < before.n; j++) make(before.r + j * REC, 0, j);
+    jr = { MAGIC, 0, 0, 0, before.n, before.n };
+    const bool ok = files.save(before) && writeJournal(q, jr, before);
+    fs->end(); delete fs;
+    snprintf(reply, n, ok ? "> 1" : "Error, init failed");
+    return;
+  }
+  if (!readJournal(q, jr, before)) { fs->end(); delete fs; snprintf(reply, n, "Error, no journal (reccut init)"); return; }
+  files.load(now);
+  if (check) {
+    result(jr, before, after);
+    // file by file: the result's up to file m, the old ones from there on
+    int m_ok = -1;
+    const uint32_t nf = (MAXN + PER - 1) / PER;
+    for (uint32_t m = 0; m <= nf && m_ok < 0; m++) {
+      uint32_t k = 0, at = 0;
+      bool same = true;
+      for (;; k++) {
+        const List& v = k < m ? after : before;
+        if (k * PER >= v.n) break;   // that file isn't there: the list ends
+        const uint32_t cnt = v.n - k * PER < PER ? v.n - k * PER : PER;
+        if (at + cnt > now.n || memcmp(now.r + at * REC, v.r + k * PER * REC, cnt * REC)) { same = false; break; }
+        at += cnt;
+        if (cnt < PER) { k++; break; }   // a short file is the last read
+      }
+      if (same && at == now.n) m_ok = (int)m;
+    }
+    fs->end(); delete fs;
+    if (m_ok < 0) snprintf(reply, n, "> bad,%lu,%lu,%lu", (unsigned long)jr.g, (unsigned long)now.n, (unsigned long)jr.after);
+    else snprintf(reply, n, "> ok,%lu,%d,%lu", (unsigned long)jr.g, m_ok, (unsigned long)now.n);
+    return;
+  }
+  // a step, from what the files hold now
+  jr.g++;
+  jr.before = now.n;
+  memcpy(before.r, now.r, now.n * REC);
+  before.n = now.n;
+  if (jr.g % 2) {   // a save: from a record on, 11..19 of them
+    jr.op = 0;
+    jr.after = 11 + (jr.g * 7) % 9;
+    jr.from = (jr.g * 13) % jr.after;
+    if (jr.from > before.n) jr.from = before.n;
+  } else {          // a write: one record, or one more at the end
+    jr.op = 1;
+    jr.from = (jr.g * 11) % (before.n + 1);
+    if (jr.from >= MAXN) jr.from = before.n - 1;
+    jr.after = jr.from >= before.n ? before.n + 1 : before.n;
+  }
+  if (!writeJournal(q, jr, before)) { fs->end(); delete fs; snprintf(reply, n, "Error, journal"); return; }
+  result(jr, before, after);
+  const uint32_t ops0 = flash_nrf5x_ops;
+  flash_nrf5x_cut_in = cut > 0 ? cut : -1;
+  bool ok;
+  if (jr.op == 0) ok = files.save(after);
+  else ok = files.write(jr.from, after.r + jr.from * REC);
+  flash_nrf5x_cut_in = -1;
+  fs->end(); delete fs;
+  if (!ok) { snprintf(reply, n, "Error, step failed"); return; }
+  snprintf(reply, n, "> %lu", (unsigned long)(flash_nrf5x_ops - ops0));
+}
+}  // namespace reccut
 #endif
 
 #if defined(NRF52_PLATFORM) && LFS_VERSION >= 0x00020000
@@ -996,6 +1161,7 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
   if (!strncmp(cmd, "fstree ", 7)) { fstreeCmd(cmd[7] == '1', reply, n); return true; }
   if (!strncmp(cmd, "lfsbench ", 9)) { lfsbenchCmd(cmd + 9, reply, n); return true; }
   if (!strncmp(cmd, "contactsbench ", 14)) { contactsbenchCmd(cmd + 14, reply, n); return true; }
+  if (!strncmp(cmd, "reccut ", 7)) { reccut::cmd(cmd + 7, reply, n); return true; }
   if (!strcmp(cmd, "contactslegacy")) { contactsLegacyCmd(reply, n); return true; }
   if (!strcmp(cmd, "contactssave")) { contactsSaveCmd(reply, n); return true; }
   if (!strncmp(cmd, "fscut ", 6)) { fscutCmd(cmd + 6, reply, n); return true; }

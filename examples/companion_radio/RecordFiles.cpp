@@ -155,22 +155,30 @@ bool RecordFiles::saveFile(int k, Source& src, uint32_t* idx, int* n) {
   path(t, k, true);
   uint8_t r[MAX_REC], old[MAX_REC];
   File f = openIf(_fs, p);   // a new last file: none yet
-  bool same = (bool)f;
-  uint32_t i = *idx;
+  const bool there = (bool)f;
+  int differ = there ? -1 : 0;   // the first record the file doesn't hold as it is
+  uint32_t i = *idx, size = 0;
   int kept = 0;
   for (int got; kept < _per && (got = src.get(i, r)) >= 0; i++) {
     if (got == 0) continue;
-    if (same) same = f.read(old, _rec) == _rec && memcmp(old, r, _rec) == 0;
+    if (differ < 0 && !(f.read(old, _rec) == _rec && memcmp(old, r, _rec) == 0)) differ = kept;
     kept++;
   }
   if (f) {
-    same = same && f.size() == (uint32_t)kept * _rec;
+    size = (uint32_t)f.size();
     f.close();
   }
+  if (differ < 0 && size != (uint32_t)kept * _rec) differ = kept;   // only shorter
   const uint32_t first = *idx;
   *idx = i;
   *n = kept;
-  if (same || kept == 0) return true;
+  if (differ < 0 || kept == 0) return true;
+#if defined(NRF52_PLATFORM) || defined(SIM_PLATFORM)
+  if (there) {
+    removeIf(_fs, t);   // a save's cut short: the file is the one kept
+    return patchFile(p, src, first, i, differ, kept);
+  }
+#endif
 
   File out = DataStore::openWrite(_fs, t);
   if (!out) return false;
@@ -186,6 +194,35 @@ bool RecordFiles::saveFile(int k, Source& src, uint32_t* idx, int* n) {
   removeIf(_fs, t);   // the file's previous contents stay
   return false;
 }
+
+#if defined(NRF52_PLATFORM) || defined(SIM_PLATFORM)
+// File p's records from the source, [first, end), into the file as it is:
+// the ones from the first that differs on written, the file cut back to
+// them. littlefs makes it all the file's at close, whole or not at all (a
+// write that fails leaves the file as it was), as write() does: only the
+// blocks from that record to the end written, and one commit, where a copy
+// through the temp file wrote the whole file and committed three times.
+bool RecordFiles::patchFile(const char* p, Source& src, uint32_t first, uint32_t end, int differ, int kept) {
+#if defined(SIM_PLATFORM)
+  File f = _fs->open(p, "r+");
+#else
+  File f = _fs->open(p, FILE_O_WRITE);
+#endif
+  if (!f) return false;
+  uint8_t r[MAX_REC];
+  bool ok = f.seek((uint32_t)differ * _rec);
+  int at = 0;
+  for (uint32_t j = first; j < end && ok; j++) {
+    const int got = src.get(j, r);
+    if (got < 0) break;
+    if (got == 0) continue;
+    if (at++ >= differ) ok = f.write(r, _rec) == _rec;   // short once the flash is full
+  }
+  if (ok && f.size() > (uint32_t)kept * _rec) ok = f.truncate((uint32_t)kept * _rec);
+  f.close();
+  return ok;
+}
+#endif
 
 void RecordFiles::removeFrom(int k) {
   char p[PATH_LEN];
@@ -231,6 +268,7 @@ bool RecordFiles::read(uint32_t i, uint8_t* r) {
   return ok;
 }
 
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(SIM_PLATFORM)
 // One record written into its file as the file is (padded with zeroes up to
 // it), on littlefs: the change goes to new blocks and becomes the file's at
 // close, whole or not at all (a write that fails leaves the file as it was),
@@ -253,6 +291,7 @@ static bool patchRecord(FILESYSTEM* fs, const char* p, uint32_t at, uint16_t rec
   f.close();
   return ok;
 }
+#endif
 
 bool RecordFiles::write(uint32_t i, const uint8_t* r) {
   watchdog::feed();
