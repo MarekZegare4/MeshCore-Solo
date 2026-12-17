@@ -31,6 +31,7 @@ static void clearBlobs() {
   fsys::remove(legacy());
   fsys::remove(legacy() + ".tmp");
   fsys::remove(legacy() + ".mv");
+  the_mesh.getDataStore()->forgetBlobIndex();   // its files went behind its back
 }
 
 static void keyOf(int i, uint8_t* key) {
@@ -85,6 +86,29 @@ TEST(Blobs, AFullRingTakesTheOldest) {
   EXPECT_FALSE(fsys::exists(file(2)));
   for (int i = 0; i < 3; i++) EXPECT_FALSE(has(i)) << "the oldest, " << i;
   for (int i = 3; i < RING + 3; i++) EXPECT_TRUE(has(i)) << i;
+}
+
+// The ring's index (DataStore.cpp's BlobIndex) is read off the files at its
+// first use and kept by the puts: a restart (the index read again) finds the
+// same ring, and takes the same oldest next.
+TEST(Blobs, TheIndexKeepsToTheFiles) {
+  clearBlobs();
+  for (int i = 0; i < RING; i++) { ASSERT_TRUE(put(i)); pass(1100, 1100); }
+  ASSERT_TRUE(put(4, 9));   // replaced: now the newest
+  pass(1100, 1100);
+  the_mesh.getDataStore()->forgetBlobIndex();   // as a restart
+  for (int i = 0; i < RING; i++) EXPECT_TRUE(i == 4 ? has(4, 9) : has(i)) << i;
+  ASSERT_TRUE(put(RING));   // takes the oldest, 0
+  pass(1100, 1100);
+  ASSERT_TRUE(put(RING + 1));   // then 1 (4 is newer now)
+  the_mesh.getDataStore()->forgetBlobIndex();
+  EXPECT_FALSE(has(0));
+  EXPECT_FALSE(has(1));
+  EXPECT_TRUE(has(4, 9));
+  EXPECT_TRUE(has(RING));
+  EXPECT_TRUE(has(RING + 1));
+  for (int i = 2; i < RING; i++) if (i != 4) EXPECT_TRUE(has(i)) << i;
+  EXPECT_EQ(sizeOf(file(0)) + sizeOf(file(1)), (uintmax_t)RING * sizeof(BlobRec));
 }
 
 TEST(Blobs, AnOlderFirmwaresFileIsMoved) {

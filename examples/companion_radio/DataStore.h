@@ -14,15 +14,24 @@ public:
   virtual bool getChannelForSave(uint8_t channel_idx, ChannelDetails& ch) =0;
 };
 
+struct BlobIndex;   // DataStore.cpp: the advert ring's keys and ages, in RAM
+
 class DataStore {
   FILESYSTEM* _fs;
   FILESYSTEM* _fsExtra;
   mesh::RTCClock* _clock;
   IdentityStore identity_store;
+  BlobIndex* _blobs = nullptr;   // read at the first advert blob asked for or put
 
 public:
   DataStore(FILESYSTEM& fs, mesh::RTCClock& clock);
   DataStore(FILESYSTEM& fs, FILESYSTEM& fsExtra, mesh::RTCClock& clock);
+  ~DataStore();
+  DataStore(const DataStore&) = delete;
+  DataStore& operator=(const DataStore&) = delete;
+  // The advert ring's index read again at its next use: its files changed
+  // behind it (a format; a test's files removed).
+  void forgetBlobIndex();
   void begin();
   bool formatFileSystem();
   FILESYSTEM* getPrimaryFS() const { return _fs; }

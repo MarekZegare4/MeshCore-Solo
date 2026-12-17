@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <stddef.h>   // offsetof
 #include "DataStore.h"
 #include <helpers/Watchdog.h>
 #include "Features.h"   // FEAT_JOYSTICK_ROTATION_SETTING (else `#if !FEAT_…` is always true)
@@ -375,6 +376,7 @@ bool DataStore::formatFileSystem() {
   _rooms[0].fs = _rooms[1].fs = nullptr;
   watchdog::Pause hold;   // one call: SPIFFS erases its whole partition, tens of seconds on a big one
   longtask::Job job;      // and nothing to count: "Please wait" at once
+  forgetBlobIndex();
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
   if (_fsExtra == nullptr) {
     return _fs->format();
@@ -1148,63 +1150,114 @@ static RecordFiles blobFiles(FILESYSTEM* fs) {
   return RecordFiles(fs, "/adv_blobs", sizeof(BlobRec), BLOBS_PER_FILE, "/adv_blobs");
 }
 
+// The ring in RAM: two bytes of each record's key (enough to pick the one
+// record read to make sure) and when it was stored -- 6 bytes a slot, 600 for
+// the ExtraFS boards' 100. A put or a get opens the one file of its record:
+// read through, the files up to the key were opened every time, 10 of them for
+// a new key once the ring is full, and every advert heard from a known node is
+// a put (1.5 s or more on an ExtraFS). Read once, at the first use, and kept
+// as the puts change it; forgotten if a write fails or the files change
+// behind it (forgetBlobIndex()).
+struct BlobIndex {
+  uint16_t n = 0;                 // slots used: the files' records
+  uint16_t tag[MAX_BLOBRECS];
+  uint32_t ts[MAX_BLOBRECS];      // 0: an empty slot
+};
+
 namespace {
-// The record of a key, or else the slot to take: the first past the end while
-// the ring isn't full, then the oldest.
-struct BlobFind : RecordFiles::Sink {
-  const uint8_t* key;
-  BlobRec found;
-  int32_t match = -1, oldest = -1;
-  uint32_t oldest_ts = 0xFFFFFFFF, n = 0;
+inline uint16_t blobTag(const uint8_t* key) { return (uint16_t)(key[0] | key[1] << 8); }
+
+struct BlobScan : RecordFiles::Sink {
+  BlobIndex* ix;
   bool take(uint32_t i, const uint8_t* r) override {
     if (i >= MAX_BLOBRECS) return false;   // past a smaller ring's end (a board's limit lowered)
-    n = i + 1;
     BlobRec b;
-    memcpy(&b, r, sizeof(b));   // r needn't be aligned for the timestamp
-    if (b.timestamp && memcmp(key, b.key, sizeof(b.key)) == 0) {
-      found = b;
-      match = (int32_t)i;
-      return false;
-    }
-    if (b.timestamp < oldest_ts) { oldest_ts = b.timestamp; oldest = (int32_t)i; }
+    memcpy(&b, r, offsetof(BlobRec, data));   // r needn't be aligned for the timestamp
+    ix->tag[i] = blobTag(b.key);
+    ix->ts[i] = b.timestamp;
+    ix->n = (uint16_t)(i + 1);
     return true;
   }
 };
+
+// The slot of key's record (read into rec), -1 if it has none.
+int32_t findBlob(RecordFiles& files, const BlobIndex& ix, const uint8_t* key, BlobRec& rec) {
+  const uint16_t tag = blobTag(key);
+  for (uint32_t i = 0; i < ix.n; i++)
+    if (ix.ts[i] && ix.tag[i] == tag && files.read(i, (uint8_t*)&rec) && rec.timestamp &&
+        memcmp(rec.key, key, sizeof(rec.key)) == 0)
+      return (int32_t)i;
+  return -1;
+}
 }  // namespace
+
+// The index, read off the files the first time. The legacy file's move done
+// first (DataStore::begin(), a put): its records are read by read() from the
+// files only. One still there (the flash full) leaves the index unread: a
+// get or put then fails, as a write would.
+static BlobIndex* blobIndex(BlobIndex*& ix, RecordFiles& files) {
+  if (ix) return ix;
+  if (!files.migrateLegacy()) return nullptr;
+  ix = new BlobIndex();
+  BlobScan scan;
+  scan.ix = ix;
+  files.load(scan);
+  return ix;
+}
+
+void DataStore::forgetBlobIndex() {
+  delete _blobs;
+  _blobs = nullptr;
+}
+
+DataStore::~DataStore() { forgetBlobIndex(); }
 
 uint8_t DataStore::getBlobByKey(const uint8_t key[], int key_len, uint8_t dest_buf[]) {
   RecordFiles files = blobFiles(_getContactsChannelsFS());
-  BlobFind find;
-  find.key = key;
-  files.load(find);
-  if (find.match < 0) return 0;  // not found
-  memcpy(dest_buf, find.found.data, find.found.len);
-  return find.found.len;
+  BlobIndex* ix = blobIndex(_blobs, files);
+  if (!ix) return 0;
+  BlobRec rec;
+  if (findBlob(files, *ix, key, rec) < 0) return 0;  // not found
+  memcpy(dest_buf, rec.data, rec.len);
+  return rec.len;
 }
 
 bool DataStore::putBlobByKey(const uint8_t key[], int key_len, const uint8_t src_buf[], uint8_t len) {
   if (len < PUB_KEY_SIZE+4+SIGNATURE_SIZE || len > MAX_ADVERT_PKT_LEN) return false;
   RecordFiles files = blobFiles(_getContactsChannelsFS());
-  files.migrateLegacy();   // nothing to do once moved
-  BlobFind find;
-  find.key = key;
-  files.load(find);
-  const uint32_t slot = find.match >= 0 ? (uint32_t)find.match
-                      : find.n < MAX_BLOBRECS ? find.n : (uint32_t)find.oldest;
+  BlobIndex* ix = blobIndex(_blobs, files);
+  if (!ix) return false;
   BlobRec rec;
+  int32_t slot = findBlob(files, *ix, key, rec);
+  if (slot < 0 && ix->n < MAX_BLOBRECS) slot = ix->n;   // the ring not full yet: the next one
+  if (slot < 0) {                                       // the oldest (an empty slot first)
+    slot = 0;
+    for (uint32_t i = 1; i < ix->n; i++) if (ix->ts[i] < ix->ts[slot]) slot = (int32_t)i;
+  }
   memset(&rec, 0, sizeof(rec));
   memcpy(rec.key, key, sizeof(rec.key));  // just record 7 byte prefix of key
   memcpy(rec.data, src_buf, len);
   rec.len = len;
   rec.timestamp = _clock->getCurrentTime();
   if (rec.timestamp == 0) rec.timestamp = 1;   // 0 is an empty slot
-  return files.write(slot, (const uint8_t*)&rec);
+  if (!files.write((uint32_t)slot, (const uint8_t*)&rec)) {
+    forgetBlobIndex();   // what the file holds now: read again
+    return false;
+  }
+  ix->tag[slot] = blobTag(rec.key);
+  ix->ts[slot] = rec.timestamp;
+  if ((uint32_t)slot >= ix->n) ix->n = (uint16_t)(slot + 1);
+  return true;
 }
 
 bool DataStore::deleteBlobByKey(const uint8_t key[], int key_len) {
   return true; // the slot is taken again in its turn
 }
 #else
+struct BlobIndex {};   // a file per key: nothing to index
+void DataStore::forgetBlobIndex() { }
+DataStore::~DataStore() { }
+
 inline void makeBlobPath(const uint8_t key[], int key_len, char* path, size_t path_size) {
   char fname[18];
   if (key_len > 8) key_len = 8; // just use first 8 bytes (prefix)
