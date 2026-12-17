@@ -185,10 +185,12 @@ bool RecordFiles::saveFile(int k, Source& src, uint32_t* idx, int* n) {
 #if defined(NRF52_PLATFORM) || defined(SIM_PLATFORM)
   if (there) {
     removeIf(_fs, t);   // a save's cut short: the file is the one kept
+    STORE_STAT(record_files);
     return patchFile(p, src, first, i, differ, kept);
   }
 #endif
 
+  STORE_STAT(record_files);
   File out = DataStore::openWrite(_fs, t);
   if (!out) return false;
   bool ok = true;
@@ -312,11 +314,13 @@ bool RecordFiles::write(uint32_t i, const uint8_t* r) {
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(SIM_PLATFORM)
   if (_fs->exists(p)) {
     removeIf(_fs, t);   // a save's cut short: the file is the one kept
+    STORE_STAT(record_files);
     return patchRecord(_fs, p, (uint32_t)at, _rec, r);
   }
 #endif
   File in = openIf(_fs, p);
   const int had = in ? (int)(in.size() / _rec) : 0;
+  STORE_STAT(record_files);
   File out = DataStore::openWrite(_fs, t);
   if (!out) { if (in) in.close(); return false; }
   uint8_t* const b = rec_a;

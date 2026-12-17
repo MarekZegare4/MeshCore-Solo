@@ -16,6 +16,16 @@ public:
 
 struct BlobIndex;   // DataStore.cpp: the advert ring's keys and ages, in RAM
 
+#ifdef SOLO_TEST_HOOKS
+// Test builds: what the store wrote since the start (TestHooks.h "storestat"):
+// how often a board keeping these on a 128-byte ExtraFS would rewrite pages.
+struct StoreStats { uint32_t blob_puts, contact_saves, record_files, channel_saves, prefs_saves; };
+extern StoreStats g_store_stats;
+#define STORE_STAT(f) (g_store_stats.f++)
+#else
+#define STORE_STAT(f) ((void)0)
+#endif
+
 class DataStore {
   FILESYSTEM* _fs;
   FILESYSTEM* _fsExtra;

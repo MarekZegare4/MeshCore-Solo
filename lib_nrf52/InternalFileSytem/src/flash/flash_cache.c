@@ -27,6 +27,9 @@
 #include "common_func.h"
 #include "variant.h"
 #include "wiring_digital.h"
+#ifdef SOLO_TEST_HOOKS
+volatile uint32_t flash_cache_rewrites = 0, flash_cache_erases = 0;
+#endif
 
 //--------------------------------------------------------------------+
 // MACRO TYPEDEF CONSTANT ENUM DECLARATION
@@ -86,6 +89,15 @@ void flash_cache_flush (flash_cache_t* fc)
     // indicator TODO allow to disable flash indicator
     ledOn(LED_BUILTIN);
 
+#ifdef SOLO_TEST_HOOKS
+    flash_cache_rewrites++;
+    {
+      const uint32_t* was = (const uint32_t*) fc->cache_addr;   // internal flash: mapped
+      const uint32_t* now = (const uint32_t*) fc->cache_buf;
+      for (uint32_t i = 0; i < FLASH_CACHE_SIZE / 4; i++)
+        if (~was[i] & now[i]) { flash_cache_erases++; break; }
+    }
+#endif
     fc->erase(fc->cache_addr);
     fc->program(fc->cache_addr, fc->cache_buf, FLASH_CACHE_SIZE);
 
