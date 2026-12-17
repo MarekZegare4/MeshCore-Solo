@@ -4,6 +4,14 @@
 
 static const int MAX_REC = 192;   // the largest record a RecordFiles takes
 
+// The record buffers, off the stack: a save runs deep in the loop's 4 KB on
+// the nRF52 (littlefs's commit under it), and two of these in saveFile() and
+// one more in patchFile() under it overran it from the CLI (contactsbench:
+// its high-water mark at 0, the chip faulted). RecordFiles runs on the loop
+// alone, and no two of its calls that use one are under each other while it
+// is in use: saveFile() is done with both before patchFile() takes rec_a.
+static uint8_t rec_a[MAX_REC], rec_b[MAX_REC];
+
 void RecordFiles::path(char* buf, int k, bool tmp) const {
   snprintf(buf, PATH_LEN, tmp ? "%s_%d.tmp" : "%s_%d", _base, k);
 }
@@ -59,7 +67,7 @@ bool RecordFiles::copyLegacyFile(int k, uint32_t legacy_records) {
   if (!in) return false;
   File out = DataStore::openWrite(_fs, t);
   if (!out) { in.close(); return false; }
-  uint8_t r[MAX_REC];
+  uint8_t* const r = rec_a;
   const uint32_t first = (uint32_t)k * _per;
   bool ok = in.seek(first * _rec);
   for (uint32_t i = first; ok && i < legacy_records && i < first + _per; i++)
@@ -119,7 +127,7 @@ bool RecordFiles::migrateLegacy() {
 // file first, so a file it overlaps holds records met again (the sink keeps the
 // first, or the newer: DataStore's).
 void RecordFiles::load(Sink& sink) {
-  uint8_t r[MAX_REC];
+  uint8_t* const r = rec_a;
   uint32_t i = 0;
   int k0 = 0;
   if (_legacy && _fs->exists(_legacy)) {
@@ -153,7 +161,8 @@ bool RecordFiles::saveFile(int k, Source& src, uint32_t* idx, int* n) {
   char p[PATH_LEN], t[PATH_LEN];
   path(p, k, false);
   path(t, k, true);
-  uint8_t r[MAX_REC], old[MAX_REC];
+  uint8_t* const r = rec_a;
+  uint8_t* const old = rec_b;
   File f = openIf(_fs, p);   // a new last file: none yet
   const bool there = (bool)f;
   int differ = there ? -1 : 0;   // the first record the file doesn't hold as it is
@@ -209,7 +218,7 @@ bool RecordFiles::patchFile(const char* p, Source& src, uint32_t first, uint32_t
   File f = _fs->open(p, FILE_O_WRITE);
 #endif
   if (!f) return false;
-  uint8_t r[MAX_REC];
+  uint8_t* const r = rec_a;
   bool ok = f.seek((uint32_t)differ * _rec);
   int at = 0;
   for (uint32_t j = first; j < end && ok; j++) {
@@ -241,7 +250,7 @@ void RecordFiles::removeFrom(int k) {
 // restart finds it twice, never not at all.
 bool RecordFiles::save(Source& src) {
   if (!migrateLegacy()) return false;
-  uint8_t r[MAX_REC];
+  uint8_t* const r = rec_a;
   uint32_t all = 0;   // for the bar: a file each _per of them (fewer once filtered)
   while (src.get(all, r) >= 0) all++;
   const uint32_t files = (all + _per - 1) / _per;
@@ -310,7 +319,7 @@ bool RecordFiles::write(uint32_t i, const uint8_t* r) {
   const int had = in ? (int)(in.size() / _rec) : 0;
   File out = DataStore::openWrite(_fs, t);
   if (!out) { if (in) in.close(); return false; }
-  uint8_t b[MAX_REC];
+  uint8_t* const b = rec_a;
   bool ok = true;
   const int n = had > at + 1 ? had : at + 1;
   for (int j = 0; j < n && ok; j++) {
