@@ -481,12 +481,31 @@ static void setInContactList(NodePrefs* p, uint8_t id, const ContactInfo& c, boo
 static bool contactOfList(uint8_t id, const ContactInfo& c) {
   return c.name[0] && (!contactListType(id) || c.type == contactListType(id));
 }
+// A list's value is one reply: what doesn't fit is left out whole and
+// LIST_CUT put last, so no name comes back cut short, and a value read with
+// it in can't be set back (listCut): that would turn the rest off.
+static const char LIST_CUT[] = "...";
+static bool listAdd(char* reply, int& o, int n, bool& any, const char* nm) {
+  if (o + (any ? 1 : 0) + (int)strlen(nm) >= n - (int)sizeof(LIST_CUT)) {
+    snprintf(reply + o, n - o, "%s%s", any ? "," : "", LIST_CUT);
+    return false;
+  }
+  o += snprintf(reply + o, n - o, "%s%s", any ? "," : "", nm);
+  any = true;
+  return true;
+}
+static bool listCut(const char* v) {
+  const char* last = nullptr;
+  int len = 0;
+  for (const char *a = v, *nm; *a;) { const int l = nextName(a, nm); if (l) { last = nm; len = l; } }
+  return last && sameName(LIST_CUT, last, len);
+}
 static void contactListGet(const NodePrefs* p, uint8_t id, char* reply, int n) {
   int o = snprintf(reply, n, "> ");
   bool any = false;
   ContactInfo c;
-  for (int idx = MAX_ANON_CONTACTS; the_mesh.getContactByIdx(idx, c) && o < n - 1; idx++)
-    if (contactOfList(id, c) && inContactList(p, id, c)) { o += snprintf(reply + o, n - o, "%s%s", any ? "," : "", c.name); any = true; }
+  for (int idx = MAX_ANON_CONTACTS; the_mesh.getContactByIdx(idx, c); idx++)
+    if (contactOfList(id, c) && inContactList(p, id, c) && !listAdd(reply, o, n, any, c.name)) return;
   if (!any) snprintf(reply + o, n - o, "none");
 }
 // "a,b": these on, the others off. Every name is checked before anything changes.
@@ -542,14 +561,15 @@ static void xGet(NodePrefs* p, uint8_t id, char* reply, int n) {
   int o = snprintf(reply, n, "> ");
   bool any = false;
   char nm[40];
-  for (int i = 0; i < xListCount(id) && o < n - 1; i++)
-    if ((on >> i & 1) && xListName(id, i, nm, sizeof(nm))) { o += snprintf(reply + o, n - o, "%s%s", any ? "," : "", nm); any = true; }
+  for (int i = 0; i < xListCount(id); i++)
+    if ((on >> i & 1) && xListName(id, i, nm, sizeof(nm)) && !listAdd(reply, o, n, any, nm)) return;
   if (!any) snprintf(reply + o, n - o, "none");
 }
 
 // The value after "set <key> " (empty: none / an empty text).
 static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* reply, int n) {
   const XKey& x = XKEYS[id];
+  if (x.kind == XK_LIST && listCut(v)) { snprintf(reply, n, "Error, a list read cut short (ends in %s): name all of it, or change it on the device", LIST_CUT); return; }
   if (contactList(id)) {
     if (!contactListSet(p, id, v, reply, n)) return;
   } else if (id == XW_ADD) {   // "name,password": up to the first comma the network's name

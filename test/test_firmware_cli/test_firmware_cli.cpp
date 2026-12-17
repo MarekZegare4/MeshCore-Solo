@@ -203,6 +203,31 @@ TEST(SettingsCli, ListOfNames) {
   EXPECT_EQ(get("alarm.days"), was);
 }
 
+// A list longer than a reply (favourites the app marked; a set is one
+// frame too): whole names only and "..." last, and that value set back is
+// refused, since it would turn the rest off.
+TEST(SettingsCli, LongListCutWholeAndNotSetBack) {
+  for (int i = 0; i < 12; i++) {
+    char nm[32];
+    snprintf(nm, sizeof(nm), "Contact number %02d long", i);
+    ASSERT_EQ(addContactFull((uint8_t)(0x10 + i), nm, ADV_CHAT, 1, 0, 0, 0), RESP_OK);
+  }
+  const std::string v = get("contacts.favourite");
+  EXPECT_TRUE(v.size() > 4 && !v.compare(v.size() - 4, 4, ",...")) << v;
+  const std::vector<std::string> names = split(v.substr(0, v.size() - 4), ',');
+  EXPECT_LT(names.size(), 12u);
+  for (size_t i = 0; i < names.size(); i++) {   // each whole, in order
+    char nm[32];
+    snprintf(nm, sizeof(nm), "Contact number %02d long", (int)i);
+    EXPECT_EQ(names[i], nm);
+  }
+  const std::string back = names[0] + ", " + names[1] + ", ...";   // a name taken out, sent back
+  EXPECT_TRUE(startsWith(cli("set contacts.favourite " + back), "Error, a list read cut short")) << cli("set contacts.favourite " + back);
+  EXPECT_EQ(get("contacts.favourite"), v);   // all 12 still on
+  EXPECT_EQ(cli("set contacts.favourite none"), "OK");
+  for (int i = 0; i < 12; i++) removeContact((uint8_t)(0x10 + i));
+}
+
 // The bot's commands: on by default, a list of what's allowed.
 TEST(SettingsCli, BotAllowedCommands) {
   const std::vector<std::string> f = split(cli("opts bot.dm.allowed"), '|');
