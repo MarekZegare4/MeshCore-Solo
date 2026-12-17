@@ -926,12 +926,18 @@ bool BaseChatMesh::removeContact(ContactInfo& contact) {
   }
   if (idx >= num_contacts) return false;   // not found
 
-  // remove from contacts array
-  num_contacts--;
-  while (idx < num_contacts) {
-    contacts[idx] = contacts[idx + 1];
-    idx++;
+  if (idx < MAX_ANON_CONTACTS) {   // a transient slot: emptied, the slots keep their places
+    memset(&contacts[idx], 0, sizeof(contacts[idx]));
+    return true;
   }
+  // Solo: the last contact takes the hole, rather than every one after it moving
+  // down one. The list is kept 25 to a file (examples/companion_radio/RecordFiles.h)
+  // and a save writes only the files that changed: shifting rewrote every file from
+  // the hole on -- seconds of flash writes for one contact near the start, a minute
+  // for a prune -- this way two files change. Nothing goes by the order: eviction
+  // takes the oldest lastmod, the lists sort for themselves.
+  num_contacts--;
+  if (idx < num_contacts) contacts[idx] = contacts[num_contacts];
   return true;  // Success
 }
 

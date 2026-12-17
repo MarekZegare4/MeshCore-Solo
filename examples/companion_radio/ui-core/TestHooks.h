@@ -1002,6 +1002,14 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     return true;
   }
 #endif
+  // "contactsprune 0": how many Settings > Contacts > Prune now would remove;
+  // "contactsprune 1": removed, and how long it held the loop (the save in it).
+  if (!strncmp(cmd, "contactsprune ", 14)) {
+    const uint32_t t0 = millis();
+    const int k = cmd[14] == '1' ? the_mesh.pruneStaleContacts() : the_mesh.countStaleContacts();
+    snprintf(reply, n, "> %d,%lu", k, (unsigned long)(millis() - t0));
+    return true;
+  }
   if (!strcmp(cmd, "mem")) {
     uint32_t fr = 0, total = 0;
 #ifdef ESP32

@@ -53,39 +53,11 @@ static void feedWatchdogDuringDisplayBusyWait(void*) { watchdog::feed(); }
 #endif
 
 #ifdef DISPLAY_CLASS
-// A long step in setup() (LongTask.h): "Please wait" and a bar, so a first
-// start's half a minute isn't taken for a hang. Only past a second: a normal
-// start never shows it. In English and the build's own orientation: the
-// language and the rotation are the UI's, not set yet. An e-ink panel gets the
-// words once and no bar: a refresh takes seconds (~21 on the colour one).
-static DisplayDriver* s_wait_disp = nullptr;
-static void bootWait(uint32_t done, uint32_t total) {
-  watchdog::feed();
-  static uint32_t from = 0, drawn = 0;
-  static bool shown = false;
-  DisplayDriver* d = s_wait_disp;
-  if (!d) return;
-  const uint32_t now = millis();
-  if (!from) from = now ? now : 1;
-  if (now - from < 1000) return;
-  if (shown && (d->isEink() || (now - drawn < 250 && done < total))) return;
-  shown = true;
-  drawn = now;
-  d->startFrame();
-  d->setTextSize(d->width() >= 240 ? 2 : 1);
-  d->setColor(UIColor::primary_txt);
-  const int lh = d->getLineHeight(), w = d->width(), h = d->height();
-  const bool bar = total && !d->isEink();
-  const int y = h / 2 - (bar ? lh : lh / 2);
-  d->drawTextCentered(w / 2, y, "Please wait");
-  if (bar) {
-    const int bw = w * 3 / 5, bh = lh / 2 < 4 ? 4 : lh / 2, bx = (w - bw) / 2, by = y + lh + lh / 2;
-    d->drawRect(bx, by, bw, bh);
-    const uint32_t part = done > total ? total : done;
-    if (bw > 2) d->fillRect(bx + 1, by + 1, (int)((bw - 2) * part / total), bh - 2);
-  }
-  d->endFrame();
-}
+// A long step in setup() (LongTask.h), a first start's move of the contacts:
+// "Please wait" and a bar (ui-core/PleaseWait.h), so half a minute isn't taken
+// for a hang. In English and the build's own orientation: the language and the
+// rotation are the UI's, not set yet.
+#include "ui-core/PleaseWait.h"
 #endif
 
 // platform file system
@@ -314,8 +286,8 @@ void setup() {
     disp->endFrame();
   #endif
   }
-  s_wait_disp = disp;
-  longtask::hook() = bootWait;   // till the UI starts, below
+  pleasewait::state().disp = disp;
+  longtask::hook() = pleasewait::report;   // till the UI starts, below
 #endif
 
   watchdog::feed();
@@ -530,7 +502,7 @@ void setup() {
   // the loading screen is not stuck at full brightness.
   if (disp && the_mesh.getNodePrefs())
     disp->setBrightness(the_mesh.getNodePrefs()->display_brightness);
-  longtask::hook() = nullptr;   // the screen is the UI's from here
+  longtask::hook() = nullptr;   // the screen is the UI's from here: it sets its own
   watchdog::feed();
   ui_task.begin(disp, &sensors, the_mesh.getNodePrefs());  // still want to pass this in as dependency, as prefs might be moved
   the_mesh.setListener(ui_task.meshListener());

@@ -93,6 +93,7 @@ static const telemetry::Style L1_INFO      = { "\xc2\xb0", true,  false, 5 };
 #include "../ui-core/SettingsSchema.h"   // the settings both frontends share (SettingsScreen.h)
 #include "../ui-core/SettingsCli.h"      // and their companion CLI keys
 #include "../ui-core/TestHooks.h"        // -D SOLO_TEST_HOOKS only: tools/hwtest.py's commands
+#include "../ui-core/PleaseWait.h"       // a long job (../LongTask.h): "Please wait" and a bar
 #include "SettingsScreen.h"
 #include "MessagesScreen.h"
 
@@ -128,6 +129,11 @@ static const telemetry::Style L1_INFO      = { "\xc2\xb0", true,  false, 5 };
 
 void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* node_prefs) {
   _display = display;
+  // A long job from here on (a prune's save, a factory reset): the same words
+  // and bar as setup()'s, in the UI's language; loop() redraws after it.
+  pleasewait::state().disp = display;
+  pleasewait::state().text = []() { return TR("Please wait"); };
+  longtask::hook() = pleasewait::report;
   _sensors = sensors;
   _node_prefs = node_prefs;
   _kb.prefs = node_prefs;
@@ -1781,6 +1787,7 @@ void UITask::pollInput() {
 }
 
 void UITask::loop() {
+  if (pleasewait::redrawn()) _next_refresh = 0;   // a long job had the screen
   if (_gps_search && !_core->gpsSearching()) {   // applyGpsState()'s search over
     _gps_search = false;
     if (hasGPS()) applyGpsState(true, true);

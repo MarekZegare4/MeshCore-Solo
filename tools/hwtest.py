@@ -789,6 +789,51 @@ def t_storage_room(d, out):
     return f"{room // 1024} KB for the bulk files, counted in {ms} ms{used}, then kept"
 
 
+@test("contacts-prune")
+def t_contacts_prune(d, out):
+    """Settings > Contacts > Prune now on a long list: 100 contacts last heard long ago removed in one
+    job ("Please wait" and a bar past a second), saved before it answers, well inside the watchdog's
+    30 s. The device's own contacts are never pruned: with any of them due, it's skipped."""
+    need_hooks(d)
+    r = d.cli.run("contactsprune 0")
+    if re.match(r"(?i)unknown", r):
+        raise Skip("no contactsprune hook")
+    was = d.cli.get("get contacts.expiry")
+    keys = [bytes([0xC1, 0x9E, i]) + bytes((i * 13 + j) & 0xFF for j in range(29)) for i in range(100)]
+    added = []
+    t = d.dev.timeout
+    try:
+        check(d.cli.put("set contacts.expiry 3"), "contacts.expiry 3 (90 days) not taken")
+        m = re.match(r"^> (\d+),\d+$", d.cli.run("contactsprune 0"))
+        check(m, "contactsprune 0: no count")
+        if int(m.group(1)):
+            raise Skip(f"{m.group(1)} of the device's own contacts are due: not pruning them")
+        n0, _ = list_contacts(d)
+        for i, k in enumerate(keys):   # lastmod 1e6: long ago whatever the device's clock says
+            d.dev.ask(contact_frame(k, f"prune {i}") + struct.pack("<I", 1000000), RESP_OK)
+            added.append(k)
+        d.dev.timeout = 60.0
+        r = d.cli.run("contactsprune 1")
+        m = re.match(r"^> (\d+),(\d+)$", r)
+        check(m, f"contactsprune 1: {r!r}")
+        removed, ms = int(m.group(1)), int(m.group(2))
+        check(removed == len(keys), f"{removed} pruned of {len(keys)}")
+        n1, _ = list_contacts(d)
+        check(n1 == n0, f"{n0} contacts before, {n1} after the prune")
+        added = [k for k in added if knows_contact(d, k)]
+        check(not added, f"{len(added)} test contacts still there")
+        check(ms < 20000, f"the prune held the device {ms} ms: near the watchdog's 30 s")
+        return f"{removed} pruned and saved in {ms} ms, {n0} contacts kept"
+    finally:
+        d.dev.timeout = t
+        d.cli.put(f"set contacts.expiry {was}")
+        for k in added:
+            try:
+                d.dev.ask(bytes([CMD_REMOVE_CONTACT]) + k, RESP_OK)
+            except (DeviceError, Fail):
+                pass
+
+
 @test("map-layers")
 def t_map_layers(d, out):
     """(L2) The map's layers from the card's /sdcard/layers.txt (map/MapLayers.h), written with the

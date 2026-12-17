@@ -98,6 +98,8 @@ static bool s_chats_stale = false;   // Messages: a refresh waits for a held row
 #include "LvglPort.h"
 #include "lv_mem_psram.h"
 #include "HistoryStore.h"
+#include "../LongTask.h"        // a long job: longWait() below shows it
+#include <helpers/Watchdog.h>
 #include "map/MapLayers.h"
 #include "map/LiveCache.h"
 static histstore::SdArchive s_archive;   // message history on the SD card
@@ -149,6 +151,55 @@ extern "C" EMSCRIPTEN_KEEPALIVE int sim_buzzer_get_volume() { return s_ui ? (int
 
 static char s_crash_file[32] = "";   // the report written at this start (CrashLog.h)
 
+// A long job holding the loop (../LongTask.h: a prune's save, a factory reset):
+// "Please wait" and a bar in a popup on the top layer, drawn at once with
+// lv_refr_now() -- the loop, and so LVGL's timers, wait for the job. As
+// ui-core/PleaseWait.h: a counted job shows past 1 s, one without a count at
+// once, redrawn at most every 250 ms.
+static lv_obj_t *s_wait_overlay = nullptr, *s_wait_bar = nullptr;
+static uint32_t s_wait_from = 0, s_wait_drawn = 0;
+static void longWait(longtask::Event e, uint32_t done, uint32_t total) {
+  watchdog::feed();
+  const uint32_t now = millis();
+  if (e == longtask::END) {
+    if (s_wait_overlay) lvport::deleteLater(s_wait_overlay);
+    s_wait_overlay = s_wait_bar = nullptr;
+    return;
+  }
+  if (e == longtask::START) {
+    s_wait_from = now ? now : 1;
+    if (total) return;
+  } else if (now - s_wait_from < 1000) {
+    return;
+  }
+  if (s_wait_overlay && now - s_wait_drawn < 250 && done < total) return;
+  s_wait_drawn = now;
+  if (!s_wait_overlay) {
+    s_wait_overlay = dimOverlay(lv_layer_top());
+    lv_obj_t* panel = lv_obj_create(s_wait_overlay);
+    lv_obj_set_size(panel, lv_display_get_horizontal_resolution(NULL) * 3 / 5, LV_SIZE_CONTENT);
+    lv_obj_center(panel);
+    lv_obj_set_scrollable(panel, false);
+    lv_obj_set_style_bg_color(panel, lv_color_hex(theme::BG), 0);
+    lv_obj_set_style_border_color(panel, lv_color_hex(theme::EDGE), 0);
+    lv_obj_set_style_border_width(panel, 1, 0);
+    lv_obj_set_style_radius(panel, theme::RADIUS, 0);
+    lv_obj_set_style_pad_all(panel, theme::PAD * 2, 0);
+    lv_obj_set_style_pad_row(panel, theme::PAD, 0);
+    lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    label(panel, TR("Please wait"), THEME_FONT_BODY, theme::TEXT);
+    s_wait_bar = lv_bar_create(panel);
+    lv_obj_set_size(s_wait_bar, LV_PCT(100), 6);
+    lv_bar_set_range(s_wait_bar, 0, 1000);
+    lv_obj_set_style_bg_color(s_wait_bar, lv_color_hex(theme::SURFACE_2), 0);
+    lv_obj_set_style_bg_color(s_wait_bar, lv_color_hex(theme::ACCENT), LV_PART_INDICATOR);
+  }
+  lv_obj_set_hidden(s_wait_bar, total == 0);
+  if (total) lv_bar_set_value(s_wait_bar, (int32_t)((uint64_t)1000 * (done > total ? total : done) / total), LV_ANIM_OFF);
+  lv_refr_now(NULL);
+}
+
 void UITask::begin(DisplayDriver* display_drv, SensorManager* sensors, NodePrefs* node_prefs) {
   crashlog::begin();   // the run before kept, if it ended in a crash, before anything is noted
   s_ui = this;
@@ -156,6 +207,7 @@ void UITask::begin(DisplayDriver* display_drv, SensorManager* sensors, NodePrefs
   _display = display_drv;
   _sensors = sensors;
   _prefs = node_prefs;
+  longtask::hook() = longWait;   // a long job from here on: the popup above
   s_prefs = node_prefs;
   if (node_prefs) battery::useCurve(node_prefs->batt_curve_mv);   // Settings > Battery curve
 

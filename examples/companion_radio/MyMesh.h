@@ -246,8 +246,8 @@ public:
   int countStaleContacts();
   // Removes every non-favourite contact whose lastmod is older than the
   // configured threshold. Returns the number actually removed. The contacts
-  // file is written lazily, like every other contact edit (see
-  // dirty_contacts_expiry / flushDirtyContacts()).
+  // are saved before it returns, under "Please wait" (LongTask.h): most of
+  // their files change.
   int pruneStaleContacts();
 
   // Ping/Trace functionality
@@ -445,7 +445,7 @@ public:
   // logged into doesn't need its password retyped after reboot.
   bool saveRoomPassword(const uint8_t* pub_key, const char* password);
   bool getRoomPassword(const uint8_t* pub_key, char* out_password, uint8_t max_len);
-  void forgetRoomPassword(const uint8_t* pub_key);
+  void forgetRoomPassword(const uint8_t* pub_key);   // nullptr: those whose contact is gone
 
   // On-device channel add/edit/delete (Messages > Channels). Shares the exact
   // setChannel + saveChannels + onChannelRemoved-cleanup sequence the

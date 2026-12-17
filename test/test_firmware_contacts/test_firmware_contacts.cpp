@@ -180,26 +180,118 @@ TEST(Contacts, AnOlderFirmwaresFileIsReadAndMoved) {
   expectLoads(h, h.list);
 }
 
-// The move tells how far it is (main.cpp's "Please wait" bar): from 0 of
-// the files, one by one, to all of them.
-static std::vector<std::pair<uint32_t, uint32_t>> s_steps;
+// The move tells how far it is (the "Please wait" bar, LongTask.h): a job of
+// the files, one step each, then its end.
+struct Told { longtask::Event e; uint32_t done, total; };
+static std::vector<Told> s_told;
+static void tell(longtask::Event e, uint32_t done, uint32_t total) { s_told.push_back({ e, done, total }); }
+
 TEST(Contacts, TheMoveSaysHowFarItIs) {
   Host h = withContacts(163);
   writeLegacy(h);
-  s_steps.clear();
-  longtask::hook() = [](uint32_t done, uint32_t total) { s_steps.push_back({done, total}); };
+  s_told.clear();
+  longtask::hook() = tell;
   expectLoads(h, h.list);
   longtask::hook() = nullptr;
-  ASSERT_EQ(s_steps.size(), 8u);   // the start and each of the 7 files
-  for (size_t i = 0; i < s_steps.size(); i++) {
-    EXPECT_EQ(s_steps[i].first, i) << i;
-    EXPECT_EQ(s_steps[i].second, 7u) << i;
+  ASSERT_EQ(s_told.size(), 9u);   // the start, each of the 7 files, the end
+  EXPECT_EQ(s_told.front().e, longtask::START);
+  EXPECT_EQ(s_told.front().total, 7u);
+  for (size_t i = 1; i <= 7; i++) {
+    EXPECT_EQ(s_told[i].e, longtask::STEP) << i;
+    EXPECT_EQ(s_told[i].done, i) << i;
+    EXPECT_EQ(s_told[i].total, 7u) << i;
   }
-  s_steps.clear();
-  longtask::hook() = [](uint32_t done, uint32_t total) { s_steps.push_back({done, total}); };
+  EXPECT_EQ(s_told.back().e, longtask::END);
+  s_told.clear();
+  longtask::hook() = tell;
   expectLoads(h, h.list);   // moved: nothing more to tell
   longtask::hook() = nullptr;
-  EXPECT_TRUE(s_steps.empty());
+  EXPECT_TRUE(s_told.empty());
+}
+
+// The firmware's own list saved, as MyMesh does (its save filter).
+static void saveMesh() {
+  the_mesh.getDataStore()->saveContacts(&the_mesh, [](const ContactInfo& c) { return c.type != ADV_TYPE_NONE; });
+}
+static int filesNow() { int k = 0; while (fsys::exists(file(k))) k++; return k; }
+
+// A contact removed: the last one takes its place (BaseChatMesh::removeContact()),
+// so a save writes its file and the last one, not every file after it.
+TEST(Contacts, ARemovalRewritesTwoFiles) {
+  clearFiles();
+  for (int i = 0; i < 70; i++) {
+    char nm[16];
+    snprintf(nm, sizeof(nm), "two %d", i);
+    ASSERT_EQ(addContact((uint8_t)(0x20 + i), nm), RESP_OK);
+  }
+  saveMesh();
+  const int files = filesNow();
+  ASSERT_GE(files, 3);
+  const auto old = fsys::file_time_type::clock::now() - std::chrono::hours(1);
+  for (int k = 0; k < files; k++) fsys::last_write_time(file(k), old);
+  removeContact(0x22);   // in the first file
+  saveMesh();
+  EXPECT_NE(fsys::last_write_time(file(0)), old);
+  for (int k = 1; k < files - 1; k++) EXPECT_EQ(fsys::last_write_time(file(k)), old) << "file " << k;
+  EXPECT_NE(fsys::last_write_time(file(files - 1)), old);
+  Host h;
+  the_mesh.getDataStore()->loadContacts(&h);
+  int ours = 0;
+  for (const ContactInfo& c : h.loaded) if (!strncmp(c.name, "two ", 4)) ours++;
+  EXPECT_EQ(ours, 69);
+  for (int i = 0; i < 70; i++) removeContact((uint8_t)(0x20 + i));
+}
+
+// Settings > Contacts > Prune now: one job with a bar that only goes forward,
+// the list on the flash before it returns, the gone rooms' passwords dropped.
+TEST(Contacts, APruneSavesAtOnceWithABar) {
+  clearFiles();
+  const uint32_t now = deviceTime(), month = 30 * 86400;
+  for (int i = 0; i < 60; i++) {
+    char nm[16];
+    snprintf(nm, sizeof(nm), "prune %d", i);
+    const bool stale = i % 3 != 0;   // 40 of them
+    ASSERT_EQ(addContactFull((uint8_t)(0x80 + i), nm, i < 2 ? ADV_ROOM : ADV_CHAT, 0, 0, 0,
+                             stale ? now - month : now), RESP_OK);
+  }
+  saveMesh();
+  const Frame kept_room = testKey(0x80), gone_room = testKey(0x81);   // i 0 kept, i 1 stale
+  ASSERT_TRUE(the_mesh.saveRoomPassword(kept_room.data(), "kept"));
+  ASSERT_TRUE(the_mesh.saveRoomPassword(gone_room.data(), "gone"));
+
+  NodePrefs* prefs = the_mesh.getNodePrefs();
+  const uint8_t was = prefs->contact_expiry_idx;
+  prefs->contact_expiry_idx = 1;   // 7 days
+  s_told.clear();
+  longtask::hook() = tell;
+  const int removed = the_mesh.pruneStaleContacts();
+  longtask::hook() = nullptr;
+  prefs->contact_expiry_idx = was;
+
+  EXPECT_EQ(removed, 40);
+  ASSERT_GE(s_told.size(), 3u);
+  EXPECT_EQ(s_told.front().e, longtask::START);
+  EXPECT_EQ(s_told.back().e, longtask::END);
+  uint32_t last = 0;
+  for (size_t i = 1; i + 1 < s_told.size(); i++) {
+    EXPECT_EQ(s_told[i].e, longtask::STEP) << i;
+    EXPECT_EQ(s_told[i].total, 100u) << i;
+    EXPECT_GE(s_told[i].done, last) << i;
+    last = s_told[i].done;
+  }
+  EXPECT_EQ(last, 100u);
+
+  Host h;   // on the flash already, no lazy write waited for
+  the_mesh.getDataStore()->loadContacts(&h);
+  int ours = 0;
+  for (const ContactInfo& c : h.loaded) if (!strncmp(c.name, "prune ", 6)) ours++;
+  EXPECT_EQ(ours, 20);
+  char pw[16];
+  EXPECT_TRUE(the_mesh.getRoomPassword(kept_room.data(), pw, sizeof(pw)));
+  EXPECT_STREQ(pw, "kept");
+  EXPECT_FALSE(the_mesh.getRoomPassword(gone_room.data(), pw, sizeof(pw)));
+  the_mesh.forgetRoomPassword(kept_room.data());
+  for (int i = 0; i < 60; i += 3) removeContact((uint8_t)(0x80 + i));
 }
 
 TEST(Contacts, AMoveCutOffPicksUpAgain) {

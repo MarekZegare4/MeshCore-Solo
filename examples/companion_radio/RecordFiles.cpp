@@ -89,7 +89,7 @@ bool RecordFiles::migrateLegacy() {
   }
   uint32_t total = recordsIn(_legacy);
   const int files = (int)((total + _per - 1) / _per);
-  longtask::progress(0, files);   // tens of seconds on a full list (an ExtraFS board)
+  longtask::Job job(files);   // tens of seconds on a full list (an ExtraFS board)
 #if defined(NRF52_PLATFORM)
   for (int k = files - 1; k >= 0; k--) {
     if (!copyLegacyFile(k, total)) return false;   // the legacy file still has the rest
@@ -198,17 +198,25 @@ void RecordFiles::removeFrom(int k) {
   }
 }
 
-// In order, the first file first: a record removed moves the ones after it a
-// place down, into the file before; cut off in between, a restart finds such a
-// record twice, never not at all.
+// In order, the first file first: a record that moved (the contacts: the last
+// one into a removed one's place, BaseChatMesh::removeContact()) is written
+// into its earlier file before it leaves its later one; cut off in between, a
+// restart finds it twice, never not at all.
 bool RecordFiles::save(Source& src) {
   if (!migrateLegacy()) return false;
+  uint8_t r[MAX_REC];
+  uint32_t all = 0;   // for the bar: a file each _per of them (fewer once filtered)
+  while (src.get(all, r) >= 0) all++;
+  const uint32_t files = (all + _per - 1) / _per;
+  longtask::Job job(files);   // most of them after a prune: seconds on an ExtraFS
   uint32_t idx = 0;
   int n = 0, k = 0;
   for (;; k++) {
+    longtask::progress((uint32_t)k, files);
     if (!saveFile(k, src, &idx, &n)) return false;   // the rest as it was
     if (n < _per) break;
   }
+  longtask::progress(files, files);
   removeFrom(n ? k + 1 : k);   // the list got shorter
   return true;
 }

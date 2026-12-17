@@ -4,6 +4,9 @@
 // Not part of upstream MyMesh.cpp: included at its bottom, after all class
 // definitions (as MyMeshBot.h and MyMeshCli.h).
 
+#include "LongTask.h"
+#include <helpers/Watchdog.h>
+
 bool MyMesh::addDiscoveredContact(const uint8_t* pub_key, const char* name, uint8_t type) {
   if (lookupContactByPubKey(pub_key, PUB_KEY_SIZE)) return true;  // already a contact
   ContactInfo c{};   // value-initialised: every field zero, the Identity constructed
@@ -141,16 +144,33 @@ int MyMesh::pruneStaleContacts() {
   uint32_t threshold_secs = staleContactThresholdSecs();
   if (threshold_secs == 0) return 0;
   uint32_t now = getRTCClock()->getCurrentTime();
+  const int n = getNumContacts();
+  // One job, "Please wait" and a bar: the removals the first fifth, then the
+  // contacts saved at once (most of their files change) rather than seconds
+  // later, unannounced, by the lazy write.
+  longtask::Job job(100);
   int removed = 0;
-  // Walk backwards: removeContact() compacts the array by shifting everything
-  // *after* the removed slot down one, so entries at lower indices keep their
-  // positions and a descending scan never revisits or skips one. (Forwards
-  // would need a restart after every delete.)
-  for (int i = getNumContacts() - 1; i >= 0; i--) {
+  // Walk backwards: removeContact() puts the last contact in a removed one's
+  // place, and from the end every one past i has been looked at already.
+  // deleteContactByKey()'s steps, the room passwords left for one pass after.
+  for (int i = n - 1; i >= 0; i--) {
+    watchdog::feed();
     ContactInfo ci;
     if (getContactByIdx(MAX_ANON_CONTACTS + i, ci) && contactIsStale(ci, now, threshold_secs)) {
-      if (deleteContactByKey(ci.id.pub_key)) removed++;
+      ContactInfo* c = lookupContactByPubKey(ci.id.pub_key, PUB_KEY_SIZE);
+      if (c && removeContact(*c)) {
+        _store->deleteBlobByKey(ci.id.pub_key, PUB_KEY_SIZE);   // a file each on the ESP32
+        if (_listener) _listener->onContactRemoved(ci.id.pub_key);
+        removed++;
+      }
     }
+    longtask::progress((uint32_t)(n - i) * 20 / (uint32_t)n, 100);
+  }
+  if (removed) {
+    forgetRoomPassword(nullptr);   // every one whose contact went
+    longtask::Part part(20, 100, 100);
+    saveContacts();
+    dirty_contacts_expiry = 0;
   }
   return removed;
 }
@@ -215,6 +235,7 @@ bool MyMesh::saveRoomPassword(const uint8_t* pub_key, const char* password) {
   return _store->commitFile(ROOM_PW_TMP, ROOM_PW_FILE);
 }
 
+// pub_key nullptr: every password whose contact is gone (a prune's, in one pass).
 void MyMesh::forgetRoomPassword(const uint8_t* pub_key) {
   RoomPwRec recs[MAX_SAVED_ROOM_PASSWORDS];
   int count = 0;
@@ -224,7 +245,7 @@ void MyMesh::forgetRoomPassword(const uint8_t* pub_key) {
   RoomPwRec rec;
   bool removed = false;
   while (count < MAX_SAVED_ROOM_PASSWORDS && rf.read((uint8_t *)&rec, sizeof(rec)) == sizeof(rec)) {
-    if (memcmp(rec.key, pub_key, 4) == 0) {
+    if (pub_key ? memcmp(rec.key, pub_key, 4) == 0 : !lookupContactByPubKey(rec.key, 4)) {
       removed = true;
     } else {
       recs[count++] = rec;
