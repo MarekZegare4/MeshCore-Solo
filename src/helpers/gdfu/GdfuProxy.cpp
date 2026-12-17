@@ -4,9 +4,10 @@
  * Implemented from the GDFU protocol documents (BLE: gdfu-proxy PROTOCOL_BLE.md,
  * RF: gdfu-bootloader PROTOCOL_DFU_GFSK.md). MIT, like the rest of MeshCore.
  */
-#if defined(NRF52_PLATFORM) || defined(ESP32)
+#if defined(GDFU_PROXY) && (defined(NRF52_PLATFORM) || defined(ESP32))
 
 #include "GdfuProxy.h"
+#include <helpers/Watchdog.h>
 #include <stdarg.h>
 #include "GdfuRadio.h"
 #include "gdfu_frame.h"
@@ -37,7 +38,8 @@ namespace {
 // ---------------------------------------------------------------- protocol constants
 enum : uint8_t { ST_IDLE = 0x01, ST_BUSY = 0x02, ST_STREAMING = 0x03, ST_ERROR = 0x04 };
 enum : uint8_t { CMD_SELECT = 0x01, CMD_START = 0x02, CMD_ABORT = 0x03, CMD_RESET_RADIO = 0x04, CMD_FINISH = 0x05 };
-enum : uint8_t { E_TXP_RANGE = 2, E_TARGET = 3, E_SESSION = 4, E_MALFORMED = 5, E_RETRY = 7, E_RADIO = 13 };
+enum : uint8_t { E_TXP_RANGE = GDFU_E_TXP_RANGE, E_TARGET = GDFU_E_TARGET, E_SESSION = GDFU_E_SESSION,
+                 E_MALFORMED = GDFU_E_MALFORMED, E_RETRY = GDFU_E_RETRY, E_RADIO = GDFU_E_RADIO };
 enum : uint8_t { FE_COMMAND = 1, FE_BUSY = 2, FE_NO_SPACE = 4 };
 
 const uint8_t  kMaxRetries      = 5;
@@ -87,6 +89,7 @@ BLEUUID uuidOf(const uint8_t* le) {
 // ---------------------------------------------------------------- state
 const GdfuProxyBoardConfig* g_cfg = nullptr;
 DisplayDriver* g_disp = nullptr;
+GdfuProxyDrawFn g_draw = nullptr;   // the firmware's own screen, if it has one
 GdfuRadio* g_radio = nullptr;
 
 #if defined(NRF52_PLATFORM)
@@ -331,16 +334,10 @@ void publishDiscovery() {
 
 // ---------------------------------------------------------------- RF
 // Decodes one received packet; beacons always go to the discovery table.
-// The firmware may have started the nRF52 hardware watchdog before the soft reset into proxy
-// mode (Solo: 30 s). A soft reset does not stop it, so keep reloading every enabled register.
-static inline void gdfuFeedWatchdog() {
-#if defined(NRF52_PLATFORM)
-  if (NRF_WDT->RUNSTATUS & 1) {
-    for (int i = 0; i < 8; i++)
-      if (NRF_WDT->RREN & (1UL << i)) NRF_WDT->RR[i] = 0x6E524635UL;
-  }
-#endif
-}
+// The loop's watchdog (helpers/Watchdog.h, 30 s) is started first thing in setup(), before
+// the proxy takes over, so the proxy feeds it: in its loop and while waiting for replies.
+// An e-ink refresh is covered by setup()'s busy pump (DISPLAY_HAS_BUSY_PUMP), set before too.
+static inline void gdfuFeedWatchdog() { watchdog::feed(); }
 
 bool rxFrame(uint32_t timeout_ms) {
   gdfuFeedWatchdog();
@@ -849,6 +846,27 @@ const char* stateName() {
 
 void drawScreen() {
   if (!g_disp) return;
+  if (g_draw) {
+    GdfuProxyStatus st;
+    st.state = g_state == ST_ERROR ? GdfuProxyStatus::FAILED
+             : g_streaming ? GdfuProxyStatus::SENDING
+             : (g_state == ST_BUSY || g_chain_running) ? GdfuProxyStatus::BUSY
+             : g_done_ok ? GdfuProxyStatus::DONE : GdfuProxyStatus::IDLE;
+    st.err = g_err;
+    st.app = g_connected;
+    st.targets = g_ntargets;
+    st.target = g_target;
+    st.freq_hz = GdfuRadio::profileFrequency(g_profile);
+    st.tx_dbm = g_tx_dbm + g_cfg->pa_gain_db;
+    st.total = g_total;
+    st.done = g_done_ok ? g_total : (g_confirmed < g_total ? g_confirmed : g_total);
+    const uint32_t idle = millis() - g_last_app_ms;
+    st.idle_left_s = (g_connected || g_streaming) ? 0 : idle < kIdleResetMs ? (kIdleResetMs - idle) / 1000 : 0;
+    st.rx_pkts = g_rx_pkts; st.rx_frames = g_rx_frames; st.rx_beacons = g_rx_beacons;
+    st.last_event = g_log_n ? g_log[(g_log_head + 2) % 3] : "";
+    g_draw(*g_disp, st);
+    return;
+  }
   char line[40];
   int lh = g_disp->getLineHeight() + 2;   // OLED: 12 px as before; e-ink large font: taller
   if (lh < 12) lh = 12;
@@ -889,13 +907,12 @@ void drawScreen() {
 }  // namespace
 
 // ---------------------------------------------------------------- entry point
-void gdfuProxyRun(const GdfuProxyBoardConfig& cfg, DisplayDriver* disp) {
+void gdfuProxyRun(const GdfuProxyBoardConfig& cfg, DisplayDriver* disp, GdfuProxyDrawFn draw) {
   gdfuFeedWatchdog();
   W = new ProxyWork();   // zeroed; never freed: the mode ends by reset
   g_cfg = &cfg;
   g_disp = disp;
-  // E-ink: keep the watchdog fed while the panel refresh blocks.
-  if (g_disp && g_disp->isEink()) g_disp->setBusyHook(gdfuFeedWatchdog);
+  g_draw = draw;
   g_profile = cfg.default_profile;
   if (cfg.led >= 0) pinMode(cfg.led, OUTPUT);
 
@@ -1004,4 +1021,4 @@ bool gdfuProxyBootRequested() {
 }
 #endif
 
-#endif  // NRF52_PLATFORM || ESP32
+#endif  // GDFU_PROXY && (NRF52_PLATFORM || ESP32)

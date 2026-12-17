@@ -3,6 +3,9 @@
 #include "MyMesh.h"
 #if defined(GDFU_PROXY) && defined(NRF52_PLATFORM)
   #include <helpers/gdfu/GdfuProxy.h>
+  #ifdef DISPLAY_CLASS
+    #include "GdfuProxyScreen.h"   // ui-new: the proxy's screen, Solo style
+  #endif
 #endif
 
 #if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
@@ -322,7 +325,7 @@ void setup() {
   if (gdfuProxyBootRequested()) {
     static const GdfuProxyBoardConfig gdfu_cfg = GDFU_PROXY_BOARD_CONFIG;
   #ifdef DISPLAY_CLASS
-    gdfuProxyRun(gdfu_cfg, disp);
+    gdfuProxyRun(gdfu_cfg, disp, gdfuscreen::draw);
   #else
     gdfuProxyRun(gdfu_cfg, NULL);
   #endif

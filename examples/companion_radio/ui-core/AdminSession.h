@@ -65,7 +65,9 @@ static const Field ACTION_FIELDS[] = {
   { "Sync clock",           "clock sync",     nullptr },
   { "Reboot",               "reboot",         nullptr },   // confirmPrompt()
   { "Start OTA",            "start ota",      nullptr },   // confirmPrompt()
+#ifdef GDFU_PROXY
   { "Start GDFU",           "start gdfu",     nullptr },   // confirmPrompt(); GDFU bootloaders only
+#endif
   { "Custom command...",    nullptr,          nullptr },
 };
 
@@ -102,7 +104,11 @@ static const char* confirmPrompt(const Field& f) {
 // excluded). Entries taking a value end in a space.
 static const char* const CLI_COMMANDS[] = {
   "reboot", "poweroff", "shutdown", "clkreboot", "clock", "clock sync",
-  "advert", "advert.zerohop", "start ota", "start gdfu", "erase",
+  "advert", "advert.zerohop", "start ota",
+#ifdef GDFU_PROXY
+  "start gdfu",   // GDFU-capable repeater firmware only; not in docs/cli_commands.md
+#endif
+  "erase",
   "neighbors", "neighbor.remove ", "discover.neighbors",
   "ver", "board",
   "get radio", "set radio ", "get tx", "set tx ", "tempradio ",

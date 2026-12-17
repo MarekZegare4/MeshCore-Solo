@@ -28,8 +28,29 @@ struct GdfuProxyBoardConfig {
   int8_t sck, miso, mosi;   // SPI pins; leave 0 (omit) to use the board's default SPI pins
 };
 
-// Never returns: runs the proxy until reset. disp may be NULL.
-void gdfuProxyRun(const GdfuProxyBoardConfig& cfg, DisplayDriver* disp);
+// What the proxy is doing, for a screen the firmware draws itself (gdfuProxyRun's draw).
+struct GdfuProxyStatus {
+  enum State : uint8_t { IDLE, BUSY, SENDING, DONE, FAILED };
+  State    state;
+  uint8_t  err;            // GDFU error code while FAILED (GDFU_E_*)
+  bool     app;            // the GDFU app is connected
+  uint8_t  targets;        // nodes heard announcing a GDFU bootloader
+  uint32_t target;         // the node being updated, 0 if none
+  uint32_t freq_hz;
+  int      tx_dbm;         // output power, the board's PA gain included
+  uint32_t done, total;    // bytes the target confirmed, of total (0: no image yet)
+  uint32_t idle_left_s;    // back to the normal firmware in this long with no app; 0 while in use
+  uint32_t rx_pkts, rx_frames, rx_beacons;   // radio diagnostics
+  const char* last_event;  // the latest radio event, "" if none
+};
+enum : uint8_t { GDFU_E_TXP_RANGE = 2, GDFU_E_TARGET = 3, GDFU_E_SESSION = 4, GDFU_E_MALFORMED = 5,
+                 GDFU_E_RETRY = 7, GDFU_E_RADIO = 13 };
+// Draws one frame of the proxy's screen, startFrame() to endFrame().
+typedef void (*GdfuProxyDrawFn)(DisplayDriver& disp, const GdfuProxyStatus& st);
+
+// Never returns: runs the proxy until reset. disp may be NULL; without draw the proxy
+// draws its own plain status lines.
+void gdfuProxyRun(const GdfuProxyBoardConfig& cfg, DisplayDriver* disp, GdfuProxyDrawFn draw = nullptr);
 
 #if defined(NRF52_PLATFORM)
 // Boot request across a reset, in GPREGRET2 (kept over a soft reset, cleared at power-up).

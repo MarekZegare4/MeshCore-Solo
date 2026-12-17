@@ -2,6 +2,7 @@
  * GDFU GFSK radio driver for the proxy side. Port of the GDFU Bootloader SX1262 HAL
  * (MIT License, Copyright (c) 2026 Joao Brazio; see LICENSE-GDFU-MIT.txt and GdfuRadio.h).
  */
+#ifdef GDFU_PROXY   // built only with -D GDFU_PROXY (helpers/gdfu/GdfuProxy.h)
 #include "GdfuRadio.h"
 
 #define SX_SET_STANDBY              0x80
@@ -263,3 +264,5 @@ bool GdfuRadio::recv(uint8_t* buf, size_t cap, size_t* out_len, int8_t* rssi, ui
   cmdWrite(standby, sizeof(standby));
   return false;
 }
+
+#endif  // GDFU_PROXY

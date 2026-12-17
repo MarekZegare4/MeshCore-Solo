@@ -2,6 +2,7 @@
  * GDFU frame codec - copied from GDFU Bootloader (https://github.com/jbrazio/gdfu-bootloader),
  * src/radio/gdfu_frame.c, MIT License, Copyright (c) 2026 Joao Brazio. See LICENSE-GDFU-MIT.txt.
  */
+#ifdef GDFU_PROXY   // built only with -D GDFU_PROXY (helpers/gdfu/GdfuProxy.h)
 #include "gdfu_frame.h"
 
 #include <string.h>
@@ -160,3 +161,5 @@ bool gdfu_frame_decode(const uint8_t *buf, size_t len, gdfu_frame_t *out_frame)
 
   return true;
 }
+
+#endif  // GDFU_PROXY
