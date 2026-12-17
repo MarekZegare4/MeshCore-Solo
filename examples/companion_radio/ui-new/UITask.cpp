@@ -2854,7 +2854,7 @@ bool UITask::testCli(const char* cmd, char* reply, int n) {
   }
   if (!strcmp(cmd, "btn down") || !strcmp(cmd, "btn up")) {
 #if defined(PIN_USER_BTN) && !UI_HAS_JOYSTICK
-    _test_btn = cmd[5] == 'd';
+    _test_btn = cmd[4] == 'd';   // "btn down": its 'd' is at 4
     snprintf(reply, n, "OK");
 #else
     snprintf(reply, n, "Error, not a one-button board");

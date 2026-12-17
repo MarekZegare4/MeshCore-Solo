@@ -811,7 +811,12 @@ def t_contacts_prune(d, out):
             raise Skip(f"{m.group(1)} of the device's own contacts are due: not pruning them")
         n0, _ = list_contacts(d)
         for i, k in enumerate(keys):   # lastmod 1e6: long ago whatever the device's clock says
-            d.dev.ask(contact_frame(k, f"prune {i}") + struct.pack("<I", 1000000), RESP_OK)
+            try:
+                d.dev.ask(contact_frame(k, f"prune {i}") + struct.pack("<I", 1000000), RESP_OK)
+            except DeviceError as e:
+                if "full" in str(e):
+                    raise Skip(f"no room for {len(keys)} more beside the device's {n0} contacts")
+                raise
             added.append(k)
         d.dev.timeout = 60.0
         r = d.cli.run("contactsprune 1")
@@ -1160,10 +1165,18 @@ def guide_state(d):
     return {"state": int(st), "slot": int(slot), "left": int(left), "off": int(off), "label": label}
 
 
+def need_gps(d):
+    """A fake fix needs a GPS for it to stand in front of: a board without one skips."""
+    r = d.cli.run("fakegps off")
+    if "no GPS" in r:
+        raise Skip("no GPS on this board")
+
+
 @test("gps-fake")
 def t_gps(d, out):
     """A fake fix taken, bad ones refused."""
     need_hooks(d)
+    need_gps(d)
     lat, lon = 49.2319, 19.9817
     try:
         d.cli.put(f"fakegps {lat},{lon},1500")
@@ -1194,6 +1207,7 @@ class Walk:
         self.has_ui = d.knows("ui")
 
     def __enter__(self):
+        need_gps(self.d)
         if self.legs is not None:
             try:
                 info = route.dev_info(self.d.dev)
