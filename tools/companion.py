@@ -16,6 +16,7 @@ FRAME_OUT = 0x3C   # '<'
 FRAME_IN = 0x3E    # '>'
 RESP_OK = 0
 RESP_ERR = 1
+RESP_DISABLED = 15   # a request this build leaves out (the key export without ENABLE_PRIVATE_KEY_EXPORT)
 
 ERRORS = {
     1: "not supported by this firmware",
@@ -28,7 +29,10 @@ ERRORS = {
 
 
 class DeviceError(Exception):
-    pass
+    """code: the device's error code (ERRORS), "disabled", or None when nothing came back."""
+    def __init__(self, msg, code=None):
+        super().__init__(msg)
+        self.code = code
 
 
 def find_port():
@@ -121,6 +125,8 @@ class Companion:
                 return f
             if f[0] == RESP_ERR and len(f) <= 2:
                 err = f[1] if len(f) > 1 else 0
-                raise DeviceError(ERRORS.get(err, f"error {err}"))
+                raise DeviceError(ERRORS.get(err, f"error {err}"), err)
+            if f[0] == RESP_DISABLED and len(f) == 1:
+                raise DeviceError("left out of this firmware", "disabled")
             # anything else (a push) is not ours: keep waiting
         raise DeviceError("no answer from the device")

@@ -5,6 +5,7 @@ description = "Managing python dependencies for tools"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "cryptography>=51.0.1",
     "pillow>=12.2.0",
     "pyserial>=3.5",
 ]

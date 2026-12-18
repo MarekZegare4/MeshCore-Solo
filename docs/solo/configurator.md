@@ -145,7 +145,7 @@ firmware's repository:
 
 | Script | Does |
 | ------ | ---- |
-| `tools/config.py` | Backup to the same `.json` and back (without contacts, channels, routes, scopes or the key, and not encrypted ones), a melody from RTTTL, Home's pages, waypoints from a GPX |
+| `tools/config.py` | The same backup to a `.json` and back, encrypted too (`export -e`), a melody from RTTTL, Home's pages, waypoints from a GPX |
 | `tools/route.py` | Send, list and delete routes |
 | `tools/trail_export.py` | Receive the trail as GPX |
 | `tools/screenshot.py` | Screenshots |

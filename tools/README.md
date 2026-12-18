@@ -118,10 +118,12 @@ uv run tools/console.py set msg.2                     # empties it
 ## Configuration: backup, melodies, Home pages
 
 ```sh
-uv run tools/config.py export                     # solo-config_<name>_<date>.json
-uv run tools/config.py import backup.json         # radio, settings, Home, quick messages, melodies, waypoints
+uv run tools/config.py export                     # solo-backup_<name>_<date>.json
+uv run tools/config.py export -e                  # encrypted (password asked): also the key, WiFi passwords
+uv run tools/config.py import backup.json         # all but the key and the name/PIN/time zone
 uv run tools/config.py import backup.json --only settings,melodies --dry-run
 uv run tools/config.py import backup.json --identity   # also the name, Bluetooth PIN, time zone
+uv run tools/config.py import backup.json --key   # also the identity key (asks first; --yes doesn't)
 uv run tools/config.py melody 1                   # melody 1 as RTTTL
 uv run tools/config.py melody 2 "Tune:d=8,o=5,b=120:c,e,g,c6"
 uv run tools/config.py melody 2 clear             # empty it
@@ -132,11 +134,23 @@ uv run tools/config.py waypoints walk.gpx         # add a GPX's waypoints (not t
 uv run tools/config.py waypoints --delete 3
 ```
 
-A backup is everything the configurator shows: the settings (by their keys,
-as `keys` lists them), Home's pages, the quick messages, both melodies, the
-radio and, with `--identity`, the name, Bluetooth PIN and time zone. Contacts,
-channels and keys are not in it. Load it back on the same device, or on another
-one to set it up the same way; settings a board doesn't have are skipped.
+A backup is the configurator's (Backup tab), the same files both ways: the
+name, Bluetooth PIN and time zone, the radio, the settings (by their keys, as
+`keys` lists them), Home's pages, the quick messages, both melodies, the
+waypoints, and since Solo 2.5.1 the contacts, channels, scope list, routes,
+saved WiFi networks (L2) and the battery curve. With `-e` the whole file is
+encrypted with a password (PBKDF2-SHA256 and AES-GCM, as the configurator) and
+also holds the identity key and the WiFi passwords; without one they're left
+out. For a script, `--password-env` takes the password from
+`$SOLO_BACKUP_PASSWORD`, and a locked screen's PIN comes from `$SOLO_LOCK_PIN`
+(else it's asked).
+
+Loading puts back all but the identity key (`--key`) and the name, PIN and
+time zone (`--identity`), so another device is set up the same way without
+becoming a copy; settings a board doesn't have are skipped, and contacts,
+waypoints and routes are added to those there. A run cut short (the cable
+out) is run again: each step can be done twice without harm, and lists are
+put right name by name, never emptied first.
 
 The melodies are the Ringtone editor's two (Settings › Sound plays them for
 messages and adverts): up to 32 notes, C4 to B6, 1/4 to 1/32, at 60-180 BPM.
