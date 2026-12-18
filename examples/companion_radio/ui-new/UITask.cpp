@@ -2844,6 +2844,18 @@ bool UITask::testCli(const char* cmd, char* reply, int n) {
     snprintf(reply, n, "Error, open <screen>");
     return true;
   }
+  // "chat <slot>": a channel's history, as the Favourites dial opens it;
+  // "histview": that list's state (MessagesScreen::testView).
+  if (!strncmp(cmd, "chat ", 5)) {
+    openChannelHistory((uint8_t)atoi(cmd + 5));
+    _next_refresh = 0;
+    snprintf(reply, n, "OK");
+    return true;
+  }
+  if (!strcmp(cmd, "histview")) {
+    ((MessagesScreen*)messages_screen)->testView(reply, n);
+    return true;
+  }
   if (!strcmp(cmd, "screen on") || !strcmp(cmd, "screen off")) {
     if (!_display) { snprintf(reply, n, "Error, no display"); return true; }
     if (cmd[8] == 'n') { checkDisplayOn(0); }

@@ -152,7 +152,15 @@ class MessagesScreen : public UIScreen {
 
   // DM_HIST view state (the ring itself is in _history).
   int _dm_hist_sel, _dm_hist_scroll;
-  bool _older = false;   // showing a page of the flash log, not the ring
+  // The open conversation as one list, newest first: the ring's messages,
+  // then a page of older ones from the flash log (HistoryLog.h) once the
+  // list reaches them. Further back the list is that page alone
+  // (!_ring_shown): each turn keeps what's on screen, so it moves on one
+  // message at a time.
+  bool _older = false;        // a page is loaded
+  bool _ring_shown = true;    // the list starts with the ring (else: the page alone)
+  int  _view_r = 0;           // the ring's count when the page was read, for its place
+  int  _conv_older = 0;       // the log's messages past the ring: the scrollbar's reach
   FullscreenMsgView _dm_fs;
 
   // "New" over the first message unread when the conversation opened (index
@@ -170,7 +178,18 @@ class MessagesScreen : public UIScreen {
   // area (top_y..cby) so it never resizes with content; only the thumb sizes and
   // moves. `need` also drives the gutter reserve so wide message boxes don't
   // reflow as messages arrive.
-  struct HistScroll { bool need; int reserve; long total_px, scroll_px; int view_px; };
+  // conv > 0: the bar is the whole conversation's, in messages -- conv of
+  // them, `shown` on screen from the first-th newest (wholeConversation()).
+  struct HistScroll { bool need; int reserve; long total_px, scroll_px; int view_px; long conv; int first, shown; };
+
+  // With older messages in the flash log past what the list has, the bar
+  // goes by messages over the whole conversation, so it shows where the list
+  // is in all of it (the boxes' pixels are known only for what's read).
+  void wholeConversation(DisplayDriver& d, HistScroll& hs, int total) const {
+    if (_conv_older <= 0) return;
+    hs.conv = total;
+    if (!hs.need) { hs.need = true; hs.reserve = scrollIndicatorColWidth(d); }
+  }
 
   // Compact DM bubble text: -1 when it fits on one line beside the marker and
   // age (tail_w), else the byte offset its second line starts at -- the last
@@ -1115,10 +1134,10 @@ public:
   // relabeling a different one in under them. At sel <= 0 (already at newest,
   // or -1 == compose button focused) there's nothing to preserve.
   bool isViewingChannel(uint8_t ch_idx) const {
-    return _phase == CHANNEL_HIST && _sel_channel_idx == (int)ch_idx && !_older;
+    return _phase == CHANNEL_HIST && _sel_channel_idx == (int)ch_idx && _ring_shown;
   }
   bool isViewingDM(const uint8_t* pub_key) const {
-    return _phase == DM_HIST && memcmp(_sel_contact.id.pub_key, pub_key, 4) == 0 && !_older;
+    return _phase == DM_HIST && memcmp(_sel_contact.id.pub_key, pub_key, 4) == 0 && _ring_shown;
   }
   void onViewedHistoryGrew(bool channel) {
     if (channel) {
@@ -1129,6 +1148,7 @@ public:
       if (_dm_hist_sel > 0) { _dm_hist_sel++; _dm_hist_scroll++; }
     }
     if (_new_idx >= 0) _new_idx++;
+    if (_older) _view_r++;   // the page still follows the ring
   }
 
   // Room logins (who is logged in this session, the saved passwords, the one
@@ -1163,68 +1183,142 @@ public:
   // The conversation being shown: the ring's entries for it, or a page of
   // older ones from the flash log. A list of a few either way, as a render
   // measures all of it. `_older` is that page.
-  int chViewCount() const {
-    return _older ? olderCount() : _history.histCountForChannel(_sel_channel_idx);
+  int ringCount(bool channel) const {
+    return channel ? _history.histCountForChannel(_sel_channel_idx) : _history.dmHistCountForContact(_sel_contact.id.pub_key);
   }
+  int viewRing(bool channel) const { return _ring_shown ? ringCount(channel) : 0; }
+  int chViewCount() const { return viewRing(true) + (_older ? olderCount() : 0); }
   int chViewPos(int j) const {
-    if (_older) return j < olderCount() ? MessageHistory::CH_HIST_MAX + j : -1;
-    return _history.histEntryForChannel(_sel_channel_idx, j);
+    const int r = viewRing(true);
+    if (j < r) return _history.histEntryForChannel(_sel_channel_idx, j);
+    return _older && j - r < olderCount() ? MessageHistory::CH_HIST_MAX + j - r : -1;
   }
-  int dmViewCount() const {
-    return _older ? olderCount() : _history.dmHistCountForContact(_sel_contact.id.pub_key);
-  }
+  int dmViewCount() const { return viewRing(false) + (_older ? olderCount() : 0); }
   int dmViewPos(int j) const {
-    if (_older) return j < olderCount() ? MessageHistory::DM_HIST_MAX + j : -1;
-    return _history.dmHistEntryForContact(_sel_contact.id.pub_key, j);
+    const int r = viewRing(false);
+    if (j < r) return _history.dmHistEntryForContact(_sel_contact.id.pub_key, j);
+    return _older && j - r < olderCount() ? MessageHistory::DM_HIST_MAX + j - r : -1;
+  }
+  // The list's place in the whole conversation, for the scrollbar: how many
+  // messages are newer than its first, and how many there are in all.
+  int viewBase() const { return _ring_shown ? 0 : _view_r + pageIndex(); }
+  int convTotal(bool channel) const { return (_ring_shown ? ringCount(channel) : _view_r) + _conv_older; }
+  // More past the list's oldest (a page not read yet, or further back).
+  bool moreOlder() const { return _older ? pageIndex() + olderCount() < _conv_older : _conv_older > 0; }
+  int& selOf(bool channel) { return channel ? _hist_sel : _dm_hist_sel; }
+  int& scrollOf(bool channel) { return channel ? _hist_scroll : _dm_hist_scroll; }
+  // The selection kept in sight after it moved (the full-screen view moves it
+  // with the list not drawn).
+  void keepSelShown(bool channel) {
+    int& sel = selOf(channel);
+    int& scroll = scrollOf(channel);
+    if (sel < 0) return;
+    if (sel < scroll) scroll = sel;
+    if (sel >= scroll + _hist_visible) scroll = sel - _hist_visible + 1;
   }
 #ifdef HIST_FLASH
   int  olderCount() const { return _task->core().history_log.pageCount(); }
+  int  pageIndex() const { return _older ? _task->core().history_log.pageIndex() : 0; }
   void dropOlder() {
     if (_older) _task->core().history_log.pageEnd();
     _older = false;
+    _ring_shown = true;
   }
-  // Past the oldest entry: the next page back. True when that's handled
-  // (at the very end nothing moves); false with nothing older, as a plain list.
-  bool turnOlder(bool channel) {
+  void countOlder(bool channel) {
     HistoryLog& log = _task->core().history_log;
-    if (_older) {
-      if (!log.pageOlder()) return true;
-    } else {
-      if (!(channel ? log.pageBeginCh(_sel_channel_idx) : log.pageBeginDm(_sel_contact.id.pub_key))) return false;
+    _conv_older = channel ? log.olderCountCh(_sel_channel_idx) : log.olderCountDm(_sel_contact.id.pub_key);
+  }
+  // What the list is moved by when its window changes: a page's message at
+  // list index (ring part + its place in the page), so all of them move alike.
+  int pageOffset(bool channel) const { return viewRing(channel) - pageIndex(); }
+  void shiftView(bool channel, int by) {
+    if (!by) return;
+    selOf(channel) += by;
+    scrollOf(channel) += by;
+    if (scrollOf(channel) < 0) scrollOf(channel) = 0;
+    _new_idx = -1;   // "New" is over a ring message: gone with the ring
+  }
+  // The list's oldest is on screen: more of the conversation past it, the
+  // selection where it was. False when there's no more.
+  bool extendOlder(bool channel) {
+    HistoryLog& log = _task->core().history_log;
+    if (!_older) {   // the first page, after the ring: the list only grows
+      if (!(channel ? log.pageBeginCh(_sel_channel_idx) : log.pageBeginDm(_sel_contact.id.pub_key))) {
+        _conv_older = 0;
+        return false;
+      }
       _older = true;
-      _new_idx = -1;
-      _anchor_new = false;
+      _ring_shown = true;
+      _view_r = ringCount(channel);
+      _conv_older = log.pageTotal();
+      return true;
     }
-    (channel ? _hist_sel : _dm_hist_sel) = 0;
-    (channel ? _hist_scroll : _dm_hist_scroll) = 0;
+    const int before = pageOffset(channel);
+    if (!log.pageOlder(keepOnTurn())) { _conv_older = log.pageTotal(); return false; }
+    _ring_shown = false;
+    shiftView(channel, pageOffset(channel) - before);
     return true;
   }
-  // Past the newest of a page: the next one forward, then the ring again.
-  bool turnNewer(bool channel) {
-    if (!_older) return false;
-    int count;
-    if (_task->core().history_log.pageNewer()) {
-      count = olderCount();
-    } else {
-      bool shown = (channel ? _fs : _dm_fs).active;
-      leaveOlder(channel);
-      (channel ? _fs : _dm_fs).active = shown;
-      _new_idx = -1;
-      count = channel ? chViewCount() : dmViewCount();
-    }
-    (channel ? _hist_sel : _dm_hist_sel) = count - 1;
-    (channel ? _hist_scroll : _dm_hist_scroll) = count > _hist_visible ? count - _hist_visible : 0;
+  // The list's newest is a page's, past the ring: the next newer, and the
+  // ring again once the page follows it.
+  bool extendNewer(bool channel) {
+    if (!_older || _ring_shown) return false;
+    HistoryLog& log = _task->core().history_log;
+    const int before = pageOffset(channel);
+    if (!log.pageNewer(keepOnTurn())) return false;
+    if (log.pageIndex() == 0) _ring_shown = true;
+    shiftView(channel, pageOffset(channel) - before);
+    if (_ring_shown) syncRing(channel);
     return true;
+  }
+  int keepOnTurn() const {
+    const int k = _hist_visible > 1 ? _hist_visible : 1;
+    return k < HistoryLog::PAGE - 2 ? k : HistoryLog::PAGE - 2;
+  }
+  // The ring changed under a list that shows it with a page after it (the
+  // shared ring let this conversation's oldest go, or messages came while the
+  // list was further back): the page read again right after it, the list's
+  // places kept.
+  void syncRing(bool channel) {
+    if (!_older || !_ring_shown || ringCount(channel) == _view_r) return;
+    HistoryLog& log = _task->core().history_log;
+    if (!(channel ? log.pageBeginCh(_sel_channel_idx) : log.pageBeginDm(_sel_contact.id.pub_key))) {
+      _older = false;
+      _conv_older = 0;
+    } else {
+      _conv_older = log.pageTotal();
+    }
+    _view_r = ringCount(channel);
+    const int count = channel ? chViewCount() : dmViewCount();
+    if (selOf(channel) >= count) selOf(channel) = count - 1;
+    if (scrollOf(channel) >= count) scrollOf(channel) = count > 0 ? count - 1 : 0;
   }
 #else
   int  olderCount() const { return 0; }
+  int  pageIndex() const { return 0; }
   void dropOlder() {}
-  bool turnOlder(bool) { return false; }
-  bool turnNewer(bool) { return false; }
+  void countOlder(bool) { _conv_older = 0; }
+  bool extendOlder(bool) { return false; }
+  bool extendNewer(bool) { return false; }
+  void syncRing(bool) {}
 #endif
+  // Back to the newest, as on opening.
   void leaveOlder(bool channel) {
     dropOlder();
     if (channel) beginChannelView(_sel_channel_idx); else beginDmView();
+  }
+  // The list's oldest selected and one further asked for: more of the
+  // conversation, else round to the newest (as every list does at its ends).
+  void stepOlderAtEnd(bool channel) {
+    if (extendOlder(channel)) {
+      selOf(channel)++;
+      keepSelShown(channel);
+    } else if (!_ring_shown) {
+      leaveOlder(channel);
+    } else {
+      selOf(channel) = 0;
+      scrollOf(channel) = 0;
+    }
   }
 
   void openDmHistory() {
@@ -1236,6 +1330,7 @@ public:
   // on the compose row under the newest.
   void beginDmView() {
     dropOlder();
+    countOlder(false);
     const uint8_t* key = _sel_contact.id.pub_key;
     _new_idx = _history.firstUnreadDm(key, _task->getDMUnread(key));
     _anchor_new = _new_idx >= 0;
@@ -1247,6 +1342,7 @@ public:
   void beginChannelView(uint8_t channel_idx) {
     dropOlder();
     _sel_channel_idx = channel_idx;
+    countOlder(true);
     _unread_at_entry = (int)_history.chUnread(channel_idx);
     _unread_base = 0;
     _seen_lo = 0; _seen_hi = -1;
@@ -1305,7 +1401,10 @@ public:
       display.setColor(UIColor::primary_txt);
       display.drawTextCentered(display.width()/2, display.height()/2, TR("No messages yet"));
     }
-    if (hs.need) {
+    if (hs.conv > 0) {   // newest at the bottom: from the top, the older ones past the screen
+      long above = hs.conv - hs.first - hs.shown;
+      drawScrollIndicatorPx(display, top + 1, hs.view_px, hs.conv, hs.shown > 0 ? hs.shown : 1, above < 0 ? 0 : above);
+    } else if (hs.need) {
       long inv_scroll_px = (hs.total_px - hs.view_px) - hs.scroll_px;
       if (inv_scroll_px < 0) inv_scroll_px = 0;
       drawScrollIndicatorPx(display, top + 1, hs.view_px, hs.total_px, hs.view_px, inv_scroll_px);
@@ -1362,7 +1461,7 @@ public:
   // resulting count down into the store. The ring lives in _history, but this
   // "what has the user seen on screen" logic is pure phase-machine state.
   void updateChannelUnread() {
-    if (_sel_channel_idx < 0 || _sel_channel_idx >= MAX_GROUP_CHANNELS || _older) return;
+    if (_sel_channel_idx < 0 || _sel_channel_idx >= MAX_GROUP_CHANNELS || !_ring_shown) return;
     // histEntryForChannel is newest-first: index 0 = newest, higher = older;
     // the unread from opening are _unread_base onwards. Count everything
     // actually rendered on screen as seen — not just the highlighted row — so
@@ -1578,6 +1677,16 @@ public:
     _phase = CHANNEL_HIST;
     _direct_entry = true;
   }
+
+#ifdef SOLO_TEST_HOOKS
+  // hwtest's "histview": the open channel's list -- selected, first shown,
+  // how many in it, its place in the conversation, all of it, a page read,
+  // the ring in it.
+  void testView(char* reply, int n) const {
+    snprintf(reply, n, "> %d,%d,%d,%d,%d,%d,%d,%d", _phase == CHANNEL_HIST ? 1 : 0, _hist_sel, _hist_scroll,
+             chViewCount(), viewBase(), convTotal(true), _older ? 1 : 0, _ring_shown ? 1 : 0);
+  }
+#endif
 
   uint8_t chUnread(uint8_t channel_idx) const { return _history.chUnread(channel_idx); }
   bool chUnreadOverflow(uint8_t channel_idx) const { return _history.chUnreadOverflow(channel_idx); }

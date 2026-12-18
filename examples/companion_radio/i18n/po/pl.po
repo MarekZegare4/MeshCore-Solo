@@ -101,7 +101,7 @@ msgstr "Oba"
 #: examples/companion_radio/ui-new/InfoKit.h:216
 #: examples/companion_radio/ui-new/InfoKit.h:219
 #: examples/companion_radio/ui-new/LiveShareScreen.h:95
-#: examples/companion_radio/ui-new/MessagesScreen.h:1792
+#: examples/companion_radio/ui-new/MessagesScreen.h:1901
 #: examples/companion_radio/ui-new/SettingsScreen.h:478
 #: examples/companion_radio/ui-new/SettingsScreen.h:517
 #: examples/companion_radio/ui-new/SettingsScreen.h:587
@@ -396,7 +396,7 @@ msgstr "Wyzwalacz odpowiedzi; * = każda"
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:368
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:379
 #: examples/companion_radio/ui-new/BotScreen.h:276
-#: examples/companion_radio/ui-new/MessagesScreen.h:398
+#: examples/companion_radio/ui-new/MessagesScreen.h:417
 msgid "Reply"
 msgstr "Odpowiedź"
 
@@ -1392,7 +1392,7 @@ msgstr "Pełny"
 #: examples/companion_radio/ui-new/HomeScreen.h:243
 #: examples/companion_radio/ui-new/HomeScreen.h:334
 #: examples/companion_radio/ui-new/InfoKit.h:219
-#: examples/companion_radio/ui-new/MessagesScreen.h:1792
+#: examples/companion_radio/ui-new/MessagesScreen.h:1901
 #: examples/companion_radio/ui-new/SettingsScreen.h:478
 #: examples/companion_radio/ui-new/SettingsScreen.h:517
 #: examples/companion_radio/ui-new/SettingsScreen.h:587
@@ -2408,7 +2408,7 @@ msgid "Sent %u x"
 msgstr "Wysłano %u x"
 
 #: examples/companion_radio/ui-core/SosEngine.h:79
-#: examples/companion_radio/ui-new/MessagesScreen.h:789
+#: examples/companion_radio/ui-new/MessagesScreen.h:808
 msgid "Not sent"
 msgstr "Nie wysłano"
 
@@ -2705,7 +2705,7 @@ msgstr "Hasło admina tego węzła"
 #: examples/companion_radio/ui-new/AdminScreen.h:64
 #: examples/companion_radio/ui-new/MessagesPick.h:217
 #: examples/companion_radio/ui-new/MessagesPick.h:304
-#: examples/companion_radio/ui-new/MessagesScreen.h:903
+#: examples/companion_radio/ui-new/MessagesScreen.h:922
 msgid "Password"
 msgstr "Hasło"
 
@@ -2714,7 +2714,7 @@ msgstr "Hasło"
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:143
 #: examples/companion_radio/ui-new/AdminScreen.h:134
 #: examples/companion_radio/ui-new/AdminScreen.h:248
-#: examples/companion_radio/ui-new/MessagesScreen.h:1138
+#: examples/companion_radio/ui-new/MessagesScreen.h:1158
 msgid "Logging in..."
 msgstr "Logowanie..."
 
@@ -2804,7 +2804,7 @@ msgstr "Brak odpowiedzi na logowanie - poza zasięgiem?"
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:392
 #: examples/companion_radio/ui-lvgl/ThreadView.h:730
 #: examples/companion_radio/ui-new/AdminScreen.h:147
-#: examples/companion_radio/ui-new/MessagesScreen.h:790
+#: examples/companion_radio/ui-new/MessagesScreen.h:809
 #: examples/companion_radio/ui-new/NearbyScreen.h:106
 #: examples/companion_radio/ui-new/NearbyScreen.h:271
 msgid "Send failed"
@@ -3439,7 +3439,7 @@ msgid "hop %u"
 msgstr "przeskok %u"
 
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:381
-#: examples/companion_radio/ui-new/MessagesScreen.h:399
+#: examples/companion_radio/ui-new/MessagesScreen.h:418
 msgid "Send again"
 msgstr "Wyślij ponownie"
 
@@ -3453,7 +3453,7 @@ msgstr "Ustaw cel"
 #: examples/companion_radio/ui-lvgl/RouteMap.h:172
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:126
 #: examples/companion_radio/ui-new/HomeScreen.h:1061
-#: examples/companion_radio/ui-new/MessagesScreen.h:438
+#: examples/companion_radio/ui-new/MessagesScreen.h:457
 #: examples/companion_radio/ui-new/RoutesView.h:117
 #: examples/companion_radio/ui-new/RoutesView.h:121
 msgid "Route"
@@ -3960,8 +3960,8 @@ msgid "Unpinned"
 msgstr "Odpięto"
 
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:628
-#: examples/companion_radio/ui-new/MessagesScreen.h:858
-#: examples/companion_radio/ui-new/MessagesScreen.h:886
+#: examples/companion_radio/ui-new/MessagesScreen.h:877
+#: examples/companion_radio/ui-new/MessagesScreen.h:905
 #: examples/companion_radio/ui-new/NearbyScreen.h:496
 #, c-format
 msgid "Pinned to slot %d"
@@ -4552,7 +4552,7 @@ msgid "Details"
 msgstr "Szczegóły"
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:317
-#: examples/companion_radio/ui-new/MessagesScreen.h:397
+#: examples/companion_radio/ui-new/MessagesScreen.h:416
 #: examples/companion_radio/ui-new/NearbyScreen.h:657
 #: examples/companion_radio/ui-new/RingtoneEditorScreen.h:86
 msgid "Options"
@@ -5725,7 +5725,7 @@ msgid "Go here"
 msgstr "Prowadź tutaj"
 
 #: examples/companion_radio/ui-lvgl/NodeViz.h:142
-#: examples/companion_radio/ui-new/MessagesScreen.h:513
+#: examples/companion_radio/ui-new/MessagesScreen.h:532
 msgid "Path"
 msgstr "Ścieżka"
 
@@ -5857,7 +5857,7 @@ msgstr "Ping"
 
 #: examples/companion_radio/ui-lvgl/NodesView.h:326
 #: examples/companion_radio/ui-new/LocatorScreen.h:62
-#: examples/companion_radio/ui-new/MessagesScreen.h:401
+#: examples/companion_radio/ui-new/MessagesScreen.h:420
 #: examples/companion_radio/ui-new/NavView.h:35
 #: examples/companion_radio/ui-new/NearbyScreen.h:672
 msgid "Navigate"
@@ -6350,7 +6350,7 @@ msgstr "Zmieniono nazwę zakresu"
 #: examples/companion_radio/ui-lvgl/RadioExtras.h:160
 #: examples/companion_radio/ui-lvgl/RadioExtras.h:177
 #: examples/companion_radio/ui-new/MessagesPick.h:510
-#: examples/companion_radio/ui-new/MessagesScreen.h:1792
+#: examples/companion_radio/ui-new/MessagesScreen.h:1901
 msgid "Default"
 msgstr "Domyślny"
 
@@ -7671,7 +7671,7 @@ msgid "Channel %d"
 msgstr "Kanał %d"
 
 #: examples/companion_radio/ui-lvgl/ThreadView.h:263
-#: examples/companion_radio/ui-new/MessagesScreen.h:1330
+#: examples/companion_radio/ui-new/MessagesScreen.h:1429
 msgid "New"
 msgstr "Nowe"
 
@@ -7685,7 +7685,7 @@ msgid "Newer messages"
 msgstr "Nowsze wiadomości"
 
 #: examples/companion_radio/ui-lvgl/ThreadView.h:714
-#: examples/companion_radio/ui-new/MessagesScreen.h:1306
+#: examples/companion_radio/ui-new/MessagesScreen.h:1402
 msgid "No messages yet"
 msgstr "Brak wiadomości"
 
@@ -7896,8 +7896,8 @@ msgid "Not admin on this node"
 msgstr "Brak uprawnień admina"
 
 #: examples/companion_radio/ui-new/AdminScreen.h:145
-#: examples/companion_radio/ui-new/MessagesScreen.h:1138
-#: examples/companion_radio/ui-new/MessagesScreen.h:1157
+#: examples/companion_radio/ui-new/MessagesScreen.h:1158
+#: examples/companion_radio/ui-new/MessagesScreen.h:1177
 msgid "Login failed"
 msgstr "Logowanie nieudane"
 
@@ -8163,9 +8163,9 @@ msgid "Clock fields"
 msgstr "Pola zegara"
 
 #: examples/companion_radio/ui-new/FullscreenMsgView.h:125
-#: examples/companion_radio/ui-new/MessagesScreen.h:709
-#: examples/companion_radio/ui-new/MessagesThread.h:29
-#: examples/companion_radio/ui-new/MessagesThread.h:235
+#: examples/companion_radio/ui-new/MessagesScreen.h:728
+#: examples/companion_radio/ui-new/MessagesThread.h:30
+#: examples/companion_radio/ui-new/MessagesThread.h:241
 msgid "Me"
 msgstr "Ja"
 
@@ -8580,8 +8580,8 @@ msgstr "Wszystko przeczyt."
 #: examples/companion_radio/ui-new/MessagesPick.h:327
 #: examples/companion_radio/ui-new/MessagesPick.h:351
 #: examples/companion_radio/ui-new/MessagesPick.h:504
-#: examples/companion_radio/ui-new/MessagesScreen.h:913
-#: examples/companion_radio/ui-new/MessagesScreen.h:1035
+#: examples/companion_radio/ui-new/MessagesScreen.h:932
+#: examples/companion_radio/ui-new/MessagesScreen.h:1054
 #: examples/companion_radio/ui-new/NearbyScreen.h:680
 #: examples/companion_radio/ui-new/NearbyScreen.h:713
 msgid "Fav: ON"
@@ -8590,8 +8590,8 @@ msgstr "Ulub.: WŁ."
 #: examples/companion_radio/ui-new/MessagesPick.h:327
 #: examples/companion_radio/ui-new/MessagesPick.h:351
 #: examples/companion_radio/ui-new/MessagesPick.h:504
-#: examples/companion_radio/ui-new/MessagesScreen.h:913
-#: examples/companion_radio/ui-new/MessagesScreen.h:1035
+#: examples/companion_radio/ui-new/MessagesScreen.h:932
+#: examples/companion_radio/ui-new/MessagesScreen.h:1054
 #: examples/companion_radio/ui-new/NearbyScreen.h:680
 #: examples/companion_radio/ui-new/NearbyScreen.h:713
 msgid "Fav: OFF"
@@ -8618,16 +8618,16 @@ msgstr "Zaloguj..."
 
 #: examples/companion_radio/ui-new/MessagesPick.h:343
 #: examples/companion_radio/ui-new/MessagesPick.h:498
-#: examples/companion_radio/ui-new/MessagesScreen.h:992
-#: examples/companion_radio/ui-new/MessagesScreen.h:1022
+#: examples/companion_radio/ui-new/MessagesScreen.h:1011
+#: examples/companion_radio/ui-new/MessagesScreen.h:1041
 #, c-format
 msgid "Notif: %s"
 msgstr "Powiad.: %s"
 
 #: examples/companion_radio/ui-new/MessagesPick.h:345
 #: examples/companion_radio/ui-new/MessagesPick.h:500
-#: examples/companion_radio/ui-new/MessagesScreen.h:998
-#: examples/companion_radio/ui-new/MessagesScreen.h:1028
+#: examples/companion_radio/ui-new/MessagesScreen.h:1017
+#: examples/companion_radio/ui-new/MessagesScreen.h:1047
 #, c-format
 msgid "Melody: %s"
 msgstr "Melodia: %s"
@@ -8641,14 +8641,14 @@ msgid "Mark as read"
 msgstr "Oznacz przeczytane"
 
 #: examples/companion_radio/ui-new/MessagesPick.h:436
-#: examples/companion_radio/ui-new/MessagesScreen.h:870
+#: examples/companion_radio/ui-new/MessagesScreen.h:889
 #: examples/companion_radio/ui-new/NearbyScreen.h:487
 #, c-format
 msgid "Unpinned (slot %d)"
 msgstr "Odpięto (slot %d)"
 
 #: examples/companion_radio/ui-new/MessagesPick.h:440
-#: examples/companion_radio/ui-new/MessagesScreen.h:875
+#: examples/companion_radio/ui-new/MessagesScreen.h:894
 msgid "Pick slot"
 msgstr "Wybierz slot"
 
@@ -8662,36 +8662,36 @@ msgid "Scope: %s"
 msgstr "Zakres: %s"
 
 #: examples/companion_radio/ui-new/MessagesPick.h:521
-#: examples/companion_radio/ui-new/MessagesScreen.h:1041
+#: examples/companion_radio/ui-new/MessagesScreen.h:1060
 msgid "Save: ON"
 msgstr "Zapis: WŁ."
 
 #: examples/companion_radio/ui-new/MessagesPick.h:521
-#: examples/companion_radio/ui-new/MessagesScreen.h:1041
+#: examples/companion_radio/ui-new/MessagesScreen.h:1060
 msgid "Save: OFF"
 msgstr "Zapis: WYŁ."
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:400
+#: examples/companion_radio/ui-new/MessagesScreen.h:419
 msgid "Edit and send"
 msgstr "Popraw i wyślij"
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:402
+#: examples/companion_radio/ui-new/MessagesScreen.h:421
 #: examples/companion_radio/ui-new/NearbyScreen.h:674
 msgid "Save waypoint"
 msgstr "Zapisz punkt"
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:403
+#: examples/companion_radio/ui-new/MessagesScreen.h:422
 #: examples/companion_radio/ui-new/NearbyScreen.h:677
 #: examples/companion_radio/ui-new/WaypointsView.h:484
 msgid "Set as target"
 msgstr "Ustaw jako cel"
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:405
+#: examples/companion_radio/ui-new/MessagesScreen.h:424
 #, c-format
 msgid "Relayed by (%u)"
 msgstr "Przekazali (%u)"
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:406
+#: examples/companion_radio/ui-new/MessagesScreen.h:425
 #, c-format
 msgid "Path (%u hop)"
 msgid_plural "Path (%u hops)"
@@ -8699,41 +8699,41 @@ msgstr[0] "Ścieżka (%u przesk.)"
 msgstr[1] "Ścieżka (%u przesk.)"
 msgstr[2] "Ścieżka (%u przesk.)"
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:410
+#: examples/companion_radio/ui-new/MessagesScreen.h:429
 msgid "Show route"
 msgstr "Pokaż trasę"
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:431
+#: examples/companion_radio/ui-new/MessagesScreen.h:450
 msgid "No hop has a position"
 msgstr "Przeskoki bez poz."
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:513
+#: examples/companion_radio/ui-new/MessagesScreen.h:532
 msgid "Relayed by"
 msgstr "Przekazali"
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:584
+#: examples/companion_radio/ui-new/MessagesScreen.h:603
 msgid "Msg loc"
 msgstr "Poz. z wiad."
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:780
+#: examples/companion_radio/ui-new/MessagesScreen.h:799
 msgid "+ Send"
 msgstr "+ Wyślij"
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:828
+#: examples/companion_radio/ui-new/MessagesScreen.h:847
 #, c-format
 msgid "Slot %d: empty"
 msgstr "Slot %d: pusty"
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:849
+#: examples/companion_radio/ui-new/MessagesScreen.h:868
 #, c-format
 msgid "Slot %d: %s"
 msgstr "Slot %d: %s"
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:1157
+#: examples/companion_radio/ui-new/MessagesScreen.h:1177
 msgid "Login OK"
 msgstr "Zalogowano"
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:1355
+#: examples/companion_radio/ui-new/MessagesScreen.h:1454
 #, c-format
 msgid "%d marked read"
 msgid_plural "%d marked read"
@@ -8741,25 +8741,25 @@ msgstr[0] "%d przeczytana"
 msgstr[1] "%d przeczytane"
 msgstr[2] "%d przeczytanych"
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:1541
+#: examples/companion_radio/ui-new/MessagesScreen.h:1640
 msgid "Rooms not supported"
 msgstr "Pokoje nieobsługiwane"
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:1677
+#: examples/companion_radio/ui-new/MessagesScreen.h:1786
 #, c-format
 msgid "Re: %s"
 msgstr "Odp: %s"
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:1683
+#: examples/companion_radio/ui-new/MessagesScreen.h:1792
 #, c-format
 msgid "To: %.14s"
 msgstr "Do: %.14s"
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:1693
+#: examples/companion_radio/ui-new/MessagesScreen.h:1802
 msgid "Custom message..."
 msgstr "Własna wiadomość..."
 
-#: examples/companion_radio/ui-new/MessagesScreen.h:1793
+#: examples/companion_radio/ui-new/MessagesScreen.h:1902
 msgid "Global"
 msgstr "Globalny"
 
@@ -10270,17 +10270,17 @@ msgstr "GPS: włączony"
 msgid "GPS: Disabled"
 msgstr "GPS: wyłączony"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2907
-#: examples/companion_radio/ui-new/UITask.cpp:2927
+#: examples/companion_radio/ui-new/UITask.cpp:2919
+#: examples/companion_radio/ui-new/UITask.cpp:2939
 msgid "Buzzer: Off"
 msgstr "Brzęczyk: wył."
 
-#: examples/companion_radio/ui-new/UITask.cpp:2907
-#: examples/companion_radio/ui-new/UITask.cpp:2927
+#: examples/companion_radio/ui-new/UITask.cpp:2919
+#: examples/companion_radio/ui-new/UITask.cpp:2939
 msgid "Buzzer: On"
 msgstr "Brzęczyk: wł."
 
-#: examples/companion_radio/ui-new/UITask.cpp:2927
+#: examples/companion_radio/ui-new/UITask.cpp:2939
 msgid "Buzzer: Auto"
 msgstr "Brzęczyk: auto"
 

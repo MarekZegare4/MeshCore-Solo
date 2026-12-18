@@ -2216,6 +2216,107 @@ def t_contacts(d, out):
     return f"{n0} contacts, one added, updated and removed; one without a position"
 
 
+def hist_view(d):
+    """histview: the open channel's list (MessagesScreen::testView)."""
+    f = [int(x) for x in d.cli.get("histview").split(",")]
+    return dict(zip(("open", "sel", "scroll", "count", "base", "total", "older", "ring"), f))
+
+
+@test("history-scroll")
+def t_history_scroll(d, out):
+    """A long channel history is one list (Keep messages on): up from the newest past the ring into
+    the flash log one message at a time, the place in the whole conversation for the scrollbar, round
+    to the newest past the oldest, and down again. In a test channel (a free slot, put back after);
+    its messages stay in the log until they age out. Keep messages off: on for the test, then off."""
+    need_hooks(d)
+    if not d.knows("histview") or not has_keys(d):
+        raise Skip("no histview / keys (a board without the flash log)")
+    keep = d.cli.get("get messages.keep")
+    slot, was = None, None
+    for i in range(64):
+        d.dev.send(bytes([CMD_GET_CHANNEL, i]))
+        f = d.dev.read_frame(d.dev.timeout)
+        if not f or f[0] != RESP_CHANNEL_INFO:
+            break
+        if not f[2:34].split(b"\0")[0]:
+            slot, was = i, f[2:50]
+            break
+    if slot is None:
+        raise Skip("no free channel slot")
+    total = 75
+    secret = bytes(range(0x40, 0x50))
+    try:
+        if keep.lower() == "off":
+            d.cli.put("set messages.keep 500")   # put back after: off again deletes the log at the next start
+        d.dev.ask(bytes([CMD_SET_CHANNEL, slot]) + b"#hwtest".ljust(32, b"\0") + secret, RESP_OK)
+        for i in range(0, total, 12):
+            d.cli.put(f"histfill {slot} {i} {min(12, total - i)}")
+            time.sleep(0.6)   # the loop writes the burst before the ring lets any go
+        time.sleep(1.5)
+        d.cli.put(f"chat {slot}")
+        time.sleep(0.5)
+        v = hist_view(d)
+        check(v["open"] == 1, f"not opened: {v}")
+        check(v["total"] == total, f"the conversation is {v['total']}, not {total}: {v}")
+        ring = v["count"]
+        check(0 < ring < total, f"the ring holds {ring}")
+        # Up to the oldest, one message a press, the place counted in all of them.
+        d.cli.put("key down")   # from "New" / wherever it opened: to the newest first
+        for _ in range(total + 2):
+            v = hist_view(d)
+            if v["base"] + v["sel"] <= 0:
+                break
+            d.cli.put("key down")
+            time.sleep(0.05)
+        v = hist_view(d)
+        if v["sel"] == -1:
+            d.cli.put("key up")
+            time.sleep(0.05)
+            v = hist_view(d)
+        check(v["base"] + v["sel"] == 0, f"not on the newest: {v}")
+        pages = turns = 0
+        for g in range(1, total):
+            d.cli.put("key up")
+            time.sleep(0.05)
+            w = hist_view(d)
+            check(w["base"] + w["sel"] == g, f"press {g}: at {w['base'] + w['sel']} ({w}, before {v})")
+            check(w["total"] == total, f"press {g}: the conversation's {w['total']}")
+            check(w["scroll"] <= w["sel"] < w["scroll"] + 8, f"press {g}: the selection off screen ({w})")
+            pages += w["older"] and not v["older"]
+            turns += w["base"] != v["base"]
+            if g in (ring, ring + 1) or (turns == 1 and w["base"] != v["base"]):
+                shot(d, out, f"history-{g}.png")
+            v = w
+        check(v["older"] == 1 and v["ring"] == 0, f"at the oldest the list isn't a page past the ring: {v}")
+        shot(d, out, "history-oldest.png")
+        d.cli.put("key up")   # past the oldest: round to the newest
+        time.sleep(0.2)
+        w = hist_view(d)
+        check(w["base"] == 0 and w["ring"] == 1, f"past the oldest not round to the newest: {w}")
+        # Down from the oldest again: up to it, then down one at a time.
+        for _ in range(total):
+            x = hist_view(d)
+            if x["base"] + x["sel"] >= total - 1:
+                break
+            d.cli.put("key up")
+            time.sleep(0.03)
+        v = hist_view(d)
+        check(v["base"] + v["sel"] == total - 1, f"not back at the oldest: {v}")
+        for g in range(total - 2, -1, -1):
+            d.cli.put("key down")
+            time.sleep(0.05)
+            w = hist_view(d)
+            check(w["base"] + w["sel"] == g, f"down to {g}: at {w['base'] + w['sel']} ({w})")
+            check(w["scroll"] <= w["sel"] < w["scroll"] + 8, f"down to {g}: the selection off screen ({w})")
+        check(w["ring"] == 1, f"at the newest the ring isn't in the list: {w}")
+        return f"{total} messages, ring {ring}, page turns {turns} each way, one message a press"
+    finally:
+        d.cli.put("key cancel")
+        d.dev.ask(bytes([CMD_SET_CHANNEL, slot]) + was[:32] + was[32:48], RESP_OK)
+        if keep.lower() == "off":
+            d.cli.put("set messages.keep Off")
+
+
 @test("channels")
 def t_channels(d, out):
     """CMD_GET_CHANNEL / SET_CHANNEL: channel 0 renamed and put back; an index past the end is an error."""

@@ -4,6 +4,7 @@
 // menu) -- drawing and keys. Included at the end of MessagesScreen.h.
 
 inline int MessagesScreen::renderDmHist(DisplayDriver& display) {
+  syncRing(false);
   int mq_delay = 0;   // >0 while a selected row's text is marquee-scrolling
   const int lh = display.getLineHeight();
   display.setTextSize(1);
@@ -22,8 +23,8 @@ inline int MessagesScreen::renderDmHist(DisplayDriver& display) {
       const char* sender = sender_buf;
       int dm_count = dmViewCount();
       int ret = _dm_fs.render(display, sender, body,
-                              _dm_hist_sel < dm_count - 1,
-                              _dm_hist_sel > 0);
+                              _dm_hist_sel < dm_count - 1 || moreOlder(),
+                              _dm_hist_sel > 0 || !_ring_shown);
       if (e.outgoing) {  // delivery marker in the (inverted) header bar
         display.setColor(UIColor::window_bkg);
         drawAckGlyph(display, 2 + display.getTextWidth(strcmp(sender, "Me") ? sender : TR("Me")) + 3, 1,
@@ -107,6 +108,7 @@ inline int MessagesScreen::renderDmHist(DisplayDriver& display) {
       });
   };
   HistScroll hs = scrollMetrics();
+  wholeConversation(display, hs, convTotal(false));
   int reserve = hs.reserve;
   int div_y = -1;   // "New", when shown
   // Stack boxes upward from just above the compose row, so item 0 (the
@@ -132,9 +134,12 @@ inline int MessagesScreen::renderDmHist(DisplayDriver& display) {
     _anchor_new = false;
     _dm_hist_scroll = anchorScroll(stack, div_y, _dm_hist_sel, dm_count);
     hs = scrollMetrics();
+    wholeConversation(display, hs, convTotal(false));
   }
   stack(_dm_hist_scroll);
   _hist_visible = n_vis;
+  hs.first = viewBase() + _dm_hist_scroll;
+  hs.shown = n_vis;
   for (int i = 0; i < n_vis && (_dm_hist_scroll + i) < dm_count; i++) {
     int item = _dm_hist_scroll + i;
     bool sel = (item == _dm_hist_sel);
@@ -214,6 +219,7 @@ inline int MessagesScreen::renderDmHist(DisplayDriver& display) {
 }
 
 inline int MessagesScreen::renderChannelHist(DisplayDriver& display) {
+  syncRing(true);
   int mq_delay = 0;   // >0 while a selected row's text is marquee-scrolling
   const int lh = display.getLineHeight();
   if (_fs.active && _hist_sel >= 0) {
@@ -224,8 +230,8 @@ inline int MessagesScreen::renderChannelHist(DisplayDriver& display) {
       const char* fmsg = chSenderParts(_history.chAtPos(ring_pos).text, fsender, sizeof(fsender));
       if (!fsender[0]) strcpy(fsender, "?");
       int ret = _fs.render(display, fsender, fmsg,
-                           _hist_sel < fs_hist_count - 1,
-                           _hist_sel > 0);
+                           _hist_sel < fs_hist_count - 1 || moreOlder(),
+                           _hist_sel > 0 || !_ring_shown);
       // Channels: ✓ only once a repeater echo confirms relay (see list view),
       // plus the distinct-echoing-repeater count as tiny digits (path_len's
       // hop_count -- see markChannelRelayed/showPathDetail's "Relayed by").
@@ -284,6 +290,7 @@ inline int MessagesScreen::renderChannelHist(DisplayDriver& display) {
       });
   };
   HistScroll hs = scrollMetrics();
+  wholeConversation(display, hs, convTotal(true));
   int reserve = hs.reserve;
   int div_y = -1;   // "New", when shown
   // Stack boxes upward from just above the compose row — see the DM
@@ -303,9 +310,12 @@ inline int MessagesScreen::renderChannelHist(DisplayDriver& display) {
     _anchor_new = false;
     _hist_scroll = anchorScroll(stack, div_y, _hist_sel, ch_hist_count);
     hs = scrollMetrics();
+    wholeConversation(display, hs, convTotal(true));
   }
   stack(_hist_scroll);
   _hist_visible = n_vis;
+  hs.first = viewBase() + _hist_scroll;
+  hs.shown = n_vis;
   updateChannelUnread();  // mark everything in the just-computed visible window as seen
 
   for (int i = 0; i < n_vis && (_hist_scroll + i) < ch_hist_count; i++) {
@@ -345,16 +355,15 @@ inline int MessagesScreen::renderChannelHist(DisplayDriver& display) {
 }
 
 inline bool MessagesScreen::inputDmHist(char c) {
+  syncRing(false);
   int dm_count = dmViewCount();
   if (_ctx_menu.active) return msgMenuInput(c, false);   // over the list or the full-screen view
   if (_dm_fs.active) {
     auto res = _dm_fs.handleInput(c);
     if (res == FullscreenMsgView::PREV) {
-      if (_dm_hist_sel < dm_count - 1) { _dm_hist_sel++; _dm_fs.scroll = 0; }
-      else if (turnOlder(false)) _dm_fs.scroll = 0;
+      if (_dm_hist_sel < dm_count - 1 || extendOlder(false)) { _dm_hist_sel++; _dm_fs.scroll = 0; keepSelShown(false); }
     } else if (res == FullscreenMsgView::NEXT) {
-      if (_dm_hist_sel > 0) { _dm_hist_sel--; _dm_fs.scroll = 0; }
-      else if (turnNewer(false)) _dm_fs.scroll = 0;
+      if (_dm_hist_sel > 0 || extendNewer(false)) { _dm_hist_sel--; _dm_fs.scroll = 0; keepSelShown(false); }
     } else if (res == FullscreenMsgView::CLOSE) {
       _dm_fs.active = false;
     } else if (res == FullscreenMsgView::REPLY) {
@@ -367,8 +376,9 @@ inline bool MessagesScreen::inputDmHist(char c) {
     }
     return true;
   }
-  if (c == KEY_CANCEL && _older) { leaveOlder(false); return true; }
+  if (c == KEY_CANCEL && !_ring_shown) { leaveOlder(false); return true; }   // far back: to the newest first
   if (c == KEY_CANCEL) {
+    dropOlder();
     if (_direct_entry) {
       _direct_entry = false;
       _task->gotoHomeScreen();
@@ -383,20 +393,18 @@ inline bool MessagesScreen::inputDmHist(char c) {
   // now walks toward newer (lower index, physically downward) and off the
   // bottom (index 0) reaches the compose row, which sits right below it.
   if (c == KEY_UP) {
-    if (dm_count == 0 && turnOlder(false)) return true;   // the ring has lost this conversation
+    if (dm_count == 0 && extendOlder(false)) { _dm_hist_sel = 0; _dm_hist_scroll = 0; return true; }   // the ring has lost this conversation
     if (_dm_hist_sel == -1 && dm_count > 0) { _dm_hist_sel = 0; _dm_hist_scroll = 0; }
     else if (_dm_hist_sel >= 0 && _dm_hist_sel < dm_count - 1) {
       _dm_hist_sel++;
       if (_dm_hist_sel >= _dm_hist_scroll + _hist_visible)
         _dm_hist_scroll = _dm_hist_sel - _hist_visible + 1;
     } else if (_dm_hist_sel == dm_count - 1) {
-      if (turnOlder(false)) return true;
-      // Oldest (top of the list) -> wrap straight to the newest (bottom
-      // of the list), same ring-wrap every other list in the UI does at
-      // its ends -- the compose row sits below the list itself and is
-      // not part of this wrap.
-      _dm_hist_sel = 0;
-      _dm_hist_scroll = 0;
+      // Oldest (top of the list): the log's older messages past it, and past
+      // the very oldest round to the newest (bottom of the list), the same
+      // wrap every other list in the UI does at its ends -- the compose row
+      // sits below the list itself and is not part of this wrap.
+      stepOlderAtEnd(false);
     }
     return true;
   }
@@ -405,7 +413,7 @@ inline bool MessagesScreen::inputDmHist(char c) {
       _dm_hist_sel--;
       if (_dm_hist_sel < _dm_hist_scroll) _dm_hist_scroll = _dm_hist_sel;
     } else if (_dm_hist_sel == 0) {
-      if (turnNewer(false)) return true;
+      if (extendNewer(false)) { _dm_hist_sel--; keepSelShown(false); return true; }
       _dm_hist_sel = -1;
     } else if (_dm_hist_sel == -1 && dm_count > 0) {
       // Compose row -> wrap to the oldest message (top of the list).
@@ -437,16 +445,15 @@ inline bool MessagesScreen::inputDmHist(char c) {
 }
 
 inline bool MessagesScreen::inputChannelHist(char c) {
+  syncRing(true);
   int ch_hist_count = chViewCount();
   if (_ctx_menu.active) return msgMenuInput(c, true);   // over the list or the full-screen view
   if (_fs.active) {
     auto res = _fs.handleInput(c);
     if (res == FullscreenMsgView::PREV) {
-      if (_hist_sel < ch_hist_count - 1) { _hist_sel++; _fs.scroll = 0; updateChannelUnread(); }
-      else if (turnOlder(true)) _fs.scroll = 0;
+      if (_hist_sel < ch_hist_count - 1 || extendOlder(true)) { _hist_sel++; _fs.scroll = 0; keepSelShown(true); updateChannelUnread(); }
     } else if (res == FullscreenMsgView::NEXT) {
-      if (_hist_sel > 0) { _hist_sel--; _fs.scroll = 0; updateChannelUnread(); }
-      else if (turnNewer(true)) _fs.scroll = 0;
+      if (_hist_sel > 0 || extendNewer(true)) { _hist_sel--; _fs.scroll = 0; keepSelShown(true); updateChannelUnread(); }
     } else if (res == FullscreenMsgView::CLOSE) {
       _fs.active = false;
     } else if (res == FullscreenMsgView::REPLY) {
@@ -456,8 +463,9 @@ inline bool MessagesScreen::inputChannelHist(char c) {
     }
     return true;
   }
-  if (c == KEY_CANCEL && _older) { leaveOlder(true); return true; }
+  if (c == KEY_CANCEL && !_ring_shown) { leaveOlder(true); return true; }   // far back: to the newest first
   if (c == KEY_CANCEL) {
+    dropOlder();
     if (_direct_entry) { _direct_entry = false; _task->gotoHomeScreen(); }
     else               { enterChannelList(_sel_channel_idx); }
     return true;
@@ -466,23 +474,20 @@ inline bool MessagesScreen::inputChannelHist(char c) {
   // render block above) — UP/DOWN swap direction accordingly, same as the
   // DM history handler above.
   if (c == KEY_UP) {
-    if (ch_hist_count == 0 && turnOlder(true)) return true;   // the ring has lost this channel
+    if (ch_hist_count == 0 && extendOlder(true)) { _hist_sel = 0; _hist_scroll = 0; return true; }   // the ring has lost this channel
     if (_hist_sel == -1 && ch_hist_count > 0) { _hist_sel = 0; _hist_scroll = 0; }
     else if (_hist_sel >= 0 && _hist_sel < ch_hist_count - 1) {
       _hist_sel++;
       if (_hist_sel >= _hist_scroll + _hist_visible) _hist_scroll = _hist_sel - _hist_visible + 1;
     } else if (_hist_sel == ch_hist_count - 1) {
-      if (turnOlder(true)) return true;
-      // Oldest -> wrap straight to the newest, same as the DM history handler.
-      _hist_sel = 0;
-      _hist_scroll = 0;
+      stepOlderAtEnd(true);   // older from the log, then round to the newest, as the DM history
     }
     updateChannelUnread();
     return true;
   }
   if (c == KEY_DOWN) {
     if (_hist_sel > 0) { _hist_sel--; if (_hist_sel < _hist_scroll) _hist_scroll = _hist_sel; }
-    else if (_hist_sel == 0) { if (turnNewer(true)) return true; _hist_sel = -1; }
+    else if (_hist_sel == 0) { if (extendNewer(true)) { _hist_sel--; keepSelShown(true); return true; } _hist_sel = -1; }
     else if (_hist_sel == -1 && ch_hist_count > 0) {
       // Compose row -> wrap to the oldest message.
       _hist_sel = ch_hist_count - 1;

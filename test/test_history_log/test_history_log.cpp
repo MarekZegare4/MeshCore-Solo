@@ -367,6 +367,56 @@ TEST_F(Log, OlderDmsComePageByPageAndBack) {
   EXPECT_FALSE(log->pageNewer());   // the ring takes over
 }
 
+// The screen's list moves on one message at a time: a page turned keeps the
+// messages on screen, the count says how far the scrollbar goes.
+TEST_F(Log, PagesTurnedKeepTheMessagesOnScreenAndKnowTheirPlace) {
+  const int in_ring = DM_RING / 2, total = in_ring + 2 * PAGE + 5, keep = 3;
+  for (int i = 0; i < total; i++) {
+    dmIn(KEY_A, n("d", i).c_str());
+    dmIn(KEY_B, "noise");
+  }
+  restart();
+  const int past = total - in_ring, top = past - 1;
+  EXPECT_EQ(past, log->olderCountDm(KEY_A));
+  EXPECT_EQ(past, log->olderCountDm(KEY_A));   // kept: no walk the second time
+
+  ASSERT_TRUE(log->pageBeginDm(KEY_A));
+  EXPECT_EQ(0, log->pageIndex());
+  EXPECT_EQ(past, log->pageTotal());
+  EXPECT_EQ(range("d", top - PAGE + 1, top), pageDm());
+
+  ASSERT_TRUE(log->pageOlder(keep));   // the page's oldest 3 now its newest
+  EXPECT_EQ(PAGE - keep, log->pageIndex());
+  EXPECT_EQ(range("d", top - 2 * PAGE + 1 + keep, top - PAGE + keep), pageDm());
+  ASSERT_TRUE(log->pageOlder(keep));
+  EXPECT_EQ(2 * (PAGE - keep), log->pageIndex());
+  EXPECT_EQ(range("d", 0, top - 2 * (PAGE - keep)), pageDm());   // the log's start: a short page
+  const std::vector<std::string> last = pageDm();
+  EXPECT_FALSE(log->pageOlder(keep));   // nothing past it: the page as it was
+  EXPECT_EQ(last, pageDm());
+  EXPECT_EQ(2 * (PAGE - keep), log->pageIndex());
+  EXPECT_EQ(past, log->pageIndex() + log->pageCount());
+
+  ASSERT_TRUE(log->pageNewer(keep));   // back: the page's newest 3 now its oldest
+  EXPECT_EQ(range("d", top - 2 * (PAGE - keep) - keep + 1 , top - 2 * (PAGE - keep) - keep + PAGE), pageDm());
+  EXPECT_EQ(past - 1 - (top - 2 * (PAGE - keep) - keep + PAGE), log->pageIndex());
+  while (log->pageNewer(keep)) {}
+  EXPECT_EQ(0, log->pageIndex());   // up to the ring, whatever the steps
+  EXPECT_EQ(top, std::stoi(pageDm().back().substr(1)));
+}
+
+TEST_F(Log, TheCountFollowsTheLog) {
+  for (int i = 0; i < DM_RING + 4; i++) dmIn(KEY_A, n("d", i).c_str());
+  restart();
+  EXPECT_EQ(4, log->olderCountDm(KEY_A));
+  EXPECT_EQ(0, log->olderCountDm(KEY_B));
+  for (int i = 0; i < 3; i++) dmIn(KEY_A, "more");   // the ring pushes 3 more out to the log alone
+  tick(HistoryLog::SAVE_DELAY_MS);
+  EXPECT_EQ(7, log->olderCountDm(KEY_A));
+  log->erase();
+  EXPECT_EQ(0, log->olderCountDm(KEY_A));
+}
+
 TEST_F(Log, AChannelsOlderPageHasOnlyThatChannel) {
   const int each = CH_RING / 2 + 5;
   for (int i = 0; i < each; i++) {

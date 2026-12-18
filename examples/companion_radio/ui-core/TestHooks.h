@@ -1201,6 +1201,25 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
              e.prefix[2], e.prefix[3], (int)e.ack_status, e.text);
     return true;
   }
+  // "histfill <slot> <from> <k>": k messages filed in a channel as received
+  // ("Bot: f<from+i>", a second apart, oldest first). At most a save burst a
+  // call (HistoryLog::SAVE_BURST): what leaves the ring unsaved is gone, so
+  // let the loop write them before the next.
+  if (!strncmp(cmd, "histfill ", 9)) {
+    int slot = -1, from = 0, k = 0;
+    if (sscanf(cmd + 9, "%d %d %d", &slot, &from, &k) != 3 || slot < 0 || slot >= MAX_GROUP_CHANNELS || k < 1 || k > 12) {
+      snprintf(reply, n, "Error, histfill <slot> <from> <1-12>");
+      return true;
+    }
+    const uint32_t now = rtc_clock.getCurrentTime();
+    char t[24];
+    for (int i = 0; i < k; i++) {
+      snprintf(t, sizeof(t), "Bot: f%03d", from + i);
+      core.addChannelMsg((uint8_t)slot, t, now - 100000 + from + i);
+    }
+    snprintf(reply, n, "OK");
+    return true;
+  }
   if (!strcmp(cmd, "lastch")) {
     const MessageHistory& h = core.history;
     if (h.chHistCount() == 0) { snprintf(reply, n, "> none"); return true; }

@@ -37,6 +37,9 @@
 // whole list every frame, so it gets a short one, MessageHistory::older, never
 // the log. A page is found by walking the log, as a conversation's records lie
 // among all the others; a place in it (Spot) stays good as the log grows.
+// The screen shows the ring and the first page as one list, and a page turned
+// keeps the messages on screen (keep), so the list moves on one at a time;
+// olderCount*() is how many there are past the ring, for its scrollbar.
 //
 // Settings > Messages > Delete after hides what's older at once; the flash is
 // freed a whole segment at a time, once the newest record in it is that old.
@@ -112,6 +115,7 @@ public:
   // Settings > Messages > Delete history: the log and the rings.
   void erase() {
     pageEnd();
+    _counted.l = nullptr;   // a new log could come back to the same segment numbers
     if (_fs) forget();
     _history->clearAll();
   }
@@ -120,69 +124,92 @@ public:
   // Start reading a conversation from just past what the ring holds of it.
   // False when the log has nothing more; true: a page is in MessageHistory::older.
   bool pageBeginCh(int slot) {
-    ChannelDetails ch;
-    if (!the_mesh.getChannel(slot, ch) || !ch.name[0]) return false;
-    int in_ring = 0;
-    for (int j = 0; j < _history->chHistCount(); j++) {
-      const ChHistEntry& e = _history->chAtPos(_history->chHistPosNewest(j));
-      if (e.ch_idx == slot && e.arc_id <= _ch_done) in_ring++;
-    }
-    return pageBegin(&_ch, channelKey(ch), (uint8_t)slot, in_ring);
+    uint32_t key;
+    if (!chKey(slot, key)) return false;
+    return pageBegin(&_ch, key, (uint8_t)slot, inRingCh(slot));
   }
   bool pageBeginDm(const uint8_t* prefix) {
-    int in_ring = 0;
-    for (int j = 0; j < _history->dmHistCount(); j++) {
-      const DmHistEntry& e = _history->dmAtPos(_history->dmHistPosNewest(j));
-      if (memcmp(e.prefix, prefix, 4) == 0 && e.arc_id <= _dm_done) in_ring++;
-    }
     uint32_t key;
     memcpy(&key, prefix, 4);
-    return pageBegin(&_dm, key, 0, in_ring);
+    return pageBegin(&_dm, key, 0, inRingDm(prefix));
+  }
+  // How many of the conversation's messages the log has past the ring: what
+  // the pages can reach. One walk of the log, kept until the log or the ring
+  // changes (any message saved does), so opening a conversation again is free.
+  int olderCountCh(int slot) {
+    uint32_t key;
+    return chKey(slot, key) ? countOlder(_ch, key, inRingCh(slot)) : 0;
+  }
+  int olderCountDm(const uint8_t* prefix) {
+    uint32_t key;
+    memcpy(&key, prefix, 4);
+    return countOlder(_dm, key, inRingDm(prefix));
   }
   int pageCount() const { return _pg_n; }
+  // The page's place: how many of the log's messages past the ring are newer
+  // than its first (0: it follows the ring), and how many there are in all.
+  int pageIndex() const { return _pg_idx; }
+  int pageTotal() const { return _pg_total; }
   void pageEnd() {
     free(_history->older);
     _history->older = nullptr;
     _pg = nullptr;
-    _pg_n = 0;
+    _pg_n = _pg_idx = 0;
   }
 
-  // The next page back; false, and the page as it was, at the end of the log.
-  bool pageOlder() {
+  // The next page back, its newest `keep` the oldest of the page before (the
+  // messages on screen, so the list moves on without a jump); false, and the
+  // page as it was, at the end of the log.
+  bool pageOlder(int keep = 0) {
     if (!_pg) return false;
+    if (keep > _pg_n - 1) keep = _pg_n - 1;
+    if (keep < 0) keep = 0;
+    // Anything past the page at all, before a slot is written over.
+    if (!back(*_pg, _pg_key, _lo, [](File&, uint32_t, uint32_t, const Rec&) { return false; }).seg) {
+      _pg_total = _pg_idx + _pg_n;   // the count was out (Delete after moved on)
+      return false;
+    }
+    const int was = _pg_n;
     int got = 0;
-    Spot start = _lo;
-    Spot end = back(start, [&](File& f, uint32_t, uint32_t pos, const Rec& r) {
+    Spot start = keep ? _spot[was - 1 - keep] : _lo;
+    Spot end = back(*_pg, _pg_key, start, [&](File& f, uint32_t seg, uint32_t pos, const Rec& r) {
       uint8_t buf[REC_MAX];
-      if (readBody(f, pos, r, buf)) fill(got++, r, buf);
+      if (readBody(f, pos, r, buf)) { _spot[got] = { seg, pos }; fill(got++, r, buf); }
       return got < PAGE;
     });
     if (!got) return false;
+    _pg_idx += was - keep;
     _pg_n = got;
     _hi = start;
     _lo = end;
+    if (_pg_total < _pg_idx + _pg_n) _pg_total = _pg_idx + _pg_n;
     return true;
   }
 
-  // The next page forward, up to where the ring takes over; false at that point.
-  bool pageNewer() {
-    if (!_pg) return false;
+  // The next page forward, up to where the ring takes over, its oldest `keep`
+  // the newest of the page before; false at that point.
+  bool pageNewer(int keep = 0) {
+    if (!_pg || _pg_idx <= 0) return false;
+    if (keep > _pg_n) keep = _pg_n;
+    if (keep < 0) keep = 0;
     int got = 0;
-    Spot first = { 0, 0 }, past = _hi;
+    Spot first = { 0, 0 }, past = keep ? _spot[keep - 1] : _hi;
     char p[24];
-    for (uint32_t seg = _hi.seg; seg && seg <= _pg->last && seg <= _ceil.seg && got < PAGE; seg++) {
+    const Spot from = past;
+    for (uint32_t seg = from.seg; seg && seg <= _pg->last && seg <= _ceil.seg && got < PAGE; seg++) {
       filePath(*_pg, seg, p, sizeof(p));
       File f = openRead(p);
       if (!f) continue;
-      uint32_t size = logEnd(f), pos = seg == _hi.seg ? _hi.pos : 0;
+      uint32_t size = logEnd(f), pos = seg == from.seg ? from.pos : 0;
       uint32_t stop = seg == _ceil.seg && _ceil.pos < size ? _ceil.pos : size;
       while (pos < stop && got < PAGE) {
         uint8_t buf[REC_MAX];
         Rec r;
         if (!f.seek(pos) || f.read((uint8_t*)&r, sizeof(r)) != (int)sizeof(r) || !readBody(f, pos, r, buf)) break;
         uint32_t next = pos + sizeof(r) + pathBytes(r.path_len) + r.text_len + 1;
-        if (mine(r, cutoff())) {
+        if (mine(r, _pg_key, cutoff())) {
           if (!got) first = { seg, pos };
+          _spot[got] = { seg, pos };
           fill(got++, r, buf);
           past = { seg, next };
         }
@@ -195,7 +222,10 @@ public:
       OlderSlot t = _history->older[i];
       _history->older[i] = _history->older[j];
       _history->older[j] = t;
+      Spot u = _spot[i]; _spot[i] = _spot[j]; _spot[j] = u;
     }
+    _pg_idx += keep - got;
+    if (_pg_idx < 0) _pg_idx = 0;
     _pg_n = got;
     _lo = first;
     _hi = past;
@@ -737,29 +767,69 @@ private:
   }
 
   // ── Older messages ─────────────────────────────────────────────────────────
+  bool chKey(int slot, uint32_t& key) const {
+    ChannelDetails ch;
+    if (!the_mesh.getChannel(slot, ch) || !ch.name[0]) return false;
+    key = channelKey(ch);
+    return true;
+  }
+  // The conversation's messages the ring holds that the log has too (those
+  // not saved yet are its newest): where the log's part past the ring starts.
+  int inRingCh(int slot) const {
+    int in_ring = 0;
+    for (int j = 0; j < _history->chHistCount(); j++) {
+      const ChHistEntry& e = _history->chAtPos(_history->chHistPosNewest(j));
+      if (e.ch_idx == slot && e.arc_id <= _ch_done) in_ring++;
+    }
+    return in_ring;
+  }
+  int inRingDm(const uint8_t* prefix) const {
+    int in_ring = 0;
+    for (int j = 0; j < _history->dmHistCount(); j++) {
+      const DmHistEntry& e = _history->dmAtPos(_history->dmHistPosNewest(j));
+      if (memcmp(e.prefix, prefix, 4) == 0 && e.arc_id <= _dm_done) in_ring++;
+    }
+    return in_ring;
+  }
+  // Just past the ring's oldest in the log, for a walk back from there.
+  Spot pastRing(const Log& l, uint32_t key, int in_ring) {
+    Spot from = { l.last, 0xFFFFFFFFUL };
+    int skip = in_ring;
+    if (skip > 0) from = back(l, key, from, [&](File&, uint32_t, uint32_t, const Rec&) { return --skip > 0; });
+    return from;
+  }
+  int countOlder(const Log& l, uint32_t key, int in_ring) {
+    if (!_on || !l.last) return 0;
+    Counted c = { &l, key, in_ring, l.first, l.last, l.in_last, cutoff() / 3600, 0 };
+    if (_counted.same(c)) return _counted.n;
+    Spot from = pastRing(l, key, in_ring);
+    if (from.seg) back(l, key, from, [&](File&, uint32_t, uint32_t, const Rec&) { c.n++; return true; });
+    _counted = c;
+    return c.n;
+  }
+
   bool pageBegin(Log* l, uint32_t key, uint8_t slot, int in_ring) {
     pageEnd();
     if (!_on || !l->last) return false;
+    const int total = countOlder(*l, key, in_ring);
+    if (!total) return false;
     _history->older = (OlderSlot*)malloc(PAGE * sizeof(OlderSlot));
     if (!_history->older) return false;
     _pg = l;
     _pg_key = key;
     _pg_slot = slot;
-    Spot from = { l->last, 0xFFFFFFFFUL };
-    int skip = in_ring;
-    if (skip > 0) from = back(from, [&](File&, uint32_t, uint32_t, const Rec&) { return --skip > 0; });
-    _ceil = _lo = _hi = from;
+    _pg_total = total;
+    _ceil = _lo = _hi = pastRing(*l, key, in_ring);
     if (pageOlder()) return true;
     pageEnd();
     return false;
   }
 
-  bool mine(const Rec& r, uint32_t cut) const { return r.key == _pg_key && r.timestamp >= cut; }
+  bool mine(const Rec& r, uint32_t key, uint32_t cut) const { return r.key == key && r.timestamp >= cut; }
 
   // Walks the conversation's records back from `from` until fn says stop:
   // where it stopped, or the log's start. fn(file, seg, pos, record).
-  template <class F> Spot back(Spot from, F fn) {
-    const Log& l = *_pg;
+  template <class F> Spot back(const Log& l, uint32_t key, Spot from, F fn) {
     uint32_t cut = cutoff();
     char p[24];
     for (uint32_t seg = from.seg; seg && seg >= l.first; seg--) {
@@ -773,7 +843,7 @@ private:
         pos -= len;
         Rec r;
         if (!f.seek(pos) || f.read((uint8_t*)&r, sizeof(r)) != (int)sizeof(r) || !sane(r, len)) break;
-        if (mine(r, cut) && !fn(f, seg, pos, r)) {
+        if (mine(r, key, cut) && !fn(f, seg, pos, r)) {
           f.close();
           return { seg, pos };
         }
@@ -816,5 +886,18 @@ private:
   uint32_t _pg_key = 0;
   uint8_t  _pg_slot = 0;
   int      _pg_n = 0;
+  int      _pg_idx = 0, _pg_total = 0;   // pageIndex(), pageTotal()
   Spot     _lo = { 0, 0 }, _hi = { 0, 0 }, _ceil = { 0, 0 };
+  Spot     _spot[PAGE];                  // each page slot's record, for a turn that keeps some
+  // The last countOlder(), with what it depends on: the log as it was (any
+  // record added or dropped moves first / last / in_last), the ring's share,
+  // Delete after to the hour.
+  struct Counted {
+    const Log* l; uint32_t key; int in_ring; uint32_t first, last; uint16_t in_last; uint32_t cut_h; int n;
+    bool same(const Counted& o) const {
+      return l == o.l && key == o.key && in_ring == o.in_ring && first == o.first && last == o.last &&
+             in_last == o.in_last && cut_h == o.cut_h;
+    }
+  };
+  Counted  _counted = { nullptr, 0, 0, 0, 0, 0, 0, 0 };
 };
