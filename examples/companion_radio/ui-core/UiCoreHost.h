@@ -55,6 +55,7 @@ public:
   // clock): -1 when it keeps none.
   virtual int savedWifiCount() { return -1; }
   virtual const char* savedWifiName(int i) { return nullptr; }
+  virtual const char* savedWifiPass(int i) { return nullptr; }   // for a backup over USB only (SettingsCli)
   virtual void forgetSavedWifi(int i) {}
   virtual void addSavedWifi(const char* ssid, const char* pass) {}
 

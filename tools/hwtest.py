@@ -744,7 +744,7 @@ def upload_route(d, info, pts, name):
 
 @test("routes")
 def t_routes(d, out):
-    """A 41-point route sent, listed with its length, deleted."""
+    """A 41-point route sent, listed with its length, read back point by point, deleted."""
     try:
         info = route.dev_info(d.dev)
     except DeviceError as e:
@@ -763,10 +763,118 @@ def t_routes(d, out):
         check(mine and mine[0][1] == len(pts) and mine[0][3] == "hwtest", f"listed as {mine}")
         got = mine[0][2]
         check(abs(got - want) < max(5, want * 0.01), f"length {got} m, sent {want:.0f} m")
+        back = route.dev_read(d.dev, slot)   # Solo 2.5.1: a backup reads it back
+        sent = [(round(p[0] * 1e6), round(p[1] * 1e6), round(p[2])) for p in pts]
+        check([(round(p[0] * 1e6), round(p[1] * 1e6), p[2]) for p in back] == sent,
+              f"read back {len(back)} points, not the {len(sent)} sent")
     finally:
         d.dev.ask(bytes([route.CMD_ROUTE, route.DELETE, slot]), 0)
     check(route.dev_list(d.dev, route.dev_info(d.dev)) == before, "the routes didn't go back")
     return f"{len(pts)} points, {want:.0f} m, slot {slot}"
+
+
+def list_parts(d, key):
+    """A list setting read whole, part by part ("get <key> <from>", Solo 2.5.1)."""
+    names = []
+    for _ in range(100):
+        r = d.cli.get(f"get {key} {len(names)}" if names else f"get {key}")
+        more = r.endswith("...")
+        part = [x for x in (r[:-3] if more else r).split(",") if x and x != "none"]
+        check(part or not more, f"{key}: a part with nothing but '...'")
+        names += part
+        if not more:
+            return names
+    raise Fail(f"{key}: no end after 100 parts")
+
+
+@test("list-parts")
+def t_list_parts(d, out):
+    """The favourite contacts read whole in parts, each name whole; one taken off with "-" and put
+    back with "+", the rest as they were; a list ending in "..." refused set back."""
+    favs = list_parts(d, "contacts.favourite")
+    first = d.cli.get("get contacts.favourite")
+    if not favs:
+        raise Skip("no favourite contacts")
+    check(len(set(favs)) == len(favs), f"a name twice in {favs}")
+    one = favs[-1]
+    check(d.cli.run(f"set contacts.favourite -{one}") == "OK", "the '-' set")
+    try:
+        check(list_parts(d, "contacts.favourite") == favs[:-1], f"after -{one}")
+    finally:
+        check(d.cli.run(f"set contacts.favourite +{one}") == "OK", "the '+' set")
+    check(list_parts(d, "contacts.favourite") == favs, "not as before after +")
+    if first.endswith("..."):
+        r = d.cli.run(f"set contacts.favourite {favs[0]},...")
+        check(r.startswith("Error, a list read cut short"), f"a cut list set back: {r!r}")
+    return f"{len(favs)} favourites" + (" in parts" if first.endswith("...") else "")
+
+
+@test("key-backup")
+def t_key_backup(d, out):
+    """The identity key exported over USB and imported back (the configurator's full backup): the
+    same key, and the same public key after it; with a screen PIN, none or a wrong one refused."""
+    d.dev.send(bytes([23]))   # CMD_EXPORT_PRIVATE_KEY
+    f = d.dev.read_frame(d.dev.timeout)
+    if f and f[0] == 15:      # RESP_CODE_DISABLED: firmware before 2.5.1
+        raise Skip("key export disabled (before Solo 2.5.1)")
+    check(f and f[0] == 14 and len(f) == 65, f"export: {f.hex() if f else None}")
+    key = f[1:]
+    pub = app_start(d)["key"]
+    d.dev.ask(bytes([24]) + key, RESP_OK)   # CMD_IMPORT_PRIVATE_KEY, the same one back
+    check(d.dev.ask(bytes([23]), 14)[1:] == key, "another key after the import")
+    check(app_start(d)["key"] == pub, "another public key")
+    check(d.cli.run("set lock.pin 4826") == "OK", "set lock.pin")
+    try:
+        check(ask_err(d, bytes([23])) == 4, "no PIN: not BAD_STATE")
+        check(ask_err(d, bytes([23]) + b"1111") == 4, "a wrong PIN: not BAD_STATE")
+        check(d.dev.ask(bytes([23]) + b"4826", 14)[1:] == key, "with the PIN")
+    finally:
+        check(d.cli.run("set lock.pin ") == "OK", "lock.pin cleared")
+    return f"key {key[:2].hex()}..., public {pub[:4].hex()}"
+
+
+@test("scopes")
+def t_scopes(d, out):
+    """The scope list for a backup: one added with "+", made a channel's pick and the default, taken
+    out with "-" (its channel back to Default, the default back to what it was); all as before."""
+    try:
+        was = d.cli.get("get scopes")
+    except DeviceError as e:
+        raise Skip(f"no scope commands ({e})")
+    default, ch0 = d.cli.get("get scope.default"), d.cli.get("get scope.ch.0")
+    names = [] if was == "none" else was.split(",")
+    if len(names) >= 8:
+        raise Skip("the scope list is full")
+    check(d.cli.run("set scopes +hwtest") == "OK", "set scopes +hwtest")
+    try:
+        check(d.cli.get("get scopes") == ",".join(names + ["hwtest"]), "not added last")
+        check(d.cli.run("set scope.ch.0 hwtest") == "OK" and d.cli.get("get scope.ch.0") == "hwtest", "channel 0's pick")
+        check(d.cli.run("set scope.default hwtest") == "OK" and d.cli.get("get scope.default") == "hwtest", "the default")
+    finally:
+        d.cli.run("set scope.default " + default)
+        d.cli.run("set scopes -hwtest")
+    check(d.cli.get("get scopes") == was, f"scopes now {d.cli.get('get scopes')!r}, were {was!r}")
+    check(d.cli.get("get scope.ch.0") == "Default", "channel 0 not back on Default")
+    d.cli.run("set scope.ch.0 " + ch0)
+    check(d.cli.get("get scope.ch.0") == ch0 and d.cli.get("get scope.default") == default, "not as before")
+    return f"{len(names)} scopes, default {default}"
+
+
+@test("wifi-backup")
+def t_wifi_backup(d, out):
+    """(L2) The saved WiFi networks read with their passwords over USB ("get wifi.net.<n>"), the
+    same names as Settings > WiFi lists."""
+    r = d.cli.run("get wifi.net.1")
+    if "not on this device" in r or r.startswith("Unknown"):
+        raise Skip("no saved networks kept here")
+    nets = d.cli.get("get wifi.networks")
+    names = [] if nets == "none" else nets.split(",")
+    got = []
+    for i in range(1, len(names) + 1):
+        got.append(d.cli.get(f"get wifi.net.{i}").split(",", 1)[0])
+    check(got == names, f"read {got}, listed {names}")
+    check(d.cli.run(f"get wifi.net.{len(names) + 1}").startswith("Error"), "one past the last")
+    return f"{len(names)} networks"
 
 
 @test("storage-room")

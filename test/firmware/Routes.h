@@ -13,7 +13,7 @@
 namespace fw {
 
 static const uint8_t CMD_ROUTE = 0x7D;
-enum { R_INFO, R_GET, R_BEGIN, R_DATA, R_END, R_DELETE, R_ABORT };
+enum { R_INFO, R_GET, R_BEGIN, R_DATA, R_END, R_DELETE, R_ABORT, R_READ };
 static const int16_t ELE_NONE = -32768;
 static const double LAT0 = 49.25, LON0 = 19.95, M_LAT = 1 / 111320.0;
 

@@ -224,8 +224,73 @@ TEST(SettingsCli, LongListCutWholeAndNotSetBack) {
   const std::string back = names[0] + ", " + names[1] + ", ...";   // a name taken out, sent back
   EXPECT_TRUE(startsWith(cli("set contacts.favourite " + back), "Error, a list read cut short")) << cli("set contacts.favourite " + back);
   EXPECT_EQ(get("contacts.favourite"), v);   // all 12 still on
+
+  // Read whole in parts: from = the names so far, till one ends without "...".
+  std::vector<std::string> all;
+  for (int part = 0; part < 12; part++) {
+    const std::string r = get("contacts.favourite " + std::to_string(all.size()));
+    const bool more = r.size() > 3 && !r.compare(r.size() - 3, 3, "...");
+    for (const std::string& nm : split(more ? r.substr(0, r.size() - 3) : r, ',')) if (!nm.empty()) all.push_back(nm);
+    if (!more) break;
+  }
+  ASSERT_EQ(all.size(), 12u);
+  for (int i = 0; i < 12; i++) {
+    char nm[32];
+    snprintf(nm, sizeof(nm), "Contact number %02d long", i);
+    EXPECT_EQ(all[i], nm);
+  }
+  EXPECT_EQ(get("contacts.favourite 12"), "none");   // past the end
+  EXPECT_TRUE(startsWith(cli("get contacts.favourite x"), "Error, get <list> <from>"));
+  EXPECT_TRUE(startsWith(cli("get clock.12h 1"), "Error, get <key>"));   // only a list has parts
+
+  // Set in parts: "-" takes some off, "+" puts them back, the rest kept.
+  EXPECT_EQ(cli("set contacts.favourite -" + all[0] + "," + all[11]), "OK");
+  std::string r = get("contacts.favourite");
+  EXPECT_TRUE(startsWith(r, all[1] + ",")) << r;
+  EXPECT_EQ(get("contacts.favourite 10"), "none");   // 10 left
+  EXPECT_EQ(get("contacts.favourite 9"), all[10]);
+  EXPECT_EQ(cli("set contacts.favourite +" + all[11] + ", " + all[0]), "OK");
+  EXPECT_EQ(get("contacts.favourite"), v);
+  EXPECT_TRUE(startsWith(cli("set contacts.favourite +Nobody"), "Error, no contact Nobody"));
+  EXPECT_EQ(get("contacts.favourite"), v);   // nothing changed
+
   EXPECT_EQ(cli("set contacts.favourite none"), "OK");
   for (int i = 0; i < 12; i++) removeContact((uint8_t)(0x10 + i));
+}
+
+// A list of channels or days takes "+" and "-" too.
+TEST(SettingsCli, ListAddAndRemove) {
+  const std::string was = get("alarm.days");
+  EXPECT_EQ(cli("set alarm.days mon,fri"), "OK");
+  EXPECT_EQ(cli("set alarm.days +sun, wed"), "OK");
+  EXPECT_EQ(get("alarm.days"), "sun,mon,wed,fri");
+  EXPECT_EQ(cli("set alarm.days -mon,sun"), "OK");
+  EXPECT_EQ(get("alarm.days"), "wed,fri");
+  EXPECT_EQ(get("alarm.days 1"), "fri");
+  EXPECT_EQ(cli("set alarm.days " + was), "OK");
+}
+
+// The identity key out and in over USB (the sim's link), the screen's PIN
+// after the frame's bytes when one is set.
+TEST(CompanionCli, IdentityKeyBackupOverUsb) {
+  const Frame key = ask({ 23 });   // CMD_EXPORT_PRIVATE_KEY
+  ASSERT_EQ(key.size(), 65u);
+  EXPECT_EQ(key[0], 14);   // RESP_CODE_PRIVATE_KEY
+  Frame in{ 24 };          // CMD_IMPORT_PRIVATE_KEY: the same key back
+  in.insert(in.end(), key.begin() + 1, key.end());
+  EXPECT_EQ(ask(in), Frame{ RESP_OK });
+
+  ASSERT_EQ(cli("set lock.pin 4321"), "OK");
+  EXPECT_EQ(ask({ 23 }), (Frame{ RESP_ERR, 4 }));   // no PIN: BAD_STATE
+  EXPECT_EQ(ask({ 23, '1', '2', '3', '4' }), (Frame{ RESP_ERR, 4 }));
+  EXPECT_EQ(ask({ 23, '4', '3', '2', '1' }), key);
+  EXPECT_EQ(ask(in), (Frame{ RESP_ERR, 4 }));
+  Frame in_pin = in;
+  for (char c : std::string("4321")) in_pin.push_back((uint8_t)c);
+  EXPECT_EQ(ask(in_pin), Frame{ RESP_OK });
+  EXPECT_EQ(ask({ 23 })[0], RESP_ERR);
+  EXPECT_EQ(cli("set lock.pin "), "OK");
+  EXPECT_EQ(ask({ 23 }), key);   // the same identity all along
 }
 
 // The bot's commands: on by default, a list of what's allowed.
@@ -495,6 +560,45 @@ TEST(SettingsCli, RepeaterScopesNoneSetUp) {
   EXPECT_EQ(cli("set repeater.scopes hills"), "Error, scopes: none set up (Settings > Radio)");
   EXPECT_EQ(cli("set repeater.scopes none"), "OK");
   EXPECT_EQ(get("repeater.scopes"), "none");
+}
+
+// The scope list for a backup: the names, the default, a channel's own pick;
+// a scope taken out sends its channel back to Default.
+TEST(SettingsCli, ScopeList) {
+  EXPECT_EQ(get("scopes"), "none");
+  EXPECT_EQ(get("scope.default"), "*");
+  EXPECT_EQ(cli("set scopes hills, city"), "OK");
+  EXPECT_EQ(get("scopes"), "hills,city");
+  EXPECT_EQ(cli("set scopes +lake"), "OK");
+  EXPECT_EQ(get("scopes"), "hills,city,lake");
+  EXPECT_EQ(get("scopes 1"), "city,lake");
+  EXPECT_EQ(cli("set scope.default city"), "OK");
+  EXPECT_EQ(get("scope.default"), "city");
+  EXPECT_EQ(get("scope.ch.0"), "Default");
+  EXPECT_EQ(cli("set scope.ch.0 lake"), "OK");
+  EXPECT_EQ(get("scope.ch.0"), "lake");
+  EXPECT_EQ(cli("set scope.ch.1 *"), "OK");
+  EXPECT_EQ(get("scope.ch.1"), "*");
+  EXPECT_EQ(cli("set scope.ch.0 nowhere"), "Error, scopes: *, hills, city, lake");
+  EXPECT_EQ(cli("set repeater.scopes lake"), "OK");
+
+  EXPECT_EQ(cli("set scopes -hills"), "OK");   // the others move down, their picks with them
+  EXPECT_EQ(get("scopes"), "city,lake");
+  EXPECT_EQ(get("scope.default"), "city");
+  EXPECT_EQ(get("scope.ch.0"), "lake");
+  EXPECT_EQ(get("repeater.scopes"), "lake");
+  EXPECT_EQ(cli("set scopes city"), "OK");     // lake out: its channel to Default
+  EXPECT_EQ(get("scope.ch.0"), "Default");
+  EXPECT_EQ(get("repeater.scopes"), "none");
+  EXPECT_EQ(cli("set scopes +a,b,c,d,e,f,g,h"), "Error, at most 8 scopes");
+  EXPECT_EQ(get("scopes"), "city");            // nothing changed
+  EXPECT_EQ(cli("set scopes -nowhere"), "Error, scopes: *, city");
+  EXPECT_EQ(cli("set scope.ch.99 *"), "Error, scope.ch.<0-" + std::to_string(std::min(MAX_GROUP_CHANNELS, 64) - 1) + ">");
+
+  EXPECT_EQ(cli("set scope.ch.1 default"), "OK");
+  EXPECT_EQ(cli("set scope.default *"), "OK");
+  EXPECT_EQ(cli("set scopes none"), "OK");
+  EXPECT_EQ(get("scopes"), "none");
 }
 
 // ── Saved ───────────────────────────────────────────────────────────────────

@@ -484,8 +484,11 @@ static bool contactOfList(uint8_t id, const ContactInfo& c) {
 // A list's value is one reply: what doesn't fit is left out whole and
 // LIST_CUT put last, so no name comes back cut short, and a value read with
 // it in can't be set back (listCut): that would turn the rest off.
+// "get <key> <from>" is the rest from the from-th name on (counted from 0),
+// so a long list is read in parts: each part's names, then from += them.
 static const char LIST_CUT[] = "...";
-static bool listAdd(char* reply, int& o, int n, bool& any, const char* nm) {
+static bool listAdd(char* reply, int& o, int n, bool& any, int& skip, const char* nm) {
+  if (skip > 0) { skip--; return true; }
   if (o + (any ? 1 : 0) + (int)strlen(nm) >= n - (int)sizeof(LIST_CUT)) {
     snprintf(reply + o, n - o, "%s%s", any ? "," : "", LIST_CUT);
     return false;
@@ -500,16 +503,26 @@ static bool listCut(const char* v) {
   for (const char *a = v, *nm; *a;) { const int l = nextName(a, nm); if (l) { last = nm; len = l; } }
   return last && sameName(LIST_CUT, last, len);
 }
-static void contactListGet(const NodePrefs* p, uint8_t id, char* reply, int n) {
+static void contactListGet(const NodePrefs* p, uint8_t id, int from, char* reply, int n) {
   int o = snprintf(reply, n, "> ");
   bool any = false;
   ContactInfo c;
   for (int idx = MAX_ANON_CONTACTS; the_mesh.getContactByIdx(idx, c); idx++)
-    if (contactOfList(id, c) && inContactList(p, id, c) && !listAdd(reply, o, n, any, c.name)) return;
+    if (contactOfList(id, c) && inContactList(p, id, c) && !listAdd(reply, o, n, any, from, c.name)) return;
   if (!any) snprintf(reply + o, n - o, "none");
 }
-// "a,b": these on, the others off. Every name is checked before anything changes.
+// How a list's set takes its names: "a,b" these on and the rest off; "+a,b"
+// these on as well, "-a,b" these off, the rest as they were (a list too long
+// for one frame is set in parts: none, then + part by part).
+enum ListMode : uint8_t { LIST_ONLY, LIST_ADD, LIST_REMOVE };
+static ListMode listMode(const char*& v) {
+  if (*v == '+') { v++; return LIST_ADD; }
+  if (*v == '-') { v++; return LIST_REMOVE; }
+  return LIST_ONLY;
+}
+// Every name is checked before anything changes.
 static bool contactListSet(NodePrefs* p, uint8_t id, const char* v, char* reply, int n) {
+  const ListMode mode = listMode(v);
   const bool none = !*v || !strcasecmp(v, "none");
   for (const char *a = none ? "" : v, *nm; *a;) {
     const int len = nextName(a, nm);
@@ -523,19 +536,21 @@ static bool contactListSet(NodePrefs* p, uint8_t id, const char* v, char* reply,
   ContactInfo c;
   for (int idx = MAX_ANON_CONTACTS; the_mesh.getContactByIdx(idx, c); idx++) {
     if (!contactOfList(id, c)) continue;
-    bool want = false;
-    for (const char *a = none ? "" : v, *nm; *a && !want;) {
+    bool named = false;
+    for (const char *a = none ? "" : v, *nm; *a && !named;) {
       const int len = nextName(a, nm);
-      want = len && sameName(c.name, nm, len);
+      named = len && sameName(c.name, nm, len);
     }
-    if (want != inContactList(p, id, c)) setInContactList(p, id, c, want);
+    const bool was = inContactList(p, id, c);
+    const bool want = mode == LIST_ONLY ? named : mode == LIST_ADD ? was || named : was && !named;
+    if (want != was) setInContactList(p, id, c, want);
   }
   return true;
 }
 
-static void xGet(NodePrefs* p, uint8_t id, char* reply, int n) {
+static void xGet(NodePrefs* p, uint8_t id, char* reply, int n, int from = 0) {
   const XKey& x = XKEYS[id];
-  if (contactList(id)) { contactListGet(p, id, reply, n); return; }
+  if (contactList(id)) { contactListGet(p, id, from, reply, n); return; }
   if (id == XK_PIN || id == XW_ADD) { snprintf(reply, n, "> "); return; }   // a hash only / nothing kept
   if (radioPreset(id)) {   // "name,freq,bw,sf,cr", empty when the slot is free
     const NodePrefs::UserRadioPreset& u = p->user_radio_presets[id - XR_PRE1];
@@ -562,7 +577,7 @@ static void xGet(NodePrefs* p, uint8_t id, char* reply, int n) {
   bool any = false;
   char nm[40];
   for (int i = 0; i < xListCount(id); i++)
-    if ((on >> i & 1) && xListName(id, i, nm, sizeof(nm)) && !listAdd(reply, o, n, any, nm)) return;
+    if ((on >> i & 1) && xListName(id, i, nm, sizeof(nm)) && !listAdd(reply, o, n, any, from, nm)) return;
   if (!any) snprintf(reply + o, n - o, "none");
 }
 
@@ -632,7 +647,8 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
       if (!o || reply[o - 2] == ':') snprintf(reply + o, n - o, "none here");
       return;
     }
-  } else {   // a list: what's named is on, the rest off ("none": all off)
+  } else {   // a list: what's named is on, the rest off ("none": all off); "+" / "-" as contactListSet
+    const ListMode mode = listMode(v);
     uint64_t on = 0;
     char nm[40];
     if (*v && strcasecmp(v, "none")) {
@@ -652,7 +668,8 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
         on |= (uint64_t)1 << hit;
       }
     }
-    xListSet(p, id, on);
+    const uint64_t was = xListGet(p, id);
+    xListSet(p, id, mode == LIST_ONLY ? on : mode == LIST_ADD ? was | on : was & ~on);
   }
   if (id == XA_TIME || id == XA_DAYS) core.clock.onAlarmChanged();
   the_mesh.savePrefs();
@@ -1100,6 +1117,106 @@ static bool repeaterScopes(NodePrefs* p, const char* cmd, char* reply, int n) {
   return true;
 }
 
+// The scope list itself (Settings > Radio > Scope; a scope's key is a hash
+// of its name, so names are all of it), for a backup:
+//   get scopes [from]        > hills,city   (or none; "*" is always there; parts as a list's)
+//   set scopes a,b | +a | -a these and no others / one more / one less: a
+//                            scope taken out sends its channels to Default
+//   get scope.default        > hills   (or *)
+//   set scope.default <name|*>
+//   get scope.ch.<n>         > Default, * or a name: channel slot n's own pick
+//   set scope.ch.<n> <Default|*|name>
+static int scopeIdx(const char* name, int len) {
+  const ScopeList& sl = the_mesh.scopeList();
+  for (uint8_t i = 1; i <= sl.count; i++) if (sameName(sl.name(i), name, len)) return i;
+  return len == 1 && *name == '*' ? 0 : -1;
+}
+static void scopeChoices(char* reply, int n) {
+  const ScopeList& sl = the_mesh.scopeList();
+  int o = snprintf(reply, n, "Error, scopes: *");
+  for (uint8_t i = 1; i <= sl.count && o < n - 1; i++) o += snprintf(reply + o, n - o, ", %s", sl.name(i));
+}
+static bool scopesCli(NodePrefs* p, const char* cmd, char* reply, int n) {
+  const ScopeList& sl = the_mesh.scopeList();
+  if (!strcmp(cmd, "get scopes") || !strncmp(cmd, "get scopes ", 11)) {   // "get scopes <from>": a part, as a list's
+    int skip = cmd[10] ? atoi(cmd + 11) : 0;
+    int o = snprintf(reply, n, "> ");
+    bool any = false;
+    for (uint8_t i = 1; i <= sl.count; i++) if (!listAdd(reply, o, n, any, skip, sl.name(i))) return true;
+    if (!any) snprintf(reply + o, n - o, "none");
+    return true;
+  }
+  if (!strncmp(cmd, "set scopes", 10) && (cmd[10] == ' ' || !cmd[10])) {
+    const char* v = cmd[10] ? cmd + 11 : "";
+    if (listCut(v)) { snprintf(reply, n, "Error, a list read cut short (ends in %s)", LIST_CUT); return true; }
+    const ListMode mode = listMode(v);
+    const bool none = !*v || !strcasecmp(v, "none");
+    int adds = 0, kept = 0;
+    for (const char *a = none ? "" : v, *nm; *a;) {   // checked before anything changes
+      const int len = nextName(a, nm);
+      if (!len) continue;
+      if (len >= (int)sizeof(ScopeEntry::name) || (len == 1 && *nm == '*')) { snprintf(reply, n, "Error, a scope's name: 1 to %d bytes, not *", (int)sizeof(ScopeEntry::name) - 1); return true; }
+      const int at = scopeIdx(nm, len);
+      if (mode == LIST_REMOVE && at < 0) { scopeChoices(reply, n); return true; }
+      if (mode != LIST_REMOVE) { if (at < 0) adds++; else kept++; }
+    }
+    if (mode != LIST_REMOVE && (mode == LIST_ONLY ? kept : sl.count) + adds > ScopeList::MAX_SCOPE_ENTRIES) {
+      snprintf(reply, n, "Error, at most %d scopes", ScopeList::MAX_SCOPE_ENTRIES);
+      return true;
+    }
+    if (mode == LIST_ONLY) {   // the ones not named out first, from the end (removeScope shifts the rest down)
+      for (int i = sl.count; i >= 1; i--) {
+        bool named = false;
+        for (const char *a = none ? "" : v, *nm; *a && !named;) { const int len = nextName(a, nm); named = len && sameName(sl.name(i), nm, len); }
+        if (!named) the_mesh.removeScope((uint8_t)i);
+      }
+    }
+    for (const char *a = none ? "" : v, *nm; *a;) {
+      const int len = nextName(a, nm);
+      if (!len) continue;
+      const int at = scopeIdx(nm, len);
+      if (mode == LIST_REMOVE) { if (at > 0) the_mesh.removeScope((uint8_t)at); continue; }
+      if (at >= 0) continue;
+      char name[sizeof(ScopeEntry::name)];
+      memcpy(name, nm, len); name[len] = '\0';
+      the_mesh.addScope(name);
+    }
+    the_mesh.rebuildRepeatScopes();
+    the_mesh.savePrefs();
+    snprintf(reply, n, "OK");
+    return true;
+  }
+  if (!strcmp(cmd, "get scope.default")) { snprintf(reply, n, "> %s", sl.name(sl.default_idx)); return true; }
+  if (!strncmp(cmd, "set scope.default ", 18)) {
+    const char* v = cmd + 18;
+    const int at = scopeIdx(v, (int)strlen(v));
+    if (at < 0) { scopeChoices(reply, n); return true; }
+    the_mesh.setDefaultScope((uint8_t)at);
+    snprintf(reply, n, "OK");
+    return true;
+  }
+  const bool set = !strncmp(cmd, "set scope.ch.", 13);
+  if (!set && strncmp(cmd, "get scope.ch.", 13)) return false;
+  char* e;
+  const long ch = strtol(cmd + 13, &e, 10);
+  if (e == cmd + 13 || ch < 0 || ch >= MAX_GROUP_CHANNELS || ch >= NodePrefs::MAX_SCOPED_CHANNELS || (set ? *e != ' ' : *e != '\0')) {
+    snprintf(reply, n, "Error, scope.ch.<0-%d>", (MAX_GROUP_CHANNELS < NodePrefs::MAX_SCOPED_CHANNELS ? MAX_GROUP_CHANNELS : NodePrefs::MAX_SCOPED_CHANNELS) - 1);
+    return true;
+  }
+  if (!set) {
+    const uint8_t ci = p->ch_scope_idx[ch];
+    snprintf(reply, n, "> %s", ci == NodePrefs::CH_SCOPE_DEFAULT ? "Default" : sl.name(sl.clamp(ci)));
+    return true;
+  }
+  const char* v = e + 1;
+  int at = !strcasecmp(v, "default") ? NodePrefs::CH_SCOPE_DEFAULT : scopeIdx(v, (int)strlen(v));
+  if (at < 0) { scopeChoices(reply, n); return true; }
+  the_mesh.setChannelScope((uint8_t)ch, (uint8_t)at);
+  the_mesh.savePrefs();
+  snprintf(reply, n, "OK");
+  return true;
+}
+
 // A key "keys" lists: one this board has.
 static bool listed(UiCore& core, const Key& k) {
   return (k.offset == XKEY || row(k) >= 0) && hereKey(core, k);
@@ -1141,6 +1258,20 @@ static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
   if (chatHistory(core, cmd, reply, n)) return true;
   if (battCurve(p, cmd, reply, n)) return true;
   if (repeaterScopes(p, cmd, reply, n)) return true;
+  if (scopesCli(p, cmd, reply, n)) return true;
+  // "get wifi.net.<n>": saved network n (from 1) as "name,password", what
+  // "set wifi.add" takes back; over USB only, as the identity key.
+  if (!strncmp(cmd, "get wifi.net.", 13)) {
+    if (!s_host || s_host->savedWifiCount() < 0) { snprintf(reply, n, "Error, not on this device"); return true; }
+    if (!the_mesh.commandOverUsb()) { snprintf(reply, n, "Error, over USB only"); return true; }
+    char* e;
+    const long i = strtol(cmd + 13, &e, 10);
+    const char* ssid = *e || e == cmd + 13 ? nullptr : s_host->savedWifiName((int)i - 1);
+    const char* pass = ssid ? s_host->savedWifiPass((int)i - 1) : nullptr;
+    if (!ssid) { snprintf(reply, n, "Error, wifi.net.<1-%d>", s_host->savedWifiCount()); return true; }
+    snprintf(reply, n, "> %s,%s", ssid, pass ? pass : "");
+    return true;
+  }
 #ifdef PIN_BUZZER
   // Upstream's name for the sound switch, with its replies: "get buzzer" /
   // "set buzzer on|off" (and auto, which upstream hasn't). The "sound" key.
@@ -1209,14 +1340,20 @@ static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
   bool set = !strncmp(cmd, "set ", 4);
   if (!set && strncmp(cmd, "get ", 4)) return false;
   const char* name = cmd + 4;
-  const char* value = set ? strchr(name, ' ') : nullptr;
+  const char* value = strchr(name, ' ');   // a get's: the list's part, "from" (see listAdd)
   size_t name_len = value ? (size_t)(value - name) : strlen(name);
   for (int k = 0; k < KEY_COUNT; k++) {
     if (strlen(KEYS[k].key) != name_len || strncmp(KEYS[k].key, name, name_len)) continue;
     if (!hereKey(core, KEYS[k])) { snprintf(reply, n, "Error, not on this device"); return true; }
     if (KEYS[k].offset == XKEY) {
       if (set) xSet(core, p, KEYS[k].bit, value ? value + 1 : "", reply, n);
-      else xGet(p, KEYS[k].bit, reply, n);
+      else if (!value) xGet(p, KEYS[k].bit, reply, n);
+      else {
+        char* e;
+        const long from = strtol(value + 1, &e, 10);
+        if (XKEYS[KEYS[k].bit].kind != XK_LIST || *e || e == value + 1 || from < 0) { snprintf(reply, n, "Error, get <list> <from>: a name's number, from 0"); return true; }
+        xGet(p, KEYS[k].bit, reply, n, (int)from);
+      }
       return true;
     }
     int i = row(KEYS[k]);
@@ -1224,6 +1361,7 @@ static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
     const settings::Setting& st = settings::ALL[i];
     char buf[24];
     if (!set) {
+      if (value) { snprintf(reply, n, "Error, get <key> (a part only of a list)"); return true; }
       snprintf(reply, n, "> %s", settings::text(*p, st, buf, sizeof(buf), "on", "off"));
       return true;
     }

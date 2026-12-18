@@ -15,6 +15,8 @@
 //   4 END                       -> [sub] [slot] [length_m:4]
 //   5 DELETE [slot]             -> OK
 //   6 ABORT                     -> OK
+//   7 READ  [slot] [start:2]    -> [sub] [slot] [start:2] [n] n * point as DATA's
+//                                  (n 0: past the end; a backup reads a route back)
 //
 // DATA comes in order (start == the points written so far); anything else ends
 // the upload, so a dropped frame can't leave a hole in a route.
@@ -26,7 +28,7 @@
 #define RESP_CODE_ROUTE  0x7D
 
 namespace route_cmd {
-  enum : uint8_t { INFO = 0, GET = 1, BEGIN = 2, DATA = 3, END = 4, DELETE = 5, ABORT = 6 };
+  enum : uint8_t { INFO = 0, GET = 1, BEGIN = 2, DATA = 3, END = 4, DELETE = 5, ABORT = 6, READ = 7 };
   static const uint8_t PROTO_VER = 1;
   static const int     PT_BYTES = 10;
   static const int     PER_FRAME = (MAX_FRAME_SIZE - 5) / PT_BYTES;
@@ -121,6 +123,33 @@ void MyMesh::handleRouteCommand(const uint8_t* frame, size_t len) {
   } else if (sub == ABORT) {
     upload.abort();
     writeOKFrame();
+
+  } else if (sub == READ) {
+    RouteInfo ri;
+    if (len < 5 || frame[2] >= PlannedRoutes::SLOTS || !PlannedRoutes::info(frame[2], ri)) { writeErrFrame(ERR_CODE_NOT_FOUND); return; }
+    const uint16_t start = get16(&frame[3]);
+    const int want = start >= ri.count ? 0 : (ri.count - start < PER_FRAME ? ri.count - start : PER_FRAME);
+    static_assert(6 + PER_FRAME * PT_BYTES <= MAX_FRAME_SIZE, "a READ reply is one frame");
+    RoutePoint pts[PER_FRAME];
+    int got = 0;
+    if (want) {
+      char path[8]; PlannedRoutes::slotPath(frame[2], path, sizeof(path));
+      File f = PlannedRoutes::openRead(path);
+      if (!f) { writeErrFrame(ERR_CODE_FILE_IO_ERROR); return; }
+      got = PlannedRoutes::readPoints(f, start, want, pts);
+      f.close();
+      if (got != want) { writeErrFrame(ERR_CODE_FILE_IO_ERROR); return; }
+    }
+    out_frame[i++] = RESP_CODE_ROUTE;
+    out_frame[i++] = READ;
+    out_frame[i++] = frame[2];
+    put16(&out_frame[i], start); i += 2;
+    out_frame[i++] = (uint8_t)got;
+    for (int k = 0; k < got; k++) {
+      put32(&out_frame[i], (uint32_t)pts[k].lat_1e6); put32(&out_frame[i + 4], (uint32_t)pts[k].lon_1e6);
+      put16(&out_frame[i + 8], (uint16_t)pts[k].ele_m); i += PT_BYTES;
+    }
+    _serial->writeFrame(out_frame, i);
 
   } else {
     writeErrFrame(ERR_CODE_UNSUPPORTED_CMD);

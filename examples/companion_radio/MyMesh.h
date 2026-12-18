@@ -684,6 +684,11 @@ private:
   void writeOKFrame();
   void writeErrFrame(uint8_t err_code);
   void writeDisabledFrame();
+  bool keyBackupAllowed(const char* pin, int pin_len);
+public:
+  // The command being answered came over a USB cable (what a backup of secrets asks).
+  bool commandOverUsb() const { return _serial->replyOverUsb(); }
+private:
   void writeContactRespFrame(uint8_t code, const ContactInfo &contact);
   void updateContactFromFrame(ContactInfo &contact, uint32_t& last_mod, const uint8_t *frame, int len);
   void addToOfflineQueue(const uint8_t frame[], int len);

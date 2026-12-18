@@ -131,6 +131,40 @@ TEST(Routes, SentListedDeleted) {
   EXPECT_EQ(routeInfo().used, before.used);
 }
 
+// A route read back point by point (a backup): what was sent, frame by
+// frame from any start, nothing past its end.
+TEST(Routes, ReadBack) {
+  std::vector<std::pair<double, double>> legs;
+  for (int k = 0; k < 41; k++) legs.push_back({ k * 20.0, (k % 3) * 5.0 });
+  const int slot = sendRoute(legs, "Back");
+  ASSERT_GE(slot, 0);
+  int at = 0;
+  while (true) {
+    const Frame r = ask({ CMD_ROUTE, R_READ, (uint8_t)slot, (uint8_t)at, (uint8_t)(at >> 8) });
+    ASSERT_GE(r.size(), 6u);
+    ASSERT_EQ(r[0], CMD_ROUTE);
+    EXPECT_EQ(r[1], R_READ);
+    EXPECT_EQ(r[3] | r[4] << 8, at);
+    const int n = r[5];
+    ASSERT_EQ(r.size(), 6u + n * 10u);
+    if (!n) break;
+    for (int k = 0; k < n; k++) {
+      double la, lo;
+      offset(legs[at + k].first, legs[at + k].second, la, lo);
+      int32_t lat, lon; int16_t ele;
+      memcpy(&lat, &r[6 + k * 10], 4); memcpy(&lon, &r[10 + k * 10], 4); memcpy(&ele, &r[14 + k * 10], 2);
+      EXPECT_EQ(lat, (int32_t)lround(la * 1e6));
+      EXPECT_EQ(lon, (int32_t)lround(lo * 1e6));
+      EXPECT_EQ(ele, ELE_NONE);
+    }
+    at += n;
+  }
+  EXPECT_EQ(at, 41);
+  EXPECT_EQ(ask({ CMD_ROUTE, R_READ, (uint8_t)slot, 0 }), (Frame{ RESP_ERR, 2 }));   // no start: too short
+  EXPECT_EQ(ask({ CMD_ROUTE, R_DELETE, (uint8_t)slot }), Frame{ RESP_OK });
+  EXPECT_EQ(ask({ CMD_ROUTE, R_READ, (uint8_t)slot, 0, 0 }), (Frame{ RESP_ERR, 2 }));   // gone
+}
+
 // 800 m north: on it, 100 m off to the east, back on, to the end.
 TEST(Routes, WalkOffAndBackOn) {
   Walk w(straight());

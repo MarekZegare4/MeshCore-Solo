@@ -28,7 +28,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 CMD_ROUTE = 0x7D
-INFO, GET, BEGIN, DATA, END, DELETE, ABORT = range(7)
+INFO, GET, BEGIN, DATA, END, DELETE, ABORT, READ = range(8)
 ELE_NONE = -32768
 NAME_MAX = 23   # bytes, UTF-8
 
@@ -149,6 +149,19 @@ def dev_list(dev, info):
         count, length_m = struct.unpack_from("<HI", f, 3)
         rows.append((s, count, length_m, f[10:].decode(errors="replace")))
     return rows
+
+
+def dev_read(dev, slot):
+    """A route's points read back (Solo 2.5.1): (lat, lon, ele|None) as sent."""
+    pts = []
+    while True:
+        f = dev.ask(bytes([CMD_ROUTE, READ, slot]) + struct.pack("<H", len(pts)), CMD_ROUTE)
+        n = f[5]
+        if not n:
+            return pts
+        for k in range(n):
+            lat, lon, ele = struct.unpack_from("<iih", f, 6 + 10 * k)
+            pts.append((lat / 1e6, lon / 1e6, None if ele == ELE_NONE else ele))
 
 
 def connect(port):

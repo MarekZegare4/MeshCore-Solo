@@ -272,6 +272,26 @@ stored value such as seconds or millivolts (`set display.off 60`,
 `set batt.shutdown 3300`). A wrong value answers with the ones that fit.
 Factory reset and the node's keys are not in the console.
 
+A list of names longer than one reply ends in `...` (Solo 2.5.1): the names
+before it are whole, and `get <key> <from>` reads on from the from-th name
+(counted from 0), so `get contacts.muted 7` after a first part of seven
+names. A list ending in `...` can't be set back. `set` takes a whole list
+(these on, the rest off), or with `+` / `-` first only adds or takes off
+the names after it, the rest as they were:
+
+```
+get contacts.favourite      > Ala,Basia,Celina,...
+get contacts.favourite 3    > Dorota,Ewa
+set contacts.muted +Ala, Ewa
+set channels.favourite -Public
+```
+
+The identity key (the node's private key) goes out and comes back in only
+over a USB cable, as the configurator's Backup does: upstream's
+`CMD_EXPORT_PRIVATE_KEY` / `CMD_IMPORT_PRIVATE_KEY`, with the screen PIN
+after the frame's bytes when one is set (five wrong ones: 30 s of refusals).
+Over Bluetooth or WiFi they answer "disabled".
+
 `opts <key>` shows where a setting is, its label, its value and every choice
 (`> Display & power/DISPLAY|Screen off after|30 s|Never|5 s|…`); the
 configurator builds its forms from it. `optsall` (Solo 2.4) sends that for
@@ -288,5 +308,9 @@ it in one go. And since Solo 2.3, what has no settings key:
 | `get batt.learn`, `set batt.learn 0` | Learning the battery curve from a run down to the shutdown (1 = on) |
 | `wpts`, `get wpt.2`, `set wpt.2 50.061,19.937 Camp`, `set wpt.2` | The waypoints, numbered from 1 as the list shows them: `wpts` says how many there are and how many fit; `set` replaces one, or adds one with the number after the last; the last form deletes it, and the ones after move up |
 | `pages`, `set pages Clock, Messages, Status` | Home's pages in order; the ones left out are hidden (not on the L2) |
+| `get scopes`, `set scopes hills,city`, `set scopes +lake`, `set scopes -city` | The scope list (Settings > Radio > Scope; "*" is always there). A scope taken out sends the channels that picked it to Default (Solo 2.5.1) |
+| `get scope.default`, `set scope.default hills` | The default scope, `*` for none |
+| `get scope.ch.3`, `set scope.ch.3 Default` | Channel slot 3's own scope: `Default`, `*` or a name from the list |
+| `get wifi.net.1` | (L2) Saved network 1 as `name,password`, as `set wifi.add` takes it; over USB only |
 | `input`; `key down`, `key enter long`; `btn click`; `tap 160 120`, `swipe 300 120 20 120` | The device used from the console as from its own keys (Solo 2.4; the configurator's Live view): `input` says how -- `keys`, `button` (one button: `click`, `double`, `long`, `hold`) or `touch` (the L2: x, y on the 320x240 screen, and the ms held or dragged at the end) |
 | `batch on` … `batch off` | The `set`s in between are saved once, at `batch off` (or 5 s after the last command): a configurator's backup put back in seconds, not minutes |

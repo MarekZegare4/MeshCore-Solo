@@ -159,6 +159,7 @@ const char* UITask::frontChoice(uint8_t k, int i) {   // the rest: SettingsCli
 }
 int UITask::savedWifiCount() { return lvport::wifiSavedCount(); }
 const char* UITask::savedWifiName(int i) { const lvport::WifiNet* w = lvport::wifiSaved(i); return w ? w->ssid : nullptr; }
+const char* UITask::savedWifiPass(int i) { const lvport::WifiNet* w = lvport::wifiSaved(i); return w ? w->pass : nullptr; }
 void UITask::forgetSavedWifi(int i) { lvport::forgetWifi(i); }
 void UITask::addSavedWifi(const char* ssid, const char* pass) { lvport::saveWifi(ssid, pass); }
 

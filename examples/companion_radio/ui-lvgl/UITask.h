@@ -97,6 +97,7 @@ public:
   void setFrontValue(uint8_t k, int v) override;
   int savedWifiCount() override;   // the networks Settings > WiFi keeps (SettingsCli)
   const char* savedWifiName(int i) override;
+  const char* savedWifiPass(int i) override;
   void forgetSavedWifi(int i) override;
   void addSavedWifi(const char* ssid, const char* pass) override;
 
