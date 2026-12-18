@@ -1,17 +1,19 @@
 # Configurator
 
 **[solo.marekzegarek.com/configure.html](https://solo.marekzegarek.com/configure.html)**
-sets up a Solo device from a computer, over a USB cable: the settings, Home's
-pages, quick messages, the melodies, routes to follow, waypoints, and a backup
-of all of it to a file.
+sets up a Solo device from a computer, over a USB cable or Bluetooth: the
+settings, Home's pages, quick messages, the melodies, routes to follow,
+waypoints, and a backup of all of it to a file.
 
-It needs Chrome or Edge on a computer (the browser talks to the device over
-Web Serial) and Solo 2.3 or newer. Older firmware gets the tabs it can
-answer: the device's name and radio, screenshots, the trail and the console.
+It needs Chrome or Edge on a computer, or Chrome on Android (the browser
+talks to the device over Web Serial or Web Bluetooth), and Solo 2.3 or newer.
+Older firmware gets the tabs it can answer: the device's name and radio,
+screenshots, the trail and the console.
 
-1. Plug the device in with a USB cable.
-2. Disconnect the phone app if it is connected over USB.
-3. Press **Connect device** and pick the device's port.
+1. Disconnect the phone app.
+2. Plug the device in and press **USB**, or press **Bluetooth** to connect
+   without a cable.
+3. Pick the device in the list the browser shows.
 
 Nothing is changed until you save it, except on the **Settings** tab, where
 a change goes to the device straight away.
@@ -93,13 +95,37 @@ called `WP` and its number.
 
 ### Backup
 
-A backup holds the radio, the settings, Home's pages, the quick messages, the
-melodies and the waypoints, and the name, Bluetooth PIN and time zone.
-Waypoints from a backup are added to those on the device, not put in their
-place. Loading one, you
-pick which parts go back: the name, PIN and time zone are left out unless
-you tick them, so a backup sets up a second device without making it a copy
-of the first. Contacts, channels and keys are not in it.
+A backup holds the whole device: the name, Bluetooth PIN and time zone, the
+radio, the settings, Home's pages, the quick messages, the melodies, the
+waypoints, and since Solo 2.5.1 also the contacts, the channels, the scope
+list, the routes, the saved WiFi networks (L2) and the battery curve.
+
+**The password.** Without one the file is plain JSON and leaves out the two
+secrets. With one the whole file is encrypted (AES-GCM) and also holds:
+
+- the **identity key** (the node's private key), over USB or Bluetooth. When
+  the screen lock is on, the page asks for its PIN;
+- the **WiFi passwords**, over USB only: the device doesn't give them out
+  over Bluetooth, so a backup made over Bluetooth has the networks without
+  their passwords.
+
+The password is asked when you open the file, which is decrypted in the
+browser; nothing goes to the device before **Load onto the device**. There
+is no way to open the file without the password.
+
+**Loading.** You pick which parts go back. The identity key and the name,
+PIN and time zone are left out unless you tick them, so a backup sets up a
+second device without making it a copy of the first. Ticking the key makes
+the device the node that was backed up: don't keep both on the air. Contacts,
+waypoints and routes are added to those on the device, not put in their
+place.
+
+**A broken connection** (Bluetooth out of range, the device switched off)
+loses nothing: connect again and press **Continue** (keep the page open).
+Each step can be done twice without harm, so after a page reload just load
+the file again from the start.
+
+Keep backup files private: an encrypted one is as safe as its password.
 
 ## Without a browser
 
@@ -108,7 +134,7 @@ firmware's repository:
 
 | Script | Does |
 | ------ | ---- |
-| `tools/config.py` | Backup to the same `.json` and back, a melody from RTTTL, Home's pages, waypoints from a GPX |
+| `tools/config.py` | Backup to the same `.json` and back (without contacts, channels, routes, scopes or the key, and not encrypted ones), a melody from RTTTL, Home's pages, waypoints from a GPX |
 | `tools/route.py` | Send, list and delete routes |
 | `tools/trail_export.py` | Receive the trail as GPX |
 | `tools/screenshot.py` | Screenshots |

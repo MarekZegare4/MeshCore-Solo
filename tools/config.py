@@ -287,6 +287,8 @@ def cmd_import(args):
         sys.exit(f"Can't read {args.file}: {e}")
     if d.get("format") != FORMAT:
         sys.exit(f"{args.file} isn't a Solo configurator backup.")
+    if d.get("encrypted"):
+        sys.exit(f"{args.file} is encrypted: load it with the configurator (Backup tab).")
     want = args.only.split(",") if args.only else DEFAULT_PARTS + (["identity"] if args.identity else [])
     bad_part = [p for p in want if p not in PARTS]
     if bad_part:

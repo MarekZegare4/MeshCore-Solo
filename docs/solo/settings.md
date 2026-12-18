@@ -272,12 +272,12 @@ stored value such as seconds or millivolts (`set display.off 60`,
 `set batt.shutdown 3300`). A wrong value answers with the ones that fit.
 Factory reset and the node's keys are not in the console.
 
-A list of names longer than one reply ends in `...` (Solo 2.5.1): the names
-before it are whole, and `get <key> <from>` reads on from the from-th name
-(counted from 0), so `get contacts.muted 7` after a first part of seven
-names. A list ending in `...` can't be set back. `set` takes a whole list
-(these on, the rest off), or with `+` / `-` first only adds or takes off
-the names after it, the rest as they were:
+Since Solo 2.5.1 a list too long for one reply ends in `...`. The names
+before it are complete; `get <key> <from>` goes on from name number `<from>`
+(counted from 0), as `get contacts.favourite 3` below after a first reply of
+three names. A list ending in `...` can't be set back as it is. `set` with a
+plain list replaces it (these on, the rest off); with `+` or `-` in front it
+only adds or removes the names that follow and leaves the rest:
 
 ```
 get contacts.favourite      > Ala,Basia,Celina,...
@@ -286,11 +286,12 @@ set contacts.muted +Ala, Ewa
 set channels.favourite -Public
 ```
 
-The identity key (the node's private key) goes out and comes back in over
-any link, as upstream's `CMD_EXPORT_PRIVATE_KEY` / `CMD_IMPORT_PRIVATE_KEY`
-(the app's identity backup, the configurator's Backup). When the screen lock
-is set, they take its PIN after the frame's bytes (five wrong ones: 30 s of
-refusals); an app that sends none gets an error until the lock is off.
+The identity key (the node's private key) can be read and written over any
+link with upstream's `CMD_EXPORT_PRIVATE_KEY` / `CMD_IMPORT_PRIVATE_KEY`: the
+app's identity backup and the configurator's Backup use them. When the
+screen lock is on, the frame must end with the lock's PIN; after five wrong
+ones the device refuses for 30 s. An app that doesn't send the PIN (the
+MeshCore app) gets an error until the lock is turned off.
 
 `opts <key>` shows where a setting is, its label, its value and every choice
 (`> Display & power/DISPLAY|Screen off after|30 s|Never|5 s|…`); the
