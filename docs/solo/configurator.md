@@ -22,7 +22,7 @@ a change goes to the device straight away.
 
 | Tab | Does |
 | --- | ---- |
-| **Device** | The board, firmware and battery; the name, Bluetooth PIN, radio (frequency, bandwidth, spreading factor, coding rate), TX power and time zone |
+| **Device** | The board, firmware and battery; the clock against the computer's, set from it with one press; the name, Bluetooth PIN, radio (frequency, bandwidth, spreading factor, coding rate), TX power and time zone |
 | **Settings** | Every setting of the device's Settings, grouped the same way, with a search |
 | **Tools** | Since Solo 2.4: each tool's settings on a card of its own -- Trail, Live share, Locator, SOS, Repeater, Bot, the alarm, coverage (L2) and the GPIO pins (L1) -- so a device with one button is set up here |
 | **Home screen** | The pages Home turns through: drag them into order, untick the ones to hide. Not on the Wio Tracker L2, which arranges its home screen itself |
@@ -51,6 +51,17 @@ Back, Home and Menu (and the keyboard's arrows, **Enter**, **Esc**; **Shift**
 or holding a button for a long press) -- a device with one button too: its
 screen works as with a CardKB while you do, and as before once its button
 is pressed again. On the L2 you tap and drag on the screen itself. A locked screen stays locked: its PIN is asked as on the device.
+
+### Clock
+
+The Device tab shows the device's clock in the computer's time and how far
+it is ahead or behind. **Set from this computer** puts the computer's time
+on it, over USB or Bluetooth, as the phone app does. A time later than the
+device's always goes; one earlier by more than an hour is refused (other
+nodes keep the newest time they had from this one): set that on the device,
+Settings › Display › Clock, which says what it costs. When the device's time zone
+isn't the computer's, a button sets it (the winter one: summer time is a
+setting of its own).
 
 ### Melodies
 
