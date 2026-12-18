@@ -318,7 +318,18 @@ TEST(SettingsCli, ChannelsByName) {
   EXPECT_EQ(cli("set bot.ch1.channel PUBLIC"), "OK");
   EXPECT_EQ(get("bot.ch1.channel"), "Public");
   EXPECT_TRUE(startsWith(cli("set bot.ch1.channel #nowhere"), "Error, one of: Public")) << cli("set bot.ch1.channel #nowhere");
+  // "none", as get reads a pick on an empty slot, goes back in (a backup's
+  // value): an empty slot picked, the channel left alone.
+  EXPECT_EQ(cli("set bot.ch1.channel none"), "OK");
+  EXPECT_EQ(get("bot.ch1.channel"), "none");
+  EXPECT_EQ(cli("set bot.ch1.channel none"), "OK");
+  const std::string to = get("share.to");
+  EXPECT_EQ(cli("set share.to none"), "OK");
+  EXPECT_EQ(get("share.to"), "none");
+  EXPECT_EQ(cli("set share.to " + to), "OK");
+  EXPECT_EQ(get("share.to"), to);
   cli("set bot.ch1.channel " + ch);
+  EXPECT_EQ(get("bot.ch1.channel"), ch);
 }
 
 // Contacts by name: an SOS contact (chat contacts only, "none" clears it)

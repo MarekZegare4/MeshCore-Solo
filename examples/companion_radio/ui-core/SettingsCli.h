@@ -305,6 +305,17 @@ static int channelSlot(const char* name) {
   }
   return -1;
 }
+// "none" for a channel pick (the bot's channel, Live share's): these keep a
+// slot, and get reads "none" while that slot is empty, so none is a slot with
+// no channel in it -- the one picked already when it is empty, else the first
+// empty one; -1 when every slot holds a channel.
+static int emptyChannelSlot(int current) {
+  ChannelDetails ch;
+  if (current >= 0 && the_mesh.getChannel(current, ch) && !ch.name[0]) return current;
+  for (int slot = 0; slot < 64 && the_mesh.getChannel(slot, ch); slot++)
+    if (!ch.name[0]) return slot;
+  return -1;
+}
 static bool contactKey(uint8_t type, const char* name, uint8_t* key) {
   ContactInfo c;
   for (int idx = MAX_ANON_CONTACTS; the_mesh.getContactByIdx(idx, c); idx++)
@@ -420,6 +431,14 @@ static bool xPickSet(NodePrefs* p, uint8_t id, const char* name) {
     uint8_t key[NodePrefs::FAVOURITE_PREFIX_LEN];
     if (!contactKey(ADV_TYPE_CHAT, name, key) && !contactKey(ADV_TYPE_ROOM, name, key)) return false;
     favslots::pinContact(p, at, key);
+    return true;
+  }
+  if (!strcasecmp(name, "none") && slot < 0) {   // a channel pick back to none, as get reads it
+    uint8_t& idx = id == XL_TO ? p->loc_share_channel_idx : id == XB_CH1_CHANNEL ? p->bot_channel_idx : p->bot_ch2_idx;
+    const int empty = emptyChannelSlot(id == XL_TO && p->loc_share_target_type == 1 ? -1 : idx);
+    if (empty < 0) return false;
+    if (id == XL_TO) p->loc_share_target_type = 0;
+    idx = (uint8_t)empty;
     return true;
   }
   if (id == XL_TO) {   // a channel of that name first, else a contact
@@ -645,6 +664,7 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
       char nm[40];
       for (int i = 0; xPickName(id, i, nm, sizeof(nm)) && o < n - 1; i++) o += snprintf(reply + o, n - o, "%s%s", i ? ", " : "", nm);
       if (!o || reply[o - 2] == ':') snprintf(reply + o, n - o, "none here");
+      else if (!strcasecmp(v, "none")) snprintf(reply + o, n - o, " (none: no empty channel slot left)");
       return;
     }
   } else {   // a list: what's named is on, the rest off ("none": all off); "+" / "-" as contactListSet
