@@ -2,8 +2,8 @@
 #include <helpers/Uptime.h>
 #include "MsgExpand.h"
 #include "ui-core/BotCommands.h"
-#include "ui-core/CalendarMath.h"
-#include "ui-core/ScreenLock.h"   // the identity key's backup asks the screen's PIN   // scanInts: the CLI's typed date and time
+#include "ui-core/CalendarMath.h"   // scanInts: the CLI's typed date and time
+#include "ui-core/ScreenLock.h"     // the identity key's backup asks the screen's PIN
 #include <mecp_text.h>   // GeoUtils.h reads MECP; named in a .cpp so the library finder links lib/mecp
 #include "GeoUtils.h"
 #include "Features.h"
@@ -192,14 +192,14 @@ void MyMesh::writeErrFrame(uint8_t err_code) {
   _serial->writeFrame(buf, 2);
 }
 
-// The identity key out or in (a full backup, the configurator): upstream's
-// ENABLE_PRIVATE_KEY_EXPORT / _IMPORT let any link do it or none; Solo lets
-// a USB cable (the device in hand; Bluetooth, WiFi and a UART get "disabled"), with
-// the screen's PIN after the frame's own bytes when one is set: wrong or
-// none, BAD_STATE, and after 5 misses 30 s of BAD_STATE whatever comes.
+// The identity key out or in (the app's identity backup, the configurator's
+// full one): as upstream, any link when ENABLE_PRIVATE_KEY_EXPORT / _IMPORT
+// is built in ("disabled" otherwise); Solo adds the screen's PIN after the
+// frame's own bytes when the screen lock is set: wrong or none, BAD_STATE,
+// and after 5 misses 30 s of BAD_STATE whatever comes.
 // Writes the refusal itself; true: go on.
-bool MyMesh::keyBackupAllowed(const char* pin, int pin_len) {
-  if (!_serial->replyOverUsb()) { writeDisabledFrame(); return false; }
+bool MyMesh::keyBackupAllowed(bool built_in, const char* pin, int pin_len) {
+  if (!built_in) { writeDisabledFrame(); return false; }
   if (!screenlock::isSet(_prefs)) return true;
   static screenlock::Attempts tries;
   char typed[12];
@@ -2293,14 +2293,24 @@ void MyMesh::handleCmdFrame(size_t len) {
     memcpy(&reply[i], &total, 4); i += 4;
     _serial->writeFrame(reply, i);
   } else if (cmd_frame[0] == CMD_EXPORT_PRIVATE_KEY) {   // Solo: [pin] after the code when the screen has a PIN
-    if (keyBackupAllowed((const char*)&cmd_frame[1], len - 1)) {
+#if ENABLE_PRIVATE_KEY_EXPORT
+    const bool built_in = true;
+#else
+    const bool built_in = false;
+#endif
+    if (keyBackupAllowed(built_in, (const char*)&cmd_frame[1], len - 1)) {
       uint8_t reply[65];
       reply[0] = RESP_CODE_PRIVATE_KEY;
       self_id.writeTo(&reply[1], 64);
       _serial->writeFrame(reply, 65);
     }
   } else if (cmd_frame[0] == CMD_IMPORT_PRIVATE_KEY && len >= 65) {   // Solo: the key, then [pin] as above
-    if (!keyBackupAllowed((const char*)&cmd_frame[65], len - 65)) {
+#if ENABLE_PRIVATE_KEY_IMPORT
+    const bool built_in = true;
+#else
+    const bool built_in = false;
+#endif
+    if (!keyBackupAllowed(built_in, (const char*)&cmd_frame[65], len - 65)) {
     } else if (!mesh::LocalIdentity::validatePrivateKey(&cmd_frame[1])) {
         writeErrFrame(ERR_CODE_ILLEGAL_ARG); // invalid key
     } else {

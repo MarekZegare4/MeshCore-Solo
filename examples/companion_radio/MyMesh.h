@@ -684,9 +684,9 @@ private:
   void writeOKFrame();
   void writeErrFrame(uint8_t err_code);
   void writeDisabledFrame();
-  bool keyBackupAllowed(const char* pin, int pin_len);
+  bool keyBackupAllowed(bool built_in, const char* pin, int pin_len);
 public:
-  // The command being answered came over a USB cable (what a backup of secrets asks).
+  // The command being answered came over a USB cable (what WiFi passwords' backup asks).
   bool commandOverUsb() const { return _serial->replyOverUsb(); }
 private:
   void writeContactRespFrame(uint8_t code, const ContactInfo &contact);

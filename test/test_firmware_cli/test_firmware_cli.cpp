@@ -272,7 +272,7 @@ TEST(SettingsCli, ListAddAndRemove) {
 
 // The identity key out and in over USB (the sim's link), the screen's PIN
 // after the frame's bytes when one is set.
-TEST(CompanionCli, IdentityKeyBackupOverUsb) {
+TEST(CompanionCli, IdentityKeyBackupWithLockPin) {
   const Frame key = ask({ 23 });   // CMD_EXPORT_PRIVATE_KEY
   ASSERT_EQ(key.size(), 65u);
   EXPECT_EQ(key[0], 14);   // RESP_CODE_PRIVATE_KEY

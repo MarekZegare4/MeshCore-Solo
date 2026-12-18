@@ -286,11 +286,11 @@ set contacts.muted +Ala, Ewa
 set channels.favourite -Public
 ```
 
-The identity key (the node's private key) goes out and comes back in only
-over a USB cable, as the configurator's Backup does: upstream's
-`CMD_EXPORT_PRIVATE_KEY` / `CMD_IMPORT_PRIVATE_KEY`, with the screen PIN
-after the frame's bytes when one is set (five wrong ones: 30 s of refusals).
-Over Bluetooth or WiFi they answer "disabled".
+The identity key (the node's private key) goes out and comes back in over
+any link, as upstream's `CMD_EXPORT_PRIVATE_KEY` / `CMD_IMPORT_PRIVATE_KEY`
+(the app's identity backup, the configurator's Backup). When the screen lock
+is set, they take its PIN after the frame's bytes (five wrong ones: 30 s of
+refusals); an app that sends none gets an error until the lock is off.
 
 `opts <key>` shows where a setting is, its label, its value and every choice
 (`> Display & power/DISPLAY|Screen off after|30 s|Never|5 s|…`); the

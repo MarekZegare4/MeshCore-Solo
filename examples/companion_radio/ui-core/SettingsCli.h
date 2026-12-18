@@ -1260,7 +1260,8 @@ static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
   if (repeaterScopes(p, cmd, reply, n)) return true;
   if (scopesCli(p, cmd, reply, n)) return true;
   // "get wifi.net.<n>": saved network n (from 1) as "name,password", what
-  // "set wifi.add" takes back; over USB only, as the identity key.
+  // "set wifi.add" takes back; over USB only (a password for the network,
+  // not this device's: Bluetooth pairing doesn't stand for the cable).
   if (!strncmp(cmd, "get wifi.net.", 13)) {
     if (!s_host || s_host->savedWifiCount() < 0) { snprintf(reply, n, "Error, not on this device"); return true; }
     if (!the_mesh.commandOverUsb()) { snprintf(reply, n, "Error, over USB only"); return true; }

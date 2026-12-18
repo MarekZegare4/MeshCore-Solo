@@ -811,12 +811,12 @@ def t_list_parts(d, out):
 
 @test("key-backup")
 def t_key_backup(d, out):
-    """The identity key exported over USB and imported back (the configurator's full backup): the
+    """The identity key exported and imported back (the app's identity backup, the configurator's): the
     same key, and the same public key after it; with a screen PIN, none or a wrong one refused."""
     d.dev.send(bytes([23]))   # CMD_EXPORT_PRIVATE_KEY
     f = d.dev.read_frame(d.dev.timeout)
     if f and f[0] == 15:      # RESP_CODE_DISABLED: firmware before 2.5.1
-        raise Skip("key export disabled (before Solo 2.5.1)")
+        raise Skip("key export not built in")
     check(f and f[0] == 14 and len(f) == 65, f"export: {f.hex() if f else None}")
     key = f[1:]
     pub = app_start(d)["key"]

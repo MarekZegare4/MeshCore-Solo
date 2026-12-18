@@ -43,7 +43,7 @@ public:
   // gone), when a reply meant for it would go out to all the others instead.
   virtual bool isTargetUsable(int target) const { return true; }
   // The command being answered came over a USB cable: someone has the device
-  // in hand (what the identity key's backup asks, see MyMesh.cpp).
+  // in hand (what reading saved WiFi passwords asks, see SettingsCli.h).
   virtual bool replyOverUsb() const { return false; }
   virtual size_t writeFrame(const uint8_t src[], size_t len) = 0;
   virtual size_t checkRecvFrame(uint8_t dest[]) = 0;
