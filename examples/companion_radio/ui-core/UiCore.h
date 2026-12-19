@@ -681,6 +681,7 @@ public:
     _host->onContactRemoved(pub_key);
   }
   void onChannelRemoved(uint8_t channel_idx) override {
+    history.forgetChannel(channel_idx);   // a channel put in its slot starts empty
     if (chanctl::onRemoved(_prefs, channel_idx)) the_mesh.savePrefs();
     _host->onChannelRemoved(channel_idx);
   }

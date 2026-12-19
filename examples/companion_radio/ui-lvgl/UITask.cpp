@@ -1355,6 +1355,7 @@ static uint32_t s_wifi_test_ms = 0;   // Settings > WiFi checking a just-saved n
 namespace home { static void leave(); }   // HomeScreen.h
 
 static int s_th_rows_n = 0;   // conversation bubbles built (refreshThread)
+static lv_obj_t* s_th_bar = nullptr;   // the conversation's own scrollbar (ThreadView.h)
 
 // A screen builds in pieces over several loop passes: what shows first at
 // once, the rest as time allows. A widget costs ~1 ms on the L2 (they live in
@@ -1423,6 +1424,7 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   _home_clock = _home_date = _home_unread = nullptr;
   _thread_list = _compose_ta = _keyboard = nullptr;
   s_th_rows_n = 0;   // the bubbles went with the screen
+  s_th_bar = nullptr;
   if (_shown_screen == SCR_SETTINGS && _body) s_settings_y = lv_obj_get_scroll_y(_body);
   pickerClose();
   _header = _body = nullptr;

@@ -2740,7 +2740,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/ChannelScreen.h:191
 #: examples/companion_radio/ui-lvgl/NavMap.h:1184
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:156
-#: examples/companion_radio/ui-lvgl/ThreadView.h:418
+#: examples/companion_radio/ui-lvgl/ThreadView.h:436
 #: examples/companion_radio/ui-lvgl/WifiScreen.h:130
 #: examples/companion_radio/ui-new/ChannelsView.h:138
 #: examples/companion_radio/ui-new/ChannelsView.h:138
@@ -2792,7 +2792,7 @@ msgid "No answer to the login - out of range?"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:392
-#: examples/companion_radio/ui-lvgl/ThreadView.h:730
+#: examples/companion_radio/ui-lvgl/ThreadView.h:810
 #: examples/companion_radio/ui-new/AdminScreen.h:147
 #: examples/companion_radio/ui-new/MessagesScreen.h:809
 #: examples/companion_radio/ui-new/NearbyScreen.h:106
@@ -3362,7 +3362,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/NodesView.h:322
 #: examples/companion_radio/ui-lvgl/SosScreen.h:336
 #: examples/companion_radio/ui-lvgl/SosScreen.h:378
-#: examples/companion_radio/ui-lvgl/ThreadView.h:170
+#: examples/companion_radio/ui-lvgl/ThreadView.h:187
 #: examples/companion_radio/ui-new/SosScreen.h:40
 #: examples/companion_radio/ui-new/SosScreen.h:158
 msgid "Message"
@@ -5269,7 +5269,7 @@ msgid "Distance"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:906
-#: examples/companion_radio/ui-lvgl/ThreadView.h:417
+#: examples/companion_radio/ui-lvgl/ThreadView.h:435
 msgid "Go"
 msgstr ""
 
@@ -5284,7 +5284,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/NavMap.h:977
 #: examples/companion_radio/ui-lvgl/NavMap.h:1810
 #: examples/companion_radio/ui-lvgl/NodesView.h:503
-#: examples/companion_radio/ui-lvgl/ThreadView.h:462
+#: examples/companion_radio/ui-lvgl/ThreadView.h:480
 #: examples/companion_radio/ui-lvgl/WifiScreen.h:307
 #, c-format
 msgid "Saved %s"
@@ -7579,31 +7579,22 @@ msgstr ""
 msgid "Lime"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ThreadView.h:135
+#: examples/companion_radio/ui-lvgl/ThreadView.h:138
 #, c-format
 msgid "Channel %d"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ThreadView.h:263
+#: examples/companion_radio/ui-lvgl/ThreadView.h:281
 #: examples/companion_radio/ui-new/MessagesScreen.h:1429
 msgid "New"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ThreadView.h:576
-#, c-format
-msgid "Older messages (%d)"
-msgstr ""
-
-#: examples/companion_radio/ui-lvgl/ThreadView.h:713
-msgid "Newer messages"
-msgstr ""
-
-#: examples/companion_radio/ui-lvgl/ThreadView.h:714
+#: examples/companion_radio/ui-lvgl/ThreadView.h:795
 #: examples/companion_radio/ui-new/MessagesScreen.h:1402
 msgid "No messages yet"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ThreadView.h:740
+#: examples/companion_radio/ui-lvgl/ThreadView.h:820
 #: examples/companion_radio/ui-new/NearbyScreen.h:277
 msgid "Too long"
 msgstr ""

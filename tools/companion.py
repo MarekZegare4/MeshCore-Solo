@@ -66,7 +66,10 @@ class Companion:
         jtag = any(p.device == port and p.vid == 0x303A and p.pid == 0x1001
                    and "JTAG" in (p.product or p.description or "")
                    for p in serial.tools.list_ports.comports())
-        self.ser = serial.Serial(None, baud, timeout=0.2)
+        # write_timeout: a device that takes nothing in (asleep, hung, another
+        # firmware) fails the write instead of holding it -- tcdrain() waited
+        # on such a port for good, and so did whatever probed all the ports.
+        self.ser = serial.Serial(None, baud, timeout=0.2, write_timeout=2.0)
         self.ser.port = port
         self.ser.dtr = not jtag
         self.ser.rts = not jtag
@@ -78,6 +81,10 @@ class Companion:
         self._rx = bytearray()
 
     def close(self):
+        try:
+            self.ser.reset_output_buffer()   # what it never took: not waited for on closing
+        except (serial.SerialException, OSError):
+            pass
         self.ser.close()
 
     def __enter__(self):
@@ -88,7 +95,6 @@ class Companion:
 
     def send(self, payload: bytes):
         self.ser.write(bytes([FRAME_OUT]) + struct.pack("<H", len(payload)) + payload)
-        self.ser.flush()
 
     def read_frame(self, timeout=None):
         """The next frame's payload, or None on timeout."""

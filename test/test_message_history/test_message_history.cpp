@@ -398,6 +398,38 @@ TEST_F(History, ClearAllEmptiesBothRings) {
   EXPECT_EQ(0, h.getTotalChannelUnread());
 }
 
+TEST_F(History, ADeletedChannelsMessagesLeaveTheRing) {
+  h.addChannelMsg(1, "a1", false);
+  h.addChannelMsg(2, "b1", false);
+  h.addChannelMsg(1, "a2", false);
+  h.addChannelMsg(2, "b2", true);
+  h.forgetChannel(1);
+  EXPECT_EQ(2, h.chHistCount());
+  EXPECT_EQ(0, h.histCountForChannel(1));
+  EXPECT_EQ(0, h.chUnread(1));
+  ASSERT_EQ(2, h.histCountForChannel(2));   // the others closed up, in their order
+  EXPECT_STREQ("b2", h.chAtPos(h.histEntryForChannel(2, 0)).text);
+  EXPECT_STREQ("b1", h.chAtPos(h.histEntryForChannel(2, 1)).text);
+  EXPECT_EQ(1, h.chUnread(2));
+  // a channel in the slot after it starts empty; the ring goes on from there
+  h.addChannelMsg(1, "new", false);
+  ASSERT_EQ(1, h.histCountForChannel(1));
+  EXPECT_STREQ("new", h.chAtPos(h.histEntryForChannel(1, 0)).text);
+}
+
+TEST_F(History, ForgettingAChannelAcrossTheRingsWrap) {
+  for (int i = 0; i < HIST_CH_MAX + 2; i++) h.addChannelMsg(i % 2, i % 2 ? "odd" : "even", true);   // wrapped
+  h.forgetChannel(0);
+  ASSERT_EQ(HIST_CH_MAX / 2, h.chHistCount());
+  for (int j = 0; j < h.chHistCount(); j++) EXPECT_EQ(1, h.chAtPos(h.chHistPosNewest(j)).ch_idx);
+  for (int i = 0; i < HIST_CH_MAX; i++) h.addChannelMsg(2, "more", true);   // fills on and evicts as before
+  EXPECT_EQ(HIST_CH_MAX, h.chHistCount());
+  EXPECT_EQ(0, h.histCountForChannel(1));
+  h.forgetChannel(-1);   // out of range: nothing
+  h.forgetChannel(MAX_GROUP_CHANNELS);
+  EXPECT_EQ(HIST_CH_MAX, h.chHistCount());
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {

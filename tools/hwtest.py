@@ -2317,6 +2317,95 @@ def t_history_scroll(d, out):
             d.cli.put("set messages.keep Off")
 
 
+def thread_view(d):
+    """thread: the L2's open conversation (ui-lvgl/ThreadView.h): its window of bubbles over the
+    conversation, the scroll, its own bar, and the texts at the window's ends and the view's top."""
+    head, oldest, top, newest = d.cli.get("thread").split("|")
+    f = [int(x) for x in head.split(",")]
+    v = dict(zip(("skip", "built", "total", "top", "bottom", "bar", "bar_y", "bar_h"), f))
+    num = lambda t: int(t.rsplit("f", 1)[1]) if t.startswith("Bot: f") else -1
+    v.update(oldest=num(oldest), at=num(top), newest=num(newest))
+    return v
+
+
+@test("thread-scroll")
+def t_thread_scroll(d, out):
+    """The L2's long conversation is one list: swiped up from the newest to the oldest and down again,
+    the message at the view's top only ever moves one way while the window of 50 bubbles moves under
+    it, the bar goes by the whole conversation; messages coming in while reading far up don't move the
+    view. In a test channel (a free slot with a fresh secret, so the card's copy starts empty; put back
+    after)."""
+    need_hooks(d)
+    if not d.knows("thread") or not d.knows("chat 0"):
+        raise Skip("no thread / chat hooks (not the L2)")
+    slot, was = None, None
+    for i in range(64):
+        d.dev.send(bytes([CMD_GET_CHANNEL, i]))
+        f = d.dev.read_frame(d.dev.timeout)
+        if not f or f[0] != RESP_CHANNEL_INFO:
+            break
+        if not f[2:34].split(b"\0")[0]:
+            slot, was = i, f[2:50]
+            break
+    if slot is None:
+        raise Skip("no free channel slot")
+    total = 120
+    try:
+        d.dev.ask(bytes([CMD_SET_CHANNEL, slot]) + b"#hwtest".ljust(32, b"\0") + os.urandom(16), RESP_OK)
+        for i in range(0, total, 12):
+            d.cli.put(f"histfill {slot} {i} {min(12, total - i)}")
+            time.sleep(0.3)
+        time.sleep(1)
+        d.cli.put(f"chat {slot}")
+        time.sleep(1.5)
+        v = thread_view(d)
+        check(v["total"] == total and v["built"] == 50, f"opened: {v}")
+        # Down to the newest first (it may open on "New").
+        for _ in range(40):
+            if v["skip"] == 0 and v["bottom"] <= 0:
+                break
+            d.cli.put("swipe 160 180 160 60 250")
+            time.sleep(1.2)
+            v = thread_view(d)
+        check(v["skip"] == 0 and v["newest"] == total - 1, f"not down at the newest: {v}")
+        shot(d, out, "thread-newest.png")
+
+        def swipe_to(sx, way):
+            seen, moves = [], 0
+            w = thread_view(d)
+            for _ in range(80):   # to the end: the oldest at the top, or the newest at the bottom
+                if (w["at"] == 0 and w["top"] <= 0) if way < 0 else (w["skip"] == 0 and w["bottom"] <= 0):
+                    break
+                d.cli.put(sx)
+                time.sleep(1.2)
+                x = thread_view(d)
+                check(x["built"] == 50, f"{x['built']} bubbles built: {x}")
+                check((x["at"] - w["at"]) * way >= 0, f"the view jumped back: {w['at']} then {x['at']} ({w} -> {x})")
+                check((x["bar_y"] - w["bar_y"]) * way >= 0, f"the bar went back: {w['bar_y']} then {x['bar_y']}")
+                moves += x["skip"] != w["skip"]
+                seen.append(x["at"])
+                w = x
+            return w, seen, moves
+
+        v, up_seen, up_moves = swipe_to("swipe 160 70 160 180 250", -1)
+        check(v["at"] == 0 and v["oldest"] == 0 and v["top"] <= 0, f"not up at the oldest: {v}")
+        check(up_moves >= 3, f"the window moved {up_moves} times on the way up")
+        shot(d, out, "thread-oldest.png")
+        d.cli.put(f"histfill {slot} {total} 3")   # come in while reading the oldest
+        time.sleep(1.5)
+        w = thread_view(d)
+        check(w["at"] == 0 and w["top"] <= 0 and w["total"] == total + 3, f"what came in moved the view: {v} -> {w}")
+        total += 3
+        v, down_seen, down_moves = swipe_to("swipe 160 180 160 70 250", 1)
+        check(v["skip"] == 0 and v["newest"] == total - 1 and v["bottom"] <= 0, f"not down at the newest: {v}")
+        shot(d, out, "thread-back.png")
+        return (f"{total} messages: up in {len(up_seen)} swipes (window moved {up_moves}x), "
+                f"down in {len(down_seen)} ({down_moves}x), the view never back; 3 in while at the oldest kept it")
+    finally:
+        d.cli.run("idle home")
+        d.dev.ask(bytes([CMD_SET_CHANNEL, slot]) + was[:32] + was[32:48], RESP_OK)
+
+
 @test("channels")
 def t_channels(d, out):
     """CMD_GET_CHANNEL / SET_CHANNEL: channel 0 renamed and put back; an index past the end is an error."""

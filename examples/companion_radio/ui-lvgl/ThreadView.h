@@ -79,7 +79,10 @@ void UITask::setKeyboardVisible(bool show) {
   }
 }
 
-static const int THREAD_MAX_SHOWN = 50;   // newest bubbles built per conversation
+static const int THREAD_MAX_SHOWN = 50;   // bubbles built at a time: a window over the conversation
+static const int THREAD_STEP = 20;        // what the window moves by once its end nears in scrolling
+
+static void onThreadScroll(lv_event_t* e) { s_ui->threadScrolled(lv_event_get_user_data(e) != nullptr); }
 
 // Opens on the first unread (newest-first index `first`, -1: none), "New"
 // above it: the page that holds it, a few read ones above.
@@ -148,6 +151,20 @@ void UITask::buildThread() {
   _thread_list = scrollList(body);
   s_th_rows_n = 0;
   lv_obj_set_style_pad_all(_thread_list, theme::PAD, 0);
+  // LVGL's bar would measure the 50 built; this one goes by the conversation
+  // (threadBarSync), in the same look, shown while it moves as the others.
+  lv_obj_set_scrollbar_mode(_thread_list, LV_SCROLLBAR_MODE_OFF);
+  s_th_bar = lv_obj_create(body);
+  lv_obj_remove_style_all(s_th_bar);
+  lv_obj_add_flag(s_th_bar, LV_OBJ_FLAG_FLOATING);
+  lv_obj_set_clickable(s_th_bar, false);
+  lv_obj_set_width(s_th_bar, lv_obj_get_style_width(_thread_list, LV_PART_SCROLLBAR));
+  lv_obj_set_style_radius(s_th_bar, lv_obj_get_style_radius(_thread_list, LV_PART_SCROLLBAR), 0);
+  lv_obj_set_style_bg_color(s_th_bar, lv_obj_get_style_bg_color(_thread_list, LV_PART_SCROLLBAR), 0);
+  lv_obj_set_style_bg_opa(s_th_bar, lv_obj_get_style_bg_opa(_thread_list, LV_PART_SCROLLBAR), 0);
+  lv_obj_set_hidden(s_th_bar, true);
+  lv_obj_add_event_cb(_thread_list, onThreadScroll, LV_EVENT_SCROLL, nullptr);
+  lv_obj_add_event_cb(_thread_list, onThreadScroll, LV_EVENT_SCROLL_END, (void*)1);
 
   _compose_ta = nullptr;
   _keyboard = nullptr;
@@ -246,9 +263,10 @@ static int     s_msg_meta_n = 0;
 // on every repeater echo made the conversation stutter.
 struct ThreadRow { uint32_t key, state; lv_obj_t* row; lv_obj_t* age; };
 static ThreadRow* s_th_rows = psramBuf<ThreadRow>(THREAD_MAX_SHOWN);
-static lv_obj_t* s_older_lbl = nullptr;   // "Older messages (n)" on the page's top
-static bool      s_th_rows_newest = false;   // built for the newest page (the one patched)
 static lv_obj_t* s_new_div = nullptr;   // "New" above the first unread
+static int       s_th_total = 0;         // messages in the conversation (the window's source)
+static bool      s_th_bar_on = false;    // the conversation is longer than the view (its bar shown in scrolling)
+static bool      s_th_moving = false;    // refreshThread() at work: its own scrolling moves nothing
 
 // The line with "New" over the first message unread when the thread opened.
 static lv_obj_t* newDivider(lv_obj_t* list) {
@@ -510,22 +528,56 @@ int UITask::loadThreadPage(int& total) {
   return m > 0 ? m : 0;
 }
 
-static void onThreadPage(lv_event_t* e) { s_ui->threadPage((int)(intptr_t)lv_event_get_user_data(e)); }
-
-// "Older messages" / "Newer messages" at the ends of a page.
-static void pageButton(lv_obj_t* list, const char* text, int dir) {
-  lv_obj_t* b = lv_button_create(list);
-  lv_obj_set_size(b, LV_PCT(100), 32);
-  lv_obj_set_style_bg_color(b, lv_color_hex(theme::SURFACE), 0);
-  lv_obj_add_event_cb(b, onThreadPage, LV_EVENT_CLICKED, (void*)(intptr_t)dir);
-  lv_obj_center(label(b, text, THEME_FONT_SMALL, theme::TEXT_MUTED));
+// Scrolled: the bar follows; near the window's top (bottom) while older
+// (newer) messages are left, the window moves THREAD_STEP that way -- the
+// bubbles in view stay where they are (patchThread), so it reads as one list.
+void UITask::threadScrolled(bool end) {
+  if (!_thread_list || s_th_moving) return;
+  threadBarSync();
+  // as LVGL's own (LV_SCROLLBAR_MODE_ACTIVE): while a finger scrolls it or its throw runs on
+  if (s_th_bar) lv_obj_set_hidden(s_th_bar, end || !s_th_bar_on || !lv_indev_active());
+  if (s_th_rows_n == 0) return;
+  const int32_t view = lv_obj_get_content_height(_thread_list);
+  const int oldest_skip = s_th_total > THREAD_MAX_SHOWN ? s_th_total - THREAD_MAX_SHOWN : 0;
+  int skip = _thread_skip;
+  if (lv_obj_get_scroll_top(_thread_list) < view && _thread_skip < oldest_skip)
+    skip = _thread_skip + THREAD_STEP < oldest_skip ? _thread_skip + THREAD_STEP : oldest_skip;
+  else if (lv_obj_get_scroll_bottom(_thread_list) < view && _thread_skip > 0)
+    skip = _thread_skip > THREAD_STEP ? _thread_skip - THREAD_STEP : 0;
+  if (skip == _thread_skip) return;
+  _thread_skip = skip;
+  refreshThread();
 }
 
-void UITask::threadPage(int dir) {
-  _thread_skip += dir > 0 ? THREAD_MAX_SHOWN : -THREAD_MAX_SHOWN;
-  if (_thread_skip < 0) _thread_skip = 0;
-  _thread_scroll_top = dir < 0;   // newer: read on from the top of that page
-  refreshThread();
+// The bar over the list's right edge: where the view is among all the
+// conversation's messages (those below the window, the window's built height
+// spread over its messages), as long as the view is of it.
+void UITask::threadBarSync() {
+  if (!s_th_bar || !_thread_list) return;
+  const int32_t top = lv_obj_get_scroll_top(_thread_list), bottom = lv_obj_get_scroll_bottom(_thread_list);
+  const int32_t view = lv_obj_get_content_height(_thread_list);
+  const int32_t built = top + view + bottom;
+  const int n = s_th_rows_n, total = s_th_total > n ? s_th_total : n;
+  s_th_bar_on = n > 0 && built > 0 && (total > n || built > view);
+  if (!s_th_bar_on) { lv_obj_set_hidden(s_th_bar, true); return; }
+  const float per = (float)built / n;   // px a message, on average
+  const float above = (total - _thread_skip - n) + top / per;   // messages over the view's top
+  const float shown = view / per;
+  lv_area_t lc, bc;
+  lv_obj_get_coords(_thread_list, &lc);
+  lv_obj_get_coords(lv_obj_get_parent(s_th_bar), &bc);
+  const int32_t pad_t = lv_obj_get_style_pad_top(_thread_list, LV_PART_SCROLLBAR);
+  const int32_t pad_b = lv_obj_get_style_pad_bottom(_thread_list, LV_PART_SCROLLBAR);
+  const int32_t track = lv_area_get_height(&lc) - pad_t - pad_b;
+  int32_t h = (int32_t)(track * shown / total);
+  const int32_t min_h = lv_obj_get_style_width(_thread_list, LV_PART_SCROLLBAR) * 4;
+  if (h < min_h) h = min_h;
+  if (h > track) h = track;
+  const float span = total - shown;
+  int32_t y = span > 0 ? (int32_t)((track - h) * (above < 0 ? 0 : above > span ? span : above) / span) : 0;
+  lv_obj_set_height(s_th_bar, h);
+  lv_obj_set_pos(s_th_bar, lc.x2 - bc.x1 - lv_obj_get_style_pad_right(_thread_list, LV_PART_SCROLLBAR) - lv_obj_get_width(s_th_bar) + 1,
+                 lc.y1 - bc.y1 + pad_t + y);
 }
 
 // Every 2 s on a conversation, as ui-new: the bubbles' ages ("12s", "14s").
@@ -547,13 +599,22 @@ void UITask::refreshThread() {
   _next_thread_ages_ms = millis() + 2000;   // the ages are written below
   int total = 0;
   int n = loadThreadPage(total);
+  if (_thread_skip > 0 && s_th_rows_n > 0 && total > s_th_total && !_thread_to_end) {
+    _thread_skip += total - s_th_total;   // read further up: what came in doesn't move the window
+    n = loadThreadPage(total);
+  }
   if (n == 0 && _thread_skip > 0) {   // the page went away (history trimmed)
     _thread_skip = 0;
     n = loadThreadPage(total);
   }
+  s_th_total = total;
   ContactInfo tc;
   bool room = !_thread_is_channel && MessageHistory::contactByPrefix(_thread_key, tc) && tc.type == ADV_TYPE_ROOM;
-  if (!patchThread(n, total, room)) rebuildThread(n, total, room);
+  s_th_moving = true;   // the scrolling below keeps the view: it moves no window
+  if (!patchThread(n, room)) rebuildThread(n, room);
+  s_th_moving = false;
+  _thread_to_end = false;
+  threadBarSync();
 }
 
 // Which message entry i of the loaded page is.
@@ -570,10 +631,6 @@ uint32_t UITask::threadRowState(int i) const {
   const MessageHistory& h = _core->history;
   if (_thread_is_channel) return s_th_ch[i].relay_status | (uint32_t)s_th_ch[i].path_len << 8;
   return s_th_dm[i].outgoing ? 0x100u | h.dmEffectiveStatus(s_th_dm[i]) | (uint32_t)s_th_dm[i].attempt << 16 : 0;
-}
-
-static void olderMessagesText(char* t, int sz, int left) {
-  snprintf(t, sz, i18n::Join(LV_SYMBOL_UP "  ", TR("Older messages (%d)")), left);
 }
 
 // Entry i's bubble (at the list's end) and its menu / position slots.
@@ -638,84 +695,107 @@ void UITask::buildThreadRow(int i, bool room) {
   s_th_rows[i] = { threadRowKey(i), threadRowState(i), row, age };
 }
 
-// The same page as built, with messages added at the end (the oldest dropping
-// off the top) and delivery marks changed: patched in place. False when it
-// isn't that page (built whole instead).
-bool UITask::patchThread(int n, int total, bool room) {
-  int kept = -1;   // bubbles still shown, after `drop` gone from the top
-  int drop = 0;
-  if (s_th_rows_newest && s_th_rows_n > 0 && n > 0 && _thread_skip == 0 && (total > n) == (s_older_lbl != nullptr)) {
-    for (drop = 0; drop < s_th_rows_n && kept < 0; drop++) {
-      int m = s_th_rows_n - drop;
-      if (m > n) continue;
-      bool same = true;
-      for (int r = 0; r < m && same; r++) same = s_th_rows[drop + r].key == threadRowKey(r);
-      if (same) kept = m;
-    }
-    drop--;
+// The window loaded again, laid over the bubbles built: those of messages
+// still in it kept (a changed delivery mark built anew in its place), those
+// gone deleted, the new ones built above or below. The view stays on the
+// bubble it showed at its top, or at the newest when it was there. False
+// when none is still in it (built whole instead).
+bool UITask::patchThread(int n, bool room) {
+  int a = -1, b = -1, m = 0;   // built [a, a+m) is loaded [b, b+m)
+  for (int i = 0; i < n && a < 0 && s_th_rows_n > 0; i++) {
+    const uint32_t k = threadRowKey(i);
+    for (int j = 0; j < s_th_rows_n; j++) if (s_th_rows[j].key == k) { a = j; b = i; break; }
   }
-  if (kept > 0) {
-    bool at_end = lv_obj_get_scroll_bottom(_thread_list) <= theme::PAD;   // not when reading further up
-    for (int r = 0; r < drop; r++) {
-      if (s_new_div && s_th_rows[r].key == _thread_new_key) { lv_obj_delete(s_new_div); s_new_div = nullptr; }
-      lv_obj_delete(s_th_rows[r].row);
-    }
-    memmove(s_th_rows, s_th_rows + drop, kept * sizeof(ThreadRow));
-    memmove(s_msg_meta, s_msg_meta + drop, kept * sizeof(MsgMeta));
-    for (int r = 0; r < kept; r++) {
-      if (s_th_rows[r].state == threadRowState(r)) {   // unchanged: its slots, and a fresh age
-        const ChHistEntry* ce = _thread_is_channel ? &s_th_ch[r] : nullptr;
-        char meta[32];
-        fmtMsgAge(meta, sizeof(meta), rtc_clock.getCurrentTime(), ce ? ce->timestamp : s_th_dm[r].timestamp, _prefs);
-        if (s_th_rows[r].age) setText(s_th_rows[r].age, meta);
-        s_msg_meta[r].pos = r;
-        if (s_msg_meta[r].loc >= 0 && drop > 0) { s_msg_locs[r] = s_msg_locs[r + drop]; s_msg_meta[r].loc = r; }
-        continue;
-      }
-      lv_obj_t* old = s_th_rows[r].row;   // a delivery mark changed: that bubble anew, in its place
-      buildThreadRow(r, room);
-      lv_obj_move_to_index(s_th_rows[r].row, lv_obj_get_index(old));
-      lv_obj_delete(old);
-    }
-    for (int r = kept; r < n; r++) buildThreadRow(r, room);
-    if (s_older_lbl) { char t[40]; olderMessagesText(t, sizeof(t), total - _thread_skip - n); setText(s_older_lbl, t); }
-    s_th_rows_n = s_msg_meta_n = s_msg_loc_n = n;
-    if (n > kept && at_end) {   // new messages: down to them
-      layoutNow(_thread_list);
-      lv_obj_scroll_to_y(_thread_list, LV_COORD_MAX, LV_ANIM_OFF);
-    }
-    return true;
+  if (a >= 0) while (a + m < s_th_rows_n && b + m < n && s_th_rows[a + m].key == threadRowKey(b + m)) m++;
+  // one window over another of the same conversation: they meet at the ends
+  if (m == 0 || (a > 0 && b > 0) || (a + m < s_th_rows_n && b + m < n)) return false;
+
+  // at the newest: stays there (what comes in, down to it); else on what it shows
+  const bool at_end = _thread_to_end || (_thread_skip == 0 && lv_obj_get_scroll_bottom(_thread_list) <= theme::PAD);
+  auto newAbove = [&](uint32_t key) { return _thread_new_on && !s_new_div && key == _thread_new_key; };
+  lv_obj_t* anchor = nullptr;   // the first kept bubble reaching into view
+  lv_area_t lc;
+  lv_obj_get_coords(_thread_list, &lc);
+  for (int r = a; r < a + m && !anchor; r++) {
+    lv_area_t rc;
+    lv_obj_get_coords(s_th_rows[r].row, &rc);
+    if (rc.y2 >= lc.y1) anchor = s_th_rows[r].row;
   }
-  return false;
+  if (!anchor) anchor = s_th_rows[a + m - 1].row;
+  lv_area_t ac;
+  lv_obj_get_coords(anchor, &ac);
+  const int32_t anchor_y = ac.y1;
+
+  for (int r = 0; r < s_th_rows_n; r++) {
+    if (r >= a && r < a + m) continue;
+    if (s_new_div && s_th_rows[r].key == _thread_new_key) { lv_obj_delete(s_new_div); s_new_div = nullptr; }
+    lv_obj_delete(s_th_rows[r].row);
+  }
+  memmove(s_th_rows + b, s_th_rows + a, m * sizeof(ThreadRow));
+  memmove(s_msg_meta + b, s_msg_meta + a, m * sizeof(MsgMeta));
+  memmove(s_msg_locs + b, s_msg_locs + a, m * sizeof(MsgLoc));
+  const uint32_t now = rtc_clock.getCurrentTime();
+  for (int r = b; r < b + m; r++) {
+    if (s_th_rows[r].state == threadRowState(r)) {   // unchanged: its slots, and a fresh age
+      char meta[32];
+      fmtMsgAge(meta, sizeof(meta), now, _thread_is_channel ? s_th_ch[r].timestamp : s_th_dm[r].timestamp, _prefs);
+      if (s_th_rows[r].age) setText(s_th_rows[r].age, meta);
+      s_msg_meta[r].pos = r;
+      if (s_msg_meta[r].loc >= 0) s_msg_meta[r].loc = r;
+      continue;
+    }
+    lv_obj_t* old = s_th_rows[r].row;   // a delivery mark changed: that bubble anew, in its place
+    buildThreadRow(r, room);
+    lv_obj_move_to_index(s_th_rows[r].row, lv_obj_get_index(old));
+    if (anchor == old) anchor = s_th_rows[r].row;
+    lv_obj_delete(old);
+  }
+  for (int i = b - 1; i >= 0; i--) {   // older ones over the kept, newest of them first
+    int at = lv_obj_get_index(s_th_rows[i + 1].row);
+    if (s_new_div && s_th_rows[i + 1].key == _thread_new_key) at = lv_obj_get_index(s_new_div);   // over its "New" too
+    buildThreadRow(i, room);
+    lv_obj_move_to_index(s_th_rows[i].row, at);
+  }
+  for (int i = 0; i < b; i++)   // "New" over the first unread, when it came in with them
+    if (newAbove(s_th_rows[i].key)) {
+      s_new_div = newDivider(_thread_list);
+      lv_obj_move_to_index(s_new_div, lv_obj_get_index(s_th_rows[i].row));
+    }
+  for (int i = b + m; i < n; i++) {   // newer ones below
+    if (newAbove(threadRowKey(i))) s_new_div = newDivider(_thread_list);
+    buildThreadRow(i, room);
+  }
+  s_th_rows_n = s_msg_meta_n = s_msg_loc_n = n;
+  layoutNow(_thread_list);
+  if (at_end) {
+    lv_obj_scroll_to_y(_thread_list, LV_COORD_MAX, LV_ANIM_OFF);
+  } else {
+    lv_obj_get_coords(anchor, &ac);
+    if (ac.y1 != anchor_y) lv_obj_scroll_by(_thread_list, 0, -(ac.y1 - anchor_y), LV_ANIM_OFF);
+    // what it showed above the anchor went (trimmed away): not past the list's ends
+    if (lv_obj_get_scroll_top(_thread_list) < 0) lv_obj_scroll_to_y(_thread_list, 0, LV_ANIM_OFF);
+    else if (lv_obj_get_scroll_bottom(_thread_list) < 0) lv_obj_scroll_to_y(_thread_list, LV_COORD_MAX, LV_ANIM_OFF);
+  }
+  return true;
 }
 
-// The page built whole: the "Older" button, the bubbles oldest first with the
-// "New" divider, "Newer" when paged back; scrolled to its end or top.
-void UITask::rebuildThread(int n, int total, bool room) {
+// The window built whole: the bubbles oldest first with the "New" divider;
+// scrolled to "New", else to the newest.
+void UITask::rebuildThread(int n, bool room) {
   lv_obj_clean(_thread_list);
   s_th_rows_n = 0;
-  s_older_lbl = nullptr;
-  if (total > _thread_skip + n) {
-    char t[40];
-    olderMessagesText(t, sizeof(t), total - _thread_skip - n);
-    pageButton(_thread_list, t, 1);
-    s_older_lbl = lv_obj_get_child(lv_obj_get_child(_thread_list, -1), 0);
-  }
   s_new_div = nullptr;
   for (int i = 0; i < n; i++) {   // oldest first
     if (_thread_new >= 0 && _thread_skip + n - 1 - i == _thread_new) { _thread_new_key = threadRowKey(i); _thread_new_on = true; }
-    if (_thread_new_on && !s_new_div && threadRowKey(i) == _thread_new_key && (i > 0 || s_older_lbl)) s_new_div = newDivider(_thread_list);
+    if (_thread_new_on && !s_new_div && threadRowKey(i) == _thread_new_key && (i > 0 || _thread_skip + n < s_th_total)) s_new_div = newDivider(_thread_list);
     buildThreadRow(i, room);
   }
   _thread_new = -1;
   s_th_rows_n = s_msg_meta_n = s_msg_loc_n = n;
-  s_th_rows_newest = _thread_skip == 0;   // a page back is built whole each time
-  if (_thread_skip > 0) pageButton(_thread_list, i18n::Join(LV_SYMBOL_DOWN "  ", TR("Newer messages")), -1);
   if (n == 0) label(_thread_list, TR("No messages yet"), THEME_FONT_BODY, theme::TEXT_MUTED);
   layoutNow(_thread_list);
-  lv_obj_scroll_to_y(_thread_list, _thread_scroll_top ? 0 : LV_COORD_MAX, LV_ANIM_OFF);
-  if (s_new_div && !_thread_scroll_top) lv_obj_scroll_to_view(s_new_div, LV_ANIM_OFF);   // from the bottom: "New" on top
-  _thread_scroll_top = false;
+  lv_obj_scroll_to_y(_thread_list, LV_COORD_MAX, LV_ANIM_OFF);
+  if (s_new_div && !_thread_to_end) lv_obj_scroll_to_view(s_new_div, LV_ANIM_OFF);   // from the bottom: "New" on top
 }
 
 // To the open conversation (channel or DM). The caller refreshes the thread.
@@ -741,5 +821,7 @@ void UITask::sendFromCompose() {
   if (!sendThreadText(text)) return;
   lv_textarea_set_text(_compose_ta, "");
   setKeyboardVisible(false);
+  _thread_skip = 0;   // down to it, however far up the window was
+  _thread_to_end = true;
   refreshThread();
 }

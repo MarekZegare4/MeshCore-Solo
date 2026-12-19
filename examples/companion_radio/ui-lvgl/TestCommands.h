@@ -52,6 +52,41 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     return true;
   }
   // "shot": a screenshot to the card, as the quick panel's; "> <the toast it left>".
+  // "thread": the open conversation's window (ThreadView.h): "> <skip>,<built>,<total>,<scroll
+  // top>,<scroll bottom>,<bar shown>,<bar y>,<bar h>|<oldest built>|<the one at the view's top>|
+  // <newest built>" (channel texts as filed, "Sender: body").
+  // "chat <slot>": that channel's conversation, as the Chats list opens it.
+  if (!strncmp(command, "chat ", 5)) {
+    ChannelDetails ch;
+    const int slot = atoi(command + 5);
+    if (slot < 0 || slot >= MAX_GROUP_CHANNELS || !the_mesh.getChannel(slot, ch) || !ch.name[0]) {
+      snprintf(reply, n, "Error, no channel %d", slot);
+      return true;
+    }
+    usbTap(false);
+    openChannel((uint8_t)slot);
+    snprintf(reply, n, "OK");
+    return true;
+  }
+  if (!strcmp(command, "thread")) {
+    if (_screen != SCR_THREAD || !_thread_list) { snprintf(reply, n, "Error, no conversation open"); return true; }
+    layoutNow(_thread_list);
+    auto text = [&](int i) -> const char* { return i < 0 || i >= s_th_rows_n ? "" : _thread_is_channel ? s_th_ch[i].text : s_th_dm[i].text; };
+    int top = -1;
+    lv_area_t lc;
+    lv_obj_get_coords(_thread_list, &lc);
+    for (int r = 0; r < s_th_rows_n && top < 0; r++) {
+      lv_area_t rc;
+      lv_obj_get_coords(s_th_rows[r].row, &rc);
+      if (rc.y1 >= lc.y1) top = r;   // the first wholly from the top down
+    }
+    const bool bar = s_th_bar && !lv_obj_is_hidden(s_th_bar);
+    snprintf(reply, n, "> %d,%d,%d,%d,%d,%d,%d,%d|%s|%s|%s", _thread_skip, s_th_rows_n, s_th_total,
+             (int)lv_obj_get_scroll_top(_thread_list), (int)lv_obj_get_scroll_bottom(_thread_list), bar ? 1 : 0,
+             s_th_bar ? (int)lv_obj_get_y(s_th_bar) : 0, s_th_bar ? (int)lv_obj_get_height(s_th_bar) : 0,
+             text(0), text(top), text(s_th_rows_n - 1));
+    return true;
+  }
   if (!strcmp(command, "shot")) {
     takeScreenshot();
     snprintf(reply, n, "> %s", _toast ? lv_label_get_text(lv_obj_get_child(_toast, 0)) : "");

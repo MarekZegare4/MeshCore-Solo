@@ -604,6 +604,25 @@ public:
   }
 #endif
 
+  // A channel deleted: its messages leave the ring (the rest close up, oldest
+  // first as before) and its unread count goes. The ring knows a channel only
+  // by its slot, so a channel put in that slot later would show them as its
+  // own; the archives (the L1's flash, the L2's card) file them by the
+  // channel's key and keep them.
+  void forgetChannel(int ch) {
+    if (ch < 0 || ch >= MAX_GROUP_CHANNELS) return;
+    int kept = 0;
+    for (int i = 0; i < _hist_count; i++) {
+      const int from = (_hist_head + i) % CH_HIST_MAX;
+      if (_hist[from].ch_idx == (uint8_t)ch) continue;
+      const int to = (_hist_head + kept) % CH_HIST_MAX;
+      if (to != from) _hist[to] = _hist[from];
+      kept++;
+    }
+    _hist_count = kept;
+    setChUnread(ch, 0);
+  }
+
   // Forget every message (L2: Settings > Storage > Delete message history).
   void clearAll() {
     _hist_head = _hist_count = _dm_hist_head = _dm_hist_count = 0;

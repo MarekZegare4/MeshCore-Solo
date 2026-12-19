@@ -394,7 +394,7 @@ public:
   void nodeNameDone(bool ok);
   void powerPopup(bool restart);
   void unlockScreen();
-  void threadPage(int dir);           // +1 older, -1 newer
+  void threadScrolled(bool end);      // the conversation scrolled (ThreadView.h)
   // Saved trails on the SD card (NavMap.h)
   bool saveTrailToCard(char* name_out, size_t n);
   void savedTrailsPopup();
@@ -601,8 +601,9 @@ private:
   uint32_t threadRowKey(int i) const;     // ThreadView.h: refreshThread()'s pieces
   uint32_t threadRowState(int i) const;
   void buildThreadRow(int i, bool room);
-  bool patchThread(int n, int total, bool room);
-  void rebuildThread(int n, int total, bool room);
+  bool patchThread(int n, bool room);
+  void rebuildThread(int n, bool room);
+  void threadBarSync();
   void refreshThreadAges();
   uint32_t threadSignature() const;
   void buildClock();
@@ -735,8 +736,8 @@ private:
 
   // Open conversation (SCR_THREAD)
   bool     _thread_is_channel = false;
-  int      _thread_skip = 0;          // newest messages above the page shown (Older / Newer)
-  bool     _thread_scroll_top = false;
+  int      _thread_skip = 0;          // newest messages below the 50 built (the window moves as it scrolls)
+  bool     _thread_to_end = false;    // the next refresh scrolls down to the newest (a message sent)
   int      _thread_new = -1;          // on opening: newest-first index of the first unread (-1: none)
   uint32_t _thread_new_key = 0;       // and that message, marked with "New" while the thread is open
   bool     _thread_new_on = false;
