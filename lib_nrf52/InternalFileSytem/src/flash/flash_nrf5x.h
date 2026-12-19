@@ -53,6 +53,10 @@ int flash_nrf5x_read (void* dst, uint32_t src, uint32_t len);
 extern volatile int32_t  flash_nrf5x_cut_in;
 extern volatile uint32_t flash_nrf5x_ops;
 void flash_nrf5x_cut_point (void);
+// The page cache's rewrites (a 4 KB page erased and programmed for blocks
+// smaller than a page), and of them the ones that had to erase: a bit going
+// from 0 to 1 (the others only programmed bits to 0, no erase was needed).
+extern volatile uint32_t flash_cache_rewrites, flash_cache_erases;
 #endif
 
 //--------------------------------------------------------------------+
