@@ -1220,6 +1220,35 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     snprintf(reply, n, "OK");
     return true;
   }
+  // "chadd <slot> <name>": a channel of that name in the slot, its secret
+  // made up from the name (for screenshots of channels beside contacts).
+  if (!strncmp(cmd, "chadd ", 6)) {
+    int slot = -1, at = 0;
+    if (sscanf(cmd + 6, "%d %n", &slot, &at) != 1 || slot < 0 || slot >= MAX_GROUP_CHANNELS || !cmd[6 + at]) {
+      snprintf(reply, n, "Error, chadd <slot> <name>");
+      return true;
+    }
+    ChannelDetails ch;
+    memset(&ch, 0, sizeof(ch));
+    strncpy(ch.name, cmd + 6 + at, sizeof(ch.name) - 1);
+    for (int i = 0; i < 16; i++) ch.channel.secret[i] = (uint8_t)(ch.name[i % strlen(ch.name)] + 31 * i + slot);
+    snprintf(reply, n, the_mesh.setChannelLocal((uint8_t)slot, ch) ? "OK" : "Error, not set");
+    return true;
+  }
+  // "dmadd <name>": a chat contact of that name with one message in from it.
+  if (!strncmp(cmd, "dmadd ", 6) && cmd[6]) {
+    ContactInfo c;
+    memset(&c, 0, sizeof(c));
+    strncpy(c.name, cmd + 6, sizeof(c.name) - 1);
+    for (int i = 0; i < PUB_KEY_SIZE; i++) c.id.pub_key[i] = (uint8_t)(c.name[i % strlen(c.name)] * 7 + i);
+    c.type = ADV_TYPE_CHAT;
+    c.out_path_len = OUT_PATH_UNKNOWN;
+    c.lastmod = rtc_clock.getCurrentTime();
+    if (!the_mesh.addContact(c)) { snprintf(reply, n, "Error, not added"); return true; }
+    core.addDMMsg(c.id.pub_key, false, "Hi", c.lastmod);
+    snprintf(reply, n, "OK");
+    return true;
+  }
   if (!strcmp(cmd, "lastch")) {
     const MessageHistory& h = core.history;
     if (h.chHistCount() == 0) { snprintf(reply, n, "> none"); return true; }

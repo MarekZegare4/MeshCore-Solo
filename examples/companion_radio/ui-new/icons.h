@@ -1012,6 +1012,13 @@ MINI_ICON(ICON_PG_TOOLS, 9,   // wrench, open jaw top right
   packRow("..##....."),
   packRow(".##......"),
   packRow("##......."));
+MINI_ICON(ICON_CHANNEL, 9,   // two people: a channel, beside contacts
+  packRow(".##...##."),
+  packRow(".##...##."),
+  packRow("........."),
+  packRow("####.####"),
+  packRow("####.####"),
+  packRow("####.####"));
 MINI_ICON(ICON_PG_MSG, 9,   // speech bubble with three dots
   packRow("#########"),
   packRow("#.......#"),
@@ -1095,6 +1102,12 @@ MINI_ICON(ICON_PG_TOOLS, 7,   // wrench, open jaw top right
   packRow("..##..."),
   packRow(".##...."),
   packRow("##....."));
+MINI_ICON(ICON_CHANNEL, 7,   // two people: a channel, beside contacts
+  packRow("##...##"),
+  packRow("##...##"),
+  packRow("......."),
+  packRow("###.###"),
+  packRow("###.###"));
 MINI_ICON(ICON_PG_MSG, 7,   // speech bubble with three dots
   packRow("#######"),
   packRow("#.....#"),
@@ -1160,6 +1173,11 @@ MINI_ICON(ICON_PG_TOOLS, 6,   // wrench on the diagonal, open jaw top right: too
   packRow("..##.."),
   packRow(".##..."),
   packRow("##...."));
+MINI_ICON(ICON_CHANNEL, 7,   // two people: a channel, beside contacts
+  packRow(".#...#."),
+  packRow("......."),
+  packRow("###.###"),
+  packRow("###.###"));
 MINI_ICON(ICON_PG_MSG, 7,   // speech bubble with three dots: messages
   packRow("#######"),
   packRow("#.#.#.#"),
@@ -1736,6 +1754,18 @@ inline int favStarWidth(DisplayDriver& d) {
 }
 inline void drawFavStar(DisplayDriver& d, int x, int top_y) {
   miniIconDraw(d, x, top_y, ICON_PG_STAR);
+}
+
+// A channel's marker before its name where channels and contacts share a list
+// (Home's quick panel, the favourite tiles). Its name stays as it was given:
+// a hashtag channel's '#' is its mark, any other channel gets the icon.
+// Width includes the gap to the name.
+inline bool chMarked(const char* name) { return name[0] != '#'; }
+inline int channelMarkWidth(DisplayDriver& d) {
+  return ICON_CHANNEL.w * miniIconScale(d) + 2;
+}
+inline void drawChannelMark(DisplayDriver& d, int x, int top_y) {
+  miniIconDraw(d, x, top_y, ICON_CHANNEL);
 }
 
 // Multi-select toggle glyph -- an outlined box, filled solid when `on`, same

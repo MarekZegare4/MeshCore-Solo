@@ -852,8 +852,7 @@ class MessagesScreen : public UIScreen {
       if (_task->favouriteSlotKind(s) == NodePrefs::FAV_KIND_CHANNEL) {
         ChannelDetails ch;
         if (the_mesh.getChannel(pfx[0], ch) && ch.name[0]) {
-          nm[0] = '#';
-          DisplayDriver::translateUTF8Static(nm + 1, chanctl::bareName(ch.name), sizeof(nm) - 1);
+          DisplayDriver::translateUTF8Static(nm, ch.name, sizeof(nm));   // as named
         }
       } else {
         for (int idx = MAX_ANON_CONTACTS; ; idx++) {

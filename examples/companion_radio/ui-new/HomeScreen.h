@@ -290,7 +290,7 @@ class HomeScreen : public UIScreen {
         ChannelDetails cd;
         if (!the_mesh.getChannel(c[k].ch, cd) || !cd.name[0]) continue;
         r.ch = c[k].ch;
-        textfit::fmt(r.name, sizeof(r.name), "#%s", chanctl::bareName(cd.name));
+        textfit::copy(r.name, sizeof(r.name), cd.name);   // as named, see chMarked()
         r.n = _task->getChannelUnread(r.ch);
         r.overflow = r.n > 0 && _task->getChannelUnreadOverflow(r.ch);
       } else {
@@ -432,7 +432,9 @@ class HomeScreen : public UIScreen {
         }
         case Q_BADGE: {
           const int bw = d.unreadBadgeWidth(r.n, r.overflow);
-          d.drawTextEllipsized(m, y, W - 2 * m - bw - 4, r.label);
+          const int cw = r.act == QA_CHAT && r.is_ch && chMarked(r.label) ? channelMarkWidth(d) : 0;
+          if (cw) drawChannelMark(d, m, y);
+          d.drawTextEllipsized(m + cw, y, W - 2 * m - bw - 4 - cw, r.label);
           d.drawUnreadBadge(W - m, y, r.n, sel, r.overflow);
           break;
         }
@@ -1577,6 +1579,7 @@ public:
         uint8_t unread   = 0;
         bool    overflow = false;
         bool    resolved = false;
+        bool    ch_mark  = false;   // a channel without a hashtag: the icon before its name
         uint32_t last_ts = 0;                 // heard from / last post, for a tall card
         int32_t  plat = 0, plon = 0;          // a contact's advertised position
         const char* last_text = nullptr;      // the newest message, for a big card
@@ -1586,10 +1589,10 @@ public:
           uint8_t ch_idx = prefix[0];
           ChannelDetails ch;
           if (the_mesh.getChannel(ch_idx, ch) && ch.name[0]) {
-            // '#' marks a channel apart from a contact tile — the two share the
-            // grid and Enter does something different on each.
-            name[0] = '#';
-            display.translateUTF8ToBlocks(name + 1, chanctl::bareName(ch.name), sizeof(name) - 1);
+            // The channel mark sets a channel apart from a contact tile -- the
+            // two share the grid and Enter does something different on each.
+            display.translateUTF8ToBlocks(name, ch.name, sizeof(name));
+            ch_mark = chMarked(name);
             unread   = _task->getChannelUnread(ch_idx);
             overflow = unread > 0 && _task->getChannelUnreadOverflow(ch_idx);
             resolved = true;
@@ -1636,9 +1639,11 @@ public:
           // for a contact with a position, how far away it is.
           const bool tall = th >= 3 * line_h + 6;
           int name_y     = tall ? ty + 3 : ty + (th - line_h) / 2;
-          int name_max_w = tw - 6 - bw;
+          const int cw   = ch_mark ? channelMarkWidth(display) : 0;
+          int name_max_w = tw - 6 - bw - cw;
           if (name_max_w < 6) name_max_w = 6;
-          int r = display.drawTextEllipsized(tx + 3, name_y, name_max_w, name, sel);
+          if (cw) drawChannelMark(display, tx + 3, name_y);
+          int r = display.drawTextEllipsized(tx + 3 + cw, name_y, name_max_w, name, sel);
           if (sel && r > 0) mq_delay = r;
           if (unread > 0)
             display.drawUnreadBadge(tx + tw - 3, name_y, unread, sel, overflow);
