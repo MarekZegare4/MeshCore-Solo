@@ -5,10 +5,6 @@
 #include "helpers/ESP32Board.h"
 #include <driver/rtc_io.h>
 
-#define PIN_VBAT_READ 10
-#define BATTERY_SAMPLES 8
-#define ADC_MULTIPLIER (2.0f * 3.3f * 1000)
-
 class CardputerADVBoard : public ESP32Board {
 public:
   void begin();
@@ -36,21 +32,8 @@ public:
     esp_deep_sleep_start(); // CPU halts here and never returns!
   }
 
-  uint16_t getBattMilliVolts() {
-    #if defined(PIN_VBAT_READ) && defined(ADC_MULTIPLIER)
-      analogReadResolution(12);
-
-      uint32_t raw = 0;
-      for (int i = 0; i < BATTERY_SAMPLES; i++) {
-        raw += analogRead(PIN_VBAT_READ);
-      }
-
-      raw = raw / BATTERY_SAMPLES;
-      return (ADC_MULTIPLIER * raw) / 4096;
-    #else
-      return 0;
-    #endif
-  }
+  // getBattMilliVolts(): ESP32Board's, the calibrated ADC reading on G10
+  // through the 1:2 divider (M5Unified reads it the same way).
 
   const char* getManufacturerName() const{
     return "M5Stack Cardputer ADV";
