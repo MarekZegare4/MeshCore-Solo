@@ -33,7 +33,7 @@ characters, so the keyboard alphabet settings don't apply to it.
 
 Settings › Keyboard › **Ext. KB**: **Full** keeps the on-screen grid, so the
 CardKB and the joystick can be mixed; **Compact** hides it, the arrows move the
-text cursor and Enter submits. Compact needs no joystick at all.
+text cursor (left / right a character, up / down a word) and Enter submits. Compact needs no joystick at all.
 
 ### Wired joystick
 
@@ -61,17 +61,18 @@ Ext. KB = Compact.
 
 ### Built-in keyboards
 
-The Cardputer ADV's QWERTY keyboard works as a [CardKB](#cardkb), with
-Settings › Keyboard › **Ext. KB** too. Its arrows are printed on `;` `.` `,` `/`:
+The Cardputer ADV types straight into a text field, with no on-screen grid
+(like the [CardKB](#cardkb)'s Compact layout, always). Its arrows are printed
+on `;` `.` `,` `/`:
 
 | Key | Does |
 | --- | ---- |
-| `;` `.` `,` `/` | Up, down, left, right outside a text field; with **Fn** everywhere |
+| `;` `.` `,` `/` | Up, down, left, right outside a text field; with **Fn** everywhere (in a text field they move the cursor: a character left / right, a word back / on) |
 | `` ` `` (Esc), Backspace | Back outside a text field; **Fn+`** everywhere |
-| Enter | Enter |
-| **Fn+Enter** | Submits the field |
-| **Fn+letter** | Accents for that letter |
-| **Tab** | Hold Enter (options menus) |
+| Enter | Enter; in a text field sends it |
+| **Alt+letter** | Polish letters, as on a Polish PC keyboard: Alt+A ą, C ć, E ę, L ł, N ń, O ó, S ś, Z ż, X ź; with Shift the capital |
+| **Fn+letter** | Accents for that letter (Fn+A → á à ä…) |
+| **Tab** | Hold Enter (options menus); in a text field the placeholders |
 | **Fn+Backspace** | Locks / unlocks the screen |
 
 In a text field `;` `.` `,` `/` `` ` `` type themselves and Backspace

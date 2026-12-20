@@ -20,6 +20,16 @@
 // otherwise insert a stray character since direct typing never touches the
 // grid.
 #define KEY_KB_ENTER       0x05
+// Alt+<letter> on a built-in keyboard (the Cardputer ADV): a Polish letter, as on
+// the Polish (programmer's) PC layout -- Alt+a = ą ... Alt+z = ż, Alt+x = ź.
+// KEY_ALT_LETTER + the letter's index in KEY_ALT_LETTERS, + KEY_ALT_COUNT with
+// Shift; KeyboardWidget turns the code into the letter (KB_ALT_LETTERS).
+#define KEY_ALT_LETTER     0xC0
+#define KEY_ALT_LETTERS    "acelnoszx"
+#define KEY_ALT_COUNT      9
+static inline bool keyIsAltLetter(char c) {
+  return (uint8_t)c >= KEY_ALT_LETTER && (uint8_t)c < KEY_ALT_LETTER + 2 * KEY_ALT_COUNT;
+}
 
 // "Previous"/"Next" navigation keys: the directional key and its rotary-encoder
 // twin. Decrement / increment a value, or step a selection. (Cancel and the

@@ -243,6 +243,23 @@ static int kbUtf8CharBytesAt(const char* buf, int pos, int len) {
 // (Slovak) are l/r with an acute, not i/e variants, so they're filed there.
 // The table itself is shared with every frontend (ui-core/KeyboardData.h).
 static const char* const* const KB_ACCENT_VARIANTS = kbd::LATIN_VARIANTS;
+
+// A full keyboard built into the device (the Cardputer ADV) types every key
+// itself and has no joystick, so a text field never shows the on-screen grid:
+// always the CardKB's Compact layout, whatever Settings say (the setting is
+// the CardKB's only).
+#if defined(CARDPUTER_ADV)
+  #define KB_BUILTIN_KEYBOARD 1
+#else
+  #define KB_BUILTIN_KEYBOARD 0
+#endif
+
+// KEY_ALT_LETTER's letters (helpers/ui/UIScreen.h), in KEY_ALT_LETTERS' order:
+// lower case, then capitals.
+static const char* const KB_ALT_LETTERS[2 * KEY_ALT_COUNT] = {
+  "ą", "ć", "ę", "ł", "ń", "ó", "ś", "ż", "ź",
+  "Ą", "Ć", "Ę", "Ł", "Ń", "Ó", "Ś", "Ż", "Ź",
+};
 static int findAccentGroup(char base) { return kbd::latinGroup(base); }
 
 static const int KB_PH_MAX     = 20;  // max placeholders in list (PopupMenu::PM_MAX_ITEMS=24 is the hard ceiling)
@@ -576,8 +593,9 @@ struct KeyboardWidget {
                     // free -- its KEY_UP entry point already clears t9_cell.)
     if (key == KEY_LEFT)       { if (cursor_pos > 0)   cursor_pos -= kbUtf8LastCharBytes(buf, cursor_pos); }
     else if (key == KEY_RIGHT) { if (cursor_pos < len) cursor_pos += kbUtf8CharBytesAt(buf, cursor_pos, len); }
-    else if (key == KEY_UP)    { cursor_pos = 0; }
-    else if (key == KEY_DOWN)  { cursor_pos = len; }
+    // Up / down: a word back / on, as in cursor mode.
+    else if (key == KEY_UP)    { cursor_pos = wordStartBefore(cursor_pos); }
+    else if (key == KEY_DOWN)  { cursor_pos = wordEndAfter(cursor_pos); }
   }
 
   // Word steps for cursor mode: back to the start of the word before the
@@ -645,7 +663,7 @@ struct KeyboardWidget {
     const int lh      = display.getLineHeight();
     const int cw      = display.getCharWidth();
     const int cell_w  = display.width() / cols;
-    bool compact_ui = prefs && prefs->keyboard_cardkb_compact;
+    bool compact_ui = KB_BUILTIN_KEYBOARD || (prefs && prefs->keyboard_cardkb_compact);
     // compact: don't stretch cells beyond lh; freed vertical space goes to preview lines.
     // Compact mode only ever draws 2 short hint lines (no grid, no status line
     // -- see below), but reserves at least as much height as the smallest real
@@ -851,7 +869,8 @@ struct KeyboardWidget {
           display.drawTextCentered(display.width() / 2, chars_y, TR("<> char  ^v word"));
         } else {
           display.drawTextCentered(display.width() / 2, chars_y, TR("Tab: placeholders"));
-          display.drawTextCentered(display.width() / 2, chars_y + lh, TR("Fn+letter: accent"));
+          display.drawTextCentered(display.width() / 2, chars_y + lh,
+                                   KB_BUILTIN_KEYBOARD ? TR("Alt: Polish  Fn: accent") : TR("Fn+letter: accent"));
         }
       } else if (input_mode_hint) {
         char hint[40];
@@ -1308,6 +1327,13 @@ struct KeyboardWidget {
     }
     if (c >= 0x20 && c <= 0x7E) {
       insertTyped(c);
+      return NONE;
+    }
+    if (keyIsAltLetter(c)) {   // a built-in keyboard's Alt+<letter>: its Polish letter
+      if (!isPin()) {
+        t9_cell = -1;
+        insertGlyph(KB_ALT_LETTERS[(uint8_t)c - KEY_ALT_LETTER], false);
+      }
       return NONE;
     }
 

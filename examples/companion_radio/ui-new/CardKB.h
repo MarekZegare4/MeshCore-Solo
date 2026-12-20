@@ -185,7 +185,8 @@ void UITask::handleCardKBByte(uint8_t raw) {
   // Compact, so none of this applies once inPlainGridState() is false --
   // arrows/Tab fall through to their normal meaning there (e.g. arrows drive
   // the placeholder/accent popup's own selection).
-  bool compact_grid = _node_prefs && _node_prefs->keyboard_cardkb_compact && _kb.inPlainGridState();
+  bool compact_grid = (KB_BUILTIN_KEYBOARD || (_node_prefs && _node_prefs->keyboard_cardkb_compact)) &&
+                      _kb.inPlainGridState();
 
   char key;
   if (raw == 0xA3) {          // Fn+Enter -- submit the field
@@ -241,12 +242,16 @@ void UITask::handleCardKBByte(uint8_t raw) {
 }
 
 #if defined(CARDPUTER_ADV)
-// The Cardputer's arrows are printed on ; . , / and Esc on `, and reached with
-// Fn (its driver, CardputerKeyboard.cpp). Outside a text field those keys
-// type nothing, so there they are the arrows and Back without Fn, Backspace
-// Back too; in a text field they type, as on a CardKB.
+// The Cardputer's own keyboard (its driver, CardputerKeyboard.cpp). A text
+// field is always typed into directly (KB_BUILTIN_KEYBOARD: no on-screen grid),
+// so plain Enter sends it and Fn + ; . , / move the text cursor, as in the
+// CardKB's Compact layout; Alt+<letter> types a Polish letter. Its arrows are
+// printed on ; . , / and Esc on `, and reached with Fn: outside a text field
+// those keys type nothing, so there they are the arrows and Back without Fn,
+// Backspace Back too, and Alt+<letter> does nothing.
 void UITask::handleCardputerKey(uint8_t k) {
   if (!_kb.isVisible()) {
+    if (keyIsAltLetter((char)k)) return;
     switch (k) {
       case ';':  k = (uint8_t)KEY_UP;    break;
       case '.':  k = (uint8_t)KEY_DOWN;  break;

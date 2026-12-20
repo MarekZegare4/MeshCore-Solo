@@ -8323,40 +8323,44 @@ msgstr ""
 msgid "no data"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:329
-#: examples/companion_radio/ui-new/KeyboardWidget.h:330
-#: examples/companion_radio/ui-new/KeyboardWidget.h:464
+#: examples/companion_radio/ui-new/KeyboardWidget.h:346
+#: examples/companion_radio/ui-new/KeyboardWidget.h:347
+#: examples/companion_radio/ui-new/KeyboardWidget.h:481
 msgid "Placeholder:"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:781
+#: examples/companion_radio/ui-new/KeyboardWidget.h:799
 #, c-format
 msgid "%d left"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:851
-#: examples/companion_radio/ui-new/KeyboardWidget.h:908
+#: examples/companion_radio/ui-new/KeyboardWidget.h:869
+#: examples/companion_radio/ui-new/KeyboardWidget.h:927
 msgid "<> char  ^v word"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:853
+#: examples/companion_radio/ui-new/KeyboardWidget.h:871
 msgid "Tab: placeholders"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:854
+#: examples/companion_radio/ui-new/KeyboardWidget.h:873
+msgid "Alt: Polish  Fn: accent"
+msgstr ""
+
+#: examples/companion_radio/ui-new/KeyboardWidget.h:873
 msgid "Fn+letter: accent"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:858
+#: examples/companion_radio/ui-new/KeyboardWidget.h:877
 #, c-format
 msgid "FN: %s"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1208
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1227
 msgid "Hold:type 2s:back"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1208
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1227
 msgid "Hold:pick 2s:cancel"
 msgstr ""
 

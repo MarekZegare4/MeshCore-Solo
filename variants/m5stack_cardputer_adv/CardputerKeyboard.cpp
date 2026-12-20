@@ -24,7 +24,7 @@
 #define TCA_CODE_CTRL   4   // egyelőre nincs funkció
 #define TCA_CODE_SHIFT  7
 #define TCA_CODE_OPT    8   // egyelőre nincs funkció
-#define TCA_CODE_ALT    14  // egyelőre nincs funkció
+#define TCA_CODE_ALT    14  // Alt+<letter>: a Polish letter (KEY_ALT_LETTER)
 
 // --- modifier állapot flag-ek ---
 static bool mod_fn    = false;
@@ -48,15 +48,17 @@ static uint8_t tca_read(uint8_t reg) {
   return Wire.available() ? Wire.read() : 0;
 }
 
-// Map a TCA8418 key-event number to a UI value. The keys come out as the
-// M5Stack CardKB's bytes (ui-new/CardKB.h, UITask::handleCardKBByte()), so
-// this keyboard works as a CardKB does: Esc (`), Enter, Backspace, Tab (the
-// Hold-Enter menu), printable ASCII, and for Fn: the arrows (; . , /),
-// Fn+Enter to submit a text field (0xA3), Fn+Backspace to lock or unlock
-// (0x80, CardKB's Fn+Esc) and Fn+<letter> for its accents (0x80 + CardKB's
-// key index, see fnLetter()). Outside a text field UITask turns the plain
-// arrow keys and Esc / Backspace into directions and Back
-// (UITask::handleCardputerKey()), since the arrows are printed on them.
+// Map a TCA8418 key-event number to a UI value: Esc (`), Enter, Backspace,
+// Tab (the Hold-Enter menu), printable ASCII, and for Fn: the arrows
+// (; . , /), Fn+Enter (0xA3), Fn+Backspace to lock or unlock (0x80) and
+// Fn+<letter> for its accent popup (0x80 + CardKB's key index, see
+// fnLetter()); Alt+<letter> gives a Polish letter (KEY_ALT_LETTER, see
+// altLetter()). The bytes are the CardKB's where it has the key, but the
+// keyboard has handling of its own (UITask::handleCardputerKey()): a text
+// field is always typed into directly, never through the on-screen grid, so
+// plain Enter sends; outside a text field the plain arrow keys and
+// Esc / Backspace are directions and Back, since the arrows are printed on
+// them.
 // normal
 static const unsigned char keymap[7*8] = {
   '`', '\t', 0, 0,
@@ -121,6 +123,13 @@ static unsigned char fnLetter(unsigned char c) {
   return 0;
 }
 
+// Alt+<letter> (Shift for the capital): KEY_ALT_LETTER + its place in
+// KEY_ALT_LETTERS (helpers/ui/UIScreen.h). 0: no Polish letter on that key.
+static unsigned char altLetter(unsigned char c, bool shift) {
+  const char* hit = c ? strchr(KEY_ALT_LETTERS, c) : nullptr;
+  if (!hit) return 0;
+  return (unsigned char)(KEY_ALT_LETTER + (hit - KEY_ALT_LETTERS) + (shift ? KEY_ALT_COUNT : 0));
+}
 
 static void keypad_init() {
   tca_write(TCA8418_REG_CFG, 0x00);                 // scanner off
@@ -175,7 +184,8 @@ char tca8418_keypad_read() {
   uint8_t key_index = row * 8 + col;
   if (key_index >= 7*8) return 0;   // védelem, ha valamiért kilógna
 
-  // Fn before Shift; Ctrl / Opt / Alt have no map of their own
+  // Fn, then Alt, then Shift; Ctrl / Opt have no map of their own
+  if (mod_alt && !mod_fn) return (char)altLetter(keymap[key_index], mod_shift);
   if (mod_fn) {
     unsigned char l = fnLetter(keymap[key_index]);
     return (char)(l ? l : keymapFN[key_index]);
