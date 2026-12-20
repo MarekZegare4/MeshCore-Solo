@@ -12,7 +12,7 @@ same with nothing plugged in.
 | GAT562 Mesh Tracker Pro | — | built in |
 | Heltec V3 / V4 | soldered (below) | soldered (below) |
 | MuziWorks Base + Super IO | — | built in (and a Back button) |
-| Heltec Mesh Node T1 | — ([one button](./one-button.md)) | — |
+| Heltec Mesh Node T1 | — ([one button](./one-button.md) and the function key) | — |
 | ProMicro | on the main I2C bus (or [one button](./one-button.md) on P1.00) | — |
 | LilyGO T-Echo | — ([one button](./one-button.md) and the touch key) | — |
 | Cardputer ADV, T-Echo Lite + KeyShield, Simpson | built-in keyboard instead | — |
@@ -176,7 +176,8 @@ build is `solo-<version>-GAT562-Mesh-Tracker-Pro.uf2`.
 
 *Experimental.* The 0.96" 160 × 80 LCD in the 6 × 9 font (26 × 8
 characters); Settings › Display › Text size doubles it. Its user button
-runs the whole interface ([One button](./one-button.md)). The build is
+runs the whole interface ([One button](./one-button.md)); the function key
+beside it is Back. The build is
 `solo-<version>-Heltec-t1.uf2`.
 
 ## Simpson
