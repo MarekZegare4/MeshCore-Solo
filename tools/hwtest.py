@@ -37,6 +37,7 @@ import re
 import struct
 import subprocess
 import sys
+import signal
 import time
 import traceback
 from pathlib import Path
@@ -2889,7 +2890,17 @@ def suite(d, args, want):
     return results, out
 
 
+def stop_as_exit(signum, frame):
+    raise SystemExit(f"stopped (signal {signum})")
+
+
 def main():
+    # A test that changes the device puts it back in its `finally`, which a
+    # SIGTERM or SIGHUP (a stopped task, a closed terminal) skips as Python
+    # takes them: channel 0 was left as "Public hw" on the L1 (seen 2026-12-20).
+    # Raised as SystemExit they unwind like Ctrl-C does.
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, stop_as_exit)
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--port")
     ap.add_argument("--flash", metavar="ENV", help="build this PlatformIO env (a test build) and flash it first")
