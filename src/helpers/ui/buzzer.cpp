@@ -349,7 +349,7 @@ void genericBuzzer::setVolume(uint8_t level) {
 #elif defined(BUZZER_I2S)
 
 // ---------------------------------------------------------------------------
-// I2S codec path -- a speaker behind an ES8311 (Wio Tracker L2). An audio
+// I2S codec path -- a speaker behind an ES8311 (Wio Tracker L2, Cardputer ADV). An audio
 // task synthesises a sine per note and counts samples to end it, so timing
 // holds however long the UI loop stalls (map tiles, SD). The task only
 // touches I2S; the codec (I2C) and the amp (the board's IO expander, I2C
@@ -362,6 +362,13 @@ void genericBuzzer::setVolume(uint8_t level) {
   #include <driver/i2s_std.h>   // Arduino-ESP32 3.x (the legacy driver goes in IDF 6)
 #else
   #include <driver/i2s.h>
+#endif
+
+// No MCLK pin (the Cardputer ADV): the codec makes its clock from BCLK.
+#ifdef PIN_I2S_MCLK
+  static const bool MCLK_FROM_BCK = false;
+#else
+  static const bool MCLK_FROM_BCK = true;
 #endif
 
 #ifndef AUDIO_AMP_SETTLE_MS
@@ -413,7 +420,11 @@ static bool i2sInstall() {
   sc.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(SAMPLE_RATE);
   sc.clk_cfg.mclk_multiple = I2S_MCLK_MULTIPLE_256;
   sc.slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
+#ifdef PIN_I2S_MCLK
   sc.gpio_cfg.mclk = (gpio_num_t)PIN_I2S_MCLK;
+#else
+  sc.gpio_cfg.mclk = I2S_GPIO_UNUSED;
+#endif
   sc.gpio_cfg.bclk = (gpio_num_t)PIN_I2S_BCK;
   sc.gpio_cfg.ws = (gpio_num_t)PIN_I2S_WS;
   sc.gpio_cfg.dout = (gpio_num_t)PIN_I2S_DOUT;
@@ -440,7 +451,11 @@ static void i2sWrite(const void* src, size_t n, uint32_t ms) {
 static void i2sStop() {
   if (!s_tx) return;
   i2sUninstall();
+#ifdef PIN_I2S_MCLK
   const int pins[] = { PIN_I2S_MCLK, PIN_I2S_BCK, PIN_I2S_WS, PIN_I2S_DOUT };
+#else
+  const int pins[] = { PIN_I2S_BCK, PIN_I2S_WS, PIN_I2S_DOUT };
+#endif
   for (int p : pins) { gpio_reset_pin((gpio_num_t)p); pinMode(p, OUTPUT); digitalWrite(p, LOW); }
 }
 static void i2sRestart() { if (!s_tx) i2sInstall(); }
@@ -458,7 +473,11 @@ static bool i2sInstall() {
   cfg.tx_desc_auto_clear = true;
   cfg.mclk_multiple = I2S_MCLK_MULTIPLE_256;
   i2s_pin_config_t pins = {};
+#ifdef PIN_I2S_MCLK
   pins.mck_io_num = PIN_I2S_MCLK;
+#else
+  pins.mck_io_num = I2S_PIN_NO_CHANGE;
+#endif
   pins.bck_io_num = PIN_I2S_BCK;
   pins.ws_io_num = PIN_I2S_WS;
   pins.data_out_num = PIN_I2S_DOUT;
@@ -486,8 +505,8 @@ bool genericBuzzer::_i2sBegin() {
 
   if (!i2sInstall()) return false;
 
-  // MCLK is running now, so the codec's clock tree comes up with it.
-  if (!es8311::begin(Wire, BUZZER_CODEC_ES8311)) {
+  // MCLK (or BCLK) is running now, so the codec's clock tree comes up with it.
+  if (!es8311::begin(Wire, BUZZER_CODEC_ES8311, MCLK_FROM_BCK)) {
     i2sUninstall();
     return false;
   }
@@ -664,7 +683,7 @@ void genericBuzzer::loop() {
     _codec_on = false;
   }
   if (_amp_pending && !_codec_on && _task_playing && _clk_running && millis() - _clk_on_ms >= CLK_SETTLE_MS) {
-    _codec_on = es8311::begin(Wire, BUZZER_CODEC_ES8311);   // a failed one is tried again next pass
+    _codec_on = es8311::begin(Wire, BUZZER_CODEC_ES8311, MCLK_FROM_BCK);   // a failed one is tried again next pass
     _codec_on_ms = millis();
   }
   if (_amp_pending) {

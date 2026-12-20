@@ -45,6 +45,13 @@ static void init_lora_cap_ioe() {
   Wire.endTransmission();
 }
 
+#ifdef BUZZER_I2S
+// The NS4150B amp has no enable line: it runs while the board is powered and
+// a plugged-in headphone jack cuts it. The codec's standby (genericBuzzer)
+// is what keeps it quiet between sounds.
+void buzzerAmpPower(bool) {}
+#endif
+
 bool radio_init() {
   fallback_clock.begin();
 

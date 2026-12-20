@@ -77,6 +77,9 @@ Settings › Keyboard › **Ext. KB** too. Its arrows are printed on `;` `.` `,`
 In a text field `;` `.` `,` `/` `` ` `` type themselves and Backspace
 deletes.
 
+The Cardputer ADV plays its sounds (melodies, alerts, the alarm) through
+its speaker; a plugged-in headphone jack turns the speaker off.
+
 The T-Echo Lite has a T9 keypad on its KeyShield add-on (without it the
 board has no usable input); its keymap is in its driver under `variants/`.
 
