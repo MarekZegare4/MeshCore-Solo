@@ -19,6 +19,15 @@
 //   so cost is identical to a preprocessor branch but the code stays
 //   reachable to tooling.
 
+// A screen that gives light (a backlight or an OLED's own): Settings >
+// Brightness and Tools > Flashlight. Not e-ink, nor a memory LCD (Sharp,
+// -D DISPLAY_NO_LIGHT), which only reflect.
+#if defined(EINK_DISPLAY_MODEL) || defined(DISPLAY_NO_LIGHT)
+  #define FEAT_DISPLAY_LIGHT 0
+#else
+  #define FEAT_DISPLAY_LIGHT 1
+#endif
+
 #if defined(EINK_DISPLAY_MODEL)
   // E-ink build: slow refresh, rotatable panel, no per-second redraws
   #define FEAT_BRIGHTNESS_SETTING         0
@@ -32,7 +41,7 @@
   #define FEAT_FULL_REFRESH_SETTING       1
 #else
   // OLED build: fast refresh, fixed orientation
-  #define FEAT_BRIGHTNESS_SETTING         1
+  #define FEAT_BRIGHTNESS_SETTING         FEAT_DISPLAY_LIGHT
   #define FEAT_CLOCK_SECONDS_SETTING      1
   #define FEAT_DISPLAY_ROTATION_SETTING   0
   #define FEAT_JOYSTICK_ROTATION_SETTING  0

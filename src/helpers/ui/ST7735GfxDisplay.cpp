@@ -24,19 +24,44 @@ void ST7735GfxDisplay::initPanel() {
   _resend = true;
 }
 
+// The backlight dims by PWM on the LEDA line; dark and full are a plain level
+// with the pin given back by the PWM module, so an unlit screen (and a full
+// one) keeps no PWM, and its clock, running while the board sleeps.
+void ST7735GfxDisplay::backlight(bool on) {
+  static const uint8_t duty[] = { 12, 40, 90, 160, 255 };   // levels 0-4
+  uint8_t d = on ? duty[_level] : 0;
+  if (d == 0 || d == 255) {
+#ifdef NRF52_PLATFORM
+    for (int i = 0; i < HWPWM_MODULE_NUM; i++) {
+      if (!HwPWMx[i]->checkPin(PIN_TFT_LEDA_CTL)) continue;
+      HwPWMx[i]->removePin(PIN_TFT_LEDA_CTL);
+      if (HwPWMx[i]->usedChannelCount() == 0) HwPWMx[i]->stop();
+    }
+#endif
+    pinMode(PIN_TFT_LEDA_CTL, OUTPUT);
+    digitalWrite(PIN_TFT_LEDA_CTL, d ? PIN_TFT_LEDA_CTL_ACTIVE : !PIN_TFT_LEDA_CTL_ACTIVE);
+    return;
+  }
+  analogWrite(PIN_TFT_LEDA_CTL, PIN_TFT_LEDA_CTL_ACTIVE == HIGH ? d : 255 - d);
+}
+
+void ST7735GfxDisplay::setBrightness(uint8_t level) {
+  _level = level < 5 ? level : 4;
+  if (_isOn) backlight(true);
+}
+
 bool ST7735GfxDisplay::begin() {
   if (!_isOn) {
     if (_power) _power->claim();
     _isOn = true;
   }
-  pinMode(PIN_TFT_LEDA_CTL, OUTPUT);
-  digitalWrite(PIN_TFT_LEDA_CTL, !PIN_TFT_LEDA_CTL_ACTIVE);   // dark until the first frame is in
+  backlight(false);   // dark until the first frame is in
   delay(20);   // the panel's supply, just switched on
   initPanel();
   _canvas.fillScreen(0);
   forceRedraw();
   sendRows(0, H);
-  digitalWrite(PIN_TFT_LEDA_CTL, PIN_TFT_LEDA_CTL_ACTIVE);
+  backlight(true);
   return true;
 }
 
@@ -49,7 +74,7 @@ void ST7735GfxDisplay::turnOn() {
 
 void ST7735GfxDisplay::turnOff() {
   if (!_isOn) return;
-  digitalWrite(PIN_TFT_LEDA_CTL, !PIN_TFT_LEDA_CTL_ACTIVE);
+  backlight(false);
   _tft.enableDisplay(false);
   _tft.enableSleep(true);
   if (_power) _power->release();

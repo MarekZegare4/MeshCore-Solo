@@ -143,7 +143,7 @@ const ToolsScreen::Tool ToolsScreen::COMMS_TOOLS[] = {
 const ToolsScreen::Tool ToolsScreen::SYSTEM_TOOLS[] = {
   { TRN("Clock Tools"),     ACT_CLOCK },
   { TRN("Ringtone Editor"), ACT_RINGTONE },
-#if !defined(EINK_DISPLAY_MODEL)   // Features::IS_EINK: no light to give
+#if FEAT_DISPLAY_LIGHT   // not e-ink nor a memory LCD: no light to give
   { TRN("Flashlight"),      ACT_FLASHLIGHT },
 #endif
 #if defined(PIN_GPIO1)

@@ -37,6 +37,7 @@ class SSD1306Display : public DisplayDriver {
   bool _inv_want = false, _inv_shown = false;   // invertFrame(): this frame's, and the panel's
   uint8_t _color;
   int _text_sz = 1;
+  uint8_t _level = 2;   // Settings > Brightness (0-4, NodePrefs default 2), put back after every begin()
   RefCountedDigitalPin* _peripher_power;
   // Frame-skip: endFrame() hashes each 32-column block of each 8-px page and
   // sends only the blocks whose hash changed; _force_redraw sends the frame
@@ -94,6 +95,7 @@ public:
   bool invertFrame() override { _inv_want = true; return true; }
   void turnOn() override;
   void turnOff() override;
+  void setBrightness(uint8_t level) override;
   void clear() override;
   void startFrame(ColorVal bkg = UIColor::window_bkg) override;
   void setTextSize(int sz) override;

@@ -255,7 +255,7 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
   status_screen      = new StatusScreen(this);
   repeater_screen    = new RepeaterScreen(this);
   clock_tools        = new ClockToolsScreen(this, node_prefs);
-  if (!Features::IS_EINK) flashlight = new FlashlightScreen(this);
+  if (FEAT_DISPLAY_LIGHT) flashlight = new FlashlightScreen(this);
 #if defined(PIN_GPIO1)
   gpio_screen        = new GpioScreen(this, node_prefs);
 #endif

@@ -32,6 +32,8 @@ struct ST7735GfxPanel {
 class ST7735GfxDisplay : private ST7735GfxPanel, public EinkGfxDisplay {
   RefCountedDigitalPin* _power;
   bool _isOn = false;
+  uint8_t _level = 2;   // Settings > Brightness (0-4, NodePrefs default 2)
+  void backlight(bool on);   // the LEDA line, at _level when on
   uint8_t _rotation = DISPLAY_ROTATION | 1;
   uint32_t _row_hash[H] = {};
   bool _resend = true;        // the next frame goes out whole (after init, clear)
@@ -48,6 +50,7 @@ public:
   bool isEink() override { return false; }   // a fast panel: animations, live ticks
   void turnOn() override;
   void turnOff() override;
+  void setBrightness(uint8_t level) override;
   void clear() override;
   void setDisplayRotation(uint8_t rot) override;
   void endFrame() override;

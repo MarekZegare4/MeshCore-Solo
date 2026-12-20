@@ -9,6 +9,7 @@
 class ST7789Display : public DisplayDriver {
   ST7789Spi display;
   bool _isOn;
+  uint8_t _level = 2;   // Settings > Brightness (0-4, NodePrefs default 2)
   uint16_t _color;
   int _x=0, _y=0;     // physical (SCALE_X/Y-scaled) cursor, used by the ArialMT path
 #ifdef OLED_MISC_FIXED_FONT
@@ -16,6 +17,7 @@ class ST7789Display : public DisplayDriver {
 #endif
 
   bool i2c_probe(TwoWire& wire, uint8_t addr);
+  void backlight(bool on);   // the LEDA line, at _level when on
 #ifdef OLED_MISC_FIXED_FONT
   // Thin wrapper over the shared misc-fixed glyph metrics, kept out of the
   // header so the font tables land in one translation unit only.
@@ -32,6 +34,7 @@ public:
   ST7789Display() : DisplayDriver(128, 64), display(&SPI1, PIN_TFT_RST, PIN_TFT_DC, PIN_TFT_CS, GEOMETRY_RAWMODE, 240, 135) {_isOn = false;}
 #endif
   bool begin();
+  void setBrightness(uint8_t level) override;
 
 #ifdef OLED_MISC_FIXED_FONT
   // Same misc-fixed 6x9 font the SH1106 and e-ink drivers use: full

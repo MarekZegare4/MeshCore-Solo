@@ -77,16 +77,35 @@ uint8_t ST7789Display::glyphXAdvance(uint32_t cp) {
 }
 #endif
 
+// The backlight is dimmed by PWM on the LEDA line, so that line is only ever
+// written by analogWrite(): on the ESP32 a digitalWrite() to a pin running
+// PWM does nothing. Where the panel's power switch is the same line (the
+// Cardputer ADV's G38 is both), there is no separate power to switch.
+#define TFT_VDD_OWN_PIN (PIN_TFT_VDD_CTL != PIN_TFT_LEDA_CTL)
+#ifdef PIN_TFT_LEDA_CTL_ACTIVE
+  #define TFT_LEDA_ON PIN_TFT_LEDA_CTL_ACTIVE
+#else
+  #define TFT_LEDA_ON LOW
+#endif
+
+void ST7789Display::backlight(bool on) {
+  static const uint8_t duty[] = { 12, 40, 90, 160, 255 };   // levels 0-4
+  uint8_t d = on ? duty[_level] : 0;
+  analogWrite(PIN_TFT_LEDA_CTL, TFT_LEDA_ON == HIGH ? d : 255 - d);
+}
+
+void ST7789Display::setBrightness(uint8_t level) {
+  _level = level < 5 ? level : 4;
+  if (_isOn) backlight(true);
+}
+
 bool ST7789Display::begin() {
   if(!_isOn) {
-    pinMode(PIN_TFT_VDD_CTL, OUTPUT);
-    pinMode(PIN_TFT_LEDA_CTL, OUTPUT);
-    digitalWrite(PIN_TFT_VDD_CTL, LOW);
-  #ifdef PIN_TFT_LEDA_CTL_ACTIVE
-    digitalWrite(PIN_TFT_LEDA_CTL, PIN_TFT_LEDA_CTL_ACTIVE);
-  #else
-    digitalWrite(PIN_TFT_LEDA_CTL, LOW);
-  #endif
+    if (TFT_VDD_OWN_PIN) {
+      pinMode(PIN_TFT_VDD_CTL, OUTPUT);
+      digitalWrite(PIN_TFT_VDD_CTL, LOW);
+    }
+    backlight(true);
     digitalWrite(PIN_TFT_RST, HIGH);
 
     display.init();
@@ -105,7 +124,7 @@ bool ST7789Display::begin() {
 void ST7789Display::turnOn() {
   if (!_isOn) {
     // Restore power to the display but keep backlight off
-    digitalWrite(PIN_TFT_VDD_CTL, LOW);
+    if (TFT_VDD_OWN_PIN) digitalWrite(PIN_TFT_VDD_CTL, LOW);
     digitalWrite(PIN_TFT_RST, HIGH);
     
     // Re-initialize the display
@@ -117,22 +136,14 @@ void ST7789Display::turnOn() {
     delay(20);
 
     // Now turn on the backlight
-  #ifdef PIN_TFT_LEDA_CTL_ACTIVE
-    digitalWrite(PIN_TFT_LEDA_CTL, PIN_TFT_LEDA_CTL_ACTIVE);
-  #else
-    digitalWrite(PIN_TFT_LEDA_CTL, LOW);
-  #endif    
+    backlight(true);
     _isOn = true;
   }
 }
 
 void ST7789Display::turnOff() {
-  digitalWrite(PIN_TFT_VDD_CTL, HIGH);
-#ifdef PIN_TFT_LEDA_CTL_ACTIVE
-  digitalWrite(PIN_TFT_LEDA_CTL, !PIN_TFT_LEDA_CTL_ACTIVE);
-#else
-  digitalWrite(PIN_TFT_LEDA_CTL, HIGH);
-#endif
+  if (TFT_VDD_OWN_PIN) digitalWrite(PIN_TFT_VDD_CTL, HIGH);
+  backlight(false);
   digitalWrite(PIN_TFT_RST, LOW);
   _isOn = false;
 }

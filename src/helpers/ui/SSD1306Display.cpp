@@ -30,6 +30,7 @@ bool SSD1306Display::begin() {
   #endif
   _force_redraw = true;
   bool success = display.begin(SSD1306_SWITCHCAPVCC, DISPLAY_ADDRESS, true, false);
+  if (success) setBrightness(_level);   // begin() puts Adafruit's own contrast back
   #if defined(PIN_OLED_CS) && defined(PIN_OLED_DC)
   return success;
   #else
@@ -45,6 +46,20 @@ void SSD1306Display::turnOn() {
   }
   display.ssd1306_command(SSD1306_DISPLAYON);
   _force_redraw = true;   // panel was off -- guarantee the next endFrame() flushes
+}
+
+// As on the SH110x (SH110xDisplayImpl.h): contrast alone dims an OLED only a
+// little, so the dim levels also shorten the pre-charge (0xD9; the panel's
+// own value with the charge pump is 0xF1). Level 2, the default, is the
+// contrast Adafruit's begin() sets (0xCF), the look these boards always had.
+void SSD1306Display::setBrightness(uint8_t level) {
+  static const uint8_t contrast_values[]  = {    0,   40, 0xCF, 0xE7, 0xFF };
+  static const uint8_t precharge_values[] = { 0x11, 0x22, 0xF1, 0xF1, 0xF1 };
+  _level = level < 5 ? level : 4;
+  display.ssd1306_command(SSD1306_SETPRECHARGE);
+  display.ssd1306_command(precharge_values[_level]);
+  display.ssd1306_command(SSD1306_SETCONTRAST);
+  display.ssd1306_command(contrast_values[_level]);
 }
 
 void SSD1306Display::turnOff() {
