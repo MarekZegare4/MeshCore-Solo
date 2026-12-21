@@ -8,6 +8,13 @@ filters by type (All, Fav, Companions, Repeaters, Rooms, Sensors); the sort,
 by distance or by last heard, is in the options. A ★ marks a favourite, a ♦
 someone sharing their position live.
 
+A node heard but not added to your contacts (Auto-add off for its type, past
+its **Up to** limit, or the contacts full) is listed too, with its type and
+position, and **Add contact** saves it. The device keeps the last 32 nodes
+heard, until it restarts. A node's details give how many hops its last advert
+came over ("Seen: 5 min, 3 hops"), which says how far it is without a
+position too; the **Path** under it is the route your messages take.
+
 > [!NOTE]
 > **Wio Tracker L2:** the line over the list holds the count and two choices,
 > which nodes to show and in what order; **Scan** and the map are in the

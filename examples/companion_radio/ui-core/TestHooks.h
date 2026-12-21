@@ -59,7 +59,8 @@
 //   nearby <filter> <sort> <row> [lat,lon]   the Nearby list (ui-core/NearbyModel.h) built as its
 //                              screen builds it -- filter and sort its enums, a rank origin
 //                              optional: "> <rows>|<name>,<type>,<dist m or -1>,<fav>,<live>,
-//                              <verified>,<sos>,<contact>,<has key>,<has prefix>" for that row
+//                              <verified>,<sos>,<contact>,<has key>,<has prefix>,<advert hops
+//                              or -1>" for that row
 //   gpx <file> [max points]    (the sim) a GPX file imported into a route slot as the L2 imports
 //                              one off its card (ui-core/GpxImport.h): "> <result>,<slot>,<points>,
 //                              <heights 0/1>,<stray dm>,<name>" (result: gpximport::Result)
@@ -982,9 +983,9 @@ inline void nearbyCmd(Core& core, const char* a, char* reply, int n) {
   int o = snprintf(reply, n, "> %d|", m->count());
   if (row >= 0 && row < m->count()) {
     const NearbyModel::Entry& e = m->at(row);
-    snprintf(reply + o, n - o, "%s,%d,%ld,%d,%d,%d,%d,%d,%d,%d", e.name, (int)e.type,
+    snprintf(reply + o, n - o, "%s,%d,%ld,%d,%d,%d,%d,%d,%d,%d,%d", e.name, (int)e.type,
              e.dist_km < 0 ? -1L : (long)lroundf(e.dist_km * 1000), (int)e.fav, (int)e.is_live, (int)e.live_verified,
-             (int)e.is_sos, (int)(e.contact_idx >= 0), (int)e.has_key, (int)e.has_prefix);
+             (int)e.is_sos, (int)(e.contact_idx >= 0), (int)e.has_key, (int)e.has_prefix, (int)e.hops);
   }
   delete m;
 }

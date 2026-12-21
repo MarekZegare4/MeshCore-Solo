@@ -7,13 +7,16 @@
 #include "LongTask.h"
 #include <helpers/Watchdog.h>
 
-bool MyMesh::addDiscoveredContact(const uint8_t* pub_key, const char* name, uint8_t type) {
+bool MyMesh::addDiscoveredContact(const uint8_t* pub_key, const char* name, uint8_t type,
+                                  int32_t lat_e6, int32_t lon_e6) {
   if (lookupContactByPubKey(pub_key, PUB_KEY_SIZE)) return true;  // already a contact
   ContactInfo c{};   // value-initialised: every field zero, the Identity constructed
   c.id = mesh::Identity(pub_key);
   strncpy(c.name, name ? name : "", sizeof(c.name) - 1);
   c.name[sizeof(c.name) - 1] = '\0';
   c.type = type;
+  c.gps_lat = lat_e6;   // a heard advert's position (Nodes), else 0,0
+  c.gps_lon = lon_e6;
   c.out_path_len = OUT_PATH_UNKNOWN;   // no path yet → flood until one is learned
   c.lastmod = getRTCClock()->getCurrentTime();
   c.shared_secret_valid = false;

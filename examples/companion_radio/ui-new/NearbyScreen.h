@@ -774,7 +774,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       case ACT_ADD: {
         const Entry* e = selected();
         if (e && e->has_key) {
-          if (the_mesh.addDiscoveredContact(e->pub_key, e->name, e->type)) {
+          if (the_mesh.addDiscoveredContact(e->pub_key, e->name, e->type, e->lat_e6, e->lon_e6)) {
             refresh();   // now a known contact — re-sort / re-mark this pass
           } else {
             _task->showAlert(TR("Contacts full"), 1200);
@@ -892,7 +892,9 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     // For a live [LOC] row, label the timestamp as a position share and note
     // whether the sender's identity is verified (DM) or name-only (channel).
     if (e.is_live) snprintf(buf, sizeof(buf), TR("Sharing pos: %s %s"), age, e.live_verified ? TR("(DM)") : TR("(chan)"));
-    else           snprintf(buf, sizeof(buf), TR("Seen: %s"), age);
+    else if (e.hops == 0) snprintf(buf, sizeof(buf), TR("Seen: %s, direct"), age);   // its advert's hops
+    else if (e.hops > 0)  snprintf(buf, sizeof(buf), TRP("Seen: %s, %d hop", "Seen: %s, %d hops", e.hops), age, e.hops);
+    else                  snprintf(buf, sizeof(buf), TR("Seen: %s"), age);
     display.drawTextEllipsized(tx, top + step * (4 + r0), w - 4, buf);
 
     const int lh = display.getLineHeight();

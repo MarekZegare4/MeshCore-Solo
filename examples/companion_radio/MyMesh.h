@@ -86,12 +86,19 @@ class UITask;
 #define REQ_TYPE_KEEP_ALIVE             0x02
 #define REQ_TYPE_GET_TELEMETRY_DATA     0x03
 
+// The adverts heard lately, contacts or not (onDiscoveredContact()): the
+// path each came by, and for a node not added (auto-add off for its type,
+// past the hop limit, the table full) enough to add it later from Nodes --
+// the whole key, its type and position. RAM only: gone at a restart.
 struct AdvertPath {
-  uint8_t pubkey_prefix[7];
-  uint8_t path_len;
+  uint8_t pub_key[PUB_KEY_SIZE];
+  uint8_t path_len;   // as the packet had it: hops() of them
+  uint8_t type;       // ADV_TYPE_*
   char    name[32];
   uint32_t recv_timestamp;
+  int32_t lat_e6, lon_e6;   // 0,0: none in the advert
   uint8_t path[MAX_PATH_SIZE];
+  uint8_t hops() const { return path_len & 63; }
 };
 
 struct DiscoverResult {
@@ -227,11 +234,16 @@ public:
   void enterCLIRescue() override;
 
   int  getRecentlyHeard(AdvertPath dest[], int max_num);
+  // The table itself, newest first (sorted in place): no copy of it.
+  const AdvertPath* recentlyHeard(int& count);
+  // The hops of a node's last advert heard (since the start), or -1.
+  int  advertHops(const uint8_t* pub_key) const;
   int  getDiscoverResults(DiscoverResult dest[], int max_count);
 
   // On-device contact management — lets Nearby Nodes add a discovered node or
   // delete a contact without the phone app. Mirrors the CMD_ADD/REMOVE paths.
-  bool addDiscoveredContact(const uint8_t* pub_key, const char* name, uint8_t type);
+  bool addDiscoveredContact(const uint8_t* pub_key, const char* name, uint8_t type,
+                            int32_t lat_e6 = 0, int32_t lon_e6 = 0);
   bool deleteContactByKey(const uint8_t* pub_key);
 
   // Settings > Contacts > "Expire" / "Prune now" -- a contact with no
@@ -911,7 +923,7 @@ private:
   AckTableEntry expected_ack_table[EXPECTED_ACK_TABLE_SIZE]; // circular table
   int next_ack_idx;
 
-  #define ADVERT_PATH_TABLE_SIZE   16
+  #define ADVERT_PATH_TABLE_SIZE   32   // upstream's 16; ours also lists nodes not added (Nodes)
   AdvertPath advert_paths[ADVERT_PATH_TABLE_SIZE]; // circular table
 
   #define DISCOVER_RESULTS_MAX 16

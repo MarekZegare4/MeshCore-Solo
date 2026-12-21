@@ -102,7 +102,7 @@ A node you hear is added to your contacts according to **Auto-add**:
 - **All**: every node heard.
 - **By type**: only the types switched on below it (companions, repeaters,
   rooms, sensors). With none on, nodes are added only by hand (Nodes ›
-  **Add contact**).
+  **Add contact**: the nodes heard but not added are listed there).
 
 **Up to** limits how far away an added node may be: **Direct** (heard with
 no repeater) or a number of hops. **Replace old** makes room when the list is

@@ -388,7 +388,7 @@ void UITask::refreshNode() {
 
   // A scan row carries no contact index; is_known says whether it's in the contacts.
   bool known = e.contact_idx >= 0 || (_node_from_scan && e.is_known);
-  char status[64] = "", dist[40] = "", pos[32] = "", heard[16] = "", sig[40] = "", id[12] = "";
+  char status[64] = "", dist[40] = "", pos[32] = "", heard[40] = "", sig[40] = "", id[12] = "";
   int o = 0;
   auto tag = [&](const char* t) { o += snprintf(status + o, sizeof(status) - o, "%s%s", o ? ", " : "", t); };
   if (!known) tag(TR("not a contact"));
@@ -412,7 +412,10 @@ void UITask::refreshNode() {
   }
   char age[8];
   geo::fmtAgeShort(age, sizeof(age), rtc_clock.getCurrentTime(), e.lastmod);
-  if (age[0]) snprintf(heard, sizeof(heard), TR("%s ago"), age);
+  // With its advert's hops: how far it is, with no position too.
+  if (age[0] && e.hops == 0)     snprintf(heard, sizeof(heard), TR("%s ago, direct"), age);
+  else if (age[0] && e.hops > 0) snprintf(heard, sizeof(heard), TRP("%s ago, %d hop", "%s ago, %d hops", e.hops), age, e.hops);
+  else if (age[0])               snprintf(heard, sizeof(heard), TR("%s ago"), age);
   if (_node_from_scan)
     snprintf(sig, sizeof(sig), "%d dBm, SNR %.1f / %.1f", e.rssi, e.snr_x4 / 4.0f, e.remote_snr_x4 / 4.0f);
   if (e.has_prefix) snprintf(id, sizeof(id), "%02X%02X%02X%02X", e.pub_key[0], e.pub_key[1], e.pub_key[2], e.pub_key[3]);
@@ -475,7 +478,7 @@ void UITask::nodeAction(uint8_t action) {
       }
       break;
     case NODE_ADD:
-      if (the_mesh.addDiscoveredContact(e.pub_key, e.name, e.type)) {
+      if (the_mesh.addDiscoveredContact(e.pub_key, e.name, e.type, e.lat_e6, e.lon_e6)) {
         _screen = SCR_NEARBY;
         buildNearby();
       } else {

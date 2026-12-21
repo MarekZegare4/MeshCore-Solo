@@ -2,8 +2,9 @@
 // Nearby-nodes list model, shared by every frontend's Nearby screen: builds one
 // list of entries from two sources and applies the type filter and sort.
 //   SRC_STORED -- contacts, with live [LOC] shares overlaid (fresher position,
-//                 plus senders who aren't contacts) and, under the All filter,
-//                 passively heard adverts that aren't listed yet
+//                 plus senders who aren't contacts) and the adverts heard
+//                 lately from nodes not added (auto-add off, the hop limit, a
+//                 full table): whole key, type and position, so Add works
 //   SRC_SCAN   -- NODE_DISCOVER_REQ results (RSSI / SNR), strongest first
 // Selection, scrolling and actions stay in the frontend. Each screen owns its
 // model (ui-new inherits it, so the entry array lives with the screen as
@@ -47,6 +48,9 @@ public:
     bool     is_sos;         // the live position came with an SOS (LiveTrackStore::Entry::sos)
     // Favourite (ContactInfo::flags bit 0) -- only a contact carries it.
     bool     fav;
+    // The hops its last advert came over (MyMesh::advertHops(), heard since
+    // the start), -1 unknown. Not the route we send by (out_path_len).
+    int8_t   hops;
   };
 
 #ifndef NEARBY_MAX
@@ -150,6 +154,7 @@ public:
       e.is_live     = false;
       e.live_verified = false;
       e.is_sos      = false;
+      e.hops        = (int8_t)the_mesh.advertHops(ci.id.pub_key);
     }
 
     mergeLiveTrack();
@@ -182,6 +187,7 @@ public:
       e.is_live = false;
       e.live_verified = false;
       e.is_sos = false;
+      e.hops = e.has_key ? (int8_t)the_mesh.advertHops(e.pub_key) : (int8_t)-1;
     }
     // strongest first
     for (int i = 0; i < _count - 1; i++) {
@@ -278,6 +284,7 @@ protected:
         e.dist_km       = _own_gps ? geo::haversineKm(_own_lat, _own_lon, s.lat_1e6, s.lon_1e6) : -1.0f;
         e.rank_km       = rankKm(s.lat_1e6, s.lon_1e6, e.dist_km);
         e.lastmod       = s.ts;
+        e.hops          = -1;
         e.contact_idx   = -1;
         e.is_known      = false;
         e.is_live       = true;
@@ -287,38 +294,52 @@ protected:
     }
   }
 
-  // Fold passively-heard adverts that aren't already listed (contact or live) into
-  // the list as name+age rows -- no full key/GPS, so informational only. Gated to
-  // the All filter because AdvertPath carries no node type to filter or sort on.
+  // The adverts heard lately from nodes that aren't contacts (MyMesh's
+  // table: auto-add off for the type, past the hop limit, the contacts full),
+  // each with its whole key, type and position: a row like a contact's, under
+  // the type filter, that Add makes a contact. A [LOC] share already listed
+  // for the same node gets the key instead of a second row.
   void mergeRecentlyHeard() {
-    if (_filter != F_ALL) return;
-    static AdvertPath heard[8];   // scratch -- refreshStored isn't reentrant
-    int n = the_mesh.getRecentlyHeard(heard, 8);
-    for (int i = 0; i < n && _count < MAX_NEARBY; i++) {   // only into room left: no position to rank on
-      AdvertPath& a = heard[i];
-      if (a.name[0] == 0) continue;
-      bool dup = false;
+    int n = 0;
+    const AdvertPath* heard = the_mesh.recentlyHeard(n);
+    for (int i = 0; i < n; i++) {
+      const AdvertPath& a = heard[i];
+      if (a.name[0] == 0 || the_mesh.lookupContactByPubKey(a.pub_key, PUB_KEY_SIZE)) continue;
+      if (!typeMatchesFilter(a.type, 0, false)) continue;
+      int m = -1;
       for (int j = 0; j < _count; j++) {
-        if (_entries[j].has_key &&
-            memcmp(_entries[j].pub_key, a.pubkey_prefix, sizeof(a.pubkey_prefix)) == 0) { dup = true; break; }
-        if (strncmp(_entries[j].name, a.name, sizeof(a.name) - 1) == 0) { dup = true; break; }
+        const Entry& x = _entries[j];
+        if ((x.has_key || x.has_prefix) && memcmp(x.pub_key, a.pub_key, x.has_key ? PUB_KEY_SIZE : LiveTrackStore::KEY_LEN) == 0) { m = j; break; }
       }
-      if (dup) continue;
-      Entry& e = _entries[_count++];
+      if (m >= 0) {   // a live share's row: now with the key, Add and Ping work on it
+        Entry& e = _entries[m];
+        if (!e.has_key) { memcpy(e.pub_key, a.pub_key, PUB_KEY_SIZE); e.has_key = e.has_prefix = true; e.type = a.type; }
+        if (e.hops < 0) e.hops = (int8_t)a.hops();
+        continue;
+      }
+      const bool pos = a.lat_e6 != 0 || a.lon_e6 != 0;
+      Entry c;
+      c.fav = false;
+      c.lastmod = a.recv_timestamp;
+      c.dist_km = (_own_gps && pos) ? geo::haversineKm(_own_lat, _own_lon, a.lat_e6, a.lon_e6) : -1.0f;
+      c.rank_km = rankKm(a.lat_e6, a.lon_e6, c.dist_km);
+      Entry* slot = slotFor(c, false);
+      if (!slot) continue;
+      Entry& e = *slot;
       memset(&e, 0, sizeof(e));
       strncpy(e.name, a.name, sizeof(e.name) - 1);
       e.name[sizeof(e.name) - 1] = '\0';
-      e.type        = ADV_TYPE_CHAT;   // unknown from AdvertPath -- best-effort label
-      e.has_key     = false;
+      memcpy(e.pub_key, a.pub_key, PUB_KEY_SIZE);
+      e.has_key     = true;
       e.has_prefix  = true;
-      memcpy(e.pub_key, a.pubkey_prefix, sizeof(a.pubkey_prefix));
-      e.dist_km     = -1.0f;
-      e.rank_km     = -1.0f;
+      e.type        = a.type;
+      e.lat_e6      = a.lat_e6;
+      e.lon_e6      = a.lon_e6;
+      e.dist_km     = c.dist_km;
+      e.rank_km     = c.rank_km;
       e.lastmod     = a.recv_timestamp;
       e.contact_idx = -1;
-      e.is_known    = false;
-      e.is_live     = false;
-      e.is_sos      = false;
+      e.hops        = (int8_t)a.hops();
     }
   }
 

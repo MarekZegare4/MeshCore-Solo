@@ -19,6 +19,7 @@ struct Row {
   int type = -1;
   long dist_m = -2;
   int fav = -1, live = -1, verified = -1, sos = -1, contact = -1, has_key = -1, has_prefix = -1;
+  int hops = -2;   // its advert's, -1 unknown
 };
 struct List {
   int count = -1;
@@ -61,6 +62,7 @@ static List nearby(int filter = F_ALL, int sort = SORT_DIST, const char* origin 
     w.dist_m = atol(f[2].c_str());
     int* v[] = { &w.fav, &w.live, &w.verified, &w.sos, &w.contact, &w.has_key, &w.has_prefix };
     for (int k = 0; k < 7; k++) *v[k] = atoi(f[3 + k].c_str());
+    if (f.size() > 10) w.hops = atoi(f[10].c_str());
     l.rows.push_back(w);
   }
   return l;
@@ -254,8 +256,9 @@ TEST_F(Nearby, SharesIgnoredUnlessTracked) {
   n.remove();
 }
 
-// An advert heard from a node that isn't a contact: a row with its name, a
-// key prefix and nothing to place it by -- under All only, and once.
+// An advert heard from a node that isn't a contact (auto-add off): a row
+// with its whole key (so Add works), its type and position, under the type
+// filter, once; a contact heard gets its advert's hops.
 TEST_F(Nearby, HeardNotAContact) {
   FakeNode h(203, "Passer-by"), c(204, "Known one");
   ASSERT_EQ(c.add(ADV_CHAT), RESP_OK);
@@ -266,13 +269,20 @@ TEST_F(Nearby, HeardNotAContact) {
   const Row* r = l.find("Passer-by");
   ASSERT_NE(r, nullptr) << "heard";
   EXPECT_EQ(r->contact, 0);
-  EXPECT_EQ(r->has_key, 0);
+  EXPECT_EQ(r->has_key, 1);
   EXPECT_EQ(r->has_prefix, 1);
-  EXPECT_EQ(r->dist_m, -1);
+  EXPECT_EQ(r->type, ADV_CHAT);
+  EXPECT_NEAR(r->dist_m, 5560, 60) << "placed by its advert's position";
+  EXPECT_EQ(r->hops, 0) << "heard direct";
   int known = 0;
   for (const Row& w : l.rows) known += w.name == "Known one";
   EXPECT_EQ(known, 1) << "a contact heard isn't listed twice";
-  EXPECT_EQ(nearby(F_COMP).find("Passer-by"), nullptr) << "no type to filter it by";
+  const Row* k = l.find("Known one");
+  ASSERT_NE(k, nullptr);
+  EXPECT_EQ(k->hops, 0) << "a contact's advert hops";
+  EXPECT_NE(nearby(F_COMP).find("Passer-by"), nullptr) << "a companion, under Comp";
+  EXPECT_EQ(nearby(F_RPT).find("Passer-by"), nullptr) << "not under Rpt";
+  EXPECT_EQ(nearby(F_FAV).find("Passer-by"), nullptr) << "not a favourite";
   c.remove();
 }
 

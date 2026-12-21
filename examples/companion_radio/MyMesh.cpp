@@ -461,7 +461,7 @@ void MyMesh::onDiscoveredContact(ContactInfo &contact, bool is_new, uint8_t path
     AdvertPath* p = advert_paths;
     uint32_t oldest = 0xFFFFFFFF;
     for (int i = 0; i < ADVERT_PATH_TABLE_SIZE; i++) {   // check if already in table, otherwise evict oldest
-      if (memcmp(advert_paths[i].pubkey_prefix, contact.id.pub_key, sizeof(AdvertPath::pubkey_prefix)) == 0) {
+      if (memcmp(advert_paths[i].pub_key, contact.id.pub_key, PUB_KEY_SIZE) == 0) {
         p = &advert_paths[i];   // found
         break;
       }
@@ -471,8 +471,11 @@ void MyMesh::onDiscoveredContact(ContactInfo &contact, bool is_new, uint8_t path
       }
     }
 
-    memcpy(p->pubkey_prefix, contact.id.pub_key, sizeof(p->pubkey_prefix));
+    memcpy(p->pub_key, contact.id.pub_key, PUB_KEY_SIZE);
     strcpy(p->name, contact.name);
+    p->type = contact.type;
+    p->lat_e6 = contact.gps_lat;
+    p->lon_e6 = contact.gps_lon;
     p->recv_timestamp = getRTCClock()->getCurrentTime();
     p->path_len = mesh::Packet::copyPath(p->path, path, path_len);
   }
@@ -494,6 +497,20 @@ int MyMesh::getRecentlyHeard(AdvertPath dest[], int max_num) {
     dest[i] = advert_paths[i];
   }
   return max_num;
+}
+
+const AdvertPath* MyMesh::recentlyHeard(int& count) {
+  qsort(advert_paths, ADVERT_PATH_TABLE_SIZE, sizeof(advert_paths[0]), sort_by_recent);
+  count = 0;
+  while (count < ADVERT_PATH_TABLE_SIZE && advert_paths[count].recv_timestamp) count++;
+  return advert_paths;
+}
+
+int MyMesh::advertHops(const uint8_t* pub_key) const {
+  for (int i = 0; i < ADVERT_PATH_TABLE_SIZE; i++)
+    if (advert_paths[i].recv_timestamp && memcmp(advert_paths[i].pub_key, pub_key, PUB_KEY_SIZE) == 0)
+      return advert_paths[i].hops();
+  return -1;
 }
 
 void MyMesh::onContactPathUpdated(const ContactInfo &contact) {
@@ -2675,7 +2692,7 @@ void MyMesh::handleCmdFrame(size_t len) {
     AdvertPath* found = NULL;
     for (int i = 0; i < ADVERT_PATH_TABLE_SIZE; i++) {
       auto p = &advert_paths[i];
-      if (memcmp(p->pubkey_prefix, pub_key, sizeof(p->pubkey_prefix)) == 0) {
+      if (p->recv_timestamp && memcmp(p->pub_key, pub_key, PUB_KEY_SIZE) == 0) {
         found = p;
         break;
       }
