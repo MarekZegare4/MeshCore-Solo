@@ -413,6 +413,18 @@ public:
   void buildRouteLayer();
   void layoutRoute(double scale);
   void refreshRouteTools();
+  // Settings > Backup (BackupScreen.h)
+  void showBackup();
+  void buildBackup();
+  void backupEdit();           // the password field tapped: the keyboard
+  void backupKeyboardHide();
+  void backupSave();
+  void backupOpen(int idx);    // a file of /backup tapped: opened, the parts to put back
+  void backupTap(int act);     // the popups' buttons
+  void backupBack();           // Back: the popup, then the keyboard, then the screen
+#ifdef SOLO_TEST_HOOKS
+  bool backupTestCommand(const char* cmd, char* reply, int n);   // bksave, bkload, bkls
+#endif
   // Settings > Storage (StorageScreen.h)
   void showStorage();
   void showGps(bool from_settings);
@@ -482,7 +494,7 @@ public:
   void statusBarSync();   // up or hidden, by the screen's title bar (UITask.cpp)
 
 private:
-  enum Screen : uint8_t { SCR_HOME, SCR_CHATS, SCR_CONTACTS, SCR_THREAD, SCR_SETTINGS, SCR_NEARBY, SCR_NODE, SCR_MAP, SCR_WIFI, SCR_SETTINGS_NAV, SCR_CLOCK, SCR_RADIO, SCR_CHANNEL_EDIT, SCR_ADMIN, SCR_BOT, SCR_DIAG, SCR_COMPASS, SCR_SCOPES, SCR_REPEATER, SCR_MELODY, SCR_QUICK, SCR_ADMIN_PICK, SCR_OTA, SCR_STORAGE, SCR_GPS, SCR_BATT, SCR_ROUTE, SCR_ROUTE_PICK, SCR_GALLERY, SCR_SOS };
+  enum Screen : uint8_t { SCR_HOME, SCR_CHATS, SCR_CONTACTS, SCR_THREAD, SCR_SETTINGS, SCR_NEARBY, SCR_NODE, SCR_MAP, SCR_WIFI, SCR_SETTINGS_NAV, SCR_CLOCK, SCR_RADIO, SCR_CHANNEL_EDIT, SCR_ADMIN, SCR_BOT, SCR_DIAG, SCR_COMPASS, SCR_SCOPES, SCR_REPEATER, SCR_MELODY, SCR_QUICK, SCR_ADMIN_PICK, SCR_OTA, SCR_STORAGE, SCR_GPS, SCR_BATT, SCR_ROUTE, SCR_ROUTE_PICK, SCR_GALLERY, SCR_SOS, SCR_BACKUP };
 
   void buildStatusBar();
   void refreshStatusBar();

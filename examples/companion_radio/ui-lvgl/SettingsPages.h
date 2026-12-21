@@ -713,6 +713,9 @@ void UITask::showSettings() {
 
 static void onOpenRadio(lv_event_t* e);   // RadioScreen.h
 static void onOpenStorage(lv_event_t* e); // StorageScreen.h
+#if FEAT_SD_BACKUP
+static void onOpenBackup(lv_event_t* e);  // BackupScreen.h
+#endif
 
 // Settings: groups of rows, each opening a page (chevron) or switching
 // something on the spot. Who you are and on which network first, then the
@@ -798,6 +801,9 @@ void UITask::settingsGroup(int i) {
   case 4:
     g = group(body, TR("SYSTEM"));
     listRow(g, i18n::Join(LV_SYMBOL_DOWNLOAD "  ", TR("Firmware update")), FIRMWARE_VERSION, onOpenOta, NULL);
+#if FEAT_SD_BACKUP
+    listRow(g, i18n::Join(LV_SYMBOL_SAVE "  ", TR("Backup")), TR("The whole device to the SD card, and back"), onOpenBackup, NULL);
+#endif
     listRow(g, i18n::Join(LV_SYMBOL_LIST "  ", TR("About")), TR("Node, your contact QR, manual, credits"), onOpenSchemaPage, (void*)(uintptr_t)PG_ABOUT);
     break;
 

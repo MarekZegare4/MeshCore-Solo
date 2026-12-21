@@ -1285,7 +1285,12 @@ static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
   // not this device's: Bluetooth pairing doesn't stand for the cable).
   if (!strncmp(cmd, "get wifi.net.", 13)) {
     if (!s_host || s_host->savedWifiCount() < 0) { snprintf(reply, n, "Error, not on this device"); return true; }
-    if (!the_mesh.commandOverUsb()) { snprintf(reply, n, "Error, over USB only"); return true; }
+#if FEAT_SD_BACKUP
+    const bool trusted = the_mesh.commandOverUsb() || the_mesh.commandFromDevice();   // or its own backup
+#else
+    const bool trusted = the_mesh.commandOverUsb();
+#endif
+    if (!trusted) { snprintf(reply, n, "Error, over USB only"); return true; }
     char* e;
     const long i = strtol(cmd + 13, &e, 10);
     const char* ssid = *e || e == cmd + 13 ? nullptr : s_host->savedWifiName((int)i - 1);

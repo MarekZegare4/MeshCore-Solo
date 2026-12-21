@@ -187,7 +187,7 @@ def read_settings(cli, progress, caps):
     "#text:<max>", "#list", "#pick" there). A list is a list of names, read whole in parts
     where the firmware can; one that can't be read whole is left out (in skipped)."""
     out, skipped = {}, []
-    keys = list_keys(cli)
+    keys = [k for k in list_keys(cli) if k not in WRITE_ONLY]
     for i, k in enumerate(keys):
         progress(f"settings {i + 1}/{len(keys)}")
         r = cli.run(f"opts {k}")
@@ -301,6 +301,10 @@ BACKUP_PARTS = [
     ("battery", "battery curve", True),
 ]
 PART_NAMES = [p for p, _, _ in BACKUP_PARTS]
+# Settings that are actions, not values ("get" gives nothing back): never saved,
+# and skipped on a restore -- an older file's empty lock.pin would take the
+# screen lock off. As the firmware's (ui-core/BackupFile.h WRITE_ONLY).
+WRITE_ONLY = {"lock.pin", "wifi.add"}
 
 
 def progress(text):
@@ -815,6 +819,8 @@ def apply_steps(dev, cli, d, want, tally, args):
             for k, v in part:
                 if k == "wifi.networks":
                     continue   # the networks come with their passwords (wifi below)
+                if k in WRITE_ONLY:
+                    continue   # an action, not a value (an older file's empty lock.pin: the lock off)
                 if isinstance(v, list):
                     if v[-1:] == ["..."]:
                         refused("cut short in the file, left as it is", k)

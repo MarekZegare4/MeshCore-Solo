@@ -158,11 +158,12 @@ class TaggedCli(config.Cli):
         """Untagged, as the configurator sends it."""
         return super().run(cmd)
 
-    def run(self, cmd):
+    def run(self, cmd, timeout=None):
+        """timeout: seconds for a command that runs long (a backup), else the link's."""
         self.n += 1
         tag = self.TAGS[self.n % 32] + self.TAGS[(self.n // 32) % 32]
         self.dev.send(bytes([config.CMD_RUN_CLI]) + f"{tag}|{cmd}".encode()[:160])
-        end = time.time() + self.dev.timeout
+        end = time.time() + (timeout or self.dev.timeout)
         while time.time() < end:
             f = self.dev.read_frame(end - time.time())
             if f is None:
@@ -876,6 +877,53 @@ def t_wifi_backup(d, out):
     check(got == names, f"read {got}, listed {names}")
     check(d.cli.run(f"get wifi.net.{len(names) + 1}").startswith("Error"), "one past the last")
     return f"{len(names)} networks"
+
+
+@test("sd-backup")
+def t_sd_backup(d, out):
+    """(L2) Settings > Backup's work on the card: the device saved plain and sealed ("bksave"),
+    listed newest first ("bkls"), and each put back ("bkload", the screen's default parts) with
+    nothing refused; a sealed one opens only with its password. The times say what the password's
+    key (PBKDF2, 310000 rounds) costs here."""
+    need_hooks(d)
+    r = d.cli.run("bksave")
+    if re.match(r"(?i)unknown", r):
+        raise Skip("no SD backup on this board")
+    if "no SD card" in r:
+        raise Skip("no SD card in")
+    m = re.match(r"^> ([^,]+\.json),(\d+),(\d+),(\d+)$", r)
+    check(m, f"bksave: {r!r}")
+    plain, plain_ms, contacts, settings = m[1], int(m[2]), int(m[3]), int(m[4])
+    check(settings > 20, f"only {settings} settings saved")
+    # Each step holds the loop for seconds: the radio's RX watchdog must not read that as a stuck
+    # chip (two in a row once made it hard-reset the SX1262, which then hung on the wrong SPI bus).
+    rxps = lambda: d.cli.run("rxps").split(",")
+    r0 = d.cli.run("rxps")
+    hard0 = r0.split(",")[4] if r0.startswith("> ") else None   # an SX1262 board's
+    # The KDF on the chip against Python's (RFC 7914's vector, then the backups' rounds).
+    import hashlib
+    for it in (80000, 310000):
+        kr = d.cli.run(f"bkkdf {it} NaCl Password", timeout=90)
+        km = re.match(r"^> ([0-9a-f]{64}),(\d+)$", kr)
+        check(km, f"bkkdf: {kr!r}")
+        check(km[1] == hashlib.pbkdf2_hmac("sha256", b"Password", b"NaCl", it, 32).hex(), f"PBKDF2 {it}: {km[1]}")
+    kdf_ms = int(km[2])
+    m = re.match(r"^> ([^,]+\.json),(\d+),", d.cli.run("bksave hwtest-pw", timeout=90))
+    check(m, "bksave with a password")
+    sealed, sealed_ms = m[1], int(m[2])
+    files = d.cli.get("bkls").split(",")
+    check(files[0] == sealed and plain in files, f"bkls: {files}")
+    m = re.match(r"^> (\d+),(\d+),(\d+)$", d.cli.run(f"bkload {plain}", timeout=60))
+    check(m and int(m[2]) == 0, f"bkload {plain}: {m and m.group(0)}")
+    put, load_ms = int(m[1]), int(m[3])
+    check(d.cli.run(f"bkload {sealed} wrong-pw", timeout=90) == "Error, open 3", "a wrong password opened it")
+    m = re.match(r"^> (\d+),(\d+),(\d+)$", d.cli.run(f"bkload {sealed} hwtest-pw", timeout=90))
+    check(m and int(m[2]) == 0, f"bkload {sealed}: {m and m.group(0)}")
+    if hard0 is not None:
+        time.sleep(4)   # past the watchdog's 3 s
+        check(rxps()[4] == hard0, f"the radio was hard-reset ({hard0} -> {rxps()[4]})")
+    return (f"{contacts} contacts, {settings} settings; KDF {kdf_ms} ms; save {plain_ms} ms, sealed {sealed_ms} ms; "
+            f"{put} put back in {load_ms} ms, sealed {m[3]} ms")
 
 
 @test("storage-room")

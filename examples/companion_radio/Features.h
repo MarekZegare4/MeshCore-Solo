@@ -72,6 +72,17 @@
   #endif
 #endif
 
+// A backup of the whole device on its own SD card (Settings > Backup,
+// MyMeshBackup.h): the configurator's file, written and put back on the
+// device. The L2; the sim too, for its tests.
+#ifndef FEAT_SD_BACKUP
+  #if defined(SEEED_WIO_TRACKER_L2) || defined(SIM_PLATFORM)
+    #define FEAT_SD_BACKUP 1
+  #else
+    #define FEAT_SD_BACKUP 0
+  #endif
+#endif
+
 // The display rotation at which the joystick's own up reads as up. An e-ink
 // panel turned from it turns the joystick with it (UITask), on top of the
 // Joystick setting. Unset, the build's own rotation: only a flip turns it.

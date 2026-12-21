@@ -44,6 +44,9 @@ class UITask;
 #include "NodePrefs.h"
 #include "ScopeList.h"
 #include "BotLog.h"
+#if FEAT_SD_BACKUP
+#include "ui-core/BackupFile.h"
+#endif
 #include <helpers/MeshEventListener.h>
 
 #include <RTClib.h>
@@ -700,8 +703,32 @@ private:
 public:
   // The command being answered came over a USB cable (what WiFi passwords' backup asks).
   bool commandOverUsb() const { return _serial->replyOverUsb(); }
+#if FEAT_SD_BACKUP
+  // The device asking itself: its own backup (MyMeshBackup.h), as trusted as the cable.
+  bool commandFromDevice() const { return _cli_local; }
+  // MyMeshBackup.h: the device as the configurator's backup (its inner JSON;
+  // secrets: also the identity key and WiFi passwords), and one put back.
+  bool backupWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep);
+  void backupRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& rep);
+#endif
 private:
+#if FEAT_SD_BACKUP
+  bool _cli_local = false;
+  struct BkScratch;
+  BkScratch* _bk = nullptr;   // while a save or restore runs
+  bool bkWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep);
+  void bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& rep);
+  void bkRun(const char* cmd, char* reply);
+  bool bkGet(const char* cmd, char* out, size_t n);
+  bool bkPut(const char* cmd, const char* label, bkfile::Report& rep);
+  int  bkList(const char* key, char* out, size_t cap);
+  void bkSetList(const char* key, const jsonr::Value& want, bkfile::Report& rep);
+  void bkSettings(jsonw::Writer& w, bkfile::Report& rep);
+#endif
   void writeContactRespFrame(uint8_t code, const ContactInfo &contact);
+  int contactFrameBody(uint8_t* out, const ContactInfo &contact);   // RESP_CODE_CONTACT's bytes after the code
+  uint8_t addUpdateContact(const uint8_t* frame, int len);         // CMD_ADD_UPDATE_CONTACT's: 0 or an error code
+  uint8_t importIdentityKey(const uint8_t key[64]);                 // CMD_IMPORT_PRIVATE_KEY's: 0 or an error code
   void updateContactFromFrame(ContactInfo &contact, uint32_t& last_mod, const uint8_t *frame, int len);
   void addToOfflineQueue(const uint8_t frame[], int len);
   int getFromOfflineQueue(uint8_t frame[]);

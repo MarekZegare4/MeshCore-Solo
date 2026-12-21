@@ -112,12 +112,18 @@ SRCS=(
   variants/sim/sim_main.cpp
   variants/sim/target.cpp
   variants/sim/thirdparty/crypto/AES128.cpp
+  variants/sim/thirdparty/crypto/AES256.cpp
   variants/sim/thirdparty/crypto/AESCommon.cpp
+  variants/sim/thirdparty/crypto/AuthenticatedCipher.cpp
   variants/sim/thirdparty/crypto/BigNumberUtil.cpp
   variants/sim/thirdparty/crypto/BlockCipher.cpp
+  variants/sim/thirdparty/crypto/Cipher.cpp
   variants/sim/thirdparty/crypto/Crypto.cpp
   variants/sim/thirdparty/crypto/Curve25519.cpp
   variants/sim/thirdparty/crypto/Ed25519.cpp
+  variants/sim/thirdparty/crypto/GCM.cpp
+  variants/sim/thirdparty/crypto/GF128.cpp
+  variants/sim/thirdparty/crypto/GHASH.cpp
   variants/sim/thirdparty/crypto/Hash.cpp
   variants/sim/thirdparty/crypto/rng_stub.cpp
   variants/sim/thirdparty/crypto/SHA256.cpp

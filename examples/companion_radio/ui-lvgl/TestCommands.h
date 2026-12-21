@@ -8,13 +8,16 @@
 #include <helpers/Uptime.h>
 
 bool UITask::testCommand(const char* command, char* reply, int n) {
+#if FEAT_SD_BACKUP
+  if (backupTestCommand(command, reply, n)) return true;   // BackupScreen.h
+#endif
   // tools/hwtest.py: ui-core/TestHooks.h's, and "ui" as ui-new's (the screen,
   // the toast showing, locked, display); no keys on a touch screen.
   if (!strcmp(command, "ui")) {
     static const char* const NAMES[] = { "home", "chats", "contacts", "thread", "settings", "nearby", "node", "map",
       "wifi", "settings-page", "clock", "radio", "channel", "admin", "bot", "diag", "compass", "scopes", "repeater",
-      "melody", "quick", "admin-pick", "ota", "storage", "gps", "battery", "route", "route-pick", "gallery", "sos" };
-    static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == SCR_SOS + 1, "a name for each Screen");
+      "melody", "quick", "admin-pick", "ota", "storage", "gps", "battery", "route", "route-pick", "gallery", "sos", "backup" };
+    static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == SCR_BACKUP + 1, "a name for each Screen");
     const char* toast = _toast && !lv_obj_is_hidden(_toast) ? lv_label_get_text(lv_obj_get_child(_toast, 0)) : "-";
     snprintf(reply, n, "> %s|%s|%d|%s|%u", _screen < sizeof(NAMES) / sizeof(NAMES[0]) ? NAMES[_screen] : "?", toast,
              locked() ? 1 : 0, _display && _display->isOn() ? "on" : "off", (unsigned)_toast_seq);
@@ -157,7 +160,25 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
   }
   // "crash": the report written at this start (CrashLog.h), "> <file>,<things
   // noted in it>,<backtrace 0/1>,<the last thing noted>" ("> " alone: none);
-  // "crash rm" deletes it.
+  // "crash rm" deletes it; "crash line <n>": its line n (from 0), "> " past the end.
+  if (!strncmp(command, "crash line ", 11)) {
+    if (!s_crash_file[0]) { snprintf(reply, n, "Error, no report"); return true; }
+    char path[72];
+    snprintf(path, sizeof(path), "/sdcard/meshcore/crash/%s", s_crash_file);
+    FILE* f = fopen(path, "r");
+    if (!f) { snprintf(reply, n, "Error, %s not readable", s_crash_file); return true; }
+    const int want = atoi(command + 11);
+    char line[160];
+    snprintf(reply, n, "> ");
+    for (int i = 0; fgets(line, sizeof(line), f); i++) {
+      if (i != want) continue;
+      line[strcspn(line, "\r\n")] = '\0';
+      snprintf(reply, n, "> %s", line);
+      break;
+    }
+    fclose(f);
+    return true;
+  }
   if (!strcmp(command, "crash") || !strcmp(command, "crash rm")) {
     if (!s_crash_file[0]) { snprintf(reply, n, "> "); return true; }
     char path[72];

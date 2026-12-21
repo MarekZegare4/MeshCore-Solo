@@ -155,15 +155,18 @@ static char s_crash_file[32] = "";   // the report written at this start (CrashL
 // "Please wait" and a bar in a popup on the top layer, drawn at once with
 // lv_refr_now() -- the loop, and so LVGL's timers, wait for the job. As
 // ui-core/PleaseWait.h: a counted job shows past 1 s, one without a count at
-// once, redrawn at most every 250 ms.
-static lv_obj_t *s_wait_overlay = nullptr, *s_wait_bar = nullptr;
+// once, redrawn at most every 250 ms -- at once when what it does changes
+// (longtask::say(): a line under the words).
+static lv_obj_t *s_wait_overlay = nullptr, *s_wait_bar = nullptr, *s_wait_what = nullptr;
+static const char* s_wait_said = nullptr;
 static uint32_t s_wait_from = 0, s_wait_drawn = 0;
 static void longWait(longtask::Event e, uint32_t done, uint32_t total) {
   watchdog::feed();
   const uint32_t now = millis();
   if (e == longtask::END) {
     if (s_wait_overlay) lvport::deleteLater(s_wait_overlay);
-    s_wait_overlay = s_wait_bar = nullptr;
+    s_wait_overlay = s_wait_bar = s_wait_what = nullptr;
+    s_wait_said = nullptr;
     return;
   }
   if (e == longtask::START) {
@@ -172,7 +175,8 @@ static void longWait(longtask::Event e, uint32_t done, uint32_t total) {
   } else if (now - s_wait_from < 1000) {
     return;
   }
-  if (s_wait_overlay && now - s_wait_drawn < 250 && done < total) return;
+  const char* said = longtask::what();
+  if (s_wait_overlay && said == s_wait_said && now - s_wait_drawn < 250 && done < total) return;
   s_wait_drawn = now;
   if (!s_wait_overlay) {
     s_wait_overlay = dimOverlay(lv_layer_top());
@@ -189,11 +193,20 @@ static void longWait(longtask::Event e, uint32_t done, uint32_t total) {
     lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     label(panel, TR("Please wait"), THEME_FONT_BODY, theme::TEXT);
+    s_wait_what = label(panel, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
+    lv_obj_set_width(s_wait_what, LV_PCT(100));
+    lv_obj_set_style_text_align(s_wait_what, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(s_wait_what, LV_LABEL_LONG_DOT);
     s_wait_bar = lv_bar_create(panel);
     lv_obj_set_size(s_wait_bar, LV_PCT(100), 6);
     lv_bar_set_range(s_wait_bar, 0, 1000);
     lv_obj_set_style_bg_color(s_wait_bar, lv_color_hex(theme::SURFACE_2), 0);
     lv_obj_set_style_bg_color(s_wait_bar, lv_color_hex(theme::ACCENT), LV_PART_INDICATOR);
+  }
+  if (said != s_wait_said || !s_wait_said) {
+    s_wait_said = said;
+    lv_label_set_text(s_wait_what, said ? ::i18n::tr(said) : "");
+    lv_obj_set_hidden(s_wait_what, !said);
   }
   lv_obj_set_hidden(s_wait_bar, total == 0);
   if (total) lv_bar_set_value(s_wait_bar, (int32_t)((uint64_t)1000 * (done > total ? total : done) / total), LV_ANIM_OFF);
@@ -1655,6 +1668,9 @@ void UITask::back() {
       break;
     case SCR_WIFI:     showSettings(); break;
     case SCR_STORAGE:  storeview::stopWalk(); showSettings(); break;
+#if FEAT_SD_BACKUP
+    case SCR_BACKUP:   backupBack(); break;
+#endif
     default:           break;
   }
   _nav_back = false;   // only closed a popup
@@ -1723,6 +1739,9 @@ bool UITask::showScreenNamed(const char* name) {
     { "gallery", &UITask::showGallery }, { "quick", &UITask::showQuickMsgs }, { "quickmsgs", &UITask::showQuickMsgs },
     { "sos", &UITask::showSos }, { "ota", &UITask::showOta }, { "admin", &UITask::showAdminPick },
     { "battery", &UITask::showBattCurve }, { "battcurve", &UITask::showBattCurve },
+#if FEAT_SD_BACKUP
+    { "backup", &UITask::showBackup },
+#endif
   };
   for (const auto& s : SCREENS) if (!strcmp(s.n, name)) { (this->*s.fn)(); return true; }
   return false;
@@ -1746,6 +1765,9 @@ bool UITask::showScreenNamed(const char* name) {
 #include "OtaScreen.h"
 #include "CoverageUpload.h"
 #include "StorageScreen.h"
+#if FEAT_SD_BACKUP
+#include "BackupScreen.h"
+#endif
 #include "Splash.h"
 
 // The screen on, the full CPU clock while it's worth having: touched in the

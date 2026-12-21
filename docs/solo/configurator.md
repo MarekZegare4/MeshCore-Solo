@@ -136,7 +136,21 @@ loses nothing: connect again and press **Continue** (keep the page open).
 Each step can be done twice without harm, so after a page reload just load
 the file again from the start.
 
+The screen lock's PIN is never in a backup (the device keeps only its hash),
+and putting a backup back leaves the lock as it is.
+
 Keep backup files private: an encrypted one is as safe as its password.
+
+**On the Wio Tracker L2 itself:** Settings › System › **Backup**
+saves the same file to the SD card, in `/backup`, named by the date, time
+and node name; the 5 newest saved there are kept, other files are left
+alone. Type a password above **Save backup** for an encrypted file (with the
+identity key and the WiFi passwords); the key takes a few seconds to work
+out. A file of `/backup` tapped opens the same choice of parts as here (an
+encrypted one with the password typed in the field), then **Restore** twice;
+restart afterwards. Files go both ways: one saved on the card opens in the
+configurator and `tools/config.py`, and theirs copied into `/backup` (over
+USB, Settings › Storage lends the card to a computer) show on the device.
 
 ## Without a browser
 

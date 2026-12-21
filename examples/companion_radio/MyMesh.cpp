@@ -220,27 +220,33 @@ void MyMesh::writeDisabledFrame() {
   _serial->writeFrame(buf, 1);
 }
 
-void MyMesh::writeContactRespFrame(uint8_t code, const ContactInfo &contact) {
+// A contact as RESP_CODE_CONTACT carries it, after the code: what
+// CMD_ADD_UPDATE_CONTACT takes back (a backup keeps these bytes). CONTACT_FRAME_LEN.
+int MyMesh::contactFrameBody(uint8_t* out, const ContactInfo &contact) {
   int i = 0;
-  out_frame[i++] = code;
-  memcpy(&out_frame[i], contact.id.pub_key, PUB_KEY_SIZE);
+  memcpy(&out[i], contact.id.pub_key, PUB_KEY_SIZE);
   i += PUB_KEY_SIZE;
-  out_frame[i++] = contact.type;
-  out_frame[i++] = contact.flags;
-  out_frame[i++] = contact.out_path_len;
-  memcpy(&out_frame[i], contact.out_path, MAX_PATH_SIZE);
+  out[i++] = contact.type;
+  out[i++] = contact.flags;
+  out[i++] = contact.out_path_len;
+  memcpy(&out[i], contact.out_path, MAX_PATH_SIZE);
   i += MAX_PATH_SIZE;
-  StrHelper::strzcpy((char *)&out_frame[i], contact.name, 32);
+  StrHelper::strzcpy((char *)&out[i], contact.name, 32);
   i += 32;
-  memcpy(&out_frame[i], &contact.last_advert_timestamp, 4);
+  memcpy(&out[i], &contact.last_advert_timestamp, 4);
   i += 4;
-  memcpy(&out_frame[i], &contact.gps_lat, 4);
+  memcpy(&out[i], &contact.gps_lat, 4);
   i += 4;
-  memcpy(&out_frame[i], &contact.gps_lon, 4);
+  memcpy(&out[i], &contact.gps_lon, 4);
   i += 4;
-  memcpy(&out_frame[i], &contact.lastmod, 4);
+  memcpy(&out[i], &contact.lastmod, 4);
   i += 4;
-  _serial->writeFrame(out_frame, i);
+  return i;
+}
+
+void MyMesh::writeContactRespFrame(uint8_t code, const ContactInfo &contact) {
+  out_frame[0] = code;
+  _serial->writeFrame(out_frame, 1 + contactFrameBody(&out_frame[1], contact));
 }
 
 void MyMesh::updateContactFromFrame(ContactInfo &contact, uint32_t& last_mod, const uint8_t *frame, int len) {
@@ -269,6 +275,57 @@ void MyMesh::updateContactFromFrame(ContactInfo &contact, uint32_t& last_mod, co
       memcpy(&last_mod, &frame[i], 4);
     }
   }
+}
+
+// CMD_ADD_UPDATE_CONTACT's frame (the code first): a contact the device has
+// updated, a new one added. 0, or the error code (ERR_CODE_TABLE_FULL). Also
+// a backup's restore (MyMeshBackup.h), with the same bytes.
+uint8_t MyMesh::addUpdateContact(const uint8_t* frame, int len) {
+  const uint8_t *pub_key = &frame[1];
+  ContactInfo *recipient = lookupContactByPubKey(pub_key, PUB_KEY_SIZE);
+  uint32_t last_mod = getRTCClock()->getCurrentTime();  // fallback value if not present in the frame
+  if (recipient) {
+    uint8_t saved_type = recipient->type; // type is authoritative from advert, not app
+    // A route kept on the device (CONTACT_FLAG_ROUTE_PINNED) is the device's
+    // own: the app's copy of the flags may predate it. Kept while the app
+    // leaves the route as it is; a route the app sets ends it.
+    const bool kept = (recipient->flags & CONTACT_FLAG_ROUTE_PINNED) != 0;
+    uint8_t held_len = recipient->out_path_len;
+    uint8_t held[MAX_PATH_SIZE];
+    memcpy(held, recipient->out_path, sizeof(held));
+    updateContactFromFrame(*recipient, last_mod, frame, len);
+    if (saved_type != ADV_TYPE_NONE) recipient->type = saved_type;
+    int held_bytes = held_len == OUT_PATH_UNKNOWN ? 0 : (held_len & 63) * ((held_len >> 6) + 1);
+    const bool same_route = recipient->out_path_len == held_len && held_bytes <= MAX_PATH_SIZE &&
+                            memcmp(recipient->out_path, held, held_bytes) == 0;
+    if (kept && same_route) recipient->flags |= CONTACT_FLAG_ROUTE_PINNED;
+    else recipient->flags &= ~CONTACT_FLAG_ROUTE_PINNED;
+    recipient->lastmod = last_mod;
+    dirty_contacts_expiry = futureMillis(LAZY_CONTACTS_WRITE_DELAY);
+    return 0;
+  }
+  // Zeroed first: the frame's lat/lon are optional, and a short frame
+  // would otherwise leave the new contact on whatever the stack held.
+  ContactInfo contact{};
+  updateContactFromFrame(contact, last_mod, frame, len);
+  contact.lastmod = last_mod;
+  contact.sync_since = 0;
+  if (!addContact(contact)) return ERR_CODE_TABLE_FULL;
+  dirty_contacts_expiry = futureMillis(LAZY_CONTACTS_WRITE_DELAY);
+  return 0;
+}
+
+// The identity key put in (CMD_IMPORT_PRIVATE_KEY, a backup's restore): 0, or
+// the error code. The contacts are read again: their shared secrets were the old key's.
+uint8_t MyMesh::importIdentityKey(const uint8_t key[64]) {
+  if (!mesh::LocalIdentity::validatePrivateKey(key)) return ERR_CODE_ILLEGAL_ARG;
+  mesh::LocalIdentity identity;
+  identity.readFrom(key, 64);
+  if (!_store->saveMainIdentity(identity)) return ERR_CODE_FILE_IO_ERROR;
+  self_id = identity;
+  resetContacts();
+  _store->loadContacts(this);
+  return 0;
 }
 
 bool MyMesh::Frame::isChannelMsg() const {
@@ -2081,42 +2138,9 @@ void MyMesh::handleCmdFrame(size_t len) {
       writeErrFrame(ERR_CODE_NOT_FOUND); // unknown contact
     }
   } else if (cmd_frame[0] == CMD_ADD_UPDATE_CONTACT && len >= 1 + 32 + 2 + 1) {
-    uint8_t *pub_key = &cmd_frame[1];
-    ContactInfo *recipient = lookupContactByPubKey(pub_key, PUB_KEY_SIZE);
-    uint32_t last_mod = getRTCClock()->getCurrentTime();  // fallback value if not present in cmd_frame
-    if (recipient) {
-      uint8_t saved_type = recipient->type; // type is authoritative from advert, not app
-      // A route kept on the device (CONTACT_FLAG_ROUTE_PINNED) is the device's
-      // own: the app's copy of the flags may predate it. Kept while the app
-      // leaves the route as it is; a route the app sets ends it.
-      const bool kept = (recipient->flags & CONTACT_FLAG_ROUTE_PINNED) != 0;
-      uint8_t held_len = recipient->out_path_len;
-      uint8_t held[MAX_PATH_SIZE];
-      memcpy(held, recipient->out_path, sizeof(held));
-      updateContactFromFrame(*recipient, last_mod, cmd_frame, len);
-      if (saved_type != ADV_TYPE_NONE) recipient->type = saved_type;
-      int held_bytes = held_len == OUT_PATH_UNKNOWN ? 0 : (held_len & 63) * ((held_len >> 6) + 1);
-      const bool same_route = recipient->out_path_len == held_len && held_bytes <= MAX_PATH_SIZE &&
-                              memcmp(recipient->out_path, held, held_bytes) == 0;
-      if (kept && same_route) recipient->flags |= CONTACT_FLAG_ROUTE_PINNED;
-      else recipient->flags &= ~CONTACT_FLAG_ROUTE_PINNED;
-      recipient->lastmod = last_mod;
-      dirty_contacts_expiry = futureMillis(LAZY_CONTACTS_WRITE_DELAY);
-      writeOKFrame();
-    } else {
-      // Zeroed first: the frame's lat/lon are optional, and a short frame
-      // would otherwise leave the new contact on whatever the stack held.
-      ContactInfo contact{};
-      updateContactFromFrame(contact, last_mod, cmd_frame, len);
-      contact.lastmod = last_mod;
-      contact.sync_since = 0;
-      if (addContact(contact)) {
-        dirty_contacts_expiry = futureMillis(LAZY_CONTACTS_WRITE_DELAY);
-        writeOKFrame();
-      } else {
-        writeErrFrame(ERR_CODE_TABLE_FULL);
-      }
-    }
+    const uint8_t err = addUpdateContact(cmd_frame, (int)len);
+    if (err) writeErrFrame(err);
+    else writeOKFrame();
   } else if (cmd_frame[0] == CMD_REMOVE_CONTACT) {
     if (deleteContactByKey(&cmd_frame[1])) writeOKFrame();
     else writeErrFrame(ERR_CODE_NOT_FOUND); // not found, or unable to remove
@@ -2327,21 +2351,10 @@ void MyMesh::handleCmdFrame(size_t len) {
 #else
     const bool built_in = false;
 #endif
-    if (!keyBackupAllowed(built_in, (const char*)&cmd_frame[65], len - 65)) {
-    } else if (!mesh::LocalIdentity::validatePrivateKey(&cmd_frame[1])) {
-        writeErrFrame(ERR_CODE_ILLEGAL_ARG); // invalid key
-    } else {
-        mesh::LocalIdentity identity;
-        identity.readFrom(&cmd_frame[1], 64);
-        if (_store->saveMainIdentity(identity)) {
-          self_id = identity;
-          writeOKFrame();
-          // re-load contacts, to invalidate ecdh shared_secrets
-          resetContacts();
-          _store->loadContacts(this);
-        } else {
-          writeErrFrame(ERR_CODE_FILE_IO_ERROR);
-        }
+    if (keyBackupAllowed(built_in, (const char*)&cmd_frame[65], len - 65)) {
+      const uint8_t err = importIdentityKey(&cmd_frame[1]);
+      if (err) writeErrFrame(err);
+      else writeOKFrame();
     }
   } else if (cmd_frame[0] == CMD_SEND_RAW_DATA && len >= 6) {
     int i = 1;
@@ -3330,3 +3343,4 @@ bool MyMesh::anyListing() const {
 #include "MyMeshLang.h"
 #include "MyMeshBot.h"
 #include "MyMeshCli.h"
+#include "MyMeshBackup.h"

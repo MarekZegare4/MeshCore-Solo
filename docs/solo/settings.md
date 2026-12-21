@@ -173,8 +173,10 @@ if your mesh agrees on it.
 >   options), Adverts & privacy (**Auto-advert** with the rest of what an
 >   advert carries), Storage, [Coverage map](./coverage-map.md) (MatterMap
 >   recording, voluntary, off by default).
-> - **System**: Firmware update, About; then Reboot, Power off and Factory
->   reset.
+> - **System**: Firmware update, **Backup** (the whole device to the SD card
+>   and back, the configurator's file: see
+>   [Configurator › Backup](./configurator.md#backup)), About; then Reboot,
+>   Power off and Factory reset.
 
 ## Console
 
