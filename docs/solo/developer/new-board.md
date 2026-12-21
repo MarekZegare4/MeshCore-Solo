@@ -41,12 +41,38 @@ with a reason. In a Solo build, these are the flags that prove each part:
 
 ## 3. The hardware test
 
-Build the test firmware (`tools/hwtest.py`) and go through what the board
-has: every button, the sound, the vibration, the brightness levels, the GPS,
-the sensors, the flash. Set `tested = true` on each part seen working. A
-board only someone else has: send them the test build and ask for the same
-pass; what is still untested stays marked in the table below and is named in
-the release notes.
+A tester's build has **Tools › Hardware test** (`-D SOLO_HWTEST`; never in a
+release, which spends no flash on it):
+
+```sh
+PLATFORMIO_BUILD_DIR=.pio/build-hwtest PLATFORMIO_BUILD_FLAGS="-D SOLO_HWTEST" \
+  ~/.platformio/penv/bin/pio run -e <env>
+```
+
+`ver` says `+hwtest` on it. The screen goes through the board's parts, each
+skipped where the board has none:
+
+- **keys:** press each once, short. Each button is read from its pin, not
+  through the UI, so a button wired the wrong way round shows as pressed from
+  the start (`!`), one that never reacts as `?`; a keyboard's keys are counted.
+- **light, sound, vibration, LED:** the part works for 3 s (the backlight
+  through its levels, a tune, the motor, each LED blinking), then the
+  question: any key is yes, waiting 6 s is no. That works the same with one
+  button as with a keyboard.
+- then by itself: whether the GPS is heard and how many satellites, the
+  sensors that answer, a file written and read back on each filesystem, the
+  battery's mV.
+
+The end is one line to paste into an issue, e.g.
+`HW v2.5.2 Heltec T1: keys ok light y snd n vib - led y gps 7sat sens 0 fs ok/ok batt 3912`
+(`y` / `n` the answers, `-` no such part). The CLI's `hwcheck` gives the same
+line over USB or Bluetooth, with the automatic parts checked again then.
+
+Set `tested = true` in `board.toml` on each part seen working. A board only
+someone else has: send them the hwtest build and ask for the line; what is
+still untested stays marked in the table and is named in the release notes.
+`tools/hwtest.py --flash` builds with both test flags, and its `hwcheck` test
+runs the screen through unattended.
 
 ## 4. The documentation
 

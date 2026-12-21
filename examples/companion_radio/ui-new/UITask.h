@@ -79,6 +79,9 @@ struct UiEvent;
 #endif
 
 class UITask : public UITaskBase, public UiCoreHost {
+#ifdef SOLO_HWTEST
+  friend class HwTestScreen;   // Tools > Hardware test drives the buttons, buzzer, motor and LEDs
+#endif
   DisplayDriver* _display;
   SensorManager* _sensors;
 #ifdef PIN_BUZZER
@@ -167,6 +170,10 @@ class UITask : public UITaskBase, public UiCoreHost {
   UIScreen* flashlight = nullptr;   // not on e-ink (Features::IS_EINK)
 #if defined(PIN_GPIO1)
   UIScreen* gpio_screen = nullptr;
+#endif
+#ifdef SOLO_HWTEST
+  UIScreen* hwtest_screen = nullptr;   // Tools > Hardware test (HwTestScreen.h)
+  bool _hwtest_led = false;            // its LED step: userLedHandler() keeps off the LED
 #endif
   UIScreen* curr = nullptr;
 
@@ -479,6 +486,11 @@ public:
   void gotoGpioScreen();   // no-op on boards without user GPIO pins (see PIN_GPIO1)
   void gotoClockTools();   // Alarm / Timer / Stopwatch (from the home Clock page)
   void gotoFlashlight();
+#ifdef SOLO_HWTEST
+  void gotoHwTest();
+  void hwtestLine(char* out, int n);                       // "HW <version> <board>: ..." (ui-core/HwCheck.h)
+  bool hwtestCli(const char* cmd, char* reply, int n);     // `hwcheck`
+#endif
   void gotoSosScreen();
   void pickSosContact(int slot);           // open the Direct list for an SOS slot
   // SOS: the full-screen status over everything, also on a locked device. Back

@@ -18,6 +18,9 @@ public:
 #if defined(PIN_GPIO1)
     , ACT_GPIO
 #endif
+#ifdef SOLO_HWTEST
+    , ACT_HWTEST
+#endif
   };
   struct Tool { const char* label; Action action; };
   struct Section { const char* name; const Tool* tools; uint8_t count; };
@@ -59,6 +62,9 @@ public:
       case ACT_FLASHLIGHT:  task->gotoFlashlight();        break;
 #if defined(PIN_GPIO1)
       case ACT_GPIO:        task->gotoGpioScreen();        break;
+#endif
+#ifdef SOLO_HWTEST
+      case ACT_HWTEST:      task->gotoHwTest();            break;
 #endif
     }
   }
@@ -148,6 +154,9 @@ const ToolsScreen::Tool ToolsScreen::SYSTEM_TOOLS[] = {
 #endif
 #if defined(PIN_GPIO1)
   { "GPIO",            ACT_GPIO },
+#endif
+#ifdef SOLO_HWTEST   // a tester's build only (HwTestScreen.h)
+  { TRN("Hardware test"),   ACT_HWTEST },
 #endif
 };
 const ToolsScreen::Section ToolsScreen::SECTIONS[] = {

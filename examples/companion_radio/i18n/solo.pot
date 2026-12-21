@@ -621,7 +621,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/CompassScreen.h:136
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:30
 #: examples/companion_radio/ui-new/CompassScreen.h:349
-#: examples/companion_radio/ui-new/ToolsScreen.h:134
+#: examples/companion_radio/ui-new/ToolsScreen.h:140
 msgid "Compass"
 msgstr ""
 
@@ -732,7 +732,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/QuickPanel.h:327
 #: examples/companion_radio/ui-new/HomeScreen.h:1042
 #: examples/companion_radio/ui-new/NearbyScreen.h:1247
-#: examples/companion_radio/ui-new/ToolsScreen.h:132
+#: examples/companion_radio/ui-new/ToolsScreen.h:138
 #: examples/companion_radio/ui-new/TrailScreen.h:158
 #: examples/companion_radio/ui-new/TrailScreen.h:446
 msgid "Trail"
@@ -783,7 +783,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:57
 #: examples/companion_radio/ui-new/RepeaterScreen.h:91
 #: examples/companion_radio/ui-new/RepeaterScreen.h:153
-#: examples/companion_radio/ui-new/ToolsScreen.h:140
+#: examples/companion_radio/ui-new/ToolsScreen.h:146
 msgid "Repeater"
 msgstr ""
 
@@ -870,6 +870,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/QuickPanel.h:322
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:767
 #: examples/companion_radio/ui-lvgl/SoundScreen.h:257
+#: examples/companion_radio/ui-new/HwTestScreen.h:290
 #: examples/companion_radio/ui-new/SettingsScreen.h:170
 msgid "Sound"
 msgstr ""
@@ -889,13 +890,13 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/SosScreen.h:316
 #: examples/companion_radio/ui-new/SosScreen.h:184
 #: examples/companion_radio/ui-new/SosScreen.h:268
-#: examples/companion_radio/ui-new/UITask.cpp:1006
-#: examples/companion_radio/ui-new/UITask.cpp:1012
+#: examples/companion_radio/ui-new/UITask.cpp:1039
+#: examples/companion_radio/ui-new/UITask.cpp:1045
 msgid "SOS"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:55
-#: examples/companion_radio/ui-new/ToolsScreen.h:90
+#: examples/companion_radio/ui-new/ToolsScreen.h:96
 msgid "Tools"
 msgstr ""
 
@@ -1341,6 +1342,7 @@ msgstr ""
 #: examples/companion_radio/ui-core/SettingsSchema.h:305
 #: examples/companion_radio/ui-new/GpioScreen.h:70
 #: examples/companion_radio/ui-new/GpioScreen.h:90
+#: examples/companion_radio/ui-new/HwTestScreen.h:197
 msgid "Analog"
 msgstr ""
 
@@ -1508,6 +1510,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:445
 #: examples/companion_radio/ui-new/HomeScreen.h:324
+#: examples/companion_radio/ui-new/HwTestScreen.h:290
 msgid "Brightness"
 msgstr ""
 
@@ -1835,7 +1838,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:530
 #: examples/companion_radio/ui-lvgl/NodesView.h:363
-#: examples/companion_radio/ui-new/ToolsScreen.h:154
+#: examples/companion_radio/ui-new/ToolsScreen.h:163
 msgid "Location"
 msgstr ""
 
@@ -2570,7 +2573,7 @@ msgstr ""
 #: examples/companion_radio/ui-core/Telemetry.h:31
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:28
 #: examples/companion_radio/ui-lvgl/NodesView.h:53
-#: examples/companion_radio/ui-new/ToolsScreen.h:130
+#: examples/companion_radio/ui-new/ToolsScreen.h:136
 msgid "Nodes"
 msgstr ""
 
@@ -2672,7 +2675,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:35
 #: examples/companion_radio/ui-lvgl/NodesView.h:323
 #: examples/companion_radio/ui-new/NearbyScreen.h:699
-#: examples/companion_radio/ui-new/ToolsScreen.h:141
+#: examples/companion_radio/ui-new/ToolsScreen.h:147
 msgid "Admin"
 msgstr ""
 
@@ -3642,7 +3645,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:379
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:397
 #: examples/companion_radio/ui-lvgl/UITask.cpp:1131
-#: examples/companion_radio/ui-new/UITask.cpp:2372
+#: examples/companion_radio/ui-new/UITask.cpp:2408
 msgid "No GPS on this device"
 msgstr ""
 
@@ -4134,7 +4137,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:440
 #: examples/companion_radio/ui-new/SettingsScreen.h:173
 #: examples/companion_radio/ui-new/StatusScreen.h:465
-#: examples/companion_radio/ui-new/ToolsScreen.h:156
+#: examples/companion_radio/ui-new/ToolsScreen.h:165
 msgid "System"
 msgstr ""
 
@@ -4585,7 +4588,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:427
 #: examples/companion_radio/ui-new/LocatorScreen.h:155
-#: examples/companion_radio/ui-new/ToolsScreen.h:133
+#: examples/companion_radio/ui-new/ToolsScreen.h:139
 msgid "Locator"
 msgstr ""
 
@@ -4738,7 +4741,7 @@ msgid "Settings"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:37
-#: examples/companion_radio/ui-new/ToolsScreen.h:147
+#: examples/companion_radio/ui-new/ToolsScreen.h:153
 msgid "Flashlight"
 msgstr ""
 
@@ -5305,7 +5308,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/SosScreen.h:211
 #: examples/companion_radio/ui-new/NavView.h:38
 #: examples/companion_radio/ui-new/SosScreen.h:295
-#: examples/companion_radio/ui-new/UITask.cpp:2178
+#: examples/companion_radio/ui-new/UITask.cpp:2214
 #: examples/companion_radio/ui-new/WaypointsView.h:295
 #: examples/companion_radio/ui-new/WaypointsView.h:329
 msgid "No GPS fix"
@@ -6748,6 +6751,8 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:349
 #: examples/companion_radio/ui-new/HomeScreen.h:1063
+#: examples/companion_radio/ui-new/HwTestScreen.h:192
+#: examples/companion_radio/ui-new/HwTestScreen.h:194
 msgid "Back"
 msgstr ""
 
@@ -7175,7 +7180,7 @@ msgid "Factory reset"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SosScreen.h:118
-#: examples/companion_radio/ui-new/UITask.cpp:363
+#: examples/companion_radio/ui-new/UITask.cpp:393
 msgid "SOS: no targets"
 msgstr ""
 
@@ -7250,7 +7255,7 @@ msgid "%s, now"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SosScreen.h:238
-#: examples/companion_radio/ui-new/UITask.cpp:380
+#: examples/companion_radio/ui-new/UITask.cpp:410
 msgid "SOS cancelled"
 msgstr ""
 
@@ -7259,7 +7264,7 @@ msgid "SOS goes on. Hold the top button to come back"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SosScreen.h:255
-#: examples/companion_radio/ui-new/UITask.cpp:380
+#: examples/companion_radio/ui-new/UITask.cpp:410
 msgid "SOS stopped"
 msgstr ""
 
@@ -7607,7 +7612,7 @@ msgid "Waypoints full (%d)"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/UITask.cpp:191
-#: examples/companion_radio/ui-new/UITask.cpp:135
+#: examples/companion_radio/ui-new/UITask.cpp:137
 msgid "Please wait"
 msgstr ""
 
@@ -7633,19 +7638,19 @@ msgid "Low battery - shutting down"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/UITask.cpp:674
-#: examples/companion_radio/ui-new/UITask.cpp:533
+#: examples/companion_radio/ui-new/UITask.cpp:563
 #, c-format
 msgid "SOS: %s"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/UITask.cpp:680
-#: examples/companion_radio/ui-new/UITask.cpp:540
+#: examples/companion_radio/ui-new/UITask.cpp:570
 #, c-format
 msgid "SOS over: %s"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/UITask.cpp:693
-#: examples/companion_radio/ui-new/UITask.cpp:506
+#: examples/companion_radio/ui-new/UITask.cpp:536
 msgid "Live share ended"
 msgstr ""
 
@@ -8318,6 +8323,90 @@ msgstr ""
 #: examples/companion_radio/ui-new/HomeScreen.h:1908
 #: examples/companion_radio/ui-new/TrailScreen.h:481
 msgid "Enable GPS"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:181
+msgid "Button"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:181
+msgid "Enter"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:185
+msgid "Left"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:186
+msgid "Right"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:189
+msgid "Up"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:190
+msgid "Down"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:251
+#: examples/companion_radio/ui-new/ToolsScreen.h:159
+msgid "Hardware test"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:260
+msgid "Press each key, short"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:271
+#, c-format
+msgid "Keyboard: %d keys"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:276
+#, c-format
+msgid "Next in %lu s"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:286
+msgid "Also: CLI hwcheck"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:290
+msgid "Vibration"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:290
+msgid "LED"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:291
+msgid "Did the light change?"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:291
+msgid "Did you hear it?"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:292
+msgid "Did it vibrate?"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:292
+msgid "Did it blink?"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:303
+msgid " (the buzzer's pin)"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:308
+msgid "Any key: yes"
+msgstr ""
+
+#: examples/companion_radio/ui-new/HwTestScreen.h:311
+#, c-format
+msgid "No key: no (%lu s)"
 msgstr ""
 
 #: examples/companion_radio/ui-new/InfoKit.h:340
@@ -9848,27 +9937,27 @@ msgstr ""
 msgid "Colors"
 msgstr ""
 
-#: examples/companion_radio/ui-new/ToolsScreen.h:131
+#: examples/companion_radio/ui-new/ToolsScreen.h:137
 msgid "Live Share"
 msgstr ""
 
-#: examples/companion_radio/ui-new/ToolsScreen.h:138
+#: examples/companion_radio/ui-new/ToolsScreen.h:144
 msgid "Remote Bot"
 msgstr ""
 
-#: examples/companion_radio/ui-new/ToolsScreen.h:139
+#: examples/companion_radio/ui-new/ToolsScreen.h:145
 msgid "Auto-Advert"
 msgstr ""
 
-#: examples/companion_radio/ui-new/ToolsScreen.h:144
+#: examples/companion_radio/ui-new/ToolsScreen.h:150
 msgid "Clock Tools"
 msgstr ""
 
-#: examples/companion_radio/ui-new/ToolsScreen.h:145
+#: examples/companion_radio/ui-new/ToolsScreen.h:151
 msgid "Ringtone Editor"
 msgstr ""
 
-#: examples/companion_radio/ui-new/ToolsScreen.h:155
+#: examples/companion_radio/ui-new/ToolsScreen.h:164
 msgid "Comms"
 msgstr ""
 
@@ -10111,97 +10200,97 @@ msgstr ""
 msgid "No GPS / no trail"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:386
+#: examples/companion_radio/ui-new/UITask.cpp:416
 msgid "Hold 5 s: SOS view"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:386
+#: examples/companion_radio/ui-new/UITask.cpp:416
 msgid "Hold Back: SOS view"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:910
+#: examples/companion_radio/ui-new/UITask.cpp:940
 #, c-format
 msgid "Msg: %.*s"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:1044
+#: examples/companion_radio/ui-new/UITask.cpp:1077
 msgid "PIN"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:1063
-#: examples/companion_radio/ui-new/UITask.cpp:1079
+#: examples/companion_radio/ui-new/UITask.cpp:1096
+#: examples/companion_radio/ui-new/UITask.cpp:1112
 #, c-format
 msgid "Wait %lu s"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:1080
+#: examples/companion_radio/ui-new/UITask.cpp:1113
 #, c-format
 msgid "Wrong PIN, %u left"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:1460
+#: examples/companion_radio/ui-new/UITask.cpp:1493
 msgid "Open a text field first"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:1797
+#: examples/companion_radio/ui-new/UITask.cpp:1830
 msgid "No GPS found. Power switch off, then on"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:1799
+#: examples/companion_radio/ui-new/UITask.cpp:1832
 msgid "No GPS found"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2077
+#: examples/companion_radio/ui-new/UITask.cpp:2113
 msgid "Low Battery"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2078
+#: examples/companion_radio/ui-new/UITask.cpp:2114
 msgid "Shutting down"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2151
+#: examples/companion_radio/ui-new/UITask.cpp:2187
 msgid "Target set"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2180
+#: examples/companion_radio/ui-new/UITask.cpp:2216
 msgid "Position shared"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2192
-#: examples/companion_radio/ui-new/UITask.cpp:2197
+#: examples/companion_radio/ui-new/UITask.cpp:2228
+#: examples/companion_radio/ui-new/UITask.cpp:2233
 #: examples/companion_radio/ui-new/WaypointsView.h:74
 #: examples/companion_radio/ui-new/WaypointsView.h:97
 #: examples/companion_radio/ui-new/WaypointsView.h:296
 msgid "Waypoints full"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2194
+#: examples/companion_radio/ui-new/UITask.cpp:2230
 msgid "Waypoint saved"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2371
+#: examples/companion_radio/ui-new/UITask.cpp:2407
 msgid "Looking for the GPS..."
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2377
+#: examples/companion_radio/ui-new/UITask.cpp:2413
 msgid "GPS: Enabled"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2377
+#: examples/companion_radio/ui-new/UITask.cpp:2413
 msgid "GPS: Disabled"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2919
-#: examples/companion_radio/ui-new/UITask.cpp:2939
+#: examples/companion_radio/ui-new/UITask.cpp:2964
+#: examples/companion_radio/ui-new/UITask.cpp:2984
 msgid "Buzzer: Off"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2919
-#: examples/companion_radio/ui-new/UITask.cpp:2939
+#: examples/companion_radio/ui-new/UITask.cpp:2964
+#: examples/companion_radio/ui-new/UITask.cpp:2984
 msgid "Buzzer: On"
 msgstr ""
 
-#: examples/companion_radio/ui-new/UITask.cpp:2939
+#: examples/companion_radio/ui-new/UITask.cpp:2984
 msgid "Buzzer: Auto"
 msgstr ""
 

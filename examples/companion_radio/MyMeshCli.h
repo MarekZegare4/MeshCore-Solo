@@ -113,8 +113,10 @@ bool MyMesh::handleCliCommand(const char* command, char* reply, int n) {
   if (board_cli(command, reply, n)) return true;   // the variant's own commands (target.h)
 #endif
   if (strcmp(command, "ver") == 0) {
-#ifdef SOLO_TEST_HOOKS
+#if defined(SOLO_TEST_HOOKS)
     snprintf(reply, n, "%s+test (Build: %s)", FIRMWARE_VERSION, FIRMWARE_BUILD_DATE);   // ui-core/TestHooks.h
+#elif defined(SOLO_HWTEST)
+    snprintf(reply, n, "%s+hwtest (Build: %s)", FIRMWARE_VERSION, FIRMWARE_BUILD_DATE);   // ui-new/HwTestScreen.h
 #else
     snprintf(reply, n, "%s (Build: %s)", FIRMWARE_VERSION, FIRMWARE_BUILD_DATE);
 #endif

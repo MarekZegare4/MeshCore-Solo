@@ -12,7 +12,7 @@ iteration:
     uv run tools/hwtest.py --reboot                         # also: settings survive a restart
     uv run tools/hwtest.py --list
 
---flash builds a test firmware (-D SOLO_TEST_HOOKS, in .pio/build-test, apart
+--flash builds a test firmware (-D SOLO_TEST_HOOKS -D SOLO_HWTEST, in .pio/build-test, apart
 from the release builds): it adds CLI commands for the tests that need a hand
 on the device -- keys, a fake GPS fix, following a route (ui-core/TestHooks.h).
 `ver` says "+test" on it. --release flashes the plain firmware instead; the
@@ -1163,6 +1163,49 @@ def t_keys(d, out):
     check(ui_state(d)["screen"].startswith("home"), "not back on Home after the menu")
     r = d.cli.run("key sideways")
     check(r.startswith("Error"), f"a bad key name: {r!r}")
+
+
+HWCHECK_RE = re.compile(r"^HW \S+ .+: keys (?P<keys>.+?) light (?P<light>[yn?-]) snd (?P<snd>[yn?-]) "
+                        r"vib (?P<vib>[yn?-]) led (?P<led>[yn?-]) gps (?P<gps>\S+) sens (?P<sens>\d+) "
+                        r"fs (?P<fs>\S+) batt (?P<batt>\d+)$")
+
+
+@test("hwcheck")
+def t_hwcheck(d, out):
+    """Tools > Hardware test (-D SOLO_HWTEST) run through with nobody at the
+    device: a key answers the first question yes, the rest time out as no;
+    then `hwcheck`'s line, its file written and read back on every filesystem."""
+    need_hooks(d)
+    if not d.knows("hwcheck"):
+        raise Skip("no hardware test in this frontend")
+    d.cli.put("open hwtest")
+    time.sleep(0.5)
+    check(ui_state(d)["screen"] == "hwtest", "Tools > Hardware test didn't open")
+    shot(d, out, "hwtest-keys.png")
+    line = d.cli.get("hwcheck")   # before a run: the screen's part "?"
+    check(HWCHECK_RE.match(line), f"hwcheck: {line!r}")
+    time.sleep(17)   # the keys step waits 15 s for a key no one presses; then the first question
+    shot(d, out, "hwtest-ask.png")
+    d.cli.put("key enter")   # yes to whichever question shows
+    deadline = time.time() + 60
+    while time.time() < deadline:
+        time.sleep(2)
+        line = d.cli.get("hwcheck")
+        if not line.split(": ", 1)[1].startswith("keys ? "):
+            break
+    m = HWCHECK_RE.match(line)
+    check(m, f"hwcheck after the run: {line!r}")
+    shot(d, out, "hwtest-done.png")
+    answers = [m[k] for k in ("light", "snd", "vib", "led")]
+    asked = [a for a in answers if a != "-"]
+    check(not asked or asked[0] == "y", f"the key didn't answer the first question: {line!r}")
+    check(all(a in ("n", "-") for a in asked[1:]), f"an unanswered question isn't no: {line!r}")
+    check(all(p == "ok" for p in m["fs"].split("/")), f"a filesystem failed: {line!r}")
+    d.cli.put("key cancel")
+    time.sleep(0.5)
+    check(ui_state(d)["screen"] != "hwtest", "a key didn't leave the summary")
+    go_home(d)
+    return line
 
 
 def next_page(d, press, tries=8):
@@ -2570,7 +2613,7 @@ def pio_env(release):
     if release:
         return None, ROOT / ".pio" / "build"
     e = dict(os.environ, PLATFORMIO_BUILD_DIR=str(ROOT / ".pio" / "build-test"),
-             PLATFORMIO_BUILD_FLAGS=(os.environ.get("PLATFORMIO_BUILD_FLAGS", "") + " -D SOLO_TEST_HOOKS").strip())
+             PLATFORMIO_BUILD_FLAGS=(os.environ.get("PLATFORMIO_BUILD_FLAGS", "") + " -D SOLO_TEST_HOOKS -D SOLO_HWTEST").strip())
     return e, ROOT / ".pio" / "build-test"
 
 

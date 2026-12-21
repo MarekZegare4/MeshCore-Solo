@@ -118,6 +118,8 @@ static const telemetry::Style L1_INFO      = { "\xc2\xb0", true,  false, 5 };
 #include "GpioScreen.h"
 #endif
 #include "FlashlightScreen.h"
+#include "../ui-core/HwCheck.h"   // -D SOLO_HWTEST only: the hardware test's line
+#include "HwTestScreen.h"         // -D SOLO_HWTEST only: Tools > Hardware test
 #include "ToolsScreen.h"
 #include "CalendarView.h"       // the month under a tall clock, Clock tools › Calendar
 #include "ClockToolsScreen.h"   // Alarm / Timer / Stopwatch / Calendar (Clock page › Enter)
@@ -259,6 +261,9 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
 #if defined(PIN_GPIO1)
   gpio_screen        = new GpioScreen(this, node_prefs);
 #endif
+#ifdef SOLO_HWTEST
+  hwtest_screen      = new HwTestScreen(this);
+#endif
   startCardKBCapture();   // after every screen: an optional task must not starve one
   startSoundTask();
   applyBrightness();
@@ -305,6 +310,31 @@ void UITask::gotoStatusScreen(uint8_t tab) {
 void UITask::gotoRepeaterScreen()  { setCurrScreen(repeater_screen); }
 void UITask::gotoClockTools()      { setCurrScreen(clock_tools); }
 void UITask::gotoFlashlight()      { setCurrScreen(flashlight); }
+#ifdef SOLO_HWTEST
+void UITask::gotoHwTest()          { setCurrScreen(hwtest_screen); }
+
+void UITask::hwtestLine(char* out, int n) {
+  CayenneLPP lpp(160);
+  { CardKBBusLock bus_lock; if (_sensors) _sensors->querySensors(TELEM_PERM_ENVIRONMENT, lpp); }   // shares the CardKB's bus
+  char rest[72];
+  if (_sensors) hwcheck::autoPart(rest, sizeof(rest), *_sensors, lpp.getBuffer(), lpp.getSize(),
+                                  the_mesh.getDataStore(), getBattMilliVolts());
+  else snprintf(rest, sizeof(rest), "-");
+  const char* manual = hwcheck::manualRef();
+  snprintf(out, n, "HW %s %s: %s %s", FIRMWARE_VERSION, board.getManufacturerName(),
+           manual[0] ? manual : "keys ? light ? snd ? vib ? led ?", rest);
+}
+
+// `hwcheck`: the line, the automatic parts checked now ("?": Tools > Hardware
+// test not run since the start).
+bool UITask::hwtestCli(const char* cmd, char* reply, int n) {
+  if (strcmp(cmd, "hwcheck") != 0) return false;
+  char line[168];
+  hwtestLine(line, sizeof(line));
+  snprintf(reply, n, "> %s", line);
+  return true;
+}
+#endif
 void UITask::gotoGpioScreen() {
 #if defined(PIN_GPIO1)
   setCurrScreen(gpio_screen);
@@ -927,6 +957,9 @@ void UITask::onMessageArrived(const UiEvent& ev) {
 
 void UITask::userLedHandler() {
 #ifdef PIN_STATUS_LED
+#ifdef SOLO_HWTEST
+  if (_hwtest_led) return;   // Tools > Hardware test blinks it
+#endif
   unsigned long cur_time = millis();
   if (cur_time > next_led_change) {
     if (led_state == 0) {
@@ -2012,6 +2045,9 @@ void UITask::loop() {
       _auto_off = millis() + AUTO_OFF_MILLIS;
     }
 #endif
+#ifdef SOLO_HWTEST
+    if (hwtest_screen && curr == hwtest_screen) _auto_off = millis() + AUTO_OFF_MILLIS;   // the test waits on nobody
+#endif
     if (flashlight && curr == flashlight) {   // a torch stays lit; after it, the usual timeout
       uint32_t aoff = autoOffMillis();
       _auto_off = millis() + (aoff > 0 ? aoff : AUTO_OFF_MILLIS);
@@ -2752,6 +2788,9 @@ void UITask::setFrontValue(uint8_t k, int v) {
 }
 
 bool UITask::cliCommand(const char* command, char* reply, int n) {
+#ifdef SOLO_HWTEST
+  if (hwtestCli(command, reply, n)) return true;
+#endif
 #ifdef SOLO_TEST_HOOKS
   if (testCli(command, reply, n)) return true;
 #endif
@@ -2833,6 +2872,9 @@ bool UITask::testCli(const char* cmd, char* reply, int n) {
       { "repeater", &UITask::gotoRepeaterScreen }, { "clock", &UITask::gotoClockTools },
       { "flashlight", &UITask::gotoFlashlight }, { "sos", &UITask::gotoSosScreen },
       { "bot", &UITask::gotoBotScreen },
+#ifdef SOLO_HWTEST
+      { "hwtest", &UITask::gotoHwTest },
+#endif
     };
     for (const auto& e : OPEN) {
       if (strcmp(cmd + 5, e.name)) continue;
@@ -2882,6 +2924,9 @@ bool UITask::testCli(const char* cmd, char* reply, int n) {
       { locator_screen, "locator" }, { trail_screen, "trail" }, { compass_screen, "compass" },
       { status_screen, "status" }, { repeater_screen, "repeater" }, { clock_tools, "clock" },
       { flashlight, "flashlight" },
+#ifdef SOLO_HWTEST
+      { hwtest_screen, "hwtest" },
+#endif
     };
     const char* name = "?";
     for (const auto& e : SCREENS) if (e.s && e.s == curr) { name = e.name; break; }
