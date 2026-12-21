@@ -59,6 +59,10 @@ and [`solo/heltec_v4/platformio.ini`](../../solo/heltec_v4/platformio.ini).
 For a CardKB-only build, comment out the joystick block there and use
 Ext. KB = Compact.
 
+The V3 joystick build has no GPS: the V3's GPS pins (47 / 48) are the
+joystick's left and right. A GPS on the V3 needs the button build
+(`Heltec_v3_button_companion_solo_dual`); the V4's GPS has pins of its own.
+
 ### Built-in keyboards
 
 The Cardputer ADV types straight into a text field, with no on-screen grid
