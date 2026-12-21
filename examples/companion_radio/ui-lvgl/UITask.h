@@ -420,6 +420,9 @@ public:
   void backupKeyboardHide();
   void backupSave();
   void backupOpen(int idx);    // a file of /backup tapped: opened, the parts to put back
+  void backupOpenWith(int idx, const char* pw);
+  void backupAskPassword(int idx, bool wrong);   // an encrypted file: its own password, in a popup
+  void backupPasswordDone(bool ok);
   void backupTap(int act);     // the popups' buttons
   void backupBack();           // Back: the popup, then the keyboard, then the screen
 #ifdef SOLO_TEST_HOOKS

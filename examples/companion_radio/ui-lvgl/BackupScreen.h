@@ -37,6 +37,8 @@ static lv_obj_t* s_kb = nullptr;
 static lv_obj_t* s_status = nullptr;
 static lv_obj_t* s_overlay = nullptr;  // the restore popup, then the result's
 static lv_obj_t* s_go_lbl = nullptr;   // its Restore button's label (tap twice)
+static lv_obj_t* s_open_pw = nullptr;  // an encrypted file's own password, in a popup of its own
+static int s_asking = -1;              // the file it is asked for
 
 static PSRAM_BSS char s_files[FILES_MAX][64];   // names in DIR_PATH, newest first
 static int s_files_n = 0;
@@ -145,6 +147,7 @@ static void onBackupPart(lv_event_t* e) {
   if (lv_obj_has_state((lv_obj_t*)lv_event_get_target(e), LV_STATE_CHECKED)) bkview::s_parts |= 1u << p;
   else bkview::s_parts &= ~(1u << p);
 }
+static void onBackupPwKb(lv_event_t* e) { s_ui->backupPasswordDone(lv_event_get_code(e) == LV_EVENT_READY); }
 static void onBackupTap(lv_event_t* e) { s_ui->backupTap((int)(intptr_t)lv_event_get_user_data(e)); }
 static void onOpenBackup(lv_event_t* e) { (void)e; s_ui->showBackup(); }
 
@@ -155,7 +158,8 @@ void UITask::showBackup() {
 
 void UITask::buildBackup() {
   using namespace bkview;
-  s_pass = s_kb = s_status = s_overlay = s_go_lbl = nullptr;   // went with the old screen
+  s_pass = s_kb = s_status = s_overlay = s_go_lbl = s_open_pw = nullptr;   // went with the old screen
+  s_asking = -1;
   dropOpened();
   lv_obj_t* body = newScreen(TR("Backup"), true);
   if (!lvport::mountStorage()) {
@@ -164,7 +168,7 @@ void UITask::buildBackup() {
   }
 
   sectionTitle(body, TR("SAVE TO THE SD CARD"));
-  s_pass = textField(body, TR("Password (optional)"));
+  s_pass = textField(body, TR("Password to encrypt it (optional)"));
   lv_textarea_set_password_mode(s_pass, true);
   lv_obj_add_event_cb(s_pass, onBackupField, LV_EVENT_CLICKED, NULL);
   primaryButton(body, i18n::Join(LV_SYMBOL_SAVE "  ", TR("Save backup")), onBackupSave);
@@ -336,21 +340,62 @@ void UITask::backupSave() {
   showToast(TR("Backup saved"));
 }
 
-// A file tapped: read and (sealed) opened with the typed password, then the parts.
+// A file tapped: a plain one opened at once; an encrypted one asks for its
+// own password first (a popup of its own -- not the field above, which is the
+// password a new backup is saved with).
 void UITask::backupOpen(int idx) {
   using namespace bkview;
   if (idx < 0 || idx >= s_files_n || s_overlay) return;
   backupKeyboardHide();
-  char pw[80];
-  snprintf(pw, sizeof(pw), "%s", s_pass ? lv_textarea_get_text(s_pass) : "");
-  const uint8_t r = openFile(s_files[idx], pw);
+  backupOpenWith(idx, "");
+}
+
+void UITask::backupAskPassword(int idx, bool wrong) {
+  using namespace bkview;
+  if (s_overlay) return;
+  s_asking = idx;
+  lv_obj_t* panel = popupOpen(screen(), POP_TOP, s_overlay);
+  lv_obj_set_style_pad_row(panel, 6, 0);
+  label(panel, TR("This backup is encrypted"), THEME_FONT_BODY, theme::TEXT);
+  noteLabel(panel, wrong ? TR("Wrong password. Try again:") : TR("Its password, to open it:"));
+  s_open_pw = textField(panel);
+  lv_textarea_set_password_mode(s_open_pw, true);
+  lv_obj_add_state(s_open_pw, LV_STATE_FOCUSED);
+  lv_obj_t* kbd = kb::create(s_overlay, _prefs);
+  lv_obj_set_size(kbd, LV_PCT(100), 124);
+  lv_obj_align(kbd, LV_ALIGN_BOTTOM_MID, 0, 0);
+  lv_keyboard_set_textarea(kbd, s_open_pw);
+  lv_obj_add_event_cb(kbd, onBackupPwKb, LV_EVENT_READY, NULL);
+  lv_obj_add_event_cb(kbd, onBackupPwKb, LV_EVENT_CANCEL, NULL);
+}
+
+// The password popup's keyboard: Enter opens the file with it, Cancel closes.
+void UITask::backupPasswordDone(bool ok) {
+  using namespace bkview;
+  const int idx = s_asking;
+  char pw[80] = "";
+  if (s_open_pw) {
+    snprintf(pw, sizeof(pw), "%s", lv_textarea_get_text(s_open_pw));
+    lv_textarea_set_text(s_open_pw, "");
+  }
+  if (s_overlay) lv_obj_delete(s_overlay);   // now: the next popup takes its place
+  s_overlay = s_open_pw = nullptr;
+  s_asking = -1;
+  if (ok && idx >= 0) backupOpenWith(idx, pw);
   memset(pw, 0, sizeof(pw));
+}
+
+// Read and opened (an encrypted one with pw), then the parts to put back.
+void UITask::backupOpenWith(int idx, const char* pw) {
+  using namespace bkview;
+  if (idx < 0 || idx >= s_files_n) return;
+  const uint8_t r = openFile(s_files[idx], pw);
   switch (r) {
     case bkfile::OK: break;
     case READ_FAIL:              showToast(TR("Can't read that file."), 3000); return;
     case bkfile::NOT_BACKUP:     showToast(TR("Not a Solo backup."), 3000); return;
-    case bkfile::NEED_PASSWORD:  showToast(TR("It's encrypted: type its password above, then tap it again."), 3500); return;
-    case bkfile::WRONG_PASSWORD: showToast(TR("Wrong password (or the file is damaged)."), 3500); return;
+    case bkfile::NEED_PASSWORD:  backupAskPassword(idx, pw[0] != 0); return;
+    case bkfile::WRONG_PASSWORD: backupAskPassword(idx, true); return;
     default:                     showToast(TR("The file is damaged."), 3500); return;
   }
   s_open = idx;
@@ -401,7 +446,8 @@ void UITask::backupTap(int act) {
   if (act == 2) { restartScreen(TR("The backup is restored.")); return; }
   if (act == 0 || !s_inner) {
     if (s_overlay) lvport::deleteLater(s_overlay);
-    s_overlay = s_go_lbl = nullptr;
+    s_overlay = s_go_lbl = s_open_pw = nullptr;
+    s_asking = -1;
     dropOpened();
     return;
   }
