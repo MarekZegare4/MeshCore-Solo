@@ -76,6 +76,7 @@ protected:
   // first try a cheap soft re-arm, then a full chip reset.
   bool     _wd_last_busy = false;
   uint32_t _wd_last_transition_ms = 0;
+  uint32_t _wd_last_check_ms = 0;   // the last look: a long gap since is no evidence of a stall
   uint8_t  _wd_stage = 0;         // 0 = healthy / not yet tried, 1 = soft re-arm already attempted this stall
   uint32_t _wd_soft_count = 0, _wd_hard_count = 0;
   void rxPsWatchdogCheck();

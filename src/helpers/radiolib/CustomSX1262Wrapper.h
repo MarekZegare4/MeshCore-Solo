@@ -112,7 +112,7 @@ public:
   // user's runtime settings, so reapply the cached params and re-attach the
   // packet-received action once it returns.
   bool radioHardReset() override {
-    if (!((CustomSX1262 *)_radio)->std_init(&SPI)) return false;
+    if (!((CustomSX1262 *)_radio)->reinit()) return false;   // on its own bus, not the global SPI
     reattachRecvAction();
     if (_wd_params_valid) {
       ((CustomSX1262 *)_radio)->setFrequency(_wd_freq);

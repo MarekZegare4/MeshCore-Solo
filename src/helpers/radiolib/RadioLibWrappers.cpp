@@ -13,6 +13,11 @@
 #define SAMPLING_THRESHOLD  14
 
 #define RXPS_WATCHDOG_THRESHOLD_MS   3000UL   // no BUSY transition for this long => stuck (a cycle is ~0.1 s; a packet ~1 s)
+// Looks further apart than this (the loop held by a long job: a backup's key
+// derivation, a flash write, an e-ink refresh) saw nothing of the BUSY pin in
+// between: the count starts again rather than read the gap as a stuck chip.
+// Two such jobs in a row were a false stall, a needless hard reset.
+#define RXPS_WATCHDOG_GAP_MS         1000UL
 #define NF_CALIB_INTERVAL_MS         60000UL  // recalibrate at least once a minute
 #define NF_CALIB_TIMEOUT_MS           5000UL  // give up on the window (busy channel)
 
@@ -120,6 +125,13 @@ void RadioLibWrapper::rxPsWatchdogCheck() {
 
   uint32_t now = millis();
   bool busy = isChipBusy();
+  const bool looked = now - _wd_last_check_ms <= RXPS_WATCHDOG_GAP_MS;
+  _wd_last_check_ms = now;
+  if (!looked) {   // not watched meanwhile: observe afresh
+    _wd_last_busy = busy;
+    _wd_last_transition_ms = now;
+    return;
+  }
   if (busy != _wd_last_busy) {
     _wd_last_busy = busy;
     _wd_last_transition_ms = now;

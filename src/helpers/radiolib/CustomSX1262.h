@@ -19,8 +19,22 @@ class CustomSX1262 : public SX1262 {
   bool _tcxo = false;   // std_init() set up a TCXO, waited for on every wake
   uint32_t _tcxo_us = SOLO_TCXO_DELAY_US;
 
+  // The bus std_init() was given, for reinit(): a board's own SPIClass (most
+  // ESP32 ones keep one in target.cpp, the Module bound to it), never assumed
+  // to be the global SPI -- a hard reset that began that one on the same pins
+  // took them from the radio's bus, and its next transfer hung (the loop
+  // watchdog's restart).
+  #ifdef RP2040_PLATFORM
+  SPIClassRP2040* _spi = NULL;
+  #else
+  SPIClass* _spi = NULL;
+  #endif
+
   public:
     CustomSX1262(Module *mod) : SX1262(mod) { }
+
+    // The chip reset and set up again on the bus it was first set up on.
+    bool reinit() { return std_init(_spi); }
 
   #ifdef RP2040_PLATFORM
     bool std_init(SPIClassRP2040* spi = NULL)
@@ -28,6 +42,7 @@ class CustomSX1262 : public SX1262 {
     bool std_init(SPIClass* spi = NULL)
   #endif
     {
+      _spi = spi;
   #ifdef SX126X_DIO3_TCXO_VOLTAGE
       float tcxo = SX126X_DIO3_TCXO_VOLTAGE;
   #else
