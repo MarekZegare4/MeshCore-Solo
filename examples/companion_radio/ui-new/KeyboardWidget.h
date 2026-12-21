@@ -254,12 +254,19 @@ static const char* const* const KB_ACCENT_VARIANTS = kbd::LATIN_VARIANTS;
   #define KB_BUILTIN_KEYBOARD 0
 #endif
 
-// KEY_ALT_LETTER's letters (helpers/ui/UIScreen.h), in KEY_ALT_LETTERS' order:
-// lower case, then capitals.
-static const char* const KB_ALT_LETTERS[2 * KEY_ALT_COUNT] = {
-  "ą", "ć", "ę", "ł", "ń", "ó", "ś", "ż", "ź",
-  "Ą", "Ć", "Ę", "Ł", "Ń", "Ó", "Ś", "Ż", "Ź",
-};
+// The keyboard driver's Alt+<letter> codes (KEY_ALT_LETTER, helpers/ui/
+// UIScreen.h) are kbd::ALT_KEYS' keys.
+#if KB_HAS_ALT_KEY
+// Settings > Keyboard > Alt letters' value: Auto / Off / Accents / a language.
+static inline void kbAltLettersLabel(uint8_t v, char* out, size_t n) {
+  if (v == kbd::ALT_AUTO)     snprintf(out, n, "%s", TR("Auto"));
+  else if (v == kbd::ALT_OFF) snprintf(out, n, "%s", TR("Off"));
+  else if (v == kbd::ALT_ALL || v >= kbd::ALT_SETTING_COUNT) snprintf(out, n, "%s", TR("Accents"));
+  else snprintf(out, n, "%s", kbd::ALT_LANGS[v - kbd::ALT_FIRST_LANG].name);
+}
+#endif
+static_assert(sizeof(kbd::ALT_KEYS) == sizeof(KEY_ALT_LETTERS) && sizeof(kbd::ALT_KEYS) == KEY_ALT_COUNT + 1,
+              "KEY_ALT_LETTERS must be kbd::ALT_KEYS");
 static int findAccentGroup(char base) { return kbd::latinGroup(base); }
 
 static const int KB_PH_MAX     = 20;  // max placeholders in list (PopupMenu::PM_MAX_ITEMS=24 is the hard ceiling)
@@ -367,6 +374,12 @@ struct KeyboardWidget {
   // position, and when the last Enter landed on it (for the timeout).
   int      t9_cell = -1;
   int      t9_cycle = 0;
+  // Alt+<letter> cycling (kbd::altLetters()): the last Alt code typed (-1 =
+  // none), which of its letters that was, and the cursor right after it.
+  // The same code again, the cursor not moved, replaces it with the next one.
+  int      alt_code = -1;
+  int      alt_step = 0;
+  int      alt_end = 0;
   uint32_t t9_last_ms = 0;
   // Caps state the *first* tap of the current T9 cycle applied -- reused by every
   // later cycling tap on the same cell, since one-shot Shift is consumed (see
@@ -475,6 +488,7 @@ struct KeyboardWidget {
     sent_ctx = nullptr;
     t9_cell = -1;
     t9_cycle = 0;
+    alt_code = -1;
     _ph_menu.active = false;
     _ph_refresh = nullptr;      // opt-in per session -- the owning screen re-sets it if it wants
     _ph_refresh_ctx = nullptr;  // contextual autocomplete right after this begin()
@@ -533,6 +547,38 @@ struct KeyboardWidget {
     char one[2] = { c, '\0' };
     insertGlyph(one, false);
   }
+
+#if KB_HAS_ALT_KEY
+  // The Alt+<letter> setting with Auto resolved (kbd::altResolve()).
+  uint8_t altLanguage() const {
+    const i18n::Lang* ui = i18n::byId(i18n::activeId());
+    return kbd::altResolve(prefs ? prefs->keyboard_alt_letters : kbd::ALT_AUTO,
+                           ui && ui->id ? ui->code : nullptr);
+  }
+
+  // Alt+<letter>: idx is the key's place in KEY_ALT_LETTERS, + KEY_ALT_COUNT
+  // with Shift (the capital). Again right after, the same key cycles to its
+  // next letter, in place of the last one.
+  void typeAltLetter(int idx) {
+    const bool shift = idx >= KEY_ALT_COUNT;
+    char letters[48];
+    kbd::altLetters(altLanguage(), kbd::ALT_KEYS[idx % KEY_ALT_COUNT], letters, sizeof(letters));
+    const int n = kbUtf8Len(letters);
+    if (n == 0) { alt_code = -1; return; }
+    t9_cell = -1;
+    if (idx == alt_code && cursor_pos == alt_end && n > 1) {
+      deleteBeforeCursor();
+      alt_step = (alt_step + 1) % n;
+    } else {
+      alt_step = 0;
+    }
+    char one[5];
+    kbUtf8CharAt(letters, alt_step, one);
+    if (!insertGlyph(one, shift)) { alt_code = -1; return; }
+    alt_code = idx;
+    alt_end = cursor_pos;
+  }
+#endif
 
 #if defined(SIMPSON)
   void typePhysicalT9Cell(int cell, bool uppercase) {
@@ -869,8 +915,16 @@ struct KeyboardWidget {
           display.drawTextCentered(display.width() / 2, chars_y, TR("<> char  ^v word"));
         } else {
           display.drawTextCentered(display.width() / 2, chars_y, TR("Tab: placeholders"));
-          display.drawTextCentered(display.width() / 2, chars_y + lh,
-                                   KB_BUILTIN_KEYBOARD ? TR("Alt: Polish  Fn: accent") : TR("Fn+letter: accent"));
+#if KB_HAS_ALT_KEY
+          char hint[40];
+          const uint8_t alt = altLanguage();
+          if (alt == kbd::ALT_OFF)      snprintf(hint, sizeof(hint), "%s", TR("Fn+letter: accent"));
+          else if (alt == kbd::ALT_ALL) snprintf(hint, sizeof(hint), "%s", TR("Alt, Fn+letter: accent"));
+          else snprintf(hint, sizeof(hint), TR("Alt: %s  Fn: accent"), kbd::ALT_LANGS[alt - kbd::ALT_FIRST_LANG].name);
+          display.drawTextCentered(display.width() / 2, chars_y + lh, hint);
+#else
+          display.drawTextCentered(display.width() / 2, chars_y + lh, TR("Fn+letter: accent"));
+#endif
         }
       } else if (input_mode_hint) {
         char hint[40];
@@ -1230,6 +1284,7 @@ struct KeyboardWidget {
 
   Result handleKey(char c) {
     if (one_button) return stripKey(c);
+    if (!keyIsAltLetter(c)) alt_code = -1;   // any other key ends an Alt cycle
     // placeholder overlay consumes all input
     if (_ph_menu.active) {
       auto res = _ph_menu.handleInput(c);
@@ -1329,13 +1384,12 @@ struct KeyboardWidget {
       insertTyped(c);
       return NONE;
     }
-    if (keyIsAltLetter(c)) {   // a built-in keyboard's Alt+<letter>: its Polish letter
-      if (!isPin()) {
-        t9_cell = -1;
-        insertGlyph(KB_ALT_LETTERS[(uint8_t)c - KEY_ALT_LETTER], false);
-      }
+#if KB_HAS_ALT_KEY
+    if (keyIsAltLetter(c)) {   // a keyboard's own Alt+<letter>: a letter of its language
+      if (!isPin()) typeAltLetter((uint8_t)c - KEY_ALT_LETTER);
       return NONE;
     }
+#endif
 
     // PIN mode: a dedicated numeric keypad
     if (isPin()) {

@@ -24,7 +24,7 @@
 #define TCA_CODE_CTRL   4   // egyelőre nincs funkció
 #define TCA_CODE_SHIFT  7
 #define TCA_CODE_OPT    8   // egyelőre nincs funkció
-#define TCA_CODE_ALT    14  // Alt+<letter>: a Polish letter (KEY_ALT_LETTER)
+#define TCA_CODE_ALT    14  // Alt+<letter>: a letter of the keyboard's language (KEY_ALT_LETTER)
 
 // --- modifier állapot flag-ek ---
 static bool mod_fn    = false;
@@ -52,8 +52,8 @@ static uint8_t tca_read(uint8_t reg) {
 // Tab (the Hold-Enter menu), printable ASCII, and for Fn: the arrows
 // (; . , /), Fn+Enter (0xA3), Fn+Backspace to lock or unlock (0x80) and
 // Fn+<letter> for its accent popup (0x80 + CardKB's key index, see
-// fnLetter()); Alt+<letter> gives a Polish letter (KEY_ALT_LETTER, see
-// altLetter()). The bytes are the CardKB's where it has the key, but the
+// fnLetter()); Alt+<letter> gives KEY_ALT_LETTER + the key (see
+// altLetter()), which the keyboard turns into a letter of its language. The bytes are the CardKB's where it has the key, but the
 // keyboard has handling of its own (UITask::handleCardputerKey()): a text
 // field is always typed into directly, never through the on-screen grid, so
 // plain Enter sends; outside a text field the plain arrow keys and
@@ -124,7 +124,7 @@ static unsigned char fnLetter(unsigned char c) {
 }
 
 // Alt+<letter> (Shift for the capital): KEY_ALT_LETTER + its place in
-// KEY_ALT_LETTERS (helpers/ui/UIScreen.h). 0: no Polish letter on that key.
+// KEY_ALT_LETTERS (helpers/ui/UIScreen.h). 0: no language has a letter there.
 static unsigned char altLetter(unsigned char c, bool shift) {
   const char* hit = c ? strchr(KEY_ALT_LETTERS, c) : nullptr;
   if (!hit) return 0;

@@ -342,6 +342,11 @@ struct NodePrefsFields {
   // KeyboardWidget::render()). Manual toggle rather than auto-detected, so it
   // stays put even if the module is briefly unplugged. Default 0 (full grid).
   uint8_t  keyboard_cardkb_compact;
+  // Settings > Keyboard's "Alt letters" row (a keyboard with an Alt key of
+  // its own, KB_HAS_ALT_KEY): which language's letters Alt+<letter> types --
+  // kbd::ALT_AUTO (0, default: the UI language's), ALT_OFF, ALT_ALL (every
+  // accent), or a language of kbd::ALT_LANGS (ui-core/KeyboardData.h).
+  uint8_t  keyboard_alt_letters;
 
   // ── Clock & alarm ─────────────────────────────────────────────────────
   uint8_t  clock_hide_seconds; // 0=show HH:MM:SS/refresh 1s (default), 1=hide/refresh 60s
@@ -1051,6 +1056,7 @@ class NodePrefs : public NodePrefsFields, public ConfigSerializer {
     s.def("ch_sort", ch_sort); s.def("flow", flow_show); s.def("signal", signal_show); s.def("map_view", map_view);
     s.def("kb", keyboard_type); s.def("kb_alt", keyboard_alt_alphabet);
     s.def("kb_main", keyboard_main_alphabet); s.def("kb_cardkb", keyboard_cardkb_compact);
+    s.def("kb_altl", keyboard_alt_letters);
   }
   void clockSolo(Section& s) {
     s.def("hide_sec", clock_hide_seconds); s.def("h12", clock_12h); s.def("dst", dst_rule);

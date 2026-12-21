@@ -12,7 +12,7 @@ board supports are shown.
 | **Home Pages** | Order of the home pages, and which are shown |
 | **Radio** | TX power, preset, frequency, SF / BW / CR, saved presets, Auto pwr, Power save, the scope list, then the advanced options (below) |
 | **System** | Device name, low-battery shutdown, GPS power saving, units, the battery curve, reboot, factory reset |
-| **Keyboard** | ABC or T9 layout, the two scripts, CardKB mode |
+| **Keyboard** | ABC or T9 layout, the two scripts, CardKB mode, the Cardputer's Alt letters |
 | **Contacts** | Show all or favourites only (DMs, channels, rooms), favourites on top, the order of the channel list, contact expiry and prune, which heard nodes are added |
 | **Privacy** | Whether your adverts carry your position and which position, who may ask for your status, location and sensor readings, the Bluetooth PIN |
 | **Messages** | Automatic resend of direct messages, on the Wio Tracker L1 the messages kept on flash (below), the ten quick messages |
@@ -231,7 +231,9 @@ coverage: `coverage`, `coverage.home` (`50.06143,19.93658` or `none`),
 `Analog` on 1 and 2). The rows the screens keep to themselves: which
 chats the lists show (`chats.dm`, `chats.channels`, `chats.rooms`: `All` /
 `Favourites`), the keyboard (`keyboard.alphabet`, `keyboard.additional`;
-on the L1 also `keyboard.type` and, with a CardKB, `keyboard.cardkb`; none
+on the L1 also `keyboard.type` and, with a CardKB, `keyboard.cardkb`; on the
+Cardputer ADV `keyboard.alt` (0 Auto, 1 Off, 2 every accent, then the
+languages in Settings' order); none
 on a one-button device without a CardKB, whose strip types Latin only), the
 radio's `radio.powersave` (`Off`, `On`, `Max`), and on e-ink
 `display.rotation`, `display.full.refresh` and `display.panel.sleep`

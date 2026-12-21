@@ -20,13 +20,14 @@
 // otherwise insert a stray character since direct typing never touches the
 // grid.
 #define KEY_KB_ENTER       0x05
-// Alt+<letter> on a built-in keyboard (the Cardputer ADV): a Polish letter, as on
-// the Polish (programmer's) PC layout -- Alt+a = ą ... Alt+z = ż, Alt+x = ź.
-// KEY_ALT_LETTER + the letter's index in KEY_ALT_LETTERS, + KEY_ALT_COUNT with
-// Shift; KeyboardWidget turns the code into the letter (KB_ALT_LETTERS).
+// Alt+<letter> on a keyboard with an Alt key of its own (the Cardputer ADV):
+// KEY_ALT_LETTER + the key's index in KEY_ALT_LETTERS, + KEY_ALT_COUNT with
+// Shift. Which letter it types is the keyboard's choice, by language
+// (KeyboardWidget, kbd::altLetters() in companion_radio's ui-core/
+// KeyboardData.h, whose ALT_KEYS this must equal).
 #define KEY_ALT_LETTER     0xC0
-#define KEY_ALT_LETTERS    "acelnoszx"
-#define KEY_ALT_COUNT      9
+#define KEY_ALT_LETTERS    "acdegiklnorstuyzx"
+#define KEY_ALT_COUNT      17   // 0xC0-0xE1, below KEY_HOME
 static inline bool keyIsAltLetter(char c) {
   return (uint8_t)c >= KEY_ALT_LETTER && (uint8_t)c < KEY_ALT_LETTER + 2 * KEY_ALT_COUNT;
 }

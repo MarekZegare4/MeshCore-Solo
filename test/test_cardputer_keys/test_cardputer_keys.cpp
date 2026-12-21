@@ -109,6 +109,22 @@ TEST_F(CardputerKeys, ShiftGivesCapitals) {
   EXPECT_EQ(press(K_ENTER, SHIFT), std::vector<uint8_t>{KEY_SELECT});
 }
 
+// Alt+<letter>: KEY_ALT_LETTER + the key's place in KEY_ALT_LETTERS (+
+// KEY_ALT_COUNT with Shift), for every key a language has a letter on;
+// which letter is the keyboard's (KeyboardWidget) choice.
+TEST_F(CardputerKeys, AltLetterIsTheKeysCode) {
+  const uint8_t ALT = TCA_CODE_ALT;
+  EXPECT_EQ(press(K_A, ALT), std::vector<uint8_t>{KEY_ALT_LETTER + 0});
+  EXPECT_EQ(press(K_Z, ALT), std::vector<uint8_t>{KEY_ALT_LETTER + 15});
+  EXPECT_EQ(altLetter('x', false), KEY_ALT_LETTER + 16);
+  EXPECT_EQ(altLetter('a', true), KEY_ALT_LETTER + KEY_ALT_COUNT);
+  EXPECT_EQ(altLetter('q', false), 0);   // no language has a letter there
+  EXPECT_EQ(press(K_Q, ALT), std::vector<uint8_t>{});
+  EXPECT_TRUE(keyIsAltLetter((char)(KEY_ALT_LETTER + 2 * KEY_ALT_COUNT - 1)));
+  EXPECT_FALSE(keyIsAltLetter((char)(KEY_ALT_LETTER + 2 * KEY_ALT_COUNT)));
+  EXPECT_LT(KEY_ALT_LETTER + 2 * KEY_ALT_COUNT, KEY_HOME);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {

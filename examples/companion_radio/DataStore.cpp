@@ -4,6 +4,7 @@
 #include <helpers/Watchdog.h>
 #include "Features.h"   // FEAT_JOYSTICK_ROTATION_SETTING (else `#if !FEAT_…` is always true)
 #include "ui-core/Battery.h"   // validCurve() for the saved battery curve
+#include "ui-core/KeyboardData.h"   // kbd::ALT_SETTING_COUNT for the saved Alt letters
 #include "RecordFiles.h"
 #include "LongTask.h"     // formatFileSystem(): "Please wait" while it erases
 #include "StorageMap.h"
@@ -502,6 +503,7 @@ static void sanitize(NodePrefs& p) {
   if (p.keyboard_alt_alphabet >= NodePrefs::KB_ALPHABET_COUNT) p.keyboard_alt_alphabet = 0;
   if (p.keyboard_main_alphabet >= NodePrefs::KB_ALPHABET_COUNT) p.keyboard_main_alphabet = 0;
   flag(p.keyboard_cardkb_compact, 0);
+  if (p.keyboard_alt_letters >= kbd::ALT_SETTING_COUNT) p.keyboard_alt_letters = kbd::ALT_AUTO;
   flag(p.bot_commands_enabled, 0);
   flag(p.bot_commands_ch, 0);
   flag(p.bot_commands_room, 0);

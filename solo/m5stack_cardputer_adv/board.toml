@@ -19,7 +19,7 @@ flags = ["DISPLAY_CLASS=ST7789Display", "PIN_TFT_LEDA_CTL=38"]
 
 [input.keyboard]
 status = "supported"
-part = "56-key keyboard on a TCA8418 (I2C 0x34, G8 / G9): its own handling, Enter sends, Alt+letter Polish"
+part = "56-key keyboard on a TCA8418 (I2C 0x34, G8 / G9): its own handling, Enter sends, Alt+letter by language"
 flags = ["CARDPUTER_ADV", "ENV_USE_TCA8418"]
 compiles = ["variants/m5stack_cardputer_adv/CardputerKeyboard.cpp"]
 

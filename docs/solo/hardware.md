@@ -103,7 +103,7 @@ on `;` `.` `,` `/`:
 | `;` `.` `,` `/` | Up, down, left, right outside a text field; with **Fn** everywhere (in a text field they move the cursor: a character left / right, a word back / on) |
 | `` ` `` (Esc), Backspace | Back outside a text field; **Fn+`** everywhere |
 | Enter | Enter; in a text field sends it |
-| **Alt+letter** | Polish letters, as on a Polish PC keyboard: Alt+A ą, C ć, E ę, L ł, N ń, O ó, S ś, Z ż, X ź; with Shift the capital |
+| **Alt+letter** | A letter of your language, as AltGr on a PC: in Polish Alt+A ą, C ć, E ę, L ł, N ń, O ó, S ś, Z ż, X ź; in German Alt+A ä, O ö, U ü, S ß. Alt again on the same key gives its next letter (Polish Alt+Z twice: ź); with Shift the capital. **Settings › Keyboard › Alt letters** picks the language: Auto (the UI's; with English every accent, as Fn+letter's), Off, or one of Polski, Čeština, Slovenčina, Deutsch, Français, Español, Português, Italiano, Svenska/Suomi, Dansk/Norsk, Magyar, Română |
 | **Fn+letter** | Accents for that letter (Fn+A → á à ä…) |
 | **Tab** | Hold Enter (options menus); in a text field the placeholders |
 | **Fn+Backspace** | Locks / unlocks the screen |

@@ -75,6 +75,83 @@ static inline const char* variantsFor(const char* base) {
   return nullptr;
 }
 
+// ── Alt+<letter> on a full keyboard ──────────────────────────────────────────
+// A keyboard with an Alt key of its own (KB_HAS_ALT_KEY) types a language's
+// letters with it, as a PC's AltGr does: Alt+a = ą in Polish, ä in German.
+// Alt again on the same key, right after, cycles to that key's next letter
+// (Polish Alt+z: ż, then ź), replacing the last one; Shift gives the capital.
+// NodePrefs::keyboard_alt_letters picks the language (Settings > Keyboard >
+// Alt letters): Auto follows the UI language, and with English (or a UI
+// language without a table here) gives every Latin variant, the accent
+// popup's. The values are stored: append new languages, never reorder.
+#if defined(CARDPUTER_ADV)
+  #define KB_HAS_ALT_KEY 1
+#else
+  #define KB_HAS_ALT_KEY 0
+#endif
+
+// The keys Alt can give a letter on: every base below (and LATIN_BASES).
+// The keyboard driver sends KEY_ALT_LETTER + a key's index here
+// (helpers/ui/UIScreen.h mirrors it as KEY_ALT_LETTERS).
+static const char ALT_KEYS[] = "acdegiklnorstuyzx";
+
+enum : uint8_t { ALT_AUTO = 0, ALT_OFF = 1, ALT_ALL = 2, ALT_FIRST_LANG = 3 };
+struct AltLang {
+  const char* code;   // the UI language's (i18n/languages.txt), for Auto
+  const char* name;   // in the language itself
+  const char* keys;   // "<key><its letters> ...", lower case, one space apart
+};
+static const AltLang ALT_LANGS[] = {
+  { "pl", "Polski",        "aą cć eę lł nń oó sś zżź xź" },   // x: the Polish PC layout's ź
+  { "cs", "Čeština",       "aá cč dď eéě ií nň oó rř sš tť uúů yý zž" },
+  { "sk", "Slovenčina",    "aáä cč dď eé ií lľĺ nň oóô rŕ sš tť uú yý zž" },
+  { "de", "Deutsch",       "aä oö uü sß" },
+  { "fr", "Français",      "aàâæ cç eéèêë iîï oôœ uùûü yÿ" },
+  { "es", "Español",       "aá eé ií nñ oó uúü" },
+  { "pt", "Português",     "aãáàâ cç eéê ií oõóô uú" },
+  { "it", "Italiano",      "aà eèé iì oò uù" },
+  { "sv", "Svenska/Suomi", "aåä oö" },
+  { "da", "Dansk/Norsk",   "aæå oø" },
+  { "hu", "Magyar",        "aá eé ií oóöő uúüű" },
+  { "ro", "Română",        "aăâ iî sș tț" },
+};
+static const int ALT_LANG_COUNT = sizeof(ALT_LANGS) / sizeof(ALT_LANGS[0]);
+static const uint8_t ALT_SETTING_COUNT = ALT_FIRST_LANG + ALT_LANG_COUNT;
+
+// The setting with Auto resolved: ALT_OFF, ALT_ALL or a language's value.
+// ui_code: the UI language's code (nullptr for English).
+static inline uint8_t altResolve(uint8_t setting, const char* ui_code) {
+  if (setting != ALT_AUTO) return setting < ALT_SETTING_COUNT ? setting : (uint8_t)ALT_ALL;
+  if (ui_code)
+    for (int i = 0; i < ALT_LANG_COUNT; i++)
+      if (strcmp(ALT_LANGS[i].code, ui_code) == 0) return (uint8_t)(ALT_FIRST_LANG + i);
+  return ALT_ALL;
+}
+
+// The letters Alt+<key> cycles through for a resolved setting, copied into
+// out as one UTF-8 string ("" when none).
+static inline void altLetters(uint8_t resolved, char key, char* out, size_t out_size) {
+  out[0] = '\0';
+  if (resolved == ALT_ALL) {
+    for (int i = 0; LATIN_BASES[i]; i++)
+      if (LATIN_BASES[i] == key) { strncpy(out, LATIN_VARIANTS[i], out_size - 1); out[out_size - 1] = '\0'; }
+    return;
+  }
+  if (resolved < ALT_FIRST_LANG || resolved >= ALT_SETTING_COUNT) return;
+  for (const char* p = ALT_LANGS[resolved - ALT_FIRST_LANG].keys; *p; ) {
+    const char* end = strchr(p, ' ');
+    if (!end) end = p + strlen(p);
+    if (*p == key) {
+      size_t n = (size_t)(end - p - 1);
+      if (n >= out_size) n = out_size - 1;
+      memcpy(out, p + 1, n);
+      out[n] = '\0';
+      return;
+    }
+    p = *end ? end + 1 : end;
+  }
+}
+
 // ── UTF-8 ────────────────────────────────────────────────────────────────────
 static inline uint32_t decode(const uint8_t*& p) {
   uint32_t c = *p++;
