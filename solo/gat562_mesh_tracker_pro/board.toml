@@ -1,0 +1,70 @@
+# GAT562 Mesh Tracker Pro: what the board has and what the Solo build supports.
+# Checked against the build by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "GAT562 Mesh Tracker Pro"
+vendor = "GAT-IoT"
+variant = "gat562_mesh_tracker_pro"
+envs = ["GAT562_Mesh_Tracker_Pro_solo_dual"]
+sources = ["https://github.com/gat-iot/GAT562-family: GAT562 Mesh Tracker Pro SCH.pdf"]
+
+[display]
+status = "supported"
+part = "SSD1306 128x64 OLED (I2C 13 / 14); brightness = contrast"
+flags = ["DISPLAY_CLASS=SSD1306Display"]
+
+[input.joystick]
+status = "supported"
+part = "5-way switch SW2 (up 28, down 4, left 30, right 31, press 26), 10K pull-ups"
+flags = ["UI_HAS_JOYSTICK=1", "PIN_USER_BTN", "PIN_BUTTON2", "PIN_BUTTON3", "PIN_BUTTON4", "PIN_BUTTON5"]
+
+[input.sos]
+status = "supported"
+part = "the SOS key S1 (U_KEY, P0.09): Back"
+flags = ["PIN_BACK_BTN"]
+note = "printed SOS, but it is Back; Solo's SOS is in Tools"
+
+[sound]
+status = "absent"
+part = "no buzzer on the schematic"
+no_flags = ["PIN_BUZZER"]
+
+[vibration]
+status = "absent"
+part = "no motor"
+no_flags = ["PIN_VIBRATION"]
+
+[led]
+status = "skipped"
+part = "green (P1.03) and blue (P1.04) LEDs"
+reason = "the blue link LED stays off (DISABLE_BLE_LED): the screen's Bluetooth icon shows the link"
+
+[gps]
+status = "supported"
+part = "L76K GNSS, power P1.02, PPS P0.17"
+flags = ["ENV_INCLUDE_GPS=1", "PIN_GPS_EN", "GPS_SKYVIEW"]
+
+[sensors]
+status = "supported"
+part = "none on the board; environment sensors on its I2C (Sensors page)"
+flags = ["UI_SENSORS_PAGE=1", "ENV_INCLUDE_BME280=1"]
+
+[battery]
+status = "supported"
+part = "divider to P0.05 (AIN3)"
+flags = ["PIN_VBAT_READ=5"]
+
+[storage.flash]
+status = "absent"
+part = "no external flash on the schematic (the variant's IS25LP080D is not fitted); messages are kept in RAM"
+no_flags = ["HIST_FLASH"]
+
+[wireless]
+status = "supported"
+part = "nRF52840 Bluetooth LE (the module); no WiFi"
+flags = ["BLE_PIN_CODE"]
+
+[power]
+status = "supported"
+part = "GPS power switch (P1.02); no power button"
+flags = ["PIN_GPS_EN"]

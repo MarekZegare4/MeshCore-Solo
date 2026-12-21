@@ -1,0 +1,110 @@
+# Seeed Wio Tracker L1 with an e-ink panel (five builds, one per panel and orientation):
+# what the board has and what the Solo builds support.
+# Checked against the builds by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "Wio Tracker L1 (e-ink)"
+vendor = "Seeed Studio"
+variant = "wio-tracker-l1"
+envs = [
+  "WioTrackerL1Eink_landscape_solo_dual",
+  "WioTrackerL1Eink_portrait_solo_dual",
+  "WioTrackerL1Eink213c_solo_dual",
+  "WioTrackerL1Eink42_solo_dual",
+  "WioTrackerL1Eink426_solo_dual",
+]
+sources = [
+  "https://wiki.seeedstudio.com/wio_tracker_l1_node/ (schematic, pin map)",
+  "the panels' datasheets: GDEY0213B74, GDEY0213F51, GDEY042T81, GDEQ0426T82 (Good Display)",
+]
+
+[display.eink213]
+status = "supported"
+part = "2.13\" 250x122 e-ink (GDEY0213B74); no light"
+flags = ["DISPLAY_CLASS=GxEPDDisplay", "EINK_DISPLAY_MODEL=GxEPD2_213_B74"]
+envs = ["WioTrackerL1Eink_landscape_solo_dual", "WioTrackerL1Eink_portrait_solo_dual"]
+tested = true
+
+[display.eink213c]
+status = "supported"
+part = "2.13\" 4-colour e-ink (GDEY0213F51); no light"
+flags = ["DISPLAY_CLASS=GxEPDDisplay", "EINK_DISPLAY_MODEL=GxEPD2_213c_GDEY0213F51", "EINK_COLORS=4"]
+envs = ["WioTrackerL1Eink213c_solo_dual"]
+
+[display.eink42]
+status = "supported"
+part = "4.2\" 400x300 e-ink (GDEY042T81); no light"
+flags = ["DISPLAY_CLASS=GxEPDDisplay", "EINK_DISPLAY_MODEL=GxEPD2_420_GDEY042T81"]
+envs = ["WioTrackerL1Eink42_solo_dual"]
+tested = true
+
+[display.eink426]
+status = "supported"
+part = "4.26\" 800x480 e-ink (GDEQ0426T82), drawn at 2x; no light"
+flags = ["DISPLAY_CLASS=GxEPDDisplay", "EINK_DISPLAY_MODEL=GxEPD2_426_GDEQ0426T82"]
+envs = ["WioTrackerL1Eink426_solo_dual"]
+
+[input.joystick]
+status = "supported"
+part = "5-way joystick: up 25, down 26, left 27, right 28, press 29 (turned with the panel)"
+flags = ["UI_HAS_JOYSTICK=1", "PIN_USER_BTN", "PIN_BUTTON2", "PIN_BUTTON3", "PIN_BUTTON4", "PIN_BUTTON5"]
+tested = true
+
+[input.back]
+status = "supported"
+part = "the user button, P0.13: Back"
+flags = ["PIN_BACK_BTN"]
+tested = true
+
+[sound]
+status = "supported"
+part = "buzzer on P0.12"
+flags = ["PIN_BUZZER=12"]
+compiles = ["src/helpers/ui/buzzer.cpp"]
+
+[vibration]
+status = "absent"
+part = "no motor"
+no_flags = ["PIN_VIBRATION"]
+
+[led]
+status = "skipped"
+part = "user LED on P0.11"
+reason = "the Bluetooth link's blinking is off (LED_BLUE -1): the screen shows the link"
+
+[gps.module]
+status = "supported"
+part = "L76K GNSS, 9600 baud, standby P0.00"
+flags = ["ENV_INCLUDE_GPS=1", "GPS_BAUD_RATE=9600", "PIN_GPS_STANDBY"]
+
+[gps.skyview]
+status = "skipped"
+part = "Tools > Satellites"
+reason = "the sky view is laid out for the small OLED screens; not tried on e-ink yet"
+no_flags = ["GPS_SKYVIEW"]
+
+[sensors]
+status = "supported"
+part = "environment sensors on the Grove I2C (Wire1)"
+flags = ["UI_SENSORS_PAGE=1", "ENV_INCLUDE_BME280=1", "ENV_PIN_SDA=PIN_WIRE1_SDA"]
+
+[battery]
+status = "supported"
+part = "divider to P0.16, enabled by P0.30"
+flags = ["PIN_VBAT_READ", "VBAT_ENABLE"]
+
+[storage.flash]
+status = "supported"
+part = "P25Q16H 2 MB QSPI flash: the message history"
+flags = ["QSPIFLASH", "HIST_FLASH"]
+tested = true
+
+[wireless]
+status = "supported"
+part = "nRF52840 Bluetooth LE; no WiFi"
+flags = ["BLE_PIN_CODE"]
+
+[power]
+status = "supported"
+part = "a slide switch that cuts the battery"
+flags = ["BOARD_POWER_SWITCH"]

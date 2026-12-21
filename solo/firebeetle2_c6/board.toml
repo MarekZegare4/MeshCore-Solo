@@ -1,0 +1,78 @@
+# DFRobot FireBeetle 2 ESP32-C6 on a breadboard (Sharp LCD, SX1262, 9-DOF): what the Solo build supports.
+# The wiring is the breadboard's (variants/firebeetle2_c6/platformio.ini has the map).
+# Checked against the build by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "FireBeetle 2 ESP32-C6 + Sharp LCD (breadboard)"
+vendor = "DIY (DFRobot DFR1075)"
+variant = "firebeetle2_c6"
+envs = ["FireBeetle2_C6_solo"]
+sources = ["https://wiki.dfrobot.com/SKU_DFR1075_FireBeetle_2_Board_ESP32_C6", "variants/firebeetle2_c6/platformio.ini (the breadboard's wiring)"]
+
+[display]
+status = "supported"
+part = "Sharp LS027 400x240 memory LCD on the shared SPI (CS 2); no light"
+flags = ["DISPLAY_CLASS=SharpMemDisplay", "DISPLAY_NO_LIGHT"]
+tested = true
+
+[input]
+status = "supported"
+part = "BOOT button, GPIO9: the one-button UI"
+flags = ["PIN_USER_BTN=9"]
+tested = true
+
+[sound]
+status = "absent"
+part = "no piezo on the breadboard"
+no_flags = ["PIN_BUZZER"]
+
+[vibration]
+status = "absent"
+part = "no motor"
+no_flags = ["PIN_VIBRATION"]
+
+[led]
+status = "supported"
+part = "the board's LED, GPIO15: lights while the radio sends"
+flags = ["P_LORA_TX_LED=15"]
+
+[gps]
+status = "absent"
+part = "no GPS on the breadboard"
+no_flags = ["ENV_INCLUDE_GPS"]
+
+[sensors.imu]
+status = "supported"
+part = "Adafruit 9-DOF: LSM6DS + LIS3MDL on I2C 19 / 20: the compass"
+flags = ["HAS_COMPASS=1"]
+tested = true
+
+[battery]
+status = "supported"
+part = "the board's 1:2 divider to GPIO0"
+flags = ["PIN_VBAT_READ=0"]
+
+[storage.flash]
+status = "supported"
+part = "4 MB flash: the message history in the spiffs partition"
+flags = ["HIST_FLASH"]
+
+[storage.sd]
+status = "skipped"
+part = "SD card on the shared SPI (CS 18)"
+reason = "only probed for the CLI's hw report; nothing stores on it yet"
+flags = ["PIN_SD_CS=18"]
+
+[wireless.ble]
+status = "supported"
+part = "ESP32-C6 Bluetooth LE: the phone app"
+flags = ["BLE_PIN_CODE"]
+
+[wireless.wifi]
+status = "skipped"
+part = "ESP32-C6 WiFi"
+reason = "the companion links over BLE and USB; WiFi features are the L2's"
+
+[power]
+status = "absent"
+part = "no power button or switched rails on the breadboard"

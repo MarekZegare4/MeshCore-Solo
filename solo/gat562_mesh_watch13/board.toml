@@ -1,0 +1,69 @@
+# GAT562 Mesh Watch13: what the board has and what the Solo build supports.
+# Checked against the build by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "GAT562 Mesh Watch13"
+vendor = "GAT-IoT"
+variant = "gat562_mesh_watch13"
+envs = ["GAT562_Mesh_Watch13_solo_dual"]
+sources = ["https://github.com/gat-iot/GAT562-family: GAT562 Mesh Watch13 V1.0 SCH.pdf"]
+
+[display]
+status = "supported"
+part = "SSD1306 128x64 OLED (I2C); no backlight, brightness = contrast and precharge"
+flags = ["DISPLAY_CLASS=SSD1306Display"]
+
+[input.main]
+status = "supported"
+part = "SW1 (U_KEY), 10K pull-up, low when pressed"
+flags = ["PIN_USER_BTN"]
+
+[input.back]
+status = "supported"
+part = "SW2 (U_KEY2), 10K pull-up, low when pressed"
+flags = ["PIN_BACK_BTN"]
+
+[sound]
+status = "absent"
+part = "no piezo or speaker on the schematic"
+no_flags = ["PIN_BUZZER"]
+
+[vibration]
+status = "supported"
+part = "motor MT1 through Q3 (L8050) from the module's LED2 line, P1.04"
+flags = ["PIN_VIBRATION=36"]
+compiles = ["src/helpers/ui/GenericVibration.cpp"]
+
+[led]
+status = "absent"
+part = "only the charger's red / green LEDs (XQH4057 CHRG / STDBY), not on an MCU pin"
+source = "schematic: LED3, LED4 on U4"
+no_flags = ["PIN_STATUS_LED"]
+
+[gps]
+status = "absent"
+part = "no GNSS module on the schematic"
+no_flags = ["ENV_INCLUDE_GPS"]
+
+[sensors]
+status = "absent"
+part = "no sensor on the board; the module's I2C is free for an external one (Sensors page)"
+
+[battery]
+status = "supported"
+part = "1M / 1.5M divider to ADC_VBAT (P0.05, AIN3); XQH4057 charger"
+flags = ["PIN_VBAT_READ=5"]
+
+[storage.flash]
+status = "supported"
+part = "W25Q16JV 2 MB QSPI flash: the message history"
+flags = ["QSPIFLASH", "HIST_FLASH"]
+
+[wireless]
+status = "supported"
+part = "nRF52840 Bluetooth LE (the module); no WiFi"
+flags = ["BLE_PIN_CODE"]
+
+[power]
+status = "absent"
+part = "no power button or switched rails: always on while the battery lasts (Solo's Power off is a deep sleep)"

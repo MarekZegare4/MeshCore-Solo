@@ -1,0 +1,70 @@
+# MuziWorks Base (Uno / Duo) with the Super IO: what the board has and what the Solo builds support.
+# Checked against the builds by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "MuziWorks Base + Super IO"
+vendor = "MuziWorks"
+variant = "muzi_base"
+envs = ["Muzi_Base_Uno_superIO_solo_dual", "Muzi_Base_Duo_superIO_solo_dual"]
+sources = ["variants/muzi_base (the vendor's pin map, with Meshtastic's)", "MuziWorks Base / Super IO documentation"]
+
+[display]
+status = "supported"
+part = "SH1107 128x128 OLED on the Super IO; brightness = contrast"
+flags = ["DISPLAY_CLASS=SH1107Display"]
+compiles = ["src/helpers/ui/SH1107Display.cpp"]
+
+[input.joystick]
+status = "supported"
+part = "the Super IO's D-pad: up P0.21, down P0.17, left P1.05, right P0.16, centre P0.10 (the Base's button)"
+flags = ["UI_HAS_JOYSTICK=1", "PIN_USER_BTN=PIN_BUTTON1", "PIN_BUTTON2", "PIN_BUTTON3", "PIN_BUTTON4", "PIN_BUTTON5"]
+
+[input.back]
+status = "supported"
+part = "Back / Cancel button, P0.15"
+flags = ["PIN_BACK_BTN"]
+
+[sound]
+status = "supported"
+part = "buzzer on P0.22, through a load switch"
+flags = ["PIN_BUZZER=22"]
+
+[vibration]
+status = "absent"
+part = "no motor"
+no_flags = ["PIN_VIBRATION"]
+
+[led]
+status = "supported"
+part = "status LED P1.03 (the blue one, P1.04, off)"
+flags = ["PIN_STATUS_LED=35"]
+
+[gps]
+status = "supported"
+part = "GNSS on the Super IO, power P1.01 (PWR_IO2) and a switch"
+flags = ["ENV_INCLUDE_GPS=1", "PIN_GPS_EN", "GPS_SKYVIEW"]
+
+[sensors.imu]
+status = "supported"
+part = "ICM-20948 9-axis IMU on the Super IO: the compass"
+flags = ["HAS_COMPASS=1"]
+
+[battery]
+status = "supported"
+part = "divider to P0.31 (AIN7); charger status P1.02 (STAT2) and P0.27 (STAT1)"
+flags = ["PIN_VBAT_READ=31", "PIN_BATTERY_CHARGING"]
+
+[storage.flash]
+status = "supported"
+part = "W25Q128JV 16 MB QSPI flash: the message history"
+flags = ["QSPIFLASH", "HIST_FLASH"]
+
+[wireless]
+status = "supported"
+part = "nRF52840 Bluetooth LE; no WiFi"
+flags = ["BLE_PIN_CODE"]
+
+[power]
+status = "supported"
+part = "load switches for the GPS (P1.01) and the buzzer; the Base's button doesn't power off (USER_BTN_POWER_OFF_CLICKS=0)"
+flags = ["PIN_GPS_EN", "USER_BTN_POWER_OFF_CLICKS=0"]

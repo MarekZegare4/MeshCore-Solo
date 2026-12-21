@@ -1,0 +1,86 @@
+# LilyGO T-Echo Lite with the KeyShield: what the board has and what the Solo build supports.
+# Checked against the build by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "LilyGO T-Echo Lite + KeyShield"
+vendor = "LilyGO"
+variant = "lilygo_techo_lite"
+envs = ["LilyGo_T-Echo-Lite_keyshield_companion_solo_dual"]
+sources = [
+  "https://github.com/Xinyuan-LilyGO/T-Echo-Lite (schematic; libraries/private_library/*_config.h)",
+  "LilyGO cpp_bus_driver (the KeyShield's AW21009, ES8311, AW86224)",
+]
+
+[display]
+status = "supported"
+part = "1.22\" e-ink (GxEPD2_122_T61), power on P1.12; no light"
+flags = ["DISPLAY_CLASS=GxEPDDisplay", "EINK_DISPLAY_MODEL=GxEPD2_122_T61"]
+
+[input.keyshield]
+status = "supported"
+part = "the KeyShield's keypad on a TCA8418"
+flags = ["LILYGO_TECHO_LITE_KEYSHIELD", "ENV_USE_TCA8418=1"]
+compiles = ["variants/lilygo_techo_lite/TEchoKeyShield.cpp"]
+
+[input.buttons]
+status = "supported"
+part = "BOOT P0.24 and the second button P0.18"
+flags = ["PIN_USER_BTN", "PIN_BUTTON2"]
+
+[sound.keyshield]
+status = "skipped"
+part = "the KeyShield's ES8311 codec + speaker"
+reason = "needs I2S on the nRF52 (the L2 / ADV codec code is ESP32's): planned for 2.6"
+
+[vibration.keyshield]
+status = "skipped"
+part = "the KeyShield's AW86224 haptic driver"
+reason = "no driver yet: planned for 2.6"
+
+[led.keys]
+status = "supported"
+part = "the KeyShield's key backlight, AW21009 (I2C 0x20): the Home key turns it on and off"
+compiles = ["variants/lilygo_techo_lite/KeyshieldBacklight.cpp"]
+
+[led.rgb]
+status = "skipped"
+part = "RGB LED (P1.07 / P1.05 / P1.14, low = on)"
+reason = "the link LED stays off (DISABLE_BLE_LED): the screen's Bluetooth icon shows the link"
+
+[gps.module]
+status = "supported"
+part = "GNSS, 9600 baud: RX P0.29, TX P1.10, power P1.11, wake P1.13, PPS P1.15"
+flags = ["ENV_INCLUDE_GPS=1", "GPS_BAUD_RATE=9600", "PIN_GPS_RX", "PIN_GPS_TX"]
+
+[gps.skyview]
+status = "skipped"
+part = "Tools > Satellites"
+reason = "the sky view is laid out for the small OLED screens; not tried on e-ink yet"
+no_flags = ["GPS_SKYVIEW"]
+
+[sensors.imu]
+status = "skipped"
+part = "optional ICM-20948 9-axis IMU on the KeyShield"
+reason = "the driver exists (Muzi), not wired up here: nobody with the board to test the compass"
+
+[battery]
+status = "supported"
+part = "1:2 divider to P0.02"
+flags = ["BATTERY_PIN"]
+
+[storage.flash]
+status = "skipped"
+part = "ZD25WQ32C 4 MB QSPI flash"
+reason = "the history on it (QSPIFLASH + HIST_FLASH) needs a test on the board first; contacts and settings are in the internal ExtraFS"
+flags = ["EXTRAFS"]
+no_flags = ["HIST_FLASH"]
+
+[wireless]
+status = "supported"
+part = "nRF52840 Bluetooth LE; no WiFi"
+flags = ["BLE_PIN_CODE"]
+
+[power]
+status = "supported"
+part = "RT9080 rail for the peripherals (P0.30), e-ink power (P1.12), GNSS power (P1.11)"
+flags = ["PIN_PWR_EN"]

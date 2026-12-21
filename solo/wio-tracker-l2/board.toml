@@ -1,0 +1,106 @@
+# Seeed Wio Tracker L2 (Pro): what the board has and what the Solo build (the LVGL touch UI) supports.
+# Checked against the build by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "Wio Tracker L2"
+vendor = "Seeed Studio"
+variant = "wio-tracker-l2"
+envs = ["Wio_Tracker_L2_companion_solo_lvgl"]
+# The build links framework libs rebuilt for its own ESP-IDF options, which any
+# other ESP32 build (or compile database) replaces: rebuilt first, as CI does.
+prepare = ["Wio_Tracker_L2_idf_libs"]
+sources = [
+  "https://wiki.seeedstudio.com/ (Wio Tracker L2 schematic, pin map)",
+  "Seeed's Wio Tracker L2 Meshtastic / MeshCore variants (upstream PR #3381)",
+]
+
+[display]
+status = "supported"
+part = "NV3031B 320x240 LCD on quad-SPI; backlight on an LP5814 LED driver (I2C 0x2C): brightness; power and reset on the TCA9535"
+flags = ["DISPLAY_CLASS=WioTrackerL2Display", "EXP_PIN_LCD_EN"]
+tested = true
+
+[input.touch]
+status = "supported"
+part = "GT911 capacitive touch (I2C 0x5D), sleeping while the screen is off"
+compiles = ["src/helpers/ui/LGFXDisplay.cpp"]
+tested = true
+
+[input.buttons]
+status = "supported"
+part = "the BOOT button (G0) and the WAKE button on the expander"
+flags = ["PIN_USER_BTN=0", "EXP_PIN_WAKE_BTN"]
+tested = true
+
+[sound.speaker]
+status = "supported"
+part = "ES8311 codec (I2C 0x18) -> amp (enable on the expander) -> speaker; I2S MCLK 10, BCLK 11, LRCK 12, DOUT 16"
+flags = ["BUZZER_I2S", "BUZZER_CODEC_ES8311=0x18", "PIN_I2S_MCLK=10", "PIN_I2S_BCK=11", "PIN_I2S_WS=12", "PIN_I2S_DOUT=16", "EXP_PIN_PA_EN"]
+compiles = ["src/helpers/ui/buzzer.cpp"]
+tested = true
+
+[sound.microphone]
+status = "absent"
+part = "no microphone wired to the codec (GPIO15 is not its input, checked on the hardware)"
+
+[vibration]
+status = "absent"
+part = "no motor"
+no_flags = ["PIN_VIBRATION"]
+
+[led]
+status = "skipped"
+part = "the user LED on the expander (EXP 10, also the GNSS wake-up)"
+reason = "its line doubles as the GNSS wake-up; the screen shows every status"
+
+[gps]
+status = "supported"
+part = "GNSS on UART 17 / 18, 9600 baud; power, reset and wake on the expander"
+flags = ["ENV_INCLUDE_GPS=1", "PIN_GPS_RX=17", "PIN_GPS_TX=18", "GPS_SKYVIEW", "EXP_PIN_GNSS_EN"]
+tested = true
+
+[sensors]
+status = "skipped"
+part = "no IMU on the board; a Grove port (power on the expander) for external sensors"
+reason = "the environment sensors' probes are off: the bus has six chips on it and a stray match could hang sensors.begin()"
+
+[battery]
+status = "supported"
+part = "an ADS1115 ADC (I2C 0x48) on the divider, enabled from the expander; a learned discharge curve"
+flags = ["ADS1115_ADDR", "EXP_PIN_BAT_ADC_EN", "BATT_CURVE_DEFAULT"]
+tested = true
+
+[storage.flash]
+status = "supported"
+part = "the module's flash: LittleFS"
+flags = ["ESP32_LITTLEFS"]
+tested = true
+
+[storage.psram]
+status = "supported"
+part = "8 MB octal PSRAM: the mesh tables and the UI's statics"
+flags = ["BOARD_HAS_PSRAM", "MESH_IN_PSRAM=1"]
+tested = true
+
+[storage.sd]
+status = "supported"
+part = "microSD (power and card detect on the expander): the message archive, GPX import, map tiles"
+flags = ["HIST_ARCHIVE", "EXP_PIN_TF_EN", "EXP_PIN_SD_DETECT"]
+tested = true
+
+[wireless.ble]
+status = "supported"
+part = "ESP32-S3 Bluetooth LE: the phone app"
+flags = ["BLE_PIN_CODE"]
+tested = true
+
+[wireless.wifi]
+status = "supported"
+part = "ESP32-S3 WiFi: NTP, map tiles, OTA updates"
+flags = ["OTA_ASSET_SUFFIX"]
+tested = true
+
+[power]
+status = "supported"
+part = "a TCA9535 expander switches the LCD, GNSS, SD, Grove, amp and USB OTG power"
+flags = ["TCA9535_ADDR", "EXP_PIN_OTG_EN"]

@@ -1,0 +1,65 @@
+name: Solo Board Check
+
+# Every solo board describes its hardware in solo/<board>/board.toml; this
+# checks the descriptions (all of them, fast) and the builds of the boards a
+# change touches against them (tools/boardspec/README.md).
+
+on:
+  pull_request:
+    paths:
+      - 'solo/**'
+      - 'variants/**'
+      - 'platformio.ini'
+      - 'tools/boardspec/**'
+      - 'docs/solo/hardware.md'
+      - '.github/workflows/solo-board-check.yml'
+  push:
+    branches: [main, dev]
+    paths:
+      - 'solo/**'
+      - 'variants/**'
+      - 'platformio.ini'
+      - 'tools/boardspec/**'
+      - 'docs/solo/hardware.md'
+      - '.github/workflows/solo-board-check.yml'
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Clone Repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the diff against the base
+
+      - name: Setup Build Environment
+        uses: ./.github/actions/setup-build-environment
+
+      - name: Every board described
+        run: python3 tools/boardspec/boardspec.py lint --all
+
+      - name: Board table up to date
+        run: python3 tools/boardspec/boardspec.py table --check docs/solo/hardware.md
+
+      # The builds of the boards this change touches (solo/<board>/ or its
+      # variants/<variant>/); a change to the check itself, or a manual run,
+      # checks them all. A few seconds a board: nothing is compiled.
+      - name: Builds match the descriptions
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="origin/${{ github.base_ref }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -z "$base" ] \
+             || [ "$base" = "0000000000000000000000000000000000000000" ] \
+             || git diff --name-only "$base"...HEAD | grep -q '^tools/boardspec/\|^\.github/workflows/solo-board-check.yml$'; then
+            python3 tools/boardspec/boardspec.py check --all
+          else
+            python3 tools/boardspec/boardspec.py check --changed-since "$base"
+          fi

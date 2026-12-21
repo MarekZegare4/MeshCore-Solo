@@ -1,0 +1,99 @@
+# M5Stack Cardputer ADV (with the Cap LoRa-1262): what the board has and what the Solo build supports.
+# Checked against the build by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "M5Stack Cardputer ADV"
+vendor = "M5Stack"
+variant = "m5stack_cardputer_adv"
+envs = ["M5Stack_Cardputer_ADV_companion_solo_dual"]
+sources = [
+  "https://docs.m5stack.com/en/core/Cardputer-Adv (pin map, schematic)",
+  "https://docs.m5stack.com/en/cap/Cap_LoRa-1262 (LoRa + GNSS cap)",
+  "M5Unified / M5Cardputer libraries (codec and keyboard set-up)",
+]
+
+[display]
+status = "supported"
+part = "ST7789V2 1.14\" 240x135 TFT; backlight on G38 (also the LCD's power), PWM = brightness"
+flags = ["DISPLAY_CLASS=ST7789Display", "PIN_TFT_LEDA_CTL=38"]
+
+[input.keyboard]
+status = "supported"
+part = "56-key keyboard on a TCA8418 (I2C 0x34, G8 / G9): its own handling, Enter sends, Alt+letter Polish"
+flags = ["CARDPUTER_ADV", "ENV_USE_TCA8418"]
+compiles = ["variants/m5stack_cardputer_adv/CardputerKeyboard.cpp"]
+
+[input.boot]
+status = "supported"
+part = "G0 (BOOT) button"
+flags = ["PIN_USER_BTN=0"]
+
+[sound.speaker]
+status = "supported"
+part = "ES8311 codec (I2C 0x18) -> NS4150B amp -> speaker; I2S BCLK G41, LRCK G43, DOUT G42, no MCLK (from BCLK)"
+flags = ["BUZZER_I2S", "BUZZER_CODEC_ES8311=0x18", "PIN_I2S_BCK=41", "PIN_I2S_WS=43", "PIN_I2S_DOUT=42"]
+compiles = ["src/helpers/ui/buzzer.cpp"]
+
+[sound.microphone]
+status = "skipped"
+part = "the ES8311's microphone input"
+reason = "no feature records sound"
+
+[vibration]
+status = "absent"
+part = "no motor"
+no_flags = ["PIN_VIBRATION"]
+
+[led.rgb]
+status = "skipped"
+part = "WS2812 RGB LED on G21"
+reason = "no LED feature yet; the screen shows every status"
+
+[led.ir]
+status = "skipped"
+part = "IR emitter"
+reason = "nothing to send over IR"
+
+[gps]
+status = "supported"
+part = "ATGM336H on the Cap LoRa-1262, UART G13 / G15, 115200 baud"
+flags = ["ENV_INCLUDE_GPS=1", "PIN_GPS_RX=13", "PIN_GPS_TX=15", "GPS_BAUD_RATE=115200", "GPS_SKYVIEW"]
+
+[sensors.imu]
+status = "skipped"
+part = "BMI270 accelerometer + gyroscope"
+reason = "no magnetometer, so no compass; no feature uses motion alone"
+
+[sensors.external]
+status = "supported"
+part = "environment sensors on the Grove port (G2 / G1, Wire1): the Sensors page"
+flags = ["UI_SENSORS_PAGE=1", "ENV_INCLUDE_BME280=1", "ENV_PIN_SDA=2", "ENV_PIN_SCL=1"]
+
+[battery]
+status = "supported"
+part = "divider to G10, read with analogReadMilliVolts (ESP32Board)"
+flags = ["PIN_VBAT_READ=10"]
+
+[storage.flash]
+status = "supported"
+part = "8 MB flash: the message history in the spiffs partition"
+flags = ["HIST_FLASH"]
+
+[storage.sd]
+status = "skipped"
+part = "microSD on G12, sharing the LoRa SPI"
+reason = "planned: device backup to SD (PLAN 2.6)"
+
+[wireless.ble]
+status = "supported"
+part = "ESP32-S3 Bluetooth LE: the phone app"
+flags = ["BLE_PIN_CODE"]
+
+[wireless.wifi]
+status = "skipped"
+part = "ESP32-S3 WiFi"
+reason = "the companion links over BLE and USB; WiFi features (NTP, map tiles) are the L2's"
+
+[power]
+status = "absent"
+part = "slide power switch only (cuts the battery); no MCU-controlled rails besides the LCD's (G38)"

@@ -1,0 +1,85 @@
+# Heltec WiFi LoRa 32 V4 (OLED): what the board has and what the Solo builds support.
+# Checked against the builds by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "Heltec V4"
+vendor = "Heltec Automation"
+variant = "heltec_v4"
+envs = ["heltec_v4_companion_solo_dual", "heltec_v4_button_companion_solo_dual"]
+sources = [
+  "https://resource.heltec.cn/download/WiFi_LoRa_32_V4 (schematic, pin map)",
+  "docs/solo/hardware.md: the joystick and CardKB wiring (Solo's, on free pins)",
+]
+
+[display]
+status = "supported"
+part = "SSD1306 0.96\" 128x64 OLED on I2C (17 / 18), reset 21, powered from Vext; brightness = contrast"
+flags = ["DISPLAY_CLASS=SSD1306Display", "PIN_OLED_RESET=21"]
+
+[input.prg]
+status = "supported"
+part = "PRG button, GPIO0, low when pressed: Back with the joystick, the one button without"
+flags = ["PIN_USER_BTN=0"]
+envs = ["heltec_v4_button_companion_solo_dual"]
+
+[input.joystick]
+status = "supported"
+part = "a wired 5-way joystick (Solo's own wiring): up 23, down 6, left 47, right 48, press 33; PRG = Back"
+flags = ["UI_HAS_JOYSTICK=1", "JOYSTICK_UP=23", "JOYSTICK_DOWN=6", "JOYSTICK_LEFT=47", "JOYSTICK_RIGHT=48", "PIN_USER_BTN=33", "PIN_BACK_BTN=0"]
+envs = ["heltec_v4_companion_solo_dual"]
+tested = true
+
+[sound]
+status = "absent"
+part = "no piezo; one can be wired to a free pin (PIN_BUZZER, docs/solo/developer/build-flags.md)"
+no_flags = ["PIN_BUZZER"]
+
+[vibration]
+status = "absent"
+part = "no motor"
+no_flags = ["PIN_VIBRATION"]
+
+[led]
+status = "supported"
+part = "white LED on GPIO35: lights while the radio sends"
+flags = ["P_LORA_TX_LED=35"]
+
+[gps]
+status = "supported"
+part = "GNSS connector: RX 38, TX 39, enable 34 (low), reset 42 (low); a module such as the L76K"
+flags = ["ENV_INCLUDE_GPS=1", "PIN_GPS_RX=38", "PIN_GPS_TX=39", "PIN_GPS_EN=34", "PIN_GPS_RESET=42", "GPS_SKYVIEW"]
+
+[sensors]
+status = "supported"
+part = "none on the board; environment sensors on the second I2C port, 3 / 4 (Sensors page)"
+flags = ["UI_SENSORS_PAGE=1", "ENV_PIN_SDA=3", "ENV_PIN_SCL=4", "ENV_INCLUDE_BME280=1"]
+
+[battery]
+status = "supported"
+part = "divider to GPIO1, switched by ADC_Ctrl (GPIO37)"
+flags = ["PIN_VBAT_READ=1", "PIN_ADC_CTRL=37"]
+
+[storage.flash]
+status = "supported"
+part = "16 MB flash: the message history in the spiffs partition"
+flags = ["HIST_FLASH"]
+
+[storage.psram]
+status = "supported"
+part = "2 MB PSRAM"
+flags = ["BOARD_HAS_PSRAM"]
+
+[wireless.ble]
+status = "supported"
+part = "ESP32-S3 Bluetooth LE: the phone app"
+flags = ["BLE_PIN_CODE"]
+
+[wireless.wifi]
+status = "skipped"
+part = "ESP32-S3 WiFi"
+reason = "the companion links over BLE and USB; WiFi features (NTP, map tiles) are the L2's"
+
+[power]
+status = "supported"
+part = "Vext (GPIO36, high = on) powers the OLED and the GNSS connector; no power button (PRG / RST only)"
+flags = ["PIN_VEXT_EN=36"]

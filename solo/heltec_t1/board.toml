@@ -1,0 +1,77 @@
+# Heltec Mesh Node T1: what the board has and what the Solo build supports.
+# Checked against the build by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "Heltec Mesh Node T1"
+vendor = "Heltec Automation"
+variant = "heltec_t1"
+envs = ["Heltec_t1_companion_solo_dual"]
+sources = [
+  "https://resource.heltec.cn/download/Mesh_Node_T1 (Datasheet/Mesh-Node-T1.pdf, schematic/Mesh_Node_T1_V1.0.pdf)",
+  "meshtastic/firmware variants/nrf52840/heltec_mesh_node_t1/variant.h",
+]
+
+[display]
+status = "supported"
+part = "ST7735 0.96\" 160x80 TFT; backlight (low = on) PWM = brightness, its power switched by VTFT_CTRL"
+flags = ["DISPLAY_CLASS=ST7735GfxDisplay", "PIN_TFT_LEDA_CTL", "PIN_TFT_VDD_CTL"]
+compiles = ["src/helpers/ui/ST7735GfxDisplay.cpp"]
+
+[input.user]
+status = "supported"
+part = "USER key, P1.10: the one button"
+flags = ["PIN_USER_BTN"]
+tested = true
+
+[input.function]
+status = "supported"
+part = "Function key, P0.14: Back (read as a button to GND, internal pull-up)"
+flags = ["PIN_BACK_BTN=PIN_BUTTON2"]
+note = "the datasheet doesn't give its level; active low assumed, the tester to confirm"
+
+[sound]
+status = "supported"
+part = "buzzer on P0.09, with a voltage doubler (P1.02 / P1.05)"
+flags = ["PIN_BUZZER"]
+compiles = ["src/helpers/ui/buzzer.cpp"]
+note = "the datasheet's LED table puts the white function LED on P0.09; the variant and Meshtastic have the buzzer there and the LED on P0.16"
+
+[vibration]
+status = "absent"
+part = "no motor"
+no_flags = ["PIN_VIBRATION"]
+
+[led]
+status = "supported"
+part = "white function LED (P0.16, low = on): the Bluetooth link; the red one is the charger's"
+flags = ["LED_PIN"]
+
+[gps]
+status = "supported"
+part = "UC6580 GNSS, 115200 baud, enable P0.04 (low), reset P0.26 (low)"
+flags = ["ENV_INCLUDE_GPS=1", "PIN_GPS_EN", "PIN_GPS_RESET", "GPS_SKYVIEW"]
+
+[sensors.imu]
+status = "skipped"
+part = "ICM-42607-P accelerometer + gyroscope (I2C 0x68) and MMC5983MA magnetometer"
+reason = "no drivers yet: the compass (Tools > Compass) is planned for 2.6"
+
+[battery]
+status = "supported"
+part = "divider to P0.05, switched by ADC_CTRL (P0.11)"
+flags = ["PIN_VBAT_READ"]
+
+[storage.flash]
+status = "supported"
+part = "no external flash; the history in the nRF52840's own flash (ExtraFS partition)"
+flags = ["EXTRAFS", "HIST_FLASH"]
+
+[wireless]
+status = "supported"
+part = "nRF52840 Bluetooth LE; no WiFi"
+flags = ["BLE_PIN_CODE"]
+
+[power]
+status = "supported"
+part = "switched rails: the LCD (VTFT_CTRL), the sensors (P1.06), the GNSS; no power button"
+flags = ["PIN_TFT_VDD_CTL", "PIN_SENSOR_EN", "PIN_GPS_EN"]

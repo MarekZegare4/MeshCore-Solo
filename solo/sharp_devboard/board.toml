@@ -1,0 +1,71 @@
+# ESP32 Antenna Tracker board with a Sharp LCD and four buttons, mesh over ESP-NOW: what the Solo build supports.
+# Checked against the build by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "Sharp devboard (ESP32, ESP-NOW)"
+vendor = "DIY"
+variant = "sharp_devboard"
+envs = ["Sharp_Devboard_espnow_solo"]
+sources = ["variants/sharp_devboard/platformio.ini (the board's wiring)"]
+
+[display]
+status = "supported"
+part = "Sharp memory LCD 400x240 on VSPI (SCK 18, MOSI 23, CS 5); no light"
+flags = ["DISPLAY_CLASS=SharpMemDisplay", "DISPLAY_NO_LIGHT"]
+tested = true
+
+[input]
+status = "supported"
+part = "four buttons to GND with pull-ups: up 26, down 25, OK 35, Back 34"
+flags = ["UI_FOUR_BUTTONS=1", "JOYSTICK_UP=26", "JOYSTICK_DOWN=25", "PIN_USER_BTN=35", "PIN_BACK_BTN=34"]
+tested = true
+
+[sound]
+status = "absent"
+part = "no piezo"
+no_flags = ["PIN_BUZZER"]
+
+[vibration]
+status = "absent"
+part = "no motor"
+no_flags = ["PIN_VIBRATION"]
+
+[led]
+status = "absent"
+part = "no LED the firmware drives"
+
+[gps]
+status = "skipped"
+part = "u-blox GPS on HSPI (CS 15)"
+reason = "not wired up yet"
+no_flags = ["ENV_INCLUDE_GPS"]
+
+[sensors]
+status = "absent"
+part = "no sensor on the board"
+
+[battery]
+status = "absent"
+part = "powered over USB, no battery reading"
+no_flags = ["PIN_VBAT_READ"]
+
+[storage.flash]
+status = "supported"
+part = "16 MB flash: the message history in the spiffs partition"
+flags = ["HIST_FLASH"]
+
+[wireless.espnow]
+status = "supported"
+part = "the mesh over ESP-NOW (WiFi radio): no LoRa on this board"
+compiles = ["src/helpers/esp32/ESPNOWRadio.cpp"]
+tested = true
+
+[wireless.ble]
+status = "skipped"
+part = "ESP32 Bluetooth LE"
+reason = "Bluedroid's init ran out of heap next to WiFi (ESP-NOW) on the classic ESP32; the companion links over USB"
+no_flags = ["BLE_PIN_CODE"]
+
+[power]
+status = "absent"
+part = "no power button or switched rails"

@@ -1,0 +1,70 @@
+# ProMicro (nRF52840, nice!nano-style) DIY node: what the Solo build supports.
+# The hardware is whatever the builder wires up; this is the wiring the build expects.
+# Checked against the build by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "ProMicro (DIY)"
+vendor = "DIY"
+variant = "promicro"
+envs = ["ProMicro_companion_solo_dual"]
+sources = ["variants/promicro (upstream pin map)", "docs/solo/hardware.md (Solo's CardKB / one-button wiring)"]
+
+[display]
+status = "supported"
+part = "SSD1306 128x64 OLED on the main I2C (SDA 8, SCL 7); brightness = contrast"
+flags = ["DISPLAY_CLASS=SSD1306Display", "PIN_BOARD_SDA=8", "PIN_BOARD_SCL=7"]
+
+[input.button]
+status = "supported"
+part = "one button on pin 6, to GND: the one-button UI"
+flags = ["PIN_USER_BTN=6"]
+
+[input.cardkb]
+status = "supported"
+part = "an M5Stack CardKB on the main I2C"
+flags = ["CARDKB_I2C=Wire"]
+
+[sound]
+status = "absent"
+part = "none in the default wiring; a piezo can be added (PIN_BUZZER, docs/solo/developer/build-flags.md)"
+no_flags = ["PIN_BUZZER"]
+
+[vibration]
+status = "absent"
+part = "none in the default wiring"
+no_flags = ["PIN_VIBRATION"]
+
+[led]
+status = "skipped"
+part = "the ProMicro's LED (pin 22)"
+reason = "the link LED stays off (DISABLE_BLE_LED): the screen's Bluetooth icon shows the link"
+
+[gps]
+status = "supported"
+part = "an optional NMEA module: RX 3, TX 4, enable 5"
+flags = ["ENV_INCLUDE_GPS=1", "PIN_GPS_RX=3", "PIN_GPS_TX=4", "PIN_GPS_EN=5", "GPS_SKYVIEW"]
+
+[sensors]
+status = "supported"
+part = "environment sensors on the main I2C (Sensors page)"
+flags = ["UI_SENSORS_PAGE=1", "ENV_INCLUDE_BME280=1"]
+
+[battery]
+status = "supported"
+part = "the ProMicro's battery divider to pin 17"
+flags = ["BATTERY_PIN"]
+
+[storage.flash]
+status = "supported"
+part = "no external flash; contacts and settings in the nRF52840's own flash (ExtraFS partition), messages in RAM"
+flags = ["EXTRAFS"]
+
+[wireless]
+status = "supported"
+part = "nRF52840 Bluetooth LE; no WiFi"
+flags = ["BLE_PIN_CODE"]
+
+[power]
+status = "supported"
+part = "the external 3V3 switch (pin 21) for the OLED and the add-ons"
+flags = ["PIN_EXT_VCC"]

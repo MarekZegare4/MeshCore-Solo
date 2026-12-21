@@ -1,0 +1,81 @@
+# GAT562 30S Mesh Kit: what the board has and what the Solo build supports.
+# Checked against the build by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "GAT562 30S Mesh Kit"
+vendor = "GAT-IoT"
+variant = "gat562_30s_mesh_kit"
+envs = ["GAT562_30S_Mesh_Kit_solo_dual"]
+sources = ["https://github.com/gat-iot/GAT562-family: GAT562 30S Mesh KIT V1.1 SCH.pdf"]
+
+[display]
+status = "supported"
+part = "SSD1306 128x64 OLED (I2C 13 / 14); brightness = contrast"
+flags = ["DISPLAY_CLASS=SSD1306Display"]
+
+[input.joystick]
+status = "supported"
+part = "5-way switch SW2 (up 28, down 4, left 30, right 31, press 26), 10K pull-ups"
+flags = ["UI_HAS_JOYSTICK=1", "PIN_USER_BTN", "PIN_BUTTON2", "PIN_BUTTON3", "PIN_BUTTON4", "PIN_BUTTON5"]
+
+[input.key]
+status = "supported"
+part = "the user key (P0.09): Back"
+flags = ["PIN_BACK_BTN"]
+
+[sound]
+status = "supported"
+part = "passive buzzer MLT-5030 through Q4 (S8050) on P1.01"
+flags = ["PIN_BUZZER=33"]
+compiles = ["src/helpers/ui/buzzer.cpp"]
+
+[vibration]
+status = "absent"
+part = "no motor"
+no_flags = ["PIN_VIBRATION"]
+
+[led.link]
+status = "skipped"
+part = "green (P1.03) and blue (P1.04) LEDs"
+reason = "the blue link LED stays off (DISABLE_BLE_LED): the screen's Bluetooth icon shows the link"
+
+[led.rgb]
+status = "skipped"
+part = "WS2812B RGB LED on P0.29"
+reason = "no LED feature yet; the screen shows every status"
+
+[gps.module]
+status = "supported"
+part = "L76K GNSS, power P1.02, PPS P0.17"
+flags = ["ENV_INCLUDE_GPS=1", "PIN_GPS_EN"]
+
+[gps.skyview]
+status = "skipped"
+part = "Tools > Satellites"
+reason = "the GPS goes through RakLocationProvider, not the MicroNMEA provider the sky view reads"
+no_flags = ["GPS_SKYVIEW"]
+
+[sensors]
+status = "supported"
+part = "BME280 on the board (I2C); others on the same bus (Sensors page)"
+flags = ["UI_SENSORS_PAGE=1", "ENV_INCLUDE_BME280=1"]
+
+[battery]
+status = "supported"
+part = "divider to P0.05 (AIN3)"
+flags = ["PIN_VBAT_READ=5"]
+
+[storage.flash]
+status = "absent"
+part = "no external flash on the kit's schematic (the module's QSPI pins are free); messages are kept in RAM"
+no_flags = ["HIST_FLASH"]
+
+[wireless]
+status = "supported"
+part = "nRF52840 Bluetooth LE (the module); no WiFi"
+flags = ["BLE_PIN_CODE"]
+
+[power]
+status = "supported"
+part = "GPS power switch (P1.02); no power button"
+flags = ["PIN_GPS_EN"]

@@ -1,5 +1,34 @@
 # Hardware
 
+## What each board supports
+
+Generated from each board's `solo/<board>/board.toml`, which CI checks
+against the build ([adding a board](./developer/new-board.md)).
+
+<!-- boardspec:table begin (tools/boardspec/boardspec.py table --write) -->
+| Board | Display | Input | Sound | Vibration | LED | GPS | Sensors | Battery | Storage |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| FireBeetle 2 ESP32-C6 + Sharp LCD (breadboard) | ✓ | ✓ | — | — | ✓¹ | — | ✓ | ✓¹ | part¹ |
+| GAT562 30S Mesh Kit | ✓¹ | ✓¹ | ✓¹ | — | ✗ | part¹ | ✓¹ | ✓¹ | — |
+| GAT562 Mesh Tracker Pro | ✓¹ | ✓¹ | — | — | ✗ | ✓¹ | ✓¹ | ✓¹ | — |
+| GAT562 Mesh Watch13 | ✓¹ | ✓¹ | — | ✓¹ | — | — | — | ✓¹ | ✓¹ |
+| Heltec Mesh Node T1 | ✓¹ | ✓¹ | ✓¹ | — | ✓¹ | ✓¹ | ✗ | ✓¹ | ✓¹ |
+| Heltec V3 | ✓¹ | ✓¹ | — | — | ✓¹ | part¹ | ✓¹ | ✓¹ | ✓¹ |
+| Heltec V4 | ✓¹ | ✓¹ | — | — | ✓¹ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
+| LilyGO T-Echo | ✓¹ | ✓¹ | — | — | ✗ | part¹ | ✓¹ | ✓¹ | ✓¹ |
+| LilyGO T-Echo Lite + KeyShield | ✓¹ | ✓¹ | ✗ | ✗ | part¹ | part¹ | ✗ | ✓¹ | ✗ |
+| M5Stack Cardputer ADV | ✓¹ | ✓¹ | part¹ | — | ✗ | ✓¹ | part¹ | ✓¹ | part¹ |
+| MuziWorks Base + Super IO | ✓¹ | ✓¹ | ✓¹ | — | ✓¹ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
+| ProMicro (DIY) | ✓¹ | ✓¹ | — | — | ✗ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
+| Sharp devboard (ESP32, ESP-NOW) | ✓ | ✓ | — | — | — | ✗ | — | — | ✓¹ |
+| Simpson | ✓¹ | ✓¹ | ✓¹ | ✓¹ | ✗ | ✓¹ | — | ✓¹ | ✓¹ |
+| Wio Tracker L1 (OLED) | ✓ | ✓ | ✓ | — | ✗ | ✓ | ✓ | ✓ | ✓ |
+| Wio Tracker L1 (e-ink) | ✓¹ | ✓ | ✓¹ | — | ✗ | part¹ | ✓¹ | ✓¹ | ✓ |
+| Wio Tracker L2 | ✓ | ✓ | ✓ | — | ✗ | ✓ | ✗ | ✓ | ✓ |
+
+✓ supported, part: some of it, ✗ on the board but not supported (yet), — not on the board; ¹ not tested on the hardware. Each board's details: `solo/<board>/board.toml`.
+<!-- boardspec:table end -->
+
 ## External keyboard and joystick
 
 Two optional add-ons, detected at boot; a build with them enabled works the

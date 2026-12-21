@@ -1,0 +1,79 @@
+# Seeed Wio Tracker L1 (OLED): what the board has and what the Solo build supports.
+# Checked against the build by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "Wio Tracker L1 (OLED)"
+vendor = "Seeed Studio"
+variant = "wio-tracker-l1"
+envs = ["WioTrackerL1_companion_solo_dual"]
+sources = ["https://wiki.seeedstudio.com/wio_tracker_l1_node/ (schematic, pin map)"]
+
+[display]
+status = "supported"
+part = "SH1106 1.3\" 128x64 OLED (I2C 0x3D); brightness = contrast"
+flags = ["DISPLAY_CLASS=SH1106Display"]
+tested = true
+
+[input.joystick]
+status = "supported"
+part = "5-way joystick: up 25, down 26, left 27, right 28, press 29"
+flags = ["UI_HAS_JOYSTICK=1", "PIN_USER_BTN", "PIN_BUTTON2", "PIN_BUTTON3", "PIN_BUTTON4", "PIN_BUTTON5"]
+tested = true
+
+[input.back]
+status = "supported"
+part = "the user button, P0.13: Back"
+flags = ["PIN_BACK_BTN"]
+tested = true
+
+[sound]
+status = "supported"
+part = "buzzer on P0.12"
+flags = ["PIN_BUZZER=12"]
+compiles = ["src/helpers/ui/buzzer.cpp"]
+tested = true
+
+[vibration]
+status = "absent"
+part = "no motor"
+no_flags = ["PIN_VIBRATION"]
+
+[led]
+status = "skipped"
+part = "user LED on P0.11"
+reason = "the Bluetooth link's blinking is off (LED_BLUE -1): the screen shows the link"
+
+[gps]
+status = "supported"
+part = "L76K GNSS, 9600 baud, standby P0.00"
+flags = ["ENV_INCLUDE_GPS=1", "GPS_BAUD_RATE=9600", "PIN_GPS_STANDBY", "GPS_SKYVIEW"]
+tested = true
+
+[sensors]
+status = "supported"
+part = "environment sensors on the Grove I2C (Wire1); the NFC pins and two more as Tools > GPIO"
+flags = ["UI_SENSORS_PAGE=1", "ENV_INCLUDE_BME280=1", "ENV_PIN_SDA=PIN_WIRE1_SDA", "PIN_GPIO1", "PIN_GPIO3"]
+tested = true
+
+[battery]
+status = "supported"
+part = "divider to P0.16, enabled by P0.30"
+flags = ["PIN_VBAT_READ", "VBAT_ENABLE"]
+tested = true
+
+[storage.flash]
+status = "supported"
+part = "P25Q16H 2 MB QSPI flash: the message history"
+flags = ["QSPIFLASH", "HIST_FLASH"]
+tested = true
+
+[wireless]
+status = "supported"
+part = "nRF52840 Bluetooth LE; no WiFi"
+flags = ["BLE_PIN_CODE"]
+tested = true
+
+[power]
+status = "supported"
+part = "a slide switch that cuts the battery"
+flags = ["BOARD_POWER_SWITCH"]

@@ -1,0 +1,449 @@
+#!/usr/bin/env python3
+"""boardspec: check a board's hardware description against what its firmware build enables.
+
+Each board directory holds a board.toml: for every part of the hardware
+checklist (display, input, sound, vibration, led, gps, sensors, battery,
+storage, wireless, power) what the board has, where that is written
+(schematic, datasheet, vendor library), and whether the firmware supports it
+(status), with the build defines, header macros and source files that prove
+it. This tool reads the PlatformIO compile database of each env (the final
+flags, after every extends, -D and -U, in the order the compiler sees them)
+and fails when the description and the build disagree, or when a part of the
+checklist is left unanswered.
+
+  boardspec.py check solo/heltec_t1 [more board dirs]
+  boardspec.py check --all
+  boardspec.py check --changed-since origin/dev
+  boardspec.py lint --all          # the files alone, no build (fast)
+  boardspec.py defines ENV [--grep RE]   # an env's final defines
+  boardspec.py table [--write docs/solo/hardware.md]
+
+Python 3.11+ (tomllib), no other dependencies; PlatformIO for check.
+See tools/boardspec/README.md for the file format.
+"""
+
+import argparse
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+# The checklist: every board.toml answers each of these.
+CATEGORIES = {
+    "display":   "Screen: driver, size; backlight / contrast (brightness), what the light is",
+    "input":     "Every button / joystick / keyboard / touch / encoder on the schematic, with its polarity",
+    "sound":     "Piezo (pin, PWM) or codec (I2S, address, amp enable)",
+    "vibration": "Vibration motor (pin, driver transistor)",
+    "led":       "LEDs: status, RGB, keyboard backlight",
+    "gps":       "GNSS module: UART pins, baud, power / reset / PPS pins",
+    "sensors":   "IMU, magnetometer, environment, light, distance sensors",
+    "battery":   "Battery voltage divider and ADC pin, charging, fuel gauge",
+    "storage":   "External flash (QSPI / SPI), PSRAM, SD card",
+    "wireless":  "Bluetooth, WiFi, ESP-NOW: what the MCU has and what the build uses",
+    "power":     "Power button, peripheral power rails, sleep / wake",
+}
+STATUSES = ("supported", "absent", "skipped")
+ITEM_KEYS = {"status", "part", "source", "reason", "note", "flags", "no_flags", "compiles", "envs", "tested"}
+BOARD_KEYS = {"name", "envs", "variant", "sources", "vendor", "notes", "prepare"}
+ENV_PATTERN = re.compile(r"_solo(_dual|_lvgl)?$")   # the envs a Solo board dir must describe
+
+
+class Problems:
+    def __init__(self):
+        self.errors, self.warnings = [], []
+
+    def error(self, where, msg):
+        self.errors.append(f"{where}: {msg}")
+
+    def warn(self, where, msg):
+        self.warnings.append(f"{where}: {msg}")
+
+
+# ---------------------------------------------------------------- the file
+
+def load_spec(board_dir: Path, p: Problems):
+    path = board_dir / "board.toml"
+    if not path.exists():
+        p.error(str(board_dir.relative_to(ROOT)), "no board.toml (every board describes its hardware: tools/boardspec/README.md)")
+        return None
+    try:
+        with open(path, "rb") as f:
+            return tomllib.load(f)
+    except tomllib.TOMLDecodeError as e:
+        p.error(str(path), f"not valid TOML: {e}")
+        return None
+
+
+def items_of(spec):
+    """(category, name, item) for every item; a category is one item or a table of named items."""
+    for cat in CATEGORIES:
+        t = spec.get(cat)
+        if not isinstance(t, dict):
+            continue
+        if "status" in t:
+            yield cat, None, t
+        else:
+            for name, it in t.items():
+                if isinstance(it, dict):
+                    yield cat, name, it
+
+
+def item_label(cat, name):
+    return f"{cat}.{name}" if name else cat
+
+
+def lint_spec(board_dir: Path, spec, p: Problems):
+    where = str((board_dir / "board.toml").relative_to(ROOT))
+    board = spec.get("board")
+    if not isinstance(board, dict):
+        p.error(where, "no [board] table")
+        return
+    for k in board:
+        if k not in BOARD_KEYS:
+            p.error(where, f"[board] has an unknown key '{k}' (known: {', '.join(sorted(BOARD_KEYS))})")
+    for k in ("name", "envs", "sources"):
+        if not board.get(k):
+            p.error(where, f"[board] needs '{k}'")
+    if board.get("variant") and not (ROOT / "variants" / board["variant"]).is_dir():
+        p.error(where, f"[board] variant '{board['variant']}' is not a directory under variants/")
+
+    # Every Solo env in this directory is described, and nothing else.
+    ini_envs = envs_in_dir(board_dir)
+    listed = set(board.get("envs") or [])
+    for e in sorted(set(ini_envs) - listed):
+        p.error(where, f"env '{e}' (in {board_dir}/platformio.ini) is not in [board] envs")
+    for e in sorted(listed - set(ini_envs)):
+        p.error(where, f"[board] envs lists '{e}', which is not a solo env of {board_dir}/platformio.ini")
+
+    for k in spec:
+        if k != "board" and k not in CATEGORIES:
+            p.error(where, f"unknown table [{k}] (the checklist: {', '.join(CATEGORIES)})")
+    for cat, what in CATEGORIES.items():
+        t = spec.get(cat)
+        if not isinstance(t, dict) or not t:
+            p.error(where, f"[{cat}] is missing: {what}. Answer it, even when the board has none (status = \"absent\")")
+            continue
+        if "status" not in t and not any(isinstance(v, dict) for v in t.values()):
+            p.error(where, f"[{cat}] has no status and no items")
+        if "status" in t and any(isinstance(v, dict) for v in t.values()):
+            p.error(where, f"[{cat}] is one item (it has a status) and has named items too: "
+                           f"make it all named items ([{cat}.<name>])")
+
+    for cat, name, it in items_of(spec):
+        lbl = item_label(cat, name)
+        for k in it:
+            if k not in ITEM_KEYS:
+                p.error(where, f"[{lbl}] has an unknown key '{k}' (known: {', '.join(sorted(ITEM_KEYS))})")
+        st = it.get("status")
+        if st not in STATUSES:
+            p.error(where, f"[{lbl}] status must be one of {', '.join(STATUSES)}, not {st!r}")
+            continue
+        if st == "supported" and not (it.get("flags") or it.get("compiles")):
+            p.error(where, f"[{lbl}] is supported: name the flags / macros or the sources that make it so")
+        if st == "skipped" and not it.get("reason"):
+            p.error(where, f"[{lbl}] is skipped: say why (reason)")
+        if st == "absent" and not (it.get("source") or board.get("sources")):
+            p.error(where, f"[{lbl}] is absent: say where that is written (source)")
+        if st != "supported" and it.get("tested"):
+            p.error(where, f"[{lbl}] is {st}, so it cannot be tested")
+        for k in ("flags", "no_flags", "compiles", "envs"):
+            v = it.get(k)
+            if v is not None and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
+                p.error(where, f"[{lbl}] {k} must be a list of strings")
+        for e in it.get("envs") or []:
+            if e not in listed:
+                p.error(where, f"[{lbl}] envs names '{e}', which is not in [board] envs")
+
+
+# ---------------------------------------------------------------- the build
+
+def envs_in_dir(board_dir: Path):
+    ini = board_dir / "platformio.ini"
+    if not ini.exists():
+        return []
+    out = []
+    for line in ini.read_text().splitlines():
+        m = re.match(r"\s*\[env:([^\]]+)\]", line)
+        if m and ENV_PATTERN.search(m.group(1)):
+            out.append(m.group(1))
+    return out
+
+
+def pio_bin():
+    for c in (os.environ.get("PIO"), shutil.which("pio"), str(Path.home() / ".platformio/penv/bin/pio")):
+        if c and Path(c).exists():
+            return c
+    sys.exit("boardspec: PlatformIO (pio) not found; set PIO=/path/to/pio")
+
+
+def compile_db(env):
+    """The env's compile database, from `pio run -t compiledb` (no compiling)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "compile_commands.json"
+        cmd = [pio_bin(), "run", "-e", env, "-t", "compiledb"]
+        # PlatformIO writes it into the project directory: keep one already there.
+        own = ROOT / "compile_commands.json"
+        kept = Path(tmp) / "kept.json"
+        if own.exists():
+            shutil.move(own, kept)
+        try:
+            r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+            if r.returncode != 0 or not own.exists():
+                raise RuntimeError(f"pio compiledb failed for {env}:\n{r.stdout[-2000:]}{r.stderr[-2000:]}")
+            shutil.move(own, out)
+        finally:
+            if kept.exists():
+                shutil.move(kept, own)
+        return json.loads(out.read_text())
+
+
+def final_defines(entry):
+    """The macros one compile command ends with: -D / -U in order, the last one wins."""
+    args = entry.get("arguments") or shlex.split(entry["command"])
+    defs = {}
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("-D", "-U") and i + 1 < len(args):
+            a, i = a + args[i + 1], i + 1
+        if a.startswith("-D"):
+            k, _, v = a[2:].partition("=")
+            defs[k] = v if _ else "1"
+        elif a.startswith("-U"):
+            defs.pop(a[2:], None)
+        i += 1
+    return defs
+
+
+def project_entry(db):
+    """A compile command of the firmware's own sources (the build flags are the same for all of them)."""
+    for e in db:
+        f = e.get("file", "")
+        if ".pio" not in f and "/framework" not in f and f.endswith((".cpp", ".c")):
+            return e
+    raise RuntimeError("no project source in the compile database")
+
+
+HEADER_DEFINE = re.compile(r"^\s*#\s*define\s+(\w+)(?:\s+(.*?))?\s*(?://.*|/\*.*)?$")
+
+
+def header_macros(variant):
+    """#define NAME value in the variant's headers (unconditional or not: a hint, not a preprocessor)."""
+    out = {}
+    if not variant:
+        return out
+    for h in sorted((ROOT / "variants" / variant).glob("*.h")):
+        for line in h.read_text(errors="replace").splitlines():
+            m = HEADER_DEFINE.match(line)
+            if m:
+                out.setdefault(m.group(1), (m.group(2) or "1").strip())
+    return out
+
+
+def norm(v):
+    v = v.strip()
+    while v.startswith("(") and v.endswith(")"):
+        v = v[1:-1].strip()
+    return v.strip("'\"").replace('\\"', "").strip('"')
+
+
+def check_env(board_dir, spec, env, p: Problems):
+    where = f"{board_dir.name} [{env}]"
+    try:
+        db = compile_db(env)
+    except RuntimeError as e:
+        p.error(where, str(e))
+        return
+    defs = final_defines(project_entry(db))
+    macros = header_macros(spec["board"].get("variant"))
+    files = {os.path.relpath(e["file"], ROOT) if os.path.isabs(e["file"]) else e["file"] for e in db}
+
+    def value(name):
+        if name in defs:
+            return defs[name], "build flags"
+        if name in macros:
+            return macros[name], f"variants/{spec['board'].get('variant')}/*.h"
+        return None, None
+
+    for cat, name, it in items_of(spec):
+        if it.get("envs") and env not in it["envs"]:
+            continue
+        lbl = item_label(cat, name)
+        for f in it.get("flags") or []:
+            k, eq, want = f.partition("=")
+            got, src = value(k)
+            if got is None:
+                p.error(where, f"[{lbl}] needs {k}, which neither the build flags nor the variant headers define")
+            elif eq and norm(got) != norm(want):
+                p.error(where, f"[{lbl}] needs {k}={want}, the {src} give {k}={got}")
+        for f in it.get("no_flags") or []:
+            got, src = value(f)
+            if got is not None and norm(got) not in ("0", "-1"):
+                p.error(where, f"[{lbl}] must not have {f}, but the {src} define it ({f}={got})")
+        for c in it.get("compiles") or []:
+            if not any(x == c or x.endswith("/" + c) for x in files):
+                p.error(where, f"[{lbl}] needs {c} compiled, it is not in the build (build_src_filter)")
+
+
+# ---------------------------------------------------------------- boards
+
+def all_boards():
+    return sorted(d for d in (ROOT / "solo").iterdir() if d.is_dir() and envs_in_dir(d))
+
+
+def changed_boards(ref):
+    r = subprocess.run(["git", "diff", "--name-only", f"{ref}...HEAD"], cwd=ROOT, capture_output=True, text=True)
+    if r.returncode != 0:
+        r = subprocess.run(["git", "diff", "--name-only", ref], cwd=ROOT, capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f"boardspec: git diff against {ref} failed: {r.stderr.strip()}")
+    paths = [Path(x) for x in r.stdout.split()]
+    out = []
+    for d in all_boards():
+        variant = None
+        try:
+            with open(d / "board.toml", "rb") as f:
+                variant = tomllib.load(f).get("board", {}).get("variant")
+        except (OSError, tomllib.TOMLDecodeError):
+            pass
+        rel = d.relative_to(ROOT)
+        for x in paths:
+            if x.parts[:2] == rel.parts[:2] or (variant and x.parts[:2] == ("variants", variant)):
+                out.append(d)
+                break
+    return out
+
+
+def board_dirs(args):
+    if args.all:
+        return all_boards()
+    if args.changed_since:
+        return changed_boards(args.changed_since)
+    return [Path(b).resolve() for b in args.boards]
+
+
+def run(args, build):
+    p = Problems()
+    dirs = board_dirs(args)
+    if not dirs:
+        print("boardspec: no boards to check")
+        return 0
+    for d in dirs:
+        spec = load_spec(d, p)
+        if spec is None:
+            continue
+        n = len(p.errors)
+        lint_spec(d, spec, p)
+        if build and len(p.errors) == n:
+            for env in spec["board"].get("prepare") or []:
+                print(f"boardspec: {d.name}: building {env} first ([board] prepare)", flush=True)
+                r = subprocess.run([pio_bin(), "run", "-e", env], cwd=ROOT, capture_output=True, text=True)
+                if r.returncode != 0:
+                    p.error(f"{d.name} [{env}]", f"the prepare build failed:\n{r.stdout[-2000:]}{r.stderr[-2000:]}")
+            for env in spec["board"]["envs"]:
+                print(f"boardspec: {d.name} [{env}]", flush=True)
+                check_env(d, spec, env, p)
+    for w in p.warnings:
+        print("warning:", w)
+    for e in p.errors:
+        print("error:", e)
+    print(f"boardspec: {len(dirs)} board(s), {len(p.errors)} error(s)")
+    return 1 if p.errors else 0
+
+
+# ---------------------------------------------------------------- table
+
+TABLE_BEGIN = "<!-- boardspec:table begin (tools/boardspec/boardspec.py table --write) -->"
+TABLE_END = "<!-- boardspec:table end -->"
+MARK = {"supported": "✓", "absent": "—", "skipped": "✗"}
+
+
+def table():
+    cats = [c for c in CATEGORIES if c not in ("wireless", "power")]
+    heads = {"led": "LED", "gps": "GPS"}
+    rows = ["| Board | " + " | ".join(heads.get(c, c.capitalize()) for c in cats) + " |",
+            "| --- |" + " :-: |" * len(cats)]
+    for d in all_boards():
+        try:
+            with open(d / "board.toml", "rb") as f:
+                spec = tomllib.load(f)
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        cells = []
+        for c in cats:
+            its = [it for cat, _, it in items_of(spec) if cat == c]
+            if any(it.get("status") != "absent" for it in its):
+                its = [it for it in its if it.get("status") != "absent"]   # what isn't there doesn't make it partial
+            sts = {it.get("status") for it in its}
+            if not its:
+                cells.append("?")
+            elif sts == {"supported"}:
+                cells.append(MARK["supported"] + ("" if all(it.get("tested") for it in its) else "¹"))
+            elif "supported" in sts:
+                cells.append("part" + ("" if all(it.get("tested") for it in its if it.get("status") == "supported") else "¹"))
+            elif "skipped" in sts:
+                cells.append(MARK["skipped"])
+            else:
+                cells.append(MARK["absent"])
+        rows.append(f"| {spec.get('board', {}).get('name', d.name)} | " + " | ".join(cells) + " |")
+    rows += ["", "✓ supported, part: some of it, ✗ on the board but not supported (yet), — not on the board; "
+             "¹ not tested on the hardware. Each board's details: `solo/<board>/board.toml`."]
+    return "\n".join(rows)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("check", "lint"):
+        s = sub.add_parser(name)
+        s.add_argument("boards", nargs="*", help="board directories (solo/<board>)")
+        s.add_argument("--all", action="store_true", help="every board under solo/")
+        s.add_argument("--changed-since", metavar="REF", help="the boards a git diff against REF touches")
+    d = sub.add_parser("defines", help="print an env's final build defines (what the compiler sees)")
+    d.add_argument("env")
+    d.add_argument("--grep", metavar="RE", help="only the names matching this regular expression")
+    t = sub.add_parser("table")
+    t.add_argument("--write", metavar="MD", help="put the table between the boardspec markers in this file")
+    t.add_argument("--check", metavar="MD", help="fail when the table in this file is out of date")
+    args = ap.parse_args()
+
+    if args.cmd in ("check", "lint"):
+        if not (args.all or args.changed_since or args.boards):
+            ap.error("name board directories, --all or --changed-since")
+        sys.exit(run(args, build=args.cmd == "check"))
+
+    if args.cmd == "defines":
+        defs = final_defines(project_entry(compile_db(args.env)))
+        for k in sorted(defs):
+            if not args.grep or re.search(args.grep, k):
+                print(f"{k}={defs[k]}")
+        return
+
+    tab = table()
+    md = args.write or args.check
+    if not md:
+        print(tab)
+        return
+    text = Path(md).read_text()
+    if TABLE_BEGIN not in text or TABLE_END not in text:
+        sys.exit(f"boardspec: {md} has no boardspec table markers")
+    head, rest = text.split(TABLE_BEGIN, 1)
+    _, tail = rest.split(TABLE_END, 1)
+    new = f"{head}{TABLE_BEGIN}\n{tab}\n{TABLE_END}{tail}"
+    if args.check:
+        if new != text:
+            sys.exit(f"boardspec: the table in {md} is out of date (run: tools/boardspec/boardspec.py table --write {md})")
+        return
+    Path(md).write_text(new)
+
+
+if __name__ == "__main__":
+    main()
