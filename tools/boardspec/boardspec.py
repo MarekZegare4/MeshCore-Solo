@@ -399,6 +399,51 @@ def table():
     return "\n".join(rows)
 
 
+# ---------------------------------------------------------------- untested
+
+def git(*a):
+    r = subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def untested(since, upto="HEAD"):
+    """The release notes' "Untested on hardware": each board changed since `since` (its
+    directory or its variant), with those commits, and what its board.toml supports but
+    nobody has seen working; then the boards not changed that still have such parts."""
+    changed, rest = [], []
+    for d in all_boards():
+        try:
+            with open(d / "board.toml", "rb") as f:
+                spec = tomllib.load(f)
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        b = spec.get("board", {})
+        paths = [str(d.relative_to(ROOT))] + ([f"variants/{b['variant']}"] if b.get("variant") else [])
+        log = git("log", "--no-merges", "--format=%h %s", f"{since}..{upto}", "--", *paths,
+                  f":(exclude){d.relative_to(ROOT)}/board.toml") or ""   # the description isn't the firmware
+        commits = [c for c in log.splitlines() if c]
+        open_ = [item_label(cat, name) for cat, name, it in items_of(spec)
+                 if it.get("status") == "supported" and not it.get("tested")]
+        (changed if commits else rest).append((b.get("name", d.name), commits, open_))
+    out = ["## Untested on hardware", ""]
+    if changed:
+        out += [f"Changed since {since} for these boards; worth a check on the device before relying on it:", ""]
+        for name, commits, open_ in changed:
+            out.append(f"- **{name}**" + (f" (never tried: {', '.join(open_)})" if open_ else ""))
+            out += [f"  - {c}" for c in commits[:8]]
+            if len(commits) > 8:
+                out.append(f"  - ...and {len(commits) - 8} more")
+    else:
+        out.append(f"No board-specific changes since {since}.")
+    others = [(n, o) for n, _, o in rest if o]
+    if others:
+        out += ["", "Supported but not yet tried on the hardware (unchanged boards):", ""]
+        out += [f"- **{n}**: {', '.join(o)}" for n, o in others]
+    out += ["", "Tried one of these? An issue saying what worked (or not) settles it: "
+            "`tested = true` in `solo/<board>/board.toml`."]
+    return "\n".join(out)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -413,7 +458,17 @@ def main():
     t = sub.add_parser("table")
     t.add_argument("--write", metavar="MD", help="put the table between the boardspec markers in this file")
     t.add_argument("--check", metavar="MD", help="fail when the table in this file is out of date")
+    u = sub.add_parser("untested", help="the release notes' section: boards changed since a tag, and what nobody tried")
+    u.add_argument("--since", metavar="TAG", help="the release before (default: the newest v* tag before --upto)")
+    u.add_argument("--upto", metavar="REF", default="HEAD", help="the release (default HEAD)")
     args = ap.parse_args()
+
+    if args.cmd == "untested":
+        since = args.since or git("describe", "--tags", "--abbrev=0", "--match", "v*", f"{args.upto}^")
+        if not since:
+            sys.exit("boardspec: no v* tag before " + args.upto + " (give --since)")
+        print(untested(since, args.upto))
+        return
 
     if args.cmd in ("check", "lint"):
         if not (args.all or args.changed_since or args.boards):

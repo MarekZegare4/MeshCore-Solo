@@ -104,6 +104,16 @@ jobs:
       - name: Extract Version from Git Tag
         run: echo "GIT_TAG_VERSION=${GITHUB_REF_NAME}" >> $GITHUB_ENV
 
+      - name: Clone Repo (whole history, for the notes)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The draft's notes start with what changed per board since the last v* tag and
+      # what nobody has tried on the hardware (solo/<board>/board.toml); the rest by hand.
+      - name: Untested on hardware
+        run: python3 tools/boardspec/boardspec.py untested --upto "${GITHUB_REF_NAME}" > release-notes.md
+
       - name: Download all solo firmwares
         uses: actions/download-artifact@v4
         with:
@@ -115,7 +125,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: Solo ${{ env.GIT_TAG_VERSION }}
-          body: ""
+          body_path: release-notes.md
           draft: true
           files: |
             out/*.uf2

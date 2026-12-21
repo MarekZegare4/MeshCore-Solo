@@ -34,7 +34,8 @@ PlatformIO envs, so it fits any PlatformIO firmware, not just this one.
    is answered and every proof is in the final build.
 5. **Test on the hardware**, part by part; set `tested = true` on what you
    have seen working. What is not tested stays visible in the table
-   (`boardspec.py table`) and should be named in the release notes.
+   (`boardspec.py table`) and is named in the release notes
+   (`boardspec.py untested`, below).
 
 ## The checklist
 
@@ -119,7 +120,15 @@ python3 tools/boardspec/boardspec.py lint --all                       # the file
 python3 tools/boardspec/boardspec.py check solo/heltec_t1             # one board, every env
 python3 tools/boardspec/boardspec.py check --changed-since origin/dev # what a branch touches
 python3 tools/boardspec/boardspec.py table --write docs/solo/hardware.md
+python3 tools/boardspec/boardspec.py untested                         # release notes: since the last v* tag
+python3 tools/boardspec/boardspec.py untested --since v2.5.0 --upto v2.5.1
 ```
+
+`untested` writes the release notes' "Untested on hardware" section: each
+board whose directory or variant changed since the release before (its
+commits, `board.toml` itself left out), with the supported parts nobody has
+marked `tested`; then the unchanged boards that still have such parts. The
+Solo release workflow puts it at the top of the draft's notes.
 
 `check` runs `pio run -e <env> -t compiledb` for each env (a few seconds,
 nothing is compiled) and reads a firmware source's compile command, its `-D` and `-U` in
