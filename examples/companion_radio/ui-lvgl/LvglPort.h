@@ -471,7 +471,7 @@ static void idle(uint32_t ms) {
 // Backlight 1-100 % (the brightness slider), on the LP5814 PWM.
 static void setBacklightPct(uint8_t pct) {
   if (pct > 100) pct = 100;
-  s_gfx->setBrightness((uint8_t)(8 + (uint16_t)pct * 247 / 100));   // never fully dark
+  display.setBacklight((uint8_t)(8 + (uint16_t)pct * 247 / 100));   // never fully dark; off with the screen
 }
 // After the screen comes on (display.turnOn(), the light still off) and a
 // frame is drawn: the backlight fades up to its level.

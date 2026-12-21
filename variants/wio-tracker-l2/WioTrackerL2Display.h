@@ -224,7 +224,8 @@ class WioTrackerL2Display : public LGFXDisplay {
     }
   }
 
-  bool _lit = false;   // the light has come on with the first frame
+  bool _lit = false;     // the light has come on with the first frame
+  uint8_t _level = 153;  // the backlight PWM wanted: lit only while the screen is on
 
 public:
   WioTrackerL2Display() : LGFXDisplay(320, 240, disp) {}
@@ -232,7 +233,15 @@ public:
   // NodePrefs::display_brightness level 0-4 -> backlight PWM
   void setBrightness(uint8_t level) override {
     static const uint8_t PWM[5] = { 20, 60, 120, 190, 255 };
-    display->setBrightness(PWM[level > 4 ? 4 : level]);
+    setBacklight(PWM[level > 4 ? 4 : level]);
+  }
+  // The backlight PWM (1-255), the one way it is set: kept, and lit only while
+  // the screen is on and has drawn -- a level set with the screen off (a
+  // setting from the app or a restored backup) came on over a sleeping, black
+  // panel. fadeIn() brings the light up to it.
+  void setBacklight(uint8_t pwm) {
+    _level = pwm ? pwm : 1;
+    if (_isOn && _lit) display->setBrightness(_level);
   }
 
   // Screen off: the backlight fades out, then the panel sleeps. Screen on: the
@@ -253,14 +262,14 @@ public:
     }
     _isOn = true;
   }
-  void fadeIn() { fade(0, display->getBrightness()); }
+  void fadeIn() { fade(0, _level); }
 
   // The first frame goes out with the light still off, then the light comes on:
   // lit any sooner, the panel shows what it holds in memory for as long as the
   // frame takes.
   void endFrame() override {
     LGFXDisplay::endFrame();
-    if (!_lit) { _lit = true; display->setBrightness(153); }
+    if (!_lit) { _lit = true; if (_isOn) display->setBrightness(_level); }
   }
 
   // direct access to the LGFX device (LVGL flush/touch glue)
