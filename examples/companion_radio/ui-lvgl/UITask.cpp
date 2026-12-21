@@ -341,6 +341,7 @@ void UITask::loop() {
   coverageTick();      // and a coverage upload
   trailJournalTick();   // the live trail's copy on the card, once a minute
   routeImportTick();   // a GPX read in the background goes to its slot
+  themeRestartTick();  // a theme set from the console, asleep or not
   if ((int32_t)(millis() - _next_trackback_ms) >= 0) {   // following a route or the trail back, on any screen
     _next_trackback_ms = millis() + 1000;
     navPollRoute();   // the map and bar keep up

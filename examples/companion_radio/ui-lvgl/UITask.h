@@ -419,6 +419,7 @@ public:
   void backupEdit();           // the password field tapped: the keyboard
   void backupKeyboardHide();
   void backupSave();
+  void themeRestartTick();     // SettingsPages.h: the console's theme change, from the loop
   void backupOpen(int idx);    // a file of /backup tapped: opened, the parts to put back
   void backupOpenWith(int idx, const char* pw);
   void backupAskPassword(int idx, bool wrong);   // an encrypted file: its own password, in a popup
@@ -729,6 +730,7 @@ private:
   uint32_t _next_thread_ages_ms = 0;
   uint32_t _next_trackback_ms = 0;
   uint32_t _next_doze_ms = 0;      // asleep: whether the clock may doze, looked at every 2 s
+  uint32_t _theme_restart_ms = 0;  // a theme set from the console: restart then (0: none); asleep too
   uint32_t _next_clock_ms = 0;
   uint32_t _clock_pending = 0;   // Clock: the time typed in, while asked about going back
   uint8_t  _settings_page = 0;   // settings::Page shown in SCR_SETTINGS_NAV

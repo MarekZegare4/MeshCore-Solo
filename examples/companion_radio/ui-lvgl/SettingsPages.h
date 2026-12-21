@@ -164,9 +164,13 @@ void UITask::forgetSavedWifi(int i) { lvport::forgetWifi(i); }
 void UITask::addSavedWifi(const char* ssid, const char* pass) { lvport::saveWifi(ssid, pass); }
 
 // A new theme restarts the device, as from Settings > Display: a moment after
-// the console's "OK" has gone out.
-static void restartForTheme(lv_timer_t* t) {
-  lv_timer_delete(t);
+// the console's "OK" has gone out -- from the loop (themeRestartTick()), not an
+// LVGL timer: with the screen off LVGL's timers don't run, and the restart
+// waited for the next wake.
+void UITask::themeRestartTick() {
+  if (!_theme_restart_ms || (int32_t)(millis() - _theme_restart_ms) < 0) return;
+  _theme_restart_ms = 0;
+  wake();   // the reason shown, not a dark screen going away
   restartScreen(theme::s_light ? TR("Starting in the dark theme.") : TR("Starting in the light theme."));
 }
 void UITask::setFrontValue(uint8_t k, int v) {
@@ -175,7 +179,7 @@ void UITask::setFrontValue(uint8_t k, int v) {
     case FK_SOUND:     setSoundMode(v); break;
     case FK_TAP_WAKE:  setTapWake(v == 0); break;
     case FK_THEME:
-      if ((v == 1) != theme::s_light) { lvport::saveLight(v == 1); lv_timer_create(restartForTheme, 300, NULL); }
+      if ((v == 1) != theme::s_light) { lvport::saveLight(v == 1); _theme_restart_ms = (millis() + 300) | 1; }
       break;
     case FK_ACCENT:    setAccent(v); break;
     case FK_WIFI:      wifiSetAllowed(v == 0); break;
