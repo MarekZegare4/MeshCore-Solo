@@ -399,6 +399,117 @@ def table():
     return "\n".join(rows)
 
 
+# ---------------------------------------------------------------- pins
+
+PIN_NAME = re.compile(r"PIN|^P_|_PIN$|LED|BUTTON|BTN|KEY|SDA|SCL|MOSI|MISO|SCK|SCLK|_CS$|NSS|_RX$|_TX$|RXD|TXD|"
+                      r"IRQ|INT\d?$|RST|RESET|BUSY|DIO|_EN$|ENABLE|VEXT|ADC|BAT|BUZZ|VIB|MOTOR|PPS|WAKE|STANDBY|LIGHT|POWER|PWR")
+NOT_PIN = re.compile(r"COUNT|NUM_|_NUM$|NUMBER|FREQ|BAUD|VOLT|MV$|_MS$|SIZE|ADDR|LEVEL|ACTIVE|MULT|RATIO|ATTEN|"
+                     r"RESOLUTION|BITS|WIDTH|HEIGHT|INTERFACES|_HIGH$|_LOW$|STATE|CHANNEL|_ON_VALUE$|^PIN_A\d+$")   # PIN_A5: an analog alias
+
+
+def pin_value(v, defs, depth=0):
+    """A macro's value as a pin number: plain, (a + b), _PINNUM(port, pin), P0_14 / P1.10,
+    or another macro's; None when it isn't one."""
+    v = norm(v)
+    if depth > 8 or not v:
+        return None
+    m = re.fullmatch(r"_?PINNUM\(\s*(\d+)\s*,\s*(\d+)\s*\)", v) or re.fullmatch(r"P(\d)[._](\d+)", v)
+    if m:
+        return int(m.group(1)) * 32 + int(m.group(2))
+    if re.fullmatch(r"GPIO_NUM_(\d+)", v):
+        return int(v[9:])
+    if re.fullmatch(r"\w+", v) and v in defs and v != defs[v]:
+        return pin_value(defs[v], defs, depth + 1)
+    if re.fullmatch(r"[\d\s+*()]+", v):
+        try:
+            n = eval(v, {"__builtins__": {}})   # digits, + * and brackets only (matched above)
+        except Exception:
+            return None
+        return n if isinstance(n, int) and 0 <= n < 128 else None
+    return None
+
+
+def pins_of(defs):
+    """name -> pin number for the macros that look like pins."""
+    out = {}
+    for k, v in defs.items():
+        if PIN_NAME.search(k) and not NOT_PIN.search(k):
+            n = pin_value(v, defs)
+            if n is not None:
+                out[k] = n
+    return out
+
+
+def other_source(src):
+    """The text of a `sources` entry to compare with: "meshtastic/firmware <path>" (fetched from
+    GitHub), a local file, or None for anything else (a URL to a PDF, a library's name)."""
+    m = re.match(r"meshtastic/firmware\s+(\S+\.h)\b", src)
+    if m:
+        import urllib.request
+        url = f"https://raw.githubusercontent.com/meshtastic/firmware/master/{m.group(1)}"
+        try:
+            with urllib.request.urlopen(url, timeout=20) as r:
+                return url, r.read().decode(errors="replace")
+        except OSError as e:
+            print(f"boardspec: {url}: {e}", file=sys.stderr)
+            return None
+    f = ROOT / src.split()[0]
+    if f.suffix == ".h" and f.is_file():
+        return str(f.relative_to(ROOT)), f.read_text(errors="replace")
+    return None
+
+
+def text_macros(text):
+    out = {}
+    for line in text.splitlines():
+        m = HEADER_DEFINE.match(line)
+        if m:
+            out.setdefault(m.group(1), (m.group(2) or "1").strip())
+    return out
+
+
+def pins(board_dir: Path):
+    """The pins other ports of the board define that this one's build never names: a second
+    button, an LED line driving a motor, a power switch -- each to answer in board.toml."""
+    with open(board_dir / "board.toml", "rb") as f:
+        spec = tomllib.load(f)
+    b = spec.get("board", {})
+    ours = dict(header_macros(b.get("variant")))
+    for env in b.get("envs", []):
+        try:
+            ours.update(final_defines(project_entry(compile_db(env))))
+        except RuntimeError as e:
+            print(f"boardspec: {e}", file=sys.stderr)
+    used = set(pins_of(ours).values())
+    # Every branch of the variant's #if counts (a header with an SX1262 and an LR1121 pin for one name).
+    if b.get("variant"):
+        for h in sorted((ROOT / "variants" / b["variant"]).glob("*.h")):
+            for line in h.read_text(errors="replace").splitlines():
+                m = HEADER_DEFINE.match(line)
+                if m and PIN_NAME.search(m.group(1)) and not NOT_PIN.search(m.group(1)):
+                    n = pin_value(m.group(2) or "", ours)
+                    if n is not None:
+                        used.add(n)
+    others = [o for o in map(other_source, b.get("sources", [])) if o]
+    if not others:
+        print(f"{board_dir.name}: no source to compare with -- add \"meshtastic/firmware variants/<...>/variant.h\" "
+              "(or a local header) to [board] sources")
+        return 0
+    missing = 0
+    for where, text in others:
+        theirs = pins_of(text_macros(text))
+        by_pin = {}
+        for k, n in theirs.items():
+            if n not in used:
+                by_pin.setdefault(n, []).append(k)
+        print(f"{board_dir.name} vs {where}: {len(theirs)} pin names there, {len(by_pin)} pin(s) this build never names")
+        for n in sorted(by_pin):
+            port = f" (P{n // 32}.{n % 32:02d})" if b.get("variant") and "nrf" in (where + str(b)).lower() else ""
+            print(f"  {n:3d}{port}  {', '.join(sorted(by_pin[n]))}")
+        missing += len(by_pin)
+    return missing
+
+
 # ---------------------------------------------------------------- untested
 
 def git(*a):
@@ -458,10 +569,17 @@ def main():
     t = sub.add_parser("table")
     t.add_argument("--write", metavar="MD", help="put the table between the boardspec markers in this file")
     t.add_argument("--check", metavar="MD", help="fail when the table in this file is out of date")
+    pn = sub.add_parser("pins", help="pins other ports of the board define that this build never names")
+    pn.add_argument("boards", nargs="+", help="board directories (solo/<board>)")
     u = sub.add_parser("untested", help="the release notes' section: boards changed since a tag, and what nobody tried")
     u.add_argument("--since", metavar="TAG", help="the release before (default: the newest v* tag before --upto)")
     u.add_argument("--upto", metavar="REF", default="HEAD", help="the release (default HEAD)")
     args = ap.parse_args()
+
+    if args.cmd == "pins":
+        for d in args.boards:
+            pins(Path(d).resolve())
+        return
 
     if args.cmd == "untested":
         since = args.since or git("describe", "--tags", "--abbrev=0", "--match", "v*", f"{args.upto}^")

@@ -6,7 +6,7 @@ name = "LilyGO T-Echo"
 vendor = "LilyGO"
 variant = "lilygo_techo"
 envs = ["LilyGo_T-Echo_companion_solo_dual"]
-sources = ["https://github.com/Xinyuan-LilyGO/T-Echo (schematic, pin map)"]
+sources = ["https://github.com/Xinyuan-LilyGO/T-Echo (schematic, pin map)", "meshtastic/firmware variants/nrf52840/t-echo/variant.h"]
 
 [display]
 status = "supported"
@@ -22,6 +22,11 @@ flags = ["PIN_USER_BTN"]
 status = "supported"
 part = "touch key P0.11: Back, hold = the frontlight"
 flags = ["PIN_BACK_BTN=PIN_BUTTON2"]
+
+[input.reset]
+status = "skipped"
+part = "RESET button, P0.18"
+reason = "a GPIO only when the bootloader configures P0.18 so (Meshtastic's does, and reads it as a second button); with LilyGO's it resets the chip"
 
 [sound]
 status = "absent"
@@ -53,6 +58,7 @@ no_flags = ["GPS_SKYVIEW"]
 status = "supported"
 part = "environment sensors on its I2C (Sensors page); the Plus's BHI260 is not on this board"
 flags = ["UI_SENSORS_PAGE=1", "ENV_INCLUDE_BME280=1"]
+note = "the PCF8563 clock's interrupt (P0.16) is not used: the time is read, no alarm set in it"
 
 [battery]
 status = "supported"
@@ -68,6 +74,7 @@ flags = ["QSPIFLASH", "HIST_FLASH"]
 status = "supported"
 part = "nRF52840 Bluetooth LE; no WiFi"
 flags = ["BLE_PIN_CODE"]
+note = "the NFC antenna pads (P0.09 / P0.10) are not used"
 
 [power]
 status = "supported"

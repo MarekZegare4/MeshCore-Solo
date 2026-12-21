@@ -9,6 +9,7 @@ envs = ["LilyGo_T-Echo-Lite_keyshield_companion_solo_dual"]
 sources = [
   "https://github.com/Xinyuan-LilyGO/T-Echo-Lite (schematic; libraries/private_library/*_config.h)",
   "LilyGO cpp_bus_driver (the KeyShield's AW21009, ES8311, AW86224)",
+  "meshtastic/firmware variants/nrf52840/t-echo-lite/variant.h",
 ]
 
 [display]
@@ -79,6 +80,7 @@ no_flags = ["HIST_FLASH"]
 status = "supported"
 part = "nRF52840 Bluetooth LE; no WiFi"
 flags = ["BLE_PIN_CODE"]
+note = "the NFC antenna pads (P0.09 / P0.10) are not used"
 
 [power]
 status = "supported"

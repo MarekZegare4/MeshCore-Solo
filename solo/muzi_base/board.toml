@@ -6,7 +6,7 @@ name = "MuziWorks Base + Super IO"
 vendor = "MuziWorks"
 variant = "muzi_base"
 envs = ["Muzi_Base_Uno_superIO_solo_dual", "Muzi_Base_Duo_superIO_solo_dual"]
-sources = ["variants/muzi_base (the vendor's pin map, with Meshtastic's)", "MuziWorks Base / Super IO documentation"]
+sources = ["variants/muzi_base (the vendor's pin map, with Meshtastic's)", "MuziWorks Base / Super IO documentation", "meshtastic/firmware variants/nrf52840/muzi_base/variant.h"]
 
 [display]
 status = "supported"

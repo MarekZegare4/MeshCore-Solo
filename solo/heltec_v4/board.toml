@@ -9,6 +9,7 @@ envs = ["heltec_v4_companion_solo_dual", "heltec_v4_button_companion_solo_dual"]
 sources = [
   "https://resource.heltec.cn/download/WiFi_LoRa_32_V4 (schematic, pin map)",
   "docs/solo/hardware.md: the joystick and CardKB wiring (Solo's, on free pins)",
+  "meshtastic/firmware variants/esp32s3/heltec_v4/variant.h",
 ]
 
 [display]
@@ -47,6 +48,7 @@ flags = ["P_LORA_TX_LED=35"]
 [gps]
 status = "supported"
 part = "GNSS connector: RX 38, TX 39, enable 34 (low), reset 42 (low); a module such as the L76K"
+note = "standby 40 and PPS 41 on the connector are not used: the module is switched off by enable 34, the time comes from NMEA"
 flags = ["ENV_INCLUDE_GPS=1", "PIN_GPS_RX=38", "PIN_GPS_TX=39", "PIN_GPS_EN=34", "PIN_GPS_RESET=42", "GPS_SKYVIEW"]
 
 [sensors]

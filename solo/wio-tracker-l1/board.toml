@@ -6,7 +6,7 @@ name = "Wio Tracker L1 (OLED)"
 vendor = "Seeed Studio"
 variant = "wio-tracker-l1"
 envs = ["WioTrackerL1_companion_solo_dual"]
-sources = ["https://wiki.seeedstudio.com/wio_tracker_l1_node/ (schematic, pin map)"]
+sources = ["https://wiki.seeedstudio.com/wio_tracker_l1_node/ (schematic, pin map)", "meshtastic/firmware variants/nrf52840/seeed_wio_tracker_L1/variant.h"]
 
 [display]
 status = "supported"

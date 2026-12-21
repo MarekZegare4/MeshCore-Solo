@@ -120,9 +120,19 @@ python3 tools/boardspec/boardspec.py lint --all                       # the file
 python3 tools/boardspec/boardspec.py check solo/heltec_t1             # one board, every env
 python3 tools/boardspec/boardspec.py check --changed-since origin/dev # what a branch touches
 python3 tools/boardspec/boardspec.py table --write docs/solo/hardware.md
+python3 tools/boardspec/boardspec.py pins solo/lilygo_techo          # pins other ports define, this build never names
 python3 tools/boardspec/boardspec.py untested                         # release notes: since the last v* tag
 python3 tools/boardspec/boardspec.py untested --since v2.5.0 --upto v2.5.1
 ```
+
+`pins` compares the board with other firmware's port of it: each `[board]
+sources` entry written `meshtastic/firmware <path to variant.h>` is fetched
+from GitHub (a local header path is read as is), its pin macros evaluated
+(`(32 + 10)`, `_PINNUM(1, 10)`, `P1.10`, another macro), and every pin there
+that neither this build's final defines nor any branch of the variant's
+headers names is listed: a second button, an LED line driving a motor, a
+power switch. Each one gets an answer in `board.toml` (supported, or a
+`note` / `skipped` item saying why not).
 
 `untested` writes the release notes' "Untested on hardware" section: each
 board whose directory or variant changed since the release before (its

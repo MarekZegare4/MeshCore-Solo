@@ -16,6 +16,7 @@ envs = [
 sources = [
   "https://wiki.seeedstudio.com/wio_tracker_l1_node/ (schematic, pin map)",
   "the panels' datasheets: GDEY0213B74, GDEY0213F51, GDEY042T81, GDEQ0426T82 (Good Display)",
+  "meshtastic/firmware variants/nrf52840/seeed_wio_tracker_L1_eink/variant.h",
 ]
 
 [display.eink213]

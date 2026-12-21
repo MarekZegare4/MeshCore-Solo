@@ -9,6 +9,7 @@ envs = ["Heltec_v3_companion_solo_dual", "Heltec_v3_button_companion_solo_dual"]
 sources = [
   "https://resource.heltec.cn/download/WiFi_LoRa32_V3 (schematic, pin map)",
   "docs/solo/hardware.md: the joystick and CardKB wiring (Solo's, on free pins)",
+  "meshtastic/firmware variants/esp32s3/heltec_v3/variant.h",
 ]
 
 [display]

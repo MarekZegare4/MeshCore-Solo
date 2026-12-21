@@ -15,7 +15,7 @@ against the build ([adding a board](./developer/new-board.md)).
 | Heltec Mesh Node T1 | ✓¹ | ✓¹ | ✓¹ | — | ✓¹ | ✓¹ | ✗ | ✓¹ | ✓¹ |
 | Heltec V3 | ✓¹ | ✓¹ | — | — | ✓¹ | part¹ | ✓¹ | ✓¹ | ✓¹ |
 | Heltec V4 | ✓¹ | ✓¹ | — | — | ✓¹ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
-| LilyGO T-Echo | ✓¹ | ✓¹ | — | — | ✗ | part¹ | ✓¹ | ✓¹ | ✓¹ |
+| LilyGO T-Echo | ✓¹ | part¹ | — | — | ✗ | part¹ | ✓¹ | ✓¹ | ✓¹ |
 | LilyGO T-Echo Lite + KeyShield | ✓¹ | ✓¹ | ✗ | ✗ | part¹ | part¹ | ✗ | ✓¹ | ✗ |
 | M5Stack Cardputer ADV | ✓¹ | ✓¹ | part¹ | — | ✗ | ✓¹ | part¹ | ✓¹ | part¹ |
 | MuziWorks Base + Super IO | ✓¹ | ✓¹ | ✓¹ | — | ✓¹ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
