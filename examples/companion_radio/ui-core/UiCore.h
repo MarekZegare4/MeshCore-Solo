@@ -671,6 +671,8 @@ public:
     if (_host) _host->languagePackChanged();
   }
 
+  void onSaveFailed() override { events.push(UiEventType::SaveFailed); }
+
   // A contact / channel went away (deleted here, from the app, or evicted):
   // drop every pref keyed on it, then let the frontend refresh.
   void onContactRemoved(const uint8_t* pub_key) override {
@@ -723,13 +725,10 @@ private:
     batt_learn.save(now, r);
     DataStore* ds = the_mesh.getDataStore();
     if (!ds) return;
-    // Through a temp file: power lost mid-write keeps the previous record.
-    File f = ds->openWrite(BATT_LEARN_TMP);
+    File f = DataStore::openWrite(ds->getPrimaryFS(), BATT_LEARN_TMP);
     if (!f) return;
     const bool ok = f.write((const uint8_t*)&r, sizeof(r)) == sizeof(r);
-    f.close();
-    if (ok) ds->commitFile(BATT_LEARN_TMP, BATT_LEARN_FILE);
-    else ds->removeFile(BATT_LEARN_TMP);
+    DataStore::finishWrite(ds->getPrimaryFS(), f, BATT_LEARN_TMP, BATT_LEARN_FILE, ok);
   }
   void battLearnForget() {
     DataStore* ds = the_mesh.getDataStore();
@@ -738,7 +737,7 @@ private:
   void battLearnRestore(uint32_t now, int mv, bool external) {
     DataStore* ds = the_mesh.getDataStore();
     if (!ds) return;
-    File f = ds->openRead(BATT_LEARN_FILE);
+    File f = DataStore::openSaved(ds->getPrimaryFS(), BATT_LEARN_FILE, BATT_LEARN_TMP);
     if (!f) return;
     battlearn::Learner::Saved& r = battLearnRec();
     const bool read = f.read((uint8_t*)&r, sizeof(r)) == sizeof(r);

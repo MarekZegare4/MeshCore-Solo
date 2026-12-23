@@ -71,6 +71,7 @@ public:
     mkdir(DIR_PATH, 0777);
     struct stat st;
     _ok = stat(DIR_PATH, &st) == 0 && S_ISDIR(st.st_mode);
+    if (_ok) cardfile::recoverAll(DIR_PATH);   // a resize() cut short
     return _ok;
   }
 
@@ -258,9 +259,12 @@ private:
     if (h.count < h.cap) { slot = (h.head + h.count) % h.cap; h.count++; }
     else { slot = h.head; h.head = (h.head + 1) % h.cap; }
     e.arc_id = h.next_id++;
-    if (fseek(f, sizeof(Hdr) + (long)slot * sizeof(E), SEEK_SET) == 0) fwrite(&e, sizeof(E), 1, f);
-    writeHdr(f, h);
+    // The header counts it only once it's written.
+    if (!(fseek(f, sizeof(Hdr) + (long)slot * sizeof(E), SEEK_SET) == 0 && fwrite(&e, sizeof(E), 1, f) == 1 &&
+          fflush(f) == 0 && writeHdr(f, h)))
+      e.arc_id = 0;   // not in the archive
     fclose(f);
+    if (!e.arc_id && h.next_id == 2) remove(path);   // a new file, with no header yet
   }
 
   template <typename E>
@@ -290,15 +294,11 @@ private:
     if (m && !buf) { fclose(f); return; }
     uint32_t got = m ? readRun(f, h, h.count - m, m, buf) : 0;
     fclose(f);
-    char tmp[72];
-    snprintf(tmp, sizeof(tmp), "%s.tmp", path);
-    FILE* o = fopen(tmp, "wb");
-    if (o) {
+    if (got != m) { free(buf); return; }   // not all of it readable: stays as it is
+    if (FILE* o = cardfile::begin(path)) {
       Hdr nh = { MAGIC, VERSION, (uint16_t)sizeof(E), cap, 0, got, h.next_id };   // the kept records keep their ids
       bool ok = fwrite(&nh, sizeof(nh), 1, o) == 1 && (got == 0 || fwrite(buf, sizeof(E), got, o) == got);
-      fclose(o);
-      if (ok) { remove(path); rename(tmp, path); }   // FAT's rename doesn't replace
-      else remove(tmp);
+      cardfile::finish(o, path, ok);
     }
     free(buf);
   }

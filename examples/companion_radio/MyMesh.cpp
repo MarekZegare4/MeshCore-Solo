@@ -316,15 +316,15 @@ uint8_t MyMesh::addUpdateContact(const uint8_t* frame, int len) {
 }
 
 // The identity key put in (CMD_IMPORT_PRIVATE_KEY, a backup's restore): 0, or
-// the error code. The contacts are read again: their shared secrets were the old key's.
+// the error code. The contacts stay as they are in RAM (some may not be saved
+// yet): only their shared secrets were the old key's.
 uint8_t MyMesh::importIdentityKey(const uint8_t key[64]) {
   if (!mesh::LocalIdentity::validatePrivateKey(key)) return ERR_CODE_ILLEGAL_ARG;
   mesh::LocalIdentity identity;
   identity.readFrom(key, 64);
   if (!_store->saveMainIdentity(identity)) return ERR_CODE_FILE_IO_ERROR;
   self_id = identity;
-  resetContacts();
-  _store->loadContacts(this);
+  forgetSharedSecrets();
   return 0;
 }
 
@@ -2817,7 +2817,7 @@ void MyMesh::handleCmdFrame(size_t len) {
         // mismatch here would be an on-air difference nothing surfaces.
         memcpy(_scope_list.entries[_scope_list.default_idx - 1].key, &cmd_frame[1+31], 16);
         syncLegacyDefaultScope();
-        if (_store) _store->saveScopeList(_scope_list);
+        saveScopes();
         rebuildRepeatScopes();   // slot 0 of the relay filter tracks this key
         savePrefs();
         writeOKFrame();
@@ -2920,8 +2920,40 @@ static bool save_filter(const ContactInfo& c) {
   return c.type != ADV_TYPE_NONE;   // don't save the transient/anon entries
 }
 
-void MyMesh::saveContacts() {
-  _store->saveContacts(this, save_filter);
+bool MyMesh::saveContacts() {
+  const bool ok = _store->saveContacts(this, save_filter);
+  dirty_contacts_expiry = dirty_paths_expiry = 0;   // not saved: retrySaves()
+  noteSaved(SAVE_CONTACTS, ok);
+  return ok;
+}
+
+void MyMesh::noteSaved(uint8_t what, bool ok) {
+  if (ok) {
+    _unsaved &= ~what;
+    if (!_unsaved) _save_retry_ms = SAVE_RETRY_MIN_MS;
+    return;
+  }
+  _unsaved |= what;
+  _save_retry_at = futureMillis(_save_retry_ms);
+  noteSaveFailed();
+}
+
+void MyMesh::noteSaveFailed() {
+  _save_failed = true;
+  if (_save_failed_said && millis() - _save_failed_said < SAVE_FAILED_SAY_MS) return;
+  _save_failed_said = millis() | 1;
+  if (_listener) _listener->onSaveFailed();
+}
+
+void MyMesh::retrySaves() {
+  if (!_unsaved || !millisHasNowPassed(_save_retry_at)) return;
+  if (millis() - _last_input_ms < USER_QUIET_MILLIS) return;   // it stalls the loop
+  _save_retry_ms = min(_save_retry_ms * 2, SAVE_RETRY_MAX_MS);
+  const uint8_t todo = _unsaved;
+  if (todo & SAVE_PREFS) savePrefs();
+  if (todo & SAVE_CHANNELS) saveChannels();
+  if (todo & SAVE_SCOPES) saveScopes();
+  if (todo & SAVE_CONTACTS) saveContacts();
 }
 
 void MyMesh::enterCLIRescue() {
@@ -3200,9 +3232,9 @@ void MyMesh::loop() {
       if (dirty_paths_expiry) dirty_paths_expiry = later;
     } else {
       saveContacts();
-      dirty_contacts_expiry = dirty_paths_expiry = 0;
     }
   }
+  retrySaves();
 
   if (millis() - _last_rtc_save_ms > RTC_SAVE_INTERVAL_MILLIS && millis() - _last_input_ms >= USER_QUIET_MILLIS) {
     _store->saveRTCTime();

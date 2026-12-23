@@ -186,6 +186,8 @@ public:
       virtual void onContactRemoved(const uint8_t* pub_key) { }
       virtual void onLanguagePack() { }   // a pack came or went (MyMeshLang.h); ui_lang set
       virtual void onChannelRemoved(uint8_t channel_idx) { }
+      // A save the flash didn't take (full): kept in RAM only, tried again.
+      virtual void onSaveFailed() { }
       // Remote bot device actions (!gps/!buzz/!gpioN), gated by bot_actions_* prefs.
       virtual void botSetGPS(bool on) { }
       virtual bool botGpsHeld() { return false; }   // an SOS has the GPS: !gps is refused
@@ -510,9 +512,12 @@ public:
   // write at once, taking the batch's changes with them.
   void savePrefs() override {
     if (_cli_batch && _in_cli) { _batch_dirty = true; return; }
-    _store->savePrefs(_prefs, sensors.node_lat, sensors.node_lon);
     _batch_dirty = false;
+    noteSaved(SAVE_PREFS, _store->savePrefs(_prefs, sensors.node_lat, sensors.node_lon));
   }
+  // A save the flash didn't take (full): the listener says so, a CLI command
+  // under way answers with an error (MyMeshCli.h).
+  void noteSaveFailed();
   // Bluetooth on/off as the user left it (NodePrefs::ble_off), kept over reboots.
   void rememberBle(bool on) {
     if (_prefs.ble_off == (on ? 0 : 1)) return;
@@ -532,7 +537,7 @@ public:
   // long-press power-off) needs the same flush or a whole session's worth
   // of learned contacts can be lost.
   void flushDirtyContacts() {
-    if (dirty_contacts_expiry || dirty_paths_expiry) { saveContacts(); dirty_contacts_expiry = dirty_paths_expiry = 0; }
+    if (dirty_contacts_expiry || dirty_paths_expiry) saveContacts();
   }
   // A key press / touch: the lazy contacts write waits until the user pauses.
   void noteUserInput() { _last_input_ms = millis(); }
@@ -760,8 +765,22 @@ private:
 #endif
 
   // helpers, short-cuts
-  void saveChannels() { _store->saveChannels(this); }
-  void saveContacts();
+  void saveChannels() { noteSaved(SAVE_CHANNELS, _store->saveChannels(this)); }
+  void saveScopes() { if (_store) noteSaved(SAVE_SCOPES, _store->saveScopeList(_scope_list)); }
+  bool saveContacts();   // false: not saved, and tried again later
+
+  // What the flash didn't take is still in RAM: tried again a minute later,
+  // then after twice as long each time, up to an hour (each try writes flash).
+  enum : uint8_t { SAVE_PREFS = 1, SAVE_CHANNELS = 2, SAVE_SCOPES = 4, SAVE_CONTACTS = 8 };
+  static const uint32_t SAVE_RETRY_MIN_MS = 60000, SAVE_RETRY_MAX_MS = 3600000;
+  static const uint32_t SAVE_FAILED_SAY_MS = 600000;   // told again after this long at the soonest
+  uint8_t _unsaved = 0;
+  uint32_t _save_retry_ms = SAVE_RETRY_MIN_MS;
+  unsigned long _save_retry_at = 0;
+  bool _save_failed = false;   // since the CLI command under way began
+  uint32_t _save_failed_said = 0;
+  void noteSaved(uint8_t what, bool ok);
+  void retrySaves();
 
   DataStore* _store;
   NodePrefs _prefs;
@@ -802,6 +821,7 @@ private:
   // The CLI batch (savePrefs above): open, inside a CLI command, a save held
   // back, and when it closes by itself should the page go quiet mid-way.
   bool _cli_batch = false, _in_cli = false, _batch_dirty = false;
+  bool cliCommand(const char* command, char* reply, int n);   // handleCliCommand() without its check of the saves
   bool _remote_cli = false;
   // A flag up for as long as a scope runs: inside a CLI command, a remote one.
   struct FlagScope {

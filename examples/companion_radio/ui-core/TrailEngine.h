@@ -91,7 +91,7 @@ public:
   // the DataStore there (callers check it: a File can't be made without one).
   static File openSaved() {
     DataStore* ds = the_mesh.getDataStore();
-    File f = DataStore::openRead(fs(), TRAIL_FILE);
+    File f = DataStore::openSaved(fs(), TRAIL_FILE, TRAIL_TMP);
     if (!f && fs() != ds->getPrimaryFS()) f = ds->openRead(TRAIL_FILE);
     return f;
   }
@@ -107,10 +107,7 @@ public:
     // keeps the previous saved trail instead of leaving a torn /trail.
     File out = DataStore::openWrite(f, TRAIL_TMP);
     if (!out) return FILE_FAILED;
-    bool ok = _trail.writeTo(out);
-    out.close();
-    if (ok) ok = DataStore::commitFile(f, TRAIL_TMP, TRAIL_FILE);
-    else f->remove(TRAIL_TMP);
+    const bool ok = DataStore::finishWrite(f, out, TRAIL_TMP, TRAIL_FILE, _trail.writeTo(out));
     if (ok && f != ds->getPrimaryFS()) ds->removeFile(TRAIL_FILE);   // an older firmware's, now replaced
     ds->bulkFreed(f);   // the old one replaced: counted again when next asked
     return ok ? FILE_OK : FILE_FAILED;

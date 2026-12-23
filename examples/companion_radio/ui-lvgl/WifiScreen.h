@@ -196,8 +196,8 @@ void UITask::wifiScan() {
 }
 
 // A just-saved network, joined once to check the password: connected, turned
-// away (the password, most likely: it's forgotten again, the form keeps it to
-// fix) or not found (kept: maybe it's just out of range now).
+// away (the password, most likely: the saved list is as before, the form keeps
+// it to fix) or not found (kept: maybe it's just out of range now).
 static char s_wifi_test_ssid[33], s_wifi_test_pass[65];
 static const uint32_t WIFI_TEST_MS = 15000;
 
@@ -213,8 +213,7 @@ static void wifiTestPoll(UITask* ui, bool in_use) {
   } else if (lvport::netNotFound()) {
     snprintf(msg, sizeof(msg), TR("Saved. %s isn't in range now - the password is checked when it is."), s_wifi_test_ssid);
   } else {
-    int k = lvport::wifiFind(s_wifi_test_ssid);
-    if (k >= 0) lvport::forgetWifi(k);
+    lvport::wifiPutBack();
     snprintf(msg, sizeof(msg), i18n::Join(LV_SYMBOL_WARNING "  ", TR("%s turned the password down - not saved.")), s_wifi_test_ssid);
   }
   // Connected: kept on until the clock has heard from the network (or
@@ -298,6 +297,7 @@ void UITask::wifiSave() {
   if (!ssid[0]) { lv_label_set_text(_wifi_status, TR("Enter a network name.")); return; }
   snprintf(s_wifi_test_ssid, sizeof(s_wifi_test_ssid), "%s", ssid);
   snprintf(s_wifi_test_pass, sizeof(s_wifi_test_pass), "%s", pass);
+  lvport::wifiKeep();
   lvport::saveWifi(s_wifi_test_ssid, s_wifi_test_pass);
   wifiKeyboardHide();
   wifiRebuild(this, _body);

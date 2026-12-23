@@ -149,12 +149,14 @@ static struct lfs_config _InternalFSConfig =
 InternalFileSystem InternalFS;
 
 #if FS_OWN_AREA
+#include "lfs_copy.h"
+
 //--------------------------------------------------------------------+
 // The move from the legacy area. The legacy area is only read: a firmware
 // from before the move still finds its files there. Its pages are copied raw
 // into the top of the new area and mounted there (a littlefs 1 copy converted
 // first, lfs_migrate() writing the copy). The files go into a filesystem on
-// the rest of the area, which is grown over the copy only once they are all
+// the rest of the area, which is grown over the copy only once they are
 // in: until then the superblock says fewer blocks, begin()'s mount refuses
 // it, and a power cut anywhere means the move starts again from the start.
 //--------------------------------------------------------------------+
@@ -174,59 +176,6 @@ static bool copy_pages (uint32_t dst, uint32_t src, uint32_t len)
     }
   }
   return true;
-}
-
-// path's tree from one filesystem into the other, depth first. path is
-// extended in place (cap bytes); info is shared by every level.
-static int copy_tree (lfs_t* from, lfs_t* to, char* path, size_t cap, struct lfs_info* info)
-{
-  lfs_dir_t dir;
-  int err = lfs_dir_open(from, &dir, path);
-  if ( err ) return err;
-  size_t const len = strlen(path);
-  bool const root = (len == 1);
-  int rc;
-  while ( (rc = lfs_dir_read(from, &dir, info)) > 0 )
-  {
-    if ( !strcmp(info->name, ".") || !strcmp(info->name, "..") ) continue;
-    size_t const at = root ? len : len + 1;
-    if ( at + strlen(info->name) + 1 > cap ) { err = LFS_ERR_NAMETOOLONG; break; }
-    path[len] = '/';
-    strcpy(path + at, info->name);
-
-    if ( info->type == LFS_TYPE_DIR )
-    {
-      err = lfs_mkdir(to, path);
-      if ( err == LFS_ERR_OK || err == LFS_ERR_EXIST ) err = copy_tree(from, to, path, cap, info);
-    }
-    else
-    {
-      lfs_file_t in, out;
-      err = lfs_file_open(from, &in, path, LFS_O_RDONLY);
-      if ( !err )
-      {
-        err = lfs_file_open(to, &out, path, LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC);
-        if ( !err )
-        {
-          uint8_t buf[64];
-          lfs_ssize_t n;
-          while ( (n = lfs_file_read(from, &in, buf, sizeof(buf))) > 0 )
-          {
-            if ( lfs_file_write(to, &out, buf, n) != n ) { n = LFS_ERR_IO; break; }
-          }
-          if ( n < 0 ) err = (int) n;
-          int const cerr = lfs_file_close(to, &out);
-          if ( !err ) err = cerr;
-        }
-        lfs_file_close(from, &in);
-      }
-    }
-    path[len] = 0;
-    if ( root ) path[0] = '/';
-    if ( err ) break;
-  }
-  lfs_dir_close(from, &dir);
-  return err ? err : (rc < 0 ? rc : LFS_ERR_OK);
 }
 
 // Into _lfs's filesystem, not mounted. True when the files came over, false
@@ -267,9 +216,13 @@ bool InternalFileSystem::_moveFromLegacy (void)
   {
     char path[128] = "/";
     struct lfs_info info;
-    ok = copy_tree(old_fs, &_lfs, path, sizeof(path), &info) == LFS_ERR_OK;
+    // The node's key first, while there surely is room. A file that can't come
+    // over (unreadable, no room) stays behind alone: failing the move for it
+    // would have begin() format, and lose them all.
+    bool const key = lfs_copy_file(old_fs, &_lfs, "/_main.id");
+    lfs_copy_tree(old_fs, &_lfs, path, sizeof(path), &info, key ? "/_main.id" : NULL);
     // The copy's pages join the filesystem: the move is done.
-    if ( ok ) ok = lfs_fs_grow(&_lfs, FS_SIZE / FS_BLOCK) == LFS_ERR_OK;
+    ok = lfs_fs_grow(&_lfs, FS_SIZE / FS_BLOCK) == LFS_ERR_OK;
     lfs_unmount(&_lfs);
   }
   lfs_unmount(old_fs);
@@ -303,7 +256,7 @@ bool InternalFileSystem::copyToLegacy (void)
   {
     char path[128] = "/";
     struct lfs_info info;
-    ok = copy_tree(&_lfs, fs, path, sizeof(path), &info) == LFS_ERR_OK;
+    ok = lfs_copy_tree(&_lfs, fs, path, sizeof(path), &info, NULL) == 0;
     if ( lfs_unmount(fs) != LFS_ERR_OK ) ok = false;
   }
   flash_nrf5x_flush();

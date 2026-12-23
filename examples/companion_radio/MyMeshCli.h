@@ -11,7 +11,20 @@
 
 static bool cliOnOff(const char* v) { return strncmp(v, "on", 2) == 0 || strcmp(v, "1") == 0; }
 
+// A command whose save the flash didn't take (full) answers with an error,
+// whatever it had to say: the change is in RAM only.
 bool MyMesh::handleCliCommand(const char* command, char* reply, int n) {
+  _save_failed = false;
+  if (!cliCommand(command, reply, n)) return false;
+  if (_save_failed) {
+    while (*command == ' ') command++;
+    const int tag = strlen(command) > 4 && command[2] == '|' ? 3 : 0;
+    snprintf(reply + tag, n - tag, "Error, not saved (storage full?)");
+  }
+  return true;
+}
+
+bool MyMesh::cliCommand(const char* command, char* reply, int n) {
   FlagScope in_cli(_in_cli);
   while (*command == ' ') command++;
   if (strlen(command) > 4 && command[2] == '|') {   // optional "xx|" prefix, reflected back

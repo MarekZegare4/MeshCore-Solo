@@ -173,13 +173,12 @@ int MyMesh::pruneStaleContacts() {
     forgetRoomPassword(nullptr);   // every one whose contact went
     longtask::Part part(20, 100, 100);
     saveContacts();
-    dirty_contacts_expiry = 0;
   }
   return removed;
 }
 
 bool MyMesh::getRoomPassword(const uint8_t* pub_key, char* out_password, uint8_t max_len) {
-  File f = _store->openRead(ROOM_PW_FILE);
+  File f = DataStore::openSaved(_store->getPrimaryFS(), ROOM_PW_FILE, ROOM_PW_TMP);
   if (!f) return false;
 
   RoomPwRec rec;
@@ -196,6 +195,14 @@ bool MyMesh::getRoomPassword(const uint8_t* pub_key, char* out_password, uint8_t
   return found;
 }
 
+static bool writeRoomPasswords(FILESYSTEM* fs, const RoomPwRec* recs, int count) {
+  File f = DataStore::openWrite(fs, ROOM_PW_TMP);
+  if (!f) return false;
+  const size_t want = sizeof(RoomPwRec) * count;
+  const bool ok = f.write((const uint8_t*)recs, want) == want;
+  return DataStore::finishWrite(fs, f, ROOM_PW_TMP, ROOM_PW_FILE, ok);
+}
+
 bool MyMesh::saveRoomPassword(const uint8_t* pub_key, const char* password) {
   // The table is tiny (<= MAX_SAVED_ROOM_PASSWORDS * 20 bytes), so just load
   // it whole, update/append/evict in RAM, then rewrite -- simpler and just
@@ -203,7 +210,7 @@ bool MyMesh::saveRoomPassword(const uint8_t* pub_key, const char* password) {
   // room login).
   RoomPwRec recs[MAX_SAVED_ROOM_PASSWORDS];
   int count = 0;
-  File rf = _store->openRead(ROOM_PW_FILE);
+  File rf = DataStore::openSaved(_store->getPrimaryFS(), ROOM_PW_FILE, ROOM_PW_TMP);
   if (rf) {
     RoomPwRec rec;
     while (count < MAX_SAVED_ROOM_PASSWORDS && rf.read((uint8_t *)&rec, sizeof(rec)) == sizeof(rec)) {
@@ -226,23 +233,14 @@ bool MyMesh::saveRoomPassword(const uint8_t* pub_key, const char* password) {
     recs[MAX_SAVED_ROOM_PASSWORDS - 1] = new_rec;
   }
 
-  // Write to a temp file and atomically swap it over /room_pw, so an
-  // interrupted save leaves the previous good table intact rather than a
-  // truncated mix (mirrors how contacts/channels are persisted).
-  File wf = _store->openWrite(ROOM_PW_TMP);
-  if (!wf) return false;
-  size_t want = sizeof(RoomPwRec) * count;
-  bool ok = (wf.write((uint8_t *)recs, want) == want);
-  wf.close();
-  if (!ok) { _store->removeFile(ROOM_PW_TMP); return false; } // keep previous good file
-  return _store->commitFile(ROOM_PW_TMP, ROOM_PW_FILE);
+  return writeRoomPasswords(_store->getPrimaryFS(), recs, count);
 }
 
 // pub_key nullptr: every password whose contact is gone (a prune's, in one pass).
 void MyMesh::forgetRoomPassword(const uint8_t* pub_key) {
   RoomPwRec recs[MAX_SAVED_ROOM_PASSWORDS];
   int count = 0;
-  File rf = _store->openRead(ROOM_PW_FILE);
+  File rf = DataStore::openSaved(_store->getPrimaryFS(), ROOM_PW_FILE, ROOM_PW_TMP);
   if (!rf) return;
 
   RoomPwRec rec;
@@ -257,11 +255,5 @@ void MyMesh::forgetRoomPassword(const uint8_t* pub_key) {
   rf.close();
   if (!removed) return; // nothing to do, avoid a pointless rewrite
 
-  File wf = _store->openWrite(ROOM_PW_TMP);
-  if (!wf) return;
-  size_t want = sizeof(RoomPwRec) * count;
-  bool ok = (wf.write((uint8_t *)recs, want) == want);
-  wf.close();
-  if (!ok) { _store->removeFile(ROOM_PW_TMP); return; } // keep previous good file
-  _store->commitFile(ROOM_PW_TMP, ROOM_PW_FILE);
+  writeRoomPasswords(_store->getPrimaryFS(), recs, count);
 }

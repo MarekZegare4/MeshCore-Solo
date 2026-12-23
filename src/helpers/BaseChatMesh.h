@@ -94,6 +94,10 @@ protected:
 
   void bootstrapRTCfromContacts();
 
+  // Our key changed: each contact's shared secret is worked out anew when needed.
+  void forgetSharedSecrets() {
+    for (int i = 0; i < num_contacts; i++) contacts[i].shared_secret_valid = false;
+  }
   void resetContacts() {
     // Clears the WHOLE table, not just the anon-reserved range -- this can run
     // mid-session (CMD_IMPORT_PRIVATE_KEY re-loads contacts after a key

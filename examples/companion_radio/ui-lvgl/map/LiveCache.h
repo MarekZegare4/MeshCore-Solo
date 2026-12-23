@@ -9,15 +9,21 @@
 // Index: LIVE_ROOT/index.bin, a header and a ring of RING records. Eviction
 // runs a few files per loop (service()), so lowering the limit or clearing
 // thousands of tiles never blocks the UI.
+// The index lost or damaged: the tiles it knew are set aside in LIVE_OLD and
+// deleted, a few per loop too; nothing else would ever count or delete them.
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp only (after LvglPort.h).
 
 #include <stdio.h>
+#include <string.h>
+#include <dirent.h>
+#include <unistd.h>
 #include <sys/stat.h>
 
 namespace mapview {
 
 static const char* const LIVE_ROOT = "/sdcard/maps-live";
+static const char* const LIVE_OLD  = "/sdcard/maps-live.old";
 
 // Settings > Storage > Live map tiles: "Keep up to".
 static const uint32_t LIVE_CAP_MB[] = { 16, 64, 256, 1024 };
@@ -37,7 +43,7 @@ public:
 
   // A tile was written to `layer`'s live folder: remember it (eviction follows in service()).
   void add(int z, int x, int y, uint32_t size, uint8_t layer) {
-    load();
+    if (!load()) return;
     if (_h.count >= RING) evictOne();   // the ring is full: make room right away
     Rec r = { (int32_t)z | (int32_t)layer << 8, x, y, size };   // (records from before layers: 0, Topo)
     uint32_t slot = (_h.head + _h.count) % RING;
@@ -48,20 +54,20 @@ public:
   }
 
   // Delete every live tile (a few per service() call).
-  void clearAll() { load(); _clearing = true; }
+  void clearAll() { if (load()) _clearing = true; }
 
   // Evicts while over the limit (or clearing), for up to `budget_ms`.
   void service(uint32_t budget_ms) {
-    if (!_loaded && !_clearing) return;   // nothing written or asked for yet
-    load();
+    if (!_loaded) return;   // nothing written or asked for yet
     uint32_t t0 = millis();
+    while (_purge && millis() - t0 < budget_ms) _purge = dropOneOld();
     bool changed = false;
-    while ((_clearing ? _h.count > 0 : _h.bytes > _limit) && millis() - t0 < budget_ms) {
+    while (_h.count > 0 && (_clearing || _h.bytes > _limit) && millis() - t0 < budget_ms) {
       evictOne(false);
       changed = true;
     }
     if (changed) writeHdr();
-    if (_clearing && _h.count == 0) { _clearing = false; _h.bytes = 0; writeHdr(); }
+    if (_h.count == 0 && (_clearing || _h.bytes)) { _clearing = false; _h.bytes = 0; writeHdr(); }
   }
 
   static void tilePath(char* out, size_t n, int z, int x, int y, uint8_t layer) {
@@ -74,13 +80,14 @@ private:
   static const uint32_t MAGIC = 0x3143544C;   // "LTC1"
 
   Hdr  _h = { MAGIC, RING, 0, 0, 0 };
-  bool _loaded = false, _clearing = false;
+  bool _loaded = false, _clearing = false, _purge = false;
   uint64_t _limit = 64ULL << 20;
 
   static void indexPath(char* out, size_t n) { snprintf(out, n, "%s/index.bin", LIVE_ROOT); }
 
-  void load() {
-    if (_loaded) return;
+  bool load() {   // false: no card
+    if (_loaded) return true;
+    if (!lvport::mountStorage()) return false;
     _loaded = true;
     char p[128];
     indexPath(p, sizeof(p));
@@ -89,6 +96,37 @@ private:
     if (f && fread(&h, sizeof(h), 1, f) == 1 && h.magic == MAGIC && h.ring == RING && h.count <= RING && h.head < RING) _h = h;
     else _h = { MAGIC, RING, 0, 0, 0 };
     if (f) fclose(f);
+    struct stat st;
+    if (_h.count == 0 && stat(LIVE_ROOT, &st) == 0) {   // no index, or an empty one: whatever is there goes
+      if (rename(LIVE_ROOT, LIVE_OLD) != 0) {           // some of an earlier one still there: into it
+        char in[64];
+        for (int i = 0; i < 100; i++) {
+          snprintf(in, sizeof(in), "%s/%d-old", LIVE_OLD, i);
+          if (stat(in, &st) != 0) { rename(LIVE_ROOT, in); break; }
+        }
+      }
+    }
+    _purge = stat(LIVE_OLD, &st) == 0;
+    return true;
+  }
+
+  // One file or empty folder of LIVE_OLD, whichever a walk down it meets
+  // first, deleted; false when nothing of it is left (or it can't be deleted).
+  static bool dropOneOld() {
+    char p[128];
+    snprintf(p, sizeof(p), "%s", LIVE_OLD);
+    for (;;) {
+      DIR* d = opendir(p);
+      if (!d) return remove(p) == 0;   // a file
+      char name[40] = "";
+      while (struct dirent* e = readdir(d)) {
+        if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) { snprintf(name, sizeof(name), "%s", e->d_name); break; }
+      }
+      closedir(d);
+      if (!name[0]) return rmdir(p) == 0 && strcmp(p, LIVE_OLD) != 0;
+      const size_t l = strlen(p);
+      snprintf(p + l, sizeof(p) - l, "/%s", name);
+    }
   }
 
   FILE* openIndex() {
@@ -127,8 +165,10 @@ private:
       char path[128];
       tilePath(path, sizeof(path), r.z & 0xFF, r.x, r.y, (uint8_t)(r.z >> 8));
       remove(path);
-      _h.bytes = _h.bytes > r.size ? _h.bytes - r.size : 0;
+    } else {
+      r.size = (uint32_t)(_h.bytes / _h.count);   // can't be read: an average tile's
     }
+    _h.bytes = _h.bytes > r.size ? _h.bytes - r.size : 0;
     _h.head = (_h.head + 1) % RING;
     _h.count--;
     if (save) writeHdr();

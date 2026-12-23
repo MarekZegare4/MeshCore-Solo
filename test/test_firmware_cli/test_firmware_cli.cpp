@@ -1,6 +1,9 @@
 #include "../firmware/Harness.h"
 
+#include <memory>
 #include <set>
+
+#include "MyMesh.h"
 
 #include "../../examples/companion_radio/i18n/I18n.h"   // the screen's language beside the console's
 
@@ -8,6 +11,8 @@
 // (test/firmware/Harness.h): what the configurator and hwtest ask of it.
 
 using namespace fw;
+
+extern MyMesh the_mesh;
 
 static std::string prefsFile() { return readFile("/prefs.json"); }
 
@@ -664,6 +669,17 @@ TEST(CompanionCli, GpsPeriodOffTheMenuShowsAsItIs) {
   EXPECT_EQ(cli("gps period"), "> 300");
   EXPECT_EQ(split(cli("opts gps.interval"), '|').size(), 9u);
   EXPECT_EQ(cli("set gps.interval 2 min"), "Error, one of: Always on, 1 min, 5 min, 15 min, 30 min, 1 h");
+  EXPECT_EQ(cli("gps period 0"), "OK");
+  EXPECT_EQ(cli("gps off"), "OK");
+}
+
+// And it is still that after a restart.
+TEST(CompanionCli, GpsPeriodOffTheMenuOutlastsARestart) {
+  EXPECT_EQ(cli("gps period 2m"), "OK");
+  std::unique_ptr<NodePrefs> p(new NodePrefs());
+  double lat = 0, lon = 0;
+  the_mesh.getDataStore()->loadPrefs(*p, lat, lon);
+  EXPECT_EQ(p->gps_interval, 120u);
   EXPECT_EQ(cli("gps period 0"), "OK");
   EXPECT_EQ(cli("gps off"), "OK");
 }

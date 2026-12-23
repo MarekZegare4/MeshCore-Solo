@@ -97,6 +97,7 @@ static bool s_chats_stale = false;   // Messages: a refresh waits for a held row
 #include "CrashLog.h"   // after a crash: a report on the card, with the last things done
 #include "LvglPort.h"
 #include "lv_mem_psram.h"
+#include "CardFile.h"         // a file on the card written over whole
 #include "HistoryStore.h"
 #include "../LongTask.h"        // a long job: longWait() below shows it
 #include <helpers/Watchdog.h>
@@ -676,6 +677,9 @@ void UITask::drainCoreEvents() {
     case UiEventType::SosAcked:
       sosOpen();
       playMelody(ev.flag ? soundctl::MEL_ALARM : soundctl::MEL_ARRIVE);
+      break;
+    case UiEventType::SaveFailed:
+      showToast(TR("Not saved: storage full"), 5000);
       break;
     case UiEventType::RouteAlert:   // following a planned route: off it, back on, at its end
       showToast(ev.text, 4000);

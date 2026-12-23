@@ -13,7 +13,7 @@ public:
     _locator = locator;
     DataStore* ds = the_mesh.getDataStore();
     if (!ds) return;
-    File f = ds->openRead("/waypoints");
+    File f = DataStore::openSaved(ds->getPrimaryFS(), "/waypoints", "/waypoints.tmp");
     if (f) { _store.readFrom(f); f.close(); }
   }
 
@@ -26,12 +26,10 @@ public:
   void save() {
     DataStore* ds = the_mesh.getDataStore();
     if (!ds) return;
-    File f = ds->openWrite("/waypoints.tmp");   // temp + rename: a cut-short write keeps the old file
-    if (!f) return;
-    bool ok = _store.writeTo(f);
-    f.close();
-    if (ok) ds->commitFile("/waypoints.tmp", "/waypoints");
-    else ds->removeFile("/waypoints.tmp");
+    File f = DataStore::openWrite(ds->getPrimaryFS(), "/waypoints.tmp");
+    bool ok = f && _store.writeTo(f);
+    if (f) ok = DataStore::finishWrite(ds->getPrimaryFS(), f, "/waypoints.tmp", "/waypoints", ok);
+    if (!ok) the_mesh.noteSaveFailed();
   }
 
   // `label` cut to what a waypoint holds (WAYPOINT_LABEL_LEN - 1 bytes) at a

@@ -577,6 +577,10 @@ def t_fs_move(d, out):
     k0 = key()
     f = d.dev.ask(bytes([23]), 14)   # CMD_EXPORT_PRIVATE_KEY (refused with a screen PIN: no test then)
     check(len(f) == 65, "the key couldn't be kept before the move")
+    # On disk too, for a test cut short: `config.py import --only key <file>` puts it back.
+    keep = out / f"key-{k0[:8]}.json"
+    with open(os.open(keep, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as kf:
+        json.dump({"format": config.FORMAT, "version": 2, "key": f[1:65].hex()}, kf)
     o = opts(d, "units.imperial")
     other = "on" if o["value"] == "off" else "off"
     d.cli.put(f"set units.imperial {other}")   # not what an older copy in the legacy area has
@@ -595,6 +599,8 @@ def t_fs_move(d, out):
     finally:
         if key() != k0:
             d.dev.ask(bytes([24]) + f[1:], RESP_OK)   # CMD_IMPORT_PRIVATE_KEY
+        check(key() == k0, f"the key isn't back: it's in {keep} (config.py import --only key)")
+        keep.unlink()   # a private key: gone once it isn't needed
         d.cli.put(f"set units.imperial {o['value']}")
     return f"moved ({moved[2:]}), then mounted ({r[2:]}) with a setting kept, key {k0[:8]}"
 

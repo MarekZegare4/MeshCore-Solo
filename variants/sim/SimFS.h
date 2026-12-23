@@ -21,6 +21,27 @@
 #include <dirent.h>
 #include <unistd.h>
 
+// What a test makes the flash do (each as before once reset()).
+struct SimFault {
+  // No free block, as littlefs shows it: what still fits the file's cache
+  // (FULL_CACHE bytes) is taken by write() and only lost at close(), which
+  // tells nobody -- a new file is left empty, an updated one as it was.
+  // Past that write() returns 0.
+  static bool& full() { static bool on = false; return on; }
+  static const size_t FULL_CACHE = 256;
+  // The power gone after this many more changes to the disk (an open to
+  // write, a write, a remove, a rename): later ones do nothing. -1: on.
+  static int& powerFor() { static int n = -1; return n; }
+  static bool change() {
+    int& n = powerFor();
+    if (n < 0) return true;
+    if (n == 0) return false;
+    n--;
+    return true;
+  }
+  static void reset() { full() = false; powerFor() = -1; }
+};
+
 class SimFile : public Stream {
   friend class SimFS;
   FILE* _fp = nullptr;
@@ -30,6 +51,9 @@ class SimFile : public Stream {
   std::string _dirpath;   // full on-disk path, directory mode only
   std::string _name;      // basename
   size_t _size = 0;
+  bool _writes = false;       // opened to write
+  size_t _written = 0;
+  std::string _before;        // SimFault::full: an updated file's contents, back if its close fails
 
   SimFile(FILE* fp, const std::string& name, size_t size) : _fp(fp), _name(name), _size(size) { }
   SimFile(DIR* dir, const std::string& dirpath, const std::string& name)
@@ -85,10 +109,16 @@ public:
     return (int)((long)_size - cur);
   }
 
-  size_t write(uint8_t b) override { return _fp ? fwrite(&b, 1, 1, _fp) : 0; }
+  size_t write(uint8_t b) override { return write(&b, 1); }
   size_t write(const uint8_t* buf, size_t len) override {
-    return _fp ? fwrite(buf, 1, len, _fp) : 0;
+    if (!_fp || !_writes) return 0;
+    if (SimFault::full() && _written + len > SimFault::FULL_CACHE) return 0;
+    if (!SimFault::change()) return len;   // the power is gone: nobody sees the answer
+    const size_t n = fwrite(buf, 1, len, _fp);
+    _written += n;
+    return n;
   }
+  size_t position() { return _fp ? (size_t)ftell(_fp) : 0; }
 
   // as littlefs's: the file cut back to pos bytes
   bool truncate(uint32_t pos) {
@@ -103,6 +133,10 @@ public:
   }
 
   void close() {
+    if (_fp && _writes && _written && SimFault::full() && fflush(_fp) == 0 && ftruncate(fileno(_fp), 0) == 0) {
+      rewind(_fp);
+      fwrite(_before.data(), 1, _before.size(), _fp);
+    }
     if (_fp) { fclose(_fp); _fp = nullptr; }
     if (_dir) { closedir(_dir); _dir = nullptr; }
     _phantom = false;
@@ -212,10 +246,14 @@ public:
   }
 
   bool remove(const char* path) {
+    if (!SimFault::change()) return true;
     return ::remove(fullPath(path).c_str()) == 0;
   }
 
+  // Onto a file that's there: replaced, as littlefs does; refused on SPIFFS.
   bool rename(const char* oldPath, const char* newPath) {
+    if (spiffsLike() && exists(newPath)) return false;
+    if (!SimFault::change()) return true;
     return ::rename(fullPath(oldPath).c_str(), fullPath(newPath).c_str()) == 0;
   }
 
@@ -234,6 +272,7 @@ public:
   // as an empty folder (SPIFFS has none, so any path may be one), true as a
   // File, nothing to read. Code that opens files till one fails never stops
   // there: it has to ask exists() (32cbf28b hung every SPIFFS board at boot).
+  // Nor does it rename a file over another one (rename() above).
   static bool& spiffsLike() { static bool on = false; return on; }
 
   SimFile open(const char* path, const char* mode = "r", bool create = false) {
@@ -250,9 +289,12 @@ public:
     bool want_write = (mode && mode[0] == 'w');
     if (want_write) {
       ensureParentDir(full);
-      FILE* fp = fopen(full.c_str(), "wb");
+      // Without power, a file nobody will find.
+      FILE* fp = fopen(SimFault::change() ? full.c_str() : "/dev/null", "wb");
       if (!fp) return SimFile();
-      return SimFile(fp, basenameOf(path), 0);
+      SimFile f(fp, basenameOf(path), 0);
+      f._writes = true;
+      return f;
     }
 
     if (!file_exists) {
@@ -265,7 +307,14 @@ public:
     const bool update = mode && mode[0] == 'r' && mode[1] == '+';
     FILE* fp = fopen(full.c_str(), update ? "r+b" : "rb");
     if (!fp) return SimFile();
-    return SimFile(fp, basenameOf(path), (size_t)st.st_size);
+    SimFile f(fp, basenameOf(path), (size_t)st.st_size);
+    f._writes = update;
+    if (update && SimFault::full()) {
+      f._before.resize((size_t)st.st_size);
+      f._before.resize(fread(&f._before[0], 1, f._before.size(), fp));
+      rewind(fp);
+    }
+    return f;
   }
 };
 

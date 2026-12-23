@@ -553,6 +553,10 @@ void UITask::drainCoreEvents() {
       if (ev.flag) { openSosView(SOS_VIEW_MS); playMelody(soundctl::MEL_ARRIVE); }
       _next_refresh = 0;
       break;
+    case UiEventType::SaveFailed:
+      showAlert(TR("Not saved: storage full"), 5000);
+      _next_refresh = 0;
+      break;
     case UiEventType::RouteAlert:   // following a planned route: off it, back on, at the end
       showAlert(ev.text, 3000);
       if (!isBuzzerQuiet()) playMelody(ev.flag ? soundctl::MEL_ARRIVE : soundctl::MEL_LEAVE);

@@ -7,6 +7,7 @@
 #include <string>
 #include "lfs.h"
 #include "lfs1_image.h"
+#include "../../lib_nrf52/InternalFileSytem/src/lfs_copy.h"
 
 namespace {
 
@@ -191,6 +192,89 @@ TEST(LfsMigrate, EmptyLfs1HasAnEmptyRoot) {
   ASSERT_EQ(lfs_remove(&lfs, "/new"), LFS_ERR_OK);   // and empty again
   EXPECT_EQ(rootNames(&lfs), "");
   lfs_unmount(&lfs);
+}
+
+// The move into the 4 KB area (InternalFileSystem.cpp's _moveFromLegacy()): a
+// file with no room, or unreadable, is left out, and the others are there.
+namespace {
+const lfs_size_t BS4 = 4096, BC4 = 32;
+uint8_t img4[BS4 * BC4];
+int rd4(const lfs_config*, lfs_block_t b, lfs_off_t o, void* buf, lfs_size_t n) { memcpy(buf, img4 + b * BS4 + o, n); return 0; }
+int pr4(const lfs_config*, lfs_block_t b, lfs_off_t o, const void* buf, lfs_size_t n) { memcpy(img4 + b * BS4 + o, buf, n); return 0; }
+int er4(const lfs_config*, lfs_block_t b) { memset(img4 + b * BS4, 0xFF, BS4); return 0; }
+lfs_config config4(lfs_size_t blocks) {
+  lfs_config c = config();
+  c.read = rd4; c.prog = pr4; c.erase = er4;
+  c.block_size = BS4; c.block_count = blocks;
+  c.cache_size = 256; c.lookahead_size = 8;
+  return c;
+}
+int g_bad_block = -1;
+int rdBad(const lfs_config* c, lfs_block_t b, lfs_off_t o, void* buf, lfs_size_t n) {
+  return (int)b == g_bad_block ? LFS_ERR_IO : rd(c, b, o, buf, n);
+}
+
+struct Move {
+  lfs_config from = config(), to;
+  lfs_t a, b;
+  explicit Move(lfs_size_t blocks) : to(config4(blocks)) {
+    load();
+    from.read = rdBad;
+    g_bad_block = -1;
+    memset(img4, 0xFF, sizeof(img4));
+    EXPECT_EQ(lfs_migrate(&a, &from), LFS_ERR_OK);
+    EXPECT_EQ(lfs_mount(&a, &from), LFS_ERR_OK);
+    EXPECT_EQ(lfs_format(&b, &to), LFS_ERR_OK);
+    EXPECT_EQ(lfs_mount(&b, &to), LFS_ERR_OK);
+  }
+  ~Move() { lfs_unmount(&a); lfs_unmount(&b); }
+  int run() {
+    char path[128] = "/";
+    lfs_info info;
+    const bool key = lfs_copy_file(&a, &b, "/_main.id");
+    return lfs_copy_tree(&a, &b, path, sizeof(path), &info, key ? "/_main.id" : nullptr);
+  }
+};
+}  // namespace
+
+TEST(LfsCopy, EverythingComesOver) {
+  Move m(BC4);
+  EXPECT_EQ(m.run(), 0);
+  for (const char* p : { "/_main.id", "/prefs.json", "/trail", "/a/b/c/deep", "/adafruit/bond_prph/AABBCCDDEEFF" }) {
+    EXPECT_NE(readAll(&m.b, p), "<missing>") << p;
+    EXPECT_EQ(readAll(&m.b, p), readAll(&m.a, p)) << p;
+  }
+}
+
+TEST(LfsCopy, NoRoomForAllKeepsTheKeyAndWhatFits) {
+  for (lfs_size_t blocks = 3; blocks < 14; blocks++) {
+    Move m(blocks);
+    const int lost = m.run();
+    EXPECT_EQ(readAll(&m.b, "/_main.id"), readAll(&m.a, "/_main.id")) << blocks;
+    int torn = 0, missing = 0;
+    for (const char* p : { "/prefs.json", "/trail" }) {
+      const std::string got = readAll(&m.b, p);
+      if (got == "<missing>") missing++;
+      else if (got != readAll(&m.a, p)) torn++;
+    }
+    EXPECT_EQ(torn, 0) << blocks;
+    EXPECT_LE(missing, lost) << blocks;
+    if (blocks == 3) EXPECT_GT(lost, 0);
+    EXPECT_EQ(lfs_fs_grow(&m.b, BC4), LFS_ERR_OK) << blocks;
+  }
+}
+
+TEST(LfsCopy, AnUnreadableFileDoesNotTakeTheOthers) {
+  Move m(BC4);
+  uint8_t want[32];
+  for (int i = 0; i < 32; i++) want[i] = (uint8_t)((i * 7) & 255);
+  for (lfs_size_t b = 0; b < BC; b++)
+    if (!memcmp(img + b * BS, want, sizeof(want))) g_bad_block = (int)b;
+  ASSERT_GE(g_bad_block, 0) << "the trail's first block not found";
+  EXPECT_GE(m.run(), 1);
+  g_bad_block = -1;
+  EXPECT_EQ(readAll(&m.b, "/trail"), "<missing>");
+  for (const char* p : { "/_main.id", "/prefs.json", "/a/b/c/deep" }) EXPECT_EQ(readAll(&m.b, p), readAll(&m.a, p)) << p;
 }
 
 int main(int argc, char** argv) {

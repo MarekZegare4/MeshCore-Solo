@@ -28,7 +28,7 @@ bool MyMesh::setPrimaryScope(const char* name) {
   // The legacy fields always mirror the list's default, so a refused request
   // can't leave them naming a scope nothing else sends with.
   syncLegacyDefaultScope();
-  if (_store) _store->saveScopeList(_scope_list);
+  saveScopes();
   rebuildRepeatScopes();
   return ok;
 }
@@ -47,7 +47,7 @@ void MyMesh::syncLegacyDefaultScope() {
 
 uint8_t MyMesh::addScope(const char* name) {
   uint8_t idx = _scope_list.add(name);
-  if (idx && _store) _store->saveScopeList(_scope_list);
+  if (idx) saveScopes();
   return idx;
 }
 
@@ -56,7 +56,7 @@ void MyMesh::renameScope(uint8_t idx, const char* name) {
   ScopeEntry& e = _scope_list.entries[idx - 1];
   StrHelper::strncpy(e.name, name, sizeof(e.name));
   ScopeList::deriveKey(e.name, e.key);
-  if (_store) _store->saveScopeList(_scope_list);
+  saveScopes();
   if (_scope_list.default_idx == idx) {   // renaming the default changes its key too
     syncLegacyDefaultScope();
     savePrefs();
@@ -93,7 +93,7 @@ void MyMesh::removeScope(uint8_t idx) {
     else if (li > idx) _prefs.loc_share_scope--;
   }
   syncLegacyDefaultScope();   // ScopeList::remove() may have moved or cleared the default
-  if (_store) _store->saveScopeList(_scope_list);
+  saveScopes();
   // The fix-ups above live in NodePrefs, not in /scopes1, so both files have to
   // be written here. Saving only the list would leave the two out of step after
   // a reboot: the entries would be shifted down but every channel's saved index
@@ -107,7 +107,7 @@ void MyMesh::removeScope(uint8_t idx) {
 void MyMesh::setDefaultScope(uint8_t idx) {
   _scope_list.default_idx = _scope_list.clamp(idx);
   syncLegacyDefaultScope();   // so CMD_GET_DEFAULT_FLOOD_SCOPE answers with what we now use
-  if (_store) _store->saveScopeList(_scope_list);
+  saveScopes();
   savePrefs();
   rebuildRepeatScopes();
 }

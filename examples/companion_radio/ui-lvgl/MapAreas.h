@@ -337,10 +337,11 @@ void UITask::areaSelectDownload() {
   if (!_map_area) return;
   mapview::TileArea a = frameArea(lv_obj_get_width(_map_area), lv_obj_get_height(_map_area));
   if (mapview::countTiles(a) > mapview::TileDownloader::MAX_TILES) { showToast(TR("Too large - make it smaller or lower the zoom"), 3000); return; }
+  if (mapview::s_areas.full()) { showToast(TR("The list of areas is full - delete one first"), 3000); return; }
   if (!areaStartDownload(a, false, s_trails)) return;
   int i = mapview::s_areas.add(mapview::s_dl.area(), s_trails, rtc_clock.getCurrentTime());
   char t[64];
-  snprintf(t, sizeof(t), TR("Downloading %s - rename it in Map areas"), mapview::s_areas.at(i).name);
+  snprintf(t, sizeof(t), TR("Downloading %s - rename it in Map areas"), i >= 0 ? mapview::s_areas.at(i).name : "");
   showToast(t, 3000);
   areaSelectEnd();
 }

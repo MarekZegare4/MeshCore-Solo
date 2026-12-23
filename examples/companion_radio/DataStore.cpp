@@ -2,6 +2,7 @@
 #include <stddef.h>   // offsetof
 #include "DataStore.h"
 #include <helpers/Watchdog.h>
+#include <helpers/SafeFile.h>
 #include "Features.h"   // FEAT_JOYSTICK_ROTATION_SETTING (else `#if !FEAT_…` is always true)
 #include "ui-core/Battery.h"   // validCurve() for the saved battery curve
 #include "ui-core/KeyboardData.h"   // kbd::ALT_SETTING_COUNT for the saved Alt letters
@@ -33,7 +34,7 @@ DataStore::DataStore(FILESYSTEM& fs, mesh::RTCClock& clock) : _fs(&fs), _fsExtra
 {
 }
 
-#if defined(EXTRAFS) || defined(QSPIFLASH)
+#if defined(EXTRAFS) || defined(QSPIFLASH) || defined(SIM_PLATFORM)
 DataStore::DataStore(FILESYSTEM& fs, FILESYSTEM& fsExtra, mesh::RTCClock& clock) : _fs(&fs), _fsExtra(&fsExtra), _clock(&clock),
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
     identity_store(fs, "")
@@ -45,41 +46,6 @@ DataStore::DataStore(FILESYSTEM& fs, FILESYSTEM& fsExtra, mesh::RTCClock& clock)
 {
 }
 #endif
-
-static File openWrite(FILESYSTEM* fs, const char* filename) {
-#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
-  fs->remove(filename);
-  return fs->open(filename, FILE_O_WRITE);
-#elif defined(RP2040_PLATFORM)
-  return fs->open(filename, "w");
-#else
-  return fs->open(filename, "w", true);
-#endif
-}
-
-// Atomically swap a fully-written temp file over its final path. LittleFS
-// (nRF52/STM32) rename replaces an existing destination atomically, so a crash
-// leaves either the old file or the new one intact — never a truncated mix.
-// Other Arduino filesystems can't rename onto an existing file, so the
-// destination is dropped first (a metadata-only window, vs. the record-by-record
-// write window of a direct overwrite). Returns false if the swap fails.
-static bool commitTempFile(FILESYSTEM* fs, const char* tmp, const char* final_path) {
-#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
-  return fs->rename(tmp, final_path);
-#else
-  fs->remove(final_path);
-  return fs->rename(tmp, final_path);
-#endif
-}
-
-// Before a load: a restart between commitTempFile()'s remove and rename leaves
-// only the temp file, complete. (A save cut short leaves the old file beside
-// it, and the next save overwrites the temp. Only the very first save, cut
-// short, leaves a temp alone that is incomplete: the loaders stop at a short
-// record, and the JSON reader keeps what it read.)
-static void recoverTempFile(FILESYSTEM* fs, const char* tmp, const char* final_path) {
-  if (!fs->exists(final_path) && fs->exists(tmp)) fs->rename(tmp, final_path);
-}
 
 #if (defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)) && LFS_VERSION < 0x00020000
   static uint32_t _ContactsChannelsTotalBlocks = 0;
@@ -327,40 +293,17 @@ uint32_t DataStore::countRoom(FILESYSTEM* fs) {
   return storage::bulkRoom(g.total, g.used, reserve, keptUsed(fs, g.block));
 }
 
-File DataStore::openRead(const char* filename) {
-#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
-  return _fs->open(filename, FILE_O_READ);
-#elif defined(RP2040_PLATFORM)
-  return _fs->open(filename, "r");
-#else
-  return _fs->open(filename, "r", false);
-#endif
+File DataStore::openRead(const char* filename) { return safefile::openRead(_fs, filename); }
+File DataStore::openRead(FILESYSTEM* fs, const char* filename) { return safefile::openRead(fs, filename); }
+File DataStore::openWrite(FILESYSTEM* fs, const char* filename) { return safefile::openWrite(fs, filename); }
+
+File DataStore::openSaved(FILESYSTEM* fs, const char* filename, const char* tmp) {
+  safefile::recover(fs, tmp, filename);
+  return safefile::openRead(fs, filename);
 }
 
-File DataStore::openRead(FILESYSTEM* fs, const char* filename) {
-#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
-  return fs->open(filename, FILE_O_READ);
-#elif defined(RP2040_PLATFORM)
-  return fs->open(filename, "r");
-#else
-  return fs->open(filename, "r", false);
-#endif
-}
-
-File DataStore::openWrite(const char* filename) {
-  return ::openWrite(_fs, filename);
-}
-
-bool DataStore::commitFile(const char* tmp_path, const char* final_path) {
-  return commitTempFile(_fs, tmp_path, final_path);
-}
-
-File DataStore::openWrite(FILESYSTEM* fs, const char* filename) {
-  return ::openWrite(fs, filename);
-}
-
-bool DataStore::commitFile(FILESYSTEM* fs, const char* tmp_path, const char* final_path) {
-  return commitTempFile(fs, tmp_path, final_path);
+bool DataStore::finishWrite(FILESYSTEM* fs, File& f, const char* tmp, const char* filename, bool ok) {
+  return safefile::finish(fs, f, tmp, filename, ok);
 }
 
 bool DataStore::removeFile(const char* filename) {
@@ -448,12 +391,7 @@ static void sanitize(NodePrefs& p) {
 #if !FEAT_JOYSTICK_ROTATION_SETTING
   p.joystick_rotation = 0;   // no setting for it on this build
 #endif
-  {   // only the duty-cycle presets Settings offers
-    static const uint32_t GPS_DUTY_PRESETS[] = { 0, 60, 300, 900, 1800, 3600 };
-    bool known = false;
-    for (uint32_t v : GPS_DUTY_PRESETS) if (p.gps_interval == v) { known = true; break; }
-    if (!known) p.gps_interval = 0;
-  }
+  if (p.gps_interval > 86400) p.gps_interval = 0;   // up to a day, as "gps period" and the app set it
   auto flag = [](uint8_t& v, uint8_t def) { if (v > 1) v = def; };
   if (p.ringtone_len > 32) p.ringtone_len = 0;
   if (p.ringtone2_len > 32) p.ringtone2_len = 0;
@@ -648,8 +586,7 @@ static void removeStrayDir(FILESYSTEM* fs, const char* path) {
 void DataStore::loadPrefs(NodePrefs& prefs, double& node_lat, double& node_lon) {
   removeStrayDir(_fs, "/prefs");
   if (_fs->exists("/prefs")) _fs->remove("/prefs");   // 2.0-rc's binary settings: 2.0 starts from the defaults
-  recoverTempFile(_fs, "/prefs.tmp", "/prefs.json");
-  File file = openRead(_fs, "/prefs.json");
+  File file = openSaved(_fs, "/prefs.json", "/prefs.tmp");
   if (file) {
     BufferedFile in(file);
     prefs.node_lat = node_lat;
@@ -663,12 +600,10 @@ void DataStore::loadPrefs(NodePrefs& prefs, double& node_lat, double& node_lon) 
   } else {   // first boot after an update from before 2.0 (/node_prefs: older still, the same layout)
     for (const char* old : { "/new_prefs", "/node_prefs" }) {
       if (!_fs->exists(old)) continue;
-      if ((file = openRead(_fs, old))) {
-        importOldPrefs(file, prefs, node_lat, node_lon);
-        file.close();
-        savePrefs(prefs, node_lat, node_lon);
-      }
-      _fs->remove(old);
+      if (!(file = openRead(_fs, old))) break;
+      importOldPrefs(file, prefs, node_lat, node_lon);
+      file.close();
+      if (savePrefs(prefs, node_lat, node_lon)) _fs->remove(old);   // else read again at the next start
       break;
     }
   }
@@ -676,26 +611,23 @@ void DataStore::loadPrefs(NodePrefs& prefs, double& node_lat, double& node_lon) 
   sanitize(prefs);
 }
 
-void DataStore::savePrefs(NodePrefs& prefs, double node_lat, double node_lon) {
-  // Atomic temp-then-rename (see commitTempFile): an interrupted save leaves
-  // the previous /prefs.json in place.
-  File file = ::openWrite(_fs, "/prefs.tmp");
-  if (!file) return;
+bool DataStore::savePrefs(NodePrefs& prefs, double node_lat, double node_lon) {
+  File file = openWrite(_fs, "/prefs.tmp");
+  if (!file) return false;
   prefs.node_lat = node_lat;
   prefs.node_lon = node_lon;
   BufferedFile out(file);
   bool ok = prefs.saveSerial(out);
   out.flush();
-  ok = ok && out.ok();   // once the flash fills, writes come back short
-  file.close();
-  if (ok) { commitTempFile(_fs, "/prefs.tmp", "/prefs.json"); prefs.clearDirty(); }
-  else _fs->remove("/prefs.tmp");
+  ok = finishWrite(_fs, file, "/prefs.tmp", "/prefs.json", ok && out.ok());   // once the flash fills, writes come back short
+  if (ok) prefs.clearDirty();
+  return ok;
 }
 
 void DataStore::saveRTCTime() {
   uint32_t t = _clock->getCurrentTime();
   if (t < 1000000000UL) return;  // don't save if time not yet synced
-  File file = ::openWrite(_fs, "/rtc_save");
+  File file = openWrite(_fs, "/rtc_save");
   if (file) {
     file.write((uint8_t *)&t, sizeof(t));
     file.close();
@@ -821,17 +753,16 @@ void DataStore::loadContacts(DataStoreHost* host) {
   files.load(sink);
 }
 
-void DataStore::saveContacts(DataStoreHost* host, bool (*filter)(const ContactInfo& c)) {
+bool DataStore::saveContacts(DataStoreHost* host, bool (*filter)(const ContactInfo& c)) {
   ContactSource src;
   src.host = host;
   src.filter = filter;
-  contactFiles(_getContactsChannelsFS()).save(src);
+  return contactFiles(_getContactsChannelsFS()).save(src);
 }
 
 bool DataStore::loadChannels(DataStoreHost* host) {
     FILESYSTEM* fs = _getContactsChannelsFS();
-    recoverTempFile(fs, "/channels3.tmp", "/channels3");
-    File file = openRead(fs, "/channels3");
+    File file = openSaved(fs, "/channels3", "/channels3.tmp");
     if (file) {
       // /channels3: the leading 4-byte field's first byte is the channel's
       // original slot index (see saveChannels()) — load it back into that
@@ -913,12 +844,10 @@ bool DataStore::loadChannels(DataStoreHost* host) {
     return false;   // neither file exists -- genuinely fresh device
 }
 
-void DataStore::saveChannels(DataStoreHost* host) {
+bool DataStore::saveChannels(DataStoreHost* host) {
   FILESYSTEM* fs = _getContactsChannelsFS();
-  // Same atomic temp-then-rename pattern as saveContacts() — never truncate the
-  // live /channels3 before the new copy is fully written.
-  File file = ::openWrite(fs, "/channels3.tmp");
-  if (!file) return;
+  File file = openWrite(fs, "/channels3.tmp");
+  if (!file) return false;
 
   bool ok = true;
   uint8_t channel_idx = 0;
@@ -942,18 +871,11 @@ void DataStore::saveChannels(DataStoreHost* host) {
     success = success && (file.write((uint8_t *)ch.channel.secret, 32) == 32);
     if (!success) { ok = false; break; } // write failed
   }
-  file.close();
-
-  if (ok) {
-    commitTempFile(fs, "/channels3.tmp", "/channels3");
-  } else {
-    fs->remove("/channels3.tmp");   // keep the previous good /channels3
-  }
+  return finishWrite(fs, file, "/channels3.tmp", "/channels3", ok);
 }
 
 bool DataStore::loadScopeList(ScopeList& list, const NodePrefs& prefs) {
-  recoverTempFile(_fs, "/scopes1.tmp", "/scopes1");
-  File file = openRead("/scopes1");
+  File file = openSaved(_fs, "/scopes1", "/scopes1.tmp");
   if (file) {
     uint8_t hdr[2] = { 0, 0 };   // default_idx is read back below even if the header read fails
     bool success = (file.read(hdr, 2) == 2);
@@ -996,9 +918,9 @@ bool DataStore::loadScopeList(ScopeList& list, const NodePrefs& prefs) {
   return migrated;       // caller seeds the existing channels with entry 1
 }
 
-void DataStore::saveScopeList(const ScopeList& list) {
-  File file = ::openWrite(_fs, "/scopes1.tmp");
-  if (!file) return;
+bool DataStore::saveScopeList(const ScopeList& list) {
+  File file = openWrite(_fs, "/scopes1.tmp");
+  if (!file) return false;
 
   uint8_t hdr[2] = { list.default_idx, list.count };
   bool ok = (file.write(hdr, 2) == 2);
@@ -1006,13 +928,7 @@ void DataStore::saveScopeList(const ScopeList& list) {
     ok = (file.write((uint8_t *)list.entries[i].name, sizeof(list.entries[i].name)) == sizeof(list.entries[i].name));
     ok = ok && (file.write(list.entries[i].key, sizeof(list.entries[i].key)) == sizeof(list.entries[i].key));
   }
-  file.close();
-
-  if (ok) {
-    commitTempFile(_fs, "/scopes1.tmp", "/scopes1");
-  } else {
-    _fs->remove("/scopes1.tmp");   // keep the previous good /scopes1
-  }
+  return finishWrite(_fs, file, "/scopes1.tmp", "/scopes1", ok);
 }
 
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(SIM_PLATFORM)
@@ -1027,113 +943,43 @@ struct BlobRec {
 };
 #endif
 
-#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(SIM_PLATFORM)
+// path moved to another filesystem, over what's there. False: left where it
+// was, for the next start to try again.
+static bool moveFile(FILESYSTEM* from, FILESYSTEM* to, const char* path) {
+  static const char* const TMP = "/moving.tmp";
+  watchdog::feed();
+  File in = safefile::openRead(from, path);
+  if (!in) return false;
+  const uint32_t size = (uint32_t)in.size();
+  File out = safefile::openWrite(to, TMP);
+  bool ok = (bool)out;
+  uint32_t copied = 0;
+  uint8_t buf[64];
+  while (ok && copied < size) {
+    const int n = (int)in.read(buf, sizeof(buf));
+    ok = n > 0 && out.write(buf, n) == (size_t)n;
+    if (ok) copied += n;
+  }
+  memset(buf, 0, sizeof(buf));   // the key goes this way too
+  in.close();
+  if (!out || !safefile::finish(to, out, TMP, path, ok)) return false;
+  from->remove(path);
+  return true;
+}
+
+// A firmware from before the second filesystem kept all on the first: its
+// contacts, channels and blobs go to the second one, unless that has its own
+// (then the first one's are old). Early builds kept the key and the settings
+// on the second: those go back.
 void DataStore::migrateToSecondaryFS() {
-  // migrate old adv_blobs, contacts3 and channels2 files to secondary FS if they don't already exist
-  if (!_fsExtra->exists("/adv_blobs")) {
-    if (_fs->exists("/adv_blobs")) {
-    File oldAdvBlobs = openRead(_fs, "/adv_blobs");
-    File newAdvBlobs = ::openWrite(_fsExtra, "/adv_blobs");
-
-    if (oldAdvBlobs && newAdvBlobs) {
-      BlobRec rec;
-      size_t count = 0;
-
-      // Copy 20 BlobRecs from old to new
-      while (count < 20 && oldAdvBlobs.read((uint8_t *)&rec, sizeof(rec)) == sizeof(rec)) {
-        newAdvBlobs.seek(count * sizeof(BlobRec));
-        newAdvBlobs.write((uint8_t *)&rec, sizeof(rec));
-        count++;
-      }
-    }
-    if (oldAdvBlobs) oldAdvBlobs.close();
-    if (newAdvBlobs) newAdvBlobs.close();
-    _fs->remove("/adv_blobs");
-    }
+  for (const char* p : { "/adv_blobs", "/contacts3", "/channels2" }) {
+    if (!_fs->exists(p)) continue;
+    if (_fsExtra->exists(p)) _fs->remove(p);
+    else moveFile(_fs, _fsExtra, p);
   }
-  if (!_fsExtra->exists("/contacts3")) {
-    if (_fs->exists("/contacts3")) {
-      File oldFile = openRead(_fs, "/contacts3");
-      File newFile = ::openWrite(_fsExtra, "/contacts3");
-
-      if (oldFile && newFile) {
-        uint8_t buf[64];
-        int n;
-        while ((n = oldFile.read(buf, sizeof(buf))) > 0) {
-          newFile.write(buf, n);
-        }
-      }
-      if (oldFile) oldFile.close();
-      if (newFile) newFile.close();
-      _fs->remove("/contacts3");
-    }
-  }
-  if (!_fsExtra->exists("/channels2")) {
-    if (_fs->exists("/channels2")) {
-      File oldFile = openRead(_fs, "/channels2");
-      File newFile = ::openWrite(_fsExtra, "/channels2");
-
-      if (oldFile && newFile) {
-        uint8_t buf[64];
-        int n;
-        while ((n = oldFile.read(buf, sizeof(buf))) > 0) {
-          newFile.write(buf, n);
-        }
-      }
-      if (oldFile) oldFile.close();
-      if (newFile) newFile.close();
-      _fs->remove("/channels2");
-    }
-  }
-  // cleanup nodes which have been testing the extra fs, copy _main.id and new_prefs back to primary
-  if (_fsExtra->exists("/_main.id")) {
-      if (_fs->exists("/_main.id")) {_fs->remove("/_main.id");}
-      File oldFile = openRead(_fsExtra, "/_main.id");
-      File newFile = ::openWrite(_fs, "/_main.id");
-
-      if (oldFile && newFile) {
-        uint8_t buf[64];
-        int n;
-        while ((n = oldFile.read(buf, sizeof(buf))) > 0) {
-          newFile.write(buf, n);
-        }
-      }
-      if (oldFile) oldFile.close();
-      if (newFile) newFile.close();
-      _fsExtra->remove("/_main.id");
-  }
-  if (_fsExtra->exists("/new_prefs")) {
-    if (_fs->exists("/new_prefs")) {_fs->remove("/new_prefs");}
-      File oldFile = openRead(_fsExtra, "/new_prefs");
-      File newFile = ::openWrite(_fs, "/new_prefs");
-
-      if (oldFile && newFile) {
-        uint8_t buf[64];
-        int n;
-        while ((n = oldFile.read(buf, sizeof(buf))) > 0) {
-          newFile.write(buf, n);
-        }
-      }
-      if (oldFile) oldFile.close();
-      if (newFile) newFile.close();
-      _fsExtra->remove("/new_prefs");
-  }
-  // remove files from where they should not be anymore
-  if (_fs->exists("/adv_blobs")) {
-    _fs->remove("/adv_blobs");
-  }
-  if (_fs->exists("/contacts3")) {
-    _fs->remove("/contacts3");
-  }
-  if (_fs->exists("/channels2")) {
-    _fs->remove("/channels2");
-  }
-  if (_fsExtra->exists("/_main.id")) {
-    _fsExtra->remove("/_main.id");
-  }
-  if (_fsExtra->exists("/new_prefs")) {
-    _fsExtra->remove("/new_prefs");
-  }
+  for (const char* p : { "/_main.id", "/new_prefs" })
+    if (_fsExtra->exists(p)) moveFile(_fsExtra, _fs, p);
 }
 #endif
 
@@ -1286,7 +1132,7 @@ bool DataStore::putBlobByKey(const uint8_t key[], int key_len, const uint8_t src
   char path[64];
   makeBlobPath(key, key_len, path, sizeof(path));
 
-  File f = ::openWrite(_fs, path);
+  File f = openWrite(_fs, path);
   if (f) {
     int n = f.write(src_buf, len);
     f.close();

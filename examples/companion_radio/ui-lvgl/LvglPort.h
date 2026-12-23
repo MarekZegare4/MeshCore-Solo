@@ -149,6 +149,19 @@ static void saveWifi(const char* ssid, const char* pass) {
   s_net_count = n;
   wifiStoreWrite();
 }
+// The list as it is now, and back to it: a network tried and turned down
+// takes nothing with it, not the password it had nor the one it pushed out.
+static PSRAM_BSS WifiNet s_nets_kept[WIFI_SAVED_MAX];
+static int s_nets_kept_n = 0;
+static void wifiKeep() {
+  s_nets_kept_n = wifiSavedCount();
+  memcpy(s_nets_kept, s_nets, sizeof(s_nets));
+}
+static void wifiPutBack() {
+  memcpy(s_nets, s_nets_kept, sizeof(s_nets));
+  s_net_count = s_nets_kept_n;
+  wifiStoreWrite();
+}
 static void forgetWifi(int i) {
   int n = wifiSavedCount();
   if (i < 0 || i >= n) return;

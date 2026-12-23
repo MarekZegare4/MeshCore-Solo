@@ -1,6 +1,7 @@
 #include "RecordFiles.h"
 #include "LongTask.h"
 #include <helpers/Watchdog.h>
+#include <helpers/SafeFile.h>
 
 static const int MAX_REC = 192;   // the largest record a RecordFiles takes
 
@@ -30,11 +31,7 @@ static File openIf(FILESYSTEM* fs, const char* p) {
   return DataStore::openRead(fs, p);
 }
 
-// A restart between a commit's remove and rename (the platforms that can't
-// rename over a file) leaves only the temp file, whole.
-static void recover(FILESYSTEM* fs, const char* tmp, const char* final_path) {
-  if (!fs->exists(final_path) && fs->exists(tmp)) fs->rename(tmp, final_path);
-}
+using safefile::recover;
 
 uint32_t RecordFiles::recordsIn(const char* p) {
   File f = openIf(_fs, p);
@@ -73,10 +70,7 @@ bool RecordFiles::copyLegacyFile(int k, uint32_t legacy_records) {
   for (uint32_t i = first; ok && i < legacy_records && i < first + _per; i++)
     ok = in.read(r, _rec) == _rec && out.write(r, _rec) == _rec;
   in.close();
-  out.close();
-  if (ok && DataStore::commitFile(_fs, t, p)) return true;
-  removeIf(_fs, t);
-  return false;
+  return safefile::finish(_fs, out, t, p, ok);
 }
 
 // The move's marker: there while a move is under way. Without it, files beside
@@ -198,11 +192,26 @@ bool RecordFiles::saveFile(int k, Source& src, uint32_t* idx, int* n) {
     if (got == 0) continue;
     ok = out.write(r, _rec) == _rec;   // short once the flash is full
   }
-  out.close();
-  if (ok && DataStore::commitFile(_fs, t, p)) return true;
-  removeIf(_fs, t);   // the file's previous contents stay
-  return false;
+  return safefile::finish(_fs, out, t, p, ok);   // else the file's previous contents stay
 }
+
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(SIM_PLATFORM)
+// Whether p holds r as its record at, and is records long (0: as long as it
+// is). littlefs puts a file's changes in it at close, all of them or, with no
+// block free, none -- and close() doesn't say which.
+static bool holds(FILESYSTEM* fs, const char* p, uint32_t at, uint16_t rec, const uint8_t* r, uint32_t records) {
+  File f = openIf(fs, p);
+  if (!f) return false;
+  bool ok = (!records || f.size() == records * rec) && f.seek(at * rec);
+  uint8_t b[32];
+  for (uint16_t i = 0; ok && i < rec; i += sizeof(b)) {
+    const uint16_t n = rec - i < (int)sizeof(b) ? rec - i : sizeof(b);
+    ok = f.read(b, n) == n && memcmp(b, r + i, n) == 0;
+  }
+  f.close();
+  return ok;
+}
+#endif
 
 #if defined(NRF52_PLATFORM) || defined(SIM_PLATFORM)
 // File p's records from the source, [first, end), into the file as it is:
@@ -221,15 +230,24 @@ bool RecordFiles::patchFile(const char* p, Source& src, uint32_t first, uint32_t
   uint8_t* const r = rec_a;
   bool ok = f.seek((uint32_t)differ * _rec);
   int at = 0;
+  uint32_t src_at = end;   // the source's index of the first record written
   for (uint32_t j = first; j < end && ok; j++) {
     const int got = src.get(j, r);
     if (got < 0) break;
     if (got == 0) continue;
+    if (at == differ) src_at = j;
     if (at++ >= differ) ok = f.write(r, _rec) == _rec;   // short once the flash is full
   }
   if (ok && f.size() > (uint32_t)kept * _rec) ok = f.truncate((uint32_t)kept * _rec);
   f.close();
-  return ok;
+  if (!ok) return false;
+  if (src_at == end) {   // only cut shorter
+    f = openIf(_fs, p);
+    ok = f && f.size() == (uint32_t)kept * _rec;
+    if (f) f.close();
+    return ok;
+  }
+  return src.get(src_at, r) > 0 && holds(_fs, p, (uint32_t)differ, _rec, r, (uint32_t)kept);
 }
 #endif
 
@@ -298,7 +316,7 @@ static bool patchRecord(FILESYSTEM* fs, const char* p, uint32_t at, uint16_t rec
   for (uint32_t j = had; ok && j < at; j++) ok = f.write(zero, rec) == rec;
   ok = ok && f.write(r, rec) == rec;
   f.close();
-  return ok;
+  return ok && holds(fs, p, at, rec, r, 0);
 }
 #endif
 
@@ -332,8 +350,5 @@ bool RecordFiles::write(uint32_t i, const uint8_t* r) {
     }
   }
   if (in) in.close();
-  out.close();
-  if (ok && DataStore::commitFile(_fs, t, p)) return true;
-  removeIf(_fs, t);
-  return false;
+  return safefile::finish(_fs, out, t, p, ok);
 }

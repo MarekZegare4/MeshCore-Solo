@@ -185,7 +185,7 @@ public:
     if (!f || !ds || !validSlot(slot) || count < 2 || count > MAX_POINTS || !roomFor(count)) return false;
     _slot = slot;
     _import = import;
-    _file = new File(ds->openWrite(f, tmp()));
+    _file = new File(DataStore::openWrite(f, tmp()));
     if (!*_file) { delete _file; _file = nullptr; return false; }
     ds->bulkSpent(f, bytesFor(count) + ds->blockSize(f));
     memset(&_info, 0, sizeof(_info));
@@ -232,11 +232,10 @@ public:
     if (!_open || _written != _info.count) { abort(); return false; }
     _info.length_m = (uint32_t)(_cum + 0.5f);
     bool ok = _file->write((uint8_t*)&_info, sizeof(_info)) == sizeof(_info);
-    closeFile();
     DataStore* ds = the_mesh.getDataStore();
     char p[8]; slotPath(_slot, p, sizeof(p));
-    if (ok) ok = ds->commitFile(fs(), tmp(), p);
-    if (!ok) fs()->remove(tmp());
+    ok = DataStore::finishWrite(fs(), *_file, tmp(), p, ok);
+    closeFile();
     ds->bulkFreed(fs());
     generation()++;
     return ok;

@@ -1400,22 +1400,26 @@ bool UITask::trailJournalTick(bool now) {
   bool all = ts.gen() != s_j_gen || n < s_j_n || n - s_j_n != (int)(ts.seq() - s_j_seq);
   if (all && ts.gen() == s_j_gen && n == TrailStore::CAPACITY && !now && millis() - s_j_full_at < 600000) return true;
   FILE* f = all ? nullptr : fopen(LIVE_TRAIL, "r+b");
+  const bool whole = !f;
   bool ok;
-  if (!f) {   // the whole trail
+  if (whole) {   // the whole trail
     mapview::makeParents(LIVE_TRAIL);
-    f = fopen(LIVE_TRAIL, "wb");
+    f = cardfile::begin(LIVE_TRAIL);
     if (!f) return false;
     navmap::FileRW io{ f };
     ok = ts.writeTo(io);
     s_j_full_at = millis();
-  } else {    // just what's new
-    ok = fseek(f, 0, SEEK_END) == 0;
+  } else {    // just what's new: after the points the header counts (more of them can be
+              // there, from a try cut short), and on the card before it counts them too
+    ok = fseek(f, TRAIL_HDR + (long)s_j_n * (long)sizeof(TrailPoint), SEEK_SET) == 0;
     for (int i = s_j_n; ok && i < n; i++) ok = fwrite(&ts.at(i), sizeof(TrailPoint), 1, f) == 1;
+    ok = ok && fflush(f) == 0 && fsync(fileno(f)) == 0;
   }
   uint16_t cnt = (uint16_t)n;
   uint32_t accum = ts.currentAccumulatedMs();
   ok = ok && fseek(f, 5, SEEK_SET) == 0 && fwrite(&rec, 1, 1, f) == 1 && fwrite(&cnt, 2, 1, f) == 1 && fwrite(&accum, 4, 1, f) == 1;
-  ok = (fclose(f) == 0) && ok;
+  if (whole) ok = cardfile::finish(f, LIVE_TRAIL, ok);
+  else ok = (fclose(f) == 0) && ok;
   if (ok) { s_j_gen = ts.gen(); s_j_seq = ts.seq(); s_j_n = n; s_j_rec = rec; }
   else s_j_gen = 0xFFFFFFFF;   // next time the whole trail again
   return ok;
@@ -1425,6 +1429,7 @@ void UITask::trailJournalRestore() {
   using namespace navmap;
   TrailStore& ts = _core->trail.store();
   if (!ts.empty() || !lvport::mountStorage()) return;
+  cardfile::recover(LIVE_TRAIL);
   FILE* f = fopen(LIVE_TRAIL, "rb");
   if (!f) return;
   uint8_t rec = 0;

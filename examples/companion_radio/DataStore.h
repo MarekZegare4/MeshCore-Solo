@@ -43,9 +43,11 @@ public:
   bool loadMainIdentity(mesh::LocalIdentity &identity);
   bool saveMainIdentity(const mesh::LocalIdentity &identity);
   void loadPrefs(NodePrefs& prefs, double& node_lat, double& node_lon);
-  void savePrefs(NodePrefs& prefs, double node_lat, double node_lon);
+  // The saves: false when the flash didn't take it (full). What was saved
+  // before is still there then.
+  bool savePrefs(NodePrefs& prefs, double node_lat, double node_lon);
   void loadContacts(DataStoreHost* host);
-  void saveContacts(DataStoreHost* host, bool (*filter)(const ContactInfo& c) = NULL);
+  bool saveContacts(DataStoreHost* host, bool (*filter)(const ContactInfo& c) = NULL);
   // Returns true if a channels file (current or legacy) existed and was
   // loaded -- false only on a genuinely fresh device with neither file, so
   // the caller knows whether it's safe to seed default channels (see
@@ -53,7 +55,7 @@ public:
   // would resurrect a channel the user had deliberately deleted, since a
   // deleted slot is simply absent from the file, not written as empty).
   bool loadChannels(DataStoreHost* host);
-  void saveChannels(DataStoreHost* host);
+  bool saveChannels(DataStoreHost* host);
   // /scopes1: the shared named-scope list (see ScopeList.h). `prefs` is only
   // read, for a one-time migration of a pre-existing single
   // default_scope_name/key into list entry 1 -- the file is authoritative
@@ -68,21 +70,21 @@ public:
   // already there, and on a genuinely fresh device with nothing to migrate
   // (list left empty, default_idx 0 == "*").
   bool loadScopeList(ScopeList& list, const NodePrefs& prefs);
-  void saveScopeList(const ScopeList& list);
+  bool saveScopeList(const ScopeList& list);
   void migrateToSecondaryFS();
   uint8_t getBlobByKey(const uint8_t key[], int key_len, uint8_t dest_buf[]);
   bool putBlobByKey(const uint8_t key[], int key_len, const uint8_t src_buf[], uint8_t len);
   bool deleteBlobByKey(const uint8_t key[], int key_len);
   File openRead(const char* filename);
   static File openRead(FILESYSTEM* fs, const char* filename);   // uses no state
-  File openWrite(const char* filename);
-  // Atomically replace final_path with a fully-written temp file (see
-  // openWrite()). Use for small custom records that want the same crash-safety
-  // as contacts/channels: write everything to a .tmp, then commit. Returns
-  // false if the swap fails (the previous good file is left untouched).
-  bool commitFile(const char* tmp_path, const char* final_path);
-  static File openWrite(FILESYSTEM* fs, const char* filename);   // uses no state
-  static bool commitFile(FILESYSTEM* fs, const char* tmp_path, const char* final_path);
+  // A file saved whole or not at all (helpers/SafeFile.h): openWrite() a temp
+  // file, write it, finishWrite() puts it in filename's place -- false when
+  // ok is, or the flash didn't take it all: the old file stays. openSaved()
+  // reads it, with the temp file taken first if a restart left only that.
+  // These use no state.
+  static File openWrite(FILESYSTEM* fs, const char* filename);
+  static bool finishWrite(FILESYSTEM* fs, File& f, const char* tmp, const char* filename, bool ok);
+  static File openSaved(FILESYSTEM* fs, const char* filename, const char* tmp);
   bool removeFile(const char* filename);
   bool removeFile(FILESYSTEM* fs, const char* filename);
   // Room for bulk files (StorageMap.h): what the kept messages, the routes
