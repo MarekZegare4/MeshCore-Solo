@@ -192,6 +192,7 @@ inline void fmtWaypointShare(char* buf, int n, int32_t lat_1e6, int32_t lon_1e6,
     fmtLatLon(buf + o, n - o, lat_1e6, lon_1e6);
   }
   if (label && label[0]) { size_t l = strlen(buf); snprintf(buf + l, n - l, " %s", label); }
+  for (size_t l = strlen(buf); l > 0 && (buf[l - 1] == ' ' || buf[l - 1] == '\t');) buf[--l] = '\0';   // MECP can't end in a space or tab
 }
 
 // Tag marking a live position share inside a message: "[LOC]<lat>,<lon>".
