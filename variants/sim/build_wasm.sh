@@ -28,6 +28,7 @@
 #   SIM_EINK=landscape variants/sim/build_wasm.sh     # the L1 E-ink, also portrait
 #   SIM_OLED=square variants/sim/build_wasm.sh        # 128x128 OLED (Muzi Base)
 #   SIM_TEST_HOOKS=1 variants/sim/build_wasm.sh       # with the test hooks, as <name>_test.js
+#   SIM_WARNINGS=1 variants/sim/build_wasm.sh         # builds nothing: the compiler's warnings (tools/check.py)
 #
 # Requires emsdk 6.0.9 (pinned; see variants/sim/tools/emsdk/ -- installed by
 # this same task, see the Phase 2 report for the exact activation command).
@@ -269,6 +270,17 @@ if [ "${SIM_TEST_HOOKS:-}" = "1" ]; then
 fi
 
 COMMON_FLAGS=(-std=c++17 -funsigned-char "${OPT_FLAGS[@]}" "${DEFINES[@]}" "${INCLUDES[@]}")
+
+# SIM_WARNINGS=1: the companion's own sources read with the warnings on, nothing
+# built. tools/check.py compares them with its list of the known ones.
+if [ "${SIM_WARNINGS:-}" = "1" ]; then
+  WARN_FLAGS=(-fsyntax-only -Wall -Wextra -Wshadow -Wno-unused-parameter -Wno-unused-function)
+  [ "$SIM_UI" = "lvgl" ] && WARN_FLAGS+=(-isystem "$LVGL_DIR")
+  for src in "${SRCS[@]}"; do
+    case "$src" in examples/companion_radio/*) "$EMXX" "${WARN_FLAGS[@]}" "${COMMON_FLAGS[@]}" "$src" ;; esac
+  done
+  exit 0
+fi
 
 # Compile each source to its own object file, one em++ invocation per file,
 # with the object path mirroring the source's own directory (obj/<same

@@ -2,35 +2,35 @@ name: Build Solo Sim (WASM)
 
 # Builds the companion_radio browser sim (real firmware compiled to WASM via
 # Emscripten, see variants/sim/) -- the OLED ui-new build, the L1 E-ink's,
-# the Wio Tracker L2 ui-lvgl build and the repeater -- and attaches it to the
-# same draft release build-solo-firmwares.yml creates for this tag, as a single fixed-name
-# asset: solo-sim-wasm.zip. Fixed name (no version in it) so
+# the Wio Tracker L2 ui-lvgl build and the repeater -- as one
+# artifact, solo-sim-wasm.zip, which build-solo-firmwares.yml (its caller)
+# puts in the draft release of a tag. Fixed name (no version in it) so
 # meshcore-solo-site's server-side deploy script can always fetch it from
 # the stable "latest release" download URL without knowing the tag --
 # see meshcore-solo-site/scripts/fetch-wasm-release.sh.
 #
-# Independent job/workflow from the hardware firmware builds: different
-# toolchain (Emscripten, not PlatformIO), and a WASM build failure shouldn't
-# block or delay the actual firmware release.
+# The compiler's warnings are checked here too: both interfaces are read by
+# the one pinned compiler, so the list of known ones holds on every machine.
 
 permissions:
-  contents: write
+  contents: read
 
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - 'v*'
+  workflow_call:
 
 jobs:
   build-sim-wasm:
     runs-on: ubuntu-latest
     steps:
       - name: Clone Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - name: Cache emsdk
-        uses: actions/cache@v4
+      # A cache saved by a tag is seen by that tag alone (450 MB each), so only
+      # branches save one.
+      - name: Cached emsdk
+        id: emsdk
+        uses: actions/cache/restore@v5
         with:
           path: variants/sim/tools/emsdk
           key: emsdk-6.0.9-${{ runner.os }}
@@ -47,6 +47,13 @@ jobs:
             echo "emsdk 6.0.9 already cached"
           fi
 
+      - name: Keep emsdk
+        if: steps.emsdk.outputs.cache-hit != 'true' && github.ref_type == 'branch' && github.event_name != 'pull_request'
+        uses: actions/cache/save@v5
+        with:
+          path: variants/sim/tools/emsdk
+          key: emsdk-6.0.9-${{ runner.os }}
+
       - name: Resolve build version
         run: |
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
@@ -55,11 +62,6 @@ jobs:
             echo "BUILD_VERSION=dev-$(git rev-parse --short HEAD)" >> $GITHUB_ENV
           fi
 
-      - name: Build companion WASM
-        env:
-          FIRMWARE_VERSION: ${{ env.BUILD_VERSION }}
-        run: variants/sim/build_wasm.sh
-
       # LVGL at the version the L2 firmware pins, straight from its repo --
       # no PlatformIO needed just for the sources.
       - name: Fetch LVGL
@@ -67,6 +69,16 @@ jobs:
           LV_VER="$(grep -m1 -oE 'lvgl/lvgl @ [0-9.]+' solo/wio-tracker-l2/platformio.ini | awk '{print $3}')"
           echo "LVGL $LV_VER"
           git clone --depth 1 --branch "v$LV_VER" https://github.com/lvgl/lvgl.git "$RUNNER_TEMP/lvgl"
+
+      - name: No new compiler warnings
+        env:
+          LVGL_DIR: ${{ runner.temp }}/lvgl
+        run: python3 tools/check.py --only warnings --strict
+
+      - name: Build companion WASM
+        env:
+          FIRMWARE_VERSION: ${{ env.BUILD_VERSION }}
+        run: variants/sim/build_wasm.sh
 
       - name: Build L2 (LVGL) WASM
         env:
@@ -118,9 +130,9 @@ jobs:
           cp variants/sim/web/build/repeater/meshcore_sim_repeater.js variants/sim/web/build/repeater/meshcore_sim_repeater.wasm out/wasm/repeater/
           cd out && zip -r solo-sim-wasm.zip wasm
 
-      - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+      - name: Upload
+        uses: actions/upload-artifact@v7
         with:
-          draft: true
-          files: out/solo-sim-wasm.zip
+          name: solo-sim-wasm
+          path: out/solo-sim-wasm.zip
+          retention-days: ${{ github.ref_type == 'tag' && 90 || 14 }}

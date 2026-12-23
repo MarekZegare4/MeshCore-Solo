@@ -68,6 +68,8 @@ Start with [UI Core](./docs/solo/developer/ui-core.md) and the
 
 ### Building and testing
 
+- Before a commit: `python3 tools/check.py`. What it checks, and what to think
+  of before a change: [How a change goes](./docs/solo/developer/workflow.md).
 - Build: see [Building](./README.md#building) in the README. Please build
   at least the boards your change touches; the shared code builds for
   nRF52 and ESP32 alike.

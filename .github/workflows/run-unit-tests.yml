@@ -8,6 +8,7 @@ on:
       - dev
   pull_request:
   workflow_dispatch:
+  workflow_call:   # build-solo-firmwares.yml: no release without them
 
 jobs:
   test:
@@ -20,10 +21,10 @@ jobs:
       - name: Setup Build Environment
         uses: ./.github/actions/setup-build-environment
 
-      # The UI texts marked with TR()/TRN()/... are all in i18n/solo.pot and
-      # the .po files, and the tables compiled from them are current.
-      - name: Translations up to date
-        run: python3 tools/i18n.py check
+      # The translations and the tables made from them are current, every board
+      # is described, the simulator has every source, the docs' links and flags exist.
+      - name: Check the files
+        run: python3 tools/check.py --quick --strict
 
       - name: Run Unit Tests
         run: pio test -e native -e native_kiss_modem -vv

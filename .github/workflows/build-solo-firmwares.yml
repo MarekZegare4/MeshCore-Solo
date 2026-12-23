@@ -1,18 +1,57 @@
 name: Build Solo Firmwares
 
+# Every Solo firmware and the simulators: on each push to dev and pull request
+# that touches the code, so a board that no longer builds is seen that day, and
+# on a v* tag, which also makes the draft release -- only when the tests, every
+# firmware and the simulators went through.
+
 permissions:
-  contents: write
+  contents: read
 
 on:
   workflow_dispatch:
   push:
+    branches: [dev]
     tags:
       - 'v*'
+    paths: &code   # not looked at for a tag
+      - 'src/**'
+      - 'examples/companion_radio/**'
+      - 'examples/simple_repeater/**'
+      - 'lib/**'
+      - 'lib_nrf52/**'
+      - 'arch/**'
+      - 'boards/**'
+      - 'solo/**'
+      - 'variants/**'
+      - 'tools/check.py'
+      - 'tools/known_warnings.txt'
+      - 'platformio.ini'
+      - '*.py'
+      - 'build.sh'
+      - '.github/actions/**'
+      - '.github/workflows/build-solo-*.yml'
+  pull_request:
+    branches: [main, dev]
+    paths: *code
+
+# A newer push to the same branch makes the older one's builds pointless.
+concurrency:
+  group: solo-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+
+  # A branch has its own run of them (run-unit-tests.yml).
+  tests:
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/run-unit-tests.yml
+
+  sim:
+    uses: ./.github/workflows/build-solo-sim.yml
 
   get-solo-envs:
     runs-on: ubuntu-latest
@@ -21,7 +60,7 @@ jobs:
     steps:
 
       - name: Clone Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: List solo envs
         id: list-envs
@@ -37,12 +76,13 @@ jobs:
     needs: get-solo-envs
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false   # one broken board doesn't hide the others
       matrix:
         env: ${{ fromJson(needs.get-solo-envs.outputs.envs) }}
     steps:
 
       - name: Clone Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Build Environment
         uses: ./.github/actions/setup-build-environment
@@ -90,22 +130,25 @@ jobs:
           rm -f out/${{ matrix.env }}-*.bin
 
       - name: Upload Firmware
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: solo-${{ matrix.env }}-firmware
           path: out
+          retention-days: ${{ github.ref_type == 'tag' && 90 || 14 }}
 
   release:
-    needs: build
+    needs: [tests, sim, build]
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
+    if: github.ref_type == 'tag'
+    permissions:
+      contents: write
     steps:
 
       - name: Extract Version from Git Tag
         run: echo "GIT_TAG_VERSION=${GITHUB_REF_NAME}" >> $GITHUB_ENV
 
       - name: Clone Repo (whole history, for the notes)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -115,14 +158,21 @@ jobs:
         run: python3 tools/boardspec/boardspec.py untested --upto "${GITHUB_REF_NAME}" > release-notes.md
 
       - name: Download all solo firmwares
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: solo-*-firmware
           merge-multiple: true
           path: out
 
+      # solo-sim-wasm.zip, taken up by out/*.zip below.
+      - name: Download the simulators
+        uses: actions/download-artifact@v8
+        with:
+          name: solo-sim-wasm
+          path: out
+
       - name: Create Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65   # v2
         with:
           name: Solo ${{ env.GIT_TAG_VERSION }}
           body_path: release-notes.md

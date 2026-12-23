@@ -1,4 +1,5 @@
 name: Setup Build Environment
+description: Python, PlatformIO and the version from the git tag
 runs:
   using: "composite"
   steps:
