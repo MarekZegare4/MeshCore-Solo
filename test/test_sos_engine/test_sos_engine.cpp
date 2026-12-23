@@ -250,6 +250,25 @@ TEST(GeoText, AWaypointGoesAsMecpC08) {
   EXPECT_FALSE(geo::parseLocShare(t, lat, lon));
 }
 
+TEST(GeoText, AWaypointShareDoesNotEndInASpace) {
+  char t[64], label[16];
+  int32_t la, lo;
+  geo::fmtWaypointShare(t, sizeof(t), 50061430, -19936580, "Hut 2 ");
+  EXPECT_STREQ(t, "MECP/3/C08 50.06143,-19.93658 Hut 2");
+  ASSERT_TRUE(geo::parseLatLon(t, la, lo, label, sizeof(label)));
+  EXPECT_STREQ(label, "Hut 2");
+  geo::fmtWaypointShare(t, sizeof(t), 50061430, -19936580, "  ");
+  EXPECT_STREQ(t, "MECP/3/C08 50.06143,-19.93658");
+}
+
+TEST(GeoText, AWaypointShareDoesNotEndInATab) {
+  char t[64];
+  geo::fmtWaypointShare(t, sizeof(t), 50061430, -19936580, "Hut 2\t");
+  EXPECT_STREQ(t, "MECP/3/C08 50.06143,-19.93658 Hut 2");
+  geo::fmtWaypointShare(t, sizeof(t), 50061430, -19936580, "Hut 2 \t ");
+  EXPECT_STREQ(t, "MECP/3/C08 50.06143,-19.93658 Hut 2");
+}
+
 // Your position once goes as MECP's At GPS coordinates (P05): a share to the receiver.
 TEST(GeoText, APositionOnceGoesAsMecpP05) {
   char t[40];
