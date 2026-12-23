@@ -213,6 +213,22 @@ class Dut:
         time.sleep(1)
         self.open()
 
+    def hang(self):
+        """The main loop stuck, until the watchdog's restart (a board whose USB port goes with it)."""
+        try:
+            self.cli.run("hang")
+        except (DeviceError, serial.SerialException, OSError):
+            pass
+        t0 = time.time()
+        self.close()
+        while time.time() - t0 < 45 and self.port in candidate_ports():
+            time.sleep(0.3)
+        p = wait_port(60, board=self.board, prefer=self.port)
+        check(p, "the device didn't come back from the hang")
+        self.port = p
+        time.sleep(1)
+        self.open()
+
     def knows(self, cmd):
         r = self.cli.run(cmd)
         return not re.search(r"(?i)unknown command", r)
@@ -1709,19 +1725,7 @@ def t_crash_report(d, out):
     for w in ("map", "settings", "diag"):
         d.cli.put(f"idle {w}")
         time.sleep(0.8)
-    try:
-        d.cli.run("hang")
-    except (DeviceError, serial.SerialException, OSError):
-        pass
-    t0 = time.time()
-    d.close()
-    while time.time() - t0 < 45 and d.port in candidate_ports():
-        time.sleep(0.3)
-    p = wait_port(60, board=d.board, prefer=d.port)
-    check(p, "the device didn't come back from the hang")
-    d.port = p
-    time.sleep(1)
-    d.open()
+    d.hang()
     r = d.cli.get("crash")
     try:
         check(r, "no report written after the watchdog restart (an SD card in?)")
@@ -1746,8 +1750,7 @@ def t_coverage_crash(d, out):
     r = d.cli.run("cov")
     if not r.startswith("> "):
         raise Skip(f"no coverage recording here ({r})")
-    st = cov_state(d)
-    home0, auto, on0 = d.cli.get("cov home"), st["auto"], st["on"]
+    kept = cov_kept(d)
     try:
         d.cli.put("cov auto off")
         d.cli.get("cov home 0,0 0")
@@ -1761,30 +1764,14 @@ def t_coverage_crash(d, out):
         name = d.cli.get("cov file")
         check(name, f"no file being written: {cov_state(d)}")
         time.sleep(17)   # past the flush (15 s)
-        try:
-            d.cli.run("hang")
-        except (DeviceError, serial.SerialException, OSError):
-            pass
-        t0 = time.time()
-        d.close()
-        while time.time() - t0 < 45 and d.port in candidate_ports():
-            time.sleep(0.3)
-        p = wait_port(60, board=d.board, prefer=d.port)
-        check(p, "the device didn't come back from the hang")
-        d.port = p
-        time.sleep(1)
-        d.open()
+        d.hang()
         c = d.cli.get(f"cov count {name}.csv")
         check(c.split(",")[0] not in ("-1", "0"), f"{name} after the restart: {c} (rows, in the zone): the rows lost")
     finally:
         d.cli.run("cov off")
         d.cli.run("cov clear")
         d.cli.run("fakegps off")
-        la, lo, rr = home0.split(",")
-        d.cli.run(f"cov home {la},{lo} {rr}")
-        d.cli.run("cov auto " + ("on" if auto else "off"))
-        if on0:
-            d.cli.run("cov on")
+        cov_put_back(d, kept)
     return f"{name}: {c.split(',')[0]} rows kept through the hang"
 
 
@@ -1882,6 +1869,45 @@ def t_trackback(d, out):
     return f"{n} trail points, back at the start"
 
 
+@test("trail-restart", needs_reboot=True)
+def t_trail_restart(d, out):
+    """(L2) The live trail's copy on the card: a trail there and recording after
+    a restart; more of it recorded, then a hang: after the watchdog's restart
+    all but the last minute's is there (the copy is written once a minute)."""
+    need_hooks(d)
+    if not d.knows("boot") or not d.knows("crash"):
+        raise Skip("no trail copy on a card here")
+    rec, pts = (int(x) for x in d.cli.get("trail").split(","))
+    if rec or pts:
+        raise Skip(f"a trail is on the device ({pts} points): not wiping it")
+    trail = lambda: [int(x) for x in d.cli.get("trail").split(",")]
+    try:
+        with Walk(d, out, "trail-restart") as w:
+            w.put(0, 0); time.sleep(1.2)
+            d.cli.put("trail on")
+            w.path([(0, 0), (300, 0)], step=30)
+            time.sleep(1.5)
+            n0 = trail()[1]
+            check(n0 >= 2, f"the trail has {n0} points")
+        d.reboot()
+        rec, n1 = trail()
+        check(rec == 1 and n1 >= n0, f"after the restart: recording {rec}, {n1} points of {n0}")
+        with Walk(d, out, "trail-restart-2") as w:
+            w.path([(300, 0), (600, 0)], step=30)
+            time.sleep(1.5)
+            n2 = trail()[1]
+            check(n2 > n1, f"nothing recorded after the restart ({n1} -> {n2} points)")
+            time.sleep(62)   # past the next copy
+        d.hang()
+        rec, n3 = trail()
+        check(rec == 1 and n3 >= n2, f"after the hang: recording {rec}, {n3} points of {n2}")
+    finally:
+        d.cli.run("fakegps off")
+        d.cli.run("trail off")
+        d.cli.run("trail clear")
+    return f"{n0} points, {n1} after a restart; {n2}, {n3} after a hang"
+
+
 @test("guide-switch")
 def t_guide_switch(d, out):
     """Track back started while a route is followed takes its place, and a
@@ -1920,6 +1946,23 @@ def cov_state(d):
     on, auto, rows, pend, fix, home, newest = d.cli.get("cov").split(",", 6)
     return {"on": on == "1", "auto": auto == "1", "rows": int(rows), "pending": int(pend),
             "fix": fix == "1", "home": home == "1", "newest": newest}
+
+
+COV_KEYS = ("coverage.home", "coverage.home.radius", "coverage.upload", "coverage")
+
+
+def cov_kept(d):
+    return {k: d.cli.get(f"get {k}") for k in COV_KEYS}
+
+
+def cov_put_back(d, kept):
+    """Through the settings, which are saved: the "cov" hooks change RAM only, and
+    any other save meanwhile (a fake fix's) has put the test's values on the flash."""
+    for k in COV_KEYS:
+        d.cli.run(f"set {k} {kept[k]}")
+    d.cli.run("cov " + kept["coverage"])   # recording started, or stopped, now
+    now = cov_kept(d)
+    check(now == kept, f"the coverage settings weren't put back: {now}, not {kept}")
 
 
 @test("coverage")
@@ -1983,8 +2026,7 @@ def t_coverage_home(d, out):
     r = d.cli.run("cov")
     if not r.startswith("> "):
         raise Skip(f"no coverage recording here ({r})")
-    st = cov_state(d)
-    home0, auto, on0 = d.cli.get("cov home"), st["auto"], st["on"]
+    kept = cov_kept(d)
     d.cli.put("cov off")
     a = (int(LAT0 * 1e6), int(LON0 * 1e6))
     b = (int((LAT0 + 0.02) * 1e6), a[1])   # ~2.2 km north
@@ -2041,11 +2083,7 @@ def t_coverage_home(d, out):
         d.cli.run("cov off")
         d.cli.run("cov clear")
         d.cli.run("fakegps off")
-        la, lo, rr = home0.split(",")
-        d.cli.run(f"cov home {la},{lo} {rr}")
-        d.cli.run("cov auto " + ("on" if auto else "off"))
-        if on0:
-            d.cli.run("cov on")
+        cov_put_back(d, kept)
     return "home rows out of a finished file and the one being written (finished at home), then all cleared"
 
 

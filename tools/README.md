@@ -273,6 +273,7 @@ failed, so it can stand in a script.
 | `guide-switch` | Track back started during a route takes its place, and the route followed again takes Track back's |
 | `coverage` | MatterMap recording (L2, an SD card): turned on with a fake fix, a row written; turned off, the file finished; deleted after, nothing uploaded |
 | `coverage-home` | the home zone set after recording: a finished file keeps only its rows outside it, the file being written loses its rows inside it and is finished |
+| `trail-restart` | `--reboot`, L2: a trail back and recording after a restart, and after a hang all but its last minute |
 | `coverage-crash` | `--reboot`, L2: rows recorded, the loop hung, the watchdog's restart: the rows are still in the file |
 | `loop-watchdog` | `--reboot`, L2: the loop hung; within 30 s the watchdog restarts the device, with the reason and a core dump after |
 | `crash-report` | `--reboot`, L2: a hang after a few screens; the report on the card (`meshcore/crash/`) has the backtrace and the screen opened last; deleted after |
