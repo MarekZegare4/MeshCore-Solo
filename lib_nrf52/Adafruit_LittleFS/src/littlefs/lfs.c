@@ -2787,7 +2787,12 @@ static int lfs_dir_read_(lfs_t *lfs, lfs_dir_t *dir, struct lfs_info *info) {
     }
 
     while (true) {
-        if (dir->id == dir->m.count) {
+        // MeshCore: while, not if. The next pair can have no entries: a
+        // migrated v1 filesystem's superblock is split onto its root, which
+        // is empty if the v1 one had no files. Its id 0 was then read past
+        // the end, up to 0x3ff, which lfs_dir_getinfo() takes for the root:
+        // a directory "/" in "/", which a walk of the tree never got out of.
+        while (dir->id == dir->m.count) {
             if (!dir->m.split) {
                 return false;
             }
@@ -2830,7 +2835,7 @@ static int lfs_dir_seek_(lfs_t *lfs, lfs_dir_t *dir, lfs_off_t off) {
     dir->id = (off > 0 && lfs_pair_cmp(dir->head, lfs->root) == 0);
 
     while (off > 0) {
-        if (dir->id == dir->m.count) {
+        while (dir->id == dir->m.count) {   // MeshCore: as in lfs_dir_read_()
             if (!dir->m.split) {
                 return LFS_ERR_INVAL;
             }

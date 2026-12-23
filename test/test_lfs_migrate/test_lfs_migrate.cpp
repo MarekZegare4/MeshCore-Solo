@@ -70,6 +70,35 @@ lfs_block_t v1current(const uint32_t pair[2]) {
   return a ? pair[0] : pair[1];
 }
 
+// A littlefs 1 filesystem with no files, as MeshCore's flasher's erase tool
+// (oltaco/QSPIFlash-Formatter) leaves InternalFS: lfs_format() of the core's
+// littlefs 1 on the same geometry, the blocks it wrote.
+struct V1Block { lfs_block_t b; uint8_t bytes[64]; lfs_size_t len; };
+const V1Block kLfs1Empty[] = {
+  { 0, {0x02, 0x00, 0x00, 0x00, 0x34, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x2e,
+     0x14, 0x00, 0x08, 0x03, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0xe0, 0x00, 0x00,
+     0x00, 0x01, 0x00, 0x01, 0x00, 0x6c, 0x69, 0x74, 0x74, 0x6c, 0x65, 0x66, 0x73, 0x79, 0x39, 0x0f, 0x05}, 52 },
+  { 1, {0x01, 0x00, 0x00, 0x00, 0x34, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x2e,
+     0x14, 0x00, 0x08, 0x03, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0xe0, 0x00, 0x00,
+     0x00, 0x01, 0x00, 0x01, 0x00, 0x6c, 0x69, 0x74, 0x74, 0x6c, 0x65, 0x66, 0x73, 0x1d, 0x0c, 0xdd, 0x43}, 52 },
+  { 3, {0x01, 0x00, 0x00, 0x00, 0x14, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xcd,
+     0xf3, 0x54, 0xf6}, 20 },
+};
+
+// The names in the root, "." and ".." left out; "..." after 8 (a walk with no end).
+std::string rootNames(lfs_t* lfs) {
+  lfs_dir_t d;
+  lfs_info info;
+  std::string s;
+  if (lfs_dir_open(lfs, &d, "/") < 0) return "<not opened>";
+  for (int i = 0; lfs_dir_read(lfs, &d, &info) > 0; i++) {
+    if (i == 10) { s += "..."; break; }
+    if (strcmp(info.name, ".") && strcmp(info.name, "..")) s += std::string("[") + info.name + "]";
+  }
+  lfs_dir_close(lfs, &d);
+  return s;
+}
+
 }  // namespace
 
 TEST(LfsMigrate, Lfs1InternalFsComesOverWhole) {
@@ -134,6 +163,34 @@ TEST(LfsMigrate, Lfs1TailListThatLoopsIsRefused) {
   lfs_config c = config();
   lfs_t lfs;
   EXPECT_EQ(lfs_migrate(&lfs, &c), LFS_ERR_CORRUPT);
+}
+
+// Issue #85: the root of a migrated filesystem that had no files held a
+// directory "/", itself: InternalFS's move (copy_tree()) went down it until
+// the stack ran out, and the device restarted at every boot.
+TEST(LfsMigrate, EmptyLfs1HasAnEmptyRoot) {
+  memset(img, 0xFF, sizeof(img));
+  for (const V1Block& v : kLfs1Empty) memcpy(img + v.b * BS, v.bytes, v.len);
+  lfs_config c = config();
+  lfs_t lfs;
+  ASSERT_EQ(lfs_migrate(&lfs, &c), LFS_ERR_OK);
+  ASSERT_EQ(lfs_mount(&lfs, &c), LFS_ERR_OK);
+  EXPECT_EQ(rootNames(&lfs), "");
+
+  lfs_dir_t d;   // lfs_dir_seek() walks the same way: nothing past "." and ".."
+  ASSERT_EQ(lfs_dir_open(&lfs, &d, "/"), LFS_ERR_OK);
+  EXPECT_EQ(lfs_dir_seek(&lfs, &d, 2), LFS_ERR_OK);
+  EXPECT_EQ(lfs_dir_seek(&lfs, &d, 3), LFS_ERR_INVAL);
+  lfs_dir_close(&lfs, &d);
+
+  lfs_file_t f;
+  ASSERT_EQ(lfs_file_open(&lfs, &f, "/new", LFS_O_WRONLY | LFS_O_CREAT), LFS_ERR_OK);
+  ASSERT_EQ(lfs_file_write(&lfs, &f, "abc", 3), 3);
+  ASSERT_EQ(lfs_file_close(&lfs, &f), LFS_ERR_OK);
+  EXPECT_EQ(rootNames(&lfs), "[new]");
+  ASSERT_EQ(lfs_remove(&lfs, "/new"), LFS_ERR_OK);   // and empty again
+  EXPECT_EQ(rootNames(&lfs), "");
+  lfs_unmount(&lfs);
 }
 
 int main(int argc, char** argv) {
