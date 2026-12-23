@@ -33,7 +33,7 @@ jobs:
     steps:
 
       - name: Clone Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0   # the diff against the base
 
@@ -47,8 +47,9 @@ jobs:
         run: python3 tools/boardspec/boardspec.py table --check docs/solo/hardware.md
 
       # The builds of the boards this change touches (solo/<board>/ or its
-      # variants/<variant>/); a change to the check itself, or a manual run,
-      # checks them all. A few seconds a board: nothing is compiled.
+      # variants/<variant>/; the root platformio.ini: every board); a change to
+      # the check itself, or a manual run, checks them all. A few seconds a
+      # board: nothing is compiled.
       - name: Builds match the descriptions
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then

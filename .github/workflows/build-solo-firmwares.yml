@@ -106,38 +106,42 @@ jobs:
           FIRMWARE_VERSION: ${{ env.BUILD_VERSION }}
         run: /usr/bin/env bash build.sh build-firmware ${{ matrix.env }}
 
+      # Under the names the site and the release use. Without the files a board
+      # is flashed with, the step fails: the release would go out without it.
       - name: Rename firmware
         run: |
           DEVICE_NAME=$(echo "${{ matrix.env }}" | sed 's/_solo_dual$//;s/_solo_lvgl$//;s/_companion$//' | tr '_' '-')
-          mv out/*.uf2 "out/solo-${{ env.BUILD_VERSION }}-${DEVICE_NAME}.uf2" 2>/dev/null || true
-          # nRF52 DFU package (adafruit-nrfutil) — used for OTA / BLE-DFU updates.
-          mv out/*.zip "out/solo-${{ env.BUILD_VERSION }}-${DEVICE_NAME}-ota.zip" 2>/dev/null || true
-          # ESP32 boards produce .bin instead of .uf2. Only the merged image
-          # (bootloader + partitions + app, flashed at 0x0) is published: build.sh also
-          # writes an app-only .bin, but that one needs offset 0x10000 and a bootloader
-          # already on the chip, so shipping it next to the merged image would only
-          # invite bricked-looking flashes. Anyone who wants it can build it locally.
-          mv out/${{ matrix.env }}-*-merged.bin "out/solo-${{ env.BUILD_VERSION }}-${DEVICE_NAME}-merged.bin" 2>/dev/null || true
-          # Exception: boards that update themselves over WiFi (Settings > Firmware
-          # update, ui-lvgl/OtaScreen.h) fetch the app-only image, named -ota.bin
-          # so it isn't mistaken for a fresh-install image.
-          case "${{ matrix.env }}" in
-            *_solo_lvgl)
-              for f in out/${{ matrix.env }}-*.bin; do
-                if [ -e "$f" ]; then mv "$f" "out/solo-${{ env.BUILD_VERSION }}-${DEVICE_NAME}-ota.bin"; fi
-              done ;;
-          esac
-          rm -f out/${{ matrix.env }}-*.bin
+          BUILT="out/${{ matrix.env }}-${{ env.BUILD_VERSION }}-$(git rev-parse --short HEAD)"
+          NAMED="out/solo-${{ env.BUILD_VERSION }}-${DEVICE_NAME}"
+          if [ -e "$BUILT-merged.bin" ]; then
+            # ESP32. Only the merged image (bootloader + partitions + app, flashed
+            # at 0x0) is published: the app-only .bin needs offset 0x10000 and a
+            # bootloader already on the chip, so next to the merged image it would
+            # only invite bricked-looking flashes.
+            mv "$BUILT-merged.bin" "$NAMED-merged.bin"
+            # Exception: boards that update themselves over WiFi (Settings > Firmware
+            # update, ui-lvgl/OtaScreen.h) fetch the app-only image, named -ota.bin
+            # so it isn't mistaken for a fresh-install image.
+            case "${{ matrix.env }}" in
+              *_solo_lvgl) mv "$BUILT.bin" "$NAMED-ota.bin" ;;
+              *) rm "$BUILT.bin" ;;
+            esac
+          else
+            # nRF52: the .uf2, and the DFU package (adafruit-nrfutil) for BLE updates.
+            mv "$BUILT.uf2" "$NAMED.uf2"
+            mv "$BUILT.zip" "$NAMED-ota.zip"
+          fi
 
       - name: Upload Firmware
         uses: actions/upload-artifact@v7
         with:
           name: solo-${{ matrix.env }}-firmware
           path: out
+          if-no-files-found: error
           retention-days: ${{ github.ref_type == 'tag' && 90 || 14 }}
 
   release:
-    needs: [tests, sim, build]
+    needs: [tests, sim, get-solo-envs, build]
     runs-on: ubuntu-latest
     if: github.ref_type == 'tag'
     permissions:
@@ -171,12 +175,23 @@ jobs:
           name: solo-sim-wasm
           path: out
 
+      # One file to flash per firmware: none missing, no two under one name.
+      - name: Every firmware is here
+        env:
+          ENVS: ${{ needs.get-solo-envs.outputs.envs }}
+        run: |
+          want=$(jq length <<< "$ENVS")
+          have=$(find out -name '*.uf2' -o -name '*-merged.bin' | wc -l)
+          echo "$have of $want firmwares"
+          [ "$have" -eq "$want" ]
+
       - name: Create Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65   # v2
         with:
           name: Solo ${{ env.GIT_TAG_VERSION }}
           body_path: release-notes.md
           draft: true
+          fail_on_unmatched_files: true
           files: |
             out/*.uf2
             out/*.zip

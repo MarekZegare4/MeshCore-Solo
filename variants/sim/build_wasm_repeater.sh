@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Phase 3 (Emscripten) build script for the examples/simple_repeater sim --
+# Emscripten build script for the examples/simple_repeater sim, and with
+# SIM_APP=room_server for examples/simple_room_server --
 # sibling of build_wasm.sh (the companion_radio one), NOT a modification of
 # it, so the existing companion_radio build stays byte-for-byte untouched
 # (see the "hard constraints" in the Phase 3 plan: build_wasm.sh must keep
@@ -32,6 +33,7 @@
 # Usage:
 #   variants/sim/build_wasm_repeater.sh            # release-ish build (-O2)
 #   variants/sim/build_wasm_repeater.sh debug       # -O0 -g
+#   SIM_APP=room_server variants/sim/build_wasm_repeater.sh   # examples/simple_room_server
 #
 # Same emsdk 6.0.9 requirement as build_wasm.sh -- see that script's header
 # comment for the install command if variants/sim/tools/emsdk/ is missing.
@@ -41,7 +43,16 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 EMSDK_DIR="$SCRIPT_DIR/tools/emsdk"
 EMXX="$EMSDK_DIR/upstream/emscripten/em++"
-OUT_DIR="$SCRIPT_DIR/web/build/repeater"
+
+# Which app: the repeater, or the room server ("Sim Room" in web/lvgl.html). Each
+# has its own factory and SimFS root (its main.cpp's), so both fit on one page.
+SIM_APP="${SIM_APP:-repeater}"
+case "$SIM_APP" in
+  repeater)    EXPORT_NAME=MeshCoreSimRepeater;   APP_DEFINES=('-DSIM_FS_ROOT="/sim_data_repeater"') ;;
+  room_server) EXPORT_NAME=MeshCoreSimRoomServer; APP_DEFINES=('-DSIM_FS_ROOT="/sim_data_room"' '-DADVERT_NAME="Sim Room"') ;;
+  *) echo "error: SIM_APP must be repeater or room_server" >&2; exit 1 ;;
+esac
+OUT_DIR="$SCRIPT_DIR/web/build/$SIM_APP"
 
 if [ ! -x "$EMXX" ]; then
   echo "error: em++ not found at $EMXX" >&2
@@ -109,8 +120,8 @@ SRCS=(
   variants/sim/thirdparty/crypto/SHA512.cpp
   variants/sim/thirdparty/cayennelpp/CayenneLPP.cpp
   variants/sim/thirdparty/cayennelpp/CayenneLPPPolyline.cpp
-  examples/simple_repeater/main.cpp
-  examples/simple_repeater/MyMesh.cpp
+  "examples/simple_$SIM_APP/main.cpp"
+  "examples/simple_$SIM_APP/MyMesh.cpp"
 )
 
 INCLUDES=(
@@ -121,14 +132,14 @@ INCLUDES=(
   -Ivariants/sim/thirdparty/arduinojson
   -Ilib/ed25519
   -Isrc
-  -Iexamples/simple_repeater
+  "-Iexamples/simple_$SIM_APP"
 )
 
 DEFINES=(
   -DSIM_PLATFORM
   -DMESH_DEBUG=0
   -DENABLE_ADVERT_ON_BOOT=1
-  -DSIM_FS_ROOT="\"/sim_data_repeater\""
+  "${APP_DEFINES[@]}"
 )
 
 # -funsigned-char: same reasoning as build_wasm.sh (KEY_* codes aren't
@@ -156,12 +167,12 @@ done
   -sALLOW_MEMORY_GROWTH=1 \
   -sFORCE_FILESYSTEM=1 \
   -sMODULARIZE=1 \
-  -sEXPORT_NAME=MeshCoreSimRepeater \
+  -sEXPORT_NAME=$EXPORT_NAME \
   -sENVIRONMENT=web \
   -sEXIT_RUNTIME=0 \
   -sEXPORTED_RUNTIME_METHODS=FS,ccall,cwrap,HEAPU8 \
   -sEXPORTED_FUNCTIONS=_main,_malloc,_free \
-  -o "$OUT_DIR/meshcore_sim_repeater.js"
+  -o "$OUT_DIR/meshcore_sim_$SIM_APP.js"
 
 echo ""
-echo "Built: $OUT_DIR/meshcore_sim_repeater.js (+ .wasm alongside it)"
+echo "Built: $OUT_DIR/meshcore_sim_$SIM_APP.js (+ .wasm alongside it)"

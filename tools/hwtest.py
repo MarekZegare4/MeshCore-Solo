@@ -2904,7 +2904,7 @@ def flash(env, port, release, switch=False, board=None):
                 pass
             end = time.time() + 25
             while not vol and time.time() < end:
-                vol = next(iter(uf2_volumes() - before), None) or next(iter(uf2_volumes()), None)
+                vol = next(iter(uf2_volumes() - before), None)   # never one there before: another board's
                 time.sleep(0.5)
             if vol or (port in candidate_ports() and not probe(port)):
                 break   # the drive, or the bootloader without one
@@ -3155,7 +3155,7 @@ def main():
         ports = [port]
 
     duts = [Dut(p) for p in ports]
-    bad = total = 0
+    bad = total = skipped = 0
     try:
         for d in duts:
             if want == {"pair"}:
@@ -3163,6 +3163,7 @@ def main():
             res, _ = suite(d, args, want)
             total += len(res)
             bad += sum(r["status"] in ("FAIL", "ERROR") for r in res)
+            skipped += sum(r["status"] == "SKIP" for r in res)
         if args.pair:
             a, b = duts
             print(f"\nPair: {a.board} <-> {b.board}")
@@ -3172,10 +3173,12 @@ def main():
             show(r)
             total += 1
             bad += r["status"] in ("FAIL", "ERROR")
+            skipped += r["status"] == "SKIP"
     finally:
         for d in duts:
             d.close()
-    print(f"\n{total - bad}/{total} fine" + (f", {bad} failed" if bad else "") + ". Reports in .pio/hwtest/")
+    print(f"\n{total - bad - skipped}/{total} passed" + (f", {skipped} skipped" if skipped else "")
+          + (f", {bad} failed" if bad else "") + ". Reports in .pio/hwtest/")
     sys.exit(1 if bad else 0)
 
 

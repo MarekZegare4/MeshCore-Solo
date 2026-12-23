@@ -306,6 +306,8 @@ def changed_boards(ref):
     if r.returncode != 0:
         sys.exit(f"boardspec: git diff against {ref} failed: {r.stderr.strip()}")
     paths = [Path(x) for x in r.stdout.split()]
+    if Path("platformio.ini") in paths:   # [solo], [nrf52_fs4k] and the base sections are in every build
+        return all_boards()
     out = []
     for d in all_boards():
         variant = None

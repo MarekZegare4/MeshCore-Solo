@@ -201,7 +201,7 @@
       return ok;
     }
 
-    // Room server "Sim Room" (optional, variants/sim/build_wasm_room_server.sh):
+    // Room server "Sim Room" (optional, SIM_APP=room_server variants/sim/build_wasm_repeater.sh):
     // guest password empty, admin "password".
     async function bootS() {
       if (!window.MeshCoreSimRoomServer) { log('room server build not found (optional)'); return false; }

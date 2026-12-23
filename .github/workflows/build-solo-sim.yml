@@ -9,8 +9,10 @@ name: Build Solo Sim (WASM)
 # the stable "latest release" download URL without knowing the tag --
 # see meshcore-solo-site/scripts/fetch-wasm-release.sh.
 #
-# The compiler's warnings are checked here too: both interfaces are read by
-# the one pinned compiler, so the list of known ones holds on every machine.
+# The compiler's warnings are checked here too: both interfaces, on every
+# simulated display, are read by the one pinned compiler, so the list of known
+# ones holds on every machine. The displays not packaged below (colour e-ink,
+# T-Echo, T1, square OLED) are kept compiling by that check.
 
 permissions:
   contents: read
@@ -118,6 +120,12 @@ jobs:
       - name: Build repeater WASM
         run: variants/sim/build_wasm_repeater.sh
 
+      # For variants/sim/web/lvgl.html; not in the package.
+      - name: Build room server WASM
+        env:
+          SIM_APP: room_server
+        run: variants/sim/build_wasm_repeater.sh
+
       - name: Package
         run: |
           mkdir -p out/wasm/companion out/wasm/lvgl out/wasm/eink out/wasm/repeater
@@ -135,4 +143,5 @@ jobs:
         with:
           name: solo-sim-wasm
           path: out/solo-sim-wasm.zip
+          if-no-files-found: error
           retention-days: ${{ github.ref_type == 'tag' && 90 || 14 }}

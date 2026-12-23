@@ -113,7 +113,7 @@ def c_docs():
 # ── The compiler ──────────────────────────────────────────────────────────────
 
 def warnings():
-    """{(file, warning): places} in the companion's code, both interfaces."""
+    """{(file, warning): places} in the companion's code, both interfaces on every simulated display."""
     if not os.path.exists(os.path.join(ROOT, EMXX)):
         raise Skip("no emsdk (variants/sim/build_wasm.sh says how to install it)")
     lvgl = os.environ.get("LVGL_DIR") or os.path.join(ROOT, LVGL)
@@ -121,8 +121,9 @@ def warnings():
         raise Skip("no LVGL sources: build the L2 once, or set LVGL_DIR")
     seen = set()
     with concurrent.futures.ThreadPoolExecutor() as ex:
-        runs = ex.map(lambda ui: run("variants/sim/build_wasm.sh", env={"SIM_WARNINGS": "1", "SIM_UI": ui, "LVGL_DIR": lvgl}),
-                      ["new", "lvgl"])
+        runs = ex.map(lambda of: run("variants/sim/build_wasm.sh", env={"SIM_WARNINGS": "1", "LVGL_DIR": lvgl, **of}),
+                      [{"SIM_UI": "lvgl"}, {"SIM_UI": "new"}, {"SIM_OLED": "square"}]
+                      + [{"SIM_EINK": e} for e in ("landscape", "portrait", "wide", "big", "square", "colour", "t1")])
         for code, out in runs:
             if code:
                 raise RuntimeError("does not compile:\n" + "\n".join(l for l in out.splitlines() if "error" in l)[-3000:])

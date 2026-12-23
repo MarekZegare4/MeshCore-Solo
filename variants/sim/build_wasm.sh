@@ -153,7 +153,12 @@ INCLUDES=(
   "-Iexamples/companion_radio/ui-$SIM_UI"
 )
 
+# The MeshCore version on the splash screen: the firmware's own, from platformio.ini.
+MESHCORE_VERSION="$(sed -n "s/^ *-D MESHCORE_VERSION='\(.*\)'$/\1/p" platformio.ini)"
+[ -n "$MESHCORE_VERSION" ] || { echo "error: no MESHCORE_VERSION in platformio.ini" >&2; exit 1; }
+
 DEFINES=(
+  "-DMESHCORE_VERSION=$MESHCORE_VERSION"
   -DSIM_PLATFORM
   -DMESH_DEBUG=0
   # The one difference from platformio.ini's native env: the canvas-backed
@@ -277,7 +282,7 @@ if [ "${SIM_WARNINGS:-}" = "1" ]; then
   WARN_FLAGS=(-fsyntax-only -Wall -Wextra -Wshadow -Wno-unused-parameter -Wno-unused-function)
   [ "$SIM_UI" = "lvgl" ] && WARN_FLAGS+=(-isystem "$LVGL_DIR")
   for src in "${SRCS[@]}"; do
-    case "$src" in examples/companion_radio/*) "$EMXX" "${WARN_FLAGS[@]}" "${COMMON_FLAGS[@]}" "$src" ;; esac
+    case "$src" in examples/companion_radio/*|variants/sim/target.cpp) "$EMXX" "${WARN_FLAGS[@]}" "${COMMON_FLAGS[@]}" "$src" ;; esac
   done
   exit 0
 fi

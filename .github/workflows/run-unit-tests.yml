@@ -16,7 +16,7 @@ jobs:
     steps:
 
       - name: Clone Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Build Environment
         uses: ./.github/actions/setup-build-environment
@@ -39,11 +39,3 @@ jobs:
       # read or write, undefined behaviour or a leak fails it.
       - name: Run Firmware Tests (sanitizers)
         run: pio test -e native_firmware_sanitize -vv
-
-      - name: Upload Test Results
-        # Upload test results even if the test step failed.
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results
-          path: .pio/build/native/
