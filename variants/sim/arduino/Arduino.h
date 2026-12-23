@@ -46,9 +46,12 @@ inline uint32_t _sim_millis_start_epoch_ms() {
 inline uint64_t& _sim_skipped_ms() { static uint64_t ms = 0; return ms; }
 
 inline unsigned long millis() {
+  // The start before now: the first call sets it, and a millisecond ticking over
+  // between the two would give -1, a time 49 days ahead for whoever keeps it.
+  const uint32_t start = _sim_millis_start_epoch_ms();
   uint32_t now = (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(
       std::chrono::steady_clock::now().time_since_epoch()).count();
-  return (unsigned long)(now - _sim_millis_start_epoch_ms() + (uint32_t)_sim_skipped_ms());
+  return (unsigned long)(now - start + (uint32_t)_sim_skipped_ms());
 }
 
 inline unsigned long micros() {
