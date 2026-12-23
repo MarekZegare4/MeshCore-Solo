@@ -161,6 +161,15 @@ TEST(MecpText, Shown) {
   EXPECT_STREQ("ROUTINE: Coffee", a);   // still there after the next one
   EXPECT_STREQ("ROUTINE: Food ready", b);
   EXPECT_STREQ("MECP/", mecp::shown("MECP/"));   // not one: as it is
+  // Typed by hand: a space at the end, a line break.
+  EXPECT_STREQ("MAYDAY: Injury - help", mecp::shown("MECP/0/M01 help "));
+  EXPECT_STREQ("MAYDAY: Injury", mecp::shown("MECP/0/M01 "));
+  EXPECT_STREQ("MAYDAY: Injury - help", mecp::shown("MECP/0/M01\nhelp"));
+  mecp::Message m;
+  EXPECT_FALSE(mecp::Message::decode("MECP/0/M01 ", m));   // the decoder itself stays strict
+  EXPECT_TRUE(mecp::decodeTyped("MECP/0/M01 ", m));
+  EXPECT_FALSE(mecp::decodeTyped(nullptr, m));
+  EXPECT_FALSE(mecp::decodeTyped("", m));
 }
 
 TEST(MecpText, CodeTextAndFreeText) {

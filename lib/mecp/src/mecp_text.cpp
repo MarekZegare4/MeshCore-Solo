@@ -154,10 +154,21 @@ const char* codeText(Code code) {
   return nullptr;
 }
 
+bool decodeTyped(const char* s, Message& out) {
+  if (!s) return false;
+  char t[kMaxTextLen + 1];
+  size_t n = strlen(s);
+  if (n >= sizeof(t)) return Message::decode(s, out);   // longer than a message can be
+  for (size_t i = 0; i < n; i++) t[i] = s[i] == '\n' || s[i] == '\r' ? ' ' : s[i];
+  while (n > 0 && (t[n - 1] == ' ' || t[n - 1] == '\t')) n--;
+  t[n] = '\0';
+  return Message::decode(t, out);
+}
+
 const char* freeText(const char* s, const Message& m) {
   if (!s || !m.code_count) return s;
   const char* p = s + kHeaderLen + m.code_count * (kCodeLen + 1) - 1;   // past the last code
-  while (*p == ' ') p++;
+  while (*p == ' ' || *p == '\n' || *p == '\r') p++;
   return p;
 }
 
@@ -165,7 +176,7 @@ size_t readable(const char* s, char* out, size_t n) {
   if (!out || n == 0) return 0;
   out[0] = '\0';
   Message m;
-  if (!Message::decode(s, m)) return 0;
+  if (!decodeTyped(s, m)) return 0;
   size_t o = 0;
   auto put = [&](const char* t) {
     while (*t && o + 1 < n) out[o++] = *t++;
@@ -185,6 +196,7 @@ size_t readable(const char* s, char* out, size_t n) {
   }
   const char* f = freeText(s, m);
   if (f && *f) { put(" - "); put(f); }
+  while (o > 0 && (out[o - 1] == ' ' || out[o - 1] == '\t' || out[o - 1] == '\n' || out[o - 1] == '\r')) out[--o] = '\0';
   return o;
 }
 

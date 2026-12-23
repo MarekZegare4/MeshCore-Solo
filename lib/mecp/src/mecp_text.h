@@ -16,6 +16,11 @@ const char* severityText(Severity s);
 // "Injury" for M01; nullptr for a code not in the table (still a code: show it as sent).
 const char* codeText(Code code);
 
+// Message::decode() for a text a person may have typed: spaces at its end and
+// line breaks, which MECP doesn't allow (v1.5.0 §6.1), don't keep it from being
+// read. An SOS is not to be missed for one.
+bool decodeTyped(const char* s, Message& out);
+
 // The freetext after the codes of `s`, decoded into `m` ("" when there is none).
 const char* freeText(const char* s, const Message& m);
 

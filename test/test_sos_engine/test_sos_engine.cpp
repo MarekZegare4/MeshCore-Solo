@@ -320,6 +320,30 @@ TEST(SosText, AnMecpSos) {
   EXPECT_FALSE(geo::isSos("see MECP/0/B01"));
 }
 
+// Typed by hand: a space after the last word, or a line break. MECP says such a
+// text isn't one of its messages; an SOS is not to be missed for it.
+TEST(SosText, AnMecpSosTypedByHand) {
+  int32_t lat, lon;
+  EXPECT_TRUE(geo::isSos("MECP/0/B01 "));
+  EXPECT_TRUE(geo::isSos("MECP/0/B01 help \t"));
+  EXPECT_TRUE(geo::isSos("MECP/0/B01 help \n"));
+  EXPECT_TRUE(geo::isSos("MECP/0/B01 help\r\nleg broken"));
+  EXPECT_TRUE(geo::isSos("MECP/0/B01\nhelp"));
+  ASSERT_TRUE(geo::parseSos("MECP/0/B01\n50.06143,19.93658 ", lat, lon));
+  EXPECT_EQ(50061430, lat);
+  EXPECT_EQ(19936580, lon);
+  EXPECT_EQ(geo::mecpBeacon("MECP/2/B03 all well "), mecp::Beacon::Cancel);
+  EXPECT_EQ(geo::mecpBeacon("MECP/2/B02 "), mecp::Beacon::Ack);
+  EXPECT_TRUE(geo::parseLocShare("Alice: MECP/3/P05 49.17950,20.08810 ", lat, lon));
+  char label[16];
+  ASSERT_TRUE(geo::parseLatLon("MECP/3/C08 49.17950,20.08810 hut ", lat, lon, label, sizeof(label)));
+  EXPECT_STREQ("hut", label);
+  // Still not one.
+  EXPECT_FALSE(geo::isSos("MECP/0/B0 "));
+  EXPECT_FALSE(geo::isSos("MECP/0/D01 "));
+  EXPECT_FALSE(geo::isSos("   "));
+}
+
 TEST(GeoText, AnMecpPositionIsAShare) {
   int32_t lat, lon;
   ASSERT_TRUE(geo::parseLocShare("MECP/3/P05 50.06143,19.93658", lat, lon));

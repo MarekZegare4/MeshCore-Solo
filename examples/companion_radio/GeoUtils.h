@@ -145,7 +145,7 @@ inline bool parseLatLon(const char* text, int32_t& lat_1e6, int32_t& lon_1e6,
   if (!tag) {
     const char* s = mecpStart(text);
     mecp::Message m;
-    if (s && mecp::Message::decode(s, m) && m.hasCode({ 'C', 8 })) tag = scan = s;   // the header and codes hold no "x.y,"
+    if (s && mecp::decodeTyped(s, m) && m.hasCode({ 'C', 8 })) tag = scan = s;   // the header and codes hold no "x.y,"
   }
 
   for (const char* p = scan; *p; p++) {
@@ -249,14 +249,14 @@ inline bool isSos(const char* text) {
   if (!text) return false;
   if (strncmp(text, SOS_MSG_TAG, strlen(SOS_MSG_TAG)) == 0) return true;
   mecp::Message m;
-  return strncmp(text, "MECP/", 5) == 0 && mecp::Message::decode(text, m) && isMecpSos(m);
+  return strncmp(text, "MECP/", 5) == 0 && mecp::decodeTyped(text, m) && isMecpSos(m);
 }
 
 // An MECP beacon's state in `text` (without the sender's name in front): B02 an
 // SOS acknowledged, B03 one called off. Beacon::None for anything else.
 inline mecp::Beacon mecpBeacon(const char* text) {
   mecp::Message m;
-  if (!text || strncmp(text, "MECP/", 5) != 0 || !mecp::Message::decode(text, m)) return mecp::Beacon::None;
+  if (!text || strncmp(text, "MECP/", 5) != 0 || !mecp::decodeTyped(text, m)) return mecp::Beacon::None;
   return m.beacon();
 }
 
@@ -266,7 +266,7 @@ inline bool parseSos(const char* text, int32_t& lat_1e6, int32_t& lon_1e6) {
   if (!isSos(text)) return false;
   if (text[0] == '[') return parseLatLon(text + strlen(SOS_MSG_TAG), lat_1e6, lon_1e6);
   mecp::Message m;
-  mecp::Message::decode(text, m);
+  mecp::decodeTyped(text, m);
   return mecpLatLon(m, lat_1e6, lon_1e6);
 }
 
@@ -282,7 +282,7 @@ inline bool parseLocShare(const char* text, int32_t& lat_1e6, int32_t& lon_1e6) 
   if (tag) return parseLatLon(tag + strlen(LOCATION_MSG_TAG), lat_1e6, lon_1e6);
   const char* s = mecpStart(text);
   mecp::Message m;
-  if (!s || !mecp::Message::decode(s, m) || !m.hasCode({ 'P', 5 }) || isMecpSos(m)) return false;
+  if (!s || !mecp::decodeTyped(s, m) || !m.hasCode({ 'P', 5 }) || isMecpSos(m)) return false;
   return mecpLatLon(m, lat_1e6, lon_1e6);
 }
 

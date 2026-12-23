@@ -418,7 +418,7 @@ static lv_obj_t* bubble(lv_obj_t* list, const char* from, const char* text, bool
   }
   bool mentions_me;
   mecp::Message mm;   // MECP: in words, a MAYDAY / URGENT outlined red
-  const bool alarm = !own && mecp::Message::decode(text, mm) && mm.severity <= mecp::Severity::Urgent;
+  const bool alarm = !own && mecp::decodeTyped(text, mm) && mm.severity <= mecp::Severity::Urgent;
   msgText(b, mecp::shown(text), own, 238, &mentions_me);
   if (alarm) {
     lv_obj_set_style_border_width(b, 2, 0);
