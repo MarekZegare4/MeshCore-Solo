@@ -24,8 +24,8 @@ struct Code {
 private:
   static constexpr bool isUpper(char c) { return c >= 'A' && c <= 'Z'; }
   static constexpr bool isDigit(char c) { return c >= '0' && c <= '9'; }
-  // A code ends at a space or the end of the string.
-  static constexpr bool isDelimiter(char c) { return c == ' ' || c == '\0'; }
+  // A code ends at a space, a line ending or the end of the string.
+  static constexpr bool isDelimiter(char c) { return c == ' ' || c == '\r' || c == '\n' || c == '\0'; }
   // && stops at the first failure, so a NUL ends the check before anything past it is read.
   static constexpr bool isCode(const char *p) {
     return isUpper(p[0]) && isDigit(p[1]) && isDigit(p[2]) && isDelimiter(p[3]);

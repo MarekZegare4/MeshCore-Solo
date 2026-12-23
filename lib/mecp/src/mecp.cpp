@@ -60,6 +60,23 @@ size_t utf8Next(const char *p, uint32_t &cp) {
   return n;
 }
 
+// Decoders drop at most one trailing line ending before matching: MECP v1.5.0 §6.1, Decoder preprocessing.
+size_t lineLen(const char *s) {
+  size_t len = strlen(s);
+  if (len > 0 && s[len - 1] == '\n') len--;
+  if (len > 0 && s[len - 1] == '\r') len--;
+  return len;
+}
+
+bool hasLineBreak(const char *s, size_t len) {
+  for (const char *p = s; p < s + len;) {
+    uint32_t cp;
+    p += utf8Next(p, cp);
+    if (cp == '\n' || cp == '\f' || cp == '\r' || cp == 0x0085 || cp == 0x2028 || cp == 0x2029) return true;
+  }
+  return false;
+}
+
 // Byte length of the boundary at p, or 0 if there is none.
 size_t boundaryLen(const char *p) {
   if (*p == '\0') return 0;
@@ -153,8 +170,10 @@ Beacon Message::beacon() const {
 bool Message::decode(const char *s, Message &out) {
     if (!s) return false;
 
-  const size_t len = strlen(s);
+  const size_t len = lineLen(s);
   if (len < kHeaderLen || strncmp(s, "MECP/", 5) != 0 || s[6] != '/')
+    return false;
+  if (hasLineBreak(s, len) || s[len - 1] == ' ' || s[len - 1] == '\t')
     return false;
 
   out = Message();

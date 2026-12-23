@@ -61,8 +61,6 @@ TEST(MecpDecode, CodesEndAtFirstTokenThatIsNotACode) {
   EXPECT_EQ(1u, m.code_count);
   ASSERT_TRUE(decode("MECP/0/B01 hello B02", m));
   EXPECT_EQ(1u, m.code_count);
-  ASSERT_TRUE(decode("MECP/0/B01 ", m));
-  EXPECT_EQ(1u, m.code_count);
   ASSERT_TRUE(decode("MECP/0/B01 M0", m));
   EXPECT_EQ(1u, m.code_count);
 }
@@ -80,6 +78,40 @@ TEST(MecpDecode, Rejects) {
   EXPECT_FALSE(decode("MECP/0/B01M01", m));   // missing delimiter
   EXPECT_FALSE(decode("MECP/0/b01", m));      // malformed code
   EXPECT_FALSE(decode("Alice: MECP/0/B01", m));  // channel prefix not stripped
+}
+
+TEST(MecpDecode, IgnoresOneTrailingLineEnding) {
+  Message m;
+  for (const char* s : { "MECP/1/T05 T05 damaged\n", "MECP/1/T05 T05 damaged\r\n", "MECP/1/T05 T05 damaged\r",
+                         "MECP/1/T05 T05\n", "MECP/1/T05 T05\r\n", "MECP/1/T05 T05\r" }) {
+    SCOPED_TRACE(s);
+    ASSERT_TRUE(decode(s, m));
+    EXPECT_EQ(2u, m.code_count);
+  }
+  ASSERT_TRUE(decode("MECP/3/P05 48.6520,20.1305\r\n", m));
+  ASSERT_TRUE(m.hasGPS());
+  EXPECT_NEAR(48.6520, m.gps.lat, 1e-6);
+  EXPECT_NEAR(20.1305, m.gps.lon, 1e-6);
+  EXPECT_FALSE(decode("MECP/1/T05 damaged\n\n", m));
+  EXPECT_FALSE(decode("MECP/1/T05 damaged\n\r", m));
+}
+
+TEST(MecpDecode, RejectsLineBreaks) {
+  Message m;
+  EXPECT_FALSE(decode("MECP/1/T05 foo\nbar", m));
+  EXPECT_FALSE(decode("MECP/1/T05 foo\rbar", m));
+  EXPECT_FALSE(decode("MECP/1/T05 foo\fbar", m));
+  EXPECT_FALSE(decode("MECP/1/T05 foo\xC2\x85" "bar", m));      // U+0085
+  EXPECT_FALSE(decode("MECP/1/T05 foo\xE2\x80\xA8" "bar", m));  // U+2028
+  EXPECT_FALSE(decode("MECP/1/T05 foo\xE2\x80\xA9" "bar", m));  // U+2029
+}
+
+TEST(MecpDecode, RejectsTrailingSpace) {
+  Message m;
+  EXPECT_FALSE(decode("MECP/1/T05 ", m));
+  EXPECT_FALSE(decode("MECP/1/T05 damaged ", m));
+  EXPECT_FALSE(decode("MECP/1/T05 damaged\t", m));
+  EXPECT_FALSE(decode("MECP/1/T05 damaged \n", m));
 }
 
 TEST(MecpDecode, ResetsCodesFromAPreviousDecode) {
