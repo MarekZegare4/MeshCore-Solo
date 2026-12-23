@@ -1,0 +1,16 @@
+name: Idea
+description: Something Solo could do, or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you want to do
+      description: The situation and what is missing, not only the solution.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      placeholder: Heltec V4, one button

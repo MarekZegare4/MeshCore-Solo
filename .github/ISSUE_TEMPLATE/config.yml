@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and quick feedback
+    url: https://discord.com/channels/1495203904898728149/1505294337884553447
+    about: The Solo thread on the MeshCore Discord
+  - name: The mesh itself, repeaters, the phone app
+    url: https://github.com/meshcore-dev/MeshCore/issues
+    about: If it happens on stock MeshCore too, report it there

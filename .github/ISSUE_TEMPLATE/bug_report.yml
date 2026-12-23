@@ -1,0 +1,43 @@
+name: Bug report
+description: Something on the device, in the configurator or in the tools doesn't work as it should
+labels: [bug]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: The board and its screen.
+      placeholder: Wio Tracker L1, 2.13" e-ink
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Solo version
+      description: Settings › About, or `ver` in the console.
+      placeholder: v2.5.2
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened
+      description: What you did, step by step, what you expected and what you got instead. Say if it happens every time.
+    validations:
+      required: true
+  - type: dropdown
+    id: before
+    attributes:
+      label: Did it work in an older version?
+      options:
+        - I don't know
+        - "Yes (say which one above)"
+        - "No"
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: |
+        A screenshot helps (the configurator takes one over USB), and how the phone was connected, if it was.
+        Wio Tracker L2, after a hang or a crash: the report from `meshcore/crash/` on the SD card.
+        Please don't attach a backup: it can hold your device's key and passwords.
