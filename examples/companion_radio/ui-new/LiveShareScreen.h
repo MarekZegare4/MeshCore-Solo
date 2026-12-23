@@ -51,7 +51,7 @@ public:
       if (the_mesh.getChannel(_prefs->loc_share_channel_idx, ch) && ch.name[0])
         snprintf(buf, n, "%s", ch.name);
       else
-        snprintf(buf, n, TR("Ch %d"), (int)_prefs->loc_share_channel_idx);
+        snprintf(buf, n, "%s", TR("none"));
     } else {
       ContactInfo* c = the_mesh.lookupContactByPubKey(_prefs->loc_share_dm_prefix, NodePrefs::FAVOURITE_PREFIX_LEN);
       if (c) snprintf(buf, n, "%s", c->name);

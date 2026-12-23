@@ -33,6 +33,7 @@ import glob
 import json
 import math
 import os
+import plistlib
 import re
 import struct
 import subprocess
@@ -808,8 +809,10 @@ def list_parts(d, key):
     names = []
     for _ in range(100):
         r = d.cli.get(f"get {key} {len(names)}" if names else f"get {key}")
-        more = r.endswith("...")
-        part = [x for x in (r[:-3] if more else r).split(",") if x and x != "none"]
+        part = [] if r == "none" else config.split_names(r)
+        more = part[-1:] == ["..."]
+        if more:
+            part.pop()
         check(part or not more, f"{key}: a part with nothing but '...'")
         names += part
         if not more:
@@ -827,16 +830,17 @@ def t_list_parts(d, out):
         raise Skip("no favourite contacts")
     check(len(set(favs)) == len(favs), f"a name twice in {favs}")
     one = favs[-1]
-    check(d.cli.run(f"set contacts.favourite -{one}") == "OK", "the '-' set")
+    check(d.cli.run(f"set contacts.favourite -{config.esc_name(one)}") == "OK", "the '-' set")
     try:
         check(list_parts(d, "contacts.favourite") == favs[:-1], f"after -{one}")
     finally:
-        check(d.cli.run(f"set contacts.favourite +{one}") == "OK", "the '+' set")
+        check(d.cli.run(f"set contacts.favourite +{config.esc_name(one)}") == "OK", "the '+' set")
     check(list_parts(d, "contacts.favourite") == favs, "not as before after +")
-    if first.endswith("..."):
-        r = d.cli.run(f"set contacts.favourite {favs[0]},...")
+    cut = config.split_names(first)[-1:] == ["..."]
+    if cut:
+        r = d.cli.run(f"set contacts.favourite {config.esc_name(favs[0])},...")
         check(r.startswith("Error, a list read cut short"), f"a cut list set back: {r!r}")
-    return f"{len(favs)} favourites" + (" in parts" if first.endswith("...") else "")
+    return f"{len(favs)} favourites" + (" in parts" if cut else "")
 
 
 @test("key-backup")
@@ -872,12 +876,12 @@ def t_scopes(d, out):
     except DeviceError as e:
         raise Skip(f"no scope commands ({e})")
     default, ch0 = d.cli.get("get scope.default"), d.cli.get("get scope.ch.0")
-    names = [] if was == "none" else was.split(",")
+    names = [] if was == "none" else config.split_names(was)
     if len(names) >= 8:
         raise Skip("the scope list is full")
     check(d.cli.run("set scopes +hwtest") == "OK", "set scopes +hwtest")
     try:
-        check(d.cli.get("get scopes") == ",".join(names + ["hwtest"]), "not added last")
+        check(d.cli.get("get scopes") == ",".join([*map(config.esc_name, names), "hwtest"]), "not added last")
         check(d.cli.run("set scope.ch.0 hwtest") == "OK" and d.cli.get("get scope.ch.0") == "hwtest", "channel 0's pick")
         check(d.cli.run("set scope.default hwtest") == "OK" and d.cli.get("get scope.default") == "hwtest", "the default")
     finally:
@@ -898,10 +902,10 @@ def t_wifi_backup(d, out):
     if "not on this device" in r or r.startswith("Unknown"):
         raise Skip("no saved networks kept here")
     nets = d.cli.get("get wifi.networks")
-    names = [] if nets == "none" else nets.split(",")
+    names = [] if nets == "none" else config.split_names(nets)
     got = []
     for i in range(1, len(names) + 1):
-        got.append(d.cli.get(f"get wifi.net.{i}").split(",", 1)[0])
+        got.append(config.split_wifi(d.cli.get(f"get wifi.net.{i}"))[0])
     check(got == names, f"read {got}, listed {names}")
     check(d.cli.run(f"get wifi.net.{len(names) + 1}").startswith("Error"), "one past the last")
     return f"{len(names)} networks"
@@ -1873,7 +1877,8 @@ def t_trackback(d, out):
 def t_trail_restart(d, out):
     """(L2) The live trail's copy on the card: a trail there and recording after
     a restart; more of it recorded, then a hang: after the watchdog's restart
-    all but the last minute's is there (the copy is written once a minute)."""
+    all but the last minute's is there (the copy is written once a minute);
+    cleared, then a hang at once: it stays away."""
     need_hooks(d)
     if not d.knows("boot") or not d.knows("crash"):
         raise Skip("no trail copy on a card here")
@@ -1901,6 +1906,10 @@ def t_trail_restart(d, out):
         d.hang()
         rec, n3 = trail()
         check(rec == 1 and n3 >= n2, f"after the hang: recording {rec}, {n3} points of {n2}")
+        d.cli.put("trail clear")   # reset: its copy goes at once, not with the next minute's
+        time.sleep(2)
+        d.hang()
+        check(trail() == [0, 0], f"a cleared trail came back after a hang: {trail()}")
     finally:
         d.cli.run("fakegps off")
         d.cli.run("trail off")
@@ -2364,6 +2373,20 @@ def hist_view(d):
     return dict(zip(("open", "sel", "scroll", "count", "base", "total", "older", "ring"), f))
 
 
+def free_channel(d):
+    """A slot with no channel, and what it holds (its name and secret, to put back)."""
+    for i in range(64):
+        try:
+            f = d.dev.ask(bytes([CMD_GET_CHANNEL, i]), RESP_CHANNEL_INFO)   # past any push that comes first
+        except DeviceError as e:
+            if e.code is None:
+                raise
+            break
+        if not f[2:34].split(b"\0")[0]:
+            return i, f[2:50]
+    raise Skip("no free channel slot")
+
+
 @test("history-scroll")
 def t_history_scroll(d, out):
     """A long channel history is one list (Keep messages on): up from the newest past the ring into
@@ -2374,17 +2397,7 @@ def t_history_scroll(d, out):
     if not d.knows("histview") or not has_keys(d):
         raise Skip("no histview / keys (a board without the flash log)")
     keep = d.cli.get("get messages.keep")
-    slot, was = None, None
-    for i in range(64):
-        d.dev.send(bytes([CMD_GET_CHANNEL, i]))
-        f = d.dev.read_frame(d.dev.timeout)
-        if not f or f[0] != RESP_CHANNEL_INFO:
-            break
-        if not f[2:34].split(b"\0")[0]:
-            slot, was = i, f[2:50]
-            break
-    if slot is None:
-        raise Skip("no free channel slot")
+    slot, was = free_channel(d)
     total = 75
     secret = bytes(range(0x40, 0x50))
     try:
@@ -2480,17 +2493,7 @@ def t_thread_scroll(d, out):
     need_hooks(d)
     if not d.knows("thread") or not d.knows("chat 0"):
         raise Skip("no thread / chat hooks (not the L2)")
-    slot, was = None, None
-    for i in range(64):
-        d.dev.send(bytes([CMD_GET_CHANNEL, i]))
-        f = d.dev.read_frame(d.dev.timeout)
-        if not f or f[0] != RESP_CHANNEL_INFO:
-            break
-        if not f[2:34].split(b"\0")[0]:
-            slot, was = i, f[2:50]
-            break
-    if slot is None:
-        raise Skip("no free channel slot")
+    slot, was = free_channel(d)
     total = 120
     try:
         d.dev.ask(bytes([CMD_SET_CHANNEL, slot]) + b"#hwtest".ljust(32, b"\0") + os.urandom(16), RESP_OK)
@@ -2543,6 +2546,50 @@ def t_thread_scroll(d, out):
         shot(d, out, "thread-back.png")
         return (f"{total} messages: up in {len(up_seen)} swipes (window moved {up_moves}x), "
                 f"down in {len(down_seen)} ({down_moves}x), the view never back; 3 in while at the oldest kept it")
+    finally:
+        d.cli.run("idle home")
+        d.dev.ask(bytes([CMD_SET_CHANNEL, slot]) + was[:32] + was[32:48], RESP_OK)
+
+
+@test("message-popup")
+def t_message_popup(d, out):
+    """The L2's message popup with something already typed: Reply puts the name before it (once), Edit
+    takes its place only on a second tap. In a test channel, put back after."""
+    need_hooks(d)
+    if not d.knows("compose") or not d.knows("chat 0"):
+        raise Skip("no compose / chat hooks (not the L2)")
+    slot, was = free_channel(d)
+
+    def tap(text, held=""):
+        xy = d.cli.get(f"find {text}")
+        if xy == "none":
+            shot(d, out, "message-popup-missing.png")
+            raise Fail(f"no {text!r} on the screen")
+        d.cli.put("tap " + xy.replace(",", " ") + held)
+        time.sleep(1.5 if held else 1)
+    typed = lambda: d.cli.get("compose")
+    try:
+        d.dev.ask(bytes([CMD_SET_CHANNEL, slot]) + b"#hwtest".ljust(32, b"\0") + os.urandom(16), RESP_OK)
+        d.cli.put(f"histfill {slot} 0 1")
+        d.cli.put(f"histfill {slot} 1 1 Me")
+        time.sleep(0.5)
+        d.cli.put(f"chat {slot}")
+        time.sleep(1.5)
+        d.cli.get("compose half a thought")
+        for _ in range(2):
+            tap("f000", " 700")   # held: its popup
+            shot(d, out, "message-popup.png")
+            tap("Reply")
+            check(typed() == "@[Bot] half a thought", f"after Reply: {typed()!r}")
+            d.cli.put(f"chat {slot}")   # the keyboard down: the bubbles back in view
+            time.sleep(1)
+            d.cli.get("compose @[Bot] half a thought")
+        tap("f001", " 700")
+        tap("Edit")
+        check(typed() == "@[Bot] half a thought", f"Edit's first tap: {typed()!r}")
+        shot(d, out, "message-popup-edit.png")
+        tap("Replace?")
+        check(typed() == "f001", f"Edit's second tap: {typed()!r}")
     finally:
         d.cli.run("idle home")
         d.dev.ask(bytes([CMD_SET_CHANNEL, slot]) + was[:32] + was[32:48], RESP_OK)
@@ -2788,21 +2835,35 @@ def esp_upload_port(port):
         return port
     sn = info.serial_number.upper()
     want = ":".join(sn[i:i + 2] for i in range(0, len(sn), 2)) if len(sn) == 12 else sn
-    print(f"Download mode on {port} (1200-baud touch)...")
-    try:
-        s = serial.Serial(port, 1200)
-        time.sleep(0.1)
-        s.close()
-    except PORT_GONE:
-        pass
-    end = time.time() + 10
-    while time.time() < end:
-        for p in serial.tools.list_ports.comports():
-            if (p.serial_number or "").upper() == want and "JTAG" in (p.product or ""):
-                time.sleep(0.5)
-                return p.device
-        time.sleep(0.25)
+    for go in range(3):   # the L2 now and then comes back in its app, restarted by a watchdog: touched again
+        print(f"Download mode on {port} (1200-baud touch{', again' if go else ''})...")
+        try:
+            s = serial.Serial(port, 1200)
+            time.sleep(0.1)
+            s.close()
+        except PORT_GONE:
+            pass
+        end = time.time() + 10
+        while time.time() < end:
+            for p in serial.tools.list_ports.comports():
+                if (p.serial_number or "").upper() == want and "JTAG" in (p.product or ""):
+                    time.sleep(0.5)
+                    return p.device
+            time.sleep(0.25)
     sys.exit(f"The board on {port} didn't come up in download mode (no USB-JTAG port with serial {want}).")
+
+
+def mac_locked():
+    """A locked Mac mounts no drive that comes up: loginwindow refuses and ejects
+    it over and over, and resets a bootloader taking an image over serial."""
+    if sys.platform != "darwin":
+        return False
+    r = subprocess.run(["ioreg", "-n", "Root", "-d1", "-a"], capture_output=True)
+    try:
+        users = plistlib.loads(r.stdout).get("IOConsoleUsers", [])
+    except Exception:   # not told: flash as usual
+        return False
+    return any(u.get("CGSSessionScreenIsLocked") for u in users)
 
 
 def flash(env, port, release, switch=False, board=None):
@@ -2824,6 +2885,9 @@ def flash(env, port, release, switch=False, board=None):
     out = build(env, release)
     uf2 = out / "firmware.uf2"
     if uf2.exists():
+        if mac_locked():
+            sys.exit("This Mac is locked: it wouldn't mount the bootloader's drive, and the board would be left\n"
+                     "in its bootloader. Unlock it (and keep it so), then again.")
         before = uf2_volumes()
         vol = None
         # A touch reaches the app, which restarts into the bootloader; the drive

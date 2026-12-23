@@ -1081,7 +1081,14 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     else if (!strcmp(a, "clear")) core.trail.reset();
     else if (!strcmp(a, "save")) { snprintf(reply, n, "> %d", (int)core.trail.save()); return true; }
     else if (!strcmp(a, "load")) { snprintf(reply, n, "> %d", (int)core.trail.load()); return true; }
-    else { snprintf(reply, n, "Error, trail on/off/clear/save/load"); return true; }
+    else if (!strncmp(a, "at ", 3)) {   // point i: "> <lat>,<lon>,<UTC>"
+      const TrailStore& t = core.trail.store();
+      const int i = atoi(a + 3);
+      if (i < 0 || i >= t.count()) { snprintf(reply, n, "Error, no such point"); return true; }
+      snprintf(reply, n, "> %.6f,%.6f,%lu", t.at(i).lat_1e6 / 1e6, t.at(i).lon_1e6 / 1e6, (unsigned long)t.at(i).ts);
+      return true;
+    }
+    else { snprintf(reply, n, "Error, trail on/off/clear/save/load/at <i>"); return true; }
     snprintf(reply, n, "OK");
     return true;
   }
@@ -1212,14 +1219,15 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
   // let the loop write them before the next.
   if (!strncmp(cmd, "histfill ", 9)) {
     int slot = -1, from = 0, k = 0;
-    if (sscanf(cmd + 9, "%d %d %d", &slot, &from, &k) != 3 || slot < 0 || slot >= MAX_GROUP_CHANNELS || k < 1 || k > 12) {
-      snprintf(reply, n, "Error, histfill <slot> <from> <1-12>");
+    char who[12] = "Bot";   // "Me": ours
+    if (sscanf(cmd + 9, "%d %d %d %11s", &slot, &from, &k, who) < 3 || slot < 0 || slot >= MAX_GROUP_CHANNELS || k < 1 || k > 12) {
+      snprintf(reply, n, "Error, histfill <slot> <from> <1-12> [who]");
       return true;
     }
     const uint32_t now = rtc_clock.getCurrentTime();
     char t[24];
     for (int i = 0; i < k; i++) {
-      snprintf(t, sizeof(t), "Bot: f%03d", from + i);
+      snprintf(t, sizeof(t), "%s: f%03d", who, from + i);
       core.addChannelMsg((uint8_t)slot, t, now - 100000 + from + i);
     }
     snprintf(reply, n, "OK");

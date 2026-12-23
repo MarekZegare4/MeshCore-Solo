@@ -19,6 +19,7 @@
 #if FEAT_SD_BACKUP
 
 #include "ui-core/BackupFile.h"
+#include "ui-core/NameList.h"
 #include "LongTask.h"
 #include "TextFit.h"
 #include <helpers/Watchdog.h>
@@ -132,19 +133,18 @@ int MyMesh::bkList(const char* key, char* out, size_t cap) {
     if (count) snprintf(cmd, sizeof(cmd), "get %s %d", key, count);
     else snprintf(cmd, sizeof(cmd), "get %s", key);
     if (!bkGet(cmd, r, sizeof(r))) return count ? count : -1;
-    size_t len = strlen(r);
-    const bool more = len >= 3 && !strcmp(r + len - 3, "...");
-    if (more) r[len - 3] = '\0';
+    bool more = false;   // the last name is "..."
+    for (const char *at = r, *t; *at;) {
+      const int tl = namelist::next(at, t);
+      if (tl == 3 && !*at && !strncmp(t, "...", 3)) { more = true; r[t - r] = '\0'; break; }
+    }
     int got = 0;
-    char* save = nullptr;
-    for (char* t = strtok_r(r, ",", &save); t; t = strtok_r(nullptr, ",", &save)) {
-      while (*t == ' ') t++;
-      size_t tl = strlen(t);
-      while (tl && t[tl - 1] == ' ') t[--tl] = '\0';
-      if (!tl || !strcmp(t, "none")) continue;
-      if (o + tl + 1 > cap) return -1;
-      memcpy(out + o, t, tl + 1);
-      o += tl + 1;
+    for (const char *at = r, *t; *at;) {   // "none" alone is an empty list
+      const int tl = namelist::next(at, t);
+      if (!tl || !strcmp(r, "none")) continue;
+      const int n = namelist::plain(out + o, cap - o, t, tl);
+      if (n < 0) return -1;
+      o += n + 1;
       count++;
       got++;
     }
@@ -193,8 +193,10 @@ void MyMesh::bkSetList(const char* key, const jsonr::Value& want, bkfile::Report
     };
     for (int i = 0; i < count; i++, p = bkNextName(p)) {
       if (pass ? in(p, have, nh) : in(p, wanted, nw)) continue;
-      if (at > head && at + 1 + (int)strlen(p) > head + 120) send();
-      at += snprintf(cmd + at, sizeof(cmd) - at, "%s%s", at > head ? "," : "", p);
+      char esc[namelist::MAX_ESCAPED];
+      const int el = namelist::escape(esc, sizeof(esc), p);
+      if (at > head && at + 1 + el > head + 120) send();
+      at += snprintf(cmd + at, sizeof(cmd) - at, "%s%s", at > head ? "," : "", esc);
     }
     send();
   }
@@ -497,11 +499,12 @@ bool MyMesh::bkWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep) {
       for (int i = 1; i <= n; i++) {
         snprintf(cmd, sizeof(cmd), "get wifi.net.%d", i);
         if (!bkGet(cmd, r, sizeof(r))) { rep.note("WiFi passwords (%.40s)", r); break; }
-        char* comma = strchr(r, ',');
-        if (comma) *comma = '\0';
+        const char* comma = namelist::end(r);
+        char ssid[33];
+        if (namelist::plain(ssid, sizeof(ssid), r, (int)(comma - r)) < 0) continue;
         w.obj();
-        w.key("ssid"); w.str(r);
-        w.key("pass"); w.str(comma ? comma + 1 : "");
+        w.key("ssid"); w.str(ssid);
+        w.key("pass"); w.str(*comma ? comma + 1 : "");
         w.end();
       }
       w.end();
@@ -784,7 +787,9 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
     for (jsonr::Iter it(d["wifi"]); it.next(); ) {
       it.value["ssid"].str(a, sizeof(a));
       it.value["pass"].str(b, sizeof(b));
-      snprintf(cmd, sizeof(cmd), "set wifi.add %s,%s", a, b);
+      char ssid[namelist::MAX_ESCAPED];
+      namelist::escape(ssid, sizeof(ssid), a);
+      snprintf(cmd, sizeof(cmd), "set wifi.add %s,%s", ssid, b);
       char label[48];
       snprintf(label, sizeof(label), "WiFi %.36s", a);
       bkPut(cmd, label, rep);

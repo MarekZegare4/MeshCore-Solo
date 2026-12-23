@@ -3,6 +3,7 @@
 // first. All application state lives in the Core (../ui-core); this class owns
 // only LVGL screens, display power and input. See docs/solo/developer/ui-core.md.
 
+#include "../ui-core/Every.h"
 #include <MeshCore.h>
 #include <Arduino.h>
 #include <helpers/ui/DisplayDriver.h>
@@ -193,6 +194,7 @@ public:
   void mapFlowTick();
   void flowHistoryPopup();
   void flowReplay(int i);   // a history index, -1 all
+  void flowReplayId(uint32_t id);   // the packet with that id, if it's still kept
   void mapFit(int32_t la0, int32_t la1, int32_t lo0, int32_t lo1);
   void mapDownloadPopup();
   // Map areas (MapAreas.h)
@@ -386,7 +388,7 @@ public:
   void conversationNotif(int v);
   void messageMenu(int idx);
   void messagePopupTick();
-  void messageAction(uint8_t act);
+  void messageAction(uint8_t act, lv_obj_t* lbl);
   void chatFold(int which);
   void toggleChatFilter(uint8_t which);
   // DeviceScreen.h
@@ -440,6 +442,8 @@ public:
   void storageClearHistory();
   void storageLiveCap(int idx);
   void storageClearLive();
+  const char* cardInUse() const;   // what needs the card right now, nullptr: it can be let go
+  void cardRelease();
   void storageFormatAsk();    // Storage > Format card: the popup (first confirmation)
   void storageFormatTap(bool go);   // its buttons: Format twice (the second confirmation), or Cancel
   void usbPoll();              // a computer plugged in: offer the SD card as a USB drive
@@ -496,6 +500,8 @@ public:
   void openMessagesList() { showChats(); }   // sim harness
   bool openNodesMap() { openMap(false); return true; }   // sim harness
   void statusBarSync();   // up or hidden, by the screen's title bar (UITask.cpp)
+
+  void keepTrail();   // before the device goes off or restarts
 
 private:
   enum Screen : uint8_t { SCR_HOME, SCR_CHATS, SCR_CONTACTS, SCR_THREAD, SCR_SETTINGS, SCR_NEARBY, SCR_NODE, SCR_MAP, SCR_WIFI, SCR_SETTINGS_NAV, SCR_CLOCK, SCR_RADIO, SCR_CHANNEL_EDIT, SCR_ADMIN, SCR_BOT, SCR_DIAG, SCR_COMPASS, SCR_SCOPES, SCR_REPEATER, SCR_MELODY, SCR_QUICK, SCR_ADMIN_PICK, SCR_OTA, SCR_STORAGE, SCR_GPS, SCR_BATT, SCR_ROUTE, SCR_ROUTE_PICK, SCR_GALLERY, SCR_SOS, SCR_BACKUP };
@@ -687,8 +693,8 @@ private:
   void sleep();
   void toggleMute();
   void takeScreenshot();
-  uint32_t _next_wake_poll_ms = 0;
-  uint32_t _next_touch_poll_ms = 0;   // tap to wake, while the screen is off
+  Every _next_wake_poll;
+  Every _next_touch_poll;   // tap to wake, while the screen is off
   bool _wake_down = false;
   uint32_t _wake_since_ms = 0;   // when the top button went down
   uint32_t autoOffMillis() const;
@@ -725,13 +731,13 @@ private:
   lv_obj_t* _scr = nullptr;          // the screen newScreen() built (active once its slide starts)
   static int screenDepth(Screen s);
   bool     _asleep = false;
-  uint32_t _next_status_ms = 0;
-  uint32_t _next_thread_check_ms = 0;
-  uint32_t _next_thread_ages_ms = 0;
-  uint32_t _next_trackback_ms = 0;
-  uint32_t _next_doze_ms = 0;      // asleep: whether the clock may doze, looked at every 2 s
+  Every _next_status;
+  Every _next_thread_check;
+  Every _next_thread_ages;
+  Every _next_trackback;
+  Every _next_doze;      // asleep: whether the clock may doze, looked at every 2 s
   uint32_t _theme_restart_ms = 0;  // a theme set from the console: restart then (0: none); asleep too
-  uint32_t _next_clock_ms = 0;
+  Every _next_clock;
   uint32_t _clock_pending = 0;   // Clock: the time typed in, while asked about going back
   uint8_t  _settings_page = 0;   // settings::Page shown in SCR_SETTINGS_NAV
   lv_obj_t* _ota_status = nullptr;
@@ -742,7 +748,7 @@ private:
   uint32_t _map_left_ms = 0;          // when the map was left, for dropping live tiles' WiFi
   bool     _admin_from_pick = false;   // Admin opened from its Home tile (back returns there)
   uint16_t _batt_mv = 0;         // smoothed, read every 8 s: the status bar and the low-battery shutdown
-  uint32_t _next_batt_ms = 0;
+  Every _next_batt;
   lv_obj_t* _prune_lbl = nullptr;
   // Screen PIN (DeviceScreen.h): a salted hash in NodePrefs (ui-core/ScreenLock.h)
   bool pinSet() const { return _prefs && screenlock::isSet(*_prefs); }
@@ -797,7 +803,7 @@ private:
   lv_obj_t* _scan_status = nullptr;
   uint32_t  _scan_until_ms = 0;
   uint32_t  _nearby_sig = 0;
-  uint32_t  _next_nearby_ms = 0;
+  Every  _next_nearby;
   bool      _pinging = false;
   uint32_t  _ping_started_ms = 0;
   uint32_t  _ui_started_ms = 0;   // begin(): the side button held soon after is the CLI rescue
@@ -818,8 +824,8 @@ private:
   uint32_t  _route_disc_shown = 0xFFFFFFFF;   // what routeDiscRebuild() drew (routeDiscSig())
   lv_obj_t* _route_keep_btn = nullptr;    // header: Keep (accent while kept)
   uint32_t  _route_shown = 0xFFFFFFFF;     // what routeRebuild() drew (routeSig())
-  uint32_t  _next_route_ms = 0;
-  uint32_t  _next_flow_ms = 0;            // the map's packet flow repaint
+  Every  _next_route;
+  Every  _next_flow;            // the map's packet flow repaint
   uint8_t   _flow_legend_tick = 0;        // its legend, every 10th repaint
   bool      _route_pick = false;         // the nodes map taps repeaters into the route
   bool      _route_show = false;         // the nodes map shows a message's route (_core->hop_route)
@@ -831,14 +837,14 @@ private:
   int       _map_z = 0;             // 0 = not initialised yet
   bool      _map_follow = true;     // keep centred on own position until panned
   bool      _map_pending = false;   // visible tiles still to decode
-  uint32_t  _next_map_marks_ms = 0;
+  Every  _next_map_marks;
   lv_obj_t* _map_area = nullptr;
   lv_obj_t* _map_tiles[6] = {nullptr};
   lv_obj_t* _map_marks = nullptr;
   lv_obj_t* _map_me = nullptr;
   lv_obj_t* _map_zoom_lbl = nullptr;
   lv_obj_t* _map_center_btn = nullptr;   // accent while the map follows you
-  uint32_t  _next_follow_ms = 0;
+  Every  _next_follow;
   lv_obj_t* _map_hint = nullptr;
   lv_obj_t* _map_dl_pill = nullptr;     // download progress over the map
   lv_obj_t* _dl_overlay = nullptr;      // download popup
@@ -854,7 +860,7 @@ private:
   // Navigation map (SCR_MAP with _map_nav)
   bool      _map_nav = false;
   bool      _map_nodes = false;       // opened from Nodes: their markers too, Back returns there
-  uint32_t  _next_nav_bar_ms = 0;
+  Every  _next_nav_bar;
   lv_obj_t* _nav_bar = nullptr;       // target bar along the bottom
   lv_obj_t* _nav_title = nullptr;
   lv_obj_t* _nav_info = nullptr;

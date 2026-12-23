@@ -332,14 +332,45 @@ def capabilities(cli):
         return {"parts": False, "scopes": False}
 
 
+def split_names(line):
+    """The names of a list's line (firmware: ui-core/NameList.h). A comma in a name is "\\,"; a
+    backslash before a comma, before another one or at the end is "\\\\"."""
+    names, cur, i = [], "", 0
+    while i <= len(line):
+        if i == len(line) or line[i] == ",":
+            if cur.strip():
+                names.append(cur.strip())
+            cur = ""
+        elif line[i] == "\\" and line[i + 1:i + 2] in (",", "\\"):
+            i += 1
+            cur += line[i]
+        else:
+            cur += line[i]
+        i += 1
+    return names
+
+
+def esc_name(name):
+    """A name as it stands in a list's line (split_names the other way)."""
+    return re.sub(r"\\(?=[,\\]|$)|,", lambda m: "\\" + m[0], name)
+
+
+def split_wifi(line):
+    """"name,password": the name as in a list, the password as it is."""
+    m = re.match(r"(?:\\[,\\]|[^,])*", line)
+    return "".join(split_names(m[0])), line[m.end() + 1:]
+
+
 def get_list(cli, key, caps):
     """A list read whole ("get <key> <from>" after a part ending in "..."); older firmware gives
     one part, ending in "..." when cut."""
     names = []
     for _ in range(64):
         r = cli.get(f"get {key} {len(names)}" if names else f"get {key}")
-        more = r.endswith("...")
-        part = [x.strip() for x in (r[:-3] if more else r).split(",") if x.strip() and x.strip() != "none"]
+        part = [] if r == "none" else split_names(r)
+        more = part[-1:] == ["..."]
+        if more:
+            part.pop()
         if more and not part:
             break
         names += part
@@ -354,13 +385,13 @@ def set_list(cli, key, want, caps):
     """A list put right by what's on it now: the missing names added, the extra ones taken
     off, a few a request; never cleared first, so a run cut short leaves no list empty."""
     if not caps["parts"]:
-        cli.put(f"set {key} {','.join(want)}" if want else f"set {key} none")
+        cli.put(f"set {key} {','.join(map(esc_name, want))}" if want else f"set {key} none")
         return
     have = get_list(cli, key, caps)
     low = lambda xs: {x.lower() for x in xs}
     add = [w for w in want if w.lower() not in low(have)]
     off = [h for h in have if h.lower() not in low(want)]
-    for sign, names in (("-", off), ("+", add)):
+    for sign, names in (("-", list(map(esc_name, off))), ("+", list(map(esc_name, add)))):
         i = 0
         while i < len(names):
             chunk = [names[i]]
@@ -636,7 +667,7 @@ def export_steps(dev, cli, info, out, password, args):
             if not r.startswith("> "):
                 out["skipped"].append(f"WiFi passwords ({r})")
                 return
-            ssid, _, pw = r[2:].partition(",")
+            ssid, pw = split_wifi(r[2:])
             wifi.append({"ssid": ssid, "pass": pw})
         out["wifi"] = wifi
 
@@ -903,7 +934,7 @@ def apply_steps(dev, cli, d, want, tally, args):
         @add("WiFi networks")
         def _():
             for w in d["wifi"]:
-                run(f"set wifi.add {w['ssid']},{w['pass']}", f"WiFi {w['ssid']}")
+                run(f"set wifi.add {esc_name(w['ssid'])},{w['pass']}", f"WiFi {w['ssid']}")
 
     if "battery" in want:
         s.append(("battery curve", lambda: run(f"set batt.curve {d['battery']['curve']}")))

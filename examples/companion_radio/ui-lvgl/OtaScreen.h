@@ -285,9 +285,8 @@ void UITask::otaAction() {
 // Every loop pass (the install runs on with the screen off).
 void UITask::otaTick() {
   using namespace ota;
-  static uint32_t next = 0;
-  if (s_state == IDLE || (int32_t)(millis() - next) < 0) return;
-  next = millis() + 250;
+  static Every next;
+  if (s_state == IDLE || !next.due(250)) return;
 #if OTA_SUPPORTED
   if (s_state == CONNECTING) {
     int ns = lvport::netState();

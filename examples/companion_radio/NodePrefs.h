@@ -496,6 +496,8 @@ struct NodePrefsFields {
   // "favourite"/starred bit the Messages screen's DM list filter (dm_show_all)
   // already reads, so no separate allow-list storage is needed.
   uint8_t  bot_dm_scope;
+  // A channel index with no channel picked (the bots', live share's).
+  static const uint8_t NO_CHANNEL = 0xFF;
   uint8_t  bot_channel_enabled; // 0=disabled, 1=channel bot active for bot_channel_idx
   uint8_t  bot_channel_idx;     // channel index for channel bot [del→onChannelRemoved]
   char     bot_reply_ch[140];   // auto-reply text for channel

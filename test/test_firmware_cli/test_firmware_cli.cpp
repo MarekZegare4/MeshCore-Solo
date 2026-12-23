@@ -5,6 +5,8 @@
 
 #include "MyMesh.h"
 
+#include "UITask.h"
+#include "../../examples/companion_radio/ui-core/UiCore.h"
 #include "../../examples/companion_radio/i18n/I18n.h"   // the screen's language beside the console's
 
 // The settings console (ui-core/SettingsCli.h) on the whole firmware
@@ -13,6 +15,7 @@
 using namespace fw;
 
 extern MyMesh the_mesh;
+extern UITask ui_task;
 
 static std::string prefsFile() { return readFile("/prefs.json"); }
 
@@ -367,6 +370,92 @@ TEST(SettingsCli, ContactsByName) {
   EXPECT_EQ(cli("set sos.contact1 Alice"), "Error, one of: none here");
 }
 
+// A comma in a name is "\\," in a list (ui-core/NameList.h), so a list read
+// goes back in whole; a backslash is itself but before a comma or at the end.
+TEST(SettingsCli, NamesWithCommas) {
+  ASSERT_EQ(addContact(0xA1, "Doe, Jane"), RESP_OK);
+  ASSERT_EQ(addContact(0xB2, "a\\b\\"), RESP_OK);
+  ASSERT_EQ(addContact(0xC3, " Bob "), RESP_OK);
+  EXPECT_EQ(cli("set contacts.favourite none"), "OK");
+  EXPECT_EQ(cli("set contacts.favourite doe\\, jane,Bob, a\\b\\\\"), "OK");
+  const std::string v = get("contacts.favourite");
+  EXPECT_EQ(v, "Doe\\, Jane,a\\b\\\\, Bob ");
+  EXPECT_EQ(cli("set contacts.favourite " + v), "OK");
+  EXPECT_EQ(get("contacts.favourite"), v);
+  EXPECT_EQ(get("contacts.favourite 1"), "a\\b\\\\, Bob ");
+  EXPECT_EQ(cli("set contacts.favourite -Doe\\, Jane"), "OK");
+  EXPECT_EQ(get("contacts.favourite"), "a\\b\\\\, Bob ");
+  EXPECT_TRUE(startsWith(cli("set contacts.favourite Doe, Jane"), "Error, no contact Doe"));
+  EXPECT_EQ(cli("set contacts.favourite none"), "OK");
+  removeContact(0xA1);
+  removeContact(0xB2);
+  removeContact(0xC3);
+
+  EXPECT_EQ(cli("set radio.preset2 Home, sweet,869.525,250,11,5"), "OK");
+  EXPECT_EQ(get("radio.preset2"), "Home, sweet,869.525,250,11,5");
+  EXPECT_EQ(cli("set radio.preset2 none"), "OK");
+}
+
+// Every channel slot taken: "none" is still none, and a wrong name's reply
+// lists whole names only.
+TEST(SettingsCli, ChannelPickNoneWithAllSlotsTaken) {
+  const std::string was = get("bot.ch1.channel");
+  std::vector<int> mine;
+  for (int i = 0; i < MAX_GROUP_CHANNELS; i++) {
+    ChannelDetails ch;
+    if (!the_mesh.getChannel(i, ch) || ch.name[0]) continue;
+    snprintf(ch.name, sizeof(ch.name), "A channel with a long name %02d", i);
+    memset(ch.channel.secret, i + 1, sizeof(ch.channel.secret));
+    ASSERT_TRUE(the_mesh.setChannel(i, ch));
+    mine.push_back(i);
+  }
+  ASSERT_FALSE(mine.empty());
+  EXPECT_EQ(cli("set bot.ch1.channel none"), "OK");
+  EXPECT_EQ(get("bot.ch1.channel"), "none");
+  for (const char* k : { "bot.ch1.channel", "share.to", "channels.favourite" }) {   // whole names, "..." last
+    const std::string r = cli(std::string("set ") + k + " nowhere at all");
+    EXPECT_TRUE(startsWith(r, "Error, ")) << r;
+    EXPECT_EQ(r.substr(r.size() - 5), ", ...") << r;
+    EXPECT_EQ(r.substr(r.size() - 10, 3), "me ") << r;
+  }
+  for (int i : mine) {
+    ChannelDetails ch;
+    memset(&ch, 0, sizeof(ch));
+    EXPECT_TRUE(the_mesh.setChannel(i, ch));
+  }
+  EXPECT_EQ(cli("set bot.ch1.channel " + was), "OK");
+}
+
+// A channel picked and then removed: none, on or off, so what's put in its
+// slot next isn't picked in its place.
+TEST(SettingsCli, ARemovedChannelIsNoLongerPicked) {
+  const std::string was = get("bot.ch1.channel"), to = get("share.to");
+  int slot = -1;
+  ChannelDetails ch, empty;
+  memset(&empty, 0, sizeof(empty));
+  for (int i = 0; i < MAX_GROUP_CHANNELS && slot < 0; i++) if (the_mesh.getChannel(i, ch) && !ch.name[0]) slot = i;
+  ASSERT_GE(slot, 0);
+  auto put = [&](const char* name) {   // as the app does (CMD_SET_CHANNEL)
+    Frame f(2 + 32 + 16, 0);
+    f[0] = 32;
+    f[1] = (uint8_t)slot;
+    snprintf((char*)&f[2], 32, "%s", name);
+    if (*name) memset(&f[34], 7, 16);
+    return ask(f)[0];
+  };
+  ASSERT_EQ(put("Old"), RESP_OK);
+  EXPECT_EQ(cli("set bot.ch1 off"), "OK");
+  EXPECT_EQ(cli("set bot.ch1.channel Old"), "OK");
+  EXPECT_EQ(cli("set share.to Old"), "OK");
+  ASSERT_EQ(put(""), RESP_OK);
+  ASSERT_EQ(put("New"), RESP_OK);
+  EXPECT_EQ(get("bot.ch1.channel"), "none");
+  EXPECT_EQ(get("share.to"), "none");
+  ASSERT_EQ(put(""), RESP_OK);
+  EXPECT_EQ(cli("set bot.ch1.channel " + was), "OK");
+  EXPECT_EQ(cli("set share.to " + to), "OK");
+}
+
 // Home's favourites: a channel, a contact, or none -- a slot pinned twice
 // moves.
 TEST(SettingsCli, HomeFavourites) {
@@ -573,7 +662,7 @@ TEST(SettingsCli, BatteryCurve) {
 // With no scopes set up (Settings > Radio), there's nothing to pick.
 TEST(SettingsCli, RepeaterScopesNoneSetUp) {
   EXPECT_EQ(get("repeater.scopes"), "none");
-  EXPECT_EQ(cli("set repeater.scopes hills"), "Error, scopes: none set up (Settings > Radio)");
+  EXPECT_EQ(cli("set repeater.scopes hills"), "Error, of: none here");
   EXPECT_EQ(cli("set repeater.scopes none"), "OK");
   EXPECT_EQ(get("repeater.scopes"), "none");
 }
@@ -611,10 +700,102 @@ TEST(SettingsCli, ScopeList) {
   EXPECT_EQ(cli("set scopes -nowhere"), "Error, scopes: *, city");
   EXPECT_EQ(cli("set scope.ch.99 *"), "Error, scope.ch.<0-" + std::to_string(std::min(MAX_GROUP_CHANNELS, 64) - 1) + ">");
 
+  // Long names: a wrong pick's reply names whole ones, and the repeater's own
+  // list is read in parts, as any list.
+  std::string all;
+  for (int i = 0; i < 8; i++) all += (i ? "," : "") + std::string("a scope w/ long name ") + (char)('0' + i);
+  EXPECT_EQ(cli("set scopes " + all.substr(0, 4 * 23 - 1)), "OK");
+  EXPECT_EQ(cli("set scopes +" + all.substr(4 * 23)), "OK");
+  for (const char* c : { "set share.scope none", "set repeater.scopes nowhere", "set scope.ch.0 nowhere" }) {
+    const std::string r = cli(c);
+    EXPECT_TRUE(startsWith(r, "Error, ") && !r.compare(r.size() - 5, 5, ", ...")) << r;
+    EXPECT_LT(r.size(), 176u);
+  }
+  EXPECT_EQ(cli("set repeater.scopes " + all.substr(0, 4 * 23 - 1)), "OK");
+  EXPECT_EQ(cli("set repeater.scopes +" + all.substr(4 * 23)), "OK");
+  std::string got = get("repeater.scopes");
+  EXPECT_EQ(got.substr(got.size() - 4), ",...");
+  const int k = (int)split(got, ',').size() - 1;
+  EXPECT_EQ(got.substr(0, got.size() - 4) + "," + get("repeater.scopes " + std::to_string(k)), all);
+  EXPECT_TRUE(startsWith(cli("set repeater.scopes " + all.substr(0, 22) + ",..."), "Error, a list read cut short"));
+  EXPECT_TRUE(startsWith(cli("opts repeater.scopes"), "> Repeater/"));
+  EXPECT_EQ(cli("set repeater.scopes none"), "OK");
+
   EXPECT_EQ(cli("set scope.ch.1 default"), "OK");
   EXPECT_EQ(cli("set scope.default *"), "OK");
   EXPECT_EQ(cli("set scopes none"), "OK");
   EXPECT_EQ(get("scopes"), "none");
+}
+
+// The clock set back: a contact heard while it ran ahead mustn't keep that
+// time (the next start takes the clock from the newest contact), and the last
+// ones in the table are looked at as well.
+TEST(CompanionCli, ClockSetBackTakesTheContactsWithIt) {
+  const uint32_t now = the_mesh.getRTCClock()->getCurrentTime();
+  ASSERT_TRUE(startsWith(cli("time " + std::to_string(now + 86400 * 30)), "> "));
+  ASSERT_EQ(addContact(0xA1, "Alice"), RESP_OK);
+  ContactInfo* c = the_mesh.lookupContactByPubKey(testKey(0xA1).data(), PUB_KEY_SIZE);
+  ASSERT_NE(c, nullptr);
+  c->lastmod = now + 86400 * 30;
+  ASSERT_TRUE(startsWith(cli("time " + std::to_string(now)), "> "));
+  EXPECT_EQ(c->lastmod, now);
+  removeContact(0xA1);
+}
+
+// An SOS has the GPS on and the repeater at rest for as long as it runs; the
+// user's switches aren't touched, so a save meanwhile (or a restart in the
+// middle of it) keeps them.
+TEST(CompanionCli, AnSosLeavesTheSwitchesAlone) {
+  UiCore& core = ui_task.core();
+  ASSERT_TRUE(core.gpsAvailable());
+  EXPECT_EQ(cli("set gps off"), "OK");
+  EXPECT_EQ(cli("set repeater on"), "OK");
+  EXPECT_TRUE(the_mesh.repeating());
+  core.startSos();
+  EXPECT_TRUE(core.gpsEnabled());
+  EXPECT_FALSE(the_mesh.repeating());
+  EXPECT_EQ(get("gps"), "off");
+  EXPECT_EQ(get("repeater"), "on");
+  core.stopSos();
+  EXPECT_FALSE(core.gpsEnabled());
+  EXPECT_TRUE(the_mesh.repeating());
+
+  // Switched on by the user meanwhile: on it stays, whichever ends first.
+  core.startSos();
+  core.holdGps(UiCore::GPS_FOR_FIX, true);
+  core.stopSos();
+  EXPECT_TRUE(core.gpsEnabled());   // the !gps fix still waits
+  EXPECT_EQ(cli("set gps on"), "OK");
+  core.holdGps(UiCore::GPS_FOR_FIX, false);
+  EXPECT_TRUE(core.gpsEnabled());
+  // Switched off: off, though one of them held it.
+  core.holdGps(UiCore::GPS_FOR_FIX, true);
+  EXPECT_EQ(cli("set gps off"), "OK");
+  EXPECT_FALSE(core.gpsEnabled());
+  core.holdGps(UiCore::GPS_FOR_FIX, false);
+  EXPECT_FALSE(core.gpsEnabled());
+  EXPECT_EQ(cli("set repeater off"), "OK");
+}
+
+// The unlock PIN is typed on the same keyboard as a message: what stood there
+// half written comes back when the prompt closes.
+TEST(CompanionCli, TheUnlockPromptGivesTheKeyboardBack) {
+  ASSERT_EQ(cli("set lock.pin 4321"), "OK");
+  KeyboardWidget& kb = ui_task.keyboard();
+  kb.begin("Half a mess", 40);
+  kb.prompt = "Reply";
+  ui_task.toggleLock();   // locked
+  ui_task.toggleLock();   // the prompt
+  EXPECT_STREQ(kb.buf, "");
+  EXPECT_TRUE(kb.pin_mode);
+  ui_task.toggleLock();   // given up
+  EXPECT_STREQ(kb.buf, "Half a mess");
+  EXPECT_FALSE(kb.pin_mode);
+  EXPECT_EQ(kb.max_len, 40);
+  EXPECT_STREQ(kb.prompt, "Reply");
+  EXPECT_EQ(cli("set lock.pin "), "OK");
+  ui_task.toggleLock();   // no PIN: unlocked
+  kb.begin("");
 }
 
 // ── Saved ───────────────────────────────────────────────────────────────────

@@ -21,6 +21,7 @@
 // Off route past OFF_ENTER_M, back on under OFF_LEAVE_M (no flicker at the
 // edge); the end within ARRIVE_M: finished. Each pushes a RouteAlert event.
 
+#include "Every.h"
 #include "../PlannedRoute.h"
 #include "../GeoUtils.h"
 #include "CourseEngine.h"
@@ -73,8 +74,8 @@ public:
     _resume = resume > 0 ? resume : -1;
     _saved_along = 0;
     _saved_ms = millis();
-    _next_full = 0;
-    _next_poll = 0;
+    _next_full.now();
+    _next_poll.now();
     _state = ON_ROUTE;
     return true;
   }
@@ -127,8 +128,7 @@ public:
 
   void loop() {
     if (!active() || !_course) return;
-    if ((int32_t)(millis() - _next_poll) < 0) return;
-    _next_poll = millis() + POLL_MS;
+    if (!_next_poll.due(POLL_MS)) return;
 
     if (_gen != PlannedRoutes::generation()) {   // replaced or deleted under us
       RouteInfo ri;
@@ -194,8 +194,8 @@ public:
       if (best.seg >= 0 && best.along - _along > JUMP_M) earliestNear(f, s0, s1, best);
     }
     if (_snap || best.d > OFF_ENTER_M) {
-      if (_snap || (int32_t)(millis() - _next_full) >= 0) {
-        _next_full = millis() + FULL_SEARCH_MS;
+      if (_snap || !_next_full.waiting()) {
+        _next_full.in(FULL_SEARCH_MS);
         Cand all, all_ahead;
         scan(f, 0, nseg - 1, all, all_ahead);
         // The nearest (the earliest of equals: a loop's start, not its end), unless
@@ -432,5 +432,5 @@ private:
   int32_t  _t_lat = 0, _t_lon = 0;
   int32_t  _lat0 = 0, _lon0 = 0;
   float    _kx = 0.11132f, _ky = 0.11132f;
-  uint32_t _next_poll = 0, _next_full = 0;
+  Every _next_poll, _next_full;
 };

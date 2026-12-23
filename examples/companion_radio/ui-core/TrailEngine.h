@@ -4,6 +4,7 @@
 // pre-shutdown auto-save, and the recording actions both frontends use
 // (start/stop, reset, save/load of the one saved trail in /trail).
 
+#include "Every.h"
 #include "../Trail.h"
 #include "../GeoUtils.h"
 #include "CourseEngine.h"
@@ -17,8 +18,7 @@ public:
   void loop() {
     if (!_trail.isActive()) _pause_has_ref = false;   // fresh ref on next start
     if (!_trail.isActive() || _prefs == NULL
-        || (int32_t)(millis() - _next_sample_ms) < 0) return;
-    _next_sample_ms = millis() + (uint32_t)TrailStore::SAMPLING_SECS * 1000UL;
+        || !_next_sample.due((uint32_t)TrailStore::SAMPLING_SECS * 1000UL)) return;
     int32_t la, lo;
     if (!_course->currentLocation(la, lo)) return;
 #ifdef TRAIL_FIXED_MIN_DELTA_M   // no point spacing setting: a fixed GPS-jitter gate (the L2)
@@ -140,7 +140,7 @@ private:
   NodePrefs*          _prefs  = nullptr;
   const CourseEngine* _course = nullptr;
   TrailStore _trail;
-  uint32_t _next_sample_ms = 0;
+  Every _next_sample;
   // Auto-pause: _pause_ref is the last position the device was considered
   // "at"; if it doesn't move beyond TRAIL_AUTOPAUSE_MOVE_M for the configured
   // delay, the trail is auto-paused.

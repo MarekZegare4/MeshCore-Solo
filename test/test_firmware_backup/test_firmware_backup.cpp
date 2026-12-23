@@ -236,6 +236,29 @@ TEST(Backup, SavedChangedAndPutBack) {
   cli("set wpt." + std::to_string(wpts0 + 1));
 }
 
+// A name with a comma in a list, and the repeater's own radio and scopes.
+TEST(Backup, NamesWithCommasAndTheRepeatersOwn) {
+  ASSERT_EQ(addContact(0x53, "Doe, Jane"), RESP_OK);
+  ASSERT_EQ(cli("set contacts.favourite Doe\\, Jane"), "OK");
+  ASSERT_EQ(cli("set scopes hills,city"), "OK");
+  ASSERT_EQ(cli("set repeater.scopes city"), "OK");
+  ASSERT_EQ(cli("set repeater.radio 868.1,125,9,6"), "OK");
+  const std::string radio = get("repeater.radio");
+  const std::string file = save();
+
+  ASSERT_EQ(cli("set contacts.favourite none"), "OK");
+  ASSERT_EQ(cli("set repeater.radio 869.525,250,11,5"), "OK");
+  ASSERT_EQ(cli("set scopes none"), "OK");
+  EXPECT_EQ(restore(file).bad, 0);
+  EXPECT_EQ(get("contacts.favourite"), "Doe\\, Jane");
+  EXPECT_EQ(get("scopes"), "hills,city");
+  EXPECT_EQ(get("repeater.scopes"), "city");
+  EXPECT_EQ(get("repeater.radio"), radio);
+
+  ASSERT_EQ(cli("set scopes none"), "OK");
+  removeContact(0x53);
+}
+
 TEST(Backup, SealedHoldsTheKeyAndOpensWithItsPassword) {
   bkfile::Report saved;
   std::string file = save("zaq1@WSX", &saved);

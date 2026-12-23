@@ -95,7 +95,8 @@ static void formatDashVal(uint8_t field, char* val, int val_len, uint16_t batt_m
   in.imperial = imperial;
 #if ENV_INCLUDE_GPS == 1
   in.loc = sensors.getLocationProvider();
-  { NodePrefs* np = the_mesh.getNodePrefs(); in.gps_on = np && np->gps_enabled; }   // off: no stale satellite count
+  const char* gps = sensors.getSettingByKey("gps");   // the module itself: an SOS may have it on
+  in.gps_on = gps && *gps == '1';   // off: no stale satellite count
 #endif
   if (telemetry::isSensor(field)) {
     if (!lpp) {
@@ -637,7 +638,7 @@ class HomeScreen : public UIScreen {
     // (advert / trail / live-share / repeater) stay outside any BT gate — they
     // keep running with Bluetooth off, so their cue must not vanish with it.
     LocationProvider* loc = _sensors ? _sensors->getLocationProvider() : nullptr;
-    bool gps_on  = loc && _node_prefs && _node_prefs->gps_enabled;
+    bool gps_on  = loc && _task->getGPSState();
     bool mute_on = false;
 #ifdef PIN_BUZZER
     mute_on = _task->isBuzzerQuiet();
@@ -664,7 +665,7 @@ class HomeScreen : public UIScreen {
       { _node_prefs && _node_prefs->advert_auto_interval_sec > 0,  &ICON_ADVERT },
       { _task->trail().isActive(),                                 &ICON_TRAIL },
       { _node_prefs && _node_prefs->loc_share_enabled,             &ICON_MAP_CONTACT },
-      { _node_prefs && _node_prefs->client_repeat,                 &ICON_REPEATER },
+      { the_mesh.repeating(),                                      &ICON_REPEATER },
     };
 
     int x = battLeftX;
@@ -695,10 +696,10 @@ class HomeScreen : public UIScreen {
 
   CayenneLPP sensors_lpp;
   int sensors_nb = 0;
-  unsigned long next_sensors_refresh = 0;   // 0: read on the next call
+  Every next_sensors;
 
   void refresh_sensors() {
-    if (!next_sensors_refresh || (int32_t)(millis() - next_sensors_refresh) >= 0) {
+    if (!next_sensors.waiting()) {
       sensors_lpp.reset();
       sensors_nb = 0;
       sensors_lpp.addVoltage(TELEM_CHANNEL_SELF, (float)board.getBattMilliVolts() / 1000.0f);
@@ -710,9 +711,9 @@ class HomeScreen : public UIScreen {
         sensors_nb ++;
       }
 #if AUTO_OFF_MILLIS > 0
-      next_sensors_refresh = (millis() + 5000) | 1; // refresh sensor values every 5 sec
+      next_sensors.in(5000); // refresh sensor values every 5 sec
 #else
-      next_sensors_refresh = (millis() + 60000) | 1; // refresh sensor values every 1 min
+      next_sensors.in(60000); // refresh sensor values every 1 min
 #endif
     }
   }

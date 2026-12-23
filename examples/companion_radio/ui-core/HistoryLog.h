@@ -44,6 +44,8 @@
 // Settings > Messages > Delete after hides what's older at once; the flash is
 // freed a whole segment at a time, once the newest record in it is that old.
 
+#include "Every.h"
+
 class HistoryLog : public HistArchive {
 public:
   static const uint8_t  SEGMENTS = 8;
@@ -77,7 +79,7 @@ public:
     } else if (_fs && hasLog()) {
       scan();   // kept as it is; turned on again, new messages go after it
     }
-    _next_prune = millis() + SAVE_DELAY_MS;
+    _next_prune.in(SAVE_DELAY_MS);
     history->setArchive(this);
   }
 
@@ -103,8 +105,7 @@ public:
       setOffMark(!on);
     }
     if (_dirty && (int32_t)(millis() - _due) >= 0) flush(false);
-    if (_on && (int32_t)(millis() - _next_prune) >= 0) {
-      _next_prune = millis() + PRUNE_EVERY_MS;
+    if (_on && _next_prune.due(PRUNE_EVERY_MS)) {
       prune(_ch);
       prune(_dm);
     }
@@ -874,7 +875,8 @@ private:
   MessageHistory* _history = nullptr;
   FILESYSTEM*     _fs = nullptr;
   bool     _on = false, _dirty = false;
-  uint32_t _due = 0, _next_prune = 0;
+  uint32_t _due = 0;
+  Every _next_prune;
   uint8_t  _unsaved = 0;
   uint32_t _newest = 0;   // the newest timestamp in the log
   uint32_t _seq = 0, _ch_done = 0, _dm_done = 0;   // arc_id: the last given, the last saved

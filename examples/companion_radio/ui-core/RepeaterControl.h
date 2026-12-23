@@ -20,10 +20,16 @@ static const int8_t SNR_MIN = -20, SNR_MAX = 10;   // repeat_min_snr, or REPEAT_
 static void applyPowerSave(const NodePrefs* p) {
   if (!p) return;
 #if FEAT_RX_POWERSAVE
-  radio_driver.setPowerSaving(p->client_repeat ? 0 : p->rx_powersave);
+  radio_driver.setPowerSaving(the_mesh.repeating() ? 0 : p->rx_powersave);
 #else
   radio_driver.setPowerSaving(0);   // see Features.h FEAT_RX_POWERSAVE
 #endif
+}
+
+static void apply(NodePrefs* p) {
+  the_mesh.applyRepeaterRadio();
+  applyPowerSave(p);
+  radioctl::applyApc();
 }
 
 // On: the radio moves to the profile (with one), RX power save and Adaptive
@@ -32,9 +38,12 @@ static void applyPowerSave(const NodePrefs* p) {
 static void setEnabled(NodePrefs* p, bool on) {
   if (!p) return;
   p->client_repeat = on ? 1 : 0;
-  the_mesh.applyRepeaterRadio();
-  applyPowerSave(p);
-  radioctl::applyApc();
+  apply(p);
+}
+// At rest for a while (an SOS), the switch as the user left it.
+static void rest(NodePrefs* p, bool on) {
+  the_mesh.restRepeater(on);
+  apply(p);
 }
 
 // Custom network: relay on the dedicated profile. The first switch to it

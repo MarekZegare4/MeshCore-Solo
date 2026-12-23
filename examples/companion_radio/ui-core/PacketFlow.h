@@ -215,6 +215,11 @@ public:
   int historyCount() const { return _hist ? _hist_n : 0; }
   // i = 0 is the newest.
   const Heard& history(int i) const { return _hist[(_hist_head + HIST - 1 - i) % HIST]; }
+  // Where the packet with `id` is now (new ones move the others on), -1 gone.
+  int historyOf(uint32_t id) const {
+    for (int i = 0; i < historyCount(); i++) if (history(i).id == id) return i;
+    return -1;
+  }
   // Way w of a kept packet with its contacts' indices as they are now (a
   // contact deleted since: -1, the point stays where it was).
   Flow wayNow(const Heard& h, int w) const {

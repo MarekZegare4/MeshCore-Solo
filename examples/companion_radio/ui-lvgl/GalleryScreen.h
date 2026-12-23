@@ -444,6 +444,7 @@ void UITask::galleryOpen(int i) {
     showToast(TR("Can't read this file"));
     return;
   }
+  if (s_view && i != s_cur) askReset();   // "Delete?" was about the one before
   s_cur = i;
   dscInit(s_fdsc, s_full, SW, SH);
   if (!s_view) {

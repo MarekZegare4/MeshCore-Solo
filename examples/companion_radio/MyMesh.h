@@ -190,6 +190,7 @@ public:
       virtual void onSaveFailed() { }
       // Remote bot device actions (!gps/!buzz/!gpioN), gated by bot_actions_* prefs.
       virtual void botSetGPS(bool on) { }
+      virtual void botHoldGPS(bool on) { }   // on while a !gps fix waits, the user's switch untouched
       virtual bool botGpsHeld() { return false; }   // an SOS has the GPS: !gps is refused
       virtual void botBuzz(int seconds) { }
       virtual bool botSetGPIO(int idx, bool on) { return false; }
@@ -324,7 +325,7 @@ protected:
   bool isRepeatLooped(const mesh::Packet* packet) const;
   // Overhear suppression only makes sense while repeating; gated behind its own
   // opt-in pref (Tools > Repeater > Suppress dup).
-  bool wantsOverhearSuppress() const override { return _prefs.client_repeat && _prefs.repeat_suppress_dup; }
+  bool wantsOverhearSuppress() const override { return repeating() && _prefs.repeat_suppress_dup; }
 
   void sendFloodScoped(const TransportKey& scope, mesh::Packet* pkt, uint32_t delay_millis);
   void sendFloodScoped(const ContactInfo& recipient, mesh::Packet* pkt, uint32_t delay_millis=0) override;
@@ -499,9 +500,20 @@ public:
   // you're logged into with admin permission (see ClientACL::isAdmin()). The
   // reply is a text frame (TXT_TYPE_CLI_DATA) delivered via onCommandDataRecv();
   // this just tracks which contact's reply AdminScreen is currently waiting on.
+  // Sent as "~x|<command>": the node puts the prefix on its reply, so a late
+  // one to an earlier command, or one to the app's terminal, isn't taken for
+  // this one's (onCommandDataRecv).
+  static const int ADMIN_TAG_LEN = 3;
   bool sendAdminCommand(const ContactInfo& contact, const char* cmd_text, uint32_t& est_timeout) {
-    if (sendCommandData(contact, rtc_clock.getCurrentTime(), 0, TXT_TYPE_CLI_DATA, cmd_text, est_timeout) == MSG_SEND_FAILED)
+    char tagged[MAX_TEXT_LEN + 1];
+    const size_t len = strlen(cmd_text);
+    if (len + ADMIN_TAG_LEN > MAX_TEXT_LEN) return false;
+    const bool tag = len >= 2;   // shorter, a node takes no prefix
+    _admin_tag = _admin_tag >= 'z' || _admin_tag < 'a' ? 'a' : _admin_tag + 1;
+    if (tag) snprintf(tagged, sizeof(tagged), "~%c|%s", _admin_tag, cmd_text);
+    if (sendCommandData(contact, rtc_clock.getCurrentTime(), 0, TXT_TYPE_CLI_DATA, tag ? tagged : cmd_text, est_timeout) == MSG_SEND_FAILED)
       return false;
+    _admin_tagged = tag;
     memcpy(&ui_pending_admin_reply, contact.id.pub_key, 4);
     return true;
   }
@@ -547,7 +559,10 @@ public:
   // consistent TX power for relay reach, and its feedback sources (own ACKs /
   // own flood echoes) don't fire on forwarded traffic anyway. applyApc() then
   // pins power to the ceiling.
-  bool apcActive() const { return _prefs.tx_apc && !_prefs.client_repeat; }
+  bool apcActive() const { return _prefs.tx_apc && !repeating(); }
+  // Relaying now: the user's switch, but at rest while an SOS runs.
+  bool repeating() const { return _prefs.client_repeat && !_repeat_rest; }
+  void restRepeater(bool rest) { _repeat_rest = rest; }   // the caller applies the radio (rptctl::rest)
 
   // True when the optional repeater radio profile is a valid LoRa config for
   // this radio (freq bounds come from the chip's own validated range).
@@ -788,6 +803,8 @@ private:
   uint32_t ui_pending_login;  // like pending_login, but triggered by on-device UI instead of BLE/USB app
   char pending_login_pw[16];  // password of the in-flight app/USB login, persisted on success for ADV_TYPE_ROOM (see saveRoomPassword)
   uint32_t ui_pending_admin_reply;  // pub_key prefix of the contact AdminScreen's sendAdminCommand() is awaiting a CLI reply from
+  char _admin_tag = 0;          // the last command's prefix letter (sendAdminCommand)
+  bool _admin_tagged = false;   // ... if it went with one
   uint32_t pending_status;
   uint32_t pending_telemetry, pending_discovery;   // pending _TELEMETRY_REQ
   uint32_t _ui_discovery = 0;                       // sendPathDiscovery()'s, answered to _discover_cb
@@ -874,6 +891,7 @@ private:
   unsigned long _next_auto_advert_ms;
   unsigned long _last_auto_advert_ms = 0;
   uint32_t _auto_advert_sec = UINT32_MAX;   // the interval _next_auto_advert_ms was set with
+  bool _repeat_rest = false;                // restRepeater()
   bool _auto_advert_held = false;           // holdAutoAdvert(): an SOS runs (MAX: not yet)
 
   // Per-contact DM reply throttle: a small ring of the most recent recipients so
@@ -897,7 +915,6 @@ private:
   enum { LOCFIX_DEST_CONTACT = 0, LOCFIX_DEST_CHANNEL = 1 };  // CONTACT covers DM and room alike (both reply via sendMessage)
   struct PendingLocFix {
     bool     active;
-    bool     gps_was_on;         // restore to this when done, not unconditionally "off"
     uint32_t deadline_ms;
     uint32_t averaging_until_ms; // 0 while still acquiring; set once the sat threshold is first met
     double   sum_lat, sum_lon;

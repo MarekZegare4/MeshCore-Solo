@@ -660,8 +660,8 @@ void MyMesh::resetPendingBotActions() {
   for (int i = 0; i < 4; i++) _bot_gpio_action[i] = -1;
 }
 
-// Arms the "!gps fix" wait: turns GPS on (remembering whether it already was,
-// so tickLocFix() restores rather than assumes "off"), and resets the
+// Arms the "!gps fix" wait: holds the GPS on (the user's switch stays as
+// it is, and is what's left when tickLocFix() lets go), and resets the
 // averaging accumulator. pub_key is only read for LOCFIX_DEST_CONTACT (DM or
 // room -- both reply via sendMessage, see sendLocFixResult()); pass nullptr
 // for LOCFIX_DEST_CHANNEL.
@@ -675,8 +675,7 @@ void MyMesh::startLocFix(uint8_t dest_type, const uint8_t* pub_key, uint8_t chan
   _loc_fix.sample_count = 0;
   _loc_fix.averaging_until_ms = 0;
   _loc_fix.deadline_ms = futureMillis(_locfix_requested_timeout_ms);
-  _loc_fix.gps_was_on = (_prefs.gps_enabled != 0);
-  if (!_loc_fix.gps_was_on && _listener) _listener->botSetGPS(true);
+  if (_listener) _listener->botHoldGPS(true);
 }
 
 // !gps fix state machine, ticked every MyMesh::loop() while _loc_fix.active.
@@ -725,7 +724,7 @@ void MyMesh::tickLocFix() {
   }
   sendLocFixResult(msg);
 
-  if (!_loc_fix.gps_was_on && _listener) _listener->botSetGPS(false);
+  if (_listener) _listener->botHoldGPS(false);
   _loc_fix.active = false;
 }
 

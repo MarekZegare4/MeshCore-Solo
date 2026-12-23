@@ -29,7 +29,6 @@ static uint32_t s_msg_key = 0;          // ...and its key: a message coming in m
 // open, the message (by time), its "when" line and what else it shows.
 static lv_obj_t* s_msg_overlay = nullptr;
 static lv_obj_t* s_msg_when = nullptr;
-static uint32_t s_msg_ts = 0;
 static uint32_t s_msg_state = 0;
 
 // "14:05  -  12s ago  -  2 hops": when it came and, incoming, how far.
@@ -67,7 +66,9 @@ static void onConvMelody(lv_event_t* e) {
 static void onConvNotif(lv_event_t* e) {
   s_ui->conversationNotif(choiceSelected((lv_obj_t*)lv_event_get_target(e)));
 }
-static void onMsgAction(lv_event_t* e) { s_ui->messageAction((uint8_t)(uintptr_t)lv_event_get_user_data(e)); }
+static void onMsgAction(lv_event_t* e) {
+  s_ui->messageAction((uint8_t)(uintptr_t)lv_event_get_user_data(e), lv_obj_get_child((lv_obj_t*)lv_event_get_current_target(e), 0));
+}
 static void onRoomLoginKb(lv_event_t* e) { s_ui->roomLoginDone(lv_event_get_code(e) == LV_EVENT_READY); }
 
 static void onDMRowHold(lv_event_t* e) {
@@ -331,7 +332,9 @@ void UITask::messageMenu(int idx) {
   uint8_t hops = contactctl::hopCount(packed);
   s_msg_when = label(panel, when, THEME_FONT_SMALL, theme::TEXT_MUTED);
   s_msg_overlay = _nav_overlay;
-  s_msg_ts = ts;
+  lv_obj_add_event_cb(s_msg_overlay, [](lv_event_t* e) {   // a later popup may get the same address
+    if (lv_event_get_target(e) == s_msg_overlay) s_msg_overlay = s_msg_when = nullptr;
+  }, LV_EVENT_DELETE, NULL);
   s_msg_state = packed | (uint32_t)dm_st << 8;
 
   if (m.own && !m.channel) {   // a DM we sent: its end-to-end delivery, in words
@@ -385,16 +388,26 @@ void UITask::messageMenu(int idx) {
   if (route) barButton(acts, i18n::Join(UI_SYMBOL_MAP " ", TR("Route")), onMsgAction, M_ROUTE, false);
 }
 
+// The row the popup's message is in now, by its key: with the page full, a
+// message coming in drops the oldest off the top and every row moves up one.
+// -1: gone from the page.
+static int msgRow() {
+  using namespace convview;
+  for (int r = 0; r < s_th_rows_n && r < s_msg_meta_n; r++)
+    if (s_th_rows[r].key == s_msg_key) return r;
+  return -1;
+}
+
 // The open message popup, every half second on a conversation: the age in
 // its "when" line, and opened anew when the repeaters heard passing it on or
-// its delivery change. Found again by its time (the page may have moved).
+// its delivery change.
 void UITask::messagePopupTick() {
   using namespace convview;
-  if (!_nav_overlay || _nav_overlay != s_msg_overlay) return;
+  if (!s_msg_overlay || _nav_overlay != s_msg_overlay) return;
   const MessageHistory& h = _core->history;
-  for (int i = 0; i < s_msg_meta_n; i++) {
+  const int i = msgRow();
+  if (i >= 0 && s_msg_meta[i].pos >= 0) {
     const MsgMeta& m = s_msg_meta[i];
-    if (m.pos < 0) continue;
     uint32_t ts, state;
     uint8_t packed;
     if (m.channel) {
@@ -405,30 +418,42 @@ void UITask::messagePopupTick() {
       ts = e.timestamp; packed = e.path_len;
       state = packed | (uint32_t)(e.outgoing ? h.dmEffectiveStatus(e) : ACK_NONE) << 8;
     }
-    if (ts != s_msg_ts) continue;
     if (state != s_msg_state) { messageMenu(i); return; }
     char when[64];
     whenText(when, sizeof(when), ts, packed, m.own, _prefs);
     setText(s_msg_when, when);
-    return;
   }
 }
 
-void UITask::messageAction(uint8_t act) {
+// `lbl`: the tapped button's label.
+void UITask::messageAction(uint8_t act, lv_obj_t* lbl) {
   using namespace convview;
-  // Found again by its key: with the page full, a message coming in while the
-  // popup was open dropped the oldest off the top, every row moved up one, and
-  // the index alone acted on the message after this one.
-  s_msg = -1;
-  for (int r = 0; r < s_th_rows_n && r < s_msg_meta_n; r++)
-    if (s_th_rows[r].key == s_msg_key) { s_msg = r; break; }
+  s_msg = msgRow();
   if (s_msg < 0) { navClosePopup(); return; }
   const MsgMeta& m = s_msg_meta[s_msg];
+  // The text as it went: a channel post is filed "Me: ...", a DM as sent.
+  char text[MSG_TEXT_BUF] = "";
+  if ((act == M_RESEND || act == M_EDIT) && m.pos >= 0) {
+    const char* t = m.channel ? s_th_ch[m.pos].text : s_th_dm[m.pos].text;
+    if (m.channel && strncmp(t, "Me: ", 4) == 0) t += 4;
+    snprintf(text, sizeof(text), "%s", t);
+  }
+  // Something else already typed: Edit takes its place only on a second tap.
+  if (act == M_EDIT && _compose_ta) {
+    const char* typed = lv_textarea_get_text(_compose_ta);
+    if (typed[0] && strcmp(typed, text) != 0 && !tapConfirmed(lbl, TR("Replace?"))) return;
+  }
   navClosePopup();
   if (act == M_REPLY && _compose_ta) {
     char pre[40];
     contactctl::replyPrefix(m.from, pre, sizeof(pre));
-    lv_textarea_set_text(_compose_ta, pre);
+    // Before what's typed already, which stays.
+    if (strncmp(lv_textarea_get_text(_compose_ta), pre, strlen(pre)) != 0) {
+      lv_textarea_set_cursor_pos(_compose_ta, 0);
+      lv_textarea_add_text(_compose_ta, pre);
+      if (strncmp(lv_textarea_get_text(_compose_ta), pre, strlen(pre)) != 0) showToast(TR("No room for the name"));   // onComposeInsert
+    }
+    lv_textarea_set_cursor_pos(_compose_ta, LV_TEXTAREA_CURSOR_LAST);
     setKeyboardVisible(true);
   } else if (act == M_TARGET && m.loc >= 0 && m.loc < s_msg_loc_n) {
     const MsgLoc& l = s_msg_locs[m.loc];
@@ -437,11 +462,6 @@ void UITask::messageAction(uint8_t act) {
     snprintf(msg, sizeof(msg), TR("Target: %s"), l.label);
     showToast(msg);
   } else if ((act == M_RESEND || act == M_EDIT) && m.own && m.pos >= 0 && _compose_ta) {
-    // The text as it went: a channel post is filed "Me: ...", a DM as sent.
-    char text[MSG_TEXT_BUF];
-    const char* t = m.channel ? s_th_ch[m.pos].text : s_th_dm[m.pos].text;
-    if (m.channel && strncmp(t, "Me: ", 4) == 0) t += 4;
-    snprintf(text, sizeof(text), "%s", t);
     if (act == M_RESEND) {
       if (sendThreadText(text)) refreshThread();
     } else {
@@ -450,10 +470,10 @@ void UITask::messageAction(uint8_t act) {
     }
   } else if (act == M_ROUTE && m.pos >= 0) {
     // The way our message went to whoever wrote this: from here, to them.
-    const char* text = m.channel ? s_th_ch[m.pos].text : s_th_dm[m.pos].text;
+    const char* reply = m.channel ? s_th_ch[m.pos].text : s_th_dm[m.pos].text;
     int32_t lat, lon;
     const bool own = !m.channel && (_core->course.currentLocation(lat, lon) || _core->fixedPosition(lat, lon));   // a channel's: someone else's way
-    if (!_core->hop_route.show(text, own, lat, lon, m.channel ? nullptr : _thread_key, m.from)) return;
+    if (!_core->hop_route.show(reply, own, lat, lon, m.channel ? nullptr : _thread_key, m.from)) return;
     if (_core->hop_route.points() == 0) { showToast(TR("None of its hops has a position")); _core->hop_route.close(); return; }
     _map_nav = true;   // the nodes map (openMap(false)), with the route's bar
     _map_nodes = true;

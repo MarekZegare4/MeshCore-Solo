@@ -189,7 +189,7 @@ so its documentation applies:
 | --- | --- |
 | `get radio`, `set radio 869.525,250,11,5` | Frequency, bandwidth, SF and CR, applied at once |
 | `get repeater.radio`, `set repeater.radio 869.525,62.5,8,8` | The repeater's own frequency, bandwidth, SF and CR (Repeater › Relay on: Custom; `set repeater.network Custom`), applied at once while it relays on them |
-| `get repeater.scopes`, `set repeater.scopes alps,tatry`, `set repeater.scopes none` | The scopes the repeater relays besides the default one (Repeater › Extra scopes), by name from the scope list (Settings › Radio) |
+| `get repeater.scopes`, `set repeater.scopes alps,tatry`, `set repeater.scopes none` | The scopes the repeater relays besides the default one (Repeater › Extra scopes), by name from the scope list (Settings › Radio); `+` and `-` as for the other lists below |
 | `get tx`, `set tx 14` | TX power in dBm |
 | `get af` / `set af`, `get dutycycle` / `set dutycycle` | Airtime factor, or the same as a duty cycle in % |
 | `rxdelay`, `int.thresh`, `cad`, `radio.rxgain`, `path.hash.mode`, `multi.acks` | The advanced radio options, with `get` / `set` |
@@ -275,6 +275,11 @@ A number works too: the position in the list (`set telemetry.base 2`), or a
 stored value such as seconds or millivolts (`set display.off 60`,
 `set batt.shutdown 3300`). A wrong value answers with the ones that fit.
 Factory reset and the node's keys are not in the console.
+
+In a list, and in the network's name of `wifi.add` and `wifi.net`, a comma
+that belongs to a name is written `\,`, and a backslash before a comma, before
+another backslash or at the end of a name `\\`: `set contacts.muted Home\, sweet`
+is one contact, "Home, sweet".
 
 Since Solo 2.5.1 a list too long for one reply ends in `...`. The names
 before it are complete; `get <key> <from>` goes on from name number `<from>`

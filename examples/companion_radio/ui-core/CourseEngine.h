@@ -10,6 +10,7 @@
 // A calibrated compass (Compass.h), where the board has one, comes first:
 // it knows which way the device faces, standing still too.
 
+#include "Every.h"
 #include "../GeoUtils.h"
 #include "Compass.h"
 
@@ -19,8 +20,7 @@ public:
   void setCompass(const Compass* c) { _compass = c; }
 
   void loop() {
-    if ((int32_t)(millis() - _next_sample_ms) < 0) return;
-    _next_sample_ms = millis() + 1000UL;
+    if (!_next_sample.due(1000UL)) return;
     int32_t lat, lon;
     if (currentLocation(lat, lon)) {
       _fix_lat = lat; _fix_lon = lon; _fix_ms = millis(); _had_fix = true;
@@ -128,5 +128,5 @@ private:
   Fix      _ring[RING];
   uint8_t  _head = 0, _count = 0;
   mutable int _deg = -1;         // last good heading (cached by currentCourse), -1 = none yet
-  uint32_t _next_sample_ms = 0;
+  Every _next_sample;
 };

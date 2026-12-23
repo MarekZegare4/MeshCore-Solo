@@ -381,7 +381,7 @@ void UITask::buildNavControls(lv_obj_t* body) {
   lv_label_set_recolor(_nav_rec, true);
   lv_obj_move_to_index(_nav_rec, 0);
   lv_obj_set_hidden(_nav_rec, true);
-  _next_nav_bar_ms = 0;
+  _next_nav_bar.in(0);
   navmap::s_eta.reset();
   refreshNavBar();
 }
@@ -1377,16 +1377,18 @@ bool UITask::saveTrailToCard(char* name_out, size_t n) {
 namespace navmap {
 static const char* const LIVE_TRAIL = "/sdcard/trails/.live.trl";
 static const long TRAIL_HDR = 12;   // a trail file's header (TrailStore::writeTo): magic, version, flags, count (uint16), time (uint32)
-static uint32_t s_j_gen = 0xFFFFFFFF, s_j_seq = 0, s_j_next = 0, s_j_full_at = 0;
+static uint32_t s_j_gen = 0xFFFFFFFF, s_j_seq = 0, s_j_full_at = 0;
+static Every s_j_next;
 static int s_j_n = 0;
 static uint8_t s_j_rec = 0;   // the "recording" byte last written
 }
 
 bool UITask::trailJournalTick(bool now) {
   using namespace navmap;
-  if (!now && (int32_t)(millis() - s_j_next) < 0) return true;
-  s_j_next = millis() + 60000;
   TrailStore& ts = _core->trail.store();
+  if (ts.empty() && s_j_n) now = true;   // reset: its copy goes at once, or a restart within the minute brought it back
+  if (now) s_j_next.in(60000);
+  else if (!s_j_next.due(60000)) return true;
   int n = ts.count();
   uint8_t rec = ts.isActive() ? 1 : 0;
   bool same = ts.gen() == s_j_gen && ts.seq() == s_j_seq && n == s_j_n;

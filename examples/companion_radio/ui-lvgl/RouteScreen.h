@@ -15,9 +15,17 @@ enum : uint8_t { RT_ADD, RT_MAP, RT_TRACE, RT_SAVE, RT_PIN, RT_PROBE };
 enum : uint8_t { OP_UP, OP_DOWN, OP_DEL, OP_SEL };
 
 static const int PICK_MAX = 96;
-struct Pick { uint16_t idx; float km; };   // raw contact index, distance (<0: no position)
+struct Pick { uint16_t idx; float km; uint8_t key[4]; };   // raw contact index and its key prefix, distance (<0: no position)
 static Pick* s_pick = psramBuf<Pick>(PICK_MAX);
 static int s_pick_n = 0;
+
+// The contact of row i. Its index may be another's by now (one deleted since):
+// found by its key then.
+static bool pickContact(int i, ContactInfo& c) {
+  const Pick& p = s_pick[i];
+  if (the_mesh.getContactByIdx(p.idx, c) && memcmp(c.id.pub_key, p.key, sizeof(p.key)) == 0) return true;
+  return MessageHistory::contactByPrefix(p.key, c);
+}
 
 static int cmpPick(const void* a, const void* b) {
   float x = ((const Pick*)a)->km, y = ((const Pick*)b)->km;
@@ -392,11 +400,11 @@ void UITask::routeAct(uint8_t act) {
       break;
     case routeview::RT_TRACE:
       if (R.state() == PathEditor::RUNNING) R.cancelTrace();
-      else if (R.trace()) _next_route_ms = millis() + 200;
+      else if (R.trace()) _next_route.in(200);
       routeRebuild();
       break;
     case routeview::RT_PROBE:
-      if (R.probe()) _next_route_ms = millis() + 200;
+      if (R.probe()) _next_route.in(200);
       routeRebuild();
       break;
     case routeview::RT_PIN:
@@ -438,20 +446,27 @@ void UITask::buildRoutePick() {
   int32_t mlat, mlon;
   bool own = _core->course.currentLocation(mlat, mlon);
   routeview::s_pick_n = 0;
-  for (int i = 0; i < the_mesh.getNumContacts() && routeview::s_pick_n < routeview::PICK_MAX; i++) {
+  for (int i = 0; i < the_mesh.getNumContacts(); i++) {
     ContactInfo c;
     if (!the_mesh.getContactByIdx(MAX_ANON_CONTACTS + i, c) || c.type != ADV_TYPE_REPEATER) continue;
     bool has_pos = c.gps_lat != 0 || c.gps_lon != 0;
-    routeview::s_pick[routeview::s_pick_n++] = { (uint16_t)(MAX_ANON_CONTACTS + i),
-                                                 own && has_pos ? geo::haversineKm(mlat, mlon, c.gps_lat, c.gps_lon) : -1.0f };
+    routeview::Pick p = { (uint16_t)(MAX_ANON_CONTACTS + i),
+                          own && has_pos ? geo::haversineKm(mlat, mlon, c.gps_lat, c.gps_lon) : -1.0f, {} };
+    memcpy(p.key, c.id.pub_key, sizeof(p.key));
+    // In its place by distance; the list full, the farthest drops off.
+    int at = routeview::s_pick_n;
+    while (at > 0 && routeview::cmpPick(&p, &routeview::s_pick[at - 1]) < 0) at--;
+    if (at >= routeview::PICK_MAX) continue;
+    if (routeview::s_pick_n < routeview::PICK_MAX) routeview::s_pick_n++;
+    memmove(&routeview::s_pick[at + 1], &routeview::s_pick[at], (routeview::s_pick_n - 1 - at) * sizeof(routeview::Pick));
+    routeview::s_pick[at] = p;
   }
-  qsort(routeview::s_pick, routeview::s_pick_n, sizeof(routeview::Pick), routeview::cmpPick);
   static const vlist::Kind ROW = {
     theme::ROW_H,
     [](lv_obj_t* list) { return vRow(list, onRoutePickRow, NULL); },
     [](lv_obj_t* row, intptr_t i) {
       ContactInfo c;
-      if (!the_mesh.getContactByIdx(routeview::s_pick[i].idx, c)) { rowSet(row, "?", NULL); return; }
+      if (!routeview::pickContact((int)i, c)) { rowSet(row, "?", NULL); return; }
       char sub[40] = "";
       float km = routeview::s_pick[i].km;
       if (km >= 0) geo::fmtDist(sub, sizeof(sub), km, (s_ui->_prefs && s_ui->_prefs->units_imperial));
@@ -470,7 +485,7 @@ void UITask::buildRoutePick() {
 void UITask::routePick(int row) {
   if (row < 0 || row >= routeview::s_pick_n) return;
   ContactInfo c;
-  if (!the_mesh.getContactByIdx(routeview::s_pick[row].idx, c)) return;
+  if (!routeview::pickContact(row, c)) return;
   PathEditor& R = _core->route;
   if (R.full()) { showToast(TR("The route is full")); return; }
   if (!R.addRepeater(c.id.pub_key)) { showToast(TR("Already the last hop, or the node itself")); return; }

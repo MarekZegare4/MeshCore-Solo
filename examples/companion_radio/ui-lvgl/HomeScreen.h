@@ -152,7 +152,7 @@ static bool s_fitted = false;   // homeMapFit() ran for this map
 static int s_z = mapview::DEFAULT_Z;
 static double s_cx = 0, s_cy = 0;   // centre, in tiles at s_z
 static bool s_pending = false;
-static uint32_t s_next_fit_ms = 0;
+static Every s_next_fit;
 static mapview::Grid s_grid;   // under the tiles, as on the map
 
 // The trail and the followed route (or Track back), over the tiles and under
@@ -943,8 +943,7 @@ void UITask::homeMapLayout() {
 void UITask::homeMapLoop() {
   using namespace home::mini;
   if (!s_area || home::s_touching) return;
-  if ((int32_t)(millis() - s_next_fit_ms) >= 0) {
-    s_next_fit_ms = millis() + 5000;
+  if (s_next_fit.due(5000)) {
     if (homeMapFit()) homeMapLayout();
   }
   if (mapview::pollTiles()) homeMapLayout();

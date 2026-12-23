@@ -575,8 +575,8 @@ class SettingsScreen : public UIScreen {
 #endif
 #if KB_HAS_ALT_KEY
     } else if (item == KEYBOARD_ALT_LETTERS) {
-      char alt[24];
-      kbAltLettersLabel(p ? p->keyboard_alt_letters : 0, alt, sizeof(alt));
+      char alt[24] = "";
+      if (p) settings::optAltLetters(p->keyboard_alt_letters, alt, sizeof(alt), *p);
       val(TR("Alt letters"), alt);
 #endif
 #if FEAT_DISPLAY_ROTATION_SETTING

@@ -289,10 +289,14 @@ static bool onRemoved(NodePrefs* p, uint8_t idx) {
   bool changed = false;
   for (int s = 0; s < NodePrefs::BOT_CH_SLOTS; s++) {
     NodePrefs::BotCh b = p->botCh(s);
-    if (*b.enabled && *b.idx == idx) { *b.enabled = 0; changed = true; }
+    if (*b.idx == idx) { *b.enabled = 0; *b.idx = NodePrefs::NO_CHANNEL; changed = true; }   // off too: turned on later it mustn't answer in the next one here
   }
   // Fail closed: a share whose channel is gone stops rather than picking another.
-  if (p->loc_share_target_type == 0 && p->loc_share_channel_idx == idx) { p->loc_share_enabled = 0; changed = true; }
+  if (p->loc_share_channel_idx == idx) {
+    if (p->loc_share_target_type == 0) p->loc_share_enabled = 0;
+    p->loc_share_channel_idx = NodePrefs::NO_CHANNEL;
+    changed = true;
+  }
   uint64_t m = 1ULL << idx;
   if (p->ch_notif_melody_set & m) { p->ch_notif_melody_set &= ~m; p->ch_notif_melody_2 &= ~m; changed = true; }
   if (p->ch_notif_override & m)   { p->ch_notif_override &= ~m; p->ch_notif_muted &= ~m; changed = true; }

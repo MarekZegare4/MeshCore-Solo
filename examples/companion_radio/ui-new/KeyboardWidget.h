@@ -256,15 +256,6 @@ static const char* const* const KB_ACCENT_VARIANTS = kbd::LATIN_VARIANTS;
 
 // The keyboard driver's Alt+<letter> codes (KEY_ALT_LETTER, helpers/ui/
 // UIScreen.h) are kbd::ALT_KEYS' keys.
-#if KB_HAS_ALT_KEY
-// Settings > Keyboard > Alt letters' value: Auto / Off / Accents / a language.
-static inline void kbAltLettersLabel(uint8_t v, char* out, size_t n) {
-  if (v == kbd::ALT_AUTO)     snprintf(out, n, "%s", TR("Auto"));
-  else if (v == kbd::ALT_OFF) snprintf(out, n, "%s", TR("Off"));
-  else if (v == kbd::ALT_ALL || v >= kbd::ALT_SETTING_COUNT) snprintf(out, n, "%s", TR("Accents"));
-  else snprintf(out, n, "%s", kbd::ALT_LANGS[v - kbd::ALT_FIRST_LANG].name);
-}
-#endif
 static_assert(sizeof(kbd::ALT_KEYS) == sizeof(KEY_ALT_LETTERS) && sizeof(kbd::ALT_KEYS) == KEY_ALT_COUNT + 1,
               "KEY_ALT_LETTERS must be kbd::ALT_KEYS");
 static int findAccentGroup(char base) { return kbd::latinGroup(base); }

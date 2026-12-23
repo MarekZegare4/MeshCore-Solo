@@ -11,6 +11,7 @@
 #include "Battery.h"
 #include "BotCommands.h"
 #include "Favourites.h"   // Home's favourite slots
+#include "NameList.h"
 
 namespace settingscli {
 
@@ -55,6 +56,7 @@ enum XKind : uint8_t { XK_TEXT, XK_LIST, XK_PICK };
   X(XH_FAV5, SEC_HOME, "Favourite 5", XK_PICK) X(XH_FAV6, SEC_HOME, "Favourite 6", XK_PICK) \
   X(XR_PRE1, SEC_RADIO_ADV, "Preset 1", XK_TEXT) X(XR_PRE2, SEC_RADIO_ADV, "Preset 2", XK_TEXT) \
   X(XR_PRE3, SEC_RADIO_ADV, "Preset 3", XK_TEXT) X(XR_PRE4, SEC_RADIO_ADV, "Preset 4", XK_TEXT) \
+  X(XT_RADIO, SEC_RPT, "Its own radio (freq,bw,sf,cr)", XK_TEXT) X(XT_SCOPES, SEC_RPT_RELAYS, "Extra scopes", XK_LIST) \
   X(XK_PIN, SEC_DISPLAY, "New screen PIN (empty: none)", XK_TEXT) \
   X(XW_NETS, SEC_WIFI, "Saved networks", XK_LIST)     X(XW_ADD, SEC_WIFI, "Add a network (name,password)", XK_TEXT) \
   /* the frontend's (UiCoreHost::FrontKey), in its order */ \
@@ -119,6 +121,8 @@ static const Key KEYS[] = {
   K("repeater.skip.adverts", repeat_skip_adverts), K("repeater.max.hops", repeat_max_hops),
   K("repeater.yield", repeat_delay_boost), K("repeater.min.snr", repeat_min_snr),
   K("repeater.skip.dups", repeat_suppress_dup), K("repeater.scope.only", repeat_scope_only),
+  KX("repeater.radio", XT_RADIO),   // got and set in MyMeshCli.h; here for "keys" and "opts"
+  KX("repeater.scopes", XT_SCOPES),
   K("bot.ch1", bot_channel_enabled), KX("bot.ch1.channel", XB_CH1_CHANNEL), K("bot.ch1.commands", bot_commands_ch),
   KX("bot.ch1.allowed", XB_CH1_ALLOWED), K("bot.ch1.actions", bot_actions_ch),
   KX("bot.ch1.trigger", XB_CH1_TRIGGER), KX("bot.ch1.reply", XB_CH1_REPLY),
@@ -224,11 +228,13 @@ static const char* const DAYS[7] = { "sun", "mon", "tue", "wed", "thu", "fri", "
 static bool chanList(uint8_t id) { return id == XS_CHANNELS || (id >= XN_FAV && id <= XN_MEL2); }
 static int xListCount(uint8_t id) {
   if (id == XW_NETS) return s_host && s_host->savedWifiCount() > 0 ? s_host->savedWifiCount() : 0;
+  if (id == XT_SCOPES) return the_mesh.scopeList().count;
   return chanList(id) ? 64 : id == XA_DAYS ? 7 : botcmd::COUNT;
 }
 static bool xListName(uint8_t id, int i, char* out, size_t n) {
   if (id == XA_DAYS) { snprintf(out, n, "%s", DAYS[i]); return true; }
   if (id == XW_NETS) { const char* w = s_host ? s_host->savedWifiName(i) : nullptr; snprintf(out, n, "%s", w ? w : ""); return w != nullptr; }
+  if (id == XT_SCOPES) { snprintf(out, n, "%s", the_mesh.scopeList().name((uint8_t)(i + 1))); return true; }
   if (!chanList(id)) { snprintf(out, n, "%s", botcmd::CMDS[i].name); return true; }
   ChannelDetails ch;
   if (!the_mesh.getChannel(i, ch) || !ch.name[0]) return false;
@@ -238,6 +244,7 @@ static bool xListName(uint8_t id, int i, char* out, size_t n) {
 static uint64_t xListGet(const NodePrefs* p, uint8_t id) {
   if (id == XS_CHANNELS) return p->sos_ch_mask;
   if (id == XA_DAYS) return p->alarm_repeat_mask;
+  if (id == XT_SCOPES) return p->repeat_extra_scope_mask;   // bit i: the scope list's entry i + 1
   if (id == XN_FAV) return p->ch_fav_bitmask;
   if (id == XW_NETS) return xListCount(id) ? ((uint64_t)1 << xListCount(id)) - 1 : 0;   // every one saved
   if (id == XN_UNSAVED) return p->ch_no_save;
@@ -250,6 +257,7 @@ static uint64_t xListGet(const NodePrefs* p, uint8_t id) {
 static void xListSet(NodePrefs* p, uint8_t id, uint64_t on) {
   if (id == XS_CHANNELS) p->sos_ch_mask = on;
   else if (id == XA_DAYS) p->alarm_repeat_mask = (uint8_t)(on & 0x7F);
+  else if (id == XT_SCOPES) { p->repeat_extra_scope_mask = (uint16_t)on; the_mesh.rebuildRepeatScopes(); }
   else if (id == XN_FAV) p->ch_fav_bitmask = on;
   else if (id == XW_NETS) {   // only forgets: wifi.add adds
     for (int i = xListCount(id) - 1; i >= 0; i--) if (!(on >> i & 1)) s_host->forgetSavedWifi(i);
@@ -304,17 +312,6 @@ static int channelSlot(const char* name) {
     if (!the_mesh.getChannel(slot, ch)) break;
     if (ch.name[0] && !strcasecmp(ch.name, name)) return slot;
   }
-  return -1;
-}
-// "none" for a channel pick (the bot's channel, Live share's): these keep a
-// slot, and get reads "none" while that slot is empty, so none is a slot with
-// no channel in it -- the one picked already when it is empty, else the first
-// empty one; -1 when every slot holds a channel.
-static int emptyChannelSlot(int current) {
-  ChannelDetails ch;
-  if (current >= 0 && the_mesh.getChannel(current, ch) && !ch.name[0]) return current;
-  for (int slot = 0; slot < 64 && the_mesh.getChannel(slot, ch); slot++)
-    if (!ch.name[0]) return slot;
   return -1;
 }
 static bool contactKey(uint8_t type, const char* name, uint8_t* key) {
@@ -436,10 +433,8 @@ static bool xPickSet(NodePrefs* p, uint8_t id, const char* name) {
   }
   if (!strcasecmp(name, "none") && slot < 0) {   // a channel pick back to none, as get reads it
     uint8_t& idx = id == XL_TO ? p->loc_share_channel_idx : id == XB_CH1_CHANNEL ? p->bot_channel_idx : p->bot_ch2_idx;
-    const int empty = emptyChannelSlot(id == XL_TO && p->loc_share_target_type == 1 ? -1 : idx);
-    if (empty < 0) return false;
     if (id == XL_TO) p->loc_share_target_type = 0;
-    idx = (uint8_t)empty;
+    idx = NodePrefs::NO_CHANNEL;
     return true;
   }
   if (id == XL_TO) {   // a channel of that name first, else a contact
@@ -453,18 +448,16 @@ static bool xPickSet(NodePrefs* p, uint8_t id, const char* name) {
   return true;
 }
 
-// The next name of a list "a, b,c" at `at` (moved past it): where it starts
-// and its length, spaces round it left out; 0 when only commas were left.
-static int nextName(const char*& at, const char*& name) {
-  while (*at == ' ' || *at == ',') at++;
-  name = at;
-  while (*at && *at != ',') at++;
-  const char* t = at;
-  while (t > name && t[-1] == ' ') t--;
-  return (int)(t - name);
-}
-static bool sameName(const char* s, const char* name, int len) {
-  return (int)strlen(s) == len && !strncasecmp(s, name, len);
+// A list's names (ui-core/NameList.h: a comma in a name is "\,").
+static int nextName(const char*& at, const char*& name) { return namelist::next(at, name); }
+static bool sameName(const char* s, const char* name, int len) { return namelist::same(s, name, len); }
+
+// The choices in an error's reply: a name that doesn't fit is left out whole
+// and "..." put last; false then.
+static bool addChoice(char* reply, int& o, int n, const char* sep, const char* nm) {
+  if (o + (int)strlen(sep) + (int)strlen(nm) >= n - 5) { snprintf(reply + o, n - o, "%s...", sep); return false; }
+  o += snprintf(reply + o, n - o, "%s%s", sep, nm);
+  return true;
 }
 
 // Lists of contacts (favourites, and the per-contact sound overrides): too
@@ -509,11 +502,13 @@ static bool contactOfList(uint8_t id, const ContactInfo& c) {
 static const char LIST_CUT[] = "...";
 static bool listAdd(char* reply, int& o, int n, bool& any, int& skip, const char* nm) {
   if (skip > 0) { skip--; return true; }
-  if (o + (any ? 1 : 0) + (int)strlen(nm) >= n - (int)sizeof(LIST_CUT)) {
+  char esc[namelist::MAX_ESCAPED];
+  namelist::escape(esc, sizeof(esc), nm);
+  if (o + (any ? 1 : 0) + (int)strlen(esc) >= n - (int)sizeof(LIST_CUT)) {
     snprintf(reply + o, n - o, "%s%s", any ? "," : "", LIST_CUT);
     return false;
   }
-  o += snprintf(reply + o, n - o, "%s%s", any ? "," : "", nm);
+  o += snprintf(reply + o, n - o, "%s%s", any ? "," : "", esc);
   any = true;
   return true;
 }
@@ -607,13 +602,12 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
   if (x.kind == XK_LIST && listCut(v)) { snprintf(reply, n, "Error, a list read cut short (ends in %s): name all of it, or change it on the device", LIST_CUT); return; }
   if (contactList(id)) {
     if (!contactListSet(p, id, v, reply, n)) return;
-  } else if (id == XW_ADD) {   // "name,password": up to the first comma the network's name
-    const char* c = strchr(v, ',');
-    const int nl = c ? (int)(c - v) : (int)strlen(v);
-    if (!nl || nl > 32 || (c && strlen(c + 1) > 64)) { snprintf(reply, n, "Error, name,password (a name up to 32, a password up to 64)"); return; }
+  } else if (id == XW_ADD) {   // "name,password": up to the first comma the network's name (its own ones "\\,")
+    const char* c = namelist::end(v);
     char ssid[33];
-    memcpy(ssid, v, nl); ssid[nl] = '\0';
-    s_host->addSavedWifi(ssid, c ? c + 1 : "");
+    const int nl = namelist::plain(ssid, sizeof(ssid), v, (int)(c - v));
+    if (nl <= 0 || (*c && strlen(c + 1) > 64)) { snprintf(reply, n, "Error, name,password (a name up to 32, a password up to 64)"); return; }
+    s_host->addSavedWifi(ssid, *c ? c + 1 : "");
   } else if (id == XK_PIN) {   // 4-8 digits (the L2 takes up to 8), empty: none
     const size_t len = strlen(v);
     bool digits = len >= 4 && len <= 8;
@@ -624,7 +618,9 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
     NodePrefs::UserRadioPreset& u = p->user_radio_presets[id - XR_PRE1];
     if (!*v || !strcasecmp(v, "none")) u.name[0] = '\0';
     else {
-      const char* c = strchr(v, ',');
+      const char* c = nullptr;   // the comma after the name (which may have its own): the fourth from the end
+      int commas = 0;
+      for (const char* q = v + strlen(v); q > v && commas < 4; ) if (*--q == ',' && ++commas == 4) c = q;
       char* e = nullptr;
       const float f = c ? strtof(c + 1, &e) : 0;
       const float b = e && *e == ',' ? strtof(e + 1, &e) : 0;
@@ -661,11 +657,10 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
     snprintf(t, cap, "%s", v);
   } else if (x.kind == XK_PICK) {
     if (!xPickSet(p, id, v)) {
-      int o = snprintf(reply, n, "Error, one of: ");
+      int o = snprintf(reply, n, "Error, one of: "), i = 0;
       char nm[40];
-      for (int i = 0; xPickName(id, i, nm, sizeof(nm)) && o < n - 1; i++) o += snprintf(reply + o, n - o, "%s%s", i ? ", " : "", nm);
-      if (!o || reply[o - 2] == ':') snprintf(reply + o, n - o, "none here");
-      else if (!strcasecmp(v, "none")) snprintf(reply + o, n - o, " (none: no empty channel slot left)");
+      while (xPickName(id, i, nm, sizeof(nm)) && addChoice(reply, o, n, i ? ", " : "", nm)) i++;
+      if (!i) snprintf(reply + o, n - o, "none here");
       return;
     }
   } else {   // a list: what's named is on, the rest off ("none": all off); "+" / "-" as contactListSet
@@ -682,8 +677,12 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
         if (hit < 0) {
           int o = snprintf(reply, n, "Error, of: ");
           bool first = true;
-          for (int i = 0; i < xListCount(id) && o < n - 1; i++)
-            if (xListName(id, i, nm, sizeof(nm))) { o += snprintf(reply + o, n - o, "%s%s", first ? "" : ", ", nm); first = false; }
+          for (int i = 0; i < xListCount(id); i++) {
+            if (!xListName(id, i, nm, sizeof(nm))) continue;
+            if (!addChoice(reply, o, n, first ? "" : ", ", nm)) break;
+            first = false;
+          }
+          if (first) snprintf(reply + o, n - o, "none here");
           return;
         }
         on |= (uint64_t)1 << hit;
@@ -702,7 +701,7 @@ static void xOpts(NodePrefs* p, uint8_t id, char* reply, int n) {
   int o = snprintf(reply, n, "> %s/%s|%s|", settings::pageTitle(settings::sectionPage(x.section)),
                    settings::sectionTitle(x.section), x.label);
   if (x.kind == XK_TEXT) {
-    int cap = id == XA_TIME ? 6 : id == XC_HOME ? 24 : id == XK_PIN ? 9 : radioPreset(id) ? 48 : id == XW_ADD ? 98 : 0;
+    int cap = id == XA_TIME ? 6 : id == XC_HOME ? 24 : id == XK_PIN ? 9 : id == XT_RADIO ? 32 : radioPreset(id) ? 48 : id == XW_ADD ? 98 : 0;
     if (!cap) xText(p, id, cap);
     snprintf(reply + o, n - o, "#text:%d", cap - 1);
     return;
@@ -1097,47 +1096,6 @@ static bool battCurve(NodePrefs* p, const char* cmd, char* reply, int n) {
   return true;
 }
 
-// The scopes the repeater relays besides the default (Repeater > Extra
-// scopes, repeat_extra_scope_mask): "get repeater.scopes" is "> a,b" (or
-// "> none"), "set repeater.scopes a,b" picks those by name, "none" clears.
-// The names are the scope list's (Settings > Radio), which differs per device.
-static bool repeaterScopes(NodePrefs* p, const char* cmd, char* reply, int n) {
-  const bool set = !strncmp(cmd, "set repeater.scopes", 19) && (cmd[19] == ' ' || !cmd[19]);
-  if (!set && strcmp(cmd, "get repeater.scopes")) return false;
-  const ScopeList& sl = the_mesh.scopeList();
-  if (!set) {
-    int o = snprintf(reply, n, "> ");
-    bool any = false;
-    for (uint8_t i = 0; i < sl.count && o < n - 1; i++)
-      if (rptctl::extraScope(p, i)) { o += snprintf(reply + o, n - o, "%s%s", any ? "," : "", sl.name(i + 1)); any = true; }
-    if (!any) snprintf(reply + o, n - o, "none");
-    return true;
-  }
-  const char* a = cmd[19] ? cmd + 20 : "";
-  uint16_t mask = 0;
-  if (*a && strcmp(a, "none")) {
-    for (const char* name; *a;) {
-      const int len = nextName(a, name);
-      if (!len) continue;
-      int hit = -1;
-      for (uint8_t i = 0; i < sl.count; i++)
-        if (sameName(sl.name(i + 1), name, len)) { hit = i; break; }
-      if (hit < 0) {
-        int o = snprintf(reply, n, "Error, scopes: ");
-        if (!sl.count) snprintf(reply + o, n - o, "none set up (Settings > Radio)");
-        for (uint8_t i = 0; i < sl.count && o < n - 1; i++) o += snprintf(reply + o, n - o, "%s%s", i ? ", " : "", sl.name(i + 1));
-        return true;
-      }
-      mask |= (uint16_t)(1u << hit);
-    }
-  }
-  p->repeat_extra_scope_mask = mask;
-  the_mesh.rebuildRepeatScopes();
-  the_mesh.savePrefs();
-  snprintf(reply, n, "OK");
-  return true;
-}
-
 // The scope list itself (Settings > Radio > Scope; a scope's key is a hash
 // of its name, so names are all of it), for a backup:
 //   get scopes [from]        > hills,city   (or none; "*" is always there; parts as a list's)
@@ -1155,7 +1113,7 @@ static int scopeIdx(const char* name, int len) {
 static void scopeChoices(char* reply, int n) {
   const ScopeList& sl = the_mesh.scopeList();
   int o = snprintf(reply, n, "Error, scopes: *");
-  for (uint8_t i = 1; i <= sl.count && o < n - 1; i++) o += snprintf(reply + o, n - o, ", %s", sl.name(i));
+  for (uint8_t i = 1; i <= sl.count && addChoice(reply, o, n, ", ", sl.name(i)); i++) { }
 }
 static bool scopesCli(NodePrefs* p, const char* cmd, char* reply, int n) {
   const ScopeList& sl = the_mesh.scopeList();
@@ -1176,7 +1134,8 @@ static bool scopesCli(NodePrefs* p, const char* cmd, char* reply, int n) {
     for (const char *a = none ? "" : v, *nm; *a;) {   // checked before anything changes
       const int len = nextName(a, nm);
       if (!len) continue;
-      if (len >= (int)sizeof(ScopeEntry::name) || (len == 1 && *nm == '*')) { snprintf(reply, n, "Error, a scope's name: 1 to %d bytes, not *", (int)sizeof(ScopeEntry::name) - 1); return true; }
+      char name[sizeof(ScopeEntry::name)];
+      if (namelist::plain(name, sizeof(name), nm, len) < 0 || (len == 1 && *nm == '*')) { snprintf(reply, n, "Error, a scope's name: 1 to %d bytes, not *", (int)sizeof(ScopeEntry::name) - 1); return true; }
       const int at = scopeIdx(nm, len);
       if (mode == LIST_REMOVE && at < 0) { scopeChoices(reply, n); return true; }
       if (mode != LIST_REMOVE) { if (at < 0) adds++; else kept++; }
@@ -1199,7 +1158,7 @@ static bool scopesCli(NodePrefs* p, const char* cmd, char* reply, int n) {
       if (mode == LIST_REMOVE) { if (at > 0) the_mesh.removeScope((uint8_t)at); continue; }
       if (at >= 0) continue;
       char name[sizeof(ScopeEntry::name)];
-      memcpy(name, nm, len); name[len] = '\0';
+      namelist::plain(name, sizeof(name), nm, len);
       the_mesh.addScope(name);
     }
     the_mesh.rebuildRepeatScopes();
@@ -1278,10 +1237,9 @@ static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
   if (waypoints(core, cmd, reply, n)) return true;
   if (chatHistory(core, cmd, reply, n)) return true;
   if (battCurve(p, cmd, reply, n)) return true;
-  if (repeaterScopes(p, cmd, reply, n)) return true;
   if (scopesCli(p, cmd, reply, n)) return true;
   // "get wifi.net.<n>": saved network n (from 1) as "name,password", what
-  // "set wifi.add" takes back; over USB only (a password for the network,
+  // "set wifi.add" takes back (a comma in the name "\,"); over USB only (a password for the network,
   // not this device's: Bluetooth pairing doesn't stand for the cable).
   if (!strncmp(cmd, "get wifi.net.", 13)) {
     if (!s_host || s_host->savedWifiCount() < 0) { snprintf(reply, n, "Error, not on this device"); return true; }
@@ -1296,7 +1254,9 @@ static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
     const char* ssid = *e || e == cmd + 13 ? nullptr : s_host->savedWifiName((int)i - 1);
     const char* pass = ssid ? s_host->savedWifiPass((int)i - 1) : nullptr;
     if (!ssid) { snprintf(reply, n, "Error, wifi.net.<1-%d>", s_host->savedWifiCount()); return true; }
-    snprintf(reply, n, "> %s,%s", ssid, pass ? pass : "");
+    char esc[namelist::MAX_ESCAPED];
+    namelist::escape(esc, sizeof(esc), ssid);
+    snprintf(reply, n, "> %s,%s", esc, pass ? pass : "");
     return true;
   }
 #ifdef PIN_BUZZER

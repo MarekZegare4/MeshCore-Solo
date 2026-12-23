@@ -48,7 +48,7 @@ static int s_nfiles = 0;
 static volatile int s_file_i = 0;        // the file going now
 static volatile uint32_t s_sent_b = 0, s_size_b = 0;
 static uint32_t s_since = 0;             // WiFi connect start
-static uint32_t s_next_auto = 0;         // no try on its own before this (millis)
+static Every s_next_auto;         // no try on its own before this (millis)
 static bool s_we_joined = false;         // the WiFi was brought up for this: let go after
 
 static bool sdReady() { return lvport::mountStorage(); }
@@ -223,7 +223,7 @@ void UITask::coverageBegin() {
   char fw[32];
   snprintf(fw, sizeof(fw), "solo-%s", FIRMWARE_VERSION);
   _core->coverage.begin(_prefs, covup::DIR, covup::sdReady, "wio-l2", fw, mac);
-  covup::s_next_auto = millis() + 60000;   // not in the first minute: the start has enough to do
+  covup::s_next_auto.in(60000);   // not in the first minute: the start has enough to do
 }
 
 // "Upload now", or on its own (auto). False when it can't start (said why, when asked).
@@ -274,9 +274,8 @@ void UITask::coverageStartTask() {
 void UITask::coverageTick() {
   using namespace covup;
   if (!_prefs || !_core->coverage.available()) return;
-  static uint32_t next = 0;
-  if ((int32_t)(millis() - next) < 0) return;
-  next = millis() + 500;
+  static Every next;
+  if (!next.due(500)) return;
   if (s_state == CONNECTING) {
     int ns = lvport::netState();
     if (ns == lvport::NET_UP) coverageStartTask();
@@ -289,11 +288,10 @@ void UITask::coverageTick() {
     crashlog::note("cov %s", s_state == DONE ? "sent" : "failed");
     if (s_we_joined && !wifiInUse() && !mapview::s_dl.liveNet() && !_wifi_scanning) lvport::netEnd();
     s_we_joined = false;
-    s_next_auto = millis() + (s_state == FAILED ? COV_AUTO_RETRY_MS : 60000);
+    s_next_auto.in(s_state == FAILED ? COV_AUTO_RETRY_MS : 60000);
     s_state = IDLE;
     if (_screen == SCR_SETTINGS_NAV && _settings_page == PG_COVERAGE) buildSchemaSettings();
-  } else if (s_state == IDLE && _prefs->cov_auto && (int32_t)(millis() - s_next_auto) >= 0) {
-    s_next_auto = millis() + 60000;   // looked again in a minute (a file finished meanwhile)
+  } else if (s_state == IDLE && _prefs->cov_auto && s_next_auto.due(60000)) {   // looked again in a minute (a file finished meanwhile)
     if (_core->coverage.pending(nullptr, 0) > 0 && !wifiInUse() && !_wifi_scanning) coverageUpload(false);
   }
   // The page's live line while it's open.

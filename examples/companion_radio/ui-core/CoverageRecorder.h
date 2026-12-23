@@ -91,6 +91,13 @@ public:
   // the others (recording, if on, goes on in a new one).
   void finishNow() { if (_on && _file) finish(); }
 
+  // The storage is about to go (the card lent or formatted): the file being
+  // written closed, gone on with once it's back (tick -> startup()).
+  void pause() {
+    if (_file) { fclose(_file); _file = nullptr; }
+    _started = false;
+  }
+
   // A packet the radio heard (MyMesh::logRx), with the fix now (`have`: one at all).
   void onPacket(const mesh::Packet* pkt, float snr, float rssi, bool have, const Fix& f, uint32_t t) {
     if (!wanted(have, f, t)) return;
@@ -118,8 +125,7 @@ public:
     if (!_on || !_prefs) return;
     const bool ready = _ready && _ready();
     if (!ready) {
-      if (_file) { fclose(_file); _file = nullptr; }   // the card went: what's written stays, resumed when it's back
-      _started = false;
+      pause();   // the card went: what's written stays, resumed when it's back
       return;
     }
     if (!_started) { _started = true; startup(); }
@@ -547,9 +553,9 @@ private:
     if (rows == 0) { remove(path); return; }
     FILE* f = fopen(path, "a");
     if (!f) return;
-    for (int i = 0; i < the_mesh.getNumContacts(); i++) {
-      ContactInfo c;
-      if (!the_mesh.getContactByIdx(i, c) || c.type != ADV_TYPE_REPEATER || (!c.gps_lat && !c.gps_lon)) continue;
+    ContactInfo c;
+    for (int idx = MAX_ANON_CONTACTS; the_mesh.getContactByIdx(idx, c); idx++) {
+      if (c.type != ADV_TYPE_REPEATER || (!c.gps_lat && !c.gps_lon)) continue;
       bool heard = false;
       for (int j = 0; j < nh && !heard; j++) heard = memcmp(c.id.pub_key, hops[j].h, hops[j].n) == 0;
       if (!heard) continue;

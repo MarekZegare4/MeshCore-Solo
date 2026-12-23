@@ -90,6 +90,31 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
              text(0), text(top), text(s_th_rows_n - 1));
     return true;
   }
+  // "find <text>": "> <x>,<y>" of the middle of the topmost label in view with
+  // that text in it (popups before the screen under them), for "tap".
+  if (!strncmp(command, "find ", 5) && command[5]) {
+    struct Seek { const char* t; lv_obj_t* at; } sk = { command + 5, nullptr };
+    auto walk = [](lv_obj_t* o, void* u) -> lv_obj_tree_walk_res_t {
+      Seek* k = (Seek*)u;
+      if (lv_obj_is_hidden(o)) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
+      if (lv_obj_check_type(o, &lv_label_class) && strstr(lv_label_get_text(o), k->t) && lv_obj_is_visible(o)) k->at = o;   // the last drawn is on top
+      return LV_OBJ_TREE_WALK_NEXT;
+    };
+    lv_obj_tree_walk(lv_layer_top(), walk, &sk);
+    if (!sk.at) lv_obj_tree_walk(lv_screen_active(), walk, &sk);
+    if (!sk.at) { snprintf(reply, n, "> none"); return true; }
+    lv_area_t a;
+    lv_obj_get_coords(sk.at, &a);
+    snprintf(reply, n, "> %d,%d", (int)(a.x1 + a.x2) / 2, (int)(a.y1 + a.y2) / 2);
+    return true;
+  }
+  // "compose": what's typed in the open conversation's field; "compose <text>" puts it there.
+  if (!strcmp(command, "compose") || !strncmp(command, "compose ", 8)) {
+    if (_screen != SCR_THREAD || !_compose_ta) { snprintf(reply, n, "Error, no field open"); return true; }
+    if (command[7]) lv_textarea_set_text(_compose_ta, command + 8);
+    snprintf(reply, n, "> %s", lv_textarea_get_text(_compose_ta));
+    return true;
+  }
   if (!strcmp(command, "shot")) {
     takeScreenshot();
     snprintf(reply, n, "> %s", _toast ? lv_label_get_text(lv_obj_get_child(_toast, 0)) : "");

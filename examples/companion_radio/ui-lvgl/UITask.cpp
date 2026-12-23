@@ -343,8 +343,7 @@ void UITask::loop() {
   trailJournalTick();   // the live trail's copy on the card, once a minute
   routeImportTick();   // a GPX read in the background goes to its slot
   themeRestartTick();  // a theme set from the console, asleep or not
-  if ((int32_t)(millis() - _next_trackback_ms) >= 0) {   // following a route or the trail back, on any screen
-    _next_trackback_ms = millis() + 1000;
+  if (_next_trackback.due(1000)) {   // following a route or the trail back, on any screen
     navPollRoute();   // the map and bar keep up
   }
 
@@ -354,8 +353,7 @@ void UITask::loop() {
     lvport::cpuSlow(!cpuNeeded());
     styleBatchEnd();   // a screen built this pass: its style refreshes, once (Widgets.h)
     lv_next = lv_timer_handler();
-  } else if ((int32_t)(millis() - _next_doze_ms) >= 0) {   // the screen off: doze on battery
-    _next_doze_ms = millis() + 2000;
+  } else if (_next_doze.due(2000)) {   // the screen off: doze on battery
     lvport::cpuDoze(dozeOk());
   }
   styleBatchEnd();   // (asleep: built by a message or an alarm, not drawn yet)
@@ -382,8 +380,7 @@ void UITask::pollButtons() {
   s_sim_btn_click = s_sim_btn_hold = s_sim_wake = false;
 #endif
 #if defined(SEEED_WIO_TRACKER_L2)
-  if ((int32_t)(millis() - _next_wake_poll_ms) >= 0) {   // an I2C read on the expander
-    _next_wake_poll_ms = millis() + 50;
+  if (_next_wake_poll.due(50)) {   // an I2C read on the expander
     bool down = board.readWakeButton();
     wake_press = down && !_wake_down;
     wake_release = !down && _wake_down;
@@ -449,8 +446,7 @@ void UITask::pollButtons() {
 void UITask::autoSleep() {
   if (_asleep) {
     // Tap to wake (off: the top button only). An I2C read on the touch panel.
-    if (_tap_wake && (int32_t)(millis() - _next_touch_poll_ms) >= 0) {
-      _next_touch_poll_ms = millis() + 50;
+    if (_tap_wake && _next_touch_poll.due(50)) {
       if (lvport::touched()) { lvport::swallowTouch(); wake(); }
     }
   } else {
@@ -505,8 +501,7 @@ void UITask::debugProbes() {
 // The open screen's own refreshes, each at its pace; the status bar and the
 // open pages' readings once a second. Only with the screen on.
 void UITask::pollScreen() {
-  if ((int32_t)(millis() - _next_status_ms) >= 0) {
-    _next_status_ms = millis() + 1000;
+  if (_next_status.due(1000)) {
     refreshStatusBar();
     refreshLock();
     if (_screen == SCR_HOME) refreshHome();
@@ -521,9 +516,8 @@ void UITask::pollScreen() {
   else if (locked()) lockPoll();
   else if (_screen == SCR_HOME) { homeSwipePoll(); homeMapLoop(); }
   else if (_screen == SCR_GALLERY) galleryTick();
-  if ((_screen == SCR_NEARBY || _screen == SCR_NODE) && (int32_t)(millis() - _next_nearby_ms) >= 0) {
+  if ((_screen == SCR_NEARBY || _screen == SCR_NODE) && _next_nearby.due(_scanning ? 250 : 2000)) {
     // Scan results trickle in over a few seconds: poll fast while scanning.
-    _next_nearby_ms = millis() + (_scanning ? 250 : 2000);
     if (_scanning && (int32_t)(millis() - _scan_until_ms) >= 0) _scanning = false;
     if (_screen == SCR_NEARBY) {
       refreshNearbyList();
@@ -537,24 +531,20 @@ void UITask::pollScreen() {
   if (_screen == SCR_WIFI) pollWifiScan();
   if (_screen == SCR_STORAGE) pollStorage();
   if (_screen == SCR_ADMIN) adminPoll();
-  if (_screen == SCR_ROUTE && (int32_t)(millis() - _next_route_ms) >= 0) {
-    _next_route_ms = millis() + 200;
+  if (_screen == SCR_ROUTE && _next_route.due(200)) {
     routePoll();
   }
   roomPoll();
-  if (_screen == SCR_CLOCK && (int32_t)(millis() - _next_clock_ms) >= 0) {
-    _next_clock_ms = millis() + 100;   // stopwatch tenths
+  if (_screen == SCR_CLOCK && _next_clock.due(100)) {   // stopwatch tenths
     refreshClock();
   }
-  if (_screen == SCR_MELODY && (int32_t)(millis() - _next_clock_ms) >= 0) {
-    _next_clock_ms = millis() + 30;    // the playing note's highlight keeps up
+  if (_screen == SCR_MELODY && _next_clock.due(30)) {    // the playing note's highlight keeps up
     refreshMelody();
   }
-  if (_screen == SCR_THREAD && (int32_t)(millis() - _next_thread_check_ms) >= 0) {
-    _next_thread_check_ms = millis() + 500;
+  if (_screen == SCR_THREAD && _next_thread_check.due(500)) {
     uint32_t sig = threadSignature();
     if (_thread_dirty || sig != _thread_sig) refreshThread();
-    else if ((int32_t)(millis() - _next_thread_ages_ms) >= 0) refreshThreadAges();
+    else if (!_next_thread_ages.waiting()) refreshThreadAges();
     messagePopupTick();
   }
 }
@@ -576,10 +566,15 @@ uint32_t UITask::idleMillis(uint32_t lv_next) {
   return lv_next < 10 ? lv_next : 10;   // LVGL's next timer: a refresh, an animation, input
 }
 
+// The live trail to where the next start finds it.
+void UITask::keepTrail() {
+  if (!trailJournalTick(true)) _core->trail.onShutdown();   // no card: the internal slot, if enabled
+}
+
 void UITask::shutdown(bool restart) {
   s_prefs_dirty_ms = s_prefs_save_at = 0;
   saveBeforeShutdown();
-  if (!trailJournalTick(true)) _core->trail.onShutdown();   // no card: the internal slot, if enabled
+  keepTrail();
 #if BATT_LEARN
   if (!restart) _core->battLearnOnPowerOff();   // a restart keeps the run, to go on
 #endif
@@ -595,9 +590,9 @@ void UITask::shutdown(bool restart) {
 // Settings > Power > Battery shutdown (NodePrefs::low_batt_mv), as
 // ui-new does it: a smoothed reading every 8 s, never while on USB power.
 void UITask::checkLowBattery() {
-  if ((int32_t)(millis() - _next_batt_ms) < 0) return;
+  if (_next_batt.waiting()) return;
   if (!_board->isBattReadSafe(millis())) return;   // a transmit's sag isn't the charge: next pass
-  _next_batt_ms = millis() + 8000;
+  _next_batt.in(8000);
   uint16_t raw = getBattMilliVolts();
   if (raw > 0) _batt_mv = battEma(_batt_mv, raw);
 #if BATT_LEARN
@@ -1118,7 +1113,7 @@ void UITask::refreshStatusBar() {
   if (_prefs && _prefs->advert_auto_interval_sec > 0) icons[n++] = { UI_SYMBOL_RADIO, theme::ACCENT };
   if (_core->trail.isActive()) icons[n++] = { UI_SYMBOL_ROUTE, theme::ACCENT };
   if (_prefs && _prefs->loc_share_enabled) icons[n++] = { UI_SYMBOL_PIN, theme::ACCENT };
-  if (_prefs && _prefs->client_repeat) icons[n++] = { LV_SYMBOL_LOOP, theme::ACCENT };
+  if (the_mesh.repeating()) icons[n++] = { LV_SYMBOL_LOOP, theme::ACCENT };
   if (_prefs && _prefs->locator_enabled && _prefs->locator_has_target) icons[n++] = { UI_SYMBOL_FLAG, theme::ACCENT };
   char sig[sizeof(_status_sig)];
   int o = 0;
@@ -1201,6 +1196,7 @@ static void restartScreen(const char* why) {
   lv_refr_now(NULL);
   prefsSaveSoon(0);
   prefsFlush();
+  s_ui->keepTrail();
   delay(1200);   // long enough to read
   lvport::restart();
   lv_obj_delete(o);   // the sim carries on

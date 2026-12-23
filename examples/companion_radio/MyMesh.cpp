@@ -388,7 +388,7 @@ bool MyMesh::getCADEnabled() const {
   // is 0 (see Features.h) -- don't let a stale persisted byte from before that
   // still auto-enable CAD here for a duty-cycle mode that isn't running.
 #if FEAT_RX_POWERSAVE
-  return _prefs.cad_enabled || (_prefs.rx_powersave && !_prefs.client_repeat);
+  return _prefs.cad_enabled || (_prefs.rx_powersave && !repeating());
 #else
   return _prefs.cad_enabled;
 #endif
@@ -726,7 +726,7 @@ bool MyMesh::isRepeatLooped(const mesh::Packet* packet) const {
 }
 
 bool MyMesh::allowPacketForward(const mesh::Packet* packet) {
-  if (_prefs.client_repeat == 0) return false;
+  if (!repeating()) return false;
   // Forwarding filters (Tools > Repeater) — all default off, so a plain repeater
   // is unaffected. Flood-only by design: on a direct route this node is the named
   // next hop, so dropping there would kill delivery with no alternate path, while
@@ -831,12 +831,16 @@ void MyMesh::onMessageRecv(const ContactInfo &from, mesh::Packet *pkt, uint32_t 
 
 void MyMesh::onCommandDataRecv(const ContactInfo &from, mesh::Packet *pkt, uint32_t sender_timestamp, const char *text) {
   markConnectionActive(from); // in case this is from a server, and we have a connection
+  const bool ours = text[0] == '~' && text[1] && text[2] == '|';   // sendAdminCommand's prefix
+  const char tag = ours ? text[1] : 0;
+  if (ours) text += ADMIN_TAG_LEN;
   queueMessage(from, TXT_TYPE_CLI_DATA, pkt, sender_timestamp, NULL, 0, text);
   // If the on-device Admin screen sent this command (not the BLE/USB app's CLI
   // terminal), also hand the reply straight to the UI -- queueMessage() above
   // never displays TXT_TYPE_CLI_DATA on-device (see should_display), since that
   // path also serves the app's terminal, which must keep working unaffected.
-  if (_listener && ui_pending_admin_reply && memcmp(&ui_pending_admin_reply, from.id.pub_key, 4) == 0) {
+  if (_listener && ui_pending_admin_reply && memcmp(&ui_pending_admin_reply, from.id.pub_key, 4) == 0 &&
+      tag == (_admin_tagged ? _admin_tag : 0)) {
     ui_pending_admin_reply = 0;
     _listener->onAdminReply(from.id.pub_key, text);
   }
@@ -1761,12 +1765,18 @@ void MyMesh::begin() {
   if (!_store->loadChannels(this)) {
     addChannel("Public", PUBLIC_GROUP_PSK); // pre-configure Andy's public channel
   }
+  // A pick of a slot with no channel (removed under an older firmware, which
+  // kept the number): none, or the next channel put there would be picked.
+  for (uint8_t* idx : { &_prefs.bot_channel_idx, &_prefs.bot_ch2_idx, &_prefs.loc_share_channel_idx }) {
+    ChannelDetails ch;
+    if (!getChannel(*idx, ch) || !ch.name[0]) *idx = NodePrefs::NO_CHANNEL;
+  }
 
   applyRepeaterRadio();   // companion params, or the repeater profile if relaying with one set
   applyApc();                                         // sets TX power to the ceiling and arms APC if enabled
   radio_driver.setRxBoostedGainMode(_prefs.rx_boosted_gain);
 #if FEAT_RX_POWERSAVE
-  radio_driver.setPowerSaving(_prefs.client_repeat ? 0 : _prefs.rx_powersave);   // duty-cycle RX off while repeating (must hear all traffic)
+  radio_driver.setPowerSaving(repeating() ? 0 : _prefs.rx_powersave);   // duty-cycle RX off while repeating (must hear all traffic)
 #else
   radio_driver.setPowerSaving(0);   // see Features.h FEAT_RX_POWERSAVE -- ignore any stale persisted rx_powersave byte
 #endif
@@ -1776,7 +1786,7 @@ void MyMesh::begin() {
 }
 
 void MyMesh::applyRepeaterRadio() {
-  if (_prefs.client_repeat && _prefs.repeater_use_profile && repeaterProfileValid())
+  if (repeating() && _prefs.repeater_use_profile && repeaterProfileValid())
     radio_driver.setParams(_prefs.repeater_freq, _prefs.repeater_bw, _prefs.repeater_sf, _prefs.repeater_cr);
   else
     radio_driver.setParams(_prefs.freq, _prefs.bw, _prefs.sf, _prefs.cr);
@@ -2247,7 +2257,7 @@ void MyMesh::handleCmdFrame(size_t len) {
       // is toggled via the app, mirroring the on-device path (a repeater must hear
       // all traffic and relay at consistent power).
 #if FEAT_RX_POWERSAVE
-      radio_driver.setPowerSaving(_prefs.client_repeat ? 0 : _prefs.rx_powersave);
+      radio_driver.setPowerSaving(repeating() ? 0 : _prefs.rx_powersave);
 #else
       radio_driver.setPowerSaving(0);   // see Features.h FEAT_RX_POWERSAVE -- ignore any stale persisted rx_powersave byte
 #endif
@@ -3083,10 +3093,12 @@ void MyMesh::checkCLIRescueCmd() {
       }
 
       // log file content as hex
-      File file = _store->openRead(path);
-      if (is_fs2 == true) {
-        file = _store->openRead(_store->getSecondaryFS(), path);
+      if (is_fs2 && !_store->getSecondaryFS()) {
+        Serial.println("No ExtraFS on this device");
+        cli_command[0] = 0;
+        return;
       }
+      File file = is_fs2 ? _store->openRead(_store->getSecondaryFS(), path) : _store->openRead(path);
       if(file){
 
         // print it as hex, a piece at a time (a whole file on the stack
@@ -3120,7 +3132,7 @@ void MyMesh::checkCLIRescueCmd() {
         bool removed;
         if (is_fs2) {
           MESH_DEBUG_PRINTLN("Removing file from ExtraFS: %s", path);
-          removed = _store->removeFile(_store->getSecondaryFS(), path);
+          removed = _store->getSecondaryFS() && _store->removeFile(_store->getSecondaryFS(), path);
         } else {
           MESH_DEBUG_PRINTLN("Removing file from UserData: %s", path);
           removed = _store->removeFile(path);
@@ -3326,9 +3338,9 @@ void MyMesh::setClock(uint32_t utc) {
   // Contacts heard while the clock ran ahead carry those times; left so, the
   // next start would take the clock forward to them (bootstrapRTCfromContacts).
   bool any = false;
-  for (int i = 0; i < getNumContacts(); i++) {
-    ContactInfo c;
-    if (!getContactByIdx(i, c) || c.lastmod <= utc) continue;
+  ContactInfo c;
+  for (int idx = MAX_ANON_CONTACTS; getContactByIdx(idx, c); idx++) {
+    if (c.lastmod <= utc) continue;
     ContactInfo* p = lookupContactByPubKey(c.id.pub_key, PUB_KEY_SIZE);
     if (p) { p->lastmod = utc; any = true; }
   }

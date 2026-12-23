@@ -272,7 +272,8 @@ public:
   }
 
   // Bytes the text edited for the field run() opened may take: a whole
-  // command is one mesh text (MAX_TEXT_LEN), less "<set_prefix> " before it.
+  // command is one mesh text (MAX_TEXT_LEN), less sendAdminCommand()'s prefix
+  // and "<set_prefix> " before it.
   int textRoom() const {
     const int whole = (int)sizeof(_cmd) - 1;
     if (!_field || !_field->set_prefix || _field->isCustom()) return whole;
@@ -329,6 +330,13 @@ public:
     const char* val = (text[0] == '>' && text[1] == ' ') ? text + 2 : text;
     uint8_t purpose = _purpose;
     _purpose = P_PLAIN;
+    // A read answered with anything else is an error ("Unknown command" from an
+    // older firmware): shown as it is, not taken for the value.
+    if (purpose != P_PLAIN && val == text) {
+      snprintf(_reply, sizeof(_reply), "%s", text);
+      _outcome = REPLY;
+      return true;
+    }
     if (purpose == P_VALUE) {
       _outcome = takeValue(val) ? VALUE_READY : FETCH_FAILED;
       return true;
@@ -390,7 +398,7 @@ private:
   enum Purpose : uint8_t { P_PLAIN, P_VALUE, P_TEXT };
 
   bool send(const char* cmd, uint8_t purpose) {
-    snprintf(_cmd, sizeof(_cmd), "%s", cmd);
+    if (snprintf(_cmd, sizeof(_cmd), "%s", cmd) >= (int)sizeof(_cmd)) { _outcome = SEND_FAILED; return false; }
     uint32_t est = 0;
     if (!the_mesh.sendAdminCommand(_target, _cmd, est)) { _outcome = SEND_FAILED; return false; }
     _state = WAITING;
@@ -403,9 +411,11 @@ private:
     if (!_field) return false;
     switch (_field->kind) {
       case admin::K_ONOFF:
-        value = memcmp(val, "on", 2) == 0 ? 1 : 0;
+        if (strncmp(val, "on", 2) && strncmp(val, "off", 3)) return false;
+        value = val[1] == 'n' ? 1 : 0;
         return true;
       case admin::K_NUMBER:
+        if (!isdigit((unsigned char)val[val[0] == '-'])) return false;
         // Clamped: a value set some other way may sit outside the row's range,
         // and every step from there would be rejected.
         value = constrain((float)atoi(val), _field->min_val, _field->max_val);
@@ -421,7 +431,7 @@ private:
   ContactInfo _target;
   const admin::Field* _field = nullptr;
   char     _pw[16] = "";
-  char     _cmd[MAX_TEXT_LEN + 1] = "";   // one mesh text (BaseChatMesh::sendCommandData)
+  char     _cmd[MAX_TEXT_LEN + 1 - MyMesh::ADMIN_TAG_LEN] = "";   // one mesh text with its prefix (sendAdminCommand)
   char     _text[161] = "";
   char     _last_custom[161] = "";
   char     _reply[200] = "";

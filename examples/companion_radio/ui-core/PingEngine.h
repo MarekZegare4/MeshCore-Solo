@@ -12,7 +12,7 @@ class PingEngine {
 public:
   enum StartResult : uint8_t { STARTED = 0, BUSY, SEND_FAILED };
 
-  void begin(NodePrefs* prefs) { _prefs = prefs; s_instance = this; }
+  void begin(NodePrefs* prefs) { _prefs = prefs; instance() = this; }
 
   StartResult start(const uint8_t* pub_key) {
     if (!pub_key || !takeSlot()) return BUSY;
@@ -101,10 +101,10 @@ private:
   }
 
   static void onPingResult(uint32_t tag, int16_t snr_out_x4, int16_t snr_back_x4, uint32_t rtt_ms) {
-    if (s_instance) s_instance->handleResult(tag, snr_out_x4, snr_back_x4, rtt_ms);
+    if (instance()) instance()->handleResult(tag, snr_out_x4, snr_back_x4, rtt_ms);
   }
 
-  static PingEngine* s_instance;
+  static PingEngine*& instance() { static PingEngine* p = nullptr; return p; }
 
   NodePrefs* _prefs = nullptr;
   bool     _active = false;
@@ -117,6 +117,3 @@ private:
   uint8_t  _n_hops = 0;
   int16_t  _hop_snr_x4[TRACE_SNR_MAX];
 };
-
-// Header-only Core, single TU (see UiCore.h) -- the one definition lives here.
-PingEngine* PingEngine::s_instance = nullptr;

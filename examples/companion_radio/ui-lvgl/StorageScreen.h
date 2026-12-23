@@ -451,6 +451,24 @@ void UITask::storageFormatAsk() {
   s_fmt_go_lbl = fmtButton(row, TR("Format"), theme::FAIL, true);
 }
 
+// Before the card goes from under the firmware (formatted, or lent to a
+// computer): everything that holds a file open on it. cardInUse() says what
+// can't be stopped now, nullptr when nothing; cardRelease() closes the rest.
+const char* UITask::cardInUse() const {
+  if (coverageBusy()) return TR("Coverage is being uploaded - try again after it");
+  if (otaBusy()) return TR("An update is running - try again after it");   // the restart would cut it off
+  if (routemap::s_imp != routemap::IMP_IDLE) return TR("A route is being imported - try again in a moment");
+  return nullptr;
+}
+void UITask::cardRelease() {
+  storeview::stopWalk();
+  if (mapview::s_dl.active()) mapDownloadStop();
+  gallery::s_dec.end();   // the thumbnail under way
+  _core->coverage.pause();
+  trailJournalTick(true);
+  storeview::releaseMapFiles();
+}
+
 void UITask::storageFormatTap(bool go) {
   using namespace storeview;
   if (!go) {
@@ -458,13 +476,13 @@ void UITask::storageFormatTap(bool go) {
     s_fmt_overlay = s_fmt_go_lbl = nullptr;
     return;
   }
+  if (const char* why = cardInUse()) { showToast(why, 3000); return; }
   if (!tapConfirmed(s_fmt_go_lbl, TR("Tap again"))) return;   // the second confirmation
   if (s_fmt_go_lbl) lv_label_set_text(s_fmt_go_lbl, TR("Formatting..."));
   lv_refr_now(NULL);   // shown before the loop blocks
-  stopWalk();
-  if (mapview::s_dl.active()) mapDownloadStop();
-  storeview::releaseMapFiles();
+  cardRelease();
   bool ok = lvport::formatCard();
+  navmap::s_j_gen = 0xFFFFFFFF;   // the trail's copy went with the rest: written whole again (restartScreen)
   if (!ok) {
     if (s_fmt_overlay) lvport::deleteLater(s_fmt_overlay);
     s_fmt_overlay = s_fmt_go_lbl = nullptr;
@@ -519,10 +537,10 @@ namespace splash { static bool up(); }   // Splash.h
 
 void UITask::usbPoll() {
   using namespace usbview;
-  static uint32_t next = 0;
-  if ((int32_t)(millis() - next) < 0) return;
+  static Every next;
+  if (next.waiting()) return;
   if (splash::up()) return;   // a cable in at boot: the popup comes once the splash is gone
-  next = millis() + 250;
+  next.in(250);
   if (lvport::usbDriveOn()) {
     if (!lvport::usbDriveDone()) return;
     lvport::usbDriveStop();
@@ -552,9 +570,8 @@ void UITask::usbTap(bool drive) {
   using namespace usbview;
   if (s_overlay) { lvport::deleteLater(s_overlay); s_overlay = nullptr; }
   if (!drive || locked()) return;
-  storeview::stopWalk();
-  if (mapview::s_dl.active()) mapDownloadStop();
-  storeview::releaseMapFiles();   // the tile being read and the pack kept open: not across the unmount
+  if (const char* why = cardInUse()) { showToast(why, 3000); return; }
+  cardRelease();
   if (!lvport::usbDriveStart()) { showToast(TR("No SD card to share"), 3000); return; }
   usbPanel(TR("USB drive"),
            TR("The computer has the SD card now. Eject it there (or unplug the cable) when you're done - "

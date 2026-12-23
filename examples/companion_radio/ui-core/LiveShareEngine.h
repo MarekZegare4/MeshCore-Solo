@@ -9,6 +9,7 @@
 //     onSharedLocation) kept in a LiveTrackStore for the Live view / map /
 //     locator, expired once a minute.
 
+#include "Every.h"
 #include "../LiveTrack.h"
 #include "../GeoUtils.h"
 #include "UiEvents.h"
@@ -23,8 +24,7 @@ public:
   void loop() {
     // Live-track housekeeping — drop shared positions that have gone stale, so
     // the Live view / map don't show ghosts. Cheap; once a minute.
-    if ((int32_t)(millis() - _next_expire_ms) >= 0) {
-      _next_expire_ms = millis() + 60000UL;
+    if (_next_expire.due(60000UL)) {
       _track.expire((uint32_t)rtc_clock.getCurrentTime());
     }
     if (!_prefs) return;
@@ -38,8 +38,7 @@ public:
       the_mesh.savePrefs();
       _events->push(UiEventType::LiveShareEnded);
     }
-    if (_prefs->loc_share_enabled && (int32_t)(millis() - _next_check_ms) >= 0) {
-      _next_check_ms = millis() + 2000UL;
+    if (_prefs->loc_share_enabled && _next_check.due(2000UL)) {
       if (!_was_enabled) {
         _has_last = false;   // re-announce on enable
         _session_ms = millis();
@@ -116,7 +115,7 @@ public:
       // names the sender — keep the [LOC] text bare.
       geo::fmtLocShare(text, sizeof(text), lat, lon);
       ChannelDetails ch;
-      if (!the_mesh.getChannel(_prefs->loc_share_channel_idx, ch)) return false;
+      if (!the_mesh.getChannel(_prefs->loc_share_channel_idx, ch) || !ch.name[0]) return false;
       return the_mesh.sendGroupMessage(rtc_clock.getCurrentTime(), ch.channel,
                                        the_mesh.getNodeName(), text, strlen(text));
     }
@@ -166,9 +165,9 @@ private:
   UiEventQueue*       _events = nullptr;
 
   LiveTrackStore _track;
-  uint32_t _next_expire_ms = 0;
+  Every _next_expire;
 
-  uint32_t _next_check_ms = 0;
+  Every _next_check;
   uint32_t _last_ms = 0;
   int32_t  _last_lat = 0, _last_lon = 0;
   bool     _has_last = false;

@@ -1820,7 +1820,9 @@ public:
     if (_login_mode) {
       if (res == KeyboardWidget::CANCELLED) {
         _login_mode = false;
-        _phase = CONTACT_PICK;
+        // From Home's favourites there is no list behind (reset() built the DMs').
+        if (_direct_entry) { _direct_entry = false; _task->gotoHomeScreen(); }
+        else _phase = CONTACT_PICK;
       } else if (res == KeyboardWidget::DONE) {
         // Blank password is valid (guest/no-password rooms) — unlike normal
         // message text, an empty submit here is a deliberate "log in with no
@@ -1828,7 +1830,7 @@ public:
         _login_mode = false;
         startRoomLogin(_kb->buf);
         if (_pick_bot_room) { commitPickBotRoom(_sel_contact); return true; }
-        _phase = CONTACT_PICK;
+        _phase = _direct_entry ? DM_HIST : CONTACT_PICK;   // the room itself, as with a saved password
       }
       return true;
     }

@@ -33,6 +33,7 @@ public:
   uint8_t permissions = 3;   // PERM_ACL_ADMIN
   bool answer = true;        // false: hears, never answers
   std::map<std::string, std::string> replies;    // a command's reply; else "Unknown command"
+  std::string last_tag, force_tag;   // the last command's "xx|"; one to answer with instead (a late reply)
   std::vector<std::string> commands;              // the commands it got, in order
   std::vector<std::string> logins;                // the passwords tried
   std::function<std::string(const std::string&)> handler;   // in place of `replies` when set
@@ -164,7 +165,12 @@ public:
       uint8_t data[MAX_PACKET_PAYLOAD + 1] = {};
       const int n = mesh::Utils::MACThenDecrypt(_secret, data, &p.payload[2], p.payload_len - 2);
       if (n < 5) return false;
-      const std::string cmd((const char*)&data[5], strnlen((const char*)&data[5], n - 5));
+      std::string cmd((const char*)&data[5], strnlen((const char*)&data[5], n - 5));
+      // "xx|" before the command goes back on the reply (simple_repeater).
+      std::string tag;
+      if (cmd.size() > 4 && cmd[2] == '|') { tag = cmd.substr(0, 3); cmd = cmd.substr(3); }
+      last_tag = tag;
+      if (!force_tag.empty()) tag = force_tag;
       commands.push_back(cmd);
       if (!answer || (data[4] >> 2) != TXT_TYPE_CLI_DATA) return true;
       std::string reply;
@@ -177,6 +183,7 @@ public:
       const uint32_t now = (uint32_t)time(nullptr) + ++_sent;   // unique, as a repeater's getCurrentTimeUnique()
       memcpy(r.data(), &now, 4);
       r[4] = TXT_TYPE_CLI_DATA << 2;
+      reply = tag + reply;
       r.insert(r.end(), reply.begin(), reply.end());
       send(PAYLOAD_TYPE_TXT_MSG, r.data(), r.size());
       return true;

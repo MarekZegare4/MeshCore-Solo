@@ -295,6 +295,50 @@ TEST_F(Admin, TooLongForOneMessage) {
   n.remove();
 }
 
+// A reply that comes after its command was given up isn't the next one's.
+TEST_F(Admin, ALateReplyIsNotTheNextCommands) {
+  FakeNode n(116, "Hill");
+  n.add();
+  n.on("get flood.max", "> 7");
+  n.on("get advert.interval", "> 60");
+  loggedIn(n);
+  n.answer = false;
+  ASSERT_EQ(run(ROUTING, 1), "OK");
+  EXPECT_EQ(outcome(n).outcome, FETCH_FAILED);
+  const std::string late = n.last_tag;
+  ASSERT_EQ(late.size(), 3u);
+
+  n.answer = true;
+  n.force_tag = late;
+  n.on("get flood.max", "> 60");   // as the first one's, late
+  ASSERT_EQ(run(ROUTING, 3), "OK");
+  EXPECT_EQ(outcome(n).outcome, FETCH_FAILED) << "not taken";
+
+  n.force_tag.clear();
+  n.on("get flood.max", "> 7");
+  ASSERT_EQ(run(ROUTING, 3), "OK");
+  ASSERT_EQ(outcome(n).outcome, VALUE_READY);
+  EXPECT_EQ(status().value, 7);
+  n.remove();
+}
+
+// An error to a read is shown, not taken for "off", 0 or the text to edit.
+TEST_F(Admin, AnErrorIsNoValue) {
+  FakeNode n(117, "Hill");
+  n.add();
+  loggedIn(n);
+  for (const auto& f : { std::pair<int, int>{ ROUTING, 0 }, { ROUTING, 1 }, { SYSTEM, 1 }, { RADIO, 0 } }) {
+    ASSERT_EQ(run(f.first, f.second), "OK");
+    const Status s = outcome(n);
+    EXPECT_EQ(s.outcome, REPLY) << s;
+    EXPECT_EQ(s.reply, "Unknown command");
+  }
+  n.on("get repeat", "> ?");
+  ASSERT_EQ(run(ROUTING, 0), "OK");
+  EXPECT_EQ(outcome(n).outcome, FETCH_FAILED);
+  n.remove();
+}
+
 // ── no answer ─────────────────────────────────────────────────────────────────
 
 TEST_F(Admin, NoAnswer) {

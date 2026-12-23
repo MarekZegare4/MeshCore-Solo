@@ -86,7 +86,7 @@ void UITask::setNearbySort(bool last_heard) {
 void UITask::startNearbyScan() {
   _scanning = true;
   _scan_until_ms = millis() + 8000;
-  _next_nearby_ms = millis() + 250;
+  _next_nearby.in(250);
   the_mesh.sendNodeDiscoverReq();
   if (!_scan_overlay) showScanPopup();
   else { _scan_sig = 0; refreshScanPopup(); }
@@ -120,7 +120,9 @@ void UITask::closeScanPopup() {
 }
 
 void UITask::refreshScanPopup() {
-  if (!_scan_list) return;
+  // A row held stays as it is, and so does the model behind it: its number is
+  // what the tap will carry.
+  if (!_scan_list || vlist::pressed(_scan_list)) return;
   _scan->refreshScan();
   int n = _scan->count();
   if (_scanning) setTextFmt(_scan_status, i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Listening for replies... %d")), n);
@@ -133,7 +135,7 @@ void UITask::refreshScanPopup() {
     for (int k = 0; k < 4; k++) sig = sig * 31 + e.pub_key[k];
     for (const char* p = e.name; *p; p++) sig = sig * 31 + (uint8_t)*p;
   }
-  if (sig == _scan_sig || vlist::pressed(_scan_list)) return;   // held: once it's let go
+  if (sig == _scan_sig) return;
   _scan_sig = sig;
 
   static const vlist::Kind ROW = {
@@ -228,7 +230,7 @@ static void onRowArrowDraw(lv_event_t* e) {
 }
 
 void UITask::refreshNearbyList() {
-  if (!_nearby_list) return;
+  if (!_nearby_list || vlist::pressed(_nearby_list)) return;   // held: once it's let go (refreshScanPopup)
   _nearby->clearRankOrigin();   // the map's, if it was the last to look
   _nearby->refreshModel();
   uint32_t sig = nearbySignature();
@@ -237,7 +239,7 @@ void UITask::refreshNearbyList() {
   int32_t lat, lon;
   bool have_pos = _nearby->ownPosition(lat, lon);
   setTextFmt(_nearby_status, TRP("%d node%s", "%d nodes%s", n), n, have_pos ? "" : TR(", no GPS"));
-  if (sig == _nearby_sig || vlist::pressed(_nearby_list)) return;   // held: once it's let go
+  if (sig == _nearby_sig) return;
   _nearby_sig = sig;
 
   // The rows in view rewritten from the model (ages, distances, a new
@@ -463,7 +465,7 @@ void UITask::nodeAction(uint8_t action) {
       if (r == PingEngine::STARTED) {
         _pinging = true;
         _ping_started_ms = millis();
-        _next_nearby_ms = millis() + 250;
+        _next_nearby.in(250);
         lv_label_set_text(_node_ping, TR("Pinging..."));
       } else {
         lv_label_set_text(_node_ping, TR("Ping failed"));

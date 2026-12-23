@@ -582,7 +582,7 @@ void UITask::threadBarSync() {
 
 // Every 2 s on a conversation, as ui-new: the bubbles' ages ("12s", "14s").
 void UITask::refreshThreadAges() {
-  _next_thread_ages_ms = millis() + 2000;
+  _next_thread_ages.in(2000);
   uint32_t now = rtc_clock.getCurrentTime();
   for (int r = 0; r < s_th_rows_n; r++) {
     if (!s_th_rows[r].age) continue;
@@ -596,7 +596,7 @@ void UITask::refreshThread() {
   if (!_thread_list) return;
   _thread_dirty = false;
   _thread_sig = threadSignature();
-  _next_thread_ages_ms = millis() + 2000;   // the ages are written below
+  _next_thread_ages.in(2000);   // the ages are written below
   int total = 0;
   int n = loadThreadPage(total);
   if (_thread_skip > 0 && s_th_rows_n > 0 && total > s_th_total && !_thread_to_end) {

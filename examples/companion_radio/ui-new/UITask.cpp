@@ -1,3 +1,4 @@
+#include <new>   // std::nothrow
 #include <helpers/UTF8Helpers.h>
 #include "UITask.h"
 #include "../ui-core/SoundNotifier.h"
@@ -1077,6 +1078,7 @@ void UITask::setNodeLockPassword(const char* plain) {
 }
 
 void UITask::beginUnlockPrompt() {
+  if (!_kb_held) _kb_held = new (std::nothrow) KeyboardWidget(_kb);
   _unlock_kb = true; // Track that keyboard is visible and is waiting for input
   _kb.beginPin("", KeyboardWidget::PIN_MAX_LEN, true, TR("PIN")); // masked
   _kb.clearPlaceholders();
@@ -1084,12 +1086,25 @@ void UITask::beginUnlockPrompt() {
   _next_refresh = 0;
 }
 
-void UITask::cancelUnlockPrompt() {
+void UITask::endUnlockPrompt() {
   _unlock_kb = false;
-  _kb.pin_mode = false;
-  _kb.buf[0] = '\0'; // clear input
-  _kb.len = 0;
-  _kb.cursor_pos = 0;
+  memset(_kb.buf, 0, sizeof(_kb.buf));   // the PIN
+  if (_kb_held) {
+    _kb_held->input_mode_hint = _kb.input_mode_hint;   // the keypad's mode may have changed meanwhile
+    _kb_held->hide_keyboard_grid = _kb.hide_keyboard_grid;
+    _kb_held->one_button = _kb.one_button;
+    _kb = *_kb_held;
+    delete _kb_held;
+    _kb_held = nullptr;
+  } else {   // no room to hold it
+    _kb.pin_mode = false;
+    _kb.len = 0;
+    _kb.cursor_pos = 0;
+  }
+}
+
+void UITask::cancelUnlockPrompt() {
+  endUnlockPrompt();
   _next_refresh = 0;
 }
 
@@ -1103,8 +1118,7 @@ void UITask::handleUnlockKey(char c) {
     if (_node_prefs && screenlock::check(*_node_prefs, _kb.buf)) {
       // Match: Unlock
       _pin_tries.ok();
-      _unlock_kb = false;
-      _kb.pin_mode = false;
+      endUnlockPrompt();
       _locked = false;
       if (_display && !_display->isOn()) _display->turnOn();
       uint32_t aoff = autoOffMillis();
@@ -2400,7 +2414,7 @@ bool UITask::getGPSState() { return _core && _core->gpsEnabled(); }
 bool UITask::hasGPS()      { return _core && _core->gpsAvailable(); }
 
 void UITask::toggleGPS(bool announce) {
-  if (_node_prefs) applyGpsState(_node_prefs->gps_enabled == 0, announce);
+  applyGpsState(!getGPSState(), announce);
 }
 
 // Sets GPS to an absolute state (vs. toggleGPS()'s flip) -- shared by the

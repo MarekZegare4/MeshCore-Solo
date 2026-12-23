@@ -1142,8 +1142,7 @@ void UITask::layoutMap() {
 // One tile decode per call, nearest to the centre first.
 void UITask::mapLoop() {
   mapFlowTick();
-  if (_map_follow && (int32_t)(millis() - _next_follow_ms) >= 0) {   // following you: every fix
-    _next_follow_ms = millis() + 1000;
+  if (_map_follow && _next_follow.due(1000)) {   // following you: every fix
     int32_t lat, lon;
     if (_core->course.currentLocation(lat, lon)) {
       double cx = mapview::lonToTileX(lon / 1e6, _map_z), cy = mapview::latToTileY(lat / 1e6, _map_z) + mapCenterBias();
@@ -1154,18 +1153,16 @@ void UITask::mapLoop() {
     static uint32_t s_pan_marked = 0;
     if (mapview::s_last_pan_ms != s_pan_marked && millis() - mapview::s_last_pan_ms > 300) {
       s_pan_marked = mapview::s_last_pan_ms;
-      _next_map_marks_ms = millis();
+      _next_map_marks.now();
     }
   }
-  if ((int32_t)(millis() - _next_map_marks_ms) >= 0) {
-    _next_map_marks_ms = millis() + 3000;
+  if (_next_map_marks.due(3000)) {
     rebuildMapMarkers();
     layoutMap();
   }
   if (_map_nav && navTrailSync()) layoutMap();   // a new trail point: the line keeps up with you
   if (_map_nav) navPollAveraging();
-  if (_map_nav && (int32_t)(millis() - _next_nav_bar_ms) >= 0) {
-    _next_nav_bar_ms = millis() + 1000;
+  if (_map_nav && _next_nav_bar.due(1000)) {
     refreshNavBar();
   }
   if (!_map_area) return;
@@ -1495,8 +1492,7 @@ static lv_area_t ptBox(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t p
 
 void UITask::mapFlowTick() {
   using namespace mapview;
-  if (!s_mark_layer || (int32_t)(millis() - _next_flow_ms) < 0) return;
-  _next_flow_ms = millis() + 50;
+  if (!s_mark_layer || !_next_flow.due(50)) return;
 #ifdef SOLO_TEST_HOOKS
   struct T { uint32_t t = micros(); ~T() { g_flow_tick_us += micros() - t; } } tt;
 #endif
@@ -1582,7 +1578,7 @@ void UITask::mapFlowTick() {
 
 // ── Recent packets (PacketFlow history) ──────────────────────────────────────
 
-static void onFlowReplay(lv_event_t* e) { s_ui->flowReplay((int)(intptr_t)lv_event_get_user_data(e)); }
+static void onFlowReplay(lv_event_t* e) { s_ui->flowReplayId((uint32_t)(uintptr_t)lv_event_get_user_data(e)); }
 static void onFlowReplayAll(lv_event_t* e) { (void)e; s_ui->flowReplay(-1); }
 
 // The flow legend's tap: the last packets heard with a line, newest first --
@@ -1622,10 +1618,17 @@ void UITask::flowHistoryPopup() {
     groupText(row, title, sub);
     if (!h.ways) continue;   // nothing of it on the map: nothing to play
     label(row, LV_SYMBOL_PLAY, THEME_FONT_SMALL, theme::TEXT_MUTED);
-    lv_obj_add_event_cb(row, onFlowReplay, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+    lv_obj_add_event_cb(row, onFlowReplay, LV_EVENT_CLICKED, (void*)(uintptr_t)h.id);
   }
   lv_obj_t* acts = buttonBar(list);
   barButton(acts, i18n::Join(LV_SYMBOL_PLAY " ", TR("Play all")), onFlowReplayAll, 0, true);
+}
+
+void UITask::flowReplayId(uint32_t id) {
+  const int i = _core->flow.historyOf(id);
+  if (i >= 0) { flowReplay(i); return; }
+  navClosePopup();
+  showToast(TR("Newer packets took its place"));
 }
 
 // Packet i of the history (-1: all, one after another) on the map again; the
@@ -2061,9 +2064,8 @@ void UITask::mapDownloadTick() {
   }
   _dl_last_state = st;
 
-  static uint32_t next_ui = 0;
-  if ((int32_t)(millis() - next_ui) < 0) return;
-  next_ui = millis() + 500;
+  static Every next_ui;
+  if (!next_ui.due(500)) return;
   if (_map_dl_pill) {
     if (dl.state() == mapview::TileDownloader::CONNECTING) {
       setText(_map_dl_pill, i18n::Join(LV_SYMBOL_WIFI " ", TR("Connecting...")));

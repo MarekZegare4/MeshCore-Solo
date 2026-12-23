@@ -112,6 +112,7 @@ class UITask : public UITaskBase, public UiCoreHost {
   // each) + NUL = 372B, rounded up with margin.
   char _bot_buzz_buf[400];
   KeyboardWidget _kb;        // shared across all screens — only one active at a time
+  KeyboardWidget* _kb_held = nullptr;   // ... as it stood when the unlock prompt took it: a text half typed
 #if defined(SIMPSON)
   SimpsonKeypad _simpson_keypad;
 #endif
@@ -352,8 +353,8 @@ private:
   void syncLockToHome();
 
   // Handles (un)locking and requesting password input when one is set
-  void toggleLock();
   void beginUnlockPrompt();
+  void endUnlockPrompt();     // the keyboard back as it was before the prompt
   void cancelUnlockPrompt();
   // Handles shortcuts during lockscreen password input
   void handleUnlockKey(char c);
@@ -542,6 +543,7 @@ public:
   LiveTrackStore& liveTrack();
   // Shared on-screen keyboard — only one screen drives it at a time.
   KeyboardWidget& keyboard() { return _kb; }
+  void toggleLock();
   void saveWaypoints();
   // Add a waypoint, persist, and show the standard "Waypoint saved" / "Waypoints
   // full" alert. Returns true on success. The ts-less overload uses current RTC time.

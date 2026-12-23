@@ -13,6 +13,7 @@
 // needs a new source filter or include path. It relies on the same globals the
 // frontend does (the_mesh, rtc_clock).
 
+#include "Every.h"
 #include "MessageHistory.h"
 #include "../i18n/LangPack.h"   // the language pack, found at begin()
 #ifdef HIST_FLASH
@@ -81,8 +82,7 @@ public:
     // Background delivery: resend pending on-device DMs whose ACK timed out,
     // and finalise the ✗ marker; free DM unread slots the ring no longer backs.
     history.tickDmResends();
-    if ((int32_t)(millis() - _next_reconcile_ms) >= 0) {   // a scan of the DM ring per unread sender: not every pass
-      _next_reconcile_ms = millis() + 1000;
+    if (_next_reconcile.due(1000)) {   // a scan of the DM ring per unread sender: not every pass
       dm_unread.reconcile(history);
     }
 #ifdef HIST_FLASH
@@ -145,7 +145,7 @@ public:
   // is on now (a repeater profile's while relaying on it).
   SignalMeter::Reading signalNow() const {
     uint8_t sf = _prefs ? _prefs->sf : 10;
-    if (_prefs && _prefs->client_repeat && _prefs->repeater_use_profile && the_mesh.repeaterProfileValid())
+    if (_prefs && the_mesh.repeating() && _prefs->repeater_use_profile && the_mesh.repeaterProfileValid())
       sf = _prefs->repeater_sf;
     return sig_meter.read(millis(), sf);
   }
@@ -301,10 +301,8 @@ public:
   // network), then SosEngine's countdown. All of it ends with stopSos().
   void startSos() {
     if (!sos.idle()) return;
-    _sos_gps_on = gpsAvailable() && !gpsEnabled();
-    if (_sos_gps_on) setGpsEnabled(true, false);
-    _sos_repeat_was = _prefs && _prefs->client_repeat;
-    if (_sos_repeat_was) rptctl::setEnabled(_prefs, false);
+    holdGps(GPS_FOR_SOS, true);
+    rptctl::rest(_prefs, true);
     the_mesh.holdAutoAdvert(true);   // the beacon is the advert now, at full precision
     sos.start(millis());
     _host->onSosRunning(true);
@@ -317,10 +315,8 @@ public:
       sosSendAll(text);
     }
     sos.stop();
-    if (_sos_gps_on) setGpsEnabled(false, false);
-    _sos_gps_on = false;
-    if (_sos_repeat_was) rptctl::setEnabled(_prefs, true);
-    _sos_repeat_was = false;
+    holdGps(GPS_FOR_SOS, false);
+    rptctl::rest(_prefs, false);
     the_mesh.holdAutoAdvert(false);
     _host->onSosRunning(false);
   }
@@ -336,6 +332,7 @@ public:
     int i = gpsSettingIndex();
     return i >= 0 && strcmp(_sensors->getSettingValue(i), "1") == 0;
   }
+  // The user's switch. Off is off, whatever held it on (holdGps).
   // False when the board has no GPS.
   // save = false: the caller has the prefs written later (the L2 on leaving
   // the screen -- a flash write mid-tap stalls the switch's animation).
@@ -343,8 +340,19 @@ public:
     if (gpsSettingIndex() < 0) return false;
     _sensors->setSettingValue("gps", on ? "1" : "0");
     if (_prefs) _prefs->gps_enabled = on ? 1 : 0;
+    if (!on) _gps_holds = 0;
     if (save) the_mesh.savePrefs();
     return true;
+  }
+  // The GPS on for a while for an SOS or a !gps fix, the switch as the user
+  // left it (so a save meanwhile keeps their choice): back to it when the
+  // last one lets go.
+  enum GpsHold : uint8_t { GPS_FOR_SOS = 1, GPS_FOR_FIX = 2 };
+  void holdGps(GpsHold who, bool on) {
+    if (!gpsAvailable()) { _gps_holds = 0; return; }
+    if (on) _gps_holds |= who; else _gps_holds &= ~who;
+    const bool want = _gps_holds || (_prefs && _prefs->gps_enabled);
+    if (want != gpsEnabled()) _sensors->setSettingValue("gps", want ? "1" : "0");
   }
 
   // The fixed position (L2: GPS > Options): where adverts say you are while the
@@ -687,11 +695,8 @@ public:
     if (chanctl::onRemoved(_prefs, channel_idx)) the_mesh.savePrefs();
     _host->onChannelRemoved(channel_idx);
   }
-  // The end of a !gps fix must not take the GPS from a running SOS: off afterwards.
-  void botSetGPS(bool on) override {
-    if (!on && !sos.idle()) { _sos_gps_on = gpsAvailable(); return; }
-    _host->botSetGPS(on);
-  }
+  void botSetGPS(bool on) override { _host->botSetGPS(on); }
+  void botHoldGPS(bool on) override { holdGps(GPS_FOR_FIX, on); }
   bool botGpsHeld() override { return !sos.idle(); }
   void botBuzz(int seconds) override { _host->botBuzz(seconds); }
   bool botSetGPIO(int idx, bool on) override { return _host->botSetGPIO(idx, on); }
@@ -758,7 +763,7 @@ private:
   }
 #endif
 
-  uint32_t _next_reconcile_ms = 0;   // loop(): dm_unread against the ring, once a second
+  Every _next_reconcile;   // loop(): dm_unread against the ring, once a second
   void sosLoop() {
     int32_t lat, lon;
     if (sos.loop(millis(), course.currentLocation(lat, lon))) sendSos();
@@ -897,6 +902,5 @@ private:
   SensorManager* _sensors = nullptr;
   int _queue_len = 0;     // last onQueueSizeChanged()
   int _room_unread = 0;
-  bool _sos_gps_on = false;       // startSos() turned the GPS on
-  bool _sos_repeat_was = false;   // ... and rested the repeater
+  uint8_t _gps_holds = 0;   // GpsHold bits
 };

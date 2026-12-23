@@ -273,7 +273,8 @@ failed, so it can stand in a script.
 | `guide-switch` | Track back started during a route takes its place, and the route followed again takes Track back's |
 | `coverage` | MatterMap recording (L2, an SD card): turned on with a fake fix, a row written; turned off, the file finished; deleted after, nothing uploaded |
 | `coverage-home` | the home zone set after recording: a finished file keeps only its rows outside it, the file being written loses its rows inside it and is finished |
-| `trail-restart` | `--reboot`, L2: a trail back and recording after a restart, and after a hang all but its last minute |
+| `trail-restart` | `--reboot`, L2: a trail back and recording after a restart, after a hang all but its last minute, and a cleared one stays away |
+| `message-popup` | L2: a message's popup with text already typed: Reply puts the name before it, Edit replaces it only on a second tap |
 | `coverage-crash` | `--reboot`, L2: rows recorded, the loop hung, the watchdog's restart: the rows are still in the file |
 | `loop-watchdog` | `--reboot`, L2: the loop hung; within 30 s the watchdog restarts the device, with the reason and a core dump after |
 | `crash-report` | `--reboot`, L2: a hang after a few screens; the report on the card (`meshcore/crash/`) has the backtrace and the screen opened last; deleted after |
@@ -316,7 +317,9 @@ from [`ui-core/TestHooks.h`](../examples/companion_radio/ui-core/TestHooks.h):
 | `fakegps <lat>,<lon>[,<alt m>]`, `fakegps off` | A GPS fix there for every screen, the trail and the route guide; the real receiver again |
 | `follow <slot> [reversed]`, `follow off` | Follow a planned route (as Routes › Follow), stop |
 | `guide` | `> <state>,<slot>,<m left>,<m off>,<header>`: state 0 off, 1 on the route, 2 off it, 3 finished |
-| `trail on\|off\|clear`, `trail` | Record the trail, stop, empty it; `> <recording 0/1>,<points>` |
+| `trail on\|off\|clear`, `trail`, `trail at <i>` | Record the trail, stop, empty it; `> <recording 0/1>,<points>`; point i as `> <lat>,<lon>,<UTC>` |
+| `find <text>` | L2: `> <x>,<y>` of the label in view with that text, for `tap`; `> none` |
+| `compose`, `compose <text>` | L2: the text typed in the open conversation's field; put there |
 | `trackback` | Track back, as Trail › Track back |
 | `mem` | `> <free heap>,<total>,<stack free>,<seconds since boot>` |
 | `lastdm`, `lastch` | The newest direct message (`> in\|out,<prefix>,<ack>,<text>`), channel post (`> <channel>,<text>`) |

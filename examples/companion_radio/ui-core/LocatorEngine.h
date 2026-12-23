@@ -7,6 +7,7 @@
 // Output: UiEventType::LocatorCrossed (text = ready-made alert, flag = arrived)
 // on an armed crossing, UiEventType::LocatorBeep for each proximity tick.
 
+#include "Every.h"
 #include "../GeoUtils.h"
 #include "UiEvents.h"
 #include "CourseEngine.h"
@@ -21,8 +22,7 @@ public:
 
   void loop() {
     // Crossing check -- cheap; a few seconds of latency at the boundary is fine.
-    if ((int32_t)(millis() - _next_eval_ms) >= 0) {
-      _next_eval_ms = millis() + 3000UL;
+    if (_next_eval.due(3000UL)) {
       evaluate();
     }
     // Proximity beeper -- its own short cadence (the crossing check is too coarse).
@@ -177,21 +177,20 @@ private:
         || !_prefs->locator_has_target || _prefs->locator_mode == 1) {  // leave-only mode: no homing
       return;
     }
-    if ((int32_t)(millis() - _beep_check_ms) < 0) return;
-    _beep_check_ms = millis() + 250UL;
+    if (!_beep_check.due(250UL)) return;
 
     float dist, r;
     if (!distance(dist, r)) return;
     if (dist > r) {                       // outside the zone: stay quiet, beep on re-entry
-      _beep_next_ms = millis();
+      _beep_next.now();
       return;
     }
-    if ((int32_t)(millis() - _beep_next_ms) < 0) return;
+    if (_beep_next.waiting()) return;
     float frac = (r > 0) ? dist / r : 0;  // 0 at centre, 1 at edge
     if (frac < 0) frac = 0; else if (frac > 1) frac = 1;
     uint32_t interval = BEEP_MIN_MS + (uint32_t)(frac * (BEEP_MAX_MS - BEEP_MIN_MS));
     _events->push(UiEventType::LocatorBeep);
-    _beep_next_ms = millis() + interval;
+    _beep_next.in(interval);
   }
 
   NodePrefs*             _prefs  = nullptr;
@@ -201,11 +200,11 @@ private:
 
   // _known guards the first evaluation after arming (initialise inside/outside
   // silently, fire only on later crossings).
-  uint32_t _next_eval_ms = 0;
+  Every _next_eval;
   bool     _inside = false;
   bool     _known = false;
-  // Beeper: _beep_check_ms throttles the distance poll; _beep_next_ms is when
+  // Beeper: _beep_check throttles the distance poll; _beep_next is when
   // the next tick is due.
-  uint32_t _beep_check_ms = 0;
-  uint32_t _beep_next_ms = 0;
+  Every _beep_check;
+  Every _beep_next;
 };

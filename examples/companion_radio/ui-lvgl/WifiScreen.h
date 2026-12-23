@@ -342,10 +342,10 @@ static bool s_ntp_boot_done = false;  // the boot-time join made (or not needed)
 void UITask::wifiClockHold() { _ntp_hold_ms = (millis() - 1) | 1; s_ntp_hold_for = WIFI_CLOCK_HOLD_MS; s_ntp_hold_up = true; }
 
 void UITask::wifiClockTick() {
-  static uint32_t next_ms = 0, ref_wall = 0, ref_ms = 0;
+  static Every next;
+  static uint32_t ref_wall = 0, ref_ms = 0;
   static bool first = false;
-  if ((int32_t)(millis() - next_ms) < 0) return;
-  next_ms = millis() + 1000;
+  if (!next.due(1000)) return;
   const bool idle = !wifiInUse() && !mapview::s_dl.liveNet() && !_wifi_scanning && !s_wifi_test_ms;
   if (!s_ntp_boot_done && !_ntp_hold_ms && millis() > WIFI_CLOCK_BOOT_MS && lvport::wifiAllowed() && idle &&
       lvport::netRadio() != lvport::NET_UP) {
