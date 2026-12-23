@@ -69,8 +69,9 @@
 //                              before>,<with the tree>,<after>,<rmdir refused 0/1>,<gone 0/1>"
 //   fsinfo                     (nRF52) "> <InternalFS at boot: 0 mounted, 1 moved from the
 //                              legacy area, 2 formatted>,<block size>,<blocks>"
-//   fsmove                     (nRF52, INTERNAL_FS_ADDR) InternalFS's own area erased and a
-//                              restart, no reply: its files are moved from the legacy area again
+//   fsmove                     (nRF52, INTERNAL_FS_ADDR) InternalFS's files copied into the legacy
+//                              area, its own area erased and a restart, no reply: they are moved
+//                              from there again. "Error, ...": not copied, nothing erased
 //   fscat <0|1> <offset> <path>  (nRF52) up to 48 bytes of a file: "> <size>,<hex>"
 //   legacyw erase|<offset> <hex>  (nRF52, INTERNAL_FS_ADDR) the legacy area erased, or words
 //                              written into it (tests the move from a littlefs 1 image)
@@ -447,7 +448,7 @@ inline void fscutCmd(const char* a, char* reply, int n) {
   const bool move = !strcmp(what, "move"), prefs = !strcmp(what, "prefs");
   FILESYSTEM* fs = !strcmp(what, "file0") ? cutFs(0) : !strcmp(what, "file1") ? cutFs(1) : nullptr;
   if (!move && !prefs && !fs) { snprintf(reply, n, "Error, fscut <n> move|prefs|file0|file1"); return; }
-  if (move && !InternalFS.eraseOwnArea()) { snprintf(reply, n, "Error, no own area"); return; }
+  if (move && (!InternalFS.copyToLegacy() || !InternalFS.eraseOwnArea())) { snprintf(reply, n, "Error, not copied, or no own area"); return; }
   long seq = fs ? cutRead(fs, "/cut") : 0;
   if (fs && seq < 0) seq = cutRead(fs, "/cut.tmp");
   const uint32_t ops0 = flash_nrf5x_ops;
@@ -1148,6 +1149,9 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
   if (!strncmp(cmd, "legacyw ", 8)) { legacywCmd(cmd + 8, reply, n); return true; }
 #endif
   if (!strcmp(cmd, "fsmove")) {   // the own area erased, then a restart: begin() moves the files again
+    // The legacy area holds an older firmware's files, or none (the flasher's
+    // erase): without a fresh copy there, the key and settings would be lost.
+    if (!InternalFS.copyToLegacy()) { snprintf(reply, n, "Error, not copied to the legacy area"); return true; }
     if (!InternalFS.eraseOwnArea()) { snprintf(reply, n, "Error, no own area"); return true; }
     NVIC_SystemReset();
   }

@@ -281,6 +281,39 @@ bool InternalFileSystem::_moveFromLegacy (void)
 uint32_t InternalFileSystem::legacyAddr (void) { return LEGACY_ADDR; }
 uint32_t InternalFileSystem::legacySize (void) { return LEGACY_SIZE; }
 
+bool InternalFileSystem::copyToLegacy (void)
+{
+#if FS_OWN_AREA
+  struct lfs_config cfg = _InternalFSConfig;
+  cfg.context = (void*) LEGACY_ADDR;
+  cfg.block_size = LEGACY_BLOCK;
+  cfg.block_count = LEGACY_SIZE / LEGACY_BLOCK;
+  cfg.cache_size = LEGACY_BLOCK;
+  cfg.lookahead_size = 32;
+
+  for ( uint32_t addr = LEGACY_ADDR; addr < LEGACY_ADDR + LEGACY_SIZE; addr += FLASH_NRF52_PAGE_SIZE )
+  {
+    VERIFY( flash_nrf5x_erase_page(addr) );
+  }
+  lfs_t* fs = (lfs_t*) rtos_malloc(sizeof(lfs_t));
+  if ( !fs ) return false;
+  varclr(fs);
+  bool ok = false;
+  if ( lfs_format(fs, &cfg) == LFS_ERR_OK && lfs_mount(fs, &cfg) == LFS_ERR_OK )
+  {
+    char path[128] = "/";
+    struct lfs_info info;
+    ok = copy_tree(&_lfs, fs, path, sizeof(path), &info) == LFS_ERR_OK;
+    if ( lfs_unmount(fs) != LFS_ERR_OK ) ok = false;
+  }
+  flash_nrf5x_flush();
+  rtos_free(fs);
+  return ok;
+#else
+  return false;
+#endif
+}
+
 bool InternalFileSystem::eraseOwnArea (void)
 {
 #if FS_OWN_AREA

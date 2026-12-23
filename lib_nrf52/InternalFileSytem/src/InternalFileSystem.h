@@ -44,6 +44,12 @@ class InternalFileSystem : public Adafruit_LittleFS
     // where the filesystem is the legacy area itself.
     bool eraseOwnArea(void);
 
+    // The files as they are now put into the legacy area, over what it held:
+    // for tests, before eraseOwnArea(), so that the move brings back the key
+    // and the settings in use, not an old firmware's (or none). False where
+    // there is no area of our own, or when they don't fit.
+    bool copyToLegacy(void);
+
     // The core's own area (7 pages under the bootloader), whose files begin()
     // moves into ours.
     static uint32_t legacyAddr(void);
