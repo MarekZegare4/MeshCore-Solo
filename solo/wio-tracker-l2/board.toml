@@ -104,3 +104,4 @@ tested = true
 status = "supported"
 part = "a TCA9535 expander switches the LCD, GNSS, SD, Grove, amp and USB OTG power"
 flags = ["TCA9535_ADDR", "EXP_PIN_OTG_EN"]
+tested = true

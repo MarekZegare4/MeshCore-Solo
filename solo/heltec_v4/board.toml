@@ -16,6 +16,7 @@ sources = [
 status = "supported"
 part = "SSD1306 0.96\" 128x64 OLED on I2C (17 / 18), reset 21, powered from Vext; brightness = contrast"
 flags = ["DISPLAY_CLASS=SSD1306Display", "PIN_OLED_RESET=21"]
+tested = true
 
 [input.prg]
 status = "supported"

@@ -77,3 +77,4 @@ tested = true
 status = "supported"
 part = "a slide switch that cuts the battery"
 flags = ["BOARD_POWER_SWITCH"]
+tested = true

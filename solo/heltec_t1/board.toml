@@ -16,6 +16,7 @@ status = "supported"
 part = "ST7735 0.96\" 160x80 TFT; backlight (low = on) PWM = brightness, its power switched by VTFT_CTRL"
 flags = ["DISPLAY_CLASS=ST7735GfxDisplay", "PIN_TFT_LEDA_CTL", "PIN_TFT_VDD_CTL"]
 compiles = ["src/helpers/ui/ST7735GfxDisplay.cpp"]
+tested = true
 
 [input.user]
 status = "supported"

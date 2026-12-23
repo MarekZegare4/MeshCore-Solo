@@ -12,9 +12,9 @@ against the build ([adding a board](./developer/new-board.md)).
 | GAT562 30S Mesh Kit | ✓¹ | ✓¹ | ✓¹ | — | ✗ | part¹ | ✓¹ | ✓¹ | — |
 | GAT562 Mesh Tracker Pro | ✓¹ | ✓¹ | — | — | ✗ | ✓¹ | ✓¹ | ✓¹ | — |
 | GAT562 Mesh Watch13 | ✓¹ | ✓¹ | — | ✓¹ | — | — | — | ✓¹ | ✓¹ |
-| Heltec Mesh Node T1 | ✓¹ | ✓¹ | ✓¹ | — | ✓¹ | ✓¹ | ✗ | ✓¹ | ✓¹ |
+| Heltec Mesh Node T1 | ✓ | ✓¹ | ✓¹ | — | ✓¹ | ✓¹ | ✗ | ✓¹ | ✓¹ |
 | Heltec V3 | ✓¹ | ✓¹ | — | — | ✓¹ | part¹ | ✓¹ | ✓¹ | ✓¹ |
-| Heltec V4 | ✓¹ | ✓¹ | — | — | ✓¹ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
+| Heltec V4 | ✓ | ✓¹ | — | — | ✓¹ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
 | LilyGO T-Echo | ✓¹ | part¹ | — | — | ✗ | part¹ | ✓¹ | ✓¹ | ✓¹ |
 | LilyGO T-Echo Lite + KeyShield | ✓¹ | ✓¹ | ✗ | ✗ | part¹ | part¹ | ✗ | ✓¹ | ✗ |
 | M5Stack Cardputer ADV | ✓¹ | ✓¹ | part¹ | — | ✗ | ✓¹ | part¹ | ✓¹ | part¹ |
