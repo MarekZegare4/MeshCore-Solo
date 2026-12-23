@@ -31,6 +31,8 @@ static const char* const DIR_PATH = "/sdcard/backup";
 static const int KEEP = 5;            // the device's own backups kept
 static const int FILES_MAX = 24;
 static const size_t FILE_MAX = 4u << 20;   // a backup bigger than this isn't one of ours
+static const int PW_CHARS = 100;      // a password's, held to by the fields: a longer one cut
+static const size_t PW_BUF = PW_CHARS * 4 + 1;   // without a word would seal with another. In UTF-8
 
 static lv_obj_t* s_pass = nullptr;     // the password field
 static lv_obj_t* s_kb = nullptr;
@@ -170,6 +172,7 @@ void UITask::buildBackup() {
   sectionTitle(body, TR("SAVE TO THE SD CARD"));
   s_pass = textField(body, TR("Password to encrypt it (optional)"));
   lv_textarea_set_password_mode(s_pass, true);
+  lv_textarea_set_max_length(s_pass, PW_CHARS);
   lv_obj_add_event_cb(s_pass, onBackupField, LV_EVENT_CLICKED, NULL);
   primaryButton(body, i18n::Join(LV_SYMBOL_SAVE "  ", TR("Save backup")), onBackupSave);
   s_status = label(body, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
@@ -323,7 +326,7 @@ void UITask::backupSave() {
   using namespace bkview;
   backupKeyboardHide();
   if (!lvport::mountStorage()) { showToast(TR("No SD card.")); return; }
-  char pw[80], name[64];
+  char pw[PW_BUF], name[64];
   snprintf(pw, sizeof(pw), "%s", s_pass ? lv_textarea_get_text(s_pass) : "");
   bkfile::Report rep;
   const bool ok = saveFile(_prefs, pw, name, sizeof(name), rep);
@@ -360,6 +363,7 @@ void UITask::backupAskPassword(int idx, bool wrong) {
   noteLabel(panel, wrong ? TR("Wrong password. Try again:") : TR("Its password, to open it:"));
   s_open_pw = textField(panel);
   lv_textarea_set_password_mode(s_open_pw, true);
+  lv_textarea_set_max_length(s_open_pw, PW_CHARS);
   lv_obj_add_state(s_open_pw, LV_STATE_FOCUSED);
   lv_obj_t* kbd = kb::create(s_overlay, _prefs);
   lv_obj_set_size(kbd, LV_PCT(100), 124);
@@ -373,7 +377,7 @@ void UITask::backupAskPassword(int idx, bool wrong) {
 void UITask::backupPasswordDone(bool ok) {
   using namespace bkview;
   const int idx = s_asking;
-  char pw[80] = "";
+  char pw[PW_BUF] = "";
   if (s_open_pw) {
     snprintf(pw, sizeof(pw), "%s", lv_textarea_get_text(s_open_pw));
     lv_textarea_set_text(s_open_pw, "");

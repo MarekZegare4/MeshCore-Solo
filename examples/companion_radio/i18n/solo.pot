@@ -2887,135 +2887,135 @@ msgstr ""
 msgid "Couldn't read the value; enter a new one"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:164
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:166
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:809
 msgid "Backup"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:166
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:325
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:168
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:328
 #: examples/companion_radio/ui-lvgl/RouteMap.h:194
 msgid "No SD card."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:166
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:168
 msgid "Put one in to save a backup on it."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:170
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:172
 msgid "SAVE TO THE SD CARD"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:171
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:173
 msgid "Password to encrypt it (optional)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:174
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:177
 msgid "Save backup"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:179
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:182
 msgid "With a password the file is encrypted, and only then holds the identity key and the WiFi passwords. Without one, it holds neither."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:183
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:186
 msgid "ON THE CARD"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:191
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:194
 #: examples/companion_radio/ui-lvgl/WifiScreen.h:98
 msgid "None yet"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:192
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:195
 msgid "In /backup on the card; the 5 newest saved here are kept. The configurator's backups put there show here too, and these open in it."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:276
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:511
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:279
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:515
 msgid "Encrypting"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:276
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:279
 msgid "Writing to the card"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:310
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:313
 msgid "Decrypting"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:310
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:313
 msgid "Reading the card"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:331
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:334
 msgid "Couldn't write the backup to the card."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:333
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:336
 #, c-format
 msgid ""
 "Saved %s%s.\n"
 "Contacts: %d, channels: %d, routes: %d."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:334
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:337
 msgid ", encrypted, with the identity key"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:336
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:339
 #, c-format
 msgid ""
 "\n"
 "Left out: %s"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:340
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:343
 msgid "Backup saved"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:359
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:362
 msgid "This backup is encrypted"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:360
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:363
 msgid "Wrong password. Try again:"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:360
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:363
 msgid "Its password, to open it:"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:395
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:399
 msgid "Can't read that file."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:396
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:400
 msgid "Not a Solo backup."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:399
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:403
 msgid "The file is damaged."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:407
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:411
 msgid "Restore from this backup?"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:410
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:414
 msgid "a device"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:419
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:423
 msgid "This node becomes the one backed up"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:421
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:425
 #, c-format
 msgid "%d, added to those here"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:439
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:443
 #: examples/companion_radio/ui-lvgl/SosScreen.h:135
 #: examples/companion_radio/ui-lvgl/SosScreen.h:161
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:450
@@ -3026,55 +3026,55 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:440
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:444
 msgid "Restore"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:446
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:450
 msgid "The backup is restored."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:454
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:458
 msgid "Switch on what to put back."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:455
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:459
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:461
 msgid "Tap again"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:456
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:460
 msgid "Restoring..."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:465
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:469
 msgid "Restored, not all of it"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:465
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:469
 msgid "Restored"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:467
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:471
 #, c-format
 msgid "%d put back, %d not:"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:467
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:471
 #, c-format
 msgid "%d put back."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:470
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:474
 msgid "Restart now, so that everything put back takes effect."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:482
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:486
 #: examples/companion_radio/ui-lvgl/LvglPort.h:719
 msgid "Restart"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:482
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:486
 msgid "Later"
 msgstr ""
 

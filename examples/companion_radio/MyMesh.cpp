@@ -2985,15 +2985,15 @@ void MyMesh::checkCLIRescueCmd() {
       } else {
         Serial.println("  Error: erase failed");
       }
-    } else if (memcmp(cli_command, "ls", 2) == 0) {
+    } else if (strncmp(cli_command, "ls", 2) == 0) {
 
       // get path from command e.g: "ls /adafruit"
       const char *path = &cli_command[3];
 
       bool is_fs2 = false;
-      if (memcmp(path, "UserData/", 9) == 0) {
+      if (strncmp(path, "UserData/", 9) == 0) {
         path += 8; // skip "UserData"
-      } else if (memcmp(path, "ExtraFS/", 8) == 0) {
+      } else if (strncmp(path, "ExtraFS/", 8) == 0) {
         path += 7; // skip "ExtraFS"
         is_fs2 = true;
       }
@@ -3033,15 +3033,15 @@ void MyMesh::checkCLIRescueCmd() {
           root2.close();
         }
       }
-    } else if (memcmp(cli_command, "cat", 3) == 0) {
+    } else if (strncmp(cli_command, "cat", 3) == 0) {
 
       // get path from command e.g: "cat /contacts3"
       const char *path = &cli_command[4];
 
       bool is_fs2 = false;
-      if (memcmp(path, "UserData/", 9) == 0) {
+      if (strncmp(path, "UserData/", 9) == 0) {
         path += 8; // skip "UserData"
-      } else if (memcmp(path, "ExtraFS/", 8) == 0) {
+      } else if (strncmp(path, "ExtraFS/", 8) == 0) {
         path += 7; // skip "ExtraFS"
         is_fs2 = true;
       } else {
@@ -3068,7 +3068,7 @@ void MyMesh::checkCLIRescueCmd() {
 
       }
 
-    } else if (memcmp(cli_command, "rm ", 3) == 0) {
+    } else if (strncmp(cli_command, "rm ", 3) == 0) {
       // get path from command e.g: "rm /adv_blobs"
       const char *path = &cli_command[3];
       MESH_DEBUG_PRINTLN("Removing file: %s", path);
@@ -3077,9 +3077,9 @@ void MyMesh::checkCLIRescueCmd() {
         Serial.println("Invalid path provided");
       } else {
       bool is_fs2 = false;
-      if (memcmp(path, "UserData/", 9) == 0) {
+      if (strncmp(path, "UserData/", 9) == 0) {
         path += 8; // skip "UserData"
-      } else if (memcmp(path, "ExtraFS/", 8) == 0) {
+      } else if (strncmp(path, "ExtraFS/", 8) == 0) {
         path += 7; // skip "ExtraFS"
         is_fs2 = true;
       }

@@ -283,4 +283,16 @@ TEST(Backup, AnEmptyLockPinInAFileLeavesTheLockOn) {
   ASSERT_EQ(cli("set lock.pin"), "OK");
 }
 
+// A channel past the last slot is refused, not wrapped onto one in use (256 -> 0).
+TEST(Backup, AChannelPastTheLastSlotIsRefused) {
+  ChannelDetails was, now;
+  ASSERT_TRUE(the_mesh.getChannel(0, was));
+  bkfile::Report r = restore(R"({"format":"meshcore-solo-config","version":2,"channels":[)"
+                             R"({"idx":256,"name":"Elsewhere","secret":"00112233445566778899aabbccddeeff"}]})");
+  EXPECT_EQ(r.ok, 0);
+  EXPECT_EQ(r.bad, 1);
+  ASSERT_TRUE(the_mesh.getChannel(0, now));
+  EXPECT_STREQ(now.name, was.name);
+}
+
 FIRMWARE_TEST_MAIN()

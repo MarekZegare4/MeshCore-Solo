@@ -53,7 +53,7 @@ bool MyMesh::handleCliCommand(const char* command, char* reply, int n) {
     }
     return true;
   }
-  if (memcmp(command, "set name ", 9) == 0) {
+  if (strncmp(command, "set name ", 9) == 0) {
     if (command[9] && strlen(&command[9]) < sizeof(_prefs.node_name)) {
       StrHelper::strncpy(_prefs.node_name, &command[9], sizeof(_prefs.node_name));
       savePrefs();
@@ -66,7 +66,7 @@ bool MyMesh::handleCliCommand(const char* command, char* reply, int n) {
   if (strcmp(command, "get name") == 0) { snprintf(reply, n, "> %s", _prefs.node_name); return true; }
   // "clock": the local time; "time <epoch>" (UTC, upstream's) or "time
   // 2026-11-14 12:30[:05]" (local) sets it, back too: whoever types it means it.
-  if (strcmp(command, "clock") == 0 || strcmp(command, "time") == 0 || memcmp(command, "time ", 5) == 0) {
+  if (strcmp(command, "clock") == 0 || strcmp(command, "time") == 0 || strncmp(command, "time ", 5) == 0) {
     uint32_t now = getRTCClock()->getCurrentTime();
     if (command[0] == 't' && command[4]) {
       const char* a = &command[5];
@@ -90,7 +90,7 @@ bool MyMesh::handleCliCommand(const char* command, char* reply, int n) {
              lt.tm_hour, lt.tm_min, lt.tm_sec, zone, _prefs.gps_time_off ? "" : ", set by the GPS too");
     return true;
   }
-  if (memcmp(command, "set pin ", 8) == 0) {
+  if (strncmp(command, "set pin ", 8) == 0) {
     char* end;
     uint32_t pin = (uint32_t)strtoul(&command[8], &end, 10);
     if (end == &command[8] || *end || (pin != 0 && (pin < 100000 || pin > 999999))) {
@@ -130,7 +130,7 @@ bool MyMesh::handleCliCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "> %s", h);
     return true;
   }
-  if (memcmp(command, "set tz.offset ", 14) == 0) {
+  if (strncmp(command, "set tz.offset ", 14) == 0) {
     int16_t tz;
     if (!tzParse(&command[14], tz)) snprintf(reply, n, "Error, must be from -12 to +14 in quarter hours (5.5 or 5:30)");
     else { _prefs.tz_offset_min = tz; savePrefs(); snprintf(reply, n, "OK"); }
@@ -138,13 +138,13 @@ bool MyMesh::handleCliCommand(const char* command, char* reply, int n) {
   }
 #ifdef ENABLE_WIFI_INTERFACE
   // The app over WiFi (upstream's commands; applied at the next start).
-  if (memcmp(command, "set wifi.ssid ", 14) == 0) {
+  if (strncmp(command, "set wifi.ssid ", 14) == 0) {
     StrHelper::strncpy(_prefs.wifi_ssid, &command[14], sizeof(_prefs.wifi_ssid));
     savePrefs();
     snprintf(reply, n, "> wifi.ssid is now %s (set wifi.pwd too, then reboot)", _prefs.wifi_ssid);
     return true;
   }
-  if (memcmp(command, "set wifi.pwd ", 13) == 0) {
+  if (strncmp(command, "set wifi.pwd ", 13) == 0) {
     StrHelper::strncpy(_prefs.wifi_pwd, &command[13], sizeof(_prefs.wifi_pwd));
     savePrefs();
     snprintf(reply, n, "> wifi.pwd updated (reboot to apply)");
@@ -162,7 +162,7 @@ bool MyMesh::handleCliCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "> %s", _prefs.getWifiSSID()[0] ? _prefs.getWifiSSID() : "(not set)");
     return true;
   }
-  if (memcmp(command, "set wifi.enabled ", 17) == 0) {
+  if (strncmp(command, "set wifi.enabled ", 17) == 0) {
     _prefs.wifi_enabled = atoi(&command[17]) ? 1 : 0;
     savePrefs();
     snprintf(reply, n, "> wifi.enabled is now %d (reboot to apply)", _prefs.wifi_enabled);
@@ -182,7 +182,7 @@ bool MyMesh::handleCliCommand(const char* command, char* reply, int n) {
   // The position adverts carry while the GPS is off (Settings > Privacy > Position).
   if (strcmp(command, "get lat") == 0) { snprintf(reply, n, "> %.6f", sensors.node_lat); return true; }
   if (strcmp(command, "get lon") == 0) { snprintf(reply, n, "> %.6f", sensors.node_lon); return true; }
-  if (memcmp(command, "set lat ", 8) == 0 || memcmp(command, "set lon ", 8) == 0) {
+  if (strncmp(command, "set lat ", 8) == 0 || strncmp(command, "set lon ", 8) == 0) {
     char* end;
     double v = strtod(&command[8], &end);
     bool lat = command[6] == 't';
@@ -215,7 +215,7 @@ static bool cliDuration(const char* text, uint32_t& seconds) {
 // share), which setting the provider directly would break. The rest
 // (status, fix, once, firstfix, guard, fence, sync) is upstream's own.
 bool MyMesh::cliGpsCommand(const char* command, char* reply, int n) {
-  if (memcmp(command, "gps", 3) != 0 || (command[3] != 0 && command[3] != ' ')) return false;
+  if (strncmp(command, "gps", 3) != 0 || (command[3] != 0 && command[3] != ' ')) return false;
   const bool have = sensors.getLocationProvider() != nullptr;
   const bool on = strcmp(command, "gps on") == 0, off = strcmp(command, "gps off") == 0;
   if (on || off) {
@@ -226,7 +226,7 @@ bool MyMesh::cliGpsCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "OK");
     return true;
   }
-  if (memcmp(command, "gps period ", 11) == 0) {
+  if (strncmp(command, "gps period ", 11) == 0) {
     uint32_t sec;
     if (!cliDuration(&command[11], sec)) snprintf(reply, n, "Error, invalid gps period");
     else if (!have) snprintf(reply, n, "Error, gps provider not found");
@@ -256,7 +256,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "> %s,%s,%d,%d", freq, bw, (int)_prefs.sf, (int)_prefs.cr);
     return true;
   }
-  if (memcmp(command, "set radio ", 10) == 0) {
+  if (strncmp(command, "set radio ", 10) == 0) {
     char* p = (char*)&command[10];   // "freq,bw,sf,cr" (strtof: no float scanf on every libc)
     float freq = strtof(p, &p);
     float bw = *p == ',' ? strtof(p + 1, &p) : 0;
@@ -281,7 +281,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "> %s,%s,%d,%d", freq, bw, (int)_prefs.repeater_sf, (int)_prefs.repeater_cr);
     return true;
   }
-  if (memcmp(command, "set repeater.radio ", 19) == 0) {
+  if (strncmp(command, "set repeater.radio ", 19) == 0) {
     char* p = (char*)&command[19];
     float freq = strtof(p, &p);
     float bw = *p == ',' ? strtof(p + 1, &p) : 0;
@@ -300,7 +300,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
   if (strcmp(command, "get freq") == 0) { snprintf(reply, n, "> %s", StrHelper::ftoa(_prefs.freq)); return true; }
 
   if (strcmp(command, "get af") == 0) { snprintf(reply, n, "> %s", StrHelper::ftoa(_prefs.airtime_factor)); return true; }
-  if (memcmp(command, "set af ", 7) == 0) {
+  if (strncmp(command, "set af ", 7) == 0) {
     char* end;
     float af = strtof(&command[7], &end);
     if (end == &command[7] || !(af >= 0 && af <= 9)) snprintf(reply, n, "ERROR: af must be 0-9");
@@ -352,7 +352,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
     else snprintf(reply, n, "> %s%s", BLE_NAME_PREFIX, _prefs.node_name);
     return true;
   }
-  if (strcmp(command, "set ble.name") == 0 || memcmp(command, "set ble.name ", 13) == 0) {
+  if (strcmp(command, "set ble.name") == 0 || strncmp(command, "set ble.name ", 13) == 0) {
     const char* name = command[12] ? &command[13] : "";   // empty: back to the default
     if (*name && !AdvertDataParser::isValidName(name)) { snprintf(reply, n, "Error, bad chars"); return true; }
     StrHelper::strncpy(_prefs.ble_name, name, sizeof(_prefs.ble_name));
@@ -361,7 +361,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
     else snprintf(reply, n, "> BLE name reset to %s%s (reboot to apply)", BLE_NAME_PREFIX, _prefs.node_name);
     return true;
   }
-  if (memcmp(command, "set adc.multiplier ", 19) == 0) {
+  if (strncmp(command, "set adc.multiplier ", 19) == 0) {
     char* end;
     float mult = strtof(&command[19], &end);
     if (end == &command[19] || !(mult >= 0.0f && mult <= 10.0f)) snprintf(reply, n, "Error, must be from 0 to 10");
@@ -385,7 +385,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "> %d.%d%%", (int)dc, (int)((dc - (int)dc) * 10.0f + 0.5f));
     return true;
   }
-  if (memcmp(command, "set dutycycle ", 14) == 0) {
+  if (strncmp(command, "set dutycycle ", 14) == 0) {
     float dc = atof(&command[14]);
     if (!(dc >= 1 && dc <= 100)) {   // written so "nan" fails too
       snprintf(reply, n, "ERROR: dutycycle must be 1-100");
@@ -398,21 +398,21 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
     return true;
   }
   if (strcmp(command, "get int.thresh") == 0) { snprintf(reply, n, "> %d", (int)_prefs.interference_threshold); return true; }
-  if (memcmp(command, "set int.thresh ", 15) == 0) {
+  if (strncmp(command, "set int.thresh ", 15) == 0) {
     _prefs.interference_threshold = (uint8_t)constrain(atoi(&command[15]), 0, 255);
     savePrefs();
     snprintf(reply, n, "OK");
     return true;
   }
   if (strcmp(command, "get cad") == 0) { snprintf(reply, n, "> %s", _prefs.cad_enabled ? "on" : "off"); return true; }
-  if (memcmp(command, "set cad ", 8) == 0) {
+  if (strncmp(command, "set cad ", 8) == 0) {
     _prefs.cad_enabled = cliOnOff(&command[8]) ? 1 : 0;
     savePrefs();
     snprintf(reply, n, "OK");
     return true;
   }
   if (strcmp(command, "get radio.rxgain") == 0) { snprintf(reply, n, "> %s", _prefs.rx_boosted_gain ? "on" : "off"); return true; }
-  if (memcmp(command, "set radio.rxgain ", 17) == 0) {
+  if (strncmp(command, "set radio.rxgain ", 17) == 0) {
 #if defined(USE_SX1262) || defined(USE_SX1268) || defined(USE_LR2021)
     _prefs.rx_boosted_gain = cliOnOff(&command[17]) ? 1 : 0;
     savePrefs();
@@ -422,11 +422,11 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
 #endif
     return true;
   }
-  if (memcmp(command, "get tx", 6) == 0 && (command[6] == 0 || command[6] == ' ')) {
+  if (strncmp(command, "get tx", 6) == 0 && (command[6] == 0 || command[6] == ' ')) {
     snprintf(reply, n, "> %d", (int)_prefs.tx_power_dbm);
     return true;
   }
-  if (memcmp(command, "set tx ", 7) == 0) {
+  if (strncmp(command, "set tx ", 7) == 0) {
     int p = atoi(&command[7]);
     if (p < -9 || p > MAX_LORA_TX_POWER) { snprintf(reply, n, "Error, must be -9 to %d", MAX_LORA_TX_POWER); return true; }
     radio_driver.setTxPower(p);
@@ -437,7 +437,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
     return true;
   }
   if (strcmp(command, "get rxdelay") == 0) { snprintf(reply, n, "> %s", StrHelper::ftoa(_prefs.rx_delay_base)); return true; }
-  if (memcmp(command, "set rxdelay ", 12) == 0) {
+  if (strncmp(command, "set rxdelay ", 12) == 0) {
     float d = atof(&command[12]);
     if (!(d >= 0 && d <= 20.0f)) snprintf(reply, n, "Error, must be 0-20");
     else { _prefs.rx_delay_base = d; savePrefs(); snprintf(reply, n, "OK"); }
@@ -445,7 +445,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
   }
   if (strcmp(command, "get txdelay") == 0) { snprintf(reply, n, "> %s", StrHelper::ftoa(_prefs.tx_delay_factor)); return true; }
   if (strcmp(command, "get direct.txdelay") == 0) { snprintf(reply, n, "> %s", StrHelper::ftoa(_prefs.direct_tx_delay_factor)); return true; }
-  if (memcmp(command, "set txdelay ", 12) == 0 || memcmp(command, "set direct.txdelay ", 19) == 0) {
+  if (strncmp(command, "set txdelay ", 12) == 0 || strncmp(command, "set direct.txdelay ", 19) == 0) {
     const bool direct = command[4] == 'd';
     float f = atof(&command[direct ? 19 : 12]);
     if (!(f >= 0 && f <= 2.0f)) { snprintf(reply, n, "Error, must be 0-2"); return true; }
@@ -455,7 +455,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
     return true;
   }
   if (strcmp(command, "get agc.reset.interval") == 0) { snprintf(reply, n, "> %d", _prefs.agc_reset_interval * 4); return true; }
-  if (memcmp(command, "set agc.reset.interval ", 23) == 0) {
+  if (strncmp(command, "set agc.reset.interval ", 23) == 0) {
     int secs = constrain(atoi(&command[23]), 0, 255 * 4);
     _prefs.agc_reset_interval = (uint8_t)(secs / 4);
     savePrefs();
@@ -463,14 +463,14 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
     return true;
   }
   if (strcmp(command, "get path.hash.mode") == 0) { snprintf(reply, n, "> %d", (int)_prefs.path_hash_mode); return true; }
-  if (memcmp(command, "set path.hash.mode ", 19) == 0) {
+  if (strncmp(command, "set path.hash.mode ", 19) == 0) {
     int m = atoi(&command[19]);
     if (m < 0 || m > 2) snprintf(reply, n, "Error, must be 0,1, or 2");
     else { _prefs.path_hash_mode = (uint8_t)m; savePrefs(); snprintf(reply, n, "OK"); }
     return true;
   }
   if (strcmp(command, "get multi.acks") == 0) { snprintf(reply, n, "> %d", (int)_prefs.multi_acks); return true; }
-  if (memcmp(command, "set multi.acks ", 15) == 0) {
+  if (strncmp(command, "set multi.acks ", 15) == 0) {
     _prefs.multi_acks = (uint8_t)constrain(atoi(&command[15]), 0, 1);
     savePrefs();
     snprintf(reply, n, "OK");

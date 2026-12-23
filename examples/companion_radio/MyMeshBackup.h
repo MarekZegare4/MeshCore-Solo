@@ -605,7 +605,7 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
       memset(&ch, 0, sizeof(ch));
       it.value["name"].str(ch.name, sizeof(ch.name));
       if (idx < 0 || bkUnhex(it.value["secret"], ch.channel.secret, 16) < 0) { rep.bad++; rep.note("channel: damaged in the file"); continue; }
-      if (setChannelLocal((uint8_t)idx, ch)) rep.ok++;
+      if (idx < MAX_GROUP_CHANNELS && setChannelLocal((uint8_t)idx, ch)) rep.ok++;
       else { rep.bad++; rep.note("channel %ld %.20s: no such slot here", idx + 1, ch.name); }
     }
     next();

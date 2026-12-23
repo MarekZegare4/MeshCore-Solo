@@ -93,7 +93,7 @@ static void _ftoa(float f, char *p, int *status)
   else if (exp2 >= 0) 
   {
     int_part = mantissa>>(23 - exp2);
-    frac_part = (mantissa<<(exp2 + 1))&0xFFFFFF;
+    frac_part = ((uint32_t)mantissa<<(exp2 + 1))&0xFFFFFF;   // unsigned: the integer part is shifted out
   } 
   else 
   {
