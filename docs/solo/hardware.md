@@ -29,6 +29,34 @@ against the build ([adding a board](./developer/new-board.md)).
 ✓ supported, part: some of it, ✗ on the board but not supported (yet), — not on the board; ¹ not tested on the hardware. Each board's details: `solo/<board>/board.toml`.
 <!-- boardspec:table end -->
 
+### Features only some boards have
+
+Generated the same way. The other pages say "some boards" and link here.
+
+<!-- boardspec:features begin (tools/boardspec/boardspec.py table --write) -->
+| Board | Keep messages | Planned routes | Status › Sky | Language packs |
+| --- | :-: | :-: | :-: | :-: |
+| FireBeetle 2 ESP32-C6 + Sharp LCD (breadboard) | ✓ | ✓ | — | — |
+| GAT562 30S Mesh Kit | — | — | — | — |
+| GAT562 Mesh Tracker Pro | — | — | ✓ | — |
+| GAT562 Mesh Watch13 | ✓ | ✓ | — | ✓ |
+| Heltec Mesh Node T1 | ✓ | ✓ | ✓ | — |
+| Heltec V3 | ✓ | ✓ | ✓² | ✓ |
+| Heltec V4 | ✓ | ✓ | ✓ | ✓ |
+| LilyGO T-Echo | ✓ | ✓ | — | ✓ |
+| LilyGO T-Echo Lite + KeyShield | — | — | — | — |
+| M5Stack Cardputer ADV | ✓ | ✓ | ✓ | ✓ |
+| MuziWorks Base + Super IO | ✓ | ✓ | ✓ | ✓ |
+| ProMicro (DIY) | — | — | ✓ | — |
+| Sharp devboard (ESP32, ESP-NOW) | ✓ | ✓ | — | ✓ |
+| Simpson | — | — | ✓ | — |
+| Wio Tracker L1 (OLED) | ✓ | ✓ | ✓ | ✓ |
+| Wio Tracker L1 (e-ink) | ✓ | ✓ | — | ✓ |
+| Wio Tracker L2 | on the SD card | ✓ | GPS app | ✓ |
+
+✓² not in every build of the board: the Heltec V3's joystick build has no GPS (its pins are the joystick's).
+<!-- boardspec:features end -->
+
 ## External keyboard and joystick
 
 Two optional add-ons, detected at boot; a build with them enabled works the
@@ -270,8 +298,9 @@ Symbols opens the keyboard's symbols page while a text field is open.
   site's USB tools, the app) work either way. While lent, the device can't use
   the card; eject it on the computer and the device restarts. With a screen
   PIN set, it doesn't ask until the screen is unlocked.
-- **WiFi**: used only for map downloads, live tiles and updates, and off the
-  rest of the time. While it's connected the clock is set from the internet
+- **WiFi**: used only for map downloads, live tiles, updates, the
+  [coverage map](./coverage-map.md)'s uploads and setting the clock after a
+  start, and off the rest of the time. While it's connected the clock is set from the internet
   (the router's time server first). Settings › WiFi saves several networks and joins the
   strongest; the WiFi switch in Settings forbids it entirely.
 

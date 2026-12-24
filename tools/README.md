@@ -177,8 +177,8 @@ A route planned beforehand (a GPX from any planner) to follow on the device:
 **Tools › Trail › Hold Enter › Routes** (on the Wio Tracker L2: **Map ›
 tools › Route**). The device points the way to the next bend, shows how far is
 left, and beeps when you leave the route and when you reach its end. Needs
-Solo 2.3 or newer on a Wio Tracker L1, Watch13, T-Echo, Heltec V3/V4, Cardputer (8
-routes, up to 4000 points each) or Wio Tracker L2 (up to 10 000 points; it
+Solo 2.3 or newer on [a board with routes](../docs/solo/hardware.md#features-only-some-boards-have):
+8 of them, up to 4000 points each, on the Wio Tracker L2 up to 10 000 (it
 also imports a .gpx straight from its SD card, from `/routes` or the card's top
 folder).
 
@@ -194,7 +194,8 @@ uv run tools/route.py delete 2                              # route 2 of the lis
 
 The screen in another language: ESP32 boards flashed once over USB with the
 full image, which brings the `lang` partition, and nRF52 boards with QSPI
-flash (the L1s, Watch13, GAT562 30S, T-Echo), where the pack is a file. The pack is made from
+flash, where the pack is a file
+([which boards](../docs/solo/hardware.md#features-only-some-boards-have)). The pack is made from
 `examples/companion_radio/i18n/po/<code>.po`; see
 [docs/solo/developer/i18n.md](../docs/solo/developer/i18n.md).
 
@@ -250,39 +251,78 @@ device that holds a trail). Screenshots, a log of each walk and `report.json`
 land in `.pio/hwtest/<board>-<time>/`; the exit status is non-zero when a test
 failed, so it can stand in a script.
 
+<!-- hwtest:tests begin (tools/check.py --update-docs) -->
 | Test | Checks |
 | --- | --- |
-| `identity`, `unknown-command` | `ver`, `board`, the reply to a command it doesn't know, the `xx\|` prefix |
-| `batch` | a `set` inside `batch on` / `batch off` takes milliseconds, the save once at the end |
-| `radio` | `get radio`, `set radio` and `set tx` to what they are |
-| `clock` | the clock set from the CLI (seconds, local time, back too) and as the app does (an hour back at most); the computer's time put back after |
-| `settings` | every setting set to another of its choices, read back, set back (not the ones that delete messages or contacts, can switch the device off, or send an advert) |
-| `settings-persist` | `--reboot`: a setting changed in a batch the page never closed is there after a restart |
-| `pages`, `quick-messages`, `melodies`, `waypoints`, `routes` | written, read back (a melody through RTTTL too, a waypoint twice is "already there"), put back |
-| `screenshot` | the screen comes over as a PNG, not all black |
-| `keys` | keys move the UI, Home's context menu opens and closes |
-| `screens` | each of Home's pages, Tools / Settings / Map opened from it, a screenshot of each |
-| `gps-fake` | a fake fix taken, bad ones refused |
-| `route-walk` | 800 m walked by fake fixes: on it, 100 m off, back, to its end, with "Off route", "Back on route", "Route finished" |
-| `route-reversed` | the same followed reversed, from its far end |
-| `route-loop` | a loop (start = end) doesn't finish at its start, does once walked round |
-| `route-far-start` | started 300 m away: off it with no "Off route"; "On route" on reaching it, not "Back on route" |
-| `route-shortcut` | across a U-bend the guide takes up the far side instead of calling you off |
-| `route-resume` | `--reboot`: a restart on the way back of an out-and-back route; picked up on the way back, not the way out |
-| `route-resume-away` | `--reboot`: a restart halfway round a loop with the first fix 1.3 km away: off the route with the progress kept; back on it with the same distance left, not at the loop's start |
-| `trackback` | a trail recorded on an L, Track back: "to start", walked back to "Back at the start" |
-| `guide-switch` | Track back started during a route takes its place, and the route followed again takes Track back's |
-| `coverage` | MatterMap recording (L2, an SD card): turned on with a fake fix, a row written; turned off, the file finished; deleted after, nothing uploaded |
-| `coverage-home` | the home zone set after recording: a finished file keeps only its rows outside it, the file being written loses its rows inside it and is finished |
-| `trail-restart` | `--reboot`, L2: a trail back and recording after a restart, after a hang all but its last minute, and a cleared one stays away |
-| `message-popup` | L2: a message's popup with text already typed: Reply puts the name before it, Edit replaces it only on a second tap |
-| `coverage-crash` | `--reboot`, L2: rows recorded, the loop hung, the watchdog's restart: the rows are still in the file |
-| `loop-watchdog` | `--reboot`, L2: the loop hung; within 30 s the watchdog restarts the device, with the reason and a core dump after |
-| `crash-report` | `--reboot`, L2: a hang after a few screens; the report on the card (`meshcore/crash/`) has the backtrace and the screen opened last; deleted after |
-| `loops` | how often `loop()` runs and how busy it is, screen on and off |
-| `one-button` | a one-button board: click, double click and hold through the firmware's own gesture timing |
-| `memory` | free heap at the end against the start; with `--repeat`, the first round's end against the last's (more than 4 KB less fails) |
-| `pair` | `--pair`: a direct message each way between the two devices, received (in the device's history) and ACKed |
+| `identity` | ver, board and the protocol version. |
+| `unknown-command` | An unknown command's reply, and the xx\| prefix reflected. |
+| `batch` | A set inside batch on / batch off takes milliseconds, the save once at the end. |
+| `radio` | get radio, set radio and set tx to what they are. |
+| `clock` | The clock set from the CLI (seconds and local time, back too) and from the app (back by an hour at most); the computer's time put back after. |
+| `optsall` | "optsall" (2.4): every key's opts in one ask, the same as key by key. |
+| `settings` | Every setting set to another choice, read back and set back. |
+| `settings-persist` | `--reboot`: A setting changed in a batch never closed is there after a restart. |
+| `time-zone` | `--reboot`: A half-hour time zone (upstream's hours, 5.5): the clock's local time moves by its minutes, and it is there after a restart; an offset that isn't a quarter hour is refused. |
+| `buzzer` | Upstream's "buzzer" is the sound switch ("sound"). |
+| `pages` | Home's pages reordered, read back, put back. |
+| `quick-messages` | A quick message written, read back (UTF-8), put back. |
+| `melodies` | A melody written, read back, through RTTTL, put back. |
+| `fs-tree` | (nRF52) A folder tree made and removed by rmdir_r on both filesystems: refused by rmdir, gone, no blocks left behind. |
+| `fs-move` | `--reboot`: (nRF52, 4 KB internal area) The internal filesystem's files put in the legacy area and its own erased: on the restart they come over again, the key and a setting with them; the next restart mounts it as it is, and a setting changed in between is kept. Whatever happens, the key is put back. |
+| `lfs-bench` | (nRF52) A 128-byte-block filesystem, as ExtraFS boards have, on the free flash past the app: a page rewrite timed on this chip, a contacts save and advert updates, read back. |
+| `contacts-bench` | (nRF52) The contacts' files of 25 on a 128-byte-block filesystem past the app: a /contacts3 of an older firmware, more than one file of it and its copy fit, moved, one contact changed, loaded. |
+| `contacts-move` | `--reboot`: (nRF52) An update from before 2.5.1: the contacts put back into the one /contacts3 it kept, a restart moves them to the files of 25 as it loads them (the restart timed, against one with nothing to move), and the restart after that loads the same contacts from the files. |
+| `waypoints` | A waypoint added, read back, refused twice, deleted. |
+| `routes` | A 41-point route sent, listed with its length, read back point by point, deleted. |
+| `list-parts` | The favourite contacts read whole in parts, each name whole; one taken off with "-" and put back with "+", the rest as they were; a list ending in "..." refused set back. |
+| `key-backup` | The identity key exported and imported back (the app's identity backup, the configurator's): the same key, and the same public key after it; with a screen PIN, none or a wrong one refused. |
+| `scopes` | The scope list for a backup: one added with "+", made a channel's pick and the default, taken out with "-" (its channel back to Default, the default back to what it was); all as before. |
+| `wifi-backup` | (L2) The saved WiFi networks read with their passwords over USB ("get wifi.net.<n>"), the same names as Settings > WiFi lists. |
+| `sd-backup` | (L2) Settings > Backup's work on the card: the device saved plain and sealed ("bksave"), listed newest first ("bkls"), and each put back ("bkload", the screen's default parts) with nothing refused; a sealed one opens only with its password. The times say what the password's key (PBKDF2, 310000 rounds) costs here. |
+| `storage-room` | The room the history, routes, saved trail and language pack may take (StorageMap.h), beside what's held for the contacts and settings: counted whole (a walk of the filesystem), then kept, so a history flush doesn't count it again. |
+| `contacts-prune` | Settings > Contacts > Prune now on a long list: 100 contacts last heard long ago removed in one job ("Please wait" and a bar past a second), saved before it answers, well inside the watchdog's 30 s. The device's own contacts are never pruned: with any of them due, it's skipped. |
+| `map-layers` | (L2) The map's layers from the card's /sdcard/layers.txt (map/MapLayers.h), written with the built-in ones when it isn't there. |
+| `lang-pack` | A language pack (Polish, made from po/pl.po) put on: the screen in it, the console English; then the device as it was (its own pack made again from its .po). |
+| `screenshot` | The screen over USB as a PNG, not all black. |
+| `loops` | How often loop() runs and how busy it is, screen on and off: the firmware's own measure of what it wakes for (no current meter needed). |
+| `keys` | Keys move the UI: Home, its context menu opened and closed. |
+| `hwcheck` | Tools > Hardware test (-D SOLO_HWTEST) run through with nobody at the device: a key answers the first question yes, the rest time out as no; then `hwcheck`'s line, its file written and read back on every filesystem. |
+| `screens` | Home's pages one by one, each opened where it opens a screen, with a screenshot of each; then back to Home. The UI stays up throughout. |
+| `screen-tour` | Every screen the keys reach, opened as its menu entry opens it, with a screenshot; Up/Down a few rows there and back (no Enter: nothing changed), then Home. Each must stay up and keep its place. Flashlight leaves on any key, so it only gets opened. |
+| `gps-fake` | A fake fix taken, bad ones refused. |
+| `route-walk` | 800 m north: on it, 100 m off to the east, back on, to the end. |
+| `route-reversed` | The same 800 m followed reversed: from its north end down to the south. |
+| `route-loop` | A loop (a 200 m square, start = end): followed from the start, it does not finish at once, and does finish once walked round. |
+| `route-far-start` | Started 300 m east of the route: off it, no "Off route" for that; on reaching it "On route", not "Back on route". |
+| `route-shortcut` | A U (400 m north, 100 m east, 400 m south) with a long tail east: cut across the U, the guide takes up the far side instead of calling you off. |
+| `route-resume` | `--reboot`: An out-and-back route (400 m north and back down the same line), a restart on the way back: the guide picks up on the way back, where it was. Found afresh it would take the way out, the earliest of the two. |
+| `route-resume-away` | `--reboot`: A loop route (a 400 m square, start = end), a restart halfway round with the first fix 1.3 km away (a detour): off the route, the progress kept; back where it was, on it again with the same distance left. Found afresh it would take the start of the loop. |
+| `loop-watchdog` | `--reboot`: The main loop stuck ("hang"): within 30 s the watchdog restarts the device (helpers/Watchdog.h, every board), and the reason is there after ("boot"); on the L2 a core dump too (Diagnostics' "Last start" / "Last crash"). |
+| `crash-report` | `--reboot`: A hang after a few screens: after the watchdog's restart a report is on the card (meshcore/crash/) with the backtrace and the last things done, the screen opened just before the hang the last of them. Deleted after. |
+| `coverage-crash` | `--reboot`: Rows recorded, then a hang and the watchdog's restart: the rows are in the file after it (synced to the card, not only flushed -- a file left at 0 B in its directory entry was deleted as empty). A test build's files only. |
+| `compass` | Walked north-east with a fake fix, a target 1.2 km off at 84 degrees: the compass shows 044 NE and the target 40 degrees to the right (ui-core/ CompassView.h, the same on every screen), with a screenshot of it. A board with no GPS to fake but a calibrated magnetometer (the C6): the screen's heading is the magnetometer's, as its own `compass` command gives it. |
+| `trackback` | A trail recorded on an L (400 m north, 200 m east), then Track back: "to start", walked back to "Back at the start". |
+| `trail-restart` | `--reboot`: (L2) The live trail's copy on the card: a trail there and recording after a restart; more of it recorded, then a hang: after the watchdog's restart all but the last minute's is there (the copy is written once a minute); cleared, then a hang at once: it stays away. |
+| `guide-switch` | Track back started while a route is followed takes its place, and a route followed during Track back takes Track back's: one guide at a time. |
+| `coverage` | MatterMap recording (opt-in): with a fake fix, turned on, a "nothing heard" row; turned off, the file finished and waiting. The test's file is deleted after, auto upload held off meanwhile: nothing is sent. |
+| `coverage-home` | The home zone set after recording: a finished file keeps only its rows away from it, the file being written loses its rows in it and, being in the zone now, is finished; then "cov clear" deletes every file. A test build's files only (coverage-test/: the user's recordings are elsewhere); recording, home and auto upload put back. |
+| `one-button` | Click (next), double click (back), hold (OK), on a one-button board. |
+| `app-start` | CMD_APP_START: the self-info frame against the CLI's own answers. |
+| `contacts` | A contact added, read, updated, listed (all and since) and removed over the companion protocol. |
+| `history-scroll` | A long channel history is one list (Keep messages on): up from the newest past the ring into the flash log one message at a time, the place in the whole conversation for the scrollbar, round to the newest past the oldest, and down again. In a test channel (a free slot, put back after); its messages stay in the log until they age out. Keep messages off: on for the test, then off. |
+| `thread-scroll` | The L2's long conversation is one list: swiped up from the newest to the oldest and down again, the message at the view's top only ever moves one way while the window of 50 bubbles moves under it, the bar goes by the whole conversation; messages coming in while reading far up don't move the view. In a test channel (a free slot with a fresh secret, so the card's copy starts empty; put back after). |
+| `message-popup` | The L2's message popup with something already typed: Reply puts the name before it (once), Edit takes its place only on a second tap. In a test channel, put back after. |
+| `channels` | CMD_GET_CHANNEL / SET_CHANNEL: channel 0 renamed and put back; an index past the end is an error. |
+| `device-stats` | GET_STATS (core, radio, packets) and GET_BATT_AND_STORAGE: the sizes and what's plausible. |
+| `tuning` | GET/SET_TUNING_PARAMS against rxdelay and af, put back through the CLI (a float: no round trip by bytes). |
+| `other-params` | SET_OTHER_PARAMS, SET_AUTOADD_CONFIG and SET_PATH_HASH_MODE, each read back and put back. |
+| `chats` | hist list / hist <conv> <j> / hist read: the conversations the configurator's Chats tab reads (no send: that goes on air). |
+<!-- hwtest:tests end -->
+
+After them `memory`, on a test build: the free heap at the end against the
+start; with `--repeat`, the first round's end against the last's (more than
+4 KB less fails). And with `--pair` only, `pair`: a direct message each way
+between the two devices, received (in the device's history) and ACKed.
 
 Tests from `keys` on need the test build; `keys`, `screens` and `one-button`
 the joystick / one-button UI (not the L2's touch screen); the route tests a

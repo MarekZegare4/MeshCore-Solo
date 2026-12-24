@@ -80,20 +80,21 @@ services (`_task->showAlert(...)`, `_task->waypoints()`, …).
 
 ## 2. Layout metrics & text (DisplayDriver)
 
-`DisplayDriver` (`src/helpers/ui/DisplayDriver.h`) abstracts OLED vs e-ink and,
-crucially, font scale: landscape e-ink renders text at 2×, so **never hard-code
-pixel sizes** — derive everything from these:
+`DisplayDriver` (`src/helpers/ui/DisplayDriver.h`) hides the panel and its
+font: 6×9 on the OLEDs and portrait e-ink, 8×13 or 9×15 on the larger e-ink
+panels, and on some a multiple the user picks (Text size). So **never
+hard-code pixel sizes** — derive everything from these:
 
 | Call | Meaning |
 | --- | --- |
-| `getLineHeight()` | pixel rows per text line (8 at 1×, 16 at 2×) |
+| `getLineHeight()` | pixel rows per text line, at the text size set |
 | `lineStep()` | row pitch = line height + gap; use for row `y` stepping |
 | `getCharWidth()` / `getTextWidth(s)` | advance width; `getTextWidth` is font-accurate |
 | `headerH()` / `listStart()` | title-bar height / first content row `y` |
 | `listVisible(itemH)` | how many rows fit below the header |
 | `valCol()` | conventional x for a right-hand value column |
 | `width()` / `height()` | panel size in px |
-| `isEink()` | true only on landscape e-ink; branch on this, not on pixel counts |
+| `isEink()` | true on every e-ink panel, both ways round (not on a memory LCD): slow refresh, no animation. For the shape use `isLandscape()` or the line count (`expandHistory()`) |
 
 Colours are upstream's `UIColor` roles (`DisplayDriver.h`), each display
 driver's `.cpp` filling them with its own values. ui-new draws in two:
@@ -417,6 +418,7 @@ with `resolvePersonPos()` (live `[LOC]` share, else last-advertised fix).
 - **Time:** `millis()` wraps after ~49.7 days. Compare deadlines as
   `(int32_t)(millis() - deadline) >= 0`, never `millis() >= deadline`, and use
   0 as "now / none" (`UITask::refreshDue()`, `alertShowing()`).
+- **Texts are translated** and longer in some languages: `TR()` / `TRN()` ([UI translations](./i18n.md)), and a buffer with room.
 - **Strings:** `textfit::copy()` / `textfit::fmt()` (`TextFit.h`), which cut on a
   whole UTF-8 character; treat every name/label as untrusted-length and render through `drawTextEllipsized`.
 
@@ -443,12 +445,12 @@ public:
 
   int render(DisplayDriver& d) override {
     d.setTextSize(1);
-    drawScreenHeader(d, "My tool");
+    drawScreenHeader(d, TR("My tool"));
     int next = 500;
     drawList(d, ROWS, _sel, _scroll, [&](int i, int y, bool sel, int reserve) {
       drawRowSelection(d, y, sel, reserve);
-      static const char* const L[ROWS] = { "Alpha", "Bravo", "Charlie" };
-      const int m = info::valueRow(d, y, L[i], "50 m", sel, reserve);   // value flush right
+      static const char* const L[ROWS] = { TRN("Alpha"), TRN("Bravo"), TRN("Charlie") };
+      const int m = info::valueRow(d, y, i18n::tr(L[i]), "50 m", sel, reserve);   // value flush right
       if (m > 0 && m < next) next = m;                                   // a marquee moving
     });
     return next;
@@ -474,3 +476,8 @@ Then: `#include "MyToolScreen.h"` in `UITask.cpp`, add the member + constructor 
 `gotoMyToolScreen()` (§1), and add a row in `ToolsScreen.h`. Done — scrolling,
 the scrollbar, font scaling, e-ink pacing and persistence batching all come from
 the framework.
+
+Every text a user sees is marked for translation: `TR("…")` where it is shown,
+`TRN("…")` in a table that `i18n::tr()` reads. After adding some run
+`python3 tools/i18n.py extract` and translate them
+([UI translations](./i18n.md)); `tools/check.py` fails while the catalogs are stale.

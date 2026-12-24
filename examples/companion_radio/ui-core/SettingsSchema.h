@@ -1,9 +1,9 @@
 #pragma once
-// Declarative settings (docs/solo/developer/ui-core.md, step 4): one table of
+// Declarative settings (docs/solo/developer/ui-core.md): one table of
 // NodePrefs options with their labels, value lists and side effects, so every
 // frontend renders the same settings without its own per-item code. ui-lvgl
-// draws it as switches and dropdowns, one page per Page below; ui-new still has
-// its hand-written screens and moves over later.
+// draws it as switches and dropdowns, one page per Page below; ui-new puts the
+// rows into its own sections (SCHEMA_* in SettingsScreen.h).
 //
 // Each entry picks one of `count` values. By default the NodePrefs field is a
 // uint8_t holding that index; with a `values` table the field (1, 2 or 4 bytes,

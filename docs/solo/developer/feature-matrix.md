@@ -48,7 +48,7 @@ build flag it needs.
 | Channels, direct, rooms | yes | yes | yes | yes | yes, one screen with sections |
 | Opens on the first unread, "New" line | yes | yes | yes | yes | yes |
 | Bubbles | 2-line boxes | whole text | whole text | whole text | whole text |
-| History kept | 48 ch / 32 DM | same; the L1s can keep up to 2500 more on flash (`HIST_FLASH`) | same | same | 256 / 128 in memory, all on SD (`HIST_ARCHIVE`) |
+| History kept | 48 ch / 32 DM in memory; up to 2500 on flash (`HIST_FLASH`) on [some boards](../hardware.md#features-only-some-boards-have) | same | same | same | 256 / 128 in memory, all on SD (`HIST_ARCHIVE`) |
 | Path of a message | Path list | same | same | same | path diagram on the card |
 | Quick messages, placeholders | yes | yes | yes | yes | yes |
 | Bytes left while typing | yes | yes | yes | yes | yes |
@@ -72,7 +72,7 @@ build flag it needs.
 | Adding contacts (auto-add by type, hops, replace oldest) | Settings › Contacts | same | same | same | Messages & contacts |
 | Privacy (position in adverts, telemetry requests) | Settings › Privacy | same | same | same | Settings › Privacy |
 | Per-contact actions (telemetry permissions, reset path, share nearby) | Nodes › options | same | same | same | Node card |
-| Fixed position, Bluetooth PIN | Settings › Privacy | same | same | same | Settings › Privacy |
+| Fixed position, Bluetooth PIN | Settings › Privacy | same | same | same | GPS › Options; Settings › Bluetooth |
 | Factory reset | Settings › System | same | same | same | Settings, at the bottom |
 | Console (companion CLI, upstream commands plus settings keys) | app / USB tools | same | same | same | same |
 
@@ -94,14 +94,14 @@ build flag it needs.
 
 | Feature | Small | E-ink L | E-ink P | E-ink 4.2" | L2 |
 | --- | --- | --- | --- | --- | --- |
-| Clock set by hand, Time from GPS | Settings › Display, field by field | same | same | same | Time & units, typed |
+| Clock set by hand, Time from GPS | Settings › Display, field by field | same | same | same | Time & units, on wheels |
 | Clock tools (alarm, timer, stopwatch) | yes, tenths on the stopwatch | no tenths | no tenths | wide layout | Clock app |
 | Calendar | Clock tools (tight grid) | Clock tools (tight grid) | + under the clock, on the lock screen | + under the clock | in the Clock app |
 | Remote bot, repeater, auto-advert | yes | yes | yes | yes | yes |
 | SOS (experimental) | Tools › SOS, hold Back | same | same | same | SOS app, hold the top button, then a slider |
 | Melodies (`PIN_BUZZER`) | Ringtones tool | same | same | wide editor | Settings › Sound |
 | Status: Radio, GPS, Power, Mesh | yes, 32 min history | yes, 8 h charts | yes, 8 h charts | tiles with charts | Diagnostics app (+ noise chart) |
-| Sky view (`GPS_SKYVIEW`) | Status › Sky | same | same | + side panel | GPS app: Sky, Signal, Details |
+| Sky view (`GPS_SKYVIEW`) | Status › Sky, [some boards](../hardware.md#features-only-some-boards-have) | — (not tried on e-ink) | — | — | GPS app: Sky, Signal, Details |
 | Advanced radio (hash size, double ACK, CAD, interference, RX boost, RX delay, airtime) | end of Settings › Radio | same | same | same | Radio › Advanced |
 | Battery curve | Settings | same | same | same | Settings › Power, draggable chart |
 | QR code of the manual | Status › System, Enter | same | same | same | Settings › About |
@@ -115,13 +115,15 @@ build flag it needs.
 | Magnetic cover (`PIN_HALL_SENSOR`) | yes | yes | yes | yes | — |
 | Brightness | yes (OLED, TFT) | — | — | — | yes |
 | Rotation, joystick rotation, full refresh | — (T-Echo Lite: rotation and full refresh) | yes | yes | yes | — |
-
-E-ink S (the T-Echo) gets rotation and full refresh, but no joystick rotation: it has no joystick.
 | Power off | Shutdown page (hibernate) | same | same | same | Settings › System |
 | Firmware update | over USB | same | same | same | over WiFi from GitHub |
 | Screenshot (`ENABLE_SCREENSHOT`) | over USB | same | same | same | side + top button to SD, or over USB |
 | SD card, USB drive | — | — | — | — | yes |
 | Coverage map (MatterMap recording and upload) | — | — | — | — | Settings › Coverage map, off by default |
+| Backup of the whole device | from the configurator | same | same | same | also to the SD card, Settings › System › Backup |
+
+E-ink S (the T-Echo) gets rotation (in quarter turns) and full refresh, but no
+joystick rotation: it has no joystick.
 
 ### Hardware add-ons (ui-new only)
 
@@ -130,7 +132,7 @@ E-ink S (the T-Echo) gets rotation and full refresh, but no joystick rotation: i
 | CardKB | `CARDKB_I2C` or `ENV_PIN_SDA` / `ENV_PIN_SCL` | any ui-new board with free I2C |
 | GPIO tool, `!gpio` | `PIN_GPIO1`..`PIN_GPIO4` | any ui-new board with free pins |
 | Wired joystick | `UI_HAS_JOYSTICK` | Heltec V3/V4 (and any board wired for it) |
-| Vibration | `PIN_VIBRATION` | GAT562 Watch13 |
+| Vibration | `PIN_VIBRATION` | GAT562 Watch13, Simpson |
 
 ### Gaps
 

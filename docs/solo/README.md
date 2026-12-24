@@ -63,6 +63,7 @@ history on the SD card and updates over WiFi.
 - [Screen lock](./lock.md): locking, auto-lock, PIN
 - [Hardware](./hardware.md): external keyboards and joysticks, e-ink (colour too), the MuziWorks Super IO, the Heltec T1, the Simpson board, the Wio Tracker L2's buttons, SD card and WiFi
 - [One button](./one-button.md): the whole interface from a single button
+- [Settings keys](./settings-keys.md): every setting by its console name, and what it takes
 - [Configurator](./configurator.md): settings, Home's pages, quick messages, melodies, routes and a backup, from a computer over USB
 - [Coverage map](./coverage-map.md): help draw MatterMap, a map of where the mesh is heard (Wio Tracker L2, voluntary)
 
@@ -73,7 +74,9 @@ For developers: [how a change goes](./developer/workflow.md), [UI Core](./develo
 Big thanks to the people who contributed to Solo:
 [vanous](https://github.com/vanous), [marczykm](https://github.com/marczykm),
 [tchellow](https://github.com/tchellow), [3urobeat](https://github.com/3urobeat),
-[pmow](https://github.com/pmow) and [sim1988son](https://github.com/sim1988son).
+[pmow](https://github.com/pmow), [sim1988son](https://github.com/sim1988son),
+[Blake-Latchford](https://github.com/Blake-Latchford), [GHOSTEMANE](https://github.com/GHOSTEMANE)
+and [tywilly](https://github.com/tywilly).
 
 RX power save is timed after [IoTThinks](https://github.com/IoTThinks)'
 [PowerSaving firmware](https://github.com/IoTThinks/MeshCore/tree/PowerSaving-v18)

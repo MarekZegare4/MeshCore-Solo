@@ -50,6 +50,15 @@ an old file nobody thought of. These steps are there to think of them.
 | A `v*` tag | All of it; the draft release is made only if everything passed |
 | Before a tag, by hand | See [Releasing](../../../RELEASE.md) |
 
+### Tables in the docs
+
+Some are written by the tools: the boards and their features
+([Hardware](../hardware.md)) from each `board.toml`, the device tests
+([tools](../../../tools/README.md)) from `hwtest.py`. After a change there run
+`python3 tools/check.py --update-docs`. [Settings keys](../settings-keys.md) is
+written by hand; a key without its row, or with other choices than the
+firmware's, fails the check.
+
 ### Compiler warnings
 
 The firmware builds hide warnings, upstream's being many. `tools/check.py`

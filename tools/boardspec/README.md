@@ -154,3 +154,9 @@ definitions unconditional, or prove them with a build flag.
 The check proves the file and the build agree. It cannot prove the file
 agrees with the board: that is what the sources, the step-by-step pass over
 the schematic and `tested` are for.
+
+`table` writes two tables into the page: the boards and their hardware, and
+the features only some boards have, each found by its build flag in the
+`flags` of a supported item. For those flags (`FEATURE_FLAGS` in
+`boardspec.py`) `check` also works the other way round: a build that has one
+no item names fails, so the table can't miss a board.

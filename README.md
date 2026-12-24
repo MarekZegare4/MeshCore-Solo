@@ -53,7 +53,7 @@
 
 Firmware files are on the [releases page](https://github.com/MarekZegare4/MeshCore-Solo/releases). Every binary serves the companion app over Bluetooth and USB serial at the same time.
 
-Heltec V3/V4 run either from their own button ([one button](./docs/solo/one-button.md), the `-button` file) or with [a keyboard or joystick wired up](./docs/solo/hardware.md#wiring-on-the-heltec-v3--v4); the T-Echo runs from its button and touch key ([one button](./docs/solo/one-button.md)); ProMicro needs a CardKB; the T-Echo Lite needs the KeyShield; Simpson has its own keypad. The rest work out of the box.
+Heltec V3/V4 run either from their own button ([one button](./docs/solo/one-button.md), the `-button` file) or with [a keyboard or joystick wired up](./docs/solo/hardware.md#wiring-on-the-heltec-v3--v4); the T-Echo runs from its button and touch key ([one button](./docs/solo/one-button.md)); ProMicro runs from a CardKB or from [one button](./docs/solo/one-button.md) wired to P1.00; the T-Echo Lite needs the KeyShield; Simpson has its own keypad. The rest work out of the box.
 
 ---
 

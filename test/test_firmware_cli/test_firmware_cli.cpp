@@ -1,5 +1,7 @@
 #include "../firmware/Harness.h"
 
+#include <fstream>
+#include <map>
 #include <memory>
 #include <set>
 
@@ -43,6 +45,47 @@ TEST(SettingsCli, KeysPageThroughEveryKeyOnce) {
   EXPECT_GT(seen.size(), 100u);
   EXPECT_TRUE(seen.count("clock.12h"));
   EXPECT_TRUE(seen.count("bot.dm.trigger"));
+}
+
+// docs/solo/settings-keys.md: a row for every key here, with the label the
+// Settings screen shows and, for a choice, exactly the values "opts" gives.
+// tools/check.py checks the rows against the key table, other boards' too.
+TEST(SettingsCli, KeysAreInTheDocs) {
+  std::ifstream f("docs/solo/settings-keys.md");
+  ASSERT_TRUE(f) << "run from the repository's root";
+  std::map<std::string, std::vector<std::string>> rows;   // key -> its cells
+  for (std::string line; std::getline(f, line);) {
+    if (line.compare(0, 3, "| `")) continue;
+    std::vector<std::string> c = split(line, '|');
+    ASSERT_GE(c.size(), 5u) << line;
+    for (std::string& s : c) {
+      const size_t from = s.find_first_not_of(' ');
+      s = from == std::string::npos ? "" : s.substr(from, s.find_last_not_of(' ') - from + 1);
+    }
+    rows[c[1].substr(1, c[1].size() - 2)] = c;
+  }
+  int choices = 0;
+  for (int at = 0;; at++) {
+    const std::string r = cli("optsat " + std::to_string(at));
+    if (r == "No more keys") break;
+    if (r[0] != '@') continue;   // not on this board
+    const std::string key = r.substr(1, r.find(' ') - 1);
+    const std::vector<std::string> o = split(r.substr(r.find("> ") + 2), '|');
+    ASSERT_TRUE(rows.count(key)) << key << " has no row";
+    const std::vector<std::string>& row = rows[key];
+    if (o[2][0] == '#') {   // a text, a list or a name
+      if (key == "sound") EXPECT_EQ(row[3], "`On`, `Off`, `Auto`");
+      continue;
+    }
+    EXPECT_EQ(row[2], o[1]) << key;
+    std::string want;
+    if (o.size() == 5 && o[3] == "on" && o[4] == "off") want = "on / off";
+    else for (size_t i = 3; i < o.size(); i++) want += (i > 3 ? ", `" : "`") + o[i] + "`";
+    if (row[3].find("` to `") != std::string::npos || row[3].compare(0, 3, "as ") == 0 || o.back() == "...") continue;   // told shorter
+    EXPECT_EQ(row[3], want) << key;
+    choices++;
+  }
+  EXPECT_GT(choices, 80);
 }
 
 // The keys this board hasn't (no card to record coverage on, no WiFi, no

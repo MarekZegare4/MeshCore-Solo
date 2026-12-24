@@ -8,8 +8,8 @@
 // what happened through `events` (drained from the frontend's loop()). The
 // frontend implements UiCoreHost for the few things the Core still asks of it.
 //
-// For now the Core is header-only and compiled as part of the frontend's single
-// translation unit (ui-new/UITask.cpp includes this file), so no platformio.ini
+// The Core is header-only and compiled as part of the frontend's single
+// translation unit (its UITask.cpp includes this file), so no platformio.ini
 // needs a new source filter or include path. It relies on the same globals the
 // frontend does (the_mesh, rtc_clock).
 

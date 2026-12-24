@@ -53,6 +53,10 @@ CATEGORIES = {
 STATUSES = ("supported", "absent", "skipped")
 ITEM_KEYS = {"status", "part", "source", "reason", "note", "flags", "no_flags", "compiles", "envs", "tested"}
 BOARD_KEYS = {"name", "envs", "variant", "sources", "vendor", "notes", "prepare"}
+# Firmware features only some boards have, by the build flag that turns each on
+# (table: "which boards have"). A build with one of them must name it in its
+# board.toml (check), so the table can't miss a board.
+FEATURE_FLAGS = ("HIST_FLASH", "HIST_ARCHIVE", "GPS_SKYVIEW", "QSPIFLASH")
 ENV_PATTERN = re.compile(r"_solo(_dual|_lvgl)?$")   # the envs a Solo board dir must describe
 
 
@@ -94,6 +98,15 @@ def items_of(spec):
             for name, it in t.items():
                 if isinstance(it, dict):
                     yield cat, name, it
+
+
+def envs_with(spec, flag):
+    """The board's envs a supported item naming `flag` covers."""
+    out = set()
+    for _, _, it in items_of(spec):
+        if it.get("status") == "supported" and any(f.partition("=")[0] == flag for f in it.get("flags") or []):
+            out |= set(it.get("envs") or spec["board"]["envs"])
+    return out
 
 
 def item_label(cat, name):
@@ -273,6 +286,10 @@ def check_env(board_dir, spec, env, p: Problems):
             return macros[name], f"variants/{spec['board'].get('variant')}/*.h"
         return None, None
 
+    for f in FEATURE_FLAGS:
+        if f in defs and env not in envs_with(spec, f):
+            p.error(where, f"the build has {f}, which no supported item of board.toml names in its flags")
+
     for cat, name, it in items_of(spec):
         if it.get("envs") and env not in it["envs"]:
             continue
@@ -365,7 +382,37 @@ def run(args, build):
 
 TABLE_BEGIN = "<!-- boardspec:table begin (tools/boardspec/boardspec.py table --write) -->"
 TABLE_END = "<!-- boardspec:table end -->"
+FEATURES_BEGIN = "<!-- boardspec:features begin (tools/boardspec/boardspec.py table --write) -->"
+FEATURES_END = "<!-- boardspec:features end -->"
 MARK = {"supported": "✓", "absent": "—", "skipped": "✗"}
+
+
+def lang_envs(d, spec):
+    """Language packs: a file on the QSPI flash, or an ESP32's `lang` partition (solo/partitions/)."""
+    if "solo/partitions/" in (d / "platformio.ini").read_text():
+        return set(spec["board"]["envs"])
+    return envs_with(spec, "QSPIFLASH")
+
+
+def features():
+    """Which boards have what the others lack, for the pages that say "some boards"."""
+    rows = ["| Board | Keep messages | Planned routes | Status › Sky | Language packs |", "| --- |" + " :-: |" * 4]
+    for d in all_boards():
+        try:
+            with open(d / "board.toml", "rb") as f:
+                spec = tomllib.load(f)
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        every = set(spec["board"]["envs"])
+        flash, card = envs_with(spec, "HIST_FLASH"), envs_with(spec, "HIST_ARCHIVE")
+        def cell(envs, yes="✓"):
+            return "—" if not envs else yes if envs == every else "✓²"
+        rows.append(f"| {spec['board']['name']} | " + " | ".join((
+            cell(flash | card, "on the SD card" if card else "✓"), cell(flash | card),   # Features.h: FEAT_ROUTES
+            cell(envs_with(spec, "GPS_SKYVIEW"), "GPS app" if card else "✓"),
+            cell(lang_envs(d, spec)))) + " |")
+    rows += ["", "✓² not in every build of the board: the Heltec V3's joystick build has no GPS (its pins are the joystick's)."]
+    return "\n".join(rows)
 
 
 def table():
@@ -569,8 +616,8 @@ def main():
     d.add_argument("env")
     d.add_argument("--grep", metavar="RE", help="only the names matching this regular expression")
     t = sub.add_parser("table")
-    t.add_argument("--write", metavar="MD", help="put the table between the boardspec markers in this file")
-    t.add_argument("--check", metavar="MD", help="fail when the table in this file is out of date")
+    t.add_argument("--write", metavar="MD", help="put the tables between the boardspec markers in this file")
+    t.add_argument("--check", metavar="MD", help="fail when a table in this file is out of date")
     pn = sub.add_parser("pins", help="pins other ports of the board define that this build never names")
     pn.add_argument("boards", nargs="+", help="board directories (solo/<board>)")
     u = sub.add_parser("untested", help="the release notes' section: boards changed since a tag, and what nobody tried")
@@ -602,20 +649,21 @@ def main():
                 print(f"{k}={defs[k]}")
         return
 
-    tab = table()
     md = args.write or args.check
+    parts = ((TABLE_BEGIN, TABLE_END, table()), (FEATURES_BEGIN, FEATURES_END, features()))
     if not md:
-        print(tab)
+        print("\n\n".join(tab for _, _, tab in parts))
         return
-    text = Path(md).read_text()
-    if TABLE_BEGIN not in text or TABLE_END not in text:
-        sys.exit(f"boardspec: {md} has no boardspec table markers")
-    head, rest = text.split(TABLE_BEGIN, 1)
-    _, tail = rest.split(TABLE_END, 1)
-    new = f"{head}{TABLE_BEGIN}\n{tab}\n{TABLE_END}{tail}"
+    text = new = Path(md).read_text()
+    for begin, end, tab in parts:
+        if begin not in new or end not in new:
+            sys.exit(f"boardspec: {md} has no {begin}")
+        head, rest = new.split(begin, 1)
+        _, tail = rest.split(end, 1)
+        new = f"{head}{begin}\n{tab}\n{end}{tail}"
     if args.check:
         if new != text:
-            sys.exit(f"boardspec: the table in {md} is out of date (run: tools/boardspec/boardspec.py table --write {md})")
+            sys.exit(f"boardspec: the tables in {md} are out of date (run: tools/boardspec/boardspec.py table --write {md})")
         return
     Path(md).write_text(new)
 

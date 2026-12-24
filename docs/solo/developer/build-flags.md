@@ -18,15 +18,25 @@ default build for each supported board.
 
 ### Already part of every solo build
 
-Set once per board in `solo/<board>/platformio.ini`, not usually touched
-per-user. Listed here so the rest of this page can assume them.
+Not usually touched per-user; listed here so the rest of this page can assume
+them. What the boards share is in the root `platformio.ini`, in sections a
+board's file refers to:
+
+| Section | Holds |
+| --- | --- |
+| `[solo]` | What every solo build has (the MeshCore version, among others) |
+| `[solo_companion]` | The usual limits, the Bluetooth PIN, USB and Bluetooth at once |
+| `[solo_nrf52]` | The nRF52 builds: `-Os`, the shorter offline queue |
+| `[solo_nrf52_extrafs]` | A second name in `extends`: the linker script and flash limit of a board whose filesystem is a part of its own flash |
+
+A board with other limits sets its own in `solo/<board>/platformio.ini`.
 
 | Flag | Meaning |
 | --- | --- |
 | `DUAL_SERIAL=1` | The companion app attaches over BLE and USB serial at once (upstream's `MultiSerialInterface`; the same as `ENABLE_USB_INTERFACE` next to `BLE_PIN_CODE`). Every solo build sets this — Solo standardises on one build per board rather than splitting BLE-only / USB-only variants. |
-| `MAX_CONTACTS=<n>` | Size of the contact table. Default is 32 if unset; solo builds set 350. |
-| `MAX_GROUP_CHANNELS=<n>` | Size of the channel list. Required for channel support to compile in at all — not optional the way the rest of this page is. |
-| `OFFLINE_QUEUE_SIZE=<n>` | How many messages queue for later delivery while the phone app is disconnected. Default 16; solo builds set 256. |
+| `MAX_CONTACTS=<n>` | Size of the contact table. Default is 32 if unset. Solo builds set 350 (`[solo_companion]`); less where RAM is short: the 4.26" e-ink L1 250, the C6 200, the Sharp devboard 150. |
+| `MAX_GROUP_CHANNELS=<n>` | Size of the channel list. Required for channel support to compile in at all — not optional the way the rest of this page is. 40 in `[solo_companion]`; 20 on the C6 and the Sharp devboard. |
+| `OFFLINE_QUEUE_SIZE=<n>` | How many messages queue for later delivery while the phone app is disconnected. Default 16. Solo builds: 256 on the ESP32-S3 boards, 128 on the nRF52 ones (`[solo_nrf52]`), 64 on the C6 and the Sharp devboard, 32 on the 4.26" e-ink L1. |
 | `TRAIL_CAPACITY=<n>` | Points the GPS trail holds (16 B each). Default 512 for the nRF52's RAM; the L2 sets 32768 in PSRAM. At most 65535 (the save format's count). |
 | `TRAIL_SIMPLIFY=0` | Keeps every trail sample instead of storing straight stretches as their two ends. For boards with the memory for it (the L2). |
 | `TRAIL_FIXED_MIN_DELTA_M=<m>` | A fixed distance between trail points instead of the Point spacing setting, which is then hidden (the L2: 5 m, against GPS jitter). |
@@ -55,7 +65,7 @@ existing `solo/<board>/platformio.ini` for what's already claimed).
 | `UI_HAS_JOYSTICK=1` + `UI_HAS_JOYSTICK_UPDOWN=1` (optional) + `JOYSTICK_UP` / `JOYSTICK_DOWN` / `JOYSTICK_LEFT` / `JOYSTICK_RIGHT` + `PIN_USER_BTN` + `PIN_BACK_BTN` | A wired joystick (four direction contacts + a press contact for Enter). Replaces single-button navigation entirely once enabled. See [External Keyboard & Joystick](../hardware.md#external-keyboard-and-joystick). |
 | `PIN_GPIO1` .. `PIN_GPIO4` | Up to four general-purpose pins, each independently switchable between Off / Input / Output (GPIO1/GPIO2 also get an Analog step, if wired to an ADC-capable pin) from Tools › GPIO, and via the `!gpio1`..`!gpio4` bot commands. Not restricted to any particular board — works anywhere the pins are actually free. See [Tools › GPIO](../tools.md#gpio). |
 | `PIN_HALL_SENSOR` + `HALL_ACTIVE_HIGH=1` (optional) | A Hall-effect or reed sensor for a magnetic flip cover: closing locks and blanks the screen instantly, opening unlocks and wakes it, no combo either way. `HALL_ACTIVE_HIGH` is only for a module wired to pull the pin high (rather than low) when the magnet is near. See [Screen lock › Magnetic cover](../lock.md#magnetic-cover). |
-| `UI_ENTER_DOUBLE_BACK=1` | Double-click Enter goes back, for a joystick whose Back button is hard to reach. Delays a single Enter by ~280 ms; in text entry a double is two Enters. Only the GAT562 30S target wires it up; off by default. |
+| `UI_ENTER_DOUBLE_BACK=1` | Double-click Enter goes back, for a joystick whose Back button is hard to reach. Delays a single Enter by ~280 ms; in text entry a double is two Enters. The board's Enter must be created with multi-click, which only the GAT562 30S's `target.cpp` does. No release build sets it. |
 | `HAS_COMPASS=1` | A magnetometer + accelerometer: the board's `board_compass_read()` feeds `ui-core/Compass.h` (tilt-compensated heading, calibration on the Compass, `compass.align`). The MuziWorks Super IO's ICM-20948. |
 | `USER_BTN_POWER_OFF_CLICKS=<n>` | MuziWorks Base: how many quick clicks of the user button turn the board off; 0 in the solo builds, where that button is the joystick's Enter. |
 
@@ -66,6 +76,8 @@ existing `solo/<board>/platformio.ini` for what's already claimed).
 | Flag | Adds |
 | --- | --- |
 | `PIN_BUZZER` (+ `PIN_BUZZER_EN`, optional) | A passive piezo buzzer, driven by direct PWM (nRF52) or the `NonBlockingRtttl` library (everything else) for RTTTL ringtones and UI beeps. `PIN_BUZZER_EN` is an optional enable line some boards wire separately from the signal pin. |
+| `BUZZER_I2S` + `PIN_I2S_BCK` / `PIN_I2S_WS` / `PIN_I2S_DOUT` (+ `PIN_I2S_MCLK`) | A speaker through an I2S codec in place of the piezo (`src/helpers/ui/buzzer.cpp`; ESP32): `PIN_BUZZER=-1` with it. |
+| `BUZZER_CODEC_ES8311=<addr>` | With `BUZZER_I2S`: the codec is an ES8311 at this I2C address, set up by the same code (the Cardputer ADV's `0x18`). The L2 has its own setup in its variant. |
 | `PIN_VIBRATION` | A vibration motor for haptic notification, via `GenericVibration`. |
 | `DISABLE_BLE_LED` | nRF52: Bluefruit leaves the blue LED alone (no blinking while advertising, no light while connected); the status bar's Bluetooth icon says the same. On in every nRF52 solo build that has the LED. |
 
@@ -77,7 +89,7 @@ existing `solo/<board>/platformio.ini` for what's already claimed).
 | --- | --- |
 | `ENV_INCLUDE_GPS=1` | Compiles in GPS support (NMEA parsing, location provider) at all. |
 | `GPS_BAUD_RATE=<n>` | Baud rate for the GPS module's serial link (`Serial1`). Match your module's default. |
-| `GPS_SKYVIEW` | Keeps every satellite in view (constellation, elevation, azimuth, signal) for the Status screen's Sky tab and the L2's GPS app (~1.5 KB RAM). Set on the Wio Tracker L1 and L2. |
+| `GPS_SKYVIEW` | Keeps every satellite in view (constellation, elevation, azimuth, signal) for the Status screen's Sky tab and the L2's GPS app (~1.5 KB RAM). [Which boards](../hardware.md#features-only-some-boards-have); the e-ink ones leave it out, the plot not having been tried there. |
 
 ---
 
@@ -89,11 +101,22 @@ existing `solo/<board>/platformio.ini` for what's already claimed).
 | `DISPLAY_ROTATION=<0-3>` | Rotates the panel in 90° steps, for a board mounted sideways or upside down. |
 | `DISPLAY_ROTATION_QUARTERS=1` | Settings › Display › Rotation in quarter turns (0°, 90°, 180°, 270°) instead of upright / upside down, for a square screen (the T-Echo). |
 | `EINK_LARGE_FONT=1` | E-ink: writes in the 8×13 font at the panel's own resolution, with the larger icon set. The landscape e-ink build sets it; the narrow portrait screen keeps the 6×9. |
+| `EINK_DISPLAY_MODEL=<GxEPD2 class>` | The e-ink panel. Also what makes a build an e-ink one (`Features.h`): no seconds, full refresh and rotation settings. |
+| `EINK_FONT_SCALE=<n>` | The font's multiple to start with; setting it adds Settings › Display › Text size (the 4.26" panel, the T1). |
+| `STATUS_ICON_SCALE=<n>` | The multiple of Home's status icons, `0` as the font's; setting it adds Settings › Display › Icon size. |
+| `EINK_FAST_WRITES=1`, `EINK_SPI_HZ=<Hz>` | A big panel: the picture sent in blocks (`GxEPD2_FastWrite.h`), at this SPI clock. |
+| `EINK_FRONTLIGHT_BY_HAND` | The front light only as the user turns it on, not at each touch (the T-Echo: hold the touch key). |
+| `BUTTON_USE_INTERRUPTS=1` | Presses made while the loop waits for the panel are kept ([how](./ui-framework.md#from-hardware-to-handleinput)). |
+| `UI_ZOOM=<n>` | LovyanGFX displays: the picture drawn small and magnified. The L2 sets 1, its UI being drawn at full size. |
+| `UI_FLUSH_DMA` | Wio Tracker L2: the panel is fed by DMA while LVGL draws the next strip. |
+| `UI_FOUR_BUTTONS=1` | Up, Down, OK and Back only: Up / Down step through everything, OK on a value edits it (the Sharp devboard). |
 | `EINK_COLORS=4` | A four-colour e-ink panel (black / white / yellow / red, the L1's GDEY0213F51): a 2-bit frame, every refresh a full one, Status › Colors as a test card, no screenshot. |
 | `JOYSTICK_UPRIGHT_ROTATION=<0-3>` | The display rotation at which the joystick reads upright; the joystick then turns with the screen. Set by the e-ink builds. |
 | `ENABLE_SCREENSHOT` | Lets the site's [configurator](https://solo.marekzegarek.com/configure.html#screen) (or `tools/screenshot.py`) capture the screen over USB. A colour screen (the L2) renders a fresh frame and sends it as RGB565, run-length coded when the host asks for it (2.4: a second byte with bit 0 set after the command; the reply's type is 3, its chunks' count 0xFFFF but the last's), and with bit 1 set too answers type 0xFF, no data, when nothing has changed on the panel since the last. An RLE frame comes from a copy of the panel kept from the first, a band per loop. |
 | `KEEP_DISPLAY_ON_USB` | Refreshes the auto-off deadline continuously while externally (USB) powered, so the auto-off timer only starts counting once power is actually removed. Off by default because OLED panels burn in quickly with a permanently-lit screen — only worth enabling for an LCD/e-ink target, or a display you don't mind replacing. |
-| `AUTO_OFF_MILLIS=<ms>` | How long the display stays on before auto-off. Default 15000 (15s); `0` disables auto-off entirely. |
+| `AUTO_OFF_MILLIS=<ms>` | How long the display stays on before auto-off. Default 15000 (15s); `0` disables auto-off entirely and leaves the setting out. |
+| `DISPLAY_AUTO_OFF_SECS=<s>` | What Settings › Display › Auto-off starts as on a new device (`0` never), the setting staying there: the memory LCDs, which hold a picture for nothing. |
+| `DISPLAY_NO_LIGHT` | A screen that gives no light and isn't e-ink (a memory LCD): no Brightness, no Flashlight. |
 | `ST7735_GFX_DISPLAY` | The Heltec T1's ST7735 LCD drawn at its own 160 × 80 (`ST7735GfxDisplay`: one bit a pixel, only changed rows sent) in place of the stock driver's 128 × 64 stretched. |
 
 ---
@@ -122,7 +145,17 @@ values above that are set from the phone app or the CLI.
 | `ADVERT_NAME='"name"'` | Sets the default node name baked into a fresh device, instead of the hex of the first 4 bytes of its public key. Note the doubled quoting — it's a C string literal passed through a build flag. |
 | `MAP_VECTOR` | Wio Tracker L2: turns on the unfinished vector map (regions from `tools/maps/osm_vector.py`). Without it the vector map stays off whatever was saved. |
 | `HIST_ARCHIVE` | Wio Tracker L2: message history also kept on the SD card (`ui-lvgl/HistoryStore.h`). Set in its solo build. |
-| `HIST_FLASH` | Wio Tracker L1: message history also kept on the QSPI flash, across a power-off and past what RAM holds, read back a page at a time (`ui-core/HistoryLog.h`, Settings > Messages > Keep messages, off by default). Implies `HIST_ARCHIVE`'s hooks. Set in its solo builds. |
+| `HIST_FLASH` | Message history also kept on the flash (the QSPI chip or an ExtraFS partition on nRF52, the `spiffs` partition on ESP32), across a power-off and past what RAM holds, read back a page at a time (`ui-core/HistoryLog.h`, Settings > Messages > Keep messages, off by default). Implies `HIST_ARCHIVE`'s hooks, and turns on `FEAT_ROUTES`. [Which boards](../hardware.md#features-only-some-boards-have). |
+| `FEAT_ROUTES=1` | [Planned routes](../navigation.md#planned-routes), where `HIST_FLASH` doesn't turn them on (the L2). |
+| `HIST_CH_MAX=<n>`, `HIST_DM_MAX=<n>` | Messages kept in RAM: all channels together (48), all direct ones (32). About 200 B each; the L2 has 256 and 128. |
+| `NEARBY_MAX=<n>` | Rows in the Nodes list, 32; the L2 64. |
+| `ROUTE_MAX_POINTS=<n>` | Points of a planned route, 4000 (16 B each on flash); the L2 10000. |
+| `WAYPOINT_CAPACITY=<n>` | Saved waypoints, 16; the L2 64. |
+| `MESH_IN_PSRAM=1` | ESP32 with PSRAM: the mesh tables there (~120 KB), which leaves the internal RAM to WiFi (the L2). |
+| `QSPIFLASH=1` | nRF52 with a QSPI flash chip: the second filesystem is on it, and language packs fit. |
+| `EXTRAFS=1` | nRF52: the second filesystem, on a part of the chip's own flash unless `QSPIFLASH` puts it outside. |
+| `OTA_ASSET_SUFFIX='"…"'` | Wio Tracker L2: the end of the release file Settings > Firmware update takes. |
+| `GDFU_PROXY` | [GDFU proxy](https://github.com/MarekZegare4/MeshCore-Solo/pull/79): Tools and remote admin forward a firmware update to a node over the radio (`src/helpers/gdfu/`). Off in the releases. |
 | `SOLO_TCXO_DELAY_US=<µs>` | The SX1262's TCXO start-up allowance on each wake, default 1600 (RadioLib's own is 5000). A board whose radio receives nothing, or fails to start, with a TCXO slower than that sets 5000. See [RX power save](./rx-power-save.md#tcxo-start-up). |
 | `MESHCORE_VERSION='"x.y"'` | The upstream MeshCore release Solo is based on, shown on the splash screen and in Diagnostics. Set once for every solo build, in `[solo]` of the root `platformio.ini`; changed with each upstream merge. |
 

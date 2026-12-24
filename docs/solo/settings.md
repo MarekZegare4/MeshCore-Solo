@@ -15,7 +15,7 @@ board supports are shown.
 | **Keyboard** | ABC or T9 layout, the two scripts, CardKB mode, the Cardputer's Alt letters |
 | **Contacts** | Show all or favourites only (DMs, channels, rooms), favourites on top, the order of the channel list, contact expiry and prune, which heard nodes are added |
 | **Privacy** | Whether your adverts carry your position and which position, who may ask for your status, location and sensor readings, the Bluetooth PIN |
-| **Messages** | Automatic resend of direct messages, on the Wio Tracker L1 the messages kept on flash (below), the ten quick messages |
+| **Messages** | Automatic resend of direct messages, on [some boards](./hardware.md#features-only-some-boards-have) the messages kept on flash (below), the ten quick messages |
 
 A few notes:
 
@@ -80,8 +80,8 @@ A few notes:
   is; **Reset** lets learning take over again. The device works the curve out
   as if it drew the same current all the time, so the more evenly it is used
   over a run, the closer the curve.
-- **Keep messages** (Wio Tracker L1, Watch13, T-Echo, Heltec V3 / V4, Cardputer ADV) saves messages on the flash, across a
-  power-off and past what fits in memory (see
+- **Keep messages** ([some boards](./hardware.md#features-only-some-boards-have))
+  saves messages on the flash, across a power-off and past what fits in memory (see
   [How much is kept](./messages.md#how-much-is-kept)): **Off**, 500, 1000 or
   2500 in total. When the limit is reached the oldest go, in batches. **Off**
   stops saving at once and deletes what was saved at the next start, so turn it
@@ -201,7 +201,7 @@ so its documentation applies:
 | `get ble.name`, `set ble.name …`, `set ble.name` | The Bluetooth name the phone sees, whole (no `MeshCore-` in front); empty for the default; used from the next start |
 | `gps`, `gps on`, `gps off`, `gps period 5m` | The GPS: its state; on, off (Settings › GPS); the pause between fixes (`s`, `m`, `h`, at most a day, `0` always on; Settings › Power › GPS power saving), which turns it on |
 | `gps fix`, `gps once`, `gps sync`, `gps firstfix 2m`, `gps fix_stats`, `gps diag` | The last fix; one fix now; the clock from the next fix; how long to search before the first fix (`0` no limit); time to fix; what the receiver sent |
-| `lang`, `lang delete` | The language pack on the device (put on by the configurator or `tools/langpack.py`); take it off: English again (ESP32 boards, nRF52 boards with QSPI flash) |
+| `lang`, `lang delete` | The language pack on the device (put on by the configurator or `tools/langpack.py`); take it off: English again ([some boards](./hardware.md#features-only-some-boards-have)) |
 | `get adc.multiplier`, `set adc.multiplier 1.5` | Battery voltage scale, on the boards that have one (`0` the board's own) |
 | `get tz.offset`, `set tz.offset 1` | Time zone, in hours from UTC (the winter one when summer time is on), in quarter hours: `5.5` or `5:30`, `5.75`, `-3.5` |
 | `get buzzer`, `set buzzer off` | The sound switch, as upstream names it: `on`, `off` (or `auto`); the same as the `sound` key |
@@ -210,54 +210,12 @@ so its documentation applies:
 | `ver`, `board` | Firmware version, hardware |
 | `reboot`, `poweroff` (or `shutdown`) | Restart or turn off |
 
-Every other setting has a key: `keys` lists them a page at a time (`keys 2`,
-`keys 3` …). The repeater's are there too (`repeater`, `repeater.network`,
-`repeater.skip.adverts`, `repeater.max.hops`, `repeater.yield`,
-`repeater.min.snr`, `repeater.skip.dups`, `repeater.scope.only`), so a
-one-button device can be set up as a repeater from the configurator.
-The bot's too: `bot.ch1`, `bot.ch2`, `bot.room` and `bot.dm` switch each
-target on, and each has `.commands`, `.actions`, `.allowed` (the commands it
-answers, `set bot.dm.allowed ping,batt,help` or `none`), `.trigger` and
-`.reply` (a text: `set bot.dm.reply Away, back at {time}`; nothing after the
-key empties it); `bot.ch1.channel` / `bot.ch2.channel` and `bot.room.room`
-pick where by name; `bot.dm.allow`, `bot.dm.position`, `bot.quiet.from`,
-`bot.quiet.to`, `bot.actions.by` and `bot.gap` the rest. And the SOS's: `sos` (the top
-button), `sos.countdown`, `sos.channels` (by name, `none` for none),
-`sos.contact1` to `sos.contact3` (a contact's name, `none` to clear),
-`sos.msg`, `sos.repeat`, `sos.advert`, `sos.beep` and `sos.ack`. The
-alarm: `alarm` (on / off), `alarm.time` (`set alarm.time 6:45`) and
-`alarm.days` (`mon,tue,wed,thu,fri`, `none` for once). On the L2,
-coverage: `coverage`, `coverage.home` (`50.06143,19.93658` or `none`),
-`coverage.home.radius` and `coverage.upload`. On the L1, the pins:
-`gpio.1` to `gpio.4` (`Off`, `Input`, `Output low`, `Output high`, and
-`Analog` on 1 and 2). The rows the screens keep to themselves: which
-chats the lists show (`chats.dm`, `chats.channels`, `chats.rooms`: `All` /
-`Favourites`), the keyboard (`keyboard.alphabet`, `keyboard.additional`;
-on the L1 also `keyboard.type` and, with a CardKB, `keyboard.cardkb`; on the
-Cardputer ADV `keyboard.alt` (0 Auto, 1 Off, 2 every accent, then the
-languages in Settings' order); none
-on a one-button device without a CardKB, whose strip types Latin only), the
-radio's `radio.powersave` (`Off`, `On`, `Max`), and on e-ink
-`display.rotation`, `display.full.refresh` and `display.panel.sleep`
-(`display.joystick` too on the L1s, which have one). Live share's target, `share.to` (a channel's name,
-else a contact's), and `share.scope` (`Target's` follows the target, or a
-name from the scope list); the channels' own options, as lists of names:
-`channels.favourite`, `channels.muted`, `channels.always` (a sound even in
-quiet hours) and, where messages are kept on flash, `channels.unsaved`.
-What is switched on: `gps`, `share` (live share, a session as from the
-Map), `bluetooth`, `sound` (`On`, `Off`, `Auto`); on the L1 `trail.pace`;
-on the L2 `display.tap.wake`, `display.accent` and `display.theme`
-(changing it restarts the device). Sounds for one channel or contact, as
-lists of names: `channels.melody1` / `channels.melody2`, `contacts.muted`,
-`contacts.always`, `contacts.melody1` / `contacts.melody2`; and
-`contacts.favourite`. Home: `home.field1` to `home.field3` (the clock's
-fields) and `home.fav1` to `home.fav6` (a channel's or a contact's name,
-`none` for an empty slot). The saved radio presets, `radio.preset1` to
-`radio.preset4` (`Alps,869.4625,62.5,8,8`, empty to delete). `lock.pin`
-sets the screen PIN (4 to 8 digits, empty for none); it reads back empty,
-as only a hash of it is kept. On the L2, WiFi: `wifi` (allowed or not),
-`wifi.networks` (the saved ones: leave one out to forget it) and
-`wifi.add Home,password`.
+Every other setting has a key: `keys` lists the ones this device has, a page
+at a time (`keys 2`, `keys 3` …), and [Settings keys](./settings-keys.md) says
+what each takes and which boards have it. The bot, the repeater, the SOS and
+the alarm are among them, so a one-button device can be set up whole from the
+configurator.
+
 `opts` marks
 a text `#text:<max bytes>` and a list or a name to pick `#list` / `#pick`,
 with the choices after it (`...` when they don't all fit). `get` shows a value as the Settings screen does, and `set`

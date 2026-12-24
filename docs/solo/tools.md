@@ -301,7 +301,7 @@ Right** between them, **Up / Down** scrolls):
 | --- | ----- |
 | **Radio** | Frequency, SF / BW / CR, TX power, the noise floor over the last half hour, the last packet's signal |
 | **GPS** | On / off (**Enter** switches it), fix, satellites, position, altitude, speed, precision, time to first fix |
-| **Sky** | The satellites on a sky plot, or each one's signal as bars (**Enter** swaps them); Wio Tracker L1 |
+| **Sky** | The satellites on a sky plot, or each one's signal as bars (**Enter** swaps them); [some boards](./hardware.md#features-only-some-boards-have) |
 | **Power** | Battery level, voltage, source, the time left and the trend since the device was switched on, then the readings of any sensors |
 | **Mesh** | Packets received and sent with a traffic line, forwarded, nodes heard, contacts; **hold Enter** resets the counters |
 | **System** | Uptime, firmware, device, memory, the send queue, errors, and a sample of every script the font covers; **Enter** shows your contact as a QR code, which the phone app scans to add you, and **Enter** again a QR code that opens this manual; any other key closes it |

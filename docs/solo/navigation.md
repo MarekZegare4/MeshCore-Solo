@@ -44,7 +44,7 @@ to keep it through a reboot.
 ### GPX export
 
 Connect USB, open the [configurator](./configurator.md) on the Solo site in
-Chrome or Edge and click **Connect device**, then on the device choose
+Chrome or Edge and press **USB**, then on the device choose
 **Trail file › Export**: the trail opens on its **Routes & trail** tab, to
 save as a GPX (your waypoints included), trim, or send back as a route.
 Without a browser, `uv run tools/trail_export.py` does the same. Disconnect
@@ -84,8 +84,8 @@ Hold Enter on one: **Follow**, **Follow reversed** (the way back) or
 Hold Enter on the route you follow for **Guide** (the navigation view) or
 **Stop**. One route at a time: following another, or Track back, stops it.
 
-Routes are kept on the flash where messages are: the Wio Tracker L1 (OLED and
-e-ink), the Watch13, the T-Echo, the Heltec V3/V4 and the Cardputer.
+Routes are kept on the flash, beside the messages, so only
+[some boards](./hardware.md#features-only-some-boards-have) have them.
 
 > [!NOTE]
 > **Wio Tracker L2:** **Map tools › Route**: the routes, Follow / Follow

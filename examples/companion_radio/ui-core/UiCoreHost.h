@@ -2,9 +2,8 @@
 // What the UI Core needs from the frontend that hosts it. The Core is MyMesh's
 // Listener; everything it can decide on its own (history, unread, engines) it
 // does, and reports to the frontend through UiEventQueue. This interface is the
-// remainder -- calls that must stay synchronous with mesh processing, or whose
-// logic still lives in the frontend until its extraction step
-// (docs/solo/developer/ui-core.md). None of these may draw or block.
+// remainder -- calls that must stay synchronous with mesh processing, or that
+// only the frontend can carry out (docs/solo/developer/ui-core.md). None of these may draw or block.
 
 class UiCoreHost {
 public:
@@ -26,7 +25,7 @@ public:
   // (redraw now rather than at the next scheduled refresh).
   virtual void onAdminStateChanged() {}
 
-  // ── Not yet extracted (device controls, prefs cleanup) ──
+  // ── The device, and what a frontend keeps by contact or channel ──
   virtual void onContactRemoved(const uint8_t* pub_key) {}
   virtual void onChannelRemoved(uint8_t channel_idx) {}
   virtual void botSetGPS(bool on) {}

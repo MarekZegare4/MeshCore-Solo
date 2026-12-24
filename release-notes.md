@@ -1,3 +1,96 @@
+## Solo v2.5.2
+
+> [!NOTE]
+> You can update straight from any Solo 2.x, no need to erase the device or install the versions in between.
+
+> [!WARNING]
+> **Going back to an older version loses data.** 2.5.0 can't read the contacts any more, and on the nRF52 boards (e.g. the L1) 2.4.1 and older erase contacts, channels and settings. If you might go back, make a full backup in the configurator first.
+
+**Fixes**
+- **The device restarted every 30 s after an erase with the MeshCore flasher** (L1, L1 e-ink, T-Echo, Watch13, Muzi Base): 2.5.0 and 2.5.1 got stuck on the empty filesystem the flasher's erase leaves. If your device is in this state, install 2.5.2 over it; nothing else is needed. (#85)
+- **Random restarts on ESP32 boards** (L2, Heltec V4, Cardputer ADV): after a long job such as a save, the radio could be reset without need, and that reset could hang the device.
+- **Brightness and Flashlight now work** on the Heltec V3/V4, T1, GAT562 boards, ProMicro and Cardputer ADV. Before, the setting did nothing there.
+- **A deleted channel's messages showed up in the next channel put in its place** until a restart.
+- **A channel on Home keeps its own name**: only hashtag channels show `#`, the others get a group icon.
+- **L2: a long conversation scrolls as one list**, without the Older / Newer buttons, and the scrollbar shows the place in the whole conversation.
+- **L2: changing the brightness with the screen off** no longer lights up a black screen, and a theme set from the configurator is applied at once, also with the screen off.
+- **Cardputer ADV**: the battery level is read correctly, and sensors on the Grove port are found.
+- **Heltec V3 with a joystick**: GPS detection no longer takes over the joystick's left / right pins.
+
+**New**
+- **L2: full backup to the SD card** (Settings > System > Backup), and back from it. It is the configurator's own file, so a backup made in one opens in the other. With a password the file is encrypted and also holds the identity key and the WiFi passwords. When restoring, you choose which parts to put back. The 5 newest backups are kept.
+- **Add a node you didn't add earlier**: nodes heard but not in your contacts (auto-add off, too many hops, contacts full) are now listed in Nodes with their type and distance, and can be added from there. The list is kept until a restart. A node's details also show how many hops its last advert took.
+- **Cardputer ADV**: sound through the built-in speaker, and its own keyboard handling: Enter sends, the arrows move the cursor, and Alt + a letter types your language's letters (Settings > Keyboard > Alt letters, twelve languages).
+- **Heltec T1**: the function key is Back.
+- **Watch13**: the vibration motor works.
+- **Tools > Satellites** on the Cardputer ADV, T1, Heltec V3 (button build), V4, Tracker Pro and ProMicro.
+- **What each board supports** is now listed in the [docs](https://github.com/MarekZegare4/MeshCore-Solo/blob/main/docs/solo/hardware.md).
+
+**Notes**
+- No settings are reset. On the Cardputer ADV and T1 the screen is dimmer than before: Brightness now works there, and its default is the middle level.
+- Tested on hardware: Wio Tracker L1 (OLED) and L2. The changes for the other boards weren't tested on hardware by me; they are listed below.
+- L2 updates over WiFi from Settings > Firmware update once this release is published.
+
+## Solo v2.5.1
+
+> [!WARNING]
+> **Going back to 2.5.0 after this update loses your contacts.** 2.5.1 moves them into new files on the first start, and 2.5.0 reads only the old single contacts file. If you might go back, back up your contacts in the MeshCore app first.
+
+**Fixes**
+- **Contacts lost, or not saved, on boards with a small-block flash filesystem** (GAT562 30S / Mesh Tracker Pro, ProMicro, Simpson, Heltec T1, T-Echo Lite): contacts are now kept in files of 25, and only the files that changed are written. A long contact list fits again, alongside room kept for the message history, routes, trail and language pack.
+- **Long "freezes" when saving contacts on the QSPI boards** (L1, T-Echo, Watch13, Muzi Base): every flash read waited a whole millisecond. A save after removing a contact took 0.7–3.3 s and now takes 0.1–0.5 s. Pruning 100 contacts now takes about 0.1 s instead of about 0.35 s.
+- **A hang is caught on every board from the very start of boot**: one watchdog for all platforms, fed through the long steps of setup.
+- **L2: the 2.5.0 merged image (`-merged.bin`) didn't boot** when flashed whole: it now uses the flash mode of a normal upload.
+- **A long contact or channel list read by the configurator could turn favourites off.** Lists too long for one reply (favourites, muted, always heard, melodies, bot allowed, SOS channels) were cut mid-name, and saving one back turned the rest off. Such a list now ends in `...` and can't be set back that way; the configurator reads it whole in parts.
+- **A long conversation's history scrolled in pages that looked like a wrap** (boards keeping messages on flash: L1, Watch13, T-Echo, Heltec, Cardputer, T1, Muzi Base, C6): past the newest messages the list jumped to a page of older ones and the scrollbar counted only that page. It is now one list that moves a message per press both ways, and the scrollbar shows the place in the whole conversation.
+- **A backup put back refused the bot's channel or Live share's target when it was "none"** (their channel slot empty): the console now takes `none` for them, as it reads them.
+
+**New**
+- **Full backup in the configurator** (Backup tab): besides the settings, now the contacts, channels, scopes, routes, waypoints, quick messages, melodies and the battery curve. With a password the file is encrypted (AES-GCM) and also holds the identity key and, on the L2, the saved WiFi passwords. The WiFi passwords leave the device over a USB cable only. When the screen lock is set, the identity key needs its PIN (also for the MeshCore app's identity backup: turn the lock off for it). If the connection drops halfway (Bluetooth out of range), connect again and press Continue: what's done is kept. Loading a backup twice changes nothing, and lists are never emptied on the way.
+- **The clock from the configurator** (Device tab): the device's time against the computer's, set from it with one press over USB or Bluetooth, and the time zone set to the computer's when they differ.
+- **Full backup from a terminal**: `tools/config.py export` / `import` (in the firmware's repository, with uv) now saves and loads the same backup as the configurator, encrypted too (`export -e`).
+- **Long lists in the console**: `get <list> <from>` reads a long list in parts, and `set <list> +a,b` / `-a,b` adds or takes off names. New commands for the scope list: `scopes`, `scope.default`, `scope.ch.<n>` ([docs](https://github.com/MarekZegare4/MeshCore-Solo/blob/main/docs/solo/settings.md)).
+- **"Please wait" with a progress bar** for long steps: removing contacts, Prune now, erase, and a filesystem converted at boot.
+- **L2: your own map layers** in `/sdcard/layers.txt` on the card ([docs](https://github.com/MarekZegare4/MeshCore-Solo/blob/main/docs/solo/navigation.md)).
+- **Quick panels keep to three rows** with one button.
+- **GDFU proxy** (Wio Tracker L1): forwards firmware updates over long-range radio. Thanks @maciellePT (#79). It is off in the release builds; turn it on with `-D GDFU_PROXY` when you build the firmware yourself.
+- The VL53L0X distance sensor is left out of the Solo builds (it was never used there).
+
+**Notes**
+- No settings are reset. The contacts are moved into the new files on the first start.
+- Tested on hardware: Wio Tracker L1, L2 and FireBeetle C6. The other boards, including those with the small-block filesystem, weren't tested on hardware by me this time.
+- L2 updates over WiFi from Settings > Firmware update once this release is published.
+
+## Solo v2.5.0
+
+**New**
+- **New boards** (experimental, reports welcome):
+  - **MuziWorks Base + Super IO** (Uno SX1262, Duo LR1121): 128x128 OLED, joystick with Back. The magnetometer gives a compass heading while standing still. Calibrate it once on Tools > Compass. Not tested on hardware by me.
+  - **Heltec Mesh Node T1**: the 160x80 LCD at its native resolution, and the user button runs the [one-button](https://github.com/MarekZegare4/MeshCore-Solo/blob/main/docs/solo/one-button.md) UI. Tested by a user.
+  - **Wio Tracker L1 with a 4-colour 2.13" e-ink** (GDEY0213F51): the landscape UI, plus Status > Colors as a test card. Each refresh is a full one of about 20 s, so the screen catches up with a delay.
+- **Send again / Edit and send** on your own message, for one that didn't get through.
+- **Taller screens get longer quick panels.** The Home pages show as many rows as fit. On Settings that means the buzzer, auto-off, message alert and auto-lock, changed right there.
+- **Wake by button from hibernate** on the T-Echo (side button), the T-Echo Lite (BOOT) and the Muzi Base (joystick centre).
+- **T-Echo:** Rotation in quarter turns (0°, 90°, 180°, 270°).
+- **MECP 1.5.0**: 11 new codes, which used to show as raw tags (e.g. "M17"). Thanks @Blake-Latchford (#78).
+- The blue Bluetooth LED stays off on the nRF52 boards. The status bar icon shows the same.
+
+**Fixes**
+- **Deaf radio after a strong nearby signal**: the SX1262 AGC lockup fix is now on every board, and it also holds through power-save receive.
+- **Stuck at boot after a power cut during a flash write (nRF52)**: the filesystems moved to littlefs 2. The old ones are converted in place on first start, with every file kept. On the boards with QSPI flash (L1, T-Echo, Watch13), the internal filesystem also gets its own 4 KB blocks, which a power cut can't tear.
+- **Message history deleted** when the settings were lost: only turning Keep messages off deletes it now.
+- **Early low-battery shutdown**: the battery isn't read during or just after a transmit.
+- **Hang at boot (nRF52)** when an I2C device held the bus after a reset: the bus is cleared first.
+- **Clock jumped +28 h** after 48.5 days of uptime (nRF52).
+- **An IMU or EEPROM taken for a clock chip**: an RTC is used only if it reads like one.
+- **Heltec V3**: the radio's hardware reset pin is wired again.
+- **Cardputer ADV**: the arrows, Esc and Backspace work without Fn, and Fn+Del unlocks the lock screen.
+
+**Notes**
+- No settings are reset.
+- **Flashing an older Solo afterwards erases the nRF52 filesystems** (contacts, channels, settings), because older firmware can't read littlefs 2. If you might go back, back up first: contacts and channels in the MeshCore app, settings in the configurator.
+- L2 updates over WiFi from Settings > Firmware update once this release is published.
+
 ## Solo v2.4.1
 
 Solo now runs on **MeshCore 1.19** (companion v1.19.0).

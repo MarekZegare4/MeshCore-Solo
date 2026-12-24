@@ -7,11 +7,13 @@
   python3 tools/check.py --full           # also the sanitizer tests (CI runs them too)
   python3 tools/check.py --only warnings,docs
   python3 tools/check.py --update-warnings    # the warnings as they are now become the known ones
+  python3 tools/check.py --update-docs        # the generated tables in the docs written again
 
 CI runs the same checks (run-unit-tests.yml, build-solo-sim.yml). The way a
 change goes, and what to think of before it: docs/solo/developer/workflow.md.
 """
 import argparse
+import ast
 import collections
 import concurrent.futures
 import os
@@ -86,6 +88,23 @@ def slug(heading):
     return re.sub(r"[^\w\- ]", "", h).replace(" ", "-")
 
 
+HWTESTS = ("<!-- hwtest:tests begin (tools/check.py --update-docs) -->", "<!-- hwtest:tests end -->")
+
+
+def with_hwtests(readme):
+    """tools/README.md with the table of hwtest.py's tests as their docstrings are now (read, not
+    imported: that needs pyserial)."""
+    rows = ["| Test | Checks |", "| --- | --- |"]
+    for fn in ast.parse(read("tools/hwtest.py")).body:
+        for d in getattr(fn, "decorator_list", []):
+            if isinstance(d, ast.Call) and getattr(d.func, "id", "") == "test":
+                reboot = "`--reboot`: " if d.keywords else ""
+                text = " ".join((ast.get_docstring(fn) or "").split()).replace("|", "\\|")
+                rows.append(f"| `{d.args[0].value}` | {reboot}{text} |")
+    head, rest = readme.split(HWTESTS[0])
+    return head + HWTESTS[0] + "\n" + "\n".join(rows) + "\n" + HWTESTS[1] + rest.split(HWTESTS[1])[1]
+
+
 def c_docs():
     """What Solo's pages point at exists: files, headings, build flags, tools."""
     bad = []
@@ -103,7 +122,21 @@ def c_docs():
     for flag in sorted(set(re.findall(r"`([A-Z][A-Z0-9]*_[A-Z0-9_]+)(?:=[^`]*)?`", read(flags)))):
         if flag not in words:
             bad.append(f"{flags}: {flag}: no code reads it")
+    # The console's keys (test_firmware_cli checks what each row says takes).
+    page = "docs/solo/settings-keys.md"
+    table = read("examples/companion_radio/ui-core/SettingsCli.h").split("static const Key KEYS[] = {")[1].split("\n};")[0]
+    keys, rows = set(re.findall(r'\bK[BX]?\("([^"]+)"', table)), re.findall(r"^\| `([^`]+)` \|", read(page), re.M)
+    bad += [f"{page}: no row for the key {k}" for k in sorted(keys - set(rows))]
+    bad += [f"{page}: {k}: no such key" for k in sorted(set(rows) - keys)]
+    # A source file a guide names exists somewhere.
+    names = {os.path.basename(f) for f in tracked("*.h", "*.cpp", "*.sh", "*.py", "*.c")}
+    for page in tracked("docs/solo/developer/*.md"):
+        text = re.sub(r"```.*?```", "", read(page), flags=re.S)
+        for name in sorted(set(re.findall(r"`(?:[\w./-]*/)?(\w+\.(?:h|cpp|sh|py|c))`", text)) - names):
+            bad.append(f"{page}: no such source file: {name}")
     readme = read("tools/README.md")
+    if with_hwtests(readme) != readme:
+        bad.append("tools/README.md: the device tests' table is out of date (tools/check.py --update-docs)")
     for tool in tracked(":(glob)tools/*.py"):
         if os.path.basename(tool) not in readme:
             bad.append(f"tools/README.md: {os.path.basename(tool)} is missing")
@@ -169,8 +202,11 @@ def tests(*args):
         code, out = run(pio(), "test", *args)
     if code == 0 and re.search(r"\d+ test cases: \d+ succeeded", out):
         return []
+    log = f".pio/check-{args[1]}.log"
+    with open(os.path.join(ROOT, log), "w", encoding="utf8") as f:
+        f.write(out)
     lines = [l for l in out.splitlines() if re.search(r"FAILED|error|ERRORED|Failure", l)]
-    return ["\n".join(lines[-40:]) or out[-3000:]]
+    return ["\n".join(lines[-40:] or [out[-3000:]]) + f"\nall of it: {log}"]
 
 
 def build(env):
@@ -205,7 +241,14 @@ def main():
     ap.add_argument("--build", nargs="+", metavar="ENV", default=[], help="firmwares to build too, one after another")
     ap.add_argument("--strict", action="store_true", help="a skipped check fails too (CI)")
     ap.add_argument("--update-warnings", action="store_true", help=f"write {KNOWN}")
+    ap.add_argument("--update-docs", action="store_true", help="write the docs' generated tables")
     a = ap.parse_args()
+    if a.update_docs:
+        subprocess.check_call([sys.executable, "tools/boardspec/boardspec.py", "table", "--write", "docs/solo/hardware.md"], cwd=ROOT)
+        text = with_hwtests(read("tools/README.md"))
+        with open(os.path.join(ROOT, "tools/README.md"), "w", encoding="utf8") as f:
+            f.write(text)
+        return 0
     if a.update_warnings:
         update_warnings()
         return 0
