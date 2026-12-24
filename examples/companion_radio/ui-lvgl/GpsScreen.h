@@ -1,6 +1,6 @@
 #pragma once
 // Home > GPS (also Settings > Connections > GPS): what the receiver sees, on
-// three tabs in the header, each a screenful. Sky: a plot of the satellites
+// four tabs under the title, each a screenful. Sky: a plot of the satellites
 // in view (centre = overhead, rings at 30 and 60 degrees elevation, filled =
 // used in the fix, colour = signal) beside the fix state. Signal: a bar per
 // satellite with its C/N0 (dB-Hz) -- the number that tells a weak antenna or
@@ -545,8 +545,8 @@ void UITask::refreshGps() {
     if (fix && g->rmc_valid) {
       snprintf(speed, sizeof(speed), imp ? "%.1f mph" : "%.1f km/h", imp ? g->speed_kmh * 0.621371f : g->speed_kmh);
       if (g->speed_kmh >= 2) {   // standing still, the course is noise
-        static const char* const C8[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
-        snprintf(course, sizeof(course), "%.0f\xC2\xB0 %s", g->course_deg, C8[((int)lroundf(g->course_deg / 45)) & 7]);
+        const int deg = (int)lroundf(g->course_deg);
+        snprintf(course, sizeof(course), "%d\xC2\xB0 %s", deg, geo::bearingCardinal(deg));
       }
     }
     if (fix) { dopText(g->hdop, hdop, sizeof(hdop)); dopText(g->vdop, vdop, sizeof(vdop)); dopText(g->pdop, pdop, sizeof(pdop)); }

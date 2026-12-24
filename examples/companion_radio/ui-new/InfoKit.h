@@ -213,7 +213,6 @@ inline int bigH(DisplayDriver& d) { return 2 * d.getLineHeight(); }
 // Off, written as every other value. (A drawn pill switch read as a battery
 // on the small screens.) `inv` draws it in a selected row's colours (dark on
 // the light bar).
-inline int switchW(DisplayDriver& d) { return d.getTextWidth(TR("Off")); }
 inline void toggle(DisplayDriver& d, int x_right, int y, bool on, bool inv = false) {
   d.setColor(inv ? UIColor::window_bkg : UIColor::primary_txt);
   d.drawTextRightAlign(x_right, y, on ? TR("On") : TR("Off"));

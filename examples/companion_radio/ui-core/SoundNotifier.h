@@ -7,7 +7,7 @@
 #ifdef PIN_BUZZER
 #include <helpers/ui/buzzer.h>
 #include "../NodePrefs.h"
-#include "../AbstractUITask.h"   // UIEventType
+#include "../UITaskBase.h"   // UIEventType
 
 class SoundNotifier {
   genericBuzzer&   _buz;

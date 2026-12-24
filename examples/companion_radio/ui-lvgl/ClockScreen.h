@@ -5,8 +5,7 @@
 // as ui-new's e-ink has it under the clock). The alarm (NodePrefs alarm_*) and the
 // countdown run in the Core's ClockEngine, so they fire on any screen and while
 // the display sleeps; the stopwatch is view state here, as in ui-new. Whatever
-// fires brings up a full-screen card with Dismiss (silent: the L2 speaker has
-// no driver yet).
+// fires brings up a full-screen card with Dismiss, and its sound.
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp after NavMap.h.
 

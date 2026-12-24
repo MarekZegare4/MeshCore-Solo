@@ -1,8 +1,8 @@
 #pragma once
 #include "../TextFit.h"
 // LVGL <-> board glue: display flush, pointer input, the storage card (map
-// tiles, mounted at /sdcard) and the network used to download map tiles (WiFi
-// on the board, the browser in the simulator). One implementation per board;
+// tiles, mounted at /sdcard) and the network: map tiles, updates, coverage, the
+// clock (WiFi on the board, the browser in the simulator). One implementation per board;
 // the rest of ui-lvgl never touches the hardware directly.
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp only.
@@ -1253,8 +1253,6 @@ static bool vectorOn() { return nvs::getBool("mc_ui", "vector", false); }
 static bool vectorOn() { return false; }
 #endif
 static void setVectorOn(bool on) { nvs::putBool("mc_ui", "vector", on); }
-
-// Screen-lock PIN (Settings > Display > Screen PIN): digits, "" = none.
 
 // Accent colour (Settings > Display): an index into theme::ACCENTS.
 static int loadAccent() { return nvs::getU8("mc_ui", "accent", 0); }

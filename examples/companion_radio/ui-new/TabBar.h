@@ -1,10 +1,7 @@
 #pragma once
-// Shared circular tab-bar header, extracted after NearbyScreen and BotScreen
-// had each independently grown byte-identical rendering code for the same
-// "active tab centred as a pill, neighbours fan out either side and wrap
-// around" layout (see NearbyScreen::drawFilterTabs / BotScreen::drawTabBar,
-// pre-extraction). A third screen (AdminScreen) needing the same thing was
-// the rule-of-three trigger to finally share it.
+// The circular tab-bar header (Nearby's filters, Bot, Admin, Status ...): the
+// active tab centred as a pill, its neighbours fanned out either side, wrapping
+// around.
 //
 // Tab-switching itself (LEFT/RIGHT cycling the active index) is NOT part of
 // this helper -- each screen's cycle has different side effects (refresh a

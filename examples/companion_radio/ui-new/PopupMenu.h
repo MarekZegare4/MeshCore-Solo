@@ -107,8 +107,7 @@ struct PopupMenu {
   int render(DisplayDriver& display) {
     // Everything is derived from the live font metrics so the box fits its
     // content on every display — including landscape e-ink, where the font (and
-    // line height) is ~2x the OLED. Fixed pixel constants used to clip the text
-    // and leave the box the wrong size there.
+    // line height) is ~2x the OLED.
     const int lh      = display.getLineHeight();
     const int cw      = display.getCharWidth();
     const int sh      = display.sepH();      // separator thickness (2px landscape e-ink, else 1)

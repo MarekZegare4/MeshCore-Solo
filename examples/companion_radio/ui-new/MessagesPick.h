@@ -33,11 +33,7 @@ inline int MessagesScreen::renderModeSelect(DisplayDriver& display) {
       display.drawUnreadBadge(display.width() - 1, y, badges[i], sel, overflow[i]);
   }
   display.setColor(UIColor::primary_txt);
-  // Fold the popup's own suggested redraw delay into mq_delay -- otherwise
-  // a marquee inside it (see PopupMenu::render()) only ever advances at
-  // whatever slower cadence this phase's own return statement below picks,
-  // since that return previously ignored this call's result entirely.
-  if (_ctx_menu.active) { int r = _ctx_menu.render(display); if (mq_delay <= 0 || r < mq_delay) mq_delay = r; }
+  renderMenuOver(display, mq_delay);
   return marqueeDelay(mq_delay, 2000);
 }
 
@@ -76,11 +72,7 @@ inline int MessagesScreen::renderContactPick(DisplayDriver& display) {
   });
 
   // Context menu overlay
-  // Fold the popup's own suggested redraw delay into mq_delay -- otherwise
-  // a marquee inside it (see PopupMenu::render()) only ever advances at
-  // whatever slower cadence this phase's own return statement below picks,
-  // since that return previously ignored this call's result entirely.
-  if (_ctx_menu.active) { int r = _ctx_menu.render(display); if (mq_delay <= 0 || r < mq_delay) mq_delay = r; }
+  renderMenuOver(display, mq_delay);
   return marqueeDelay(mq_delay, 2000);
 }
 
@@ -127,11 +119,7 @@ inline int MessagesScreen::renderChannelPick(DisplayDriver& display) {
   });
 
   // Context menu overlay
-  // Fold the popup's own suggested redraw delay into mq_delay -- otherwise
-  // a marquee inside it (see PopupMenu::render()) only ever advances at
-  // whatever slower cadence this phase's own return statement below picks,
-  // since that return previously ignored this call's result entirely.
-  if (_ctx_menu.active) { int r = _ctx_menu.render(display); if (mq_delay <= 0 || r < mq_delay) mq_delay = r; }
+  renderMenuOver(display, mq_delay);
   return marqueeDelay(mq_delay, 2000);
 }
 
@@ -217,11 +205,7 @@ inline bool MessagesScreen::inputContactPick(char c) {
         if (the_mesh.getContactByIdx(_sorted[_contact_sel], _sel_contact)) {
           int sel = _ctx_menu.selectedIndex();
           if (sel == 0) {
-            _login_mode = true;
-            _kb->begin("", 15); // room/repeater password: max 15 chars
-            _kb->prompt = TR("Password");
-            _kb->clearPlaceholders();   // {loc}/{time} are for messages, not a password
-            _phase = KEYBOARD;
+            openLoginKb();
           } else if (sel == _ctx_pin_idx) {
             pinContactAction(_sel_contact);
             if (_pin_picker_active) return true;   // rebuild below would close the submenu
@@ -304,11 +288,7 @@ inline bool MessagesScreen::inputContactPick(char c) {
             // password, so prompt for one now instead of picking an
             // unusable target. Commits once submitted (see the KEYBOARD/
             // _login_mode handler), whether or not login itself succeeds.
-            _login_mode = true;
-            _kb->begin("", 15); // room/repeater password: max 15 chars
-            _kb->prompt = TR("Password");
-            _kb->clearPlaceholders();
-            _phase = KEYBOARD;
+            openLoginKb();
             return true;
           }
         }

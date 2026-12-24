@@ -45,10 +45,7 @@ static const char CARDKB_FN_BASE[48] = {
 // Tab (0x09, otherwise unused) is the Hold-Enter equivalent everywhere,
 // including the ~30 non-keyboard Hold-Enter menus (message reply/navigate,
 // Bot/Admin/Repeater, ...) and inside the on-screen keyboard itself (shift-
-// lock, clear-all, accent popup on whatever cell is selected) -- it used to
-// need a separate Fn+Tab for the latter, but that was pure redundancy: plain
-// Tab already covered every case Fn+Tab did, just not while the keyboard was
-// showing, so the carve-out was dropped instead of the shortcut. In Compact
+// lock, clear-all, accent popup on whatever cell is selected). In Compact
 // mode's plain grid state Tab means something more useful instead (opens the
 // placeholder picker directly -- see below). Fn still gives two other clean,
 // stateless modifiers:
@@ -196,10 +193,10 @@ void UITask::handleCardKBByte(uint8_t raw) {
     char woke = checkDisplayOn((char)raw);   // already sets _next_refresh=0 when the display was on
     if (woke && !_locked) _kb.moveCursorDirect((char)raw);
     return;
-  } else if (raw == 0x09) {   // Tab -- Hold-Enter equivalent, always (single shortcut: there used to
-    if (compact_grid) {       // also be a separate Fn+Tab for this, but plain Tab already covers every
-      char woke = checkDisplayOn((char)raw);   // case Fn+Tab did -- outside the keyboard, and now inside it
-      if (woke && !_locked) _kb.openPlaceholders();   // too -- so the modifier was pure redundancy)
+  } else if (raw == 0x09) {   // Tab -- Hold-Enter equivalent, inside the keyboard too
+    if (compact_grid) {
+      char woke = checkDisplayOn((char)raw);
+      if (woke && !_locked) _kb.openPlaceholders();
       return;
     }
     key = KEY_CONTEXT_MENU;

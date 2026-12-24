@@ -1,10 +1,9 @@
 <!DOCTYPE html>
 <!--
-  Phase 2 minimal proof harness -- NOT the final website embed (that's a
-  later, separate design pass). Just enough of a page to manually verify:
+  A minimal page to try the sim build by hand (the public site is the
+  meshcore-solo-site repo):
 
-    1. the real boot splash + menu render on the canvas below (same content
-       Phase 1 proved renders as ASCII art in a terminal)
+    1. the real boot splash + menu render on the canvas below
     2. clicking the on-page buttons (or using arrow/enter/esc/n/p keys)
        navigates the real menu
     3. after changing something persistent (e.g. Settings > Name, or just
@@ -23,7 +22,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>MeshCore companion_radio sim (Phase 2 -- wasm)</title>
+<title>MeshCore companion_radio sim (wasm)</title>
 <style>
   body {
     background: #1b1b1b;
@@ -115,7 +114,7 @@
 </style>
 </head>
 <body>
-  <h1>MeshCore companion_radio -- real firmware, in the browser (Phase 2 proof harness)</h1>
+  <h1>MeshCore companion_radio -- real firmware, in the browser</h1>
   <canvas id="sim-canvas" width="128" height="64"></canvas>
   <div id="status">loading...</div>
 
@@ -421,8 +420,7 @@
         // just exit(0)s, which is inert with -sEXIT_RUNTIME=0 (freezes the
         // tab instead of resetting anything), so this is a real browser
         // page reload instead. Identity/prefs already persist across this
-        // via IDBFS (see this file's own header comment) -- same proof
-        // Phase 2 established.
+        // via IDBFS (see this file's own header comment).
         {
           const one = document.getElementById('btn-one');
           let down = false;

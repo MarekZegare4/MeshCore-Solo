@@ -402,9 +402,8 @@ bool MyMesh::botCommandReply(const char* cmd, const char* arg, const char* arg2,
       return true;
     }
     if (!strcmp(cmd, "advert")) {
-      // Deferred -- can no longer report advert()'s own success/failure here
-      // (it doesn't run until applyPendingBotActions()), so the ack is just
-      // an acknowledgement, same spirit as !gps fix's "acquiring fix...".
+      // Runs later (applyPendingBotActions()), so the reply can't tell whether
+      // it went out, only that it was asked for.
       _bot_advert_action_pending = true;
       snprintf(out, out_len, "Advert requested");
       return true;
@@ -502,10 +501,9 @@ int MyMesh::botScanCommands(const char* body, uint8_t hops, uint32_t ts, char* o
     // tokens, unless a token is itself the start of another command ("!").
     // E.g. "!gps fix 120 !batt" -- "fix"/"120" are !gps's arguments, "!batt"
     // starts the next command. Almost every command only reads arg1 (arg2 is
-    // always "" for them) -- a stray second word after e.g. "!gpio1 on foo"
-    // just gets consumed as arg2 and ignored, same net effect as before this
-    // supported two tokens. Only "!gps fix" currently reads arg2 (an optional
-    // timeout override, see botCommandReply).
+    // always "" for them), so a stray second word after e.g. "!gpio1 on foo" is
+    // ignored. Only "!gps fix" reads arg2 (an optional timeout, see
+    // botCommandReply).
     while (*p == ' ') p++;
     char arg1[16] = "", arg2[16] = "";
     if (*p && *p != '!') {

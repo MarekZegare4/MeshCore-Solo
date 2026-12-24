@@ -617,10 +617,8 @@ class HomeScreen : public UIScreen {
       battLeftX = display.width() - iconW - 3;
       // The outline with its corner pixels left out, softly rounded.
       display.drawSoftRect(battLeftX, 0, iconW, iconH);
-      // Nub height/2, vertically centred by remaining-space/2 rather than a flat
-      // iconH/4 margin — the flat form only centres when iconH is a multiple of
-      // 4 (true for the old built-in font's lh=8, false for misc-fixed's 7/9),
-      // so it visibly drifted off-centre once the box height changed.
+      // Nub height/2, centred by the remaining space / 2 (a flat iconH/4 margin
+      // is off-centre unless iconH is a multiple of 4).
       const int nub_h = iconH / 2;
       display.fillRect(battLeftX + iconW, (iconH - nub_h) / 2, 2 * t, nub_h);
       int fillW = (pct * (iconW - 2 * bm)) / 100;
@@ -856,9 +854,8 @@ public:
     if (have_tgt) { int px, py; project(tla, tlo, px, py); if (inside(px, py)) miniIconDrawCentered(display, px, py, ICON_MAP_TARGET); }
 
     // Bottom-left scale reference, always shown — distance to the active
-    // target (or else the nearest live-tracked contact) now lives on the
-    // status line below instead (see statusDistanceKm() / render()), so this
-    // corner is free for it.
+    // target (or else the nearest live-tracked contact) is on the status line
+    // below (see statusDistanceKm() / render()).
     {
       display.setColor(UIColor::primary_txt);
       int ty = ay + ah - display.getLineHeight();
@@ -1092,9 +1089,6 @@ public:
     if (!val[0]) snprintf(val, n, "-");
   }
 
-  // ── Clock page: the big clock, a seconds bar under it, the date, and the
-  // clock fields (Settings) as columns along the bottom, name over value.
-  // Without fields the clock and date sit in the middle.
   // The days left this month the alarm goes off on, as calendar::draw()'s
   // marks: the repeat days, or a one-shot's next (today or tomorrow).
   uint32_t alarmDays(const struct tm& t) const {
@@ -1103,6 +1097,9 @@ public:
                               _node_prefs->alarm_hour, _node_prefs->alarm_min);
   }
 
+  // ── Clock page: the big clock, a seconds bar under it, the date, and the
+  // clock fields (Settings) as columns along the bottom, name over value.
+  // Without fields the clock and date sit in the middle.
   void drawClockPage(DisplayDriver& d, uint32_t unix_ts) {
     struct tm ti;
     localTm(unix_ts, tzMinAt(_node_prefs, unix_ts), ti);
@@ -1421,9 +1418,8 @@ public:
     display.setTextSize(1);
     const int lh      = display.getLineHeight();  // line height at sz1
     const int step    = display.lineStep();        // lh + 2
-    // Page-indicator row: small page icons (PAGE_ICON_PX) replace the old dots. Centre and
-    // gap scale with the font so the band clears the header above and content
-    // below (identical to the old lh+4 / +6 dots layout at 1x).
+    // Page-indicator row: small page icons (PAGE_ICON_PX). Centre and gap scale
+    // with the font so the band clears the header above and content below.
     const int pg_half   = (PAGE_ICON_PX * statusIconScale(display) + 1) / 2;   // page icons follow STATUS_ICON_SCALE
     const int dots_y    = statusBarH(display) + pg_half + 1;   // icon-row centre, below the header
     const int content_y = contentTop(display);    // first content row, below the icons
@@ -1604,21 +1600,16 @@ public:
             }
           }
         } else if (prefix) {
-          for (int idx = MAX_ANON_CONTACTS; ; idx++) {
-            ContactInfo c;
-            if (!the_mesh.getContactByIdx(idx, c)) break;
-            if (memcmp(c.id.pub_key, prefix, NodePrefs::FAVOURITE_PREFIX_LEN) == 0) {
-              display.translateUTF8ToBlocks(name, c.name, sizeof(name));
-              unread   = _task->getDMUnread(c.id.pub_key);
-              overflow = unread > 0 && _task->getDMUnreadOverflow(c.id.pub_key);
-              resolved = true;
-              last_ts  = c.lastmod;
-              plat = c.gps_lat; plon = c.gps_lon;
-              MessageHistory& h = _task->core().history;
-              const int rp = h.dmHistEntryForContact(c.id.pub_key, 0);
-              if (rp >= 0) { last_text = h.dmAtPos(rp).text; last_out = h.dmAtPos(rp).outgoing; }
-              break;
-            }
+          if (const ContactInfo* c = the_mesh.lookupContactByPubKey(prefix, NodePrefs::FAVOURITE_PREFIX_LEN)) {
+            display.translateUTF8ToBlocks(name, c->name, sizeof(name));
+            unread   = _task->getDMUnread(c->id.pub_key);
+            overflow = unread > 0 && _task->getDMUnreadOverflow(c->id.pub_key);
+            resolved = true;
+            last_ts  = c->lastmod;
+            plat = c->gps_lat; plon = c->gps_lon;
+            MessageHistory& h = _task->core().history;
+            const int rp = h.dmHistEntryForContact(c->id.pub_key, 0);
+            if (rp >= 0) { last_text = h.dmAtPos(rp).text; last_out = h.dmAtPos(rp).outgoing; }
           }
         }
 
@@ -1822,16 +1813,12 @@ public:
           _task->openChannelHistory(pfx[0]);
           return true;
         }
-        for (int idx = MAX_ANON_CONTACTS; ; idx++) {
-          ContactInfo c2;
-          if (!the_mesh.getContactByIdx(idx, c2)) break;
-          if (memcmp(c2.id.pub_key, pfx, NodePrefs::FAVOURITE_PREFIX_LEN) == 0) {
-            // A room opens through its own entry point: posting to one needs a
-            // login handshake that a plain DM view would skip.
-            if (c2.type == ADV_TYPE_ROOM) _task->openRoomServer(c2);
-            else                          _task->openContactDM(c2);
-            return true;
-          }
+        if (const ContactInfo* c2 = the_mesh.lookupContactByPubKey(pfx, NodePrefs::FAVOURITE_PREFIX_LEN)) {
+          // A room opens through its own entry point: posting to one needs a
+          // login handshake that a plain DM view would skip.
+          if (c2->type == ADV_TYPE_ROOM) _task->openRoomServer(*c2);
+          else                           _task->openContactDM(*c2);
+          return true;
         }
         _task->showAlert(TR("Contact not found"), 800);
         return true;

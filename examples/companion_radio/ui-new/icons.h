@@ -1586,8 +1586,7 @@ MINI_ICON(ICON_SPACE_R, 8,
 
 // Width of the right-edge column drawScrollIndicator occupies, or 0 when the
 // list fits and no indicator is drawn. Subtract from a row's content width so
-// text never runs under the scrollbar. Mirrors the column math below (5*scale
-// triangle + 1px gap).
+// text never runs under the scrollbar. Mirrors the column drawScrollIndicatorPx() draws.
 inline int scrollIndicatorColWidth(DisplayDriver& d) {
   return 3 * miniIconScale(d) + 2;            // thumb (3*scale) + 2px gap
 }
@@ -1666,7 +1665,7 @@ inline void drawScrollIndicator(DisplayDriver& d, int right_x, int top_y, int tr
   drawScrollIndicatorPx(d, right_x, top_y, track_h, total, visible, first);
 }
 
-// Scrollable item-list skeleton shared by the list screens. Computes the visible
+// Scrollable item list shared by the list screens. Computes the visible
 // window from the font metrics, keeps `sel` in view, reserves the scroll-column,
 // draws each visible row through `row`, then the indicator. The callback
 // `row(idx, y, sel, reserve)` draws one item — including its own selection bar —

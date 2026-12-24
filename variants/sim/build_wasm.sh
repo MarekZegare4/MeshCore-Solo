@@ -1,25 +1,12 @@
 #!/usr/bin/env bash
-# Phase 2 (Emscripten) build script for the companion_radio sim.
+# Emscripten build of the companion_radio sim.
 #
-# Why a shell script instead of a PlatformIO env: PlatformIO's `platform =
-# native` env (see variants/sim/platformio.ini's [env:sim_companion_radio])
-# was tried first, by pointing a `pre:` extra_script at this same source
-# list and overriding env['CC']/env['CXX'] to em++/emcc via env.Replace().
-# That override *did* take effect (confirmed: the extra_script's own print()
-# showed the correct em++ path) but was silently discarded before any file
-# was actually compiled -- PlatformIO's native platform package
-# (~/.platformio/platforms/native/builder/main.py) unconditionally calls
-# env.Tool("gcc") / env.Tool("g++") to (re-)detect the toolchain, and that
-# happens to run *after* extra_scripts regardless of pre:/post: ordering,
-# re-overwriting CC/CXX back to the real system clang++ every time. Every
-# object file in that experiment was still compiled by Xcode's clang++, not
-# em++ -- a genuine, reproducible wall (not a config typo), and PlatformIO's
-# native platform has no supported hook to stop it from re-detecting the
-# toolchain like that. Rather than fight PlatformIO's SCons integration
-# further, this script just invokes em++ directly -- it mirrors
-# platformio.ini's build_flags/build_src_filter/-I list by hand (see the
-# SRCS/INCLUDES/DEFINES arrays below), so if that .ini file's source list
-# ever changes, this script's arrays need the same edit alongside it.
+# A shell script and not a PlatformIO env: PlatformIO's native platform
+# (~/.platformio/platforms/native/builder/main.py) detects gcc/g++ again after
+# every extra_script, so CC/CXX pointed at em++ there are silently put back to
+# the system compiler. The script mirrors platformio.ini's
+# build_flags/build_src_filter/-I by hand (the SRCS/INCLUDES/DEFINES arrays
+# below): when that list changes, change these arrays too.
 #
 # Usage:
 #   variants/sim/build_wasm.sh            # release-ish build (-O2)
@@ -30,8 +17,8 @@
 #   SIM_TEST_HOOKS=1 variants/sim/build_wasm.sh       # with the test hooks, as <name>_test.js
 #   SIM_WARNINGS=1 variants/sim/build_wasm.sh         # builds nothing: the compiler's warnings (tools/check.py)
 #
-# Requires emsdk 6.0.9 (pinned; see variants/sim/tools/emsdk/ -- installed by
-# this same task, see the Phase 2 report for the exact activation command).
+# Requires emsdk 6.0.9 (pinned) in variants/sim/tools/emsdk/; the check below
+# prints how to install it.
 # This script finds em++ itself via a fixed relative path, so `source
 # emsdk_env.sh` first is NOT required to run it (but IS required for
 # interactive use of emcc/em++/emrun directly on the command line).
@@ -259,12 +246,10 @@ if [ -n "$SIM_OLED" ]; then
   OUT_NAME="meshcore_sim_oled_$SIM_OLED"
 fi
 
-# -funsigned-char: carried over from Phase 1 verbatim -- real ARM cores
-# default `char` to unsigned; em++'s target (wasm32) defaults it to signed,
-# same mismatch Phase 1 hit on a native x86/ARM64 host, for the same reason
-# (KEY_* codes up to 0xF3 compared as plain `char` throughout UIScreen.h/
-# KeyboardWidget.h/PopupMenu.h) -- without it keyboard input compiles but
-# silently never matches.
+# -funsigned-char: ARM cores default `char` to unsigned, wasm32 to signed.
+# KEY_* codes go up to 0xF3 and are compared as plain `char`
+# (UIScreen.h/KeyboardWidget.h/PopupMenu.h): without the flag keyboard input
+# compiles but never matches.
 # SIM_TEST_HOOKS=1: the test hooks in too (ui-core/TestHooks.h through
 # sim_cli(): a fake fix, follow, open <screen> ...), for screenshots of a
 # screen in a set state. Its own files (<name>_test.js), so the site's
@@ -366,19 +351,12 @@ fi
 # persistence with a real file-content comparison across a reload, not just
 # "the app didn't crash". Not required for the app itself.
 #
-# EXPORTED_FUNCTIONS=_main,_malloc,_free (Phase 3 addition): every
-# EMSCRIPTEN_KEEPALIVE-attributed function (all the sim_*() hooks across
-# variants/sim/ and examples/companion_radio/) is exported regardless of
-# this list -- that's what the attribute is FOR -- so this only adds
-# malloc()/free() themselves, needed by web/mesh.html's JS "ether" to
-# allocate a scratch buffer per instance for sim_radio_poll_tx()/
-# sim_radio_inject_rx() (see variants/sim/SimRadio.h). Without this,
-# Module._malloc() would abort at runtime with "malloc() called but not
-# included in the build" -- confirmed by hitting exactly that during Phase
-# 3. Purely additive: nothing Phase 2's web/index.html already does
-# (sim_enqueue_key() with a plain number, no buffer marshaling) is affected.
+# EXPORTED_FUNCTIONS=_main,_malloc,_free: every EMSCRIPTEN_KEEPALIVE function
+# (the sim_*() hooks) is exported regardless of this list, so it only adds
+# malloc()/free(), which web/mesh.html's JS "ether" uses for a scratch buffer
+# per instance (sim_radio_poll_tx()/sim_radio_inject_rx(), SimRadio.h).
 #
-# HEAPF32,HEAP32 (relay-bridge addition): sim_radio_get_params() writes its
+# HEAPF32,HEAP32: sim_radio_get_params() writes its
 # freq/bw (float) and sf/cr (int) results into a JS-malloc'd scratch buffer
 # via out-params -- reading them back needs the typed-array views, same
 # reasoning as HEAPU8 above for sim_radio_poll_tx()'s byte buffer.

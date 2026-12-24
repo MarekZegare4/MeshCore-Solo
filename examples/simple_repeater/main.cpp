@@ -19,7 +19,7 @@ void halt() {
 
 #if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
 #include <emscripten.h>
-// Phase 3 sim ether: a JS-visible "did this repeater just relay a packet"
+// Sim ether: a JS-visible "did this repeater just relay a packet"
 // hook. MyMesh (src/Mesh.h's Mesh base class) already keeps an exact count
 // of packets actually re-transmitted in the repeater/transport role --
 // n_forwarded, incremented at the real ACTION_RETRANSMIT decision points in

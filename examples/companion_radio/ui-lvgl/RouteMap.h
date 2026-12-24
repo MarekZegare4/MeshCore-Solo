@@ -260,7 +260,7 @@ void UITask::routeAction(uint8_t act) {
       navmap::s_eta.reset();
       routemap::s_last_state = 0xFF;
       navClosePopup();
-      if (_screen != SCR_MAP || !_map_nav) openMap(true);
+      if (_screen != SCR_MAP) openMap(true);
       navFrameRoute();
       break;
     }
@@ -271,7 +271,7 @@ void UITask::routeAction(uint8_t act) {
       routesPopup();
       return;
   }
-  if (_screen == SCR_MAP && _map_nav) { layoutMap(); }
+  if (_screen == SCR_MAP) layoutMap();
   refreshNavBar();
 }
 
@@ -296,7 +296,7 @@ void UITask::navPollRoute() {
   const uint8_t st = (uint8_t)g.state();
   if (la == routemap::s_last_tlat && lo == routemap::s_last_tlon && st == routemap::s_last_state) return;
   routemap::s_last_tlat = la; routemap::s_last_tlon = lo; routemap::s_last_state = st;
-  if (_screen == SCR_MAP && _map_nav) { layoutMap(); refreshNavBar(); }
+  if (_screen == SCR_MAP) { layoutMap(); refreshNavBar(); }
 }
 
 void UITask::refreshRouteTools() {

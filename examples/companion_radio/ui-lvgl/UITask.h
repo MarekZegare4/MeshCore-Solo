@@ -22,7 +22,7 @@
   #include <helpers/ui/buzzer.h>
 #endif
 
-#include "../AbstractUITask.h"
+#include "../UITaskBase.h"
 #include "../NodePrefs.h"
 #include "../ui-core/UiCoreHost.h"
 #include "../ui-core/ScreenLock.h"
@@ -61,7 +61,6 @@ public:
   void notify(UIEventType t = UIEventType::none) override;
   void shutdown(bool restart = false) override;
   MyMesh::Listener* meshListener() override;
-  // The screen as it is now: RGB565 (native, little-endian), row-major, w x h.
   // The screen as it is, re-rendered a band at a time into a small buffer
   // (no 150 KB frame at once): band(ctx, y0, rows, px) for each, px full
   // width (w) and `rows` lines of RGB565, top to bottom or (bottom_up, for
@@ -229,7 +228,7 @@ public:
   void setTrails(bool on);
   void setVectorMap(bool on);
   void setMapLayer(int i);
-  void simMapAt(const char* spec);      // Map tools > Live tiles
+  void simMapAt(const char* spec);      // "lat,lon,z" (the simulator)
   void simCompose(const char* text);    // the open thread's field: this text, keyboard up
   void simNavTarget(int32_t lat_1e6, int32_t lon_1e6);   // a waypoint as the navigation target
   UiCore& core() { return *_core; }   // sim tests
@@ -858,8 +857,7 @@ private:
   lv_obj_t* _dl_job_lbl = nullptr;
   uint8_t   _dl_last_state = 0;
 
-  // Navigation map (SCR_MAP with _map_nav)
-  bool      _map_nav = false;
+  // The map (SCR_MAP)
   bool      _map_nodes = false;       // opened from Nodes: their markers too, Back returns there
   Every  _next_nav_bar;
   lv_obj_t* _nav_bar = nullptr;       // target bar along the bottom

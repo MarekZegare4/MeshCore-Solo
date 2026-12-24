@@ -8,7 +8,7 @@
 //
 // Everything shown lives in the UI Core (waypoints, locator target, live
 // shares, trail), so ui-new's Trail / Waypoints / Locator screens and this map
-// work on the same data. Here: the pin button opens the waypoint list (add at
+// work on the same data. Here: the pin (Places) opens the waypoint list (add at
 // the GPS position or by coordinates; tap one for its menu: navigate, rename,
 // share, delete), a long-press on the map offers that spot as a waypoint or a
 // target, the bar opens the target list.
@@ -684,7 +684,7 @@ void UITask::navFrameTarget() {
 }
 
 // The map fitted to what Map tools > View takes in (ui-core/MapFrame.h), as
-// the L1's Trail map always is; no longer following you.
+// the L1's Trail map always is; it stops following you.
 void UITask::navFitView() {
   const TrailStore& ts = _core->trail.store();
   const WaypointModel& wp = _core->waypoints;
@@ -805,7 +805,7 @@ void UITask::navPick(int code) {
     }
   }
   navClosePopup();
-  if (_screen != SCR_MAP || !_map_nav) { openMap(true); }
+  if (_screen != SCR_MAP) { openMap(true); }
   navFrameTarget();
   refreshNavBar();
 }
@@ -1039,7 +1039,7 @@ void UITask::shareToMessage(const char* text) {
 
 namespace navmap {
 enum : uint8_t { TL_TRAIL_TOGGLE, TL_TRAIL_SAVE, TL_TRAIL_LOAD, TL_TRAIL_RESET, TL_TRAIL_GPX, TL_TRACKBACK,
-                 TL_SHARE_TOGGLE, TL_SHARE_ONCE, TL_DOWNLOAD, TL_AREAS, TL_REGIONS,
+                 TL_SHARE_TOGGLE, TL_SHARE_ONCE, TL_AREAS, TL_REGIONS,
                  TL_WP_HERE, TL_WP_COORDS, TL_SPOT_ADD, TL_SPOT_GO,
                  TL_ST_LOAD, TL_ST_GPX, TL_ST_DELETE, TL_ST_PROF,
                  TL_OPT_TRAIL, TL_OPT_SHARE, TL_OPT_ALERT };
@@ -1659,10 +1659,6 @@ void UITask::navToolAction(uint8_t act) {
       shareToMessage(text);
       return;
     }
-    case navmap::TL_DOWNLOAD:
-      navClosePopup();
-      mapDownloadPopup();
-      return;
     case navmap::TL_AREAS:
       mapAreasPopup();
       return;
@@ -1702,8 +1698,6 @@ void UITask::navToolAction(uint8_t act) {
 
 static void onNavCoordsKb(lv_event_t* e) { s_ui->navCoordsDone(lv_event_get_code(e) == LV_EVENT_READY); }
 
-// The pin button: every waypoint (tap for its menu), plus the two ways to add
-// one that aren't a long-press -- here (GPS, averaged per Settings) or typed.
 // The places the map knows -- waypoints, the trail start, people sharing
 // live -- to navigate to (a tap) or keep (a waypoint added here, by its
 // coordinates, or by holding the map). From the pin button and the target bar.

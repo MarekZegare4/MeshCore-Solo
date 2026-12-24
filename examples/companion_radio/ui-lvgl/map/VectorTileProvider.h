@@ -195,7 +195,7 @@ private:
       bool want = pass == 0 ? (cls < L_SERVICE) : pass == 3 ? (cls == L_ROUTE || cls == L_ROUTES) : road;
       if (!want) continue;
       if (_z < 13 && (cls == L_PATH || cls == L_PATH_HARD || cls == 7)) continue;
-      if (_z < 15 && cls == L_CONTOUR) continue;   // every 20 m: too dense further out   // paths from z13, buildings from z14 (data)
+      if (_z < 15 && cls == L_CONTOUR) continue;   // every 20 m: too dense further out
       // Off the drawn tile (with a margin for the widest line): not even read.
       const int32_t M = 12 * 16, S = TILE_PX * 16;
       if (sx(bb[2]) < -M || sx(bb[0]) > S + M || sy(bb[3]) < -M || sy(bb[1]) > S + M) continue;

@@ -11,7 +11,7 @@
 //                                                    password or a damaged file
 //   bkcrypt::b64encode / b64decode
 //
-// Pure: no board, no files; test/test_backup_crypt checks it against the
+// Pure: no board, no files; test/test_firmware_backup checks it against the
 // RFC and NIST vectors.
 
 #include <stddef.h>

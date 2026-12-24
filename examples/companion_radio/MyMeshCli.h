@@ -209,7 +209,6 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
   return _listener && _listener->onCliCommand(command, reply, n);
 }
 
-// CommonRadioPrefs::handleCommand's keys, over this firmware's NodePrefs.
 #if ENV_INCLUDE_GPS == 1
 // "<n>[s|m|h|d]", seconds by default (as upstream's `gps period`).
 static bool cliDuration(const char* text, uint32_t& seconds) {

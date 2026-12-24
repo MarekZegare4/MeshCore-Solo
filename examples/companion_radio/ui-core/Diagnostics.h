@@ -1,5 +1,5 @@
 #pragma once
-// Device diagnostics shared by ui-new's Tools > Diagnostics and ui-lvgl's
+// Device diagnostics shared by ui-new's Home > Status and ui-lvgl's
 // Settings > Diagnostics: the live counters (uptime, packets by category,
 // heap / stack, radio, queue, error flags), the static system card (firmware,
 // board, radio parameters) and the font test card. Each frontend lays the rows
@@ -105,18 +105,6 @@ inline int liveRows(Row* rows) {
 inline void resetCounters() {
   the_mesh.resetStats();
   radio_driver.resetStats();
-}
-
-// Firmware version minus the commit-hash suffix build.sh appends as the last
-// dash-segment (v1.16-solo.0-abcdef -> v1.16-solo.0; the last dash, since a
-// tag like v1.21-rc1 has one of its own).
-inline void shortVersion(char* out, size_t n) {
-  const char* ver = FIRMWARE_VERSION;
-  const char* dash = strrchr(ver, '-');
-  size_t len = dash ? (size_t)(dash - ver) : strlen(ver);
-  if (len >= n) len = n - 1;
-  memcpy(out, ver, len);
-  out[len] = '\0';
 }
 
 // One sample per script the UI font covers, to check coverage by eye. "Acc"

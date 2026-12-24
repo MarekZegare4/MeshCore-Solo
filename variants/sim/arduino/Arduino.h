@@ -1,10 +1,8 @@
 #pragma once
 
 // Minimal native Arduino-core shim for the SIM_PLATFORM (variants/sim)
-// native build. Scoped empirically (see the Phase-1 status report) by
-// grepping examples/companion_radio + ui-new + the src/helpers files the
-// sim build actually compiles for real Arduino API usage -- the app logic
-// turned out to use almost none of it: no Arduino String anywhere, no
+// build: only what the sources the sim compiles use, and the app logic
+// uses almost none of the real API:
 // PROGMEM/pgm_read, no digitalWrite/pinMode/analogRead/Wire/SPI reachable
 // (all gated behind board-specific PIN_* defines this build never sets),
 // and Serial. only in main.cpp's Serial.begin() plus MyMesh.cpp's
@@ -63,10 +61,8 @@ inline unsigned long micros() {
 // The wall clock in seconds (the RTC, a GPS fix's time), skips included.
 inline time_t _sim_time() { return time(NULL) + (time_t)(_sim_skipped_ms() / 1000); }
 
-// Real delay(); MyMesh.cpp:2848 and UITask.cpp:2619's one-shot pre-reboot/
-// pre-shutdown pauses get their own SIM_PLATFORM branch that skips calling
-// this entirely (see the Phase-1 status report), so an actual sleep here
-// never blocks the sim's stdin-reader thread for long.
+// Real delay(). The one-shot pauses before a reboot/shutdown (MyMesh, UITask)
+// have a SIM_PLATFORM branch that skips it.
 inline void delay(unsigned long ms) {
   std::this_thread::sleep_for(std::chrono::milliseconds(ms));
 }
@@ -197,8 +193,7 @@ public:
 // CLI-rescue debug command handler (Serial.print/println/printf as output,
 // Serial.available()/read() as input). Output goes to real stdout; input
 // always reports "nothing available" -- CLI-rescue isn't reachable through
-// the sim's stdin-driven UI input path (see variants/sim/README) and isn't
-// one of the Phase-1 exit criteria, but every call still needs to compile.
+// the sim's input, but every call still needs to compile.
 class SimSerialClass : public Stream {
 public:
   void begin(unsigned long baud) { }

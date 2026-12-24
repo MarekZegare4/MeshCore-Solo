@@ -9,7 +9,7 @@ SimSerialClass Serial;
 SimMainBoard board;
 SimRadio radio_driver;
 SimRTCClock rtc_clock;
-// Phase 4: SimSensorManager wires in the sim's GPS + one JS-settable
+// SimSensorManager wires in the sim's GPS + one JS-settable
 // environment channel -- see SimSensorManager.h (its methods' bodies are
 // defined further down in this file, not there, for the reason explained
 // in that header's comment).
@@ -54,8 +54,7 @@ bool SimSensorManager::querySensors(uint8_t requester_permissions, CayenneLPP& t
 
 bool radio_init() {
   // No real radio hardware to initialise -- always succeeds (see
-  // variants/sim/SimRadio.h; Phase 3 of the sim plan is where two SimRadio
-  // instances actually exchange bytes through a shared in-memory "ether").
+// variants/sim/SimRadio.h).
   return true;
 }
 
@@ -69,10 +68,7 @@ mesh::LocalIdentity radio_new_identity() {
 // only exists when DISPLAY_CLASS is defined (target.h only #includes
 // SimDisplayDriver.h -- where the class lives -- inside its own #ifdef
 // DISPLAY_CLASS block), and the headless repeater/room_server wasm builds
-// never define DISPLAY_CLASS at all. This was a latent gap from the
-// pixel-perfect-font change (companion_radio's own build_wasm.sh happens to
-// always define DISPLAY_CLASS, so it never surfaced there) -- only found now
-// that build_wasm_repeater.sh got rebuilt for Phase 4.
+// never define DISPLAY_CLASS at all.
 #if defined(__EMSCRIPTEN__) && defined(DISPLAY_CLASS)
 // Real bitmap-font text rendering for SimDisplayDriverCanvas::print()
 // (declared in SimDisplayDriver.h, defined here -- the one TU allowed to

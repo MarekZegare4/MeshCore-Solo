@@ -1,6 +1,6 @@
 #pragma once
 #include "../TextFit.h"
-// Home > Diagnostics -- ui-new's Tools > Diagnostics. Tabs Live / History /
+// Home > Diagnostics -- ui-new's Home > Status. Tabs Live / History /
 // System / Font / Noise; the rows come from ui-core/Diagnostics.h. Live
 // refreshes every second and its header button resets the counters (after a
 // confirm). History charts the last 8 hours (ui-core/StatusHistory.h, as on
@@ -509,7 +509,7 @@ void UITask::buildDiag() {
   }
   // System: this build and the radio settings.
   char v[48];
-  diag::shortVersion(v, sizeof(v));
+  lettering::soloVersion(v, sizeof(v));
   infoRow(card, TR("Firmware"), v);
   infoRow(card, TR("Built"), FIRMWARE_BUILD_DATE);
 #ifdef MESHCORE_VERSION
@@ -536,7 +536,6 @@ void UITask::buildDiag() {
   }
 }
 
-// From loop(), once a second: the Live values in place.
 // One Live section, in ui-core's order within it.
 void UITask::diagSection(int sec) {
   using namespace diagview;
@@ -606,6 +605,7 @@ void UITask::sampleHistory() {
   if (batt) s_batt.tick(now, mv, board.isExternalPowered());
 }
 
+// From loop(), once a second: the Live values in place.
 void UITask::refreshDiag() {
   using namespace diagview;
   if (_screen == SCR_DIAG && s_tab == TAB_HISTORY && !_nav_overlay && (s_hist.version != s_hist_shown || s_batt.version != s_batt_shown || s_mem.version != s_mem_shown)) {

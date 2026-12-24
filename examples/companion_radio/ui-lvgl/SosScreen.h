@@ -281,12 +281,12 @@ void UITask::sosTick() {
   }
 }
 
-// The battery goes to the SOS: WiFi rests until it ends. Its switch is saved, so
-// a restart mid-SOS leaves it off.
 int UITask::battPercent() {
   return _batt_mv ? battery::percent(_batt_mv, _prefs ? (int)_prefs->low_batt_mv : 0) : -1;
 }
 
+// The battery goes to the SOS: WiFi rests until it ends. Its switch is saved, so
+// a restart mid-SOS leaves it off.
 void UITask::onSosRunning(bool running) {
   using namespace sosview;
   if (running) {

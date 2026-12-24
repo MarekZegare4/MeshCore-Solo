@@ -183,6 +183,19 @@ TEST(JsonText, WritesWhatItReads) {
   EXPECT_STREQ(s, "a\"b\\c\n\x01");
 }
 
+TEST(JsonText, FindsAStringInAnAnswer) {
+  const char* a = "{\"id\":\"ab12\",\"n\":3,\"url\":\"https://x/y\",\"cut\":\"no end";
+  char s[16];
+  EXPECT_TRUE(jsonr::findStr(a, "id", s, sizeof(s)));
+  EXPECT_STREQ("ab12", s);
+  EXPECT_TRUE(jsonr::findStr(a, "url", s, sizeof(s)));
+  EXPECT_STREQ("https://x/y", s);
+  EXPECT_FALSE(jsonr::findStr(a, "n", s, sizeof(s)));       // not a string
+  EXPECT_FALSE(jsonr::findStr(a, "cut", s, sizeof(s)));     // the answer cut short
+  char small[4];
+  EXPECT_FALSE(jsonr::findStr(a, "url", small, sizeof(small)));   // longer than there's room for
+}
+
 // ── The whole device ──
 
 TEST(Backup, SavedChangedAndPutBack) {

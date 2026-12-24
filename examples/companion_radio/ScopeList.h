@@ -4,9 +4,7 @@
 #include <helpers/TransportKeyStore.h>
 #include <helpers/TxtDataHelpers.h>
 
-// Shared named-scope list: Settings > Radio > Scope used to be a single
-// free-typed region name/key pair (NodePrefs.default_scope_name/
-// default_scope_key). This replaces it with a small definable list, single-
+// The shared named-scope list (Settings > Radio > Scopes): single-
 // selected per channel (MessagesScreen's channel context menu) and multi-
 // selected by the repeater's accept-filter (RepeaterScreen's Extra scopes,
 // NodePrefs.repeat_extra_scope_mask) -- see MyMesh::rebuildRepeatScopes()

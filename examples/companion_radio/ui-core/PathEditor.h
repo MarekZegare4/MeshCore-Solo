@@ -3,8 +3,6 @@
 // Shared by both frontends (ui-new's Path screen, ui-lvgl's Route screen and
 // its "pick on the map" mode); the view only draws rows and calls the actions
 // below.
-
-#include "../TextFit.h"   // a hop's name cut on a whole character
 //
 //   open(contact)     -- loads the contact's stored route (out_path), if any
 //   addRepeater(key)  -- appends a repeater (a contact of type repeater)
@@ -33,6 +31,8 @@
 // stored path whose repeater isn't a contact keeps only the bytes it had.
 //
 // Header-only Core, single TU (see UiCore.h).
+
+#include "../TextFit.h"   // a hop's name cut on a whole character
 
 class PathEditor {
 public:
@@ -165,7 +165,6 @@ public:
     _to_node = on;
     invalidate();
   }
-  bool targetRepeats() const { return _target_repeats; }
 
   // The hash width a trace uses: the node's path hash mode, narrowed to what
   // every hop has bytes for. 0 if a hop has nothing usable.
@@ -439,13 +438,17 @@ private:
     memcpy(f->back, back, bbytes);
   }
 
+  // The repeater whose key starts with a path hash.
+  static bool repeaterByHash(const uint8_t* hash, uint8_t size, ContactInfo& c) {
+    for (int idx = MAX_ANON_CONTACTS; the_mesh.getContactByIdx(idx, c); idx++)
+      if (c.type == ADV_TYPE_REPEATER && c.id.isHashMatch(hash, size)) return true;
+    return false;
+  }
+
   // A hash's repeater by name, else "?3F".
   static void hashName(const uint8_t* hash, uint8_t size, char* out, size_t n) {
-    for (int idx = MAX_ANON_CONTACTS; ; idx++) {
-      ContactInfo c;
-      if (!the_mesh.getContactByIdx(idx, c)) break;
-      if (c.type == ADV_TYPE_REPEATER && c.id.isHashMatch(hash, size)) { textfit::copy(out, n, c.name); return; }
-    }
+    ContactInfo c;
+    if (repeaterByHash(hash, size, c)) { textfit::copy(out, n, c.name); return; }
     char hex[9] = {0};
     for (uint8_t k = 0; k < size && k < 4; k++) snprintf(hex + k * 2, 3, "%02X", hash[k]);
     snprintf(out, n, "?%s", hex);
@@ -535,15 +538,12 @@ private:
     h.known = size > 4 ? 4 : size;
     memcpy(h.key, hash, h.known);
     h.name[0] = '\0';
-    for (int idx = MAX_ANON_CONTACTS; ; idx++) {
-      ContactInfo c;
-      if (!the_mesh.getContactByIdx(idx, c)) break;
-      if (c.type == ADV_TYPE_REPEATER && c.id.isHashMatch(hash, size)) {
-        memcpy(h.key, c.id.pub_key, 4);
-        h.known = 4;
-        textfit::copy(h.name, sizeof(h.name), c.name);
-        return;
-      }
+    ContactInfo c;
+    if (repeaterByHash(hash, size, c)) {
+      memcpy(h.key, c.id.pub_key, 4);
+      h.known = 4;
+      textfit::copy(h.name, sizeof(h.name), c.name);
+      return;
     }
     char hex[9] = {0};
     for (uint8_t k = 0; k < h.known; k++) snprintf(hex + k * 2, 3, "%02X", h.key[k]);

@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 # Emscripten build script for the examples/simple_repeater sim, and with
 # SIM_APP=room_server for examples/simple_room_server --
-# sibling of build_wasm.sh (the companion_radio one), NOT a modification of
-# it, so the existing companion_radio build stays byte-for-byte untouched
-# (see the "hard constraints" in the Phase 3 plan: build_wasm.sh must keep
-# working exactly as before).
+# sibling of build_wasm.sh (the companion_radio one).
 #
 # Differences from build_wasm.sh, all deliberate:
 #   - examples/simple_repeater/{main,MyMesh}.cpp instead of

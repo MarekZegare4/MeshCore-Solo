@@ -1,6 +1,6 @@
 #pragma once
 // Perf tools for ui-lvgl (-D UI_PERF_TEST): draw profiles, per-control timing and
-// screen walks. A single-TU fragment, included by UITask.cpp where it used to sit.
+// screen walks. A fragment of UITask.cpp, included there.
 
 #ifdef PERF_WRAP_TEXT
 #include <src/misc/lv_text_private.h>

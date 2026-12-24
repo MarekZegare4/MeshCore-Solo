@@ -4,6 +4,7 @@
 // rule that ties it to the Locator: deleting the waypoint that is the active
 // target clears the target.
 
+#include "../TextFit.h"
 #include "../Waypoint.h"
 #include "LocatorEngine.h"
 
@@ -32,22 +33,10 @@ public:
     if (!ok) the_mesh.noteSaveFailed();
   }
 
-  // `label` cut to what a waypoint holds (WAYPOINT_LABEL_LEN - 1 bytes) at a
-  // UTF-8 character boundary, so a two-byte letter is never split.
-  static void fitLabel(char* out, const char* label) {
-    size_t n = label ? strlen(label) : 0;
-    if (n > WAYPOINT_LABEL_LEN - 1) {
-      n = WAYPOINT_LABEL_LEN - 1;
-      while (n > 0 && ((uint8_t)label[n] & 0xC0) == 0x80) n--;   // back off a continuation byte
-    }
-    if (n) memcpy(out, label, n);
-    out[n] = '\0';
-  }
-
   // Add and persist. An empty label becomes "WP<n>". False when the table is full.
   bool add(int32_t lat, int32_t lon, uint32_t ts, const char* label) {
     char lbl[WAYPOINT_LABEL_LEN];
-    fitLabel(lbl, label);
+    textfit::copy(lbl, sizeof(lbl), label);   // cut on a whole letter
     if (!lbl[0]) snprintf(lbl, sizeof(lbl), "WP%d", _store.count() + 1);
     if (!_store.add(lat, lon, ts, lbl)) return false;
     save();
@@ -57,7 +46,7 @@ public:
   void rename(int i, const char* label) {
     if (i < 0 || i >= _store.count()) return;
     char lbl[WAYPOINT_LABEL_LEN];
-    fitLabel(lbl, label);
+    textfit::copy(lbl, sizeof(lbl), label);
     _store.rename(i, lbl);
     save();
   }
@@ -69,7 +58,7 @@ public:
     const Waypoint& w = _store.at(i);
     const bool target = _locator && _locator->targetsWaypoint(w.lat_1e6, w.lon_1e6);
     char lbl[WAYPOINT_LABEL_LEN];
-    fitLabel(lbl, label);
+    textfit::copy(lbl, sizeof(lbl), label);
     if (!lbl[0]) snprintf(lbl, sizeof(lbl), "WP%d", i + 1);
     const bool changed = w.lat_1e6 != lat || w.lon_1e6 != lon || strcmp(w.label, lbl) != 0;
     _store.move(i, lat, lon);

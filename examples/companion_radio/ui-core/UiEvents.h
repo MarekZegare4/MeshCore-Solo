@@ -30,7 +30,7 @@ enum class UiEventType : uint8_t {
 struct UiEvent {
   UiEventType type;
   bool        flag;
-  UIEventType kind;       // MessageArrived: which notification (AbstractUITask.h)
+  UIEventType kind;       // MessageArrived: which notification (UITaskBase.h)
   int16_t     idx;
   uint8_t     key[4];
   char        text[24];

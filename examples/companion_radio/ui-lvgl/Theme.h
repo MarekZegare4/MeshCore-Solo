@@ -5,7 +5,7 @@
 // The accent (amber by default; Settings > Display > Accent colour)
 // on near-black, soft corners. The accent means one of three things:
 //  - ACCENT fill, ON_ACCENT text: the primary action of a screen or popup
-//    (Download, Install, Save, Go) -- stylePrimary() in UITask.cpp -- and
+//    (Download, Install, Save, Go) -- stylePrimary() in Widgets.h -- and
 //    something selected / on (a tab, a chip, a segment, a mode that is
 //    running, own bubbles) -- styleSelected();
 //  - ACCENT text or icon: a name, a count, a background mode, a value.
@@ -79,7 +79,6 @@ namespace theme {
   #define UI_SYMBOL_PIN     "\xEF\x8F\x85"   // U+F3C5, mark here (a place on the map)
   #define UI_SYMBOL_TACK    "\xEF\x82\x8D"   // U+F08D, thumbtack: pin to the Home dial
   #define UI_SYMBOL_CLOCK   "\xEF\x80\x97"   // U+F017, Clock tools
-  #define UI_SYMBOL_STOPWATCH "\xEF\x8B\xB2" // U+F2F2
   #define UI_SYMBOL_RADIO   "\xEF\x94\x99"   // U+F519, broadcast tower
   #define UI_SYMBOL_CHART   "\xEF\x82\x80"   // U+F080, diagnostics
   #define UI_SYMBOL_KEY     "\xEF\x82\x84"   // U+F084, admin

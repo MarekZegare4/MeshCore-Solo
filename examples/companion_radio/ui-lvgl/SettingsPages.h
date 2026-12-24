@@ -3,7 +3,7 @@
 // Included into UITask.cpp only, where it stands (it uses what is defined above it).
 // Settings: the schema-driven pages and the hand-built ones (Privacy ...).
 
-// ── Settings (first rows; the declarative schema replaces this later) ────────
+// ── Rows that aren't in the schema ───────────────────────────────────────────
 
 static lv_obj_t* s_kb_main_dd = nullptr;
 static lv_obj_t* s_kb_alt_dd = nullptr;

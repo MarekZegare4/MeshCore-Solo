@@ -5,8 +5,9 @@
 // updates join the strongest one in range -- and a form to add one or change
 // a password. Scan lists nearby networks to pick from; the password field uses
 // the same keyboard as compose. Saved through lvport::saveWifi() (NVS on the
-// board). WiFi itself stays off except while a download or scan runs;
-// Settings > Connections' WiFi switch forbids even that.
+// board). WiFi stays off except while something uses it (a scan, a map or
+// update download, an upload, the clock's sync); Settings > Connections' WiFi
+// switch forbids even that.
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp after MapScreen.h.
 

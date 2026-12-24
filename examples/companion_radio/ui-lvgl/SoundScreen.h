@@ -267,7 +267,7 @@ void UITask::buildSoundRows(lv_obj_t* body, bool top) {
     else textfit::copy(sub, sizeof(sub), TR("Empty  -  tap to compose"));
     listRow(g, slot ? TR("Melody 2") : TR("Melody 1"), sub, onMelodyRow, (void*)(uintptr_t)slot);
   }
-  groupNote(body, TR("Per chat: hold it in Chats for its options."));
+  groupNote(body, TR("Per chat: hold it in Messages for its options."));
 }
 
 // ── Melody editor ─────────────────────────────────────────────────────────────

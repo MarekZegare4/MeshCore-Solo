@@ -1124,7 +1124,7 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     at_ms = now; at_passes = g_loop_passes; at_busy = g_loop_busy_us;
     return true;
   }
-#if defined(USE_SX1262) && !defined(SIM_BUILD)
+#if defined(USE_SX1262) && !defined(SIM_PLATFORM)
   if (!strcmp(cmd, "rxps")) {
     const uint16_t pm = radio_driver.sampleAsleepPermille(1000);
     snprintf(reply, n, "> %u,%u,%u.%u,%lu,%lu,%lu", radio_driver.getPowerSaving(), radio_driver.getPowerSavingActive(),

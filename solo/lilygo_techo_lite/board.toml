@@ -55,7 +55,7 @@ flags = ["ENV_INCLUDE_GPS=1", "GPS_BAUD_RATE=9600", "PIN_GPS_RX", "PIN_GPS_TX"]
 
 [gps.skyview]
 status = "skipped"
-part = "Tools > Satellites"
+part = "Home > Status > Sky"
 reason = "the sky view is laid out for the small OLED screens; not tried on e-ink yet"
 no_flags = ["GPS_SKYVIEW"]
 

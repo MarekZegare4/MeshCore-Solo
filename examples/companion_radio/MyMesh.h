@@ -214,7 +214,6 @@ public:
 
   void begin();
   void setListener(Listener* listener) { _listener = listener; }
-  Listener* getListener() const { return _listener; }
   void startInterface(BaseSerialInterface &serial);
 
   const char *getNodeName();
@@ -296,7 +295,7 @@ public:
   // `pin` keeps it (CONTACT_FLAG_ROUTE_PINNED): not replaced by a heard path or a failed send.
   bool setContactPinned(const uint8_t* pub_key, bool pin);   // keep / release the stored route
   bool setContactPath(const uint8_t* pub_key, const uint8_t* path, uint8_t hash_size, uint8_t hops, bool pin = false);
-  void setPingCallback(PingCallback cb, void* arg);
+  void setPingCallback(PingCallback cb);
   // Path discovery from this device's UI (PathEditor::discover()): the node is
   // asked by flood, and its reply brings the way the flood reached it (out)
   // and the way the reply came back (in), as encoded path lengths and hashes,
@@ -308,7 +307,6 @@ public:
   void cancelPathDiscovery() { _ui_discovery = 0; }
   void clearPingResult(uint32_t tag);
   PingResult* getPingResult(uint32_t tag);
-  PingCallback getPingCallback() const { return _ping_callback; }
 
 protected:
   float getAirtimeBudgetFactor() const override;
@@ -473,7 +471,7 @@ public:
 
   // On-device favourite toggle (Messages > Contacts/Rooms > Fav). Writes the
   // same ContactInfo::flags bit 0 the app's starred-contact flag uses, so the
-  // "fav" list filters no longer depend on the app having starred anything.
+  // "fav" list filters work without the app.
   bool setContactFavourite(const uint8_t* pub_key, bool fav);
 
   // On-device per-contact telemetry permissions (Nodes): ContactInfo::flags
@@ -665,7 +663,7 @@ public:
   }
 #endif
 
-  // To check if there is pending work
+  // A send queued or contacts due to be written: not the time to doze.
   bool hasPendingWork() const;
   // Frames for the app made one a loop() pass -- the contact list, the live
   // view's bands: a frontend that idles between passes keeps them short.
@@ -941,8 +939,7 @@ private:
   // on every matching message (e.g. !buzz still buzzing during quiet hours,
   // or an unthrottled !advert flooding the mesh). Mirrors the _locfix_requested
   // pattern above; resetPendingBotActions() is the throttled/aborted-path
-  // twin of applyPendingBotActions(), used wherever _locfix_requested used to
-  // be cleared alone.
+  // twin of applyPendingBotActions().
   bool _bot_gps_action_pending;
   bool _bot_gps_action_on;
   int  _bot_buzz_action_secs;    // 0 = no !buzz requested this scan
@@ -1015,7 +1012,6 @@ private:
   // ── Ping/Trace state ──────────────────────────────────────────────────────
   PingResult _ping_results[PING_RESULT_MAX];
   PingCallback _ping_callback;
-  void* _ping_callback_arg;
 };
 
 #if defined(MESH_IN_PSRAM) && defined(ESP32)

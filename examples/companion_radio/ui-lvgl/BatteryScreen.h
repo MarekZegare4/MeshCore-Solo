@@ -34,15 +34,7 @@ static int yMv(const lv_area_t& a, int y) {
 }
 
 static void text(lv_layer_t* layer, const char* t, int x, int y, int w, lv_text_align_t align, uint32_t col) {
-  lv_draw_label_dsc_t d;
-  lv_draw_label_dsc_init(&d);
-  d.font = THEME_FONT_SMALL;
-  d.color = lv_color_hex(col);
-  d.align = align;
-  d.text = t;
-  d.text_local = 1;
-  lv_area_t r = { x, y, x + w - 1, y + 16 };
-  lv_draw_label(layer, &d, &r);
+  chart::text(layer, t, x, y, x + w - 1, align, col);
 }
 static void line(lv_layer_t* layer, int x1, int y1, int x2, int y2, uint32_t col, int w, int dash = 0) {
   lv_draw_line_dsc_t d;

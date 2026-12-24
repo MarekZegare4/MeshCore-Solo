@@ -858,10 +858,9 @@ bool DataStore::saveChannels(DataStoreHost* host) {
     uint8_t idx = channel_idx++;
     // getChannelForSave() returns every slot up to MAX_GROUP_CHANNELS, so skip
     // the unused ones (all-zero secret) rather than writing all 40 — otherwise
-    // the file is always ~2.7 KB and wears the flash needlessly. Unlike the old
-    // /channels2 format, loadChannels() no longer compacts: the slot index
-    // travels with the record (hdr[0] below) so a removed channel just leaves
-    // a hole instead of shifting every later index down a slot.
+    // the file is always ~2.7 KB and wears the flash needlessly. The slot index
+    // travels with the record (hdr[0] below), so a removed channel just leaves
+    // a hole.
     bool empty = true;
     for (int b = 0; b < 32; b++) if (ch.channel.secret[b]) { empty = false; break; }
     if (empty) continue;

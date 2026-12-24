@@ -81,7 +81,7 @@ void MyMesh::handleRouteCommand(const uint8_t* frame, size_t len) {
     if (count < 2 || count > PlannedRoutes::MAX_POINTS || slot >= PlannedRoutes::SLOTS) {
       writeErrFrame(ERR_CODE_ILLEGAL_ARG); return;
     }
-    if (count >= 2 && count <= PlannedRoutes::MAX_POINTS && !PlannedRoutes::roomFor(count)) { writeErrFrame(ERR_CODE_TABLE_FULL); return; }   // no room for it
+    if (!PlannedRoutes::roomFor(count)) { writeErrFrame(ERR_CODE_TABLE_FULL); return; }   // no room for it
     if (!upload.begin(slot, count, frame[5], name)) { writeErrFrame(ERR_CODE_FILE_IO_ERROR); return; }
     out_frame[i++] = RESP_CODE_ROUTE;
     out_frame[i++] = BEGIN;

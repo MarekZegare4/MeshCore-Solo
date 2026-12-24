@@ -1,5 +1,6 @@
 #pragma once
 #include "../TextFit.h"
+#include "../ui-core/JsonText.h"
 // Settings > Coverage map: MatterMap recording (ui-core/CoverageRecorder.h),
 // voluntary and off by default, and the upload of finished files to
 // mattermeshos.com over the saved WiFi. The upload is MatterMap's resumable
@@ -68,17 +69,6 @@ static bool jsonTrue(const char* b, const char* key) {
   snprintf(pat, sizeof(pat), "\"%s\":true", key);
   return strstr(b, pat) != nullptr;
 }
-static bool jsonStr(const char* b, const char* key, char* out, size_t n) {
-  char pat[24];
-  snprintf(pat, sizeof(pat), "\"%s\":\"", key);
-  const char* p = strstr(b, pat);
-  if (!p) return false;
-  p += strlen(pat);
-  size_t i = 0;
-  while (*p && *p != '"' && i + 1 < n) out[i++] = *p++;
-  out[i] = '\0';
-  return *p == '"';
-}
 
 // One file. 1 sent (or already there), 0 a network error (try later), -1 refused.
 static int sendFile(HTTPClient& http, NetworkClientSecure& tls, const CoverageRecorder& rec, const char* fname, char* buf) {
@@ -117,7 +107,7 @@ static int sendFile(HTTPClient& http, NetworkClientSecure& tls, const CoverageRe
   }
   if (code < 0) { fclose(f); textfit::fmt(s_msg, sizeof(s_msg), TR("Network: %s"), HTTPClient::errorToString(code).c_str()); return 0; }
   if (code != 200) { fclose(f); textfit::fmt(s_msg, sizeof(s_msg), TR("%s refused (%d): %.40s"), name, code, ans.c_str()); return code >= 500 ? 0 : -1; }
-  if (!jsonStr(ans.c_str(), "id", id, sizeof(id))) { fclose(f); textfit::copy(s_msg, sizeof(s_msg), TR("Unexpected answer from the map")); return 0; }
+  if (!jsonr::findStr(ans.c_str(), "id", id, sizeof(id))) { fclose(f); textfit::copy(s_msg, sizeof(s_msg), TR("Unexpected answer from the map")); return 0; }
   uint32_t got = (uint32_t)jsonNum(ans.c_str(), "received", 0);
   if (jsonTrue(ans.c_str(), "done")) { fclose(f); s_sent_b = size; return 1; }
 

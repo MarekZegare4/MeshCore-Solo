@@ -345,24 +345,21 @@ public:
 
   // ── DM ring ─────────────────────────────────────────────────────────────────
 
+  // The timestamp an entry's age is measured from, on THIS device's clock.
+  // An outgoing message was sent just now, whatever the phone's clock says
+  // (CMD_SEND_*). A sender's timestamp unknown or in the future is taken as the
+  // time it came, or its age would read "0s" until this clock caught up.
+  static uint32_t displayTimestamp(uint32_t ts, bool outgoing) {
+    uint32_t now = rtc_clock.getCurrentTime();
+    return (outgoing || ts == 0 || ts > now) ? now : ts;
+  }
+
   // ack_tag != 0 marks an outgoing DM as awaiting an end-to-end ACK by
   // ack_deadline_ms; 0 means "sent, no confirmation possible" (no path / incoming).
   // msg_ts = sender-perspective timestamp (send ts for outgoing / sender_timestamp
   // for incoming); resends = remaining auto-resends for an outgoing pending DM.
   // path/path_len_packed: the hop path this incoming DM actually took, or
   // nullptr/0 for outgoing (no path concept there -- see DmHistEntry).
-  // The timestamp an entry's age is measured from, on THIS device's clock.
-  // An outgoing message was sent just now, so its own send time is simply
-  // "now" -- taking the phone app's timestamp instead (CMD_SEND_*) put it on
-  // the phone's clock, and a phone running ahead of the device (or on local
-  // time) left the age reading "0s" until the device caught up. A sender
-  // timestamp that is unknown or still in the future is likewise clamped to
-  // receipt time, so it ages normally from here on instead of sticking at 0s.
-  static uint32_t displayTimestamp(uint32_t ts, bool outgoing) {
-    uint32_t now = rtc_clock.getCurrentTime();
-    return (outgoing || ts == 0 || ts > now) ? now : ts;
-  }
-
   void storeDMMsg(const uint8_t* pub_key, bool outgoing, const char* text,
                   uint32_t ack_tag = 0, uint32_t ack_deadline_ms = 0,
                   uint32_t msg_ts = 0, uint8_t resends = 0,
@@ -550,9 +547,8 @@ public:
     }
   }
 
-  // Recent DM contacts, newest first, deduped. Resolves the 4-byte _dm_hist
-  // prefix to a 6-byte pub_key prefix by walking the contact list once per
-  // unique sender. Returns the number filled.
+  // The DM entry at a ring position, or past the ring one of the page of older
+  // messages loaded from flash.
 #ifdef HIST_FLASH
   DmHistEntry&       dmAtPos(int pos)       { return pos >= DM_HIST_MAX ? older[pos - DM_HIST_MAX].dm : _dm_hist[pos]; }
   const DmHistEntry& dmAtPos(int pos) const { return pos >= DM_HIST_MAX ? older[pos - DM_HIST_MAX].dm : _dm_hist[pos]; }

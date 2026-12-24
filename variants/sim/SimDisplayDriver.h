@@ -14,12 +14,9 @@
   #define SIM_OLED_H 64
 #endif
 
-// DisplayDriver implementation for the native sim build. Shaped like
-// src/helpers/ui/NullDisplayDriver.h (same pure-virtual overrides -- start
-// from that file, per the Phase-1 plan) but instead of no-ops, maintains an
-// in-memory framebuffer and prints it to stdout as ASCII/block-art on
-// endFrame(), so the real UITask/menu system's actual draw calls are
-// visible in a terminal.
+// DisplayDriver for the native sim build: an in-memory framebuffer printed to
+// stdout as ASCII/block-art on endFrame(), so the real UITask/menu system's draw
+// calls are visible in a terminal.
 //
 // Logical canvas is 128x64 (matches NullDisplayDriver / a typical SSD1306
 // OLED, so layout math in the real screens behaves exactly as on that
@@ -149,58 +146,18 @@ private:
 
 #ifdef __EMSCRIPTEN__
 // ---------------------------------------------------------------------
-// Phase 2 (Emscripten): DisplayDriver backend that draws to a real
-// HTML5 <canvas> instead of dumping ASCII art to stdout. SimDisplayDriver
-// above is left completely untouched -- the native build still links that
-// class (see variants/sim/platformio.ini's DISPLAY_CLASS=SimDisplayDriver);
-// this class is only selected when DISPLAY_CLASS=SimDisplayDriverCanvas is
-// set by the Emscripten build (variants/sim/build_wasm.sh).
+// DisplayDriver backend that draws to an HTML5 <canvas>, selected by
+// DISPLAY_CLASS=SimDisplayDriverCanvas (build_wasm.sh). The native build uses
+// SimDisplayDriver above.
 //
-// Design choice: draw straight through the browser's canvas 2D API on every
-// draw call (fillRect/strokeRect/fillText), rather than building an offscreen
-// RGBA framebuffer in linear memory and blitting it with putImageData(). The
-// canvas 2D approach was simpler and more robust for this app's actual draw
-// call shape:
-//   - print() needs real text rendering (variable glyphs, marquee/ellipsis
-//     logic in DisplayDriver.h measures via getTextWidth()) -- letting the
-//     browser's own font rasterizer draw it is both less code and crisper
-//     than hand-rolling a bitmap font + blit.
-//   - Every draw happens synchronously within one call to startFrame()..
-//     endFrame() inside a single JS "tick" (called from the Emscripten main
-//     loop -- see sim_main.cpp) -- the browser never paints a partial canvas
-//     mid-tick, so there's no tearing/flicker risk from not double-buffering
-///    in C++ first.
-//   - putImageData() would still need *something* to rasterize text and
-//     icons into an RGBA buffer first -- it doesn't remove that work, it
-///    only relocates it into C++ for no real benefit here.
+// Every draw call goes straight through the canvas 2D API (EM_ASM, on the main
+// thread). All draws of a frame happen within one JS tick, so the browser never
+// paints a partial frame and no buffer in C++ is needed.
 //
-// Each call reaches into the DOM via EM_ASM (synchronous, main-thread JS --
-// fine since this build has no pthreads/proxying). The canvas is looked up
-// by id once in begin() and cached on a per-instance JS property (see below)
-// so every later call is one property read, not a fresh getElementById().
-//
-// Phase 3 addendum: cached on Module.__simCtx, NOT window.__simCtx as this
-// class originally did in Phase 2. Phase 2 only ever ran one instance on a
-// page, so a plain `window` global was invisible/harmless as a design smell;
-// Phase 3 loads multiple MeshCoreSim()/MeshCoreSimRepeater() instances on
-// ONE page, and `window` is the single real browser global shared by every
-// one of them (MODULARIZE isolates each instance's own Module/wasm linear
-// memory, but NOT the DOM/window) -- two instances' begin() calls would
-// stomp the same window.__simCtx in turn, and both would end up drawing
-// through whichever one won. `Module` itself, by contrast, IS a distinct
-// object per instance (that's the whole point of MODULARIZE) and is already
-// reachable from inside EM_ASM here as the current instance's own Module
-// (same access pattern SimFS.h's sim_fs_mount_idbfs()/SimInstance.h's
-// sim_instance_salt() already rely on for Module['simInstanceTag']), so
-// storing it there instead scopes it correctly per instance for free.
-//
-// The canvas element id is ALSO made per-instance the same way: an untagged
-// instance (no Module['simInstanceTag'], e.g. Phase 2's original
-// single-instance web/index.html harness) still looks for plain
-// "sim-canvas", byte-for-byte the pre-Phase-3 behavior; a tagged instance
-// (Module['simInstanceTag'] = 'A', from a Phase 3 multi-instance host page
-// like web/mesh.html) looks for "sim-canvas-A" instead, so two instances on
-// one page never fight over the same <canvas> element either.
+// The context is cached on Module.__simCtx, not on `window`: `window` is one
+// object shared by every instance on the page, Module is one per instance.
+// The element is "sim-canvas", or "sim-canvas-<tag>" for an instance with
+// Module['simInstanceTag'], so two instances never share a <canvas>.
 class SimDisplayDriverCanvas : public DisplayDriver {
   bool _on = false;
   int _cursor_x = 0, _cursor_y = 0;

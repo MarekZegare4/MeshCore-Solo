@@ -88,20 +88,20 @@ void UITask::repeaterRelays() {
     rptctl::fmtHops(v, sizeof(v), (uint8_t)i);
     o += snprintf(s_opts + o, OPTS_LEN - o, "%s%s", i ? "\n" : "", v);
   }
-  rowDropdown(settingRow(g, TR("Max hops"), TR("Hop limit for floods")), s_opts, p->repeat_max_hops, 0, onRptDropdown, RP_HOPS);
+  rowDropdown(settingRow(g, TR("Max hops"), TR("Hop limit for floods")), s_opts, p->repeat_max_hops, onRptDropdown, RP_HOPS);
   o = 0;
   for (int i = 0; i <= rptctl::MAX_YIELD; i++) {
     rptctl::fmtYield(v, sizeof(v), (uint8_t)i);
     o += snprintf(s_opts + o, OPTS_LEN - o, "%s%s", i ? "\n" : "", v);
   }
-  rowDropdown(settingRow(g, TR("Yield"), TR("Let fixed repeaters go first")), s_opts, p->repeat_delay_boost, 0,
+  rowDropdown(settingRow(g, TR("Yield"), TR("Let fixed repeaters go first")), s_opts, p->repeat_delay_boost,
               onRptDropdown, RP_YIELD);
   o = 0;
   for (int i = 0; i < rptctl::snrChoiceCount(); i++) {
     rptctl::fmtSnr(v, sizeof(v), rptctl::snrFromChoice(i));
     o += snprintf(s_opts + o, OPTS_LEN - o, "%s%s", i ? "\n" : "", v);
   }
-  rowDropdown(settingRow(g, TR("Min SNR"), TR("Ignore weaker packets")), s_opts, rptctl::snrToChoice(p->repeat_min_snr), 0,
+  rowDropdown(settingRow(g, TR("Min SNR"), TR("Ignore weaker packets")), s_opts, rptctl::snrToChoice(p->repeat_min_snr),
               onRptDropdown, RP_SNR);
   switchRow(g, TR("Skip duplicates"), TR("Skip if already relayed"), &p->repeat_suppress_dup);
   switchRow(g, TR("Scope only"), TR("Only floods in your scopes"), &p->repeat_scope_only);

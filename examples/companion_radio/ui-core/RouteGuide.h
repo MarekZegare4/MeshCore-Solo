@@ -93,7 +93,6 @@ public:
   bool  trackBack() const { return active() && _slot == PlannedRoutes::TRAIL_SLOT; }
   const char* name() const { return _info.name; }
   const RouteInfo& info() const { return _info; }
-  uint32_t totalM() const     { return _info.length_m; }
   uint32_t remainingM() const { return _along >= _info.length_m ? 0 : (uint32_t)(_info.length_m - _along); }
   uint32_t offM() const       { return (uint32_t)_off_m; }
   // A place on the route found yet (the first fix after start()).

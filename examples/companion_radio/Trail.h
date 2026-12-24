@@ -85,8 +85,6 @@ public:
     UNITS_PACE_KM = 2,
     UNITS_PACE_MI = 3,
   };
-  static const uint8_t UNITS_COUNT = 4;
-  static bool unitIsPace(uint8_t idx) { return idx == UNITS_PACE_KM || idx == UNITS_PACE_MI; }
 
   bool isActive() const { return _active; }
   void setActive(bool a) {

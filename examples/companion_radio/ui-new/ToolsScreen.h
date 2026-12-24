@@ -2,10 +2,8 @@
 // Custom screen — not part of upstream UITask.cpp
 // Included by UITask.cpp just before HomeScreen.
 //
-// The flat 10-item list grew crowded, so tools are grouped into collapsible
-// sections (Location / Comms / System) via the shared AccordionList helper —
-// the same fold-in-place model as Settings. Rows are text only; section
-// headers carry a fold mark.
+// The tools in collapsible sections (Location / Comms / System), folding in
+// place as Settings do (AccordionList.h).
 
 #include "AccordionList.h"
 

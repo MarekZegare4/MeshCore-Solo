@@ -3,15 +3,9 @@
 
 #include <helpers/SensorManager.h>
 
-// SensorManager subclass wiring the sim's already-existing
-// SimLocationProvider (SimLocationProvider.h) into the real
-// getLocationProvider() hook -- the base SensorManager (previously used
-// as-is in target.cpp) always returns NULL there (see
-// SimLocationProvider.h's own comment on this exact gap), so on-device
-// screens that check "do I have a GPS fix" (CompassScreen.h,
-// NearbyScreen.h) never saw a fix even after sim_location_set() was
-// called, even though the *advertised* position (sensors.node_lat/lon)
-// already worked. Also adds one representative JS-settable environment
+// SensorManager with the sim's SimLocationProvider behind
+// getLocationProvider(), so on-device screens see the fix set with
+// sim_location_set(). Also adds
 // telemetry channel (temperature) to prove the querySensors() mechanism --
 // same channel-numbering convention as the real
 // src/helpers/sensors/EnvironmentSensorManager.cpp: GPS on

@@ -141,7 +141,6 @@ public:
 
   void reset() { _mode = OFF; _ctx.active = false; _ctx_kind = CTX_NONE; }
   bool active() const { return _mode != OFF; }
-  bool guiding() const { return _mode == GUIDE; }
 
   void openList() { _mode = LIST; _gen = 0xFFFF; _scroll = 0; }
   // Track back (UiCore::startTrackBack): the trail backwards, in the guide view.

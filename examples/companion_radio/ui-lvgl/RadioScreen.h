@@ -21,8 +21,7 @@ static const int OPTS_LEN = 1024;
 static char* s_opts = psramBuf<char>(OPTS_LEN);   // dropdown options (LVGL copies them)
 
 // A choice at the right of a settings row (its label titles the picker).
-static lv_obj_t* rowDropdown(lv_obj_t* row, const char* opts, int sel, int width, lv_event_cb_t cb, uintptr_t which) {
-  (void)width;
+static lv_obj_t* rowDropdown(lv_obj_t* row, const char* opts, int sel, lv_event_cb_t cb, uintptr_t which) {
   lv_obj_t* t = rowTitle(row);
   lv_obj_t* c = choiceCreate(row, opts, sel, t ? lv_label_get_text(t) : "");
   lv_obj_align(c, LV_ALIGN_RIGHT_MID, -4, 0);
@@ -39,20 +38,20 @@ static void paramRows(lv_obj_t* g, const NodePrefs* p, int preset, float freq, u
   const char* name; float f, b; uint8_t sf, cr;
   for (int i = 0; radioctl::presetAt(p, i, name, f, b, sf, cr) && o < OPTS_LEN - 24; i++)
     o += textfit::fmt(s_opts + o, OPTS_LEN - o, "\n%s", name);
-  rowDropdown(settingRow(g, TR("Preset"), nullptr), s_opts, preset + 1, 0, cb, ids[0]);
+  rowDropdown(settingRow(g, TR("Preset"), nullptr), s_opts, preset + 1, cb, ids[0]);
   char fs[16];
   snprintf(fs, sizeof(fs), "%.3f MHz", freq);
   rowValue(settingRow(g, TR("Frequency"), nullptr), fs, freq_cb);
   o = 0;
   for (int v = 5; v <= 12; v++) o += snprintf(s_opts + o, OPTS_LEN - o, v > 5 ? "\n%d" : "%d", v);
-  rowDropdown(settingRow(g, TR("Spreading factor"), sf_hint), s_opts, sf_v >= 5 && sf_v <= 12 ? sf_v - 5 : 0, 0, cb, ids[1]);
+  rowDropdown(settingRow(g, TR("Spreading factor"), sf_hint), s_opts, sf_v >= 5 && sf_v <= 12 ? sf_v - 5 : 0, cb, ids[1]);
   o = 0;
   for (int i = 0; i < LORA_BW_OPT_COUNT; i++)
     o += textfit::fmt(s_opts + o, OPTS_LEN - o, "%s%g kHz", i ? "\n" : "", (double)LORA_BW_OPTS[i]);
-  rowDropdown(settingRow(g, TR("Bandwidth"), nullptr), s_opts, nearestBwIndex(bw_v), 0, cb, ids[2]);
+  rowDropdown(settingRow(g, TR("Bandwidth"), nullptr), s_opts, nearestBwIndex(bw_v), cb, ids[2]);
   o = 0;
   for (int v = 5; v <= 8; v++) o += snprintf(s_opts + o, OPTS_LEN - o, v > 5 ? "\n4/%d" : "4/%d", v);
-  rowDropdown(settingRow(g, TR("Coding rate"), nullptr), s_opts, cr_v >= 5 && cr_v <= 8 ? cr_v - 5 : 0, 0, cb, ids[3]);
+  rowDropdown(settingRow(g, TR("Coding rate"), nullptr), s_opts, cr_v >= 5 && cr_v <= 8 ? cr_v - 5 : 0, cb, ids[3]);
 }
 
 // A few choices side by side at the right of a row (a dropdown's list can run
@@ -110,7 +109,7 @@ void UITask::radioGroup(int i) {
   int o = 0;
   for (int v = TX_MIN; v <= TX_MAX; v++) o += snprintf(s_opts + o, OPTS_LEN - o, v > TX_MIN ? "\n%d dBm" : "%d dBm", v);
   int tx = p->tx_power_dbm < TX_MIN ? TX_MIN : p->tx_power_dbm > TX_MAX ? TX_MAX : p->tx_power_dbm;
-  rowDropdown(settingRow(g, TR("TX power"), p->tx_apc ? TR("Ceiling for auto power") : nullptr), s_opts, tx - TX_MIN, 0,
+  rowDropdown(settingRow(g, TR("TX power"), p->tx_apc ? TR("Ceiling for auto power") : nullptr), s_opts, tx - TX_MIN,
               onRadioDropdown, R_TX);
   lv_obj_t* sw = switchRow(g, TR("Auto power"), p->client_repeat ? TR("Off while repeating") : TR("Lowers power on good links"),
                            p->tx_apc, onRadioSwitch, (void*)(uintptr_t)R_APC);
@@ -125,7 +124,7 @@ void UITask::radioGroup(int i) {
   else if (!ps) textfit::copy(hint, sizeof(hint), TR("The radio always listens"));
   else if (pct < 0) textfit::copy(hint, sizeof(hint), TR("Not at these radio settings"));
   else textfit::fmt(hint, sizeof(hint), ps == 2 ? TR("Sleeps %d%%, misses nodes before v1.16") : TR("Sleeps %d%% of the time"), pct);
-  lv_obj_t* dd = rowDropdown(settingRow(g, TR("Power save"), hint), TR("Off\nOn\nMax"), ps, 0, onRadioDropdown, R_PS);
+  lv_obj_t* dd = rowDropdown(settingRow(g, TR("Power save"), hint), TR("Off\nOn\nMax"), ps, onRadioDropdown, R_PS);
   if (p->client_repeat) lv_obj_add_state(dd, LV_STATE_DISABLED);
 }
 

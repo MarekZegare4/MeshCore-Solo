@@ -1,12 +1,11 @@
 <!DOCTYPE html>
 <!--
-  Phase 3 proof harness -- two real companion_radio instances (A, B) and one
+  Two real companion_radio instances (A, B) and one
   real simple_repeater instance (R), all three the SAME compiled binaries as
   build_wasm.sh/build_wasm_repeater.sh produce (no special "multi" build),
   loaded TWICE (A/B) and once (R) via their MODULARIZE factory functions
   (MeshCoreSim()/MeshCoreSimRepeater()) -- each call returns an independent
-  Module instance with its own linear memory/globals, confirmed empirically
-  (see the Phase 3 report). They are bridged ONLY by the plain JS "ether"
+  Module instance with its own linear memory/globals. They are bridged ONLY by the plain JS "ether"
   loop below, which shuttles real raw packet bytes between each instance's
   SimRadio TX/RX queues (sim_radio_poll_tx()/sim_radio_inject_rx(), see
   variants/sim/SimRadio.h) -- no protocol logic is reimplemented here, this
@@ -25,7 +24,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>MeshCore sim -- two devices + repeater (Phase 3)</title>
+<title>MeshCore sim -- two devices + repeater</title>
 <style>
   body {
     background: #1b1b1b;
@@ -385,8 +384,7 @@
     // creates a fully independent module (its own linear memory), which is
     // exactly what "the device restarted" means here. The other two
     // instances keep running untouched. Identity/prefs still persist
-    // (same IDBFS database, keyed by the same instance tag) -- same proof
-    // Phase 2 established for a full page reload.
+    // (same IDBFS database, keyed by the same instance tag).
     async function resetInstance(key) {
       log(`resetting instance ${key}...`);
       document.getElementById('status-' + key).textContent = 'resetting...';

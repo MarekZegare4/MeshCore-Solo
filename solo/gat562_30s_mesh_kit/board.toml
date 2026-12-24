@@ -51,7 +51,7 @@ flags = ["ENV_INCLUDE_GPS=1", "PIN_GPS_EN"]
 
 [gps.skyview]
 status = "skipped"
-part = "Tools > Satellites"
+part = "Home > Status > Sky"
 reason = "the GPS goes through RakLocationProvider, not the MicroNMEA provider the sky view reads"
 no_flags = ["GPS_SKYVIEW"]
 

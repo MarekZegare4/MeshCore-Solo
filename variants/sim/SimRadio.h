@@ -7,23 +7,12 @@
 #include <cstring>
 #include "SimInstance.h"
 
-// mesh::Radio implementation for the native sim build. Mirrors the
-// FakeRadio in test/test_kiss_modem/test_tx_backpressure.cpp in spirit
-// (always-succeed send, no real RF) but is written directly against the
-// REAL mesh::Radio interface in src/Dispatcher.h -- that test mock is for a
-// different, out-of-date mocked Mesh.h (see the Phase-1 plan) and must not
-// be copied.
+// mesh::Radio implementation for the sim build: sends always succeed, no RF.
 //
-// Phase 1/2 had exactly one logical device, so there was nothing to
-// actually exchange packets with: recvRaw() always reported "nothing
-// received", startSendRaw()/isSendComplete() always reported success
-// instantly. Phase 3 adds a real in-memory "ether": a bounded FIFO of whole
-// raw packets in each direction, drained/filled by the JS-facing functions
-// at the bottom of this file. Dispatcher::checkRecv()/checkSend() only ever
-// deal in whole packets (recvRaw() returns 0-or-a-whole-packet in one call;
-// startSendRaw() is handed one whole packet to send) -- see
-// src/Dispatcher.cpp -- so queueing whole packets (not a byte stream)
-// matches that contract exactly, no framing/reassembly needed on either side.
+// Packets travel through an in-memory "ether": a bounded FIFO of whole raw
+// packets in each direction, drained/filled by the JS-facing functions at the
+// bottom of this file. Dispatcher::checkRecv()/checkSend() deal only in whole
+// packets (src/Dispatcher.cpp), so no framing is needed on either side.
 class SimRadio : public mesh::Radio {
   uint32_t n_recv = 0, n_sent = 0, n_recv_errors = 0;
   uint8_t _power_save = 0;
@@ -80,11 +69,8 @@ public:
     if (len > 0) {
       int n = len > MAX_TRANS_UNIT ? MAX_TRANS_UNIT : len;
       if (_tx_count == QUEUE_CAP) {
-        // Nobody (no JS ether tick) is draining the outbox -- true for the
-        // Phase 1/2 single-instance builds, since nothing there ever polls
-        // sim_radio_poll_tx(). Drop the oldest queued TX rather than growing
-        // unboundedly; a long-running single-instance sim just silently
-        // "transmits into the void" exactly as it always did pre-Phase-3.
+        // Nobody drains the outbox (a page with a single instance has no
+        // ether tick): drop the oldest queued packet.
         _tx_head = (_tx_head + 1) % QUEUE_CAP;
         _tx_count--;
       }
@@ -159,12 +145,11 @@ public:
     return -7.5f - 2.5f * (float)(sf - 7);
   }
 
-  // --- Ether hooks (Phase 3) ---------------------------------------------
+  // --- Ether hooks -------------------------------------------------------
   // Called from the JS-facing extern "C" wrappers below (and reusable from
   // a native test harness, since neither depends on Emscripten). These are
   // the ONLY way bytes cross between two SimRadio instances -- there is no
-  // shared C++ state between module instances, on purpose (see the plan's
-  // "never run two logical devices in one process" decision).
+  // shared C++ state between module instances.
 
   // Pop one queued outbound packet (FIFO) into `out`, truncated to
   // `max_len`. Returns bytes written, or 0 if nothing is queued. A JS ether
@@ -211,14 +196,9 @@ public:
 // variants/sim/target.cpp (one instance per compiled module -- see
 // target.h's `extern SimRadio radio_driver;`), so these two functions
 // always operate on THIS module instance's own radio, never any other's.
-// Because -sMODULARIZE=1 -sEXPORT_NAME=MeshCoreSim gives every
-// MeshCoreSim() call its own independent Module/globals/linear memory
-// (verified empirically for this phase, not just assumed from the build
-// flags -- see the Phase 3 report), calling instanceA.ccall('sim_radio_poll_tx', ...)
-// and instanceB.ccall('sim_radio_poll_tx', ...) really do reach two
-// separate SimRadio objects with no way to cross-talk except through
-// whatever the host page's ether loop explicitly wires together by
-// shuttling bytes from one instance's poll_tx into another's inject_rx.
+// Each MeshCoreSim() call has its own globals and linear memory, so packets
+// cross between instances only where the host page's ether loop moves bytes
+// from one instance's poll_tx into another's inject_rx.
 //
 // `inline` (not just exported) because this header is
 // included from several .cpp translation units (via target.h) -- without

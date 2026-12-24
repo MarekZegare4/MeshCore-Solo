@@ -115,9 +115,9 @@ static const char* waypointsFull() {
   return t;
 }
 
-// ui-lvgl skeleton (docs/solo/developer/ui-core.md, step 5): status bar, home,
-// conversation list, contact picker, conversation view with compose. Every
-// piece of state it shows comes from the UI Core; this file only draws it.
+// The L2's touch frontend (docs/solo/developer/ui-core.md): the loop, the
+// status bar, screens and their switching; each screen is a file of its own,
+// included below. Every piece of state it shows comes from the UI Core.
 
 static UITask* s_ui = nullptr;   // for LVGL's C callbacks
 static bool s_hdr_fit;           // the title bar's contents changed: fitHeader() before the next frame
@@ -1044,22 +1044,20 @@ void UITask::refreshStatusBar() {
   // smoothed reading (checkLowBattery): an ADC read blocks the loop for 10 ms.
   uint16_t mv = _batt_mv ? _batt_mv : getBattMilliVolts();
   int pct = battery::percent(mv, _prefs ? _prefs->low_batt_mv : 0);
+  const char* icon = pct > 80 ? LV_SYMBOL_BATTERY_FULL : pct > 55 ? LV_SYMBOL_BATTERY_3
+                   : pct > 30 ? LV_SYMBOL_BATTERY_2 : pct > 10 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;
   char batt[12];
   switch (battery::mode(_prefs ? _prefs->batt_display_mode : 0)) {
     case battery::PERCENT: snprintf(batt, sizeof(batt), "%d%%", pct); break;
     case battery::VOLTAGE: snprintf(batt, sizeof(batt), "%u.%02uV", mv / 1000, (mv % 1000) / 10); break;
     default:
-      snprintf(batt, sizeof(batt), "%s", pct > 80 ? LV_SYMBOL_BATTERY_FULL : pct > 55 ? LV_SYMBOL_BATTERY_3
-                                       : pct > 30 ? LV_SYMBOL_BATTERY_2 : pct > 10 ? LV_SYMBOL_BATTERY_1
-                                       : LV_SYMBOL_BATTERY_EMPTY);
+      snprintf(batt, sizeof(batt), "%s", icon);
   }
   setText(_status_batt, batt);
   const bool chg = _board->isExternalPowered();
   if (_hdr_clock) {   // the title bar's: the time over the battery, green on the charger
     snprintf(s_hdr_batt_full, sizeof(s_hdr_batt_full), "%s", batt);
-    snprintf(s_hdr_batt_icon, sizeof(s_hdr_batt_icon), "%s", pct > 80 ? LV_SYMBOL_BATTERY_FULL : pct > 55 ? LV_SYMBOL_BATTERY_3
-                                       : pct > 30 ? LV_SYMBOL_BATTERY_2 : pct > 10 ? LV_SYMBOL_BATTERY_1
-                                       : LV_SYMBOL_BATTERY_EMPTY);
+    snprintf(s_hdr_batt_icon, sizeof(s_hdr_batt_icon), "%s", icon);
     const char* hb = s_hdr_batt_short ? s_hdr_batt_icon : s_hdr_batt_full;
     // the pill's width changes with these: fitHeader() before the next frame
     if (!labelShows(_hdr_time, lv_label_get_text(_status_time)) || !labelShows(_hdr_batt, hb)) s_hdr_fit = true;
@@ -1150,8 +1148,7 @@ void UITask::setGps(bool on) {
 void UITask::botSetGPS(bool on) { if (_core->setGpsEnabled(on)) refreshStatusBar(); }
 
 // The bot's !buzz [seconds]: a find-me beep, through mute (a find-me that
-// respects mute defeats itself). Was never wired here: the L2 answered
-// "Buzzing" and stayed silent.
+// respects mute defeats itself).
 void UITask::botBuzz(int seconds) {
 #ifdef PIN_BUZZER
   static char buf[soundctl::BUZZ_BUF];   // read as it plays
@@ -1362,9 +1359,6 @@ void UITask::showToast(const char* text, uint32_t ms) {
 
 static void onBack(lv_event_t* e) { (void)e; s_ui->back(); }
 
-// A fresh screen below the status bar, loaded in place of the current one;
-// returns its content area (flex column). The old screen is deleted
-// asynchronously -- this usually runs from a click on one of its own widgets.
 static uint32_t s_wifi_test_ms = 0;   // Settings > WiFi checking a just-saved network (WifiScreen.h)
 
 namespace home { static void leave(); }   // HomeScreen.h
@@ -1433,6 +1427,9 @@ int UITask::fillPending() const {
 #include "NodeViz.h"   // the node detail's rose and path (newScreen() drops its card)
 static void mapObjsForget();   // RouteMap.h: the map's own objects, gone with its screen
 
+// A fresh screen below the status bar, loaded in place of the current one;
+// returns its content area (flex column). The old screen is deleted
+// asynchronously -- this usually runs from a click on one of its own widgets.
 lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   quickPanelClose(false);
   s_fill_n = 0;   // what was still to be built goes with the screen
@@ -1665,7 +1662,7 @@ void UITask::back() {
       if (_route_show) { routeShowDone(); break; }
       if (areaSelecting()) areaSelectEnd();
       else if (_dl_overlay) mapDownloadClose();
-      else if (_map_nodes || !_map_nav) showNearby();   // opened from Nodes
+      else if (_map_nodes) showNearby();   // opened from Nodes
       else showHome();
       break;
     case SCR_WIFI:     showSettings(); break;

@@ -1,5 +1,6 @@
 #pragma once
 #include "../TextFit.h"
+#include "../ui-core/JsonText.h"
 // Settings > System > Firmware update: one-button OTA from this fork's GitHub
 // Releases. The latest release's app image for this board (the asset whose
 // name ends in OTA_ASSET_SUFFIX, published by build-solo-firmwares.yml) is
@@ -58,19 +59,6 @@ static TaskHandle_t s_task = nullptr;
 
 static void fail(const char* m) { snprintf(s_msg, sizeof(s_msg), "%s", m); s_state = FAILED; }
 
-// "key":"value" at or after `from`.
-static bool jsonStr(const char* from, const char* key, char* out, size_t n) {
-  char pat[40];
-  snprintf(pat, sizeof(pat), "\"%s\":\"", key);
-  const char* p = strstr(from, pat);
-  if (!p) return false;
-  p += strlen(pat);
-  size_t i = 0;
-  while (*p && *p != '"' && i + 1 < n) out[i++] = *p++;
-  out[i] = '\0';
-  return *p == '"';
-}
-
 static void check(HTTPClient& http, NetworkClientSecure& tls) {
   if (!http.begin(tls, "https://api.github.com/repos/" OTA_REPO "/releases/latest")) { fail(TR("Bad release URL")); return; }
   http.addHeader("Accept", "application/vnd.github+json");
@@ -85,12 +73,12 @@ static void check(HTTPClient& http, NetworkClientSecure& tls) {
   String body = http.getString();   // tens of KB: lands in PSRAM (large mallocs do)
   http.end();
   const char* b = body.c_str();
-  if (!jsonStr(b, "tag_name", s_latest, sizeof(s_latest))) { fail(TR("Unexpected answer from GitHub")); return; }
+  if (!jsonr::findStr(b, "tag_name", s_latest, sizeof(s_latest))) { fail(TR("Unexpected answer from GitHub")); return; }
   const char* a = strstr(b, OTA_ASSET_SUFFIX "\"");   // the asset's "name" comes before its size / URL
   if (!a) { textfit::fmt(s_msg, sizeof(s_msg), TR("%s has no image for this device"), s_latest); s_state = FAILED; return; }
   const char* sz = strstr(a, "\"size\":");
   s_size = sz ? (uint32_t)strtoul(sz + 7, nullptr, 10) : 0;
-  if (!jsonStr(a, "browser_download_url", s_url, sizeof(s_url)) || !s_size) { fail(TR("Unexpected answer from GitHub")); return; }
+  if (!jsonr::findStr(a, "browser_download_url", s_url, sizeof(s_url)) || !s_size) { fail(TR("Unexpected answer from GitHub")); return; }
   uint32_t have = versionNum(FIRMWARE_VERSION), got = versionNum(s_latest);
   s_newer = !have || got > have;
   s_state = CHECKED;

@@ -100,7 +100,6 @@ static void dashedPolyline(lv_layer_t* layer, const lv_point_precise_t* p, int n
   dashes(layer, p, n, d);
 }
 
-// A marker dot's look: the fill (bg_color) is the caller's.
 // Points laid out for obj at screen origin (x0, y0), moved with it to where
 // it is at its draw (a scroll, a slid page) -- the gaps (POINT_NONE) kept.
 static void followObj(lv_obj_t* obj, lv_point_precise_t* p, int n, int32_t& x0, int32_t& y0) {
@@ -115,6 +114,7 @@ static void followObj(lv_obj_t* obj, lv_point_precise_t* p, int n, int32_t& x0, 
   x0 = a.x1; y0 = a.y1;
 }
 
+// A marker dot's look: the fill (bg_color) is the caller's.
 static void dotDsc(lv_draw_rect_dsc_t& d, int ring = 2, lv_opa_t opa = LV_OPA_COVER) {
   lv_draw_rect_dsc_init(&d);
   d.radius = LV_RADIUS_CIRCLE;

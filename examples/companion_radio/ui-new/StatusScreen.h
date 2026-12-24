@@ -36,9 +36,9 @@ extern MyMesh the_mesh;
 //   Mesh   -- packet counts with a traffic line, nodes heard, contacts.
 //             Hold Enter resets the counters.
 //   System -- uptime, firmware, device, memory, queue, errors, a font card.
+//             Enter shows your contact's QR code, then the Solo site's.
 //   Colors -- a colour e-ink's test card (EINK_COLORS=4 builds only).
-//             Enter shows the QR code of the Solo site; any key closes it.
-// Replaces Tools › Diagnostics and Tools › Satellites. Drawn with InfoKit.h.
+// Drawn with InfoKit.h.
 class StatusScreen : public UIScreen {
 public:
   enum Tab : uint8_t { TAB_RADIO, TAB_GPS, TAB_SKY, TAB_POWER, TAB_MESH, TAB_SYSTEM, TAB_COLORS, TAB_ALL };
@@ -334,7 +334,7 @@ private:
     if (dd) textfit::fmt(a, sizeof(a), TR("%lud %luh %lum"), dd, h, m);
     else    textfit::fmt(a, sizeof(a), TR("%luh %lum"), h, m);
     row(d, f, rsv, TR("Uptime"), a);
-    diag::shortVersion(a, sizeof(a));
+    lettering::soloVersion(a, sizeof(a));
     row(d, f, rsv, TR("Firmware"), a);
     row(d, f, rsv, TR("Built"), FIRMWARE_BUILD_DATE);
     row(d, f, rsv, TR("Device"), board.getManufacturerName());

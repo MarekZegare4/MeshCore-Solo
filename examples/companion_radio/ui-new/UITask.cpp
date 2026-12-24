@@ -107,7 +107,7 @@ static const telemetry::Style L1_INFO      = { "\xc2\xb0", true,  false, 5 };
 #include "LocatorScreen.h"
 #include "TrailScreen.h"
 #include "CompassScreen.h"
-#include "StatusScreen.h"   // Home › Status (was Tools › Diagnostics + Satellites)
+#include "StatusScreen.h"   // Home › Status
 #include "RepeaterScreen.h"
 #if defined(PIN_GPIO1)
 #include "GpioScreen.h"
@@ -247,8 +247,6 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
   locator_screen  = new LocatorScreen(this, node_prefs);
   trail_screen       = new TrailScreen(this, &_core->trail.store());
   compass_screen     = new CompassScreen(this);
-#if ENV_INCLUDE_GPS == 1 && defined(GPS_SKYVIEW)
-#endif
   status_screen      = new StatusScreen(this);
   repeater_screen    = new RepeaterScreen(this);
   clock_tools        = new ClockToolsScreen(this, node_prefs);
@@ -980,11 +978,8 @@ void UITask::userLedHandler() {
 
 // The alert as a banner over the top edge: it slides down, stays, slides back
 // up (e-ink just appears and goes), so what is on screen below it stays
-// readable. Long text used to be drawn as one drawTextCentered line that
-// overflowed the border on both sides (e.g. "GPS on, tracking started" is
-// already wider than a 128 px OLED); it wraps to up to three lines inside the
-// banner instead. Uses the shared wrap scratch (s_wrap_*) -- single-threaded
-// render path, same contract as the message views.
+// readable. Text wraps to up to three lines inside the banner. Uses the shared
+// wrap scratch (s_wrap_*): one render path, one thread.
 void UITask::renderAlertOverlay() {
   if (_alert_badge) { renderMsgBadge(); return; }
   _display->setTextSize(1);
@@ -1171,18 +1166,9 @@ bool UITask::savePrefsIfDirty(bool& dirty) {
   hardware-agnostic pre-shutdown activity should be done here
 */
 void UITask::shutdown(bool restart){
-  // Every screen that edits NodePrefs (Settings, Bot, Trail, Locator, GPS
-  // sharing, etc.) only persists on its OWN "Cancel"/exit path (see each
-  // screen's own savePrefsIfDirty(_dirty) call) -- there was previously no
-  // flush here at all. A user who edits a setting and then triggers a
-  // reboot/power-off WITHOUT first backing out of that screen (e.g. the
-  // display auto-offs while still inside Settings, then the device is
-  // later hard-reset or its battery pulled; or a low-battery auto-shutdown
-  // fires mid-edit) silently lost that change on the next boot -- this was
-  // the actual mechanism behind reports of "settings don't survive a
-  // reboot." Unconditional and cheap: an unchanged NodePrefs still writes
-  // identical bytes, same as this codebase's many other direct
-  // the_mesh.savePrefs() call sites already do without a dirty check.
+  // The screens that edit NodePrefs save on their way out (savePrefsIfDirty());
+  // a power-off or restart with one still open would lose the change.
+  // Unconditional: unchanged prefs write the same bytes.
   saveBeforeShutdown();
 
   // Auto-save the live GPS trail if enabled (covers low-battery auto-shutdown).
@@ -1711,20 +1697,8 @@ void UITask::pollInput() {
   }
 #endif
 #elif defined(SIM_PLATFORM) && !defined(__EMSCRIPTEN__)
-  // Native terminal input ONLY -- this branch previously had no
-  // __EMSCRIPTEN__ exclusion, so it also compiled into the wasm build
-  // (SIM_PLATFORM is defined there too, and UI_HAS_JOYSTICK/PIN_USER_BTN
-  // are both unset for variants/sim). Every tick it called real select()/
-  // read() on fd 0; under Emscripten, with no stdin ever wired up, that
-  // hits the runtime's default TTY device, which falls back to a real,
-  // blocking window.prompt("Input: ") -- so every single browser tab
-  // running the wasm build was popping a native dialog on nearly every
-  // frame, discovered by seeing Playwright's page 'dialog' event fire
-  // continuously from the moment the module boots. The wasm build's own
-  // input already comes through sim_enqueue_key()/injectSimKey() (see
-  // above, in the #if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
-  // block) -- this stdin-poll branch was only ever meant for Phase 1's
-  // native terminal target.
+  // Native terminal input only. In the wasm build a read of stdin ends in a
+  // blocking window.prompt(); its keys come through sim_enqueue_key().
   //
   // stdin is put into raw/non-canonical mode by
   // variants/sim/sim_main.cpp's main(), so keys arrive here one at a time
@@ -1936,9 +1910,8 @@ void UITask::loop() {
       while (dequeueKey(k))
         curr->handleInput(k == KEY_STEP ? curr->stepKey() : k == KEY_STEP_BACK ? curr->stepBackKey() : k);
       { uint32_t aoff = autoOffMillis(); if (aoff > 0) _auto_off = millis() + aoff; }  // extend auto-off timer
-      // Note timing no longer depends on render cadence (TIMER1 IRQ advances
-      // notes directly — see buzzer.cpp), so a redraw right after a keypress
-      // can't clip a note; no need to hold it back while buzzer.isPlaying().
+      // Notes are timed by the TIMER1 IRQ (buzzer.cpp), so a redraw right after a
+      // keypress can't clip one.
       _next_refresh = 0;  // trigger refresh immediately
     } else {
       _kq_head = _kq_tail = 0;  // locked or no screen: eat all queued keys
@@ -2202,12 +2175,6 @@ void UITask::setTargetNow(uint8_t kind, const uint8_t* key, int32_t lat, int32_t
 void UITask::clearTarget() { _core->locator.clearTarget(); }
 void UITask::clearTargetIfWaypoint(int32_t lat_1e6, int32_t lon_1e6) { _core->locator.clearTargetIfWaypoint(lat_1e6, lon_1e6); }
 
-// Homing beeper: while armed with a target and inside the radius, emit a short
-// tick whose interval shrinks linearly with distance — slow at the edge, rapid
-// near the centre. Polls distance a few times a second; silent outside the
-// radius. The beeper has its own toggle (locator_beeper), so turning it on is
-// an explicit "I want to hear this" — it deliberately overrides the global
-// buzzer mute (playMelody → buzzer.playForced ignores the quiet flag).
 TrailStore& UITask::trail() { return _core->trail.store(); }
 
 bool UITask::currentCourse(int& deg_out) const { return _core->course.currentCourse(deg_out); }
@@ -2299,7 +2266,7 @@ char UITask::handleLongPress(char c) {
 // (KEY_STEP: the screen's stepKey()), double back, long OK -- or, on a value
 // row, the edit mode -- very long the context menu.
 #if UI_ONE_BUTTON && defined(PIN_USER_BTN)
-// One button: its gestures timed here (OneButton.h), not by the MomentaryButton's
+// Its gestures timed here (OneButton.h), not by the MomentaryButton's
 // events. Fed edge by edge, each at the time it happened: on e-ink the loop
 // stands still through a refresh, and the presses made meanwhile (caught by
 // BUTTON_USE_INTERRUPTS) still count as the clicks and holds they were.
@@ -2775,7 +2742,6 @@ static bool homePagesCli(NodePrefs* p, const char* cmd, char* reply, int n) {
   return true;
 }
 
-// The companion CLI's settings keys (ui-core/SettingsCli.h), and Home's pages.
 // The console's keys for what this frontend applies itself (UiCoreHost::FrontKey).
 int UITask::frontValue(uint8_t k) {
   switch (k) {

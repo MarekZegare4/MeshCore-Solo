@@ -189,7 +189,6 @@ public:
   // Time into the run (since the half hour), ms.
   uint32_t runMs(uint32_t now) const { return _state == RUNNING ? now - _ts : 0; }
   // The run's start voltage, once its first slot is in (0 before).
-  int startMv() const { return _n ? _all[0] : 0; }
 
   // At the low-battery shutdown: the curve from this run, merged into `old`
   // (the curve in use: 11 points, 0..100 %) with weight for `runs` learned

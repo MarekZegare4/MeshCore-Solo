@@ -24,6 +24,8 @@
 //   {path}  — inbound route as hop hashes, oldest first: "3f:a1:c8" (bot replies only; requires `in`, else left literal)
 //   {snr}   — the message's last hop's SNR, "6.5dB" (bot replies only)
 //   {rssi}  — and its RSSI, "-92dBm" (bot replies only)
+// (expandMsg() below.)
+
 // How the message a bot reply answers came in (MyMesh::setBotInbound()).
 struct BotInbound {
   const char* path;   // "direct" or the hop hashes
@@ -38,8 +40,8 @@ inline void expandMsg(const char* tmpl, char* out, int out_len,
                       float batt_volts  = -1.0f,
                       const char* sender_name = nullptr,
                       int hops = -1,
-                      float mcu_temp = NAN,
-                      const BotInbound* in = nullptr) {   // the chip's, for {temp} without a sensor
+                      float mcu_temp = NAN,   // the chip's, for {temp} without a sensor
+                      const BotInbound* in = nullptr) {
   // sv indices: 0=temp 1=hum 2=pres 3=batt 4=alt 5=lux 6=dist 7=co2
   float sv[8]    = {};
   bool  sv_ok[8] = {};

@@ -78,6 +78,6 @@ public:
   virtual bool cliCommand(const char* command, char* reply, int n) { return false; }
 
   // Controlled power-down / restart (flush state first). See
-  // AbstractUITask::shutdown().
+  // UITaskBase::shutdown().
   virtual void shutdown(bool restart) = 0;
 };

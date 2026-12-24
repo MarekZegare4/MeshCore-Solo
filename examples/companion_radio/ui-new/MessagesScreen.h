@@ -294,11 +294,7 @@ class MessagesScreen : public UIScreen {
   // itself (for the "To:" header), so callers feeding it must pass this
   // function's result straight through; the compact list view has no such
   // parsing of its own, so those callers must wrap the result in
-  // skipReplyPrefix(). Stripping it in here unconditionally used to double-strip
-  // the DM case (hiding FullscreenMsgView's "To:" header entirely) while never
-  // stripping the room case (the split happens after this used to run), which is
-  // why replies' addressee went undetected inconsistently between DM/room/list/
-  // fullscreen.
+  // skipReplyPrefix().
   const char* dmDisplayParts(const DmHistEntry& e, bool is_room, const char* contact_name,
                              char* sender_buf, int sender_cap) const {
     const char* body = e.text;
@@ -337,9 +333,7 @@ class MessagesScreen : public UIScreen {
   }
 
   // Build "@[nick] " into _reply_prefix for a reply to a DM/room post, raw
-  // (UTF-8) so it goes out over the air intact — like buildChannelReplyPrefix,
-  // and unlike the old per-site code which ran the name through the lossy
-  // display transliterator. Addresses the same author the history shows
+  // (UTF-8) so it goes out over the air intact. Addresses the same author the history shows
   // (dmDisplayParts): in a room every post is stored "Author: text", so the
   // addressee is that author, not the room server's own name (_sel_contact.name);
   // a plain 1:1 DM uses the contact name. Caller ensures the post is incoming.
@@ -855,14 +849,8 @@ class MessagesScreen : public UIScreen {
           DisplayDriver::translateUTF8Static(nm, ch.name, sizeof(nm));   // as named
         }
       } else {
-        for (int idx = MAX_ANON_CONTACTS; ; idx++) {
-          ContactInfo c2;
-          if (!the_mesh.getContactByIdx(idx, c2)) break;
-          if (memcmp(c2.id.pub_key, pfx, NodePrefs::FAVOURITE_PREFIX_LEN) == 0) {
-            DisplayDriver::translateUTF8Static(nm, c2.name, sizeof(nm));
-            break;
-          }
-        }
+        if (const ContactInfo* c2 = the_mesh.lookupContactByPubKey(pfx, NodePrefs::FAVOURITE_PREFIX_LEN))
+          DisplayDriver::translateUTF8Static(nm, c2->name, sizeof(nm));
       }
       textfit::fmt(_pin_slot_labels[s], sizeof(_pin_slot_labels[s]), TR("Slot %d: %s"), s + 1, nm);
     }
@@ -916,11 +904,7 @@ class MessagesScreen : public UIScreen {
       if (o != RoomSessions::OPEN_NOW) loginAlert(o == RoomSessions::LOGGING_IN);
       return;
     }
-    _login_mode = true;
-    _kb->begin("", 15); // room/repeater password: max 15 chars
-    _kb->prompt = TR("Password");
-    _kb->clearPlaceholders();   // {loc}/{time} are for messages, not a password
-    _phase = KEYBOARD;
+    openLoginKb();
   }
 
   // Flip a contact's/room's favourite flag and refresh the menu label. The list
@@ -1409,7 +1393,7 @@ public:
       drawScrollIndicatorPx(display, top + 1, hs.view_px, hs.total_px, hs.view_px, inv_scroll_px);
     }
     drawComposeButton(display, cby, lh, compose_sel);
-    if (_ctx_menu.active) { int r = _ctx_menu.render(display); if (mq_delay <= 0 || r < mq_delay) mq_delay = r; }
+    renderMenuOver(display, mq_delay);
   }
 
   template <class Stack> static int anchorScroll(Stack stack, const int& div_y, int sel, int count) {
@@ -1517,7 +1501,6 @@ public:
     _ch_view_pending_rebuild = false;
   }
 
-  // Recent DM contacts, newest first, deduped (forwarded to the history store).
   // Jump straight into a contact's DM history (used by the Favourites dial).
   // Caller must have already reset() the screen. Marks the entry so KEY_CANCEL
   // from DM_HIST returns to the home screen instead of falling back through
@@ -1768,6 +1751,23 @@ public:
 
   // A row's marquee asks for its next frame sooner than the screen's own cadence.
   static int marqueeDelay(int mq_delay, int cadence) { return (mq_delay > 0 && mq_delay < cadence) ? mq_delay : cadence; }
+
+  // The open menu over the phase. Its own redraw delay (a marquee in it) counts
+  // when it is sooner than the view's.
+  void renderMenuOver(DisplayDriver& d, int& mq_delay) {
+    if (!_ctx_menu.active) return;
+    int r = _ctx_menu.render(d);
+    if (mq_delay <= 0 || r < mq_delay) mq_delay = r;
+  }
+
+  // The keyboard for a room's password (_login_mode).
+  void openLoginKb() {
+    _login_mode = true;
+    _kb->begin("", 15);         // room/repeater password: max 15 chars
+    _kb->prompt = TR("Password");
+    _kb->clearPlaceholders();   // {loc}/{time} are for messages, not a password
+    _phase = KEYBOARD;
+  }
 
   int renderModeSelect(DisplayDriver& display);    // MessagesPick.h
   int renderContactPick(DisplayDriver& display);

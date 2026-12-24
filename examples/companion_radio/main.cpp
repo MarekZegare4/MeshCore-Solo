@@ -10,7 +10,7 @@
 #endif
 
 #if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
-// Phase 3: true only once setup() has fully finished (set at the very end
+// True only once setup() has fully finished (set at the very end
 // of setup(), below) -- lets a JS test harness poll "has this instance
 // actually booted" instead of guessing a fixed delay after the MODULARIZE
 // factory promise resolves, which resolves once the wasm module is
@@ -620,40 +620,18 @@ extern "C" EMSCRIPTEN_KEEPALIVE void sim_skip_ms(uint32_t ms) { _sim_skipped_ms(
 
 #if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
 #include <emscripten.h>
-// Phase 3 sim test hooks -- a browser test harness (no real phone app, no
-// on-device keyboard-driven compose flow in this sim yet) needs SOME way
-// to trigger "send a flood advert" / "send a DM" from JS. Every one of
-// these calls straight into the exact same real BaseChatMesh/MyMesh
-// functions the real phone-app serial protocol (CMD_SEND_SELF_ADVERT,
-// CMD_SEND_TXT_MSG in this same file) or the on-device UI compose flow
-// (MessagesScreen::afterSend) already use -- real crypto, real routing,
-// real contact table, nothing about the mesh/message logic is faked here,
-// only "what UI gesture triggers it" is short-circuited. See the Phase 3
-// report for why: scripting the on-device virtual keyboard widget
-// key-by-key to compose free text was judged not worth the fragility for
-// an automated test, versus this ~20-line, obviously-inert-on-real-hardware
-// addition.
+// Sim test hooks: "send a flood advert" / "send a DM" and the like from JS.
+// Each calls the same BaseChatMesh/MyMesh function the phone app's protocol or
+// the on-device compose flow uses; only the UI gesture is left out.
 extern "C" EMSCRIPTEN_KEEPALIVE int sim_is_ready() {
   return g_sim_ready ? 1 : 0;
 }
 
-// A host page's "Reset" control (meshcore-solo-site's RESET button,
-// mesh.html's own Reset buttons) re-invokes the MODULARIZE factory
-// function for the same simInstanceTag to simulate a real device restart
-// -- board.reboot() is inert here (exit()s the whole wasm process, which
-// under -sEXIT_RUNTIME=0 just freezes the tab). That leaves the OLD
-// Module instance's own emscripten_set_main_loop() callback (see
-// sim_main.cpp's sim_idbfs_ready()) still registered and still ticking
-// forever afterwards -- nothing ever tore it down. Two real, user-visible
-// consequences: it keeps re-drawing onto the same simInstanceTag-keyed
-// <canvas> element the NEW instance is also drawing onto (visible as
-// flicker/reversion once more than one reset has piled up orphaned
-// instances), and if the old instance had been sitting on the Shutdown
-// screen, HomeScreen::poll() keeps re-firing shutdown() -> turnOff() on
-// every tick, permanently blacking that canvas out from under the new
-// instance. A host page should call this on the OLD Module reference
-// right before discarding it (i.e. right before re-invoking the
-// MODULARIZE factory for that same tag) to actually stop it.
+// Stops this instance for good. A host page's "Reset" runs the MODULARIZE
+// factory again for the same simInstanceTag; the old instance's main loop would
+// go on ticking and drawing onto the same <canvas> (and, left on the Shutdown
+// screen, keep turning it off). Call this on the old Module right before
+// discarding it.
 extern "C" EMSCRIPTEN_KEEPALIVE void sim_stop_main_loop() {
   emscripten_cancel_main_loop();
 }
@@ -1000,8 +978,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE int sim_test_open_messages() {
 // so a test harness can verify the admin/password flow without scripting
 // the on-device virtual keyboard. Only reports whether the login *request*
 // was sent (matching sim_test_send_msg_to_first_contact()'s same
-// synchronous-only contract) -- the actual accept/reject arrives async via
-// AbstractUITask::onRoomLoginResult() and is visible on AdminScreen once
+// synchronous-only contract) -- the actual accept/reject arrives async
+// (AdminSession) and is visible on AdminScreen once
 // sim_test_open_admin_with_first_repeater() has switched to it. Returns 1
 // if sent, 0 if send failed, -1 if no repeater/room contact known yet.
 extern "C" EMSCRIPTEN_KEEPALIVE int sim_test_login_first_repeater(const char* password) {

@@ -6,6 +6,7 @@
 // the same strokes (digits, '.', ':', '-', v, l, d, space), and the Solo version /
 // build date strings both splashes show. Platform-free: callers plot pixels.
 
+#include "../TextFit.h"
 #include <stdint.h>
 #include <string.h>
 #include <stdio.h>
@@ -112,14 +113,12 @@ static inline int textW(const char* text, int gap) {
 }
 
 // "v1.28-solo.1-abcdef" -> "v1.28-solo.1": build.sh appends the commit as
-// the last dash segment .
+// the last dash segment (a tag like v1.21-rc1 has one of its own).
 static inline void soloVersion(char* out, size_t n) {
   const char* ver = FIRMWARE_VERSION;
   const char* dash = strrchr(ver, '-');
   size_t len = dash ? (size_t)(dash - ver) : strlen(ver);
-  if (len >= n) len = n - 1;
-  memcpy(out, ver, len);
-  out[len] = '\0';
+  textfit::copyN(out, n, ver, len);
 }
 
 // A build date as digits, "2026-09-26": build.sh gives "26-Sep-2026",

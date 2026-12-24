@@ -11,7 +11,7 @@
 //   v["key"], v.at(i), for (jsonr::Iter it(v); it.next(); ) it.key / it.value
 //   v.str(buf, n), v.num(), v.i32(), v.boolean()
 //
-// Pure; test/test_backup_file checks it.
+// Pure; test/test_firmware_backup checks it.
 
 #include <stddef.h>
 #include <stdint.h>
@@ -53,8 +53,6 @@ public:
     for (size_t i = 0; i < n; i++) { b[0] = H[p[i] >> 4]; b[1] = H[p[i] & 15]; out(b, 2); }
     out("\"", 1);
   }
-  // Text with nothing to escape (base64), as a string.
-  void rawString(const char* s, size_t n) { value(); out("\"", 1); out(s, n); out("\"", 1); }
 
 private:
   static const int DEPTH = 16;
@@ -355,6 +353,20 @@ inline Value parse(const char* text, size_t len) {
   const char* p = ws(text, e);
   if (!skip(p, e)) return Value();
   return Value(p, e);
+}
+
+// A server's answer read without walking it all: the first "key":"value" at or
+// after `from`, its escapes as they lie. False when absent or longer than out.
+inline bool findStr(const char* from, const char* key, char* out, size_t n) {
+  char pat[40];
+  snprintf(pat, sizeof(pat), "\"%s\":\"", key);
+  const char* p = strstr(from, pat);
+  if (!p) return false;
+  p += strlen(pat);
+  size_t i = 0;
+  while (*p && *p != '"' && i + 1 < n) out[i++] = *p++;
+  out[i] = '\0';
+  return *p == '"';
 }
 
 }  // namespace jsonr

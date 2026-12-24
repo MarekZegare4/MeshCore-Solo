@@ -984,8 +984,6 @@ static lv_obj_t* choiceRow(lv_obj_t* parent, const char* text, const char* hint,
   return c;
 }
 
-// A value picked or typed behind the row: cut to `w`, with a chevron, the whole
-// row is the tap. Returns the value's label.
 // rowPick()'s value: as wide as its text, up to the width it was given (kept
 // as its max width), so a short value leaves the hint beside it room.
 static void pickSet(lv_obj_t* v, const char* text) {
@@ -997,6 +995,8 @@ static void pickSet(lv_obj_t* v, const char* text) {
   int32_t max = lv_obj_get_style_max_width(v, LV_PART_MAIN);
   lv_obj_set_width(v, w < max ? w : max);   // a px width: LONG_DOT needs one
 }
+// A value picked or typed behind the row: cut to `w`, with a chevron, the whole
+// row is the tap. Returns the value's label.
 static lv_obj_t* rowPick(lv_obj_t* row, const char* text, int w, lv_event_cb_t cb, void* user = nullptr) {
   lv_obj_t* v = label(row, "", THEME_FONT_BODY, theme::ACCENT);
   lv_label_set_long_mode(v, LV_LABEL_LONG_MODE_DOTS);

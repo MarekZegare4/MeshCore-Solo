@@ -475,12 +475,11 @@ void UITask::messageAction(uint8_t act, lv_obj_t* lbl) {
   } else if (act == M_ROUTE && m.pos >= 0) {
     // The way our message went to whoever wrote this: from here, to them.
     const char* reply = m.channel ? s_th_ch[m.pos].text : s_th_dm[m.pos].text;
-    int32_t lat, lon;
+    int32_t lat = 0, lon = 0;
     const bool own = !m.channel && (_core->course.currentLocation(lat, lon) || _core->fixedPosition(lat, lon));   // a channel's: someone else's way
     if (!_core->hop_route.show(reply, own, lat, lon, m.channel ? nullptr : _thread_key, m.from)) return;
     if (_core->hop_route.points() == 0) { showToast(TR("None of its hops has a position")); _core->hop_route.close(); return; }
-    _map_nav = true;   // the nodes map (openMap(false)), with the route's bar
-    _map_nodes = true;
+    _map_nodes = true;   // the nodes map (openMap(false)), with the route's bar
     _route_show = true;
     showMap(false);
     routeMapFrame();

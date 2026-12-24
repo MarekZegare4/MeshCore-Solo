@@ -1,11 +1,7 @@
-// Process/runtime entry point for the sim build. Real Arduino cores provide
-// their own main() (call setup() once, then loop() forever); platform=native
-// has no such core, so this is that main() for both Phase 1's native target
-// and Phase 2's Emscripten target -- the two are different enough (a native
-// process owns its own loop and a real stdin tty; a wasm module in a browser
-// tab must hand control back to the browser's event loop between ticks, and
-// has no stdin at all) that they get fully separate #ifdef __EMSCRIPTEN__
-// branches below rather than one branch trying to cover both.
+// Entry point for the sim build: platform=native has no Arduino core to provide
+// main(). Two separate branches below: a native process owns its loop and has a
+// real stdin tty; a wasm module hands control back to the browser between ticks
+// and has no stdin.
 #include <Arduino.h>
 #include <cstdio>
 #include <cstdlib>
@@ -18,7 +14,7 @@ void loop();
 
 #ifdef __EMSCRIPTEN__
 // ---------------------------------------------------------------------
-// Phase 2: Emscripten/browser entry point.
+// Emscripten/browser entry point.
 #include <emscripten.h>
 #include "SimFS.h"   // sim_fs_mount_idbfs()
 
@@ -51,13 +47,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE void sim_idbfs_ready() {
 // The app-level SimFS root to mount IDBFS at -- must match whatever
 // relative "./sim_data..." path that app's own main.cpp constructs its
 // SimFS with (see the long comment on sim_fs_mount_idbfs() in SimFS.h for
-// why those are the same filesystem node under Emscripten's default cwd,
-// "/"). Defaults to companion_radio's root, unchanged from Phase 2 --
-// Phase 3's simple_repeater build (variants/sim/build_wasm_repeater.sh)
-// overrides this via -DSIM_FS_ROOT so its identity storage lands under a
-// DIFFERENT IDBFS-backed root than a companion instance's, same reasoning
-// as examples/simple_repeater/main.cpp's SIM_PLATFORM branch using
-// "./sim_data_repeater" instead of "./sim_data" for its SimFS.
+// why those are the same filesystem node). build_wasm_repeater.sh overrides
+// this via -DSIM_FS_ROOT, so a repeater's identity lands under a root of its own
+// ("./sim_data_repeater" in examples/simple_repeater/main.cpp).
 #ifndef SIM_FS_ROOT
 #define SIM_FS_ROOT "/sim_data"
 #endif
@@ -75,8 +67,7 @@ int main() {
 
 #else
 // ---------------------------------------------------------------------
-// Phase 1: native (host process) entry point -- unchanged from the
-// original Phase 1 implementation. Puts the terminal into raw/
+// Native (host process) entry point. Puts the terminal into raw/
 // non-canonical mode so UITask.cpp's SIM_PLATFORM stdin-poll branch (see
 // UITask::loop()) receives individual keystrokes immediately instead of
 // once per Enter-terminated line.

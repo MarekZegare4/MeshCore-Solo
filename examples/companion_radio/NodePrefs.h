@@ -293,8 +293,7 @@ struct NodePrefsFields {
   // Home screen page order: each byte = HomePageBit + 1. 0 terminates the list.
   // Validity gated by page_order_set magic (see below) — not by entry value range,
   // so a junk byte in 1..HPB_COUNT cannot trigger custom-order mode.
-  // Declared as a literal (not HPB_COUNT) so the field offset stays stable across
-  // builds that add HomePageBit entries.
+  // As long as PAGE_ORDER_LEN (below).
   uint8_t  page_order[13];
   uint8_t  page_order_set;      // 0xA5 = page_order is user-configured; anything else = use default
   static const uint8_t PAGE_ORDER_MAGIC = 0xA5;
@@ -313,11 +312,9 @@ struct NodePrefsFields {
   // and the misc-fixed font (src/helpers/ui/MiscFixedFont.h) for on-screen
   // rendering — every alphabet here must be in its U+0020-04FF range.
   //
-  // Latin-diacritic letters (Polish/Czech/Slovak/German/French/Spanish/
-  // Portuguese/Nordic) used to each be their own full alt-alphabet page here;
-  // they're now reached instead by holding Enter on a Latin letter that has
-  // accented variants (see KeyboardWidget.h's KB_ACCENT_VARIANTS), so this
-  // enum only covers actual non-Latin scripts.
+  // Latin-diacritic letters (Polish/Czech/German/...) are not alphabets of their
+  // own: they are reached by holding Enter on a Latin letter that has accented
+  // variants (KeyboardWidget.h's KB_ACCENT_VARIANTS).
   static const uint8_t KB_ALPHABET_LATIN_ONLY = 0;
   static const uint8_t KB_ALPHABET_CYRILLIC   = 1;
   static const uint8_t KB_ALPHABET_GREEK      = 2;
@@ -469,10 +466,8 @@ struct NodePrefsFields {
   uint64_t ch_notif_melody_2;    // bit i = use melody 2 (else melody 1, when set bit is set)
   // Scope-list index per channel (see ScopeList): 0 = "*" (unscoped), 1.. a
   // list entry, CH_SCOPE_DEFAULT (the default for every channel) = whatever
-  // the list's default is (MyMesh::channelScope()). Fixed at 64 slots (not
-  // MAX_GROUP_CHANNELS, which varies by board/variant and would make
-  // sizeof(NodePrefs) variant-dependent) -- same implicit channel-count cap
-  // every ch_notif_*/ch_fav_bitmask uint64_t bitmask above already has.
+  // the list's default is (MyMesh::channelScope()). 64 slots, the same cap as
+  // the ch_notif_*/ch_fav_bitmask uint64_t bitmasks above.
   static const uint8_t MAX_SCOPED_CHANNELS = 64;
   static const uint8_t CH_SCOPE_DEFAULT = 0xFF;
   uint8_t  ch_scope_idx[MAX_SCOPED_CHANNELS]; // [del→onChannelRemoved]
@@ -515,9 +510,8 @@ struct NodePrefsFields {
   uint8_t  bot_room_prefix[6];                        // target room's pubkey prefix [del→onContactRemoved]
   char     bot_trigger_room[64];                      // room trigger phrase (independent of DM/channel; "*" = any post)
   char     bot_reply_room[140];                       // auto-reply text for the room
-  // Per-target Commands toggle for channel/room, splitting what used to be
-  // one bot_commands_enabled shared across all three (see that field's doc
-  // comment) — e.g. answer !ping in DM but stay quiet on a public channel.
+  // The room bot's Commands toggle, its own like the DM's and the channel's:
+  // e.g. answer !ping in DM but stay quiet on a public channel.
   uint8_t  bot_commands_room;
   // Per-target toggle for bot *action* commands (!buzz/!gps/!advert) --
   // separate from bot_commands_ch/bot_commands_room above, which only gate
@@ -617,7 +611,7 @@ struct NodePrefsFields {
   uint8_t  loc_share_interval_idx;  // min send interval (index into locShareIntervalSecs)
   uint8_t  loc_share_heartbeat_idx; // stationary heartbeat (index into locShareHeartbeatSecs)
   // Scope used for these [LOC] sends only. 0 = follow the target (a channel's own
-  // scope pick / the list default for a DM -- the behaviour before this field);
+  // scope pick / the list default for a DM);
   // n>0 = scope-list index (n-1), so 1 is "*" (unscoped). [del→MyMesh::removeScope]
   uint8_t  loc_share_scope;
   // How long one auto-share session runs before it switches itself off (index into
@@ -848,8 +842,6 @@ struct NodePrefsFields {
     return N[idx < MSG_KEEP_COUNT ? idx : 0];
   }
 
-  // /prefs' layout (see the comment at the top). A file of another version
-  // isn't read: the defaults stand.
   // Bit-index for each home page. Used by page_order (entries store bit+1) and
   // by home_pages_mask. Single source of truth — both HomeScreen::pageBit/bitToPage
   // and SettingsScreen::homePageBitIndex route their per-enum lookups through these.

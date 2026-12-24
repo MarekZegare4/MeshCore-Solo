@@ -6,10 +6,8 @@
   #include <helpers/ArduinoSerialInterface.h>   // SerialTxStats g_serial_tx (target.cpp): the "usb" hook
 #endif
 
-// BaseSerialInterface stub for the native sim build: no companion app can
-// connect over BLE/USB in Phase 1 (there's no real transport), so this
-// always reports "not connected, nothing to do". Enough to let MyMesh's
-// startInterface()/loop() run unmodified.
+// BaseSerialInterface for the sim build: no companion app ever connects, so
+// this reports "not connected".
 class SimSerialInterface : public BaseSerialInterface {
 public:
   void begin() { }

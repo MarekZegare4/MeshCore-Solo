@@ -1,10 +1,9 @@
 #pragma once
 // Map screen: offline Web-Mercator tiles from the card (map/TileProvider.h,
-// cached by map/TileCache.h) under own position. Two modes over the same tile
-// view: the Navigation map (Home > Map, NavMap.h) shows waypoints, live
-// shares, the trail and the active target; the Nodes map (Nearby > map
-// button) marks every node Nearby knows a position for, tap one for its
-// detail. Drag to pan, +/- to zoom, the crosshair re-centres and follows the
+// cached by map/TileCache.h), or a vector one, under own position. One map
+// (Home > Map, NavMap.h): waypoints, live shares, the trail and the active
+// target; opened from Nodes (its map button) it also marks every node with a
+// known position, tap one for its detail. Drag to pan, +/- to zoom, the crosshair re-centres and follows the
 // GPS again. The download button fetches the visible area over WiFi
 // (map/TileDownloader.h).
 //
@@ -798,7 +797,7 @@ double UITask::mapCenterBias() const {
 // there is one) or the route pick's.
 int UITask::mapBottomH() const {
   if (_route_pick || _route_show) return navmap::BAR_H;
-  return _map_nav && _nav_bar && !lv_obj_is_hidden(_nav_bar) ? navmap::BAR_H : 0;
+  return _nav_bar && !lv_obj_is_hidden(_nav_bar) ? navmap::BAR_H : 0;
 }
 
 // The controls along the bottom edge, clear of that bar.
@@ -838,7 +837,6 @@ void UITask::perfMap(bool reset) {
 
 void UITask::openMap(bool nav) {
   // One map everywhere (trail, target, tools); from Nodes it adds the nodes.
-  _map_nav = true;
   _map_nodes = !nav;
   _route_show = false;   // a message's route is shown by its own way in (messageAction)
   _core->hop_route.close();
@@ -864,7 +862,7 @@ void UITask::showMap(bool frame) {
     _map_cy = mapview::latToTileY(la, z);
   }
   buildMap();
-  if (frame && _map_nav && _prefs && _prefs->locator_has_target) navFrameTarget();   // show where we're going
+  if (frame && _prefs && _prefs->locator_has_target) navFrameTarget();   // show where we're going
 }
 
 void UITask::buildMap() {
@@ -923,7 +921,7 @@ void UITask::buildMapLayers(lv_obj_t* body) {
   lv_obj_set_scrollable(_map_marks, false);
   lv_obj_set_event_bubble(_map_marks, true);
 
-  if (_map_nav) buildNavLayers();   // trail + line to the target, under the markers
+  buildNavLayers();   // trail + line to the target, under the markers
 
   _map_me = lv_obj_create(_map_marks);
   lv_obj_remove_style_all(_map_me);
@@ -964,10 +962,9 @@ void UITask::buildMapControls(lv_obj_t* body) {
   lv_obj_align(back, LV_ALIGN_TOP_LEFT, 6, 6);
   lv_obj_align(mapButton(body, LV_SYMBOL_PLUS, onMapZoomIn), LV_ALIGN_TOP_RIGHT, -6, 6);
   lv_obj_align(mapButton(body, LV_SYMBOL_MINUS, onMapZoomOut), LV_ALIGN_TOP_RIGHT, -6, 52);
-  // Nav map: trail / live share / download live in its tools panel, in the
+  // Trail / live share / download live in its tools panel, in the
   // left column (back, pin, tools) -- the right one has no room above the bar.
-  if (_map_nav) lv_obj_align(mapButton(body, LV_SYMBOL_BARS, onNavTools), LV_ALIGN_TOP_LEFT, 6, 98);
-  else lv_obj_align(mapButton(body, LV_SYMBOL_DOWNLOAD, onMapDownload), LV_ALIGN_TOP_RIGHT, -6, 98);
+  lv_obj_align(mapButton(body, LV_SYMBOL_BARS, onNavTools), LV_ALIGN_TOP_LEFT, 6, 98);
   navmap::s_ready = false;
   _map_center_btn = mapButton(body, LV_SYMBOL_GPS, onMapCenter);   // bottom right (mapPlaceBottom)
   // Top centre: what's going on, one pill under another -- the trail /
@@ -1034,7 +1031,7 @@ void UITask::buildMapControls(lv_obj_t* body) {
   lv_obj_set_style_radius(_map_hint, 8, 0);   // may wrap
   lv_obj_align(_map_hint, LV_ALIGN_TOP_MID, 0, 50);   // clear of own position, mid-map
   lv_obj_set_hidden(_map_hint, true);
-  if (_map_nav) buildNavControls(body);
+  buildNavControls(body);
   _route_bar = _route_lbl = nullptr;
   if (_route_pick || _route_show) buildRouteBar(body);
 }
@@ -1122,7 +1119,7 @@ void UITask::layoutMap() {
   }
   followShown(_map_center_btn, _map_follow);
   layoutMapMarks(left, top, w, h);
-  if (_map_nav) layoutNav();
+  layoutNav();
 
   if (over) setTextFmt(_map_zoom_lbl, TR("z%d  (map z%d)"), _map_z, _map_z - over);   // magnified
   else if (mapview::s_provider == &mapview::s_vector)   // spike: how long a tile takes
@@ -1164,9 +1161,9 @@ void UITask::mapLoop() {
     rebuildMapMarkers();
     layoutMap();
   }
-  if (_map_nav && navTrailSync()) layoutMap();   // a new trail point: the line keeps up with you
-  if (_map_nav) navPollAveraging();
-  if (_map_nav && _next_nav_bar.due(1000)) {
+  if (navTrailSync()) layoutMap();   // a new trail point: the line keeps up with you
+  navPollAveraging();
+  if (_next_nav_bar.due(1000)) {
     refreshNavBar();
   }
   if (!_map_area) return;
@@ -1227,8 +1224,8 @@ void UITask::rebuildMapMarkers() {
   if (!_map_marks) return;
   mapview::s_mark_prev = mapview::s_mark_count;
   mapview::s_mark_count = 0;
-  if (_map_nav) rebuildNavMarkers();
-  const bool nodes = _map_nodes || !_map_nav;
+  rebuildNavMarkers();
+  const bool nodes = _map_nodes;
   if (nodes) rebuildNodeMarkers();
   mapview::s_flow_nodes = !nodes;   // the flows bring theirs
   mapview::s_mark_prev = 0;
@@ -1245,7 +1242,7 @@ void UITask::rebuildNodeMarkers() {
   for (int i = 0; i < _nearby->count() && mapview::s_mark_count < mapview::MAX_MARKS; i++) {
     const NearbyModel::Entry& e = _nearby->at(i);
     if (e.lat_e6 == 0 && e.lon_e6 == 0) continue;
-    if (e.is_live && _map_nav) continue;   // the live share's own marker shows it
+    if (e.is_live) continue;   // the live share's own marker shows it
     uint32_t col = e.is_sos ? theme::FAIL : e.is_live ? theme::OK : e.type == ADV_TYPE_CHAT ? theme::TEXT : theme::TEXT_MUTED;
     addMapMark(mapview::MK_NODE, i, e.lat_e6, e.lon_e6, col, e.name[0] ? e.name : "?", e.is_sos);
   }
@@ -1457,7 +1454,7 @@ void UITask::mapPointToLatLon(int x, int y, int32_t& lat_e6, int32_t& lon_e6) co
 }
 
 void UITask::mapLongPress(int x, int y) {
-  if (_map_nav && !_route_pick) navDropAt(x, y);
+  if (!_route_pick) navDropAt(x, y);
 }
 
 
@@ -1972,7 +1969,6 @@ void UITask::mapDownloadStop() {
 
 static mapview::TileArea s_job_tmp;
 
-// Every UI loop pass, whatever the screen: a download keeps going in the background.
 // Live tiles on while the map is open: WiFi allowed, a network saved, a card in.
 void UITask::mapLiveBegin() {
   _map_left_ms = 0;

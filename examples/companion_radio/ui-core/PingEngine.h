@@ -25,7 +25,7 @@ public:
     _n_hops = 0;
 
     // Always install the callback before sending so the response cannot race it.
-    the_mesh.setPingCallback(onPingResult, NULL);
+    the_mesh.setPingCallback(onPingResult);
     // The trace's hash width follows the path hash mode; a trace has no 3-byte
     // width, so mode 2 pings with 4 bytes of the key.
     uint8_t mode = _prefs ? _prefs->path_hash_mode : 0;
@@ -48,7 +48,7 @@ public:
     _snr_out_x4 = _snr_back_x4 = 0;
     _rtt_ms = 0;
     _n_hops = 0;
-    the_mesh.setPingCallback(onPingResult, NULL);
+    the_mesh.setPingCallback(onPingResult);
     _timeout_ms = 3000;
     _tag = the_mesh.sendTrace(path, hops, width, &_timeout_ms);
     if (_tag == 0) {

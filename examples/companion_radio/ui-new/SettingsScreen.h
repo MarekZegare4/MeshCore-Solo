@@ -1,9 +1,9 @@
 #pragma once
 // Custom screen — not part of upstream UITask.cpp
-// Included by UITask.cpp after SensorPlaceholders.h is defined.
+// Included by UITask.cpp.
 
-#if defined(GDFU_PROXY) && defined(NRF52_PLATFORM)
 #include "../TextFit.h"
+#if defined(GDFU_PROXY) && defined(NRF52_PLATFORM)
 #include <helpers/gdfu/GdfuProxy.h>   // Settings > System > GDFU proxy
 #endif
 #include "../Features.h"
@@ -356,81 +356,42 @@ class SettingsScreen : public UIScreen {
     return order[row - HOME_CLOCK];
   }
 
-  // Initialises page_order to the default display sequence if not already set.
-  // Also repairs a partially-initialised order where CLOCK is absent, and
-  // appends any pages absent from a saved order (pages a later firmware added).
+  // Makes page_order complete: the default sequence when there is none (or a
+  // saved one lacks CLOCK: corrupted), else any page the saved one lacks (added
+  // by a later firmware) at its end. Every bit keeps a slot (PAGE_ORDER_LEN ==
+  // HPB_COUNT), retired ones too: RECENT shows nowhere, and Status stands in the
+  // RADIO slot for the old Radio, GPS and Sensors pages.
   void ensurePageOrderInit(NodePrefs* p) const {
     if (!p) return;
-    if (p->page_order_set == NodePrefs::PAGE_ORDER_MAGIC) {
-      bool has_clock = false;
-      for (int i = 0; i < NodePrefs::PAGE_ORDER_LEN; i++) {
-        uint8_t v = p->page_order[i];
-        if (v < 1 || v > NodePrefs::HPB_COUNT) break;
-        if ((int)(v - 1) == NodePrefs::HPB_CLOCK) has_clock = true;
-      }
-      if (!has_clock) {
-        // Corrupted/partial — full re-init below.
-        memset(p->page_order, 0, sizeof(p->page_order));
-      } else {
-        // Append any pages that are absent from the saved order (e.g. added by a
-        // later firmware version).
-        {
-          uint16_t present = 0;
-          int cur_len = 0;
-          for (int i = 0; i < NodePrefs::PAGE_ORDER_LEN; i++) {
-            uint8_t v = p->page_order[i];
-            if (v < 1 || v > NodePrefs::HPB_COUNT) break;
-            present |= (uint16_t)(1u << (v - 1));
-            cur_len++;
-          }
-          // Every page has a slot now (PAGE_ORDER_LEN == HPB_COUNT), so all pages
-          // are required — any missing from a saved order is appended into the
-          // free tail slots below.
-          static const uint8_t REQUIRED[] = {
-            NodePrefs::HPB_CLOCK, NodePrefs::HPB_FAVOURITES,
-            NodePrefs::HPB_RECENT, NodePrefs::HPB_RADIO,
-            NodePrefs::HPB_BLUETOOTH, NodePrefs::HPB_ADVERT,
+    static const uint8_t DEFAULT_ORDER[] = {
+      NodePrefs::HPB_CLOCK, NodePrefs::HPB_FAVOURITES,
+      NodePrefs::HPB_RECENT, NodePrefs::HPB_RADIO,
+      NodePrefs::HPB_BLUETOOTH, NodePrefs::HPB_ADVERT,
 #if ENV_INCLUDE_GPS == 1
-            NodePrefs::HPB_GPS,
+      NodePrefs::HPB_GPS,
 #endif
 #if UI_SENSORS_PAGE == 1
-            NodePrefs::HPB_SENSORS,
+      NodePrefs::HPB_SENSORS,
 #endif
-            NodePrefs::HPB_SETTINGS, NodePrefs::HPB_MAP, NodePrefs::HPB_TOOLS,
-            NodePrefs::HPB_QUICK_MSG, NodePrefs::HPB_SHUTDOWN,
-          };
-          for (int ri = 0; ri < (int)(sizeof(REQUIRED)/sizeof(REQUIRED[0])); ri++) {
-            uint8_t bit = REQUIRED[ri];
-            if (!(present & (uint16_t)(1u << bit)) && cur_len < NodePrefs::PAGE_ORDER_LEN)
-              p->page_order[cur_len++] = bit + 1;
-          }
-        }
-        return;
+      NodePrefs::HPB_SETTINGS, NodePrefs::HPB_MAP, NodePrefs::HPB_TOOLS,
+      NodePrefs::HPB_QUICK_MSG, NodePrefs::HPB_SHUTDOWN,
+    };
+    uint16_t present = 0;
+    int len = 0;
+    if (p->page_order_set == NodePrefs::PAGE_ORDER_MAGIC) {
+      for (; len < NodePrefs::PAGE_ORDER_LEN; len++) {
+        uint8_t v = p->page_order[len];
+        if (v < 1 || v > NodePrefs::HPB_COUNT) break;
+        present |= (uint16_t)(1u << (v - 1));
       }
     }
-    // Default: CLOCK FAVOURITES RECENT RADIO BT ADVERT [GPS] [SENSORS] SETTINGS
-    // MAP TOOLS MESSAGES SHUTDOWN. Every bit keeps a slot (PAGE_ORDER_LEN ==
-    // HPB_COUNT), retired ones too: RECENT shows nowhere, and Status stands in
-    // the RADIO slot for the old Radio, GPS and Sensors pages.
-    int j = 0;
-    p->page_order[j++] = NodePrefs::HPB_CLOCK      + 1;
-    p->page_order[j++] = NodePrefs::HPB_FAVOURITES + 1;
-    p->page_order[j++] = NodePrefs::HPB_RECENT     + 1;
-    p->page_order[j++] = NodePrefs::HPB_RADIO      + 1;
-    p->page_order[j++] = NodePrefs::HPB_BLUETOOTH  + 1;
-    p->page_order[j++] = NodePrefs::HPB_ADVERT     + 1;
-#if ENV_INCLUDE_GPS == 1
-    p->page_order[j++] = NodePrefs::HPB_GPS        + 1;
-#endif
-#if UI_SENSORS_PAGE == 1
-    p->page_order[j++] = NodePrefs::HPB_SENSORS    + 1;
-#endif
-    p->page_order[j++] = NodePrefs::HPB_SETTINGS   + 1;
-    p->page_order[j++] = NodePrefs::HPB_MAP        + 1;
-    p->page_order[j++] = NodePrefs::HPB_TOOLS      + 1;
-    p->page_order[j++] = NodePrefs::HPB_QUICK_MSG  + 1;
-    p->page_order[j++] = NodePrefs::HPB_SHUTDOWN   + 1;
-    while (j < NodePrefs::PAGE_ORDER_LEN) p->page_order[j++] = 0;
+    if (!(present & (1u << NodePrefs::HPB_CLOCK))) {
+      memset(p->page_order, 0, sizeof(p->page_order));
+      present = 0;
+      len = 0;
+    }
+    for (uint8_t bit : DEFAULT_ORDER)
+      if (!(present & (1u << bit)) && len < NodePrefs::PAGE_ORDER_LEN) p->page_order[len++] = bit + 1;
     p->page_order_set = NodePrefs::PAGE_ORDER_MAGIC;
   }
 

@@ -1,5 +1,7 @@
 #pragma once
 
+// The small-screen frontend (OLED, e-ink: ui-new) over the UI Core.
+//
 // Four buttons, Up/Down/OK/Back, no left/right (the Sharp devboard): Up/Down
 // step through each screen (stepBackKey() / stepKey()), OK on a value row
 // edits it with Up/Down.
@@ -30,7 +32,7 @@
   #include <helpers/ui/GenericVibration.h>
 #endif
 
-#include "../AbstractUITask.h"
+#include "../UITaskBase.h"
 #include "../NodePrefs.h"
 #include "../Trail.h"
 #include "../ui-core/ScreenLock.h"
@@ -195,8 +197,6 @@ class UITask : public UITaskBase, public UiCoreHost {
   unsigned long _back_held_at = 0;     // 0 = not held, or already acted on
   unsigned long _back_up_at = 0;       // when Back was let go (0: held)
 
-
-
   void userLedHandler();
 
   // Button action handlers
@@ -227,7 +227,7 @@ class UITask : public UITaskBase, public UiCoreHost {
 
 #if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
 public:
-  // JS-callable input entry point for the Phase 2 (Emscripten) sim build --
+  // JS-callable input entry point for the browser sim --
   // see the sim_enqueue_key() EMSCRIPTEN_KEEPALIVE wrapper defined at the
   // bottom of UITask.cpp, which is what a host HTML page's buttons/keyboard
   // listener actually calls. Routes through checkDisplayOn() (wake-on-any-key,
@@ -446,9 +446,8 @@ public:
   // silently (called by the Locator tool after the target/radius changes,
   // so re-entering the zone doesn't fire on a stale inside/outside state).
   void resetLocator();
-  // The one "active target" the device tracks — shared by the Locator geofence,
-  // the Nav bearing/ETA view and (future) the map focus, so every entry point
-  // sets the same thing. kind 0 = waypoint (key ignored), 1 = person (key
+  // The one "active target" the device tracks — shared by the Locator geofence
+  // and the Nav bearing/ETA view, so every entry point sets the same thing. kind 0 = waypoint (key ignored), 1 = person (key
   // required, 6-byte prefix). setTarget() only *defines* the target (fields +
   // re-arm); the caller decides when to persist. Two commit policies, by
   // context: a screen with an exit hook (LocatorScreen) batches the save so
@@ -609,14 +608,11 @@ public:
   // Lock-screen support: the HomeScreen LOCK page draws the unlock hint from
   // these (the platform combo is either "Back+3xEnter" or the CardKB nybble).
   int  lockSeqCount() const { return _lock_seq_count; }
-  // The lock screen shows the unlock hint for a few seconds after a key press
-  // (and all through the Back + 3x Enter sequence).
   // The UI is driven by one button: hints say "hold", "double-click".
   // Not with a CardKB plugged in: its arrows and Enter drive it, hints as for a joystick.
   // Keys from the console (the configurator's live view) make a one-button
   // board's UI the keys' one, as a CardKB does, until its button is used.
   bool oneButtonUi() const { return (UI_ONE_BUTTON || _ob_used) && !hasCardKB() && !_remote_keys; }
-  bool oneButtonEditing() const { return _ob_edit; }
   bool hasKeyboard() const override { return !oneButtonUi(); }
   int frontValue(uint8_t k) override;   // Bluetooth, the sound's mode (SettingsCli)
   void setFrontValue(uint8_t k, int v) override;
@@ -682,9 +678,7 @@ public:
   void applyApc();         // Adaptive Power Control on/off from prefs
   void applyRadioParams(); // freq/bw/sf/cr from prefs (radio preset change)
   // Save-on-exit helper for the screen `_dirty` pattern: persists NodePrefs once
-  // only if `dirty`, then clears the flag. Standardises the screens' exit paths
-  // (some used to leave the flag set, relying on onShow() to reset it) and keeps
-  // the "did we touch flash?" answer in one place. Returns whether it saved.
+  // only if `dirty`, then clears the flag. Returns whether it saved.
   bool savePrefsIfDirty(bool& dirty);
   void applyRotation();
   void applyFullRefreshInterval();

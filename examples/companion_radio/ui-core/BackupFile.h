@@ -10,7 +10,7 @@
 //
 // Here: the parts' names, a report, a growing buffer for the text, and the
 // file's outside -- sealing one, peeking at one, opening a sealed one. The
-// parts themselves are MyMesh's (MyMeshBackup.h). Pure; test/test_backup_file.
+// parts themselves are MyMesh's (MyMeshBackup.h). Pure; test/test_firmware_backup.
 
 #include <stddef.h>
 #include <stdint.h>

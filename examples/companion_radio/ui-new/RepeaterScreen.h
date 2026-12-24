@@ -1,9 +1,7 @@
 #pragma once
 // Tools › Repeater — consolidates the repeater toggle, its flood forwarding
-// filters, and an optional dedicated radio profile on one screen. A dedicated
-// screen (vs. the old Settings › Radio sub-items) gives full-width rows, so the
-// longer labels no longer collide with the value column. Live forwarding stats
-// live separately on Tools › Diagnostics.
+// filters, and an optional dedicated radio profile on one screen. Live
+// forwarding stats are on Home › Status (Mesh).
 //
 // Network modes:
 //  - Current  — repeat on the companion's current frequency. Opt-in only:

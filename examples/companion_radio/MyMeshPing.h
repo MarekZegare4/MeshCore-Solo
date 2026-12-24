@@ -75,9 +75,8 @@ uint32_t MyMesh::sendPing(const uint8_t* dest_pubkey, uint8_t hash_width, uint32
   return sendTrace(dest_pubkey, 1, hash_width, est_timeout);
 }
 
-void MyMesh::setPingCallback(PingCallback cb, void* arg) {
+void MyMesh::setPingCallback(PingCallback cb) {
   _ping_callback = cb;
-  _ping_callback_arg = arg;
 }
 
 void MyMesh::clearPingResult(uint32_t tag) {

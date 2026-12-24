@@ -321,89 +321,26 @@ public:
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 
-// Phase 2 (Emscripten) IDBFS backend.
+// IDBFS: makes the browser build's files survive a page reload.
 //
-// Important finding from actually reading SimFile/SimFS above before writing
-// this: NEITHER class needs a single line changed for Emscripten. Every op
-// here (fopen/fread/fwrite/fclose, mkdir, opendir/readdir, stat, rename,
-// remove) is a plain libc call, and Emscripten's C runtime already
-// implements all of those against its own virtual filesystem (MEMFS by
-// default) -- that's the whole point of Emscripten's libc port, and it's
-// why this shim was written directly against fopen()-shaped calls in Phase
-// 1 rather than some native-only API. So SimFS's constructor (mkdirsRecursive
-// on "./sim_data") and every DataStore/IdentityStore read/write already work
-// unmodified under Emscripten, exactly as they do natively -- just against
-// MEMFS (in-memory, gone on refresh) instead of the real disk.
+// SimFile/SimFS above work unchanged under Emscripten (its libc runs on an
+// in-memory filesystem, MEMFS). IDBFS mirrors a MEMFS directory to IndexedDB:
 //
-// The only thing actually missing for the browser is durability: MEMFS
-// alone doesn't survive a page reload. IDBFS is Emscripten's IndexedDB-
-// backed filesystem type that mirrors a MEMFS directory to/from IndexedDB.
-// Mounting it is the one piece of real Emscripten-specific code needed, so
-// it lives here (colocated with the FS shim it backs) rather than in
-// sim_main.cpp:
+//   1. FS.mount(IDBFS, {autoPersist: true}, root): every file close() after a
+//      write queues one debounced push to IndexedDB, so a half-written state
+//      is not persisted and idle time costs nothing.
+//   2. FS.syncfs(true, cb): the one-time pull from IndexedDB. It has to finish
+//      before the app reads a file, so setup() runs from its callback
+//      (sim_idbfs_ready(), sim_main.cpp).
 //
-//   1. FS.mount(IDBFS, {autoPersist: true}, root) -- autoPersist is a
-//      built-in IDBFS option (see this SDK's upstream/emscripten/src/lib/
-//      libidbfs.js) that hooks every file close() following a write and
-//      queues a debounced FS.syncfs(false, cb) push to IndexedDB
-//      automatically (batched to one push per JS event-loop tick, so a
-//      DataStore save that opens/writes/closes several files in a row still
-//      costs one IndexedDB commit, not several). This was chosen over a
-//      hand-rolled periodic timer in the main loop: it can't drift out of
-//      sync with what was actually written (a timer firing between saves
-//      could persist a half-written state; a close()-triggered persist
-//      never can), and it does nothing at all when nothing changed instead
-//      of a timer's fixed idle-polling cost.
-//   2. FS.syncfs(true, cb) -- the reverse direction, a one-time pull *from*
-//      IndexedDB into the MEMFS mirror. This must complete, and its callback
-//      must fire, before the app ever reads a file -- i.e. before setup()
-//      runs -- since IndexedDB has no synchronous API. sim_main.cpp's
-///     Emscripten main() calls this and only calls setup() from the
-//      callback (sim_idbfs_ready(), EMSCRIPTEN_KEEPALIVE'd below so the
-//      generated JS glue can call it back by name).
+// root is an absolute path ("/sim_data"). SimFS's constructor (a global in
+// main.cpp) has already made it as "./sim_data", the same node since the cwd is
+// "/". JS's FS.mkdir() throws when the directory exists, hence the try/catch.
 //
-// root must be an absolute path ("/sim_data") that already exists as a
-// plain MEMFS directory by the time this runs -- true here because SimFS's
-// own constructor (a file-scope global in examples/companion_radio/main.cpp,
-// so it runs during static init, before this function's caller in
-// sim_main.cpp's main()) already mkdir'd "./sim_data", which resolves to the
-// same node as "/sim_data" since Emscripten's cwd defaults to "/". Mounting
-// IDBFS onto an existing *empty* directory is the exact pattern Emscripten's
-// own test suite uses (test/fs/test_idbfs_sync.c: `FS.mkdir(...);
-// FS.mount(IDBFS, ..., ...)`) -- BUT unlike the real ::mkdir() syscall
-// SimFS's own C++ constructor already called (which returns EEXIST quietly
-// and is ignored, POSIX mkdir -p style), JS's own `FS.mkdir()` throws a hard
-// exception if the directory is already there, which it always will be by
-// this point. Confirmed by actually running this in a real browser before
-// trusting the comment that used to be here: first load produced an
-// uncaught `ErrnoError: File exists` right here, which silently aborted
-// main() before sim_idbfs_ready() ever ran -- so this needs its own
-// try/catch, unlike Emscripten's own test (which never pre-creates the dir
-// through a second path first).
-// Phase 3 addendum: when two module instances mount IDBFS at the exact same
-// path (both companion_radio instances always do -- SimFS's own root is a
-// hardcoded literal, "./sim_data", chosen once at static-init time long
-// before any JS-supplied per-instance config is reachable -- see
-// SimInstance.h's header comment for why runtime differentiation had to
-// happen at a different layer), they'd naively share ONE real IndexedDB
-// database: this SDK's IDBFS (src/lib/libidbfs.js, IDBFS.getDB) keys the
-// actual browser-level database by the mount path string ITSELF, with no
-// mount-option override for that. Since both instances run in the same
-// browser tab (same origin), that's a real collision, not a hypothetical
-// one -- confirmed by reading the vendored emsdk's own libidbfs.js during
-// this phase.
-//
-// Fix: monkey-patch IDBFS.getDB (only when the host page opted in via
-// Module['simInstanceTag'], e.g. MeshCoreSim({simInstanceTag: 'A'})) so the
-// REAL database name gets the tag appended, while the mount PATH stays
-// "/sim_data" for every instance -- it has to, since that's the exact path
-// SimFS's own fopen()-shaped calls resolve to, and only files actually
-// living under the mounted path get persisted at all. This only touches
-// this module instance's own IDBFS global (each MeshCoreSim() call has its
-// own independent copy, per MODULARIZE), never the vendored emsdk source
-// itself. Untagged instances (Module['simInstanceTag'] unset, e.g. the
-// original Phase 2 single-instance web/index.html harness) get IDBFS.getDB
-// completely unpatched -- byte-for-byte the pre-Phase-3 behavior.
+// Several instances on one page mount the same path, and IDBFS names its
+// database after the mount path, so they would share it. With
+// Module['simInstanceTag'] set, IDBFS.getDB is wrapped (in this instance's own
+// copy of IDBFS) to append the tag to the database name; the path stays.
 inline void sim_fs_mount_idbfs(const char* root) {
   EM_ASM({
     var root = UTF8ToString($0);

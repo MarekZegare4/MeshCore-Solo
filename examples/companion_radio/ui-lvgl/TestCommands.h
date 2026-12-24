@@ -54,7 +54,6 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
              (unsigned long)c.screens, (unsigned long)timers, (unsigned)lv_anim_count_running(), (unsigned long)(uptimeMillis() / 1000));
     return true;
   }
-  // "shot": a screenshot to the card, as the quick panel's; "> <the toast it left>".
   // "thread": the open conversation's window (ThreadView.h): "> <skip>,<built>,<total>,<scroll
   // top>,<scroll bottom>,<bar shown>,<bar y>,<bar h>|<oldest built>|<the one at the view's top>|
   // <newest built>" (channel texts as filed, "Sender: body").
@@ -115,6 +114,7 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "> %s", lv_textarea_get_text(_compose_ta));
     return true;
   }
+  // "shot": a screenshot to the card, as the quick panel's; "> <the toast it left>".
   if (!strcmp(command, "shot")) {
     takeScreenshot();
     snprintf(reply, n, "> %s", _toast ? lv_label_get_text(lv_obj_get_child(_toast, 0)) : "");

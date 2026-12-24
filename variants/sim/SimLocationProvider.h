@@ -4,24 +4,12 @@
 #include <helpers/SensorManager.h>
 #include <ctime>
 
-// LocationProvider stub for the sim build. Phase 1/2: no real GPS, always
-// reports "no fix" (default-constructed state below reproduces that
-// exactly). Phase 3: JS-settable per instance via sim_location_set(),
-// declared at the bottom of this file.
+// LocationProvider for the sim build: "no fix" until sim_location_set() (at
+// the bottom of this file) gives a position, per instance.
 //
-// Note on how this actually reaches the advertised location: companion_radio
-// itself never calls a LocationProvider through this class -- it reads
-// `sensors.node_lat`/`node_lon` directly (see e.g.
-// examples/companion_radio/MyMesh.cpp's createSelfAdvert() call sites), and
-// `sensors` (declared in target.h) is a plain base `SensorManager`, not a
-// subclass wired to any LocationProvider -- there was never a real GPS
-// object plugged in here to begin with (see SensorManager.h: "modify
-// node_lat/node_lon directly, if you want to affect Advert location"). So
-// sim_location_set() below writes BOTH this class's own state (satisfying
-// the LocationProvider interface faithfully, in case future sim code wants
-// a real one) AND `sensors.node_lat/node_lon` directly (the field
-// companion_radio's advert path actually reads) -- belt and suspenders,
-// same underlying values either way.
+// The advertised location does not come from a LocationProvider: companion_radio
+// reads `sensors.node_lat`/`node_lon` (MyMesh.cpp, createSelfAdvert()), so
+// sim_location_set() writes both.
 class SimLocationProvider : public LocationProvider {
   long _lat_e6 = 0, _lon_e6 = 0, _alt_mm = 0;
   bool _valid = false;

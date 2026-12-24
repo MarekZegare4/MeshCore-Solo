@@ -1,24 +1,20 @@
 #pragma once
 // The quick panel, as a phone's: pulled down from the status bar, over any
 // screen -- following the finger, open when let go a third of the way down
-// or flicked down from well past the bar; a nudge of a few pixels never. Only a drag opens it: a tap that was the start of a drag
-// opened it at once. Tiles that switch at a tap -- Bluetooth, WiFi, GPS,
-// sound, the trail, live share -- the advert, the lock, all eight at once in
-// two rows, and the brightness under them. Holding a tile opens its settings.
-// Swiped up, a tap under it or on the status bar, the side button or another
-// screen puts it away. Nothing under it
-// takes a touch (a clear layer catches it). The screen under it isn't dimmed
-// or frozen: a frozen, dimmed copy took a snapshot of the whole screen as the
-// finger started (the panel stalled, then jumped) and sent all of it at once
-// (it tore, top to bottom). While it's out the panel is the screen's last
-// child, not on the top layer: LVGL only skips drawing what's covered within
-// the screen, so over a screen from the top layer every frame of the slide
-// drew the screen under it too (the map, Home's minimap) -- the slide
-// stuttered, or came down in a few jumps. On the screen it covers its bands
-// and only it is drawn. Back on the top layer, hidden, when it's up: a screen
-// deleted under it doesn't take it along. Built at start, so the first pull
-// doesn't stall either. ui-new has the same things
-// as Home pages (Radio, Bluetooth, Advert, GPS).
+// or flicked down from well past the bar; a nudge of a few pixels or a tap
+// never opens it. Tiles that switch at a tap -- Bluetooth, WiFi, GPS, sound, the
+// trail, live share -- the advert and the lock, all eight in two rows, and the
+// brightness under them. Holding a tile opens its settings. Swiped up, a tap
+// under it or on the status bar, the side button or another screen puts it away.
+//
+// Nothing under it takes a touch (a clear layer catches it), and the screen
+// there is neither dimmed nor frozen: a snapshot of it stalls the panel and
+// tears. While it's out the panel is the screen's last child, not on the top
+// layer: LVGL skips drawing what's covered only within a screen, so from the top
+// layer every frame of the slide would draw the screen under it too. Hidden, it
+// goes back to the top layer, so a screen deleted doesn't take it along. Built
+// at start, so the first pull doesn't stall. ui-new has the same things as Home
+// pages.
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp after QuickScreen.h.
 

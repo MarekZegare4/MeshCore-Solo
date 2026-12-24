@@ -148,9 +148,8 @@ static const int KB_PREVIEW_BYTES = KB_PREVIEW_CAP * 2;
 //    Latin-1 — this block alternates even=uppercase/odd=lowercase in adjacent
 //    pairs, so lowercase - 1 = uppercase. But the parity flips around the
 //    unpaired codepoints ĸ (U+0138), ŉ (U+0149) and Ÿ (U+0178), so a single
-//    "odd=lower" rule is wrong for U+0139-0148 and U+0179-017E (this broke
-//    ł ń ź ż among others). Verified exhaustively over the whole
-//    U+0100-U+017F block — see the four sub-ranges below; ı and ſ are the
+//    "odd=lower" rule is wrong for U+0139-0148 and U+0179-017E (ł ń ź ż
+//    among others) — see the four sub-ranges below; ı and ſ are the
 //    only remaining exceptions and appear in no keyboard table here.
 //  - Greek α-ω (U+03B1-03C9): flat -0x20 offset, same shape as Cyrillic/ASCII.
 //    Final sigma ς (U+03C2) is the one exception — it has no uppercase of its
@@ -231,11 +230,9 @@ static int kbUtf8CharBytesAt(const char* buf, int pos, int len) {
 
 // Accented variants of a Latin base letter, reachable by Hold-Enter on that
 // letter's cell on the plain Latin ABC page (see handleInput's KEY_CONTEXT_MENU
-// block and the accent_active state machine). Replaces the old per-language
-// full alt-alphabet pages (Polish/Czech/Slovak/German/French/Spanish/
-// Portuguese/Nordic) with one popup covering the union of all their accented
-// letters -- closer to a phone keyboard's long-press accent picker than a
-// second full page per language. Each entry is one UTF-8 string of
+// block and the accent_active state machine): one popup for the accented
+// letters of all the Latin languages, as a phone's long-press picker. Each
+// entry is one UTF-8 string of
 // concatenated variants (like KB_T9_GROUPS_* group strings), read with the
 // same kbUtf8Len()/kbUtf8CharAt() helpers used there.
 // Ligature/non-diacritic letters are filed under their conventional key, same
@@ -355,8 +352,7 @@ struct KeyboardWidget {
   // Which script occupies page 0 (the keyboard's default/opening page) and
   // which occupies page 1 (reached by the #@/abc cycle key) -- Settings >
   // Keyboard's Main/Additional rows. Additional equal to Main collapses to no
-  // second page at all (see hasAltAlphabet), same as the old Latin-hardcoded
-  // design's "alt == Latin means no alt".
+  // second page at all (see hasAltAlphabet).
   uint8_t mainScript() const { return prefs ? prefs->keyboard_main_alphabet : NodePrefs::KB_ALPHABET_LATIN_ONLY; }
   uint8_t altScript()  const { return prefs ? prefs->keyboard_alt_alphabet  : NodePrefs::KB_ALPHABET_LATIN_ONLY; }
   bool hasAltAlphabet() const { return altScript() != mainScript(); }
@@ -723,10 +719,8 @@ struct KeyboardWidget {
       return spec_y + (key_lh > lh ? (cell_h - ic.h * miniIconScale(display)) / 2 : (cell_h - lh) / 2);
     };
 
-    // Multi-line text preview: the view follows cursor_pos (normally == len,
-    // i.e. the end — so this is identical to the old "always the last line"
-    // behaviour until cursor mode moves cursor_pos elsewhere, at which point
-    // the preview scrolls to keep the repositioned cursor in view).
+    // Multi-line text preview: the view follows cursor_pos (normally the end;
+    // elsewhere once cursor mode has moved it).
     // Line breaks are counted in CODEPOINTS, not bytes: cpl is how many
     // characters physically fit, so dividing byte offsets by it would count a
     // 2-byte Cyrillic/Greek/accented character as two -- halving the usable
