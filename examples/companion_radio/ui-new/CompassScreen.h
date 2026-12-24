@@ -122,7 +122,7 @@ class CompassScreen : public UIScreen {
   void drawNoHeading(DisplayDriver& d, const compassview::State& st, int cx, int mid, int max_w) {
     char t[64];
     const char* more = st.status == compassview::NOT_CALIBRATED ? TR(": Enter to calibrate")
-                     : st.status == compassview::GPS_OFF        ? TR(", turn it on in Settings") : "";
+                     : st.status == compassview::GPS_OFF        ? TR(", turn it on in Status > GPS") : "";
     snprintf(t, sizeof(t), "%s%s", compassview::statusText(st.status), more);
     wrapCentered(d, cx, mid, max_w, t);
   }

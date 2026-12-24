@@ -46,7 +46,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import serial
 import serial.tools.list_ports
-from companion import Companion, DeviceError
+from companion import CMD_RUN_CLI, Companion, DeviceError
 import config
 import langpack
 import route
@@ -163,7 +163,7 @@ class TaggedCli(config.Cli):
         """timeout: seconds for a command that runs long (a backup), else the link's."""
         self.n += 1
         tag = self.TAGS[self.n % 32] + self.TAGS[(self.n // 32) % 32]
-        self.dev.send(bytes([config.CMD_RUN_CLI]) + f"{tag}|{cmd}".encode()[:160])
+        self.dev.send(bytes([CMD_RUN_CLI]) + f"{tag}|{cmd}".encode()[:160])
         end = time.time() + (timeout or self.dev.timeout)
         while time.time() < end:
             f = self.dev.read_frame(end - time.time())
@@ -363,7 +363,7 @@ def t_optsall(d, out):
     if not d.knows("optsat 0"):
         raise Skip("no optsall in this firmware (before 2.4)")
     t0 = time.time()
-    d.dev.send(bytes([config.CMD_RUN_CLI]) + b"optsall")   # untagged, as the configurator
+    d.dev.send(bytes([CMD_RUN_CLI]) + b"optsall")   # untagged, as the configurator
     got, vals, end = {}, {}, None
     while end is None:
         f = d.dev.read_frame()

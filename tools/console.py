@@ -13,17 +13,16 @@ Usage:
 import argparse
 import sys
 
-from companion import Companion, DeviceError
+from companion import Companion, DeviceError, cli_frame
 
 CMD_DEVICE_QUERY = 22
 RESP_DEVICE_INFO = 13
-CMD_RUN_CLI = 66
 RESP_CLI_REPLY = 29
 CLI_MIN_VER = 14
 
 
 def run(dev, cmd):
-    f = dev.ask(bytes([CMD_RUN_CLI]) + cmd.encode()[:160], RESP_CLI_REPLY)
+    f = dev.ask(cli_frame(cmd), RESP_CLI_REPLY)
     return f[1:].decode(errors="replace")
 
 

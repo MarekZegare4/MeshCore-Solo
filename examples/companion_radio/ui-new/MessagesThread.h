@@ -31,12 +31,9 @@ inline int MessagesScreen::renderDmHist(DisplayDriver& display) {
                      _history.dmEffectiveStatus(e), e.attempt + 1);
         display.setColor(UIColor::primary_txt);
       }
-      // Fold the popup's own suggested redraw delay into mq_delay -- otherwise
-  // a marquee inside it (see PopupMenu::render()) only ever advances at
-  // whatever slower cadence this phase's own return statement below picks,
-  // since that return previously ignored this call's result entirely.
-  if (_ctx_menu.active) { int r = _ctx_menu.render(display); if (mq_delay <= 0 || r < mq_delay) mq_delay = r; }
-      return ret;
+      // The open menu's own redraw delay (a marquee in it) beats the view's.
+      if (_ctx_menu.active) mq_delay = _ctx_menu.render(display);
+      return marqueeDelay(mq_delay, ret);
     }
     return 500;
   }
@@ -214,8 +211,7 @@ inline int MessagesScreen::renderDmHist(DisplayDriver& display) {
   }
 
   drawHistFooter(display, hs, div_y, dm_count, hist_start_y, cby, lh, _dm_hist_sel == -1, mq_delay);
-  { int ret = dm_count > 0 ? 500 : 2000; return (mq_delay > 0 && mq_delay < ret) ? mq_delay : ret; }
-  return marqueeDelay(mq_delay, 2000);
+  return marqueeDelay(mq_delay, dm_count > 0 ? 500 : 2000);
 }
 
 inline int MessagesScreen::renderChannelHist(DisplayDriver& display) {
@@ -241,12 +237,9 @@ inline int MessagesScreen::renderChannelHist(DisplayDriver& display) {
         drawAckGlyph(display, 2 + display.getTextWidth(TR("Me")) + 3, 1, ACK_OK, 1, relay_count);
         display.setColor(UIColor::primary_txt);
       }
-      // Fold the popup's own suggested redraw delay into mq_delay -- otherwise
-  // a marquee inside it (see PopupMenu::render()) only ever advances at
-  // whatever slower cadence this phase's own return statement below picks,
-  // since that return previously ignored this call's result entirely.
-  if (_ctx_menu.active) { int r = _ctx_menu.render(display); if (mq_delay <= 0 || r < mq_delay) mq_delay = r; }
-      return ret;
+      // The open menu's own redraw delay (a marquee in it) beats the view's.
+      if (_ctx_menu.active) mq_delay = _ctx_menu.render(display);
+      return marqueeDelay(mq_delay, ret);
     }
     return 2000;
   }

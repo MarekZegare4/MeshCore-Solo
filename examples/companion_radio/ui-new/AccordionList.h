@@ -64,6 +64,14 @@ public:
     return IGNORED;
   }
 
+  // Put the cursor on item `item` of the selected row's section: the row the
+  // host has just moved there. Stays put when it isn't on screen.
+  void follow(int item) {
+    const int sec = _rows[_sel].sec;
+    for (int i = 0; i < _vis_count; i++)
+      if (_rows[i].sec == sec && _rows[i].item == item) { _sel = i; return; }
+  }
+
   // Fold/unfold a section, keeping that section's header selected afterwards so
   // the cursor never jumps to an unrelated row when items appear/disappear.
   void toggle(int sec) {

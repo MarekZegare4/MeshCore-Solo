@@ -30,6 +30,7 @@ GEN = os.path.join(I18N, "I18nTables.gen.h")
 LANGS = os.path.join(I18N, "languages.txt")
 
 MACROS = {"TR": False, "TRN": False, "TRC": True, "TRCN": True, "TRP": False}   # name -> has context
+STRING_RE = re.compile(r'"(?:[^"\\]|\\.)*"')
 CALL_RE = re.compile(r"\b(TRCN|TRC|TRN|TRP|TR)\s*\(")
 # Like xgettext --keyword: in these files, these macros' first two arguments
 # are texts (a literal, or nullptr). SettingsSchema.h's rows: label and hint.
@@ -124,7 +125,7 @@ def read_literals(s, i):
 
 def source_files():
     for d, dirs, files in os.walk(SRC):
-        dirs[:] = sorted(x for x in dirs if x not in ("i18n", "fonts", "map"))
+        dirs[:] = sorted(x for x in dirs if x not in ("i18n", "fonts"))
         for f in sorted(files):
             if f.endswith((".h", ".cpp", ".c")):
                 yield os.path.join(d, f)
@@ -174,7 +175,7 @@ def extract_messages():
             line = s.count("\n", 0, m.start()) + 1
             # Skip the macro's own definition and mentions in comments.
             ls = s.rfind("\n", 0, m.start()) + 1
-            prefix = s[ls:m.start()]
+            prefix = STRING_RE.sub("", s[ls:m.start()])   # a "//" in a text (a URL) is no comment
             if "#define" in prefix or "//" in prefix:
                 continue
             try:

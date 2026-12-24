@@ -11,7 +11,7 @@ static void onOpenChannel(lv_event_t* e) {
 
 // DM rows carry a 4-byte prefix; kept in a static table the rows point into.
 static PSRAM_BSS uint8_t s_dm_rows[MessageHistory::DM_HIST_MAX][4];
-static const int CONTACT_ROWS_MAX = 256;   // "All" with a full contact table stays usable
+static const int CONTACT_ROWS_MAX = MAX_CONTACTS;
 static uint8_t (*s_contact_rows)[PUB_KEY_SIZE] = psramBuf<uint8_t[PUB_KEY_SIZE]>(CONTACT_ROWS_MAX);
 static uint16_t* s_contact_raw = psramBuf<uint16_t>(CONTACT_ROWS_MAX);   // their raw table index, for the name
 
@@ -29,9 +29,9 @@ static void onNewChat(lv_event_t* e) { (void)e; s_ui->showContacts(); }
 static void onChanRowHold(lv_event_t* e);      // ChannelScreen.h
 static void onChanAdd(lv_event_t* e);
 static void onChanThreadMenu(lv_event_t* e);
-static const int ROOM_ROWS_MAX = 32;
+static const int ROOM_ROWS_MAX = MAX_CONTACTS;
 static uint8_t (*s_room_rows)[PUB_KEY_SIZE] = psramBuf<uint8_t[PUB_KEY_SIZE]>(ROOM_ROWS_MAX);
-static uint16_t s_room_raw[ROOM_ROWS_MAX];   // their raw table index, for the row
+static uint16_t* s_room_raw = psramBuf<uint16_t>(ROOM_ROWS_MAX);   // their raw table index, for the row
 static bool s_chats_read_all = false;        // Messages built with "Read all" in its header
 static void onDMRowHold(lv_event_t* e);        // ConversationScreen.h
 static void onRoomRow(lv_event_t* e);

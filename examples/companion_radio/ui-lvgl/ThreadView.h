@@ -798,7 +798,8 @@ void UITask::rebuildThread(int n, bool room) {
   if (s_new_div && !_thread_to_end) lv_obj_scroll_to_view(s_new_div, LV_ANIM_OFF);   // from the bottom: "New" on top
 }
 
-// To the open conversation (channel or DM). The caller refreshes the thread.
+// To the open conversation (channel or DM). The caller refreshes the thread,
+// which then shows it.
 bool UITask::sendThreadText(const char* text) {
   bool ok;
   if (_thread_is_channel) {
@@ -807,8 +808,10 @@ bool UITask::sendThreadText(const char* text) {
     ContactInfo c;
     ok = MessageHistory::contactByPrefix(_thread_key, c) && _core->sendDirectText(c, text);
   }
-  if (!ok) showToast(TR("Send failed"));
-  return ok;
+  if (!ok) { showToast(TR("Send failed")); return false; }
+  _thread_skip = 0;   // down to it, however far up the window was
+  _thread_to_end = true;
+  return true;
 }
 
 void UITask::sendFromCompose() {
@@ -821,7 +824,5 @@ void UITask::sendFromCompose() {
   if (!sendThreadText(text)) return;
   lv_textarea_set_text(_compose_ta, "");
   setKeyboardVisible(false);
-  _thread_skip = 0;   // down to it, however far up the window was
-  _thread_to_end = true;
   refreshThread();
 }

@@ -98,4 +98,25 @@ static void deleteUserPreset(NodePrefs* p, int slot) {
   if (p && slot >= 0 && slot < NodePrefs::USER_RADIO_PRESET_MAX) p->user_radio_presets[slot].name[0] = '\0';
 }
 
+// A scope put on the shared list, or renamed: what to tell the user. A name
+// already there (by any case, as the CLI matches it) is refused -- two rows
+// nobody could tell apart. nullptr: nothing typed.
+static bool scopeTaken(const char* name, int but = 0) {
+  const ScopeList& sl = the_mesh.scopeList();
+  if (!strcmp(name, "*")) return true;
+  for (uint8_t i = 1; i <= sl.count; i++) if (i != but && !strcasecmp(sl.name(i), name)) return true;
+  return false;
+}
+static const char* addScope(const char* name) {
+  if (!name[0]) return nullptr;
+  if (scopeTaken(name)) return TR("Already on the list");
+  return the_mesh.addScope(name) ? TR("Scope added") : TR("The list is full");
+}
+static const char* renameScope(uint8_t idx, const char* name) {
+  if (!name[0]) return nullptr;
+  if (scopeTaken(name, idx)) return TR("Already on the list");
+  the_mesh.renameScope(idx, name);
+  return TR("Scope renamed");
+}
+
 }  // namespace radioctl

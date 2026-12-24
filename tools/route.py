@@ -123,15 +123,6 @@ def fmt_dist(m):
     return f"{m:.0f} m" if m < 1000 else f"{m / 1000:.2f} km"
 
 
-def cut_utf8(s, n):
-    b = s.encode()
-    if len(b) <= n:
-        return b
-    while n > 0 and (b[n] & 0xC0) == 0x80:
-        n -= 1
-    return b[:n]
-
-
 # ── Device ───────────────────────────────────────────────────────────────────
 
 def dev_info(dev):
@@ -217,7 +208,7 @@ def cmd_upload(args):
     if args.dry_run:
         return
 
-    from companion import DeviceError
+    from companion import DeviceError, cut_utf8
     with dev:
         if info["used"] == (1 << info["slots"]) - 1:
             sys.exit(f"The device holds {info['slots']} routes: delete one first (route.py list / delete).")

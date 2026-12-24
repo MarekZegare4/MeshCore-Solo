@@ -109,8 +109,10 @@ class SettingsScreen : public UIScreen {
 
   AccordionList _acc;
   static const int NUM_SECTIONS = 9;
-  static const int MAX_PER_SEC  = 20;
-  uint8_t _sec_items[NUM_SECTIONS][MAX_PER_SEC]; // SettingItem per (section, row)
+  // Every SettingItem in list order, section after section: each enum row and
+  // each schema setting is there at most once, so no section can run out.
+  uint8_t _items[(int)Count + settings::COUNT];
+  uint8_t _sec_start[NUM_SECTIONS];              // the section's first row in _items
   uint8_t _sec_count[NUM_SECTIONS];
   uint8_t _sec_header[NUM_SECTIONS];             // the SECTION_* enum for each section
   int     _num_sections = 0;
@@ -183,23 +185,23 @@ class SettingsScreen : public UIScreen {
   // A SCHEMA_* placeholder becomes the schema's settings of its sections, in
   // the schema's order -- so a setting added there shows here too.
   void buildSections() {
-    int cur = -1;
+    int cur = -1, n = 0;
+    auto put = [&](int item) { _items[n++] = (uint8_t)item; _sec_count[cur]++; };
     for (int i = 0; i < (int)Count; i++) {
       if (isSection(i)) {
         if (++cur >= NUM_SECTIONS) break;
         _sec_header[cur] = (uint8_t)i;
+        _sec_start[cur]  = (uint8_t)n;
         _sec_count[cur]  = 0;
       } else if (cur >= 0 && isSchemaGroup(i)) {
-        for (int k = 0; k < settings::COUNT && _sec_count[cur] < MAX_PER_SEC; k++)
+        for (int k = 0; k < settings::COUNT; k++)
           if (schemaIn(i, settings::ALL[k].section) && settings::shown(settings::ALL[k])) {
-            if (settings::ALL[k].offset == offsetof(NodePrefsFields, tz_offset_min) && _sec_count[cur] < MAX_PER_SEC - 1)
-              _sec_items[cur][_sec_count[cur]++] = (uint8_t)SET_CLOCK;
-            _sec_items[cur][_sec_count[cur]++] = (uint8_t)(SCHEMA_ITEM + k);
-            if (settings::ALL[k].offset == offsetof(NodePrefsFields, auto_lock) && _sec_count[cur] < MAX_PER_SEC)
-              _sec_items[cur][_sec_count[cur]++] = (uint8_t)LOCK_PIN;
+            if (settings::ALL[k].offset == offsetof(NodePrefsFields, tz_offset_min)) put(SET_CLOCK);
+            put(SCHEMA_ITEM + k);
+            if (settings::ALL[k].offset == offsetof(NodePrefsFields, auto_lock)) put(LOCK_PIN);
           }
-      } else if (cur >= 0 && _sec_count[cur] < MAX_PER_SEC) {
-        _sec_items[cur][_sec_count[cur]++] = (uint8_t)i;
+      } else if (cur >= 0) {
+        put(i);
       }
     }
     _num_sections = cur + 1;
@@ -268,7 +270,7 @@ class SettingsScreen : public UIScreen {
   // Resolve the accordion's selected row to a SettingItem (header → SECTION_*).
   int currentItem() const {
     const AccordionList::Row& r = _acc.selected();
-    return (r.item < 0) ? _sec_header[r.sec] : _sec_items[r.sec][r.item];
+    return (r.item < 0) ? _sec_header[r.sec] : _items[_sec_start[r.sec] + r.item];
   }
 
   bool isHomePage(int item) const {
@@ -719,6 +721,8 @@ public:
     _keep_place = false;
     _task->savePrefsIfDirty(_dirty);   // a change made before a screen opened from here
     _edit_name = false;
+    _edit_slot = -1;
+    _picker.saving = false; _picker.menu.active = false; _picker.cancel();
     _scope_mgmt_active = false;
     _scope_rename_idx = -2;
     _scope_action_menu.active = false;
@@ -762,7 +766,7 @@ public:
       // Item row
       [&](int sec, int item, int y, bool sel, int reserve) {
         _reserve = reserve;
-        int r = renderItem(display, _sec_items[sec][item], y, sel);
+        int r = renderItem(display, _items[_sec_start[sec] + item], y, sel);
         if (r > 0) mq_delay = r;
       });
 
@@ -891,8 +895,9 @@ public:
     if (_scope_rename_idx != -2) {
       auto res = _kb->handleInput(c);
       if (res == KeyboardWidget::DONE) {
-        if (_scope_rename_idx == -1) the_mesh.addScope(_kb->buf);
-        else                         the_mesh.renameScope((uint8_t)_scope_rename_idx, _kb->buf);
+        const char* said = _scope_rename_idx == -1 ? radioctl::addScope(_kb->buf)
+                                                   : radioctl::renameScope((uint8_t)_scope_rename_idx, _kb->buf);
+        if (said) _task->showAlert(said, 1200);
         _scope_rename_idx = -2;
       } else if (res == KeyboardWidget::CANCELLED) {
         _scope_rename_idx = -2;
@@ -936,7 +941,9 @@ public:
       if (c == KEY_UP)   { _scope_mgmt_sel = (_scope_mgmt_sel > 0) ? _scope_mgmt_sel - 1 : total - 1; return true; }
       if (c == KEY_DOWN) { _scope_mgmt_sel = (_scope_mgmt_sel + 1 < total) ? _scope_mgmt_sel + 1 : 0; return true; }
       if (c == KEY_ENTER) {
-        if (_scope_mgmt_sel == sl.totalCount()) {   // "+ Add scope"
+        if (_scope_mgmt_sel == sl.totalCount() && sl.count >= ScopeList::MAX_SCOPE_ENTRIES) {
+          _task->showAlert(TR("The list is full"), 1200);   // before a name is typed for nothing
+        } else if (_scope_mgmt_sel == sl.totalCount()) {   // "+ Add scope"
           _scope_rename_idx = -1;
           _kb->begin("", 23);
           _kb->prompt = TR("Scope");
@@ -1132,7 +1139,7 @@ public:
       const int page = homePageAtRow(_selected, p);
       if (left || right) {
         // The page moves to the next row; the highlight goes with it.
-        if (movePageInOrder(page, left ? -1 : 1, p)) _selected += left ? -1 : 1;
+        if (movePageInOrder(page, left ? -1 : 1, p)) _acc.follow(_acc.selected().item + (left ? -1 : 1));
         _dirty = true;
         return true;
       }

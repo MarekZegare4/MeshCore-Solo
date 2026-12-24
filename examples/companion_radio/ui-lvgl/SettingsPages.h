@@ -468,7 +468,8 @@ bool UITask::cliCommand(const char* command, char* reply, int n) {
   if (testCommand(command, reply, n)) return true;   // TestCommands.h
 #endif
   if (!settingscli::handle(*_core, command, reply, n)) return false;
-  if (_screen == SCR_SETTINGS_NAV) rebuildSchemaSettings();
+  // The open page shows the new value; a read ("get", "keys") changes nothing.
+  if (_screen == SCR_SETTINGS_NAV && !strncmp(command, "set ", 4)) rebuildSchemaSettings();
   return true;
 }
 

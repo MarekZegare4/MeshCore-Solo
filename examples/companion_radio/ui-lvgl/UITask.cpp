@@ -1938,7 +1938,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void sim_open(const char* name) {
     styleSurface(box, theme::BG);
     lv_obj_set_size(box, 304, 132);
     lv_obj_center(box);
-    profileChart(box, 120);
+    profileChart(box, 120, false);
     return;
   }
   if (!strcmp(name, "savedtrail0")) { navmap::scanTrails(); s_ui->savedTrailPopup(0); return; }

@@ -33,9 +33,8 @@ import sys
 import time
 import zlib
 
-from companion import Companion, DeviceError
+from companion import Companion, DeviceError, cli_frame
 
-CMD_RUN_CLI = 66
 RESP_CLI_REPLY = 29
 
 FIELDS = ["psram_free", "psram_total", "psram_low", "psram_big", "blocks_used", "blocks_free",
@@ -46,7 +45,7 @@ SCREENS = ["home", "chats", "contacts", "nearby", "map", "settings", "radio", "s
 
 
 def cli(dev, cmd):
-    f = dev.ask(bytes([CMD_RUN_CLI]) + cmd.encode()[:160], RESP_CLI_REPLY)
+    f = dev.ask(cli_frame(cmd), RESP_CLI_REPLY)
     return f[1:].decode(errors="replace").strip()
 
 

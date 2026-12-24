@@ -242,6 +242,27 @@ TEST_F(Nearby, LiveRowsKeptInAFullList) {
   ASSERT_EQ(cli("set share.others off"), "OK");
 }
 
+// A contact too far for a full list, sharing its position: its own row, not
+// one of somebody unknown (offered to be added).
+TEST_F(Nearby, ALiveContactPastAFullListIsStillAContact) {
+  ASSERT_EQ(cli("set share.others on"), "OK");
+  FakeNode n(207, "Far walker");
+  ASSERT_EQ(n.add(ADV_CHAT), RESP_OK);
+  for (int k = 1; k <= 35; k++) at((uint8_t)(0x80 + k), "Close", k * 0.01);
+  n.dm("[LOC] 49.40,19.95");
+  pass(500);
+  const List l = nearby();
+  EXPECT_EQ(l.count, 32);
+  const Row* w = l.find("Far walker");
+  ASSERT_NE(w, nullptr);
+  EXPECT_EQ(w->live, 1);
+  EXPECT_EQ(w->contact, 1);
+  EXPECT_EQ(w->has_key, 1);
+  EXPECT_EQ(nearby(F_FAV).find("Far walker"), nullptr) << "not a favourite";
+  n.remove();
+  ASSERT_EQ(cli("set share.others off"), "OK");
+}
+
 TEST_F(Nearby, SharesIgnoredUnlessTracked) {
   ASSERT_EQ(cli("set share.others off"), "OK");
   FakeNode n(202, "Stroller");

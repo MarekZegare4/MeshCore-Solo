@@ -1490,6 +1490,8 @@ public:
 
     _room_mode = false;
     _login_mode = false;
+    _reply_mode = _edit_mode = false;
+    _dm_fs.active = _fs.active = false;
     buildContactList();
     buildChannelList();
 

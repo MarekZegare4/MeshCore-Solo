@@ -176,7 +176,7 @@ public:
       if (mqr > 0) mq_delay = mqr;
       display.setColor(UIColor::primary_txt);
     });
-    return 2000;
+    return mq_delay > 0 ? mq_delay : 2000;
   }
 
   // Log tab: the bot's replies, newest first, one line each (the selected

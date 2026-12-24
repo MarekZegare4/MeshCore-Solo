@@ -174,6 +174,7 @@ public:
   void routePoll();
   void routeDiscRebuild();
   uint32_t routeDiscSig();
+  void routeDiscNext(char* t, size_t n);
   void routeDiscover();
   void routeDiscTries(int sel);
   void routeUseFound(int code);   // found route code >> 1; bit 0: its way back, turned round

@@ -43,7 +43,7 @@ from pathlib import Path
 
 import serial
 
-from companion import Companion, DeviceError
+from companion import Companion, DeviceError, cli_frame, cut_utf8
 
 try:
     import termios
@@ -53,7 +53,6 @@ except ImportError:   # Windows
 
 CMD_DEVICE_QUERY = 22
 RESP_DEVICE_INFO = 13
-CMD_RUN_CLI = 66
 RESP_CLI_REPLY = 29
 CLI_MIN_VER = 14
 
@@ -72,7 +71,7 @@ class Cli:
         self.dev = dev
 
     def run(self, cmd):
-        f = self.dev.ask(bytes([CMD_RUN_CLI]) + cmd.encode()[:160], RESP_CLI_REPLY)
+        f = self.dev.ask(cli_frame(cmd), RESP_CLI_REPLY)
         return f[1:].decode(errors="replace")
 
     def get(self, cmd):
@@ -226,8 +225,7 @@ def get_waypoints(cli):
 
 
 def fit_label(name):
-    b = re.sub(r"\s+", " ", name or "").strip().encode()[:WPT_LABEL]
-    return b.decode(errors="ignore").strip()   # a letter cut in two is dropped
+    return cut_utf8(re.sub(r"\s+", " ", name or "").strip(), WPT_LABEL).decode().strip()
 
 
 def add_waypoints(cli, wpts, report):
@@ -689,8 +687,13 @@ def cmd_export(args):
     with dev:
         cli = Cli(dev)
         run_steps(export_steps(dev, cli, info, out, password, args), print)
-    name = args.file or "solo-backup_{}_{}.json".format(
-        re.sub(r"[^\w.-]+", "_", out["identity"]["name"] or "device")[:24], datetime.date.today().isoformat())
+    name = args.file
+    if not name:   # never over an earlier one of the same day
+        base = "solo-backup_{}_{}".format(
+            re.sub(r"[^\w.-]+", "_", out["identity"]["name"] or "device")[:24], datetime.date.today().isoformat())
+        name, k = f"{base}.json", 2
+        while Path(name).exists():
+            name, k = f"{base}_{k}.json", k + 1
     f = ({"format": FORMAT, "version": 2, "saved": out["saved"], "device": out["device"], "name": out["identity"]["name"],
           "encrypted": seal(out, password)} if password else out)
     Path(name).write_text(json.dumps(f, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -789,7 +792,7 @@ def apply_steps(dev, cli, d, want, tally, args):
             def put_channel(c=c):
                 f = bytearray(50)
                 f[0], f[1] = CMD_SET_CHANNEL, c["idx"]
-                name = c["name"].encode()[:31]
+                name = cut_utf8(c["name"], 31)
                 f[2:2 + len(name)] = name
                 f[34:50] = bytes.fromhex(c["secret"])[:16].ljust(16, b"\0")
                 try:
@@ -904,11 +907,11 @@ def apply_steps(dev, cli, d, want, tally, args):
                 for sl in range(slots):   # already there (a run before this one broke later): left
                     if used & (1 << sl):
                         g = dev.ask(bytes([CMD_ROUTE, R_GET, sl]), CMD_ROUTE)
-                        if struct.unpack_from("<H", g, 3)[0] == len(r["points"]) and g[10:].decode(errors="replace") == r["name"]:
+                        if struct.unpack_from("<H", g, 3)[0] == len(r["points"]) and g[10:] == cut_utf8(r["name"], 23):
                             return
                 n = len(r["points"])
                 try:
-                    dev.ask(bytes([CMD_ROUTE, R_BEGIN, 0xFF, n & 0xFF, n >> 8, r["flags"] & 1]) + r["name"].encode()[:23], CMD_ROUTE)
+                    dev.ask(bytes([CMD_ROUTE, R_BEGIN, 0xFF, n & 0xFF, n >> 8, r["flags"] & 1]) + cut_utf8(r["name"], 23), CMD_ROUTE)
                 except DeviceError as e:
                     if e.code is None:
                         raise
@@ -922,12 +925,14 @@ def apply_steps(dev, cli, d, want, tally, args):
                         dev.ask(f, RESP_OK)
                     dev.ask(bytes([CMD_ROUTE, R_END]), CMD_ROUTE)
                     tally["ok"] += 1
-                except DeviceError:
+                except DeviceError as e:
                     try:
                         dev.ask(bytes([CMD_ROUTE, R_ABORT]), RESP_OK)
                     except DeviceError:
                         pass
-                    raise
+                    if e.code is None:
+                        raise
+                    refused("no room" if e.code == ERR_TABLE_FULL else e, f"route {r['name']}")
             s.append((f"route {r['name']}", put_route))
 
     if "wifi" in want:

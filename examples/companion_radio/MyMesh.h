@@ -570,6 +570,9 @@ public:
     float lo, hi; radio_driver.getFreqBounds(lo, hi);
     return isValidRepeaterProfile(_prefs.repeater_freq, _prefs.repeater_bw, _prefs.repeater_sf, _prefs.repeater_cr, lo, hi);
   }
+  // The radio is on that profile now, and the frequency it's on.
+  bool onRepeaterProfile() const { return repeating() && _prefs.repeater_use_profile && repeaterProfileValid(); }
+  float radioFreq() const { return onRepeaterProfile() ? _prefs.repeater_freq : _prefs.freq; }
   // Load the radio with the correct params for the current mode: the repeater
   // profile when relaying with a valid dedicated profile, otherwise the
   // companion's own params. Single source of truth, used at boot and whenever

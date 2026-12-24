@@ -47,6 +47,12 @@ static bool applyLayer(int i) {
   s_cache.invalidate();
   return true;
 }
+// The map as set (Map tools), before any view of it: the map, Home's minimap.
+static void applySettings() {
+  s_trails_on = lvport::trailsOn();
+  applyLayer(lvport::mapLayer());   // (a download running in another: that one, until it's done)
+  s_provider = lvport::vectorOn() ? (TileProvider*)&s_vector : &s_raster;
+}
 static const uint32_t     AVG_TILE_BYTES = 22 * 1024;   // OpenTopoMap-ish, for the size estimate
 
 // Hand a tile to the decoder (on the other core); false while one is in flight.
@@ -842,9 +848,7 @@ void UITask::openMap(bool nav) {
 
 void UITask::showMap(bool frame) {
   _screen = SCR_MAP;
-  mapview::s_trails_on = lvport::trailsOn();
-  mapview::applyLayer(lvport::mapLayer());   // (a download running in another: that one, until it's done)
-  mapview::s_provider = lvport::vectorOn() ? (mapview::TileProvider*)&mapview::s_vector : &mapview::s_raster;
+  mapview::applySettings();
   mapLiveBegin();
   mapview::s_available = lvport::mountStorage() && mapview::s_provider->available();
   if (_map_z == 0) {   // first open: own position, else the node's own advert position, else Poland
@@ -1410,7 +1414,8 @@ void UITask::mapZoom(int delta) {
   int z = _map_z + delta;
   if (z < mapview::MIN_Z || z > mapview::MAX_Z) return;
   double f = delta > 0 ? 2.0 : 0.5;
-  _map_cx *= f; _map_cy *= f;
+  const double bias = mapCenterBias();   // about the middle of what shows, not of what the bar covers
+  _map_cx *= f; _map_cy = (_map_cy - bias) * f + bias;
   _map_z = z;
   layoutMap();
 }
@@ -1893,7 +1898,7 @@ void UITask::refreshDownloadPopup() {
   using mapview::TileDownloader;
   TileDownloader& dl = mapview::s_dl;
   const char* host = shortHost(dl.sourceHost());
-  char info[64] = "", sub[96] = "", err[96] = "";
+  char info[64] = "", sub[160] = "", err[160] = "";
   if (dl.active()) {
     lv_obj_set_hidden(_dl_job_row, true);
     bool connecting = dl.state() == TileDownloader::CONNECTING;
@@ -1951,7 +1956,7 @@ void UITask::mapDownloadResume() {
   if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) { showToast(TR("Pick a WiFi network first - Settings > WiFi"), 3000); return; }
   if (!lvport::mountStorage()) { showToast(TR("No SD card")); return; }
   crashlog::note("tiles download");
-  if (!mapview::s_dl.start(a, ssid, pass)) { showToast(mapview::s_dl.message()); return; }
+  if (!mapview::s_dl.resume(ssid, pass)) { showToast(mapview::s_dl.message()); return; }
   refreshDownloadPopup();
 }
 
@@ -2054,7 +2059,7 @@ void UITask::mapDownloadTick() {
     if (st == mapview::TileDownloader::DONE)
       mapview::s_areas.setFlag(mapview::s_areas.find(dl.area()), mapview::AreaStore::F_COMPLETE, true);
     if (st != mapview::TileDownloader::CANCELLED && !_dl_overlay) {   // Stop was theirs; the popup says it itself
-      char t[64];
+      char t[128];
       snprintf(t, sizeof(t), TR("Map download: %s, %lu new tiles"), dl.message(), (unsigned long)dl.downloaded());
       showToast(t, 4000);
     }

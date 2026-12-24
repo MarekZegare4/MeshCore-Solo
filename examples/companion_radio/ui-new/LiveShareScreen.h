@@ -19,6 +19,7 @@ class LiveShareScreen : public UIScreen {
   bool       _dirty  = false;
   int        _sel    = 0;
   int        _scroll = 0;
+  bool       _picking = false;   // the target's picker is open (Messages)
   PopupMenu  _gps_ask;
 
   enum Kind : uint8_t { K_TRACK, K_AUTO, K_DURATION, K_TARGET, K_SCOPE, K_MOVE, K_GAP, K_HB };
@@ -41,7 +42,11 @@ class LiveShareScreen : public UIScreen {
 public:
   LiveShareScreen(UITask* task, NodePrefs* prefs) : _task(task), _prefs(prefs) {}
 
-  void onShow() override { _dirty = false; _sel = 0; _scroll = 0; _gps_ask.active = false; }
+  void onShow() override {
+    if (!_picking) _sel = _scroll = 0;   // back from the target's picker: the same row
+    _picking = _dirty = false;
+    _gps_ask.active = false;
+  }
 
   // Resolve the configured target's display name (channel name or contact name).
   void currentTargetName(char* buf, int n) {
@@ -141,7 +146,12 @@ public:
         _task->restartLocShareClock();   // a new length starts the clock over (no extra [LOC] send)
         _dirty = true; break;
       case K_TARGET:
-        if (enter) { _task->pickLocShareTarget(); return; }  // full chooser
+        if (enter) {   // full chooser
+          _task->savePrefsIfDirty(_dirty);
+          _picking = true;
+          _task->pickLocShareTarget();
+          return;
+        }
         cycleTarget(dir); _dirty = true;                     // L/R quick cycle
         break;
       case K_SCOPE: {

@@ -341,6 +341,7 @@ public:
     const uint8_t len = back ? f.back_len : f.out_len;
     const uint8_t* p = back ? f.back : f.out;
     const int hops = hopsOf(len), size = (len >> 6) + 1;
+    if (hops > FOUND_HOPS) return false;   // only its first hops were kept
     cancelTrace();
     _n = 0;
     for (int h = 0; h < hops && h < MAX_HOPS; h++) loadHash(&p[(back ? hops - 1 - h : h) * size], size);

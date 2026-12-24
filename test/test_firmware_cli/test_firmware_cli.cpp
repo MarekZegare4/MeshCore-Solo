@@ -849,7 +849,15 @@ TEST(CompanionCli, GpsPeriodOffTheMenuShowsAsItIs) {
   EXPECT_EQ(cli("set gps.interval 5 min"), "OK");   // a step: the extra choice goes
   EXPECT_EQ(cli("gps period"), "> 300");
   EXPECT_EQ(split(cli("opts gps.interval"), '|').size(), 9u);
-  EXPECT_EQ(cli("set gps.interval 2 min"), "Error, one of: Always on, 1 min, 5 min, 15 min, 30 min, 1 h");
+  // What one device shows, another takes (a backup's way back).
+  EXPECT_EQ(cli("set gps.interval 2 min"), "OK");
+  EXPECT_EQ(cli("gps period"), "> 120");
+  EXPECT_EQ(cli("set gps.interval 2 h"), "OK");
+  EXPECT_EQ(cli("gps period"), "> 7200");
+  EXPECT_EQ(cli("set gps.interval 90 s"), "OK");
+  EXPECT_EQ(cli("gps period"), "> 90");
+  const std::string err = "Error, one of: Always on, 1 min, 90 s, 5 min, 15 min, 30 min, 1 h";
+  for (const char* bad : { "2 days", "25 h", "-1 min", "120 s", "min", "2" }) EXPECT_EQ(cli(std::string("set gps.interval ") + bad), err) << bad;
   EXPECT_EQ(cli("gps period 0"), "OK");
   EXPECT_EQ(cli("gps off"), "OK");
 }
@@ -872,6 +880,31 @@ TEST(CompanionCli, GpsOnOffIsTheSwitch) {
   EXPECT_EQ(get("gps"), "on");
   EXPECT_EQ(cli("gps off"), "OK");
   EXPECT_EQ(get("gps"), "off");
+}
+
+// What the app sends is held to the same limits as at the next start; a
+// contact's frame cut short, or with a route longer than one can be, is refused.
+TEST(Companion, FramesOutOfRange) {
+  Frame f{ 21 };   // CMD_SET_TUNING_PARAMS: rx delay, airtime factor, in thousandths
+  for (uint32_t v : { 50000u, 4000000000u }) for (int k = 0; k < 4; k++) f.push_back((uint8_t)(v >> (8 * k)));
+  EXPECT_EQ(ask(f)[0], RESP_OK);
+  EXPECT_FLOAT_EQ(the_mesh.getNodePrefs()->rx_delay_base, 20.0f);
+  EXPECT_FLOAT_EQ(the_mesh.getNodePrefs()->airtime_factor, 9.0f);
+  the_mesh.getNodePrefs()->rx_delay_base = 0;
+  the_mesh.getNodePrefs()->airtime_factor = 1;
+
+  Frame c{ CMD_ADD_UPDATE_CONTACT };
+  const Frame key = testKey(0xC7);
+  c.insert(c.end(), key.begin(), key.end());
+  c.insert(c.end(), { ADV_CHAT, 0, 0xFF });
+  EXPECT_EQ(ask(c)[0], RESP_ERR);
+  c.insert(c.end(), 64 + 32 + 4, 0);
+  c[1 + 32 + 2] = 0x7F;   // 63 hops of 2 bytes
+  EXPECT_EQ(ask(c)[0], RESP_ERR);
+  EXPECT_FALSE(startsWith(cli("hist dm c7414243 0"), "> 0|x"));
+  c[1 + 32 + 2] = 0xFF;
+  EXPECT_EQ(ask(c)[0], RESP_OK);
+  removeContact(0xC7);
 }
 
 TEST(CompanionCli, BleName) {

@@ -132,14 +132,17 @@ public:
 
   // `force`: fetch every tile again (a refresh), not only the missing ones.
   // `trails`: 1 / 0 with or without the trails overlay, -1 as the map's toggle.
-  bool start(const TileArea& a, const char* ssid, const char* pass, bool force = false, int trails = -1) {
+  // `from`: a refresh cut short goes on past its first `from` tiles.
+  bool start(const TileArea& a, const char* ssid, const char* pass, bool force = false, int trails = -1, uint32_t from = 0) {
     if (active()) return false;
+    _from = force ? from : 0;
+    _first_fail = UINT32_MAX;
     if (_lv_fetching) { lvport::fetchAbandon(); _lv_fetching = false; }   // the job takes the fetcher
     _lv_state = LV_IDLE;
     loadSource();
     _area = a;
     if (_area.zmax > _src_zmax) _area.zmax = _src_zmax;   // the server has nothing finer
-    if (_area.zmin > _area.zmax) { fail("The server has no finer zoom: zoom out"); return false; }
+    if (_area.zmin > _area.zmax) { fail(TR("The server has no finer zoom: zoom out")); return false; }
     _trails = trails < 0 ? s_trails_on : trails > 0;
     _force = force;
     _layer = 0;
@@ -159,7 +162,7 @@ public:
     _last_ok_ms = millis();
     _placeholder_hash = 0; _placeholder_hits = 0;
     _msg[0] = '\0';
-    if (_total == 0 || _total > (_trails ? 2 : 1) * MAX_TILES) { fail("Area too large: use the PC tool"); return false; }
+    if (_total == 0 || _total > (_trails ? 2 : 1) * MAX_TILES) { fail(TR("Area too large: use the PC tool")); return false; }
     writeAttribution();
     writeJob(_area);
     _z = _area.zmin;
@@ -172,10 +175,17 @@ public:
     return true;
   }
 
+  // The unfinished job as it was started: a refresh stays one, with or
+  // without the trails as chosen then.
+  bool resume(const char* ssid, const char* pass) {
+    TileArea a;
+    return savedJob(a) && start(a, ssid, pass, _job_force, _job_trails, _job_from);
+  }
+
   void cancel() {
     if (!active()) return;
     if (_fetching) { lvport::fetchAbandon(); _fetching = false; }
-    finish(CANCELLED, "Cancelled");
+    finish(CANCELLED, TR("Cancelled"));
   }
 
   // ── Live tiles ──
@@ -206,7 +216,7 @@ public:
     auto same = [&](const LiveTile& t) { return t.z == z && t.x == x && t.y == y && t.layer == layer; };
     if (_lv_fetching && same(_lv_cur)) return;
     for (int i = 0; i < _lv_n; i++) if (same(_lv_q[i])) return;
-    for (const LiveTile& f : _lv_failed) if (same(f)) return;
+    for (const LiveTile& f : _lv_failed) if (same(f) && millis() - f.at < LV_AGAIN_MS) return;
     if (_lv_n >= LV_QUEUE) return;
     LiveTile& t = _lv_q[_lv_n++];
     t.z = (int16_t)z; t.x = x; t.y = y; t.layer = layer;
@@ -224,7 +234,7 @@ public:
     if (_state == CONNECTING) {
       int ns = lvport::netState();
       if (ns == lvport::NET_UP) { _state = RUNNING; return; }
-      if (ns == lvport::NET_FAILED || millis() - _connect_started > 20000) finish(FAILED, "WiFi: can't connect");
+      if (ns == lvport::NET_FAILED || millis() - _connect_started > 20000) finish(FAILED, TR("WiFi: can't connect"));
       return;
     }
     if (_state != RUNNING) return;
@@ -235,7 +245,7 @@ public:
         if (millis() - _last_start < 60000) return;
         lvport::fetchAbandon();   // hung past every timeout: give up on this tile
         _fetching = false;
-        tileFailed("Request hung (60 s)", false);
+        tileFailed(TR("Request hung (60 s)"), false);
         return;
       }
       _fetching = false;
@@ -243,27 +253,34 @@ public:
       if (r > 0) {
         size_t len = 0;
         const uint8_t* data = lvport::fetchData(len);
-        if (!looksLikeImage(data, len)) reason = "server didn't send a tile";   // an error page: passing too
+        if (!looksLikeImage(data, len)) reason = TR("server didn't send a tile");   // an error page: passing too
         else {
+          const int ink = _layer == 1 ? pngHasInk(data, len) : 0;
+          if (ink < 0) {   // damaged, or no memory to look: later
+            lvport::fetchRelease();
+            _refused = 0;
+            tileFailed(TR("Trails: a damaged tile"), true);
+            return;
+          }
           if (_layer == 1) {   // trails: the overlay, or an empty marker
-            if (!writeTrails(_z, _x, _y, data, len)) { lvport::fetchRelease(); finish(FAILED, "Can't write to the SD card"); return; }
+            if (!writeTrails(_z, _x, _y, data, ink ? len : 0)) { lvport::fetchRelease(); finish(FAILED, TR("Can't write to the SD card")); return; }
             tileOk();
           }
           else if (isNoTilePicture(data, len)) { _skipped++; if (_round) _failed--; _consec_fail = 0; _tries = 0; _last_ok_ms = millis(); }   // "no tile here": nothing to keep
-          else if (isPlaceholder(data, len)) { lvport::fetchRelease(); finish(FAILED, "Server sends a placeholder (blocked / key?)"); return; }
-          else if (!writeTile(_z, _x, _y, data, len)) { lvport::fetchRelease(); finish(FAILED, "Can't write to the SD card"); return; }
+          else if (isPlaceholder(data, len)) { lvport::fetchRelease(); finish(FAILED, TR("Server sends a placeholder (blocked / key?)")); return; }
+          else if (!writeTile(_z, _x, _y, data, len)) { lvport::fetchRelease(); finish(FAILED, TR("Can't write to the SD card")); return; }
           else tileOk();
           lvport::fetchRelease();
           advance();
           return;
         }
       }
-      if (!reason) reason = r == -403 || r == -401 ? "server refused (403)" : lvport::fetchError()[0] ? lvport::fetchError() : "download failed";
-      char why[48];
-      snprintf(why, sizeof(why), "%s%s", _layer ? "Trails: " : "", reason);
+      if (!reason) reason = r == -403 || r == -401 ? TR("server refused (403)") : lvport::fetchError()[0] ? lvport::fetchError() : TR("download failed");
+      char why[80];
+      snprintf(why, sizeof(why), _layer ? TR("Trails: %s") : "%s", reason);
       lvport::fetchRelease();
       if (r == -403 || r == -401) {   // refused: no point asking again
-        if (++_refused >= 10) { finish(FAILED, "Server refused (403)"); return; }
+        if (++_refused >= 10) { finish(FAILED, TR("Server refused (403)")); return; }
         tileFailed(why, true);
         return;
       }
@@ -284,7 +301,7 @@ public:
         static const uint8_t WAIT_S[RETRIES] = { 2, 8, 30 };
         _last_start = millis() + WAIT_S[_tries] * 1000u;
         _tries++;
-        snprintf(_msg, sizeof(_msg), "%s - retrying", why);
+        snprintf(_msg, sizeof(_msg), TR("%s - retrying"), why);
         return;
       }
       tileFailed(why, r != -1);
@@ -303,25 +320,27 @@ public:
           _consec_fail = 0;
           _last_start = millis() + RETRY_WAIT_S[_round] * 1000u;
           _round++;
-          snprintf(_msg, sizeof(_msg), "Retrying %u missing tiles (%d of %d)", (unsigned)_fl_n, _round, RETRY_ROUNDS);
+          snprintf(_msg, sizeof(_msg), TR("Retrying %u missing tiles (%d of %d)"), (unsigned)_fl_n, _round, RETRY_ROUNDS);
           nextRetry();
           return;
         }
-        char m[48];
-        if (_failed) snprintf(m, sizeof(m), "Done, %lu missing - download again", (unsigned long)_failed);
-        finish(DONE, _failed ? m : "Done");
+        char m[80];
+        if (_failed) snprintf(m, sizeof(m), TR("Done, %lu missing - download again"), (unsigned long)_failed);
+        finish(DONE, _failed ? m : TR("Done"));
         return;
       }
       char path[96];
       tilePath(path, sizeof(path), _z, _x, _y, _layer);
       struct stat st;
+      if (_force && _round == 0 && processed() < _from) { _skipped++; advance(); continue; }   // refreshed before it was cut short
       if (!_force && stat(path, &st) == 0 && (st.st_size > 0 || _layer == 1)) { _skipped++; advance(); continue; }   // an empty trails file counts
+      if (_force && _round == 0 && processed() >= _job_kept + JOB_EVERY) writeJob(_area);
       if ((int32_t)(millis() - _last_start) < (int32_t)_gap_ms) return;   // be gentle with the server (a retry waits longer)
       char url[320];
       buildUrl(url, sizeof(url), _z, _x, _y, _layer);
       int r = lvport::fetchStart(url);
       if (r > 0) { _fetching = true; _last_start = millis(); }
-      else if (r < 0) finish(FAILED, "Out of memory (download task)");
+      else if (r < 0) finish(FAILED, TR("Out of memory (download task)"));
       return;
     }
   }
@@ -337,6 +356,8 @@ private:
   bool     _fetching = false;
   bool     _trails = false;    // this job fetches the trails overlay too
   bool     _force = false;     // refetches tiles already on the card
+  uint32_t _from = 0;          // of those, the first ones done before a break
+  uint32_t _first_fail = UINT32_MAX;   // the first tile that failed: a break goes back to it
   uint8_t  _layer = 0;         // of the current tile: 0 the base map, 1 its trails
   // A tile that doesn't come is asked for again (RETRIES, spaced out, when
   // there was no answer), then noted in _fl for the retry rounds at the end.
@@ -362,15 +383,21 @@ private:
   char     _attr[128] = "";   // as MapLayer::attr
   char     _host[48] = "";
   int      _src_zmax = 17;
-  char     _msg[64] = "";
+  char     _msg[96] = "";
   TileArea _job = {0, 0, 0, 0, 0, 0};
   bool     _has_job = false, _job_checked = false;
+  bool     _job_force = false;
+  int      _job_trails = -1;   // as start()'s
+  uint32_t _job_from = 0;      // a refresh: the tiles done
+  uint32_t _job_kept = 0;      // processed() when it was last written
+  static const uint32_t JOB_EVERY = 64;   // a refresh's progress kept this often
 
   // Live tiles
-  struct LiveTile { int16_t z = -1; uint8_t layer = 0; int32_t x = 0, y = 0; };   // layer: 0 base, 1 trails
+  struct LiveTile { int16_t z = -1; uint8_t layer = 0; int32_t x = 0, y = 0; uint32_t at = 0; };   // layer: 0 base, 1 trails; at: when it failed
   enum LiveState : uint8_t { LV_IDLE, LV_CONNECTING, LV_UP, LV_BACKOFF };
   static const int LV_QUEUE = 8, LV_FAILED = 16, LV_DONE = 8;
   static const uint32_t LV_IDLE_MS = 60000;
+  static const uint32_t LV_AGAIN_MS = 5 * 60000;   // a tile that failed is asked for again after this
   bool      _live = false;
   LiveState _lv_state = LV_IDLE;
   char      _lv_ssid[33] = "", _lv_pass[65] = "";
@@ -381,7 +408,9 @@ private:
   uint32_t  _lv_since = 0;   // connect start / back-off end / last activity while up
 
   void liveFailed(const LiveTile& t) {
-    _lv_failed[_lv_failed_next++ % LV_FAILED] = t;
+    LiveTile& f = _lv_failed[_lv_failed_next++ % LV_FAILED];
+    f = t;
+    f.at = millis();
     if (++_lv_consec_fail >= 3) {   // the server or the network is down: pause
       _lv_consec_fail = 0;
       _lv_state = LV_BACKOFF;
@@ -431,7 +460,8 @@ private:
       char lpath[80];
       LiveCache::tilePath(lpath, sizeof(lpath), _lv_cur.z, _lv_cur.x, _lv_cur.y, _layer_id);
       if (_lv_cur.layer == 1) {   // trails over a tile already shown
-        if (r > 0 && looksLikeImage(data, len) && writeTrails(_lv_cur.z, _lv_cur.x, _lv_cur.y, data, len)) {
+        const int ink = r > 0 && looksLikeImage(data, len) ? pngHasInk(data, len) : -1;
+        if (ink >= 0 && writeTrails(_lv_cur.z, _lv_cur.x, _lv_cur.y, data, ink ? len : 0)) {
           _lv_consec_fail = 0;
           if (_lv_done_n < LV_DONE) _lv_done[_lv_done_n++] = _lv_cur;
         } else {
@@ -467,6 +497,7 @@ private:
     _state = s;
     lvport::netEnd();
     if (s == DONE) discardJob();   // anything else stays resumable
+    else if (_force) writeJob(_area);
   }
 
   void jobPath(char* out, size_t n) const { snprintf(out, n, "%s/.job", _root); }
@@ -475,24 +506,35 @@ private:
     char path[64];
     jobPath(path, sizeof(path));
     makeParents(path);
-    if (FILE* f = fopen(path, "w")) {
-      fprintf(f, "%.6f %.6f %.6f %.6f %d %d\n", a.lon0, a.lat0, a.lon1, a.lat1, a.zmin, a.zmax);
-      fclose(f);
+    _job_kept = processed() < _from ? _from : processed();
+    _job_force = _force;
+    _job_trails = _trails ? 1 : 0;
+    _job_from = !_force ? 0 : processed() < _from ? _from : processed() < _first_fail ? processed() : _first_fail;
+    if (FILE* f = cardfile::begin(path)) {
+      const bool ok = fprintf(f, "%.6f %.6f %.6f %.6f %d %d %d %d %lu\n", a.lon0, a.lat0, a.lon1, a.lat1, a.zmin, a.zmax,
+                              _job_force ? 1 : 0, _job_trails, (unsigned long)_job_from) > 0;
+      cardfile::finish(f, path, ok);
     }
     _job = a;
     _has_job = true;
     _job_checked = true;
   }
 
-  bool readJob(TileArea& a) const {
+  bool readJob(TileArea& a) {
     char path[64];
     jobPath(path, sizeof(path));
+    cardfile::recover(path);
     FILE* f = fopen(path, "r");
     if (!f) return false;
     TileArea t;
-    int n = fscanf(f, "%lf %lf %lf %lf %d %d", &t.lon0, &t.lat0, &t.lon1, &t.lat1, &t.zmin, &t.zmax);
+    int force = 0, trails = -1;   // older jobs end at the zooms
+    unsigned long from = 0;
+    int n = fscanf(f, "%lf %lf %lf %lf %d %d %d %d %lu", &t.lon0, &t.lat0, &t.lon1, &t.lat1, &t.zmin, &t.zmax, &force, &trails, &from);
     fclose(f);
-    if (n != 6 || t.zmin < 0 || t.zmax > 20 || t.zmin > t.zmax) return false;
+    _job_force = force == 1;
+    _job_trails = trails;
+    _job_from = (uint32_t)from;
+    if (n < 6 || t.zmin < 0 || t.zmax > 20 || t.zmin > t.zmax) return false;
     a = t;
     return true;
   }
@@ -518,11 +560,12 @@ private:
     if (_round) {
       _fl[_fl_keep++] = { _x, _y, (int16_t)_z, _layer };   // left for the next round
     } else {
+      if (_first_fail == UINT32_MAX) _first_fail = processed();
       _failed++;
       if (!_fl) _fl = psramBuf<FailedTile>(FAIL_LIST);
       if (_fl && _fl_n < FAIL_LIST) _fl[_fl_n++] = { _x, _y, (int16_t)_z, _layer };
     }
-    if (millis() - _last_ok_ms > GIVE_UP_MS) { finish(FAILED, "Server not answering - resume later"); return; }
+    if (millis() - _last_ok_ms > GIVE_UP_MS) { finish(FAILED, TR("Server not answering - resume later")); return; }
     if (answered) { _consec_fail = 0; advance(); return; }
     if (_consec_fail < 255) _consec_fail++;
     if (_consec_fail >= 3) {
@@ -530,7 +573,7 @@ private:
       if (wait_s > 60) wait_s = 60;
       _last_start = millis() + wait_s * 1000u;
       size_t o = strlen(_msg);
-      snprintf(_msg + o, sizeof(_msg) - o, " - pause %lus", (unsigned long)wait_s);
+      snprintf(_msg + o, sizeof(_msg) - o, TR(" - pause %lus"), (unsigned long)wait_s);
     }
     advance();
   }
@@ -631,11 +674,12 @@ private:
     return false;
   }
 
-  // A trails tile: as fetched when something is drawn on it, else 0 bytes.
+  // A trails tile: as fetched when something is drawn on it (pngHasInk()),
+  // else 0 bytes.
   bool writeTrails(int z, int x, int y, const uint8_t* d, size_t n) {
     char path[96];
     tilePath(path, sizeof(path), z, x, y, 1);
-    return pngHasInk(d, n) ? writeFile(path, d, n) : writeFile(path, d, 0);
+    return writeFile(path, d, n);
   }
 
   bool writeTile(int z, int x, int y, const uint8_t* d, size_t n) {

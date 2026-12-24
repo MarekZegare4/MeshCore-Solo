@@ -466,26 +466,25 @@ void UITask::setAlarm(int which, int v) {
 void UITask::showRing(const char* text) {
   using namespace clockview;
   wake();
-  if (!s_ring) {
-    s_ring = lv_obj_create(lv_layer_top());
-    lv_obj_remove_style_all(s_ring);
-    lv_obj_set_size(s_ring, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_style_bg_color(s_ring, lv_color_hex(theme::BG), 0);
-    lv_obj_set_style_bg_opa(s_ring, LV_OPA_COVER, 0);
-    lv_obj_set_clickable(s_ring, true);
-    lv_obj_set_flex_flow(s_ring, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(s_ring, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_row(s_ring, 14, 0);
-    label(s_ring, LV_SYMBOL_BELL, THEME_FONT_LARGE, theme::ACCENT);
-    s_ring_lbl = label(s_ring, "", THEME_FONT_LARGE, theme::TEXT);
-    lv_obj_t* b = lv_button_create(s_ring);
-    lv_obj_set_size(b, 200, 56);
-    lv_obj_set_style_shadow_width(b, 0, 0);
-    lv_obj_set_style_radius(b, theme::RADIUS, 0);
-    lv_obj_add_event_cb(b, onRingDismiss, LV_EVENT_CLICKED, NULL);
-    lv_obj_center(label(b, TR("Dismiss"), THEME_FONT_LARGE, theme::TEXT));
-    stylePrimary(b);
-  }
+  if (s_ring) lv_obj_delete(s_ring);   // built anew: the language and the accent as they are now
+  s_ring = lv_obj_create(lv_layer_top());
+  lv_obj_remove_style_all(s_ring);
+  lv_obj_set_size(s_ring, LV_PCT(100), LV_PCT(100));
+  lv_obj_set_style_bg_color(s_ring, lv_color_hex(theme::BG), 0);
+  lv_obj_set_style_bg_opa(s_ring, LV_OPA_COVER, 0);
+  lv_obj_set_clickable(s_ring, true);
+  lv_obj_set_flex_flow(s_ring, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_flex_align(s_ring, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_row(s_ring, 14, 0);
+  label(s_ring, LV_SYMBOL_BELL, THEME_FONT_LARGE, theme::ACCENT);
+  s_ring_lbl = label(s_ring, "", THEME_FONT_LARGE, theme::TEXT);
+  lv_obj_t* b = lv_button_create(s_ring);
+  lv_obj_set_size(b, 200, 56);
+  lv_obj_set_style_shadow_width(b, 0, 0);
+  lv_obj_set_style_radius(b, theme::RADIUS, 0);
+  lv_obj_add_event_cb(b, onRingDismiss, LV_EVENT_CLICKED, NULL);
+  lv_obj_center(label(b, TR("Dismiss"), THEME_FONT_LARGE, theme::TEXT));
+  stylePrimary(b);
   lv_label_set_text(s_ring_lbl, text);
   lv_obj_set_hidden(s_ring, false);
   lv_obj_move_foreground(s_ring);   // over the lock screen too

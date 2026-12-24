@@ -126,7 +126,10 @@ void UITask::channelAction(uint8_t act) {
       prefsSave();
       if (s_fav_btn) styleSelected(s_fav_btn, on);
       showToast(on ? TR("Added to favourites") : TR("Removed from favourites"), 1200);
-      if (_screen == SCR_CHATS) { buildChats(); channelMenu(idx); }   // list order / star
+      if (_screen == SCR_CHATS) {   // list order / star
+        refreshChats();
+        if (!_nav_overlay) channelMenu(idx);
+      }
       break;
     }
     case A_READ:

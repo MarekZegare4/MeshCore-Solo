@@ -49,6 +49,7 @@ class LocatorScreen : public UIScreen {
     bool     fav;             // person is a favourite — ★ on the row, as in every other list
   };
   static const int TARGET_MAX = 40;
+  static_assert(WaypointStore::CAPACITY < TARGET_MAX / 2, "the waypoints' places leave few for people");
   Target _targets[TARGET_MAX];
   int    _target_n = 0;
 
@@ -239,18 +240,21 @@ public:
     none.kind = 2; none.lat = 0; none.lon = 0; none.ts = 0; none.live = false; none.fav = false;
     memset(none.key, 0, 6);
     snprintf(none.name, sizeof(none.name), "%s", TR("(none)"));
-    for (int idx = MAX_ANON_CONTACTS; _target_n < TARGET_MAX; idx++) {
+    // The waypoints come last but keep their places: on a busy mesh the
+    // contacts with a position would take them all.
+    WaypointStore& wp = _task->waypoints();
+    const int people_max = TARGET_MAX - wp.count();
+    for (int idx = MAX_ANON_CONTACTS; _target_n < people_max; idx++) {
       ContactInfo c;
       if (!the_mesh.getContactByIdx(idx, c)) break;
       if (!contactctl::favourite(c)) continue;
       addPersonTarget(c.id.pub_key, c.name, /*require_position=*/false, true);
     }
-    for (int idx = MAX_ANON_CONTACTS; _target_n < TARGET_MAX; idx++) {
+    for (int idx = MAX_ANON_CONTACTS; _target_n < people_max; idx++) {
       ContactInfo c;
       if (!the_mesh.getContactByIdx(idx, c)) break;
       addPersonTarget(c.id.pub_key, c.name, /*require_position=*/true, contactctl::favourite(c));
     }
-    WaypointStore& wp = _task->waypoints();
     for (int i = 0; i < wp.count() && _target_n < TARGET_MAX; i++) {
       const Waypoint& w = wp.at(i);
       Target& t = _targets[_target_n++];

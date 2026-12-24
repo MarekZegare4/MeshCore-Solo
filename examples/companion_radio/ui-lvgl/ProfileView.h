@@ -13,17 +13,19 @@ static PSRAM_BSS trailprofile::Sampler s_prof;   // what the chart on screen sho
 static PSRAM_BSS chart::Chart s_chart;
 static char s_under[3][12];
 
-static void distText(float m, char* out, size_t n) {
-  if (m < 1000) snprintf(out, n, "%d m", (int)lroundf(m));
-  else snprintf(out, n, "%.1f km", m / 1000.0f);
-}
+static bool s_imp = false;   // feet and miles
+
+static void distText(float m, char* out, size_t n) { geo::fmtDist(out, (int)n, m / 1000.0f, s_imp, true); }
+static int height(float m) { return (int)lroundf(s_imp ? m * 3.28084f : m); }
+static const char* unit() { return s_imp ? "ft" : "m"; }
 
 }  // namespace profileview
 
 // The chart, `h` tall, into `parent`, for what s_prof holds; nothing when
 // the trail has no heights. Returns the chart, or null.
-static lv_obj_t* profileChart(lv_obj_t* parent, int h) {
+static lv_obj_t* profileChart(lv_obj_t* parent, int h, bool imperial) {
   using namespace profileview;
+  s_imp = imperial;
   if (!s_prof.st.any || s_prof.n < 2) return nullptr;
   chart::Chart& c = s_chart;
   c = chart::Chart();
@@ -31,12 +33,12 @@ static lv_obj_t* profileChart(lv_obj_t* parent, int h) {
   c.n = s_prof.n;
   c.spaced = true;
   for (int i = 0; i < c.n; i++) {
-    c.v[i] = s_prof.alt[i];
+    c.v[i] = (int16_t)height(s_prof.alt[i]);
     c.x[i] = (uint16_t)lroundf(s_prof.dist[i] / total * 10000);
   }
-  c.min_span = 20;
-  c.axis = [](int v, int, char* o, size_t n) { snprintf(o, n, "%d m", v); };
-  c.value = [](const chart::Chart& ch, int i, char* o, size_t n) { snprintf(o, n, "%d m", ch.v[i]); };
+  c.min_span = height(20);
+  c.axis = [](int v, int, char* o, size_t n) { snprintf(o, n, "%d %s", v, unit()); };
+  c.value = [](const chart::Chart& ch, int i, char* o, size_t n) { snprintf(o, n, "%d %s", ch.v[i], unit()); };
   c.where = [](const chart::Chart&, int i, char* o, size_t n) { distText(s_prof.dist[i], o, n); };
   distText(0, s_under[0], sizeof(s_under[0]));
   distText(total / 2, s_under[1], sizeof(s_under[1]));
@@ -53,8 +55,9 @@ static lv_obj_t* profileChart(lv_obj_t* parent, int h) {
   lv_obj_set_style_radius(box, theme::RADIUS_SM, 0);
   lv_obj_set_style_pad_all(box, 6, 0);
   lv_obj_t* o = chart::create(box, c, h - 12);
-  char t[64];
-  snprintf(t, sizeof(t), TR("Climb %d m  -  highest %d m  -  lowest %d m"), s_prof.st.gain, s_prof.st.hi, s_prof.st.lo);
+  char t[96];
+  snprintf(t, sizeof(t), TR("Climb %d %s  -  highest %d %s  -  lowest %d %s"), height(s_prof.st.gain), unit(), height(s_prof.st.hi), unit(),
+           height(s_prof.st.lo), unit());
   lv_obj_align(label(o, t, THEME_FONT_SMALL, theme::TEXT_MUTED), LV_ALIGN_TOP_LEFT, 0, 0);
   return box;
 }

@@ -152,6 +152,7 @@ public:
     display.setColor(UIColor::primary_txt);
     drawScreenHeader(display, TR("Repeater"));
 
+    int mq_delay = 0;   // >0 while the selected row's text scrolls
     // Config only — live forwarding stats live on Status › Mesh.
     drawList(display, _item_count, _sel, _scroll, [&](int row, int y, bool sel, int reserve) {
       int item = _items[row];
@@ -163,14 +164,16 @@ public:
       } else {
         char val[24];
         itemValue(item, p, val, sizeof(val));
-        info::listRow(display, y, itemLabel(item), val, sel, reserve);
+        int mqr = info::listRow(display, y, itemLabel(item), val, sel, reserve);
+        if (mqr > 0) mq_delay = mqr;
       }
       display.setColor(UIColor::primary_txt);
     });
     display.setColor(UIColor::primary_txt);
     if (_picker.menu.active) _picker.menu.render(display);
     if (_scope_picker_active) _scope_menu.render(display);
-    return (_picker.menu.active || _editor.active() || _scope_picker_active) ? 50 : 500;
+    if (_picker.menu.active || _editor.active() || _scope_picker_active) return 50;
+    return (mq_delay > 0 && mq_delay < 500) ? mq_delay : 500;
   }
 
   // One button: a long press on a number edits it; Freq is a digit editor.

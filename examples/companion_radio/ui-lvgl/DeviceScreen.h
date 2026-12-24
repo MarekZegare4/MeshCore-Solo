@@ -404,12 +404,9 @@ void UITask::pinRemove() {
   pinRowRefresh();
 }
 
-// Settings > Display rebuilt for the Screen PIN row, still at its bottom.
+// Settings > Display rebuilt (the Screen PIN row, the accent), where it was.
 void UITask::pinRowRefresh() {
-  if (_screen != SCR_SETTINGS_NAV) return;
-  buildSchemaSettings();
-  fillFlush();
-  if (_body) { layoutNow(_body); lv_obj_scroll_by(_body, 0, -lv_obj_get_scroll_bottom(_body), LV_ANIM_OFF); }
+  if (_screen == SCR_SETTINGS_NAV) rebuildSchemaSettings();
 }
 
 // ── Accent colour ─────────────────────────────────────────────────────────────
@@ -451,7 +448,7 @@ void UITask::setAccent(int idx) {
   if (_toast) lv_obj_set_style_border_color(_toast, lv_color_hex(theme::EDGE), 0);
   _status_sig[0] = '\0';   // icons in the accent rebuilt
   refreshStatusBar();
-  pinRowRefresh();   // the page, kept at its bottom where this row is
+  pinRowRefresh();
 }
 
 // ── Favourites card (Home, left of the main page) ─────────────────────────────
@@ -527,16 +524,19 @@ void UITask::favAction(uint8_t act) {
 
 // A picker's contacts, favourites first with their star; `rooms`: rooms too.
 // A row's user data is `base` + its number, its key s_pick_keys[number].
-// `selected` (a key's prefix) stands out.
+// `selected` (a key's prefix) stands out. The rows are real objects, so not
+// without end: past PICK_MAX a line says so.
 static void pickContacts(lv_obj_t* list, bool rooms, lv_event_cb_t cb, int base, const uint8_t* selected = nullptr) {
   using namespace devview;
   int rows = 0, total = the_mesh.getNumContacts();
+  bool more = false;
   for (int pass = 0; pass < 2; pass++) {
-    for (int i = 0; i < total && rows < PICK_MAX; i++) {
+    for (int i = 0; i < total && !more; i++) {
       ContactInfo c;
       if (!the_mesh.getContactByIdx(MAX_ANON_CONTACTS + i, c)) continue;
       if (c.type != ADV_TYPE_CHAT && !(rooms && c.type == ADV_TYPE_ROOM)) continue;
       if (contactctl::favourite(c) != (pass == 0)) continue;
+      if (rows >= PICK_MAX) { more = true; break; }
       memcpy(s_pick_keys[rows], c.id.pub_key, PUB_KEY_SIZE);
       char t[48];
       snprintf(t, sizeof(t), "%s%s%s", contactctl::favourite(c) ? UI_SYMBOL_STAR " " : "", c.name,
@@ -545,6 +545,11 @@ static void pickContacts(lv_obj_t* list, bool rooms, lv_event_cb_t cb, int base,
       if (selected && memcmp(c.id.pub_key, selected, NodePrefs::FAVOURITE_PREFIX_LEN) == 0) styleSelected(row, true);
       rows++;
     }
+  }
+  if (more) {
+    char t[96];
+    snprintf(t, sizeof(t), TR("Only the first %d are shown: favourites come first"), PICK_MAX);
+    noteLabel(list, t);
   }
 }
 

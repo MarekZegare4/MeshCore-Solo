@@ -399,7 +399,7 @@ void UITask::diagNoiseRun() {
   status(TR("Listening on the mesh frequency..."));
   noiseSample(s_floor_med, s_floor_lo);
   status(TR("Sweeping round it..."));
-  s_near.f0 = _prefs->freq - s_near.step * (s_near.n / 2);
+  s_near.f0 = the_mesh.radioFreq() - s_near.step * (s_near.n / 2);
   noiseSweep(s_near, _prefs);
   s_noise_have = true;
   buildDiag();
@@ -472,7 +472,7 @@ void UITask::buildDiag() {
     lv_obj_t* b = primaryButton(s_list, s_noise_have ? i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Measure again")) : i18n::Join(LV_SYMBOL_PLAY "  ", TR("Measure")), onNoiseRun);
     s_noise_status = lv_obj_get_child(b, 0);
     if (s_noise_have) {
-      float mesh_f = _prefs ? _prefs->freq : 0;
+      float mesh_f = s_near.f0 + s_near.step * (s_near.n / 2);   // where it was measured
       lv_obj_t* card = infoCard(s_list);
       char v[40];
       snprintf(v, sizeof(v), TR("%d dBm (low %d)"), s_floor_med, s_floor_lo);

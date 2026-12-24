@@ -289,14 +289,13 @@ void UITask::coverageTick() {
     if (s_we_joined && !wifiInUse() && !mapview::s_dl.liveNet() && !_wifi_scanning) lvport::netEnd();
     s_we_joined = false;
     s_next_auto.in(s_state == FAILED ? COV_AUTO_RETRY_MS : 60000);
-    s_state = IDLE;
-    if (_screen == SCR_SETTINGS_NAV && _settings_page == PG_COVERAGE) buildSchemaSettings();
+    s_state = IDLE;   // the page's status line below says how it went
   } else if (s_state == IDLE && _prefs->cov_auto && s_next_auto.due(60000)) {   // looked again in a minute (a file finished meanwhile)
     if (_core->coverage.pending(nullptr, 0) > 0 && !wifiInUse() && !_wifi_scanning) coverageUpload(false);
   }
   // The page's live line while it's open.
   if (_screen == SCR_SETTINGS_NAV && _settings_page == PG_COVERAGE && _cov_status) {
-    char st[128];
+    char st[256];
     coverageStatusText(st, sizeof(st));
     lv_label_set_text(_cov_status, st);
   }
@@ -307,16 +306,19 @@ void UITask::coverageStatusText(char* st, size_t n) {
   CoverageRecorder::Status s = _core->coverage.status();
   int pend = s.storage ? _core->coverage.pending(nullptr, 0) : 0;
   int o = 0;
+  auto end = [&]() { if (o >= (int)n) o = (int)n - 1; };   // cut: what follows adds nothing
   if (!s.storage) o += snprintf(st + o, n - o, "%s", TR("No SD card: nothing is recorded."));
   else if (!_prefs->cov_on) o += snprintf(st + o, n - o, "%s", TR("Not recording."));
   else if (s.home) o += snprintf(st + o, n - o, "%s", TR("In the home zone: not recording here."));
   else if (!s.fix_ok) o += snprintf(st + o, n - o, "%s", TR("Waiting for a GPS fix."));
   else o += snprintf(st + o, n - o, TR("Recording: %lu points, %lu KB."), (unsigned long)s.rows, (unsigned long)(s.bytes / 1024));
+  end();
   if (s_state == CONNECTING) o += snprintf(st + o, n - o, "\n%s", TR("Connecting to WiFi..."));
   else if (s_state == UPLOADING)
     o += snprintf(st + o, n - o, TR("\nUploading %d of %d: %lu of %lu KB"), s_file_i + 1, s_nfiles,
                   (unsigned long)(s_sent_b / 1024), (unsigned long)(s_size_b / 1024));
   else if (pend) o += snprintf(st + o, n - o, TRP("\n%d file waiting to upload.", "\n%d files waiting to upload.", pend), pend);
+  end();
   if (s_msg[0] && s_state != UPLOADING) snprintf(st + o, n - o, "\n%s", s_msg);
 }
 
@@ -445,7 +447,7 @@ void UITask::buildCoveragePage(lv_obj_t* body) {
   g = group(body, TR("UPLOAD"));
   switchRow(g, TR("Upload automatically"), TR("Over the saved WiFi, joined for it"), _prefs->cov_auto, onCovAuto);
   actionRow(g, i18n::Join(LV_SYMBOL_UPLOAD "  ", TR("Upload now")), onCovUpload, NULL);
-  char st[128];
+  char st[256];
   coverageStatusText(st, sizeof(st));
   _cov_status = infoNote(g, TR("Status"), st);
   s_cov_clear_lbl = actionRow(g, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Delete recorded points")), onCovClear, NULL, theme::FAIL);

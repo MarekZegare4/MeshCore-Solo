@@ -103,9 +103,9 @@ void UITask::openRoom(const uint8_t* pub_key) {
   using namespace convview;
   ContactInfo ci;
   if (!MessageHistory::contactByPrefix(pub_key, ci)) return;
-  _core->clearRoomUnread();
   switch (_core->rooms.open(ci)) {
     case RoomSessions::OPEN_NOW:
+      _core->clearRoomUnread();
       openDM(ci.id.pub_key);
       break;
     case RoomSessions::LOGGING_IN:   // saved password: opens when the room answers
@@ -155,7 +155,7 @@ void UITask::roomPoll() {
   bool picking = (_screen == SCR_CHATS || _screen == SCR_HOME) && !_nav_overlay && !locked();   // where it was tapped
   if (o == RoomSessions::LOGGED_IN) {
     showToast(TR("Logged in"), 1200);
-    if (mine && picking) openDM(s_login_key);
+    if (mine && picking) { _core->clearRoomUnread(); openDM(s_login_key); }
     else if (_screen == SCR_CHATS && !_nav_overlay) refreshChats();
   } else if (o == RoomSessions::LOGIN_FAILED) {
     showToast(TR("Login failed - wrong password?"), 3000);
@@ -213,13 +213,16 @@ void UITask::conversationAction(uint8_t act) {
       if (!contactctl::setFavourite(ci.id.pub_key, on)) break;
       if (s_fav_btn) styleSelected(s_fav_btn, on);
       showToast(on ? TR("Added to favourites") : TR("Removed from favourites"), 1200);
-      if (_screen == SCR_CHATS) { buildChats(); conversationMenu(s_key); }   // star / filter
+      if (_screen == SCR_CHATS) {   // star / filter
+        refreshChats();
+        if (!_nav_overlay) conversationMenu(s_key);   // built anew: the menu with it
+      }
       break;
     }
     case A_READ:
       _core->clearDMUnread(ci.id.pub_key);
       navClosePopup();
-      if (_screen == SCR_CHATS) buildChats();
+      if (_screen == SCR_CHATS) refreshChats();
       break;
     case A_LOGIN:
       roomLoginPopup(ci.id.pub_key);

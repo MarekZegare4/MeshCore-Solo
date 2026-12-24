@@ -80,27 +80,33 @@ static size_t readFastN(FILE* f, uint8_t* dst, size_t len) {
 }
 static bool readFast(FILE* f, uint8_t* dst, size_t len) { return readFastN(f, dst, len) == len; }
 
+// No memory to read or decode a tile: it may well be there, so it isn't one
+// the map should remember as missing (TileCache.h).
+static volatile bool s_no_mem = false;
+
 // PNG -> RGBA (LVGL's lodepng: the result is an lv_draw_buf_t*, destroy it).
 static lv_draw_buf_t* decodePng(const uint8_t* png, size_t len) {
   unsigned char* res = nullptr;
   unsigned w = 0, h = 0;
   unsigned err = lodepng_decode32(&res, &w, &h, png, len);
   lv_draw_buf_t* db = (lv_draw_buf_t*)res;
+  if (err == 83) s_no_mem = true;   // lodepng's "memory allocation failed"
   if (err || !db || w != TILE_PX || h != TILE_PX) { if (db) lv_draw_buf_destroy(db); return nullptr; }
   return db;
 }
 
-// An overlay tile with anything drawn on it (not fully transparent).
-static bool pngHasInk(const uint8_t* png, size_t len) {
+// An overlay tile with anything drawn on it (not fully transparent): 1, 0,
+// or -1 when it can't be decoded.
+static int pngHasInk(const uint8_t* png, size_t len) {
   lv_draw_buf_t* db = decodePng(png, len);
-  if (!db) return false;
+  if (!db) return -1;
   bool ink = false;
   for (int row = 0; row < TILE_PX && !ink; row++) {
     const uint8_t* p = db->data + row * db->header.stride + 3;
     for (int i = 0; i < TILE_PX; i++, p += 4) if (*p) { ink = true; break; }
   }
   lv_draw_buf_destroy(db);
-  return ink;
+  return ink ? 1 : 0;
 }
 
 // A JPEG tile (the Esri layers) into out[TILE_PX * TILE_PX] RGB565, with
@@ -130,7 +136,7 @@ static int jpegOut(JDEC* jd, void* bitmap, JRECT* r) {
 static bool decodeJpeg(const uint8_t* d, size_t n, uint16_t* out) {
   static const size_t POOL = 8192;
   static void* pool = nullptr;
-  if (!pool && !(pool = lv_malloc(POOL))) return false;
+  if (!pool && !(pool = lv_malloc(POOL))) { s_no_mem = true; return false; }
   JDEC jd;
   JpegSrc src = { d, n, 0, out };
   if (jd_prepare(&jd, jpegIn, pool, POOL, &src) != JDR_OK) return false;
@@ -280,7 +286,7 @@ private:
   static uint8_t* readRange(FILE* f, long off, uint32_t len) {
     if (len == 0 || len > 512 * 1024) return nullptr;
     uint8_t* buf = (uint8_t*)lv_malloc(len);
-    if (!buf) return nullptr;
+    if (!buf) { s_no_mem = true; return nullptr; }
     if (fseek(f, off, SEEK_SET) != 0 || !readFast(f, buf, len)) { lv_free(buf); return nullptr; }
     return buf;
   }

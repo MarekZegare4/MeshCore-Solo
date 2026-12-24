@@ -154,7 +154,11 @@ inline bool MessagesScreen::inputModeSelect(char c) {
     }
     return true;
   }
-  if (c == KEY_CANCEL) { _task->gotoHomeScreen(); return true; }
+  if (c == KEY_CANCEL) {
+    if (_pick_target) { _pick_target = false; _task->gotoLiveShareScreen(); }   // back where it was asked from
+    else _task->gotoHomeScreen();
+    return true;
+  }
   if (c == KEY_UP)   { _mode_sel = (_mode_sel > 0) ? _mode_sel - 1 : 2; return true; }
   if (c == KEY_DOWN) { _mode_sel = (_mode_sel < 2) ? _mode_sel + 1 : 0; return true; }
   if (c == KEY_CONTEXT_MENU) {

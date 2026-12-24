@@ -66,7 +66,7 @@ static void onOpenAdminPick(lv_event_t* e) { (void)e; s_ui->showAdminPick(); }
 static void onAdminPickRow(lv_event_t* e)  { s_ui->adminPick((int)vlist::arg(e)); }
 
 namespace adminview {
-static const int PICK_MAX = 128;
+static const int PICK_MAX = MAX_CONTACTS;
 static uint8_t (*s_pick)[PUB_KEY_SIZE] = psramBuf<uint8_t[PUB_KEY_SIZE]>(PICK_MAX);
 static uint16_t* s_pick_raw = psramBuf<uint16_t>(PICK_MAX);   // their raw table index, for the row
 }

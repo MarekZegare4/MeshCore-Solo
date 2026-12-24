@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Capture a GPX track from a Wio L1 Tracker (Solo firmware) over USB serial.
+Capture a GPX track from a Solo device over USB serial.
 
 Usage:
     uv run tools/trail_export.py [--port PORT] [--out OUT]
@@ -23,16 +23,19 @@ import time
 from datetime import datetime
 
 import serial
-import serial.tools.list_ports
+
+from companion import find_port
 
 GPX_START = b"<?xml"
 GPX_END   = b"</gpx>"
 DEFAULT_TIMEOUT_S = 30
+OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gpx")
+IDLE_S = 10   # nothing for this long in the middle: the device stopped sending
 
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="Capture a GPX trail dump from the Wio Tracker L1 over USB serial"
+        description="Capture a GPX trail dump from a Solo device over USB serial"
     )
     parser.add_argument("--port", "-p", help="Serial port (default: auto-detect)")
     parser.add_argument(
@@ -46,23 +49,10 @@ def parse_args():
     return parser.parse_args()
 
 
-def find_wio_port():
-    """Look for a Wio/Seeed CDC interface; fall back to a generic ACM/COM port."""
-    ports = serial.tools.list_ports.comports()
-    for port in ports:
-        desc = str(port.description).lower()
-        if "wio" in desc or "seeed" in desc:
-            return port.device
-    for port in ports:
-        if "ACM" in port.device or port.device.startswith("COM"):
-            return port.device
-    return None
-
-
 def default_out_path():
-    os.makedirs("tools/gpx", exist_ok=True)
+    os.makedirs(OUT_DIR, exist_ok=True)
     stamp = datetime.now().strftime("trail_%Y-%m-%d_%H-%M-%S.gpx")
-    return os.path.join("tools/gpx", stamp)
+    return os.path.join(OUT_DIR, stamp)
 
 
 def wait_for_header(ser, timeout_s):
@@ -88,54 +78,32 @@ def wait_for_header(ser, timeout_s):
 
 
 def stream_until_footer(ser, initial, out_file):
-    """Write bytes to out_file until we see `</gpx>`. Returns total written."""
-    total = 0
-    out_file.write(initial)
-    total += len(initial)
-    print(f"Receiving... ({total} B)", end="", flush=True)
-
-    # Sliding tail keeps us from missing a marker split across reads.
-    tail_keep = len(GPX_END)
-    tail = bytearray(initial[-tail_keep:])
-    if GPX_END in tail:
-        idx = bytes(tail).find(GPX_END)
-        # already complete (unlikely on first chunk, but be safe)
-        return total
-
-    last_report = total
-    while True:
+    """Write the GPX to out_file up to `</gpx>`: (bytes written, whether it came to the end)."""
+    data = bytearray(initial)
+    shown = 0
+    last = time.time()
+    while data.find(GPX_END, max(0, len(data) - 300)) < 0:
         chunk = ser.read(256)
-        if not chunk:
-            # Device went quiet — bail rather than hang forever
-            if total > last_report:
-                print(f"\rReceived {total} B (device idle)        ")
-            else:
-                print("\nDevice went quiet before </gpx> — partial file kept.")
-            return total
-        out_file.write(chunk)
-        total += len(chunk)
-        tail += chunk
-        if len(tail) > tail_keep * 4:
-            tail = bytearray(tail[-tail_keep * 4:])
-        if GPX_END in tail:
-            return total
-        if total - last_report >= 1024:
-            print(f"\rReceiving... ({total} B)", end="", flush=True)
-            last_report = total
+        if chunk:
+            data += chunk
+            last = time.time()
+            if len(data) - shown >= 1024:
+                print(f"\rReceiving... ({len(data)} B)", end="", flush=True)
+                shown = len(data)
+        elif time.time() - last > IDLE_S:
+            out_file.write(data)
+            return len(data), False
+    end = data.find(GPX_END) + len(GPX_END)
+    out_file.write(data[:end] + b"\n")
+    return end, True
 
 
 def main():
     args = parse_args()
 
-    port = args.port or find_wio_port()
+    port = args.port or find_port()
     if not port:
-        print("Error: no serial port found.")
-        print("\nAvailable ports:")
-        for p in serial.tools.list_ports.comports():
-            print(f"  {p.device}: {p.description}")
-        port = input("\nEnter serial port manually: ").strip()
-        if not port:
-            sys.exit(1)
+        sys.exit("No device found. Plug it in, or name the port with --port.")
 
     out_path = args.out or default_out_path()
 
@@ -161,9 +129,12 @@ def main():
         sys.exit(2)
 
     with open(out_path, "wb") as f:
-        total = stream_until_footer(ser, initial, f)
+        total, whole = stream_until_footer(ser, initial, f)
 
     ser.close()
+    if not whole:
+        print(f"\nThe device stopped before the end: {out_path} holds a part ({total} bytes). Export again.")
+        sys.exit(3)
     print(f"\nSaved {total} bytes to {out_path}")
 
 

@@ -132,10 +132,9 @@ void UITask::radioNameDone(bool ok) {
     prefsSave();
     toast = TR("Preset saved");
   } else if (s_naming == N_SCOPE_ADD) {
-    toast = the_mesh.addScope(name) ? TR("Scope added") : TR("The list is full");
+    toast = radioctl::addScope(name);
   } else {
-    the_mesh.renameScope((uint8_t)s_scope, name);
-    toast = TR("Scope renamed");
+    toast = radioctl::renameScope((uint8_t)s_scope, name);
   }
   navClosePopup();
   if (_screen == SCR_RADIO) rebuildRadio();

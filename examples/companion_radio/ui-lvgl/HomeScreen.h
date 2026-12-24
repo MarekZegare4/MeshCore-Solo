@@ -755,8 +755,8 @@ void UITask::buildHomeMap(lv_obj_t* box) {
   lv_obj_set_style_pad_hor(s_caption, 6, 0);
   lv_obj_set_style_pad_ver(s_caption, 2, 0);
   lv_obj_align(s_caption, LV_ALIGN_BOTTOM_LEFT, 6, -6);
+  mapview::applySettings();
   mapview::s_available = lvport::mountStorage() && mapview::s_provider->available();
-  mapview::s_trails_on = lvport::trailsOn();
   layoutNow(s_area);
   homeMapFit();
   homeMapLayout();

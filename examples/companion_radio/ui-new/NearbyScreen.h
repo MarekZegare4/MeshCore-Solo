@@ -450,6 +450,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     _source        = SRC_SCAN;
     _detail        = false;
     _nav           = false;
+    _map           = false;   // scanned nodes have no position: their list
     _scanning      = true;
     _scan_started_ms = millis();
     _sel = _scroll = 0;

@@ -47,6 +47,7 @@ static void linkText(char* out, size_t n, int16_t out_x4, int16_t back_x4) {
 static int s_sel = -1;            // the hop showing its move / remove buttons
 static const int ROW_TARGET = 0xFE;   // a row's tap code: the node (trace to it or not)
 
+static lv_obj_t* s_next_lbl = nullptr;   // the countdown to the next try, while it shows
 // Discover: how many tries (TRIES[s_tries]), kept while the device runs.
 static const char* TRIES_MAP[] = { "1", "3", "5", "" };
 static const int TRIES[] = { 1, 3, 5 };
@@ -288,7 +289,14 @@ void UITask::routeStatus() {
 void UITask::routePoll() {
   _core->route.poll();
   if (routeSig() != _route_shown) routeRebuild();
-  if (routeDiscSig() != _route_disc_shown) routeDiscRebuild();
+  if (routeDiscSig() != _route_disc_shown) {
+    lv_indev_t* in = lv_indev_get_next(NULL);   // not from under a finger (Stop, Use)
+    if (!in || lv_indev_get_state(in) != LV_INDEV_STATE_PRESSED) routeDiscRebuild();
+  } else if (routeview::s_next_lbl) {
+    char t[160];
+    routeDiscNext(t, sizeof(t));
+    setText(routeview::s_next_lbl, t);
+  }
 }
 
 // ── Discover ──────────────────────────────────────────────────────────────────
@@ -296,8 +304,14 @@ void UITask::routePoll() {
 uint32_t UITask::routeDiscSig() {
   PathEditor& R = _core->route;
   return (uint32_t)R.discovering() | (uint32_t)R.discoverWaiting() << 1 | (uint32_t)R.discoverDone() << 2 |
-         (uint32_t)R.discoverAnswered() << 6 | (uint32_t)R.foundCount() << 10 | (uint32_t)R.discoverNextIn() << 13 |
+         (uint32_t)R.discoverAnswered() << 6 | (uint32_t)R.foundCount() << 10 |
          (uint32_t)R.discoverFailed() << 20 | (uint32_t)routeview::s_tries << 21 | (uint32_t)(R.discoverTries() > 0) << 23;
+}
+
+// Between two tries: the seconds to the next one, counted in place.
+void UITask::routeDiscNext(char* t, size_t n) {
+  PathEditor& R = _core->route;
+  snprintf(t, n, TR("%d of %d answered, next try in %d s"), R.discoverAnswered(), R.discoverDone(), R.discoverNextIn());
 }
 
 // Under the chain: how many tries and Discover (Stop while it runs), where
@@ -307,6 +321,7 @@ void UITask::routeDiscRebuild() {
   if (!_route_disc) return;
   using namespace routeview;
   PathEditor& R = _core->route;
+  s_next_lbl = nullptr;
   lv_obj_clean(_route_disc);
   lv_obj_t* g = group(_route_disc, TR("FIND THE ROUTE"));
   lv_obj_t* row = groupLine(g, false);
@@ -320,7 +335,7 @@ void UITask::routeDiscRebuild() {
   else if (R.discoverWaiting())
     snprintf(t, sizeof(t), TR("Try %d of %d: waiting for the reply..."), R.discoverTry(), R.discoverTries());
   else if (R.discovering())
-    snprintf(t, sizeof(t), TR("%d of %d answered, next try in %d s"), R.discoverAnswered(), R.discoverDone(), R.discoverNextIn());
+    routeDiscNext(t, sizeof(t));
   else if (R.discoverTries() > 0 && R.discoverAnswered())
     snprintf(t, sizeof(t), TR("%d of %d answered"), R.discoverAnswered(), R.discoverDone());
   else if (R.discoverTries() > 0)
@@ -329,7 +344,8 @@ void UITask::routeDiscRebuild() {
                                 R.discoverDone()), R.discoverDone());
   if (t[0]) {
     lv_obj_t* l = groupLine(g, false);
-    noteLabel(l, t, THEME_FONT_SMALL, R.discoverFailed() ? theme::FAIL : theme::TEXT_MUTED);
+    lv_obj_t* said = noteLabel(l, t, THEME_FONT_SMALL, R.discoverFailed() ? theme::FAIL : theme::TEXT_MUTED);
+    if (R.discovering() && !R.discoverWaiting()) s_next_lbl = said;
   }
   // Code i * 2 + 1: the way back, turned round into a route there to trace.
   for (int i = 0; i < R.foundCount(); i++) {

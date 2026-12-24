@@ -510,6 +510,7 @@ void UITask::refreshGps() {
   char pos[32] = "", grid[8] = "", alt[16] = "", speed[16] = "", course[16] = "";
   char hdop[24] = "", vdop[24] = "", pdop[24] = "", cn0[16] = "", best[24] = "", nmea[32] = "", rx[24] = "";
   bool fix = false;
+  const bool imp = _prefs && _prefs->units_imperial;
   if (g && off) status = TR("GPS is off");
   else if (g && !data) {
     status = TR("No data");
@@ -539,9 +540,9 @@ void UITask::refreshGps() {
       geo::fmtLatLon(pos, sizeof(pos), lat, lon, true);
       locator(lat / 1e6, lon / 1e6, grid, sizeof(grid));
     }
-    if (fix && g->alt_valid) snprintf(alt, sizeof(alt), "%.0f m", g->alt_m);
+    if (fix && g->alt_valid) telemetry::altText(g->alt_m, imp, { "\xC2\xB0", true, false, 5 }, alt, sizeof(alt));
     if (fix && g->rmc_valid) {
-      snprintf(speed, sizeof(speed), "%.1f km/h", g->speed_kmh);
+      snprintf(speed, sizeof(speed), imp ? "%.1f mph" : "%.1f km/h", imp ? g->speed_kmh * 0.621371f : g->speed_kmh);
       if (g->speed_kmh >= 2) {   // standing still, the course is noise
         static const char* const C8[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
         snprintf(course, sizeof(course), "%.0f\xC2\xB0 %s", g->course_deg, C8[((int)lroundf(g->course_deg / 45)) & 7]);

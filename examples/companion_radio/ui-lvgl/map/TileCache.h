@@ -50,6 +50,8 @@ public:
   bool busy() const { return _job_state != JOB_IDLE; }
   bool request(TileProvider& src, int z, int x, int y) {
     if (_job_state != JOB_IDLE) return false;
+    if (_no_mem_ms && millis() - _no_mem_ms < NO_MEM_WAIT_MS) return false;
+    _no_mem_ms = 0;
     _job.src = &src;
     _job.z = (int16_t)z; _job.x = x; _job.y = y;
     _job_stale = false;
@@ -81,6 +83,10 @@ public:
 #endif
     done = { _job.z, _job.x, _job.y, _job.src, _job.overlay_missed };
     bool keep = !_job_stale;
+    if (_job.no_mem) {   // not looked at: asked for again in a while
+      _no_mem_ms = millis() | 1;
+      keep = false;
+    }
     if (keep && !_job.present) {   // remember the miss without holding a buffer slot
       Missing& m = _missing[_miss_next++ % MISSING];
       m.z = _job.z; m.x = _job.x; m.y = _job.y;
@@ -218,8 +224,10 @@ private:
 #endif
   }
   enum : uint8_t { JOB_IDLE, JOB_RUNNING, JOB_DONE };
-  struct Job { TileProvider* src = nullptr; int16_t z = 0; int32_t x = 0, y = 0; bool present = false, overlay_missed = false; };
+  struct Job { TileProvider* src = nullptr; int16_t z = 0; int32_t x = 0, y = 0; bool present = false, overlay_missed = false, no_mem = false; };
   Job _job;
+  uint32_t _no_mem_ms = 0;   // when a tile last found no memory
+  static const uint32_t NO_MEM_WAIT_MS = 2000;
   volatile uint8_t _job_state = JOB_IDLE;   // RUNNING: the task owns _job and _spare
   volatile bool _job_stale = false;         // dropped / invalidated meanwhile: thrown away
   uint16_t* _spare = nullptr;               // the buffer the next tile is rendered into
@@ -244,7 +252,9 @@ private:
 #ifdef UI_PERF_TEST
     uint32_t t0 = micros();
 #endif
+    s_no_mem = !_spare;
     _job.present = _spare && _job.src->renderTile(_job.z, _job.x, _job.y, _spare);
+    _job.no_mem = !_job.present && s_no_mem;
 #ifdef UI_FLUSH_DMA   // in the display's byte order: drawn as a plain copy (LvglPort.h)
     if (_job.present) lv_draw_rgb565_swap(_spare, TILE_PX * TILE_PX);
 #endif

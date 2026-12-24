@@ -1125,7 +1125,7 @@ static void scanTrails() {
     size_t l = strlen(de->d_name);
     if (l < 5 || l >= sizeof(s_st_names[0]) || strcmp(de->d_name + l - 4, ".trl") != 0) continue;
     if (de->d_name[0] == '.') continue;   // the live trail's own copy (.live.trl)
-    if (s_st_n < ST_MAX) snprintf(s_st_names[s_st_n++], sizeof(s_st_names[0]), "%s", de->d_name);
+    keepNewest(s_st_names, s_st_n, ST_MAX, de->d_name);
   }
   closedir(d);
   // Newest first: the names carry the date.
@@ -1178,7 +1178,7 @@ void UITask::navToolsPopup(bool back) {
   _nav_trail_lbl = label(list, "", THEME_FONT_SMALL, theme::TEXT);
   profileview::s_prof = trailprofile::Sampler();   // its height profile, as it is now
   profileview::s_prof.feedAll(_core->trail.store());
-  navmap::s_tools_chart = profileChart(list, 120);
+  navmap::s_tools_chart = profileChart(list, 120, _prefs && _prefs->units_imperial);
   lv_obj_t* r = buttonBar(list);
   _nav_trail_btn = toolButton(r, "", navmap::TL_TRAIL_TOGGLE, true);
   toolButton(r, i18n::Join(LV_SYMBOL_SAVE " ", TR("Save")), navmap::TL_TRAIL_SAVE, false);
@@ -1459,6 +1459,7 @@ void UITask::savedTrailsPopup() {
     listRow(list, title, sub, onSavedTrail, (void*)(intptr_t)i);
   }
   if (TrailEngine::savedExists()) listRow(list, TR("Saved on the device"), TR("Without a card, or on low battery"), onSavedTrail, (void*)(intptr_t)-1);
+  if (navmap::s_st_n == navmap::ST_MAX) noteLabel(list, TR("The newest trails: older ones are on the card, in trails"));
   if (lv_obj_get_child_count(list) == 0) label(list, TR("No saved trails yet - Save one first."), THEME_FONT_BODY, theme::TEXT_MUTED);
 }
 
@@ -1492,7 +1493,7 @@ void UITask::savedTrailPopup(int idx) {
   if (ok) snprintf(info, sizeof(info), TR("%s  -  %s  -  %d points"), dist, dur, pts);
   else snprintf(info, sizeof(info), "%s", TR("Can't read this file"));
   label(panel, info, THEME_FONT_BODY, theme::TEXT);
-  if (ok && prof_on) profileChart(panel, 104);
+  if (ok && prof_on) profileChart(panel, 104, _prefs && _prefs->units_imperial);
   if (!_core->trail.store().empty())
     label(panel, TR("Loading replaces the trail on the map."), THEME_FONT_SMALL, theme::TEXT_MUTED);
   lv_obj_t* r = buttonBar(panel);

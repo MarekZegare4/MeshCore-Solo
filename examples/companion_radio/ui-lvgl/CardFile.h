@@ -12,6 +12,20 @@
 #include <unistd.h>
 #include <sys/stat.h>
 
+// A folder's names, `max` of them at most: a full list keeps the greatest --
+// the newest, where the names carry the date. In no order yet.
+template <size_t W>
+static void keepNewest(char (*names)[W], int& n, int max, const char* name) {
+  int at = n;
+  if (n < max) n++;
+  else {
+    at = 0;
+    for (int i = 1; i < n; i++) if (strcmp(names[i], names[at]) < 0) at = i;
+    if (strcmp(name, names[at]) <= 0) return;
+  }
+  snprintf(names[at], W, "%s", name);
+}
+
 namespace cardfile {
 
 static const size_t PATH_MAX_LEN = 104;   // with the suffix

@@ -772,6 +772,28 @@ static bool parse(const NodePrefs& p, const settings::Setting& st, const char* v
   return false;
 }
 
+// A value none of the steps has, as the device itself shows one ("2 min",
+// see settings::extraAt()): a backup holds it like that, and it
+// has to go back. Taken when the setting would show `v` for it, from the
+// lowest step to the highest (the GPS period: up to a day, as "gps period").
+static bool offMenu(const NodePrefs& p, const settings::Setting& st, const char* v, int32_t& raw) {
+  if (!st.values || !st.any) return false;
+  int32_t lo = st.values[0], hi = lo;
+  for (int i = 1; i < st.count; i++) { if (st.values[i] < lo) lo = st.values[i]; if (st.values[i] > hi) hi = st.values[i]; }
+  if (st.offset == offsetof(NodePrefsFields, gps_interval)) hi = 86400;
+  const double d = strtod(v, nullptr);
+  for (const int32_t unit : { 1, 60, 3600, 1000 }) {   // as it is; min, h; V in mV
+    const double r = d * unit;
+    if (r < lo || r > hi) continue;
+    raw = (int32_t)(r + (r < 0 ? -0.5 : 0.5));
+    char buf[24];
+    settings::s_raw = raw;
+    st.option(settings::CURRENT, buf, sizeof(buf), p);
+    if (sameText(v, buf)) return true;
+  }
+  return false;
+}
+
 // The labels a setting takes, "a, b, c" into buf.
 static void choices(const NodePrefs& p, const settings::Setting& st, char* out, int n) {
   if (!st.option) { snprintf(out, n, "on, off"); return; }
@@ -996,6 +1018,7 @@ static bool chatHistory(UiCore& core, const char* cmd, char* reply, int n) {
       ContactInfo c;
       if (!MessageHistory::contactByPrefix(key, c)) { snprintf(reply, n, "Error, no such contact"); return true; }
       core.clearDMUnread(c.id.pub_key);
+      if (c.type == ADV_TYPE_ROOM) core.clearRoomUnread();   // one count for all the rooms
     } else {
       h.setChUnread(ch, 0);
     }
@@ -1354,13 +1377,16 @@ static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
     }
     if (!value) { snprintf(reply, n, "Error, no value"); return true; }
     int index = 0;
-    if (!parse(*p, st, value + 1, index)) {
+    int32_t raw = 0;
+    const bool step = parse(*p, st, value + 1, index);
+    if (!step && !offMenu(*p, st, value + 1, raw)) {
       char opts[120];
       choices(*p, st, opts, sizeof(opts));
       snprintf(reply, n, "Error, one of: %s", opts);
       return true;
     }
-    settings::set(*p, st, (uint8_t)index);
+    if (step) settings::set(*p, st, (uint8_t)index);
+    else settings::writeRaw(*p, st, raw);
     if (st.changed) st.changed(core);
     the_mesh.savePrefs();
     snprintf(reply, n, "OK");

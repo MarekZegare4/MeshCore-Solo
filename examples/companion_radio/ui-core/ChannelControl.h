@@ -60,9 +60,8 @@ static bool hexToSecret(const char* hex32, uint8_t out[32]) {
   bool any = false;
   for (int i = 0; i < 16; i++) {
     char byte_str[3] = { hex32[i * 2], hex32[i * 2 + 1], 0 };
-    char* end = nullptr;
-    long v = strtol(byte_str, &end, 16);
-    if (*end != 0) return false;
+    if (!isxdigit((uint8_t)byte_str[0]) || !isxdigit((uint8_t)byte_str[1])) return false;   // strtol() takes "+1" and " 1" too
+    const long v = strtol(byte_str, nullptr, 16);
     tmp[i] = (uint8_t)v;
     if (tmp[i]) any = true;
   }

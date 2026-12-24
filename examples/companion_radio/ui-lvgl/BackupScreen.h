@@ -72,7 +72,7 @@ static void scan() {
   while (struct dirent* de = readdir(d)) {
     const size_t l = strlen(de->d_name);
     if (l < 6 || de->d_name[0] == '.' || strcasecmp(de->d_name + l - 5, ".json") != 0 || l >= sizeof(s_files[0])) continue;
-    if (s_files_n < FILES_MAX) snprintf(s_files[s_files_n++], sizeof(s_files[0]), "%s", de->d_name);
+    keepNewest(s_files, s_files_n, FILES_MAX, de->d_name);
   }
   closedir(d);
   qsort(s_files, s_files_n, sizeof(s_files[0]), newestFirst);

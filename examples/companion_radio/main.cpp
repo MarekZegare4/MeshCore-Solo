@@ -304,7 +304,12 @@ void setup() {
   }
 #endif
 
-  if (!radio_init()) { halt(); }
+  if (!radio_init()) {   // the watchdog restarts the device in 30 s, to try again
+  #ifdef DISPLAY_CLASS
+    if (disp) pleasewait::draw(*disp, "Radio not responding", 0, 0);   // the settings, and so the language, aren't read yet
+  #endif
+    halt();
+  }
 
   fast_rng.begin(radio_driver.getRngSeed());
 

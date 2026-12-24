@@ -41,6 +41,7 @@ public:
   static const uint32_t FIX_MAX_AGE_S = 10;         // speed unknown: a fix reused at most this long
   static const int      ACC_MAX_M = 100;            // rows less accurate than this aren't written
   static const uint32_t FLUSH_MS = 15000;           // rows reach the card at least this often
+  static const uint32_t RETRY_MS = 300000;          // after a failed write (a full card): files looked at again
   static const int      NAME_LEN = 16;              // "20261113-101500"
 
   // The fix a row is stamped with: 1e6 degrees, accuracy in m (-1 unknown), age in s.
@@ -95,7 +96,7 @@ public:
   // written closed, gone on with once it's back (tick -> startup()).
   void pause() {
     if (_file) { fclose(_file); _file = nullptr; }
-    _started = false;
+    _started = _failed = false;
   }
 
   // A packet the radio heard (MyMesh::logRx), with the fix now (`have`: one at all).
@@ -128,12 +129,20 @@ public:
       pause();   // the card went: what's written stays, resumed when it's back
       return;
     }
-    if (!_started) { _started = true; startup(); }
+    if (!_started) {
+      if (_failed && (int32_t)(millis() - _retry_ms) < 0) return;
+      _failed = false;
+      _started = true;
+      startup();
+    }
     // fflush() alone hands the rows to FAT but leaves the file's size in its
     // directory entry as it was: a hang or a reset then found the file empty
     // (0 B -- the rows on the card, out of reach) and deleted it. fsync()
     // writes the entry too.
-    if (_file && (int32_t)(millis() - _flush_ms) >= 0) { fflush(_file); fsync(fileno(_file)); _flush_ms = millis() + FLUSH_MS; }
+    if (_file && (int32_t)(millis() - _flush_ms) >= 0) {
+      if (fflush(_file) != 0 || fsync(fileno(_file)) != 0) { failed(); return; }
+      _flush_ms = millis() + FLUSH_MS;
+    }
     if (!_prefs->cov_on) return;
     if (!wanted(have, f, t)) return;
     if (_last_row && t < _last_row + QUIET_S) return;
@@ -155,6 +164,11 @@ public:
       size_t l = strlen(nm);
       if (l != NAME_LEN - 1 + 4 || strcmp(nm + l - 4, ".csv") != 0) continue;
       if (_file && strncmp(nm, _name, NAME_LEN - 1) == 0) continue;
+      if (_failed) {   // one of them has no #END yet: not to be sent like that
+        char path[96];
+        snprintf(path, sizeof(path), "%s/%s", _dir, nm);
+        if (!hasEnd(path)) continue;
+      }
       // The `max` oldest (lowest names), whatever order the directory gives.
       const int slot = k < max ? k : (max > 0 && strcmp(nm, names[max - 1]) < 0 ? max - 1 : -1);
       if (names && slot >= 0) {
@@ -206,8 +220,10 @@ public:
       if (_file) {
         snprintf(_name, sizeof(_name), "%s", name);
         _nh = 0;
-        _rows = scanFile(path, _hops, _nh, &_bytes);
+        _rows = scanFile(path, _hops, _nh, _bytes);
         _flush_ms = millis() + FLUSH_MS;
+      } else {
+        failed();
       }
     }
     return gone;
@@ -286,6 +302,8 @@ private:
   NodePrefs* _prefs = nullptr;
   bool (*_ready)() = nullptr;
   bool _on = false, _started = false;
+  bool _failed = false;      // a write failed: nothing more is written till _retry_ms, then startup() puts the files right
+  uint32_t _retry_ms = 0;
   char _dir[64] = "", _board[25] = "", _fw[32] = "", _dev[13] = "";
   FILE* _file = nullptr;
   char _name[NAME_LEN] = "";
@@ -399,10 +417,18 @@ private:
     return snprintf(row, n, "%lu,%s,%s,%s,%u,", (unsigned long)t, la, lo, acc, (unsigned)f.age);
   }
 
+  // The card took a part of a write, or none (full, going bad).
+  void failed() {
+    if (_file) { fclose(_file); _file = nullptr; }
+    _started = false;
+    _failed = true;
+    _retry_ms = millis() + RETRY_MS;
+  }
+
   void write(const char* row, uint32_t t) {
     if (!_file && !open(t)) return;
     size_t l = strlen(row);
-    if (fwrite(row, 1, l, _file) != l) { fclose(_file); _file = nullptr; return; }   // the card: tried again next row
+    if (fwrite(row, 1, l, _file) != l) { failed(); return; }
     _rows++;
     _bytes += l;
     snprintf(_last, sizeof(_last), "%.*s", (int)(l && row[l - 1] == '\n' ? l - 1 : l), row);
@@ -423,7 +449,7 @@ private:
     if (!_file) return false;
     char hdr[96];
     int l = snprintf(hdr, sizeof(hdr), "#MMCOV1,%s,%s,%s\n", _board, _fw, _dev);
-    fwrite(hdr, 1, l, _file);
+    if (fwrite(hdr, 1, l, _file) != (size_t)l) { failed(); return false; }
     _rows = 0;
     _bytes = l;
     _nh = 0;
@@ -456,7 +482,7 @@ private:
       if (stat(csv, &st) == 0) remove(tmp);
       else rename(tmp, csv);
     }
-    if (n) rewinddir(d);
+    rewinddir(d);
     n = 0;
     while ((e = readdir(d)) != nullptr && n < 8) {
       size_t l = strlen(e->d_name);
@@ -471,17 +497,19 @@ private:
     for (int i = 0; i < n; i++) {
       char path[96];
       snprintf(path, sizeof(path), "%s/%s", _dir, unf[i]);
-      if (i == newest && _prefs->cov_on && !_file) {
+      if (!mend(path)) { failed(); return; }
+      struct stat st;
+      if (i == newest && _prefs->cov_on && !_file && stat(path, &st) == 0) {
         _file = fopen(path, "a");
         if (_file) {
           snprintf(_name, sizeof(_name), "%.*s", NAME_LEN - 1, unf[i]);
           _nh = 0;
-          _rows = scanFile(path, _hops, _nh, &_bytes);
+          _rows = scanFile(path, _hops, _nh, _bytes);
           _flush_ms = millis() + FLUSH_MS;
           continue;
         }
       }
-      finishFile(path);
+      if (!finishFile(path)) { failed(); return; }
     }
   }
   static bool hasEnd(const char* path) {
@@ -492,17 +520,37 @@ private:
     fclose(f);
     return strncmp(tail, "#END\n", 5) == 0;
   }
-  // A file's rows (and its bytes, and the flood hops in it), read back from the card.
-  static uint32_t scanFile(const char* path, Hop* hops, int& nh, uint32_t* bytes) {
+  // An unfinished file cut back to its whole rows: a write the card took only
+  // a part of leaves half a line, a finish cut short #RPT lines with no #END
+  // (written again with it). One without a whole header has nothing in it.
+  static bool mend(const char* path) {
+    FILE* f = fopen(path, "r");
+    if (!f) return false;
+    char line[160];
+    long good = 0;
+    uint32_t n = 0;
+    while (fgets(line, sizeof(line), f)) {
+      if ((++n & 255) == 0) watchdog::feed();
+      const size_t l = strlen(line);
+      if (line[l - 1] != '\n' || strncmp(line, "#RPT", 4) == 0) break;
+      good += (long)l;
+    }
+    const bool cut = good != 0 && fseek(f, 0, SEEK_END) == 0 && ftell(f) != good;
+    fclose(f);
+    if (good == 0) return remove(path) == 0;
+    return !cut || truncate(path, good) == 0;
+  }
+  // A file's rows, its bytes and the flood hops in it, read back from the card.
+  static uint32_t scanFile(const char* path, Hop* hops, int& nh, uint32_t& bytes) {
     uint32_t rows = 0;
-    if (bytes) *bytes = 0;
+    bytes = 0;
     FILE* f = fopen(path, "r");
     if (!f) return 0;
     char line[160];
     uint32_t n = 0;
     while (fgets(line, sizeof(line), f)) {
       if ((++n & 255) == 0) watchdog::feed();   // 8 files of 1.5 MB at the start
-      if (bytes) *bytes += strlen(line);
+      bytes += strlen(line);
       if (line[0] == '#') continue;
       rows++;
       // t,lat,lon,acc,age,src,kind,snr,rssi,hop,hb,len,rt
@@ -528,31 +576,35 @@ private:
 
   void finish() {
     if (!_file) return;
-    fclose(_file);
+    const bool written = fclose(_file) == 0;
     _file = nullptr;
     char path[96];
     snprintf(path, sizeof(path), "%s/%s.csv", _dir, _name);
-    endFile(path, _rows, _hops, _nh);
+    if (!written || !endFile(path, _rows, _hops, _nh)) failed();
     _rows = _bytes = 0;
     _nh = 0;
     _last_row = 0;
   }
 
   // A file left unfinished (at start): read back, then finished.
-  void finishFile(const char* path) {
+  bool finishFile(const char* path) {
+    struct stat st;
+    if (stat(path, &st) != 0) return true;   // mend() found nothing in it
     Hop hops[MAX_HOPS];
     int nh = 0;
-    const uint32_t rows = scanFile(path, hops, nh, nullptr);
-    endFile(path, rows, hops, nh);
+    uint32_t bytes;
+    const uint32_t rows = scanFile(path, hops, nh, bytes);
+    return endFile(path, rows, hops, nh);
   }
 
   // #RPT for every repeater contact with a position whose hash was a flood
   // hop in the file, then #END. Written once, never rebuilt: a resumed upload
-  // needs the same bytes. A file with no rows is deleted instead.
-  void endFile(const char* path, uint32_t rows, const Hop* hops, int nh) {
-    if (rows == 0) { remove(path); return; }
+  // needs the same bytes. A file with no rows is deleted instead. False: not
+  // all of it was written.
+  bool endFile(const char* path, uint32_t rows, const Hop* hops, int nh) {
+    if (rows == 0) { remove(path); return true; }
     FILE* f = fopen(path, "a");
-    if (!f) return;
+    if (!f) return false;
     ContactInfo c;
     for (int idx = MAX_ANON_CONTACTS; the_mesh.getContactByIdx(idx, c); idx++) {
       if (c.type != ADV_TYPE_REPEATER || (!c.gps_lat && !c.gps_lon)) continue;
@@ -570,7 +622,8 @@ private:
       fprintf(f, "#RPT,%s,%s,%s,%s,%lu\n", key, la, lo, name, (unsigned long)c.last_advert_timestamp);
     }
     fputs("#END\n", f);
-    fclose(f);
+    const bool ok = !ferror(f);
+    return fclose(f) == 0 && ok;
   }
 };
 

@@ -35,6 +35,28 @@ class DeviceError(Exception):
         self.code = code
 
 
+def cut_utf8(s, n):
+    """`s` as at most n bytes, cut on a whole character."""
+    b = s.encode()
+    if len(b) <= n:
+        return b
+    while n > 0 and (b[n] & 0xC0) == 0x80:
+        n -= 1
+    return b[:n]
+
+
+CMD_RUN_CLI = 66
+CLI_MAX = 160   # the longest console command the firmware takes, in bytes
+
+
+def cli_frame(cmd):
+    """A console command's request. One too long is refused here: cut short, it would do something else."""
+    b = cmd.encode()
+    if len(b) > CLI_MAX:
+        raise DeviceError(f"too long for the console: {len(b)} bytes, {CLI_MAX} at most", "cli")
+    return bytes([CMD_RUN_CLI]) + b
+
+
 def find_port():
     """The first port that looks like a Solo device (Seeed / Espressif / M5 USB), else any ACM/usbmodem."""
     ports = list(serial.tools.list_ports.comports())

@@ -356,5 +356,6 @@ void UITask::botHour(uint8_t act) {
     return;
   }
   h = (uint8_t)((h + (act == B_PLUS ? 1 : 23)) % 24);
+  prefsSave();   // the popup may be closed without Done
   if (s_hour_lbl) lv_label_set_text_fmt(s_hour_lbl, "%02d:00", h);
 }

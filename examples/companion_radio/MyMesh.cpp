@@ -281,6 +281,10 @@ void MyMesh::updateContactFromFrame(ContactInfo &contact, uint32_t& last_mod, co
 // updated, a new one added. 0, or the error code (ERR_CODE_TABLE_FULL). Also
 // a backup's restore (MyMeshBackup.h), with the same bytes.
 uint8_t MyMesh::addUpdateContact(const uint8_t* frame, int len) {
+  // Everything up to the position, which may be left out; and a route that fits.
+  if (len < 1 + PUB_KEY_SIZE + 3 + MAX_PATH_SIZE + 32 + 4) return ERR_CODE_ILLEGAL_ARG;
+  const uint8_t route = frame[1 + PUB_KEY_SIZE + 2];
+  if (route != OUT_PATH_UNKNOWN && !mesh::Packet::isValidPathLen(route)) return ERR_CODE_ILLEGAL_ARG;
   const uint8_t *pub_key = &frame[1];
   ContactInfo *recipient = lookupContactByPubKey(pub_key, PUB_KEY_SIZE);
   uint32_t last_mod = getRTCClock()->getCurrentTime();  // fallback value if not present in the frame
@@ -1075,6 +1079,9 @@ uint8_t MyMesh::onContactRequest(const ContactInfo &contact, uint32_t sender_tim
 void MyMesh::onContactResponse(const ContactInfo &contact, const uint8_t *data, uint8_t len) {
   uint32_t tag;
   memcpy(&tag, data, 4);
+  // One the app's frame has no room for (8 bytes go before it): it could not
+  // be passed on whole.
+  if (8 + len - 4 > MAX_FRAME_SIZE) return;
 
   if (pending_login && memcmp(&pending_login, contact.id.pub_key, 4) == 0) { // check for login response
     // yes, is response to pending sendLogin()
@@ -1786,7 +1793,7 @@ void MyMesh::begin() {
 }
 
 void MyMesh::applyRepeaterRadio() {
-  if (repeating() && _prefs.repeater_use_profile && repeaterProfileValid())
+  if (onRepeaterProfile())
     radio_driver.setParams(_prefs.repeater_freq, _prefs.repeater_bw, _prefs.repeater_sf, _prefs.repeater_cr);
   else
     radio_driver.setParams(_prefs.freq, _prefs.bw, _prefs.sf, _prefs.cr);
@@ -2147,7 +2154,7 @@ void MyMesh::handleCmdFrame(size_t len) {
     } else {
       writeErrFrame(ERR_CODE_NOT_FOUND); // unknown contact
     }
-  } else if (cmd_frame[0] == CMD_ADD_UPDATE_CONTACT && len >= 1 + 32 + 2 + 1) {
+  } else if (cmd_frame[0] == CMD_ADD_UPDATE_CONTACT) {
     const uint8_t err = addUpdateContact(cmd_frame, (int)len);
     if (err) writeErrFrame(err);
     else writeOKFrame();
@@ -2291,8 +2298,8 @@ void MyMesh::handleCmdFrame(size_t len) {
     i += 4;
     memcpy(&af, &cmd_frame[i], 4);
     i += 4;
-    _prefs.rx_delay_base = ((float)rx) / 1000.0f;
-    _prefs.airtime_factor = ((float)af) / 1000.0f;
+    _prefs.rx_delay_base = constrain(((float)rx) / 1000.0f, 0, 20.0f);   // as begin() would at the next start
+    _prefs.airtime_factor = constrain(((float)af) / 1000.0f, 0, 9.0f);
     savePrefs();
     writeOKFrame();
   } else if (cmd_frame[0] == CMD_GET_TUNING_PARAMS) {
@@ -2312,7 +2319,7 @@ void MyMesh::handleCmdFrame(size_t len) {
       if (len >= 4) {
         _prefs.advert_loc_policy = cmd_frame[3];
         if (len >= 5) {
-          _prefs.multi_acks = cmd_frame[4];
+          _prefs.multi_acks = cmd_frame[4] ? 1 : 0;
         }
       }
     }

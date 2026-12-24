@@ -261,10 +261,15 @@ protected:
         e.is_live       = true;
         e.live_verified = s.verified;
         e.is_sos        = s.sos;
-      } else if (typeMatchesFilter(ADV_TYPE_CHAT, 0, false)) {
-        // A sender we don't have as a contact: treat it as a companion (the only
-        // node type that shares position), so the type filter still applies.
-        // Always listed: a full list gives up its last row that isn't live.
+        continue;
+      }
+      // Not in the list: a contact a full list left out, or no contact at all
+      // (treated as a companion, the only node type that shares position, so
+      // the type filter still applies). Always listed: a full list gives up
+      // its last row that isn't live.
+      ContactInfo ci;
+      const int idx = contactOf(s, ci);
+      if (typeMatchesFilter(idx >= 0 ? ci.type : ADV_TYPE_CHAT, idx >= 0 ? ci.flags : 0, idx >= 0)) {
         Entry* slot = slotFor(Entry(), true);
         if (!slot) continue;
         Entry& e = *slot;
@@ -290,8 +295,28 @@ protected:
         e.is_live       = true;
         e.live_verified = s.verified;
         e.is_sos        = s.sos;
+        if (idx >= 0) {
+          memcpy(e.pub_key, ci.id.pub_key, PUB_KEY_SIZE);
+          e.has_key     = e.has_prefix = true;
+          e.type        = ci.type;
+          e.fav         = (ci.flags & 0x01) != 0;
+          if (ci.lastmod > e.lastmod) e.lastmod = ci.lastmod;
+          e.hops        = (int8_t)the_mesh.advertHops(ci.id.pub_key);
+          e.contact_idx = idx;
+          e.is_known    = true;
+        }
       }
     }
+  }
+
+  // The contact a live share is from, by its key or (a channel's) by name: its
+  // raw index, or -1.
+  static int contactOf(const LiveTrackStore::Entry& s, ContactInfo& ci) {
+    for (int i = MAX_ANON_CONTACTS; the_mesh.getContactByIdx(i, ci); i++) {
+      if (s.verified ? memcmp(ci.id.pub_key, s.key, LiveTrackStore::KEY_LEN) == 0
+                     : strncmp(ci.name, s.name, sizeof(Entry::name) - 1) == 0) return i;
+    }
+    return -1;
   }
 
   // The adverts heard lately from nodes that aren't contacts (MyMesh's
