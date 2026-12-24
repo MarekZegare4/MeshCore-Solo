@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Channel management -- ui-new's Messages > Channels options and Add / Edit
 // form. Options popup (hold a channel row, or the ⚙ in an open channel):
 // notifications, scope, favourite, edit, delete. Add channel: Public (the
@@ -72,7 +73,7 @@ void UITask::channelMenu(int idx) {
   s_idx = idx;
   s_del_lbl = s_fav_btn = nullptr;
   char title[40];
-  snprintf(title, sizeof(title), "%s", ch.name);   // as named: "#" marks a hashtag channel
+  textfit::copy(title, sizeof(title), ch.name);   // as named: "#" marks a hashtag channel
   lv_obj_t* panel = navPopupPanel(title, false);
 
   lv_obj_t* g = group(panel, nullptr);
@@ -82,9 +83,9 @@ void UITask::channelMenu(int idx) {
             (void*)(uintptr_t)C_MELODY);
   const ScopeList& sl = the_mesh.scopeList();
   if (sl.count > 0) {   // only once regions are set up (Settings in the app)
-    int o = snprintf(s_scope_opts, sizeof(s_scope_opts), TR("Default (%s)"), sl.name(sl.default_idx));
+    int o = textfit::fmt(s_scope_opts, sizeof(s_scope_opts), TR("Default (%s)"), sl.name(sl.default_idx));
     for (uint8_t i = 0; i <= sl.count && o < (int)sizeof(s_scope_opts) - 26; i++)
-      o += snprintf(s_scope_opts + o, sizeof(s_scope_opts) - o, "\n%s", sl.name(i));
+      o += textfit::fmt(s_scope_opts + o, sizeof(s_scope_opts) - o, "\n%s", sl.name(i));
     choiceRow(g, TR("Scope"), TR("Region it's sent in"), s_scope_opts, chanctl::scope(_prefs, idx), onChanDropdown,
               (void*)(uintptr_t)C_SCOPE);
   }

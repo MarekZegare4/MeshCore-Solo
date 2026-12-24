@@ -1,4 +1,5 @@
 #pragma once
+#include "../../TextFit.h"
 // Labels of the vector map: named points (places, peaks with their height,
 // huts, springs...) from the {dz}/{x}/{y}.vp files beside the vector tiles
 // (tools/maps/osm_vector.py). Drawn over the tiles, not into them, so a name
@@ -166,8 +167,8 @@ static void layout(double left, double top, int w, int h, int z, bool on, int bo
     const Poi& p = *s_cand[c].p;
     int px = s_cand[c].x, py = s_cand[c].y;
     Placed& L = s_placed[s_n];
-    if (p.name[0] && p.ele != NO_ELE && (p.cls == T_PEAK || p.cls == T_PASS)) snprintf(L.text, sizeof(L.text), "%s %d", p.name, p.ele);
-    else if (p.name[0]) snprintf(L.text, sizeof(L.text), "%s", p.name);
+    if (p.name[0] && p.ele != NO_ELE && (p.cls == T_PEAK || p.cls == T_PASS)) textfit::fmt(L.text, sizeof(L.text), "%s %d", p.name, p.ele);
+    else if (p.name[0]) textfit::copy(L.text, sizeof(L.text), p.name);
     else if (p.ele != NO_ELE) snprintf(L.text, sizeof(L.text), "%d", p.ele);
     else continue;
     const lv_font_t* font = fontFor(p.cls);

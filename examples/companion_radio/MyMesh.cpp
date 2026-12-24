@@ -1,3 +1,4 @@
+#include "TextFit.h"
 #include "MyMesh.h"
 #include <helpers/Uptime.h>
 #include "MsgExpand.h"
@@ -1333,8 +1334,7 @@ void MyMesh::onControlDataRecv(mesh::Packet *packet) {
       if (_discover_count < DISCOVER_RESULTS_MAX) {
         DiscoverResult& r = _discover_results[_discover_count++];
         if (known) {
-          strncpy(r.name, known->name, sizeof(r.name) - 1);
-          r.name[sizeof(r.name) - 1] = '\0';
+          textfit::copy(r.name, sizeof(r.name), known->name);
           r.is_known = true;
         } else {
           r.name[0] = '\0';
@@ -1527,9 +1527,9 @@ void MyMesh::Listener::fileIncomingDM(const mesh::Packet* pkt, const ContactInfo
   } else if (from.type == ADV_TYPE_ROOM) {
     char labeled[MAX_TEXT_LEN + 40];  // "Sender: " + room text (the history store cuts it to fit)
     const ContactInfo* sc = extra && extra_len >= 4 ? the_mesh.lookupContactByPubKey(extra, extra_len) : nullptr;
-    if (sc && sc->name[0])        snprintf(labeled, sizeof(labeled), "%s: %s", sc->name, text);
-    else if (extra && extra_len >= 4) snprintf(labeled, sizeof(labeled), "%02X%02X: %s", extra[0], extra[1], text);
-    else                          snprintf(labeled, sizeof(labeled), "%s", text);
+    if (sc && sc->name[0])        textfit::fmt(labeled, sizeof(labeled), "%s: %s", sc->name, text);
+    else if (extra && extra_len >= 4) textfit::fmt(labeled, sizeof(labeled), "%02X%02X: %s", extra[0], extra[1], text);
+    else                          textfit::copy(labeled, sizeof(labeled), text);
     addDMMsg(from.id.pub_key, false, labeled, sender_timestamp, 0, 0, 0, pkt->path, (uint8_t)pkt->path_len);
   }
 }
@@ -2578,7 +2578,7 @@ void MyMesh::handleCmdFrame(size_t len) {
   } else if (cmd_frame[0] == CMD_SET_CHANNEL && len >= 2 + 32 + 32) {
     uint8_t channel_idx = cmd_frame[1];
     ChannelDetails channel;
-    StrHelper::strncpy(channel.name, (char *)&cmd_frame[2], 32);
+    textfit::copyN(channel.name, 32, (const char *)&cmd_frame[2], strnlen((const char *)&cmd_frame[2], 32));
     memcpy(channel.channel.secret, &cmd_frame[2 + 32], 32); // 256-bit key
     if (setChannelLocal(channel_idx, channel)) {
       writeOKFrame();
@@ -2588,7 +2588,7 @@ void MyMesh::handleCmdFrame(size_t len) {
   } else if (cmd_frame[0] == CMD_SET_CHANNEL && len >= 2 + 32 + 16) {
     uint8_t channel_idx = cmd_frame[1];
     ChannelDetails channel;
-    StrHelper::strncpy(channel.name, (char *)&cmd_frame[2], 32);
+    textfit::copyN(channel.name, 32, (const char *)&cmd_frame[2], strnlen((const char *)&cmd_frame[2], 32));
     memset(channel.channel.secret, 0, sizeof(channel.channel.secret));
     memcpy(channel.channel.secret, &cmd_frame[2 + 32], 16); // 128-bit key
     if (setChannelLocal(channel_idx, channel)) {

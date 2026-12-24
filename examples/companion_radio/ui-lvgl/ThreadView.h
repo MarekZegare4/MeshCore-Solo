@@ -41,7 +41,7 @@ static void onComposeInsert(lv_event_t* e) {
   const char* ins = (const char*)lv_event_get_param(e);
   if (!ins) return;
   char joined[2 * MAX_TEXT_LEN + 1];   // the text with the insert (at the end: the length is the same)
-  snprintf(joined, sizeof(joined), "%s%s", lv_textarea_get_text(ta), ins);
+  textfit::fmt(joined, sizeof(joined), "%s%s", lv_textarea_get_text(ta), ins);
   if (s_ui->composeLen(joined) > s_ui->composeLimit())
     lv_textarea_set_insert_replace(ta, "");   // reject: would exceed the byte limit
 }
@@ -99,7 +99,7 @@ void UITask::reopenThreadIfUnread() {
   bool unread = _thread_is_channel ? _core->history.chUnread(_thread_channel) > 0 : _core->dmUnread(_thread_key) > 0;
   if (!unread || _nav_overlay) { refreshThread(); return; }
   char typed[MSG_TEXT_BUF] = "";
-  if (_compose_ta) snprintf(typed, sizeof(typed), "%s", lv_textarea_get_text(_compose_ta));
+  if (_compose_ta) textfit::copy(typed, sizeof(typed), lv_textarea_get_text(_compose_ta));
   uint8_t key[PUB_KEY_SIZE];   // openDM() clears _thread_key before reading its argument
   memcpy(key, _thread_key, sizeof(key));
   if (_thread_is_channel) openChannel(_thread_channel);
@@ -134,8 +134,8 @@ void UITask::buildThread() {
   bool can_send = true;
   if (_thread_is_channel) {
     ChannelDetails ch;
-    if (the_mesh.getChannel(_thread_channel, ch)) snprintf(title, sizeof(title), "%s", ch.name);   // as named: "#" marks a hashtag channel
-    else snprintf(title, sizeof(title), TR("Channel %d"), _thread_channel);
+    if (the_mesh.getChannel(_thread_channel, ch)) textfit::copy(title, sizeof(title), ch.name);   // as named: "#" marks a hashtag channel
+    else textfit::fmt(title, sizeof(title), TR("Channel %d"), _thread_channel);
   } else {
     contactName(_thread_key, title, sizeof(title));
     ContactInfo c;
@@ -466,7 +466,7 @@ static lv_obj_t* bubble(lv_obj_t* list, const char* from, const char* text, bool
 static int noteMsgLocation(int r, const char* text, const char* sender) {
   MsgLoc& m = s_msg_locs[r];
   if (!geo::parseLatLon(text, m.lat, m.lon, m.label, sizeof(m.label))) return -1;
-  if (!m.label[0]) snprintf(m.label, sizeof(m.label), "%s", sender && sender[0] ? sender : "Msg loc");
+  if (!m.label[0]) textfit::copy(m.label, sizeof(m.label), sender && sender[0] ? sender : TR("Msg loc"));
   return r;
 }
 
@@ -477,7 +477,7 @@ void UITask::messageLocationAction(int idx, bool save) {
     if (_core->waypoints.full()) { showToast(waypointsFull()); return; }
     if (_core->waypoints.add(m.lat, m.lon, rtc_clock.getCurrentTime(), m.label)) {
       char t[48];
-      snprintf(t, sizeof(t), TR("Saved %s"), _core->waypoints.at(_core->waypoints.count() - 1).label);
+      textfit::fmt(t, sizeof(t), TR("Saved %s"), _core->waypoints.at(_core->waypoints.count() - 1).label);
       showToast(t);
     }
     return;

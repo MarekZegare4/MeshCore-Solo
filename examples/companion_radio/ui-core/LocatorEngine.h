@@ -7,6 +7,7 @@
 // Output: UiEventType::LocatorCrossed (text = ready-made alert, flag = arrived)
 // on an armed crossing, UiEventType::LocatorBeep for each proximity tick.
 
+#include "../TextFit.h"
 #include "Every.h"
 #include "../GeoUtils.h"
 #include "UiEvents.h"
@@ -45,7 +46,7 @@ public:
     if (kind == 1 && key) memcpy(_prefs->locator_key, key, NodePrefs::FAVOURITE_PREFIX_LEN);
     _prefs->locator_lat_1e6 = lat;
     _prefs->locator_lon_1e6 = lon;
-    snprintf(_prefs->locator_label, sizeof(_prefs->locator_label), "%s", name);
+    textfit::copy(_prefs->locator_label, sizeof(_prefs->locator_label), name);
     _prefs->locator_has_target = 1;
     reset();   // re-seed the crossing engine so the change can't fire on a stale state
   }
@@ -163,7 +164,7 @@ private:
     bool person = _prefs->locator_target_kind != 0;
     char msg[sizeof(UiEvent::text)];
     // "Near/Away" reads naturally for a moving person; "Arrived/Left" for a place.
-    snprintf(msg, sizeof(msg),
+    textfit::fmt(msg, sizeof(msg),
              arrived ? (person ? TR("Near: %s")  : TR("Arrived: %s"))
                      : (person ? TR("Away: %s")  : TR("Left: %s")), lbl);
     _events->push(UiEventType::LocatorCrossed, msg, arrived);

@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // A trail's height profile (ui-core/TrailProfile.h) as a chart (Chart.h):
 // the height over the distance, the climb and the highest and lowest points
 // over it. In the live trail's Map tools section and
@@ -56,7 +57,7 @@ static lv_obj_t* profileChart(lv_obj_t* parent, int h, bool imperial) {
   lv_obj_set_style_pad_all(box, 6, 0);
   lv_obj_t* o = chart::create(box, c, h - 12);
   char t[96];
-  snprintf(t, sizeof(t), TR("Climb %d %s  -  highest %d %s  -  lowest %d %s"), height(s_prof.st.gain), unit(), height(s_prof.st.hi), unit(),
+  textfit::fmt(t, sizeof(t), TR("Climb %d %s  -  highest %d %s  -  lowest %d %s"), height(s_prof.st.gain), unit(), height(s_prof.st.hi), unit(),
            height(s_prof.st.lo), unit());
   lv_obj_align(label(o, t, THEME_FONT_SMALL, theme::TEXT_MUTED), LV_ALIGN_TOP_LEFT, 0, 0);
   return box;

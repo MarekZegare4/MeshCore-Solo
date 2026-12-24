@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Settings > Storage: how full the SD card and the internal flash are and
 // what takes the card's space (maps, message history, GPX trails, the rest),
 // how many messages each conversation keeps (HistoryStore.h) and deleting
@@ -268,7 +269,7 @@ static void showUsage(lv_obj_t* bar, lv_obj_t* lbl, uint64_t total, uint64_t use
   fmtBytes(u, sizeof(u), used);
   fmtBytes(t, sizeof(t), total);
   fmtBytes(f, sizeof(f), total - used);
-  snprintf(line, sizeof(line), TR("%s used of %s  -  %s free"), u, t, f);
+  textfit::fmt(line, sizeof(line), TR("%s used of %s  -  %s free"), u, t, f);
   setText(lbl, line);
 }
 
@@ -281,7 +282,7 @@ static void refreshSizes() {
   }
   if (s_status) {
     char t[48];
-    snprintf(t, sizeof(t), s_walking ? TR("counting... %lu") : "%lu", (unsigned long)s_files);
+    textfit::fmt(t, sizeof(t), s_walking ? TR("counting... %lu") : "%lu", (unsigned long)s_files);
     setText(s_status, t);
   }
 }
@@ -341,7 +342,7 @@ void UITask::buildStorage() {
   int keep_idx = histstore::KEEP_DEFAULT;
   for (int i = 0; i < histstore::KEEP_COUNT; i++) if (histstore::KEEP[i] == s_archive.keep()) keep_idx = i;
   char hint[48];
-  snprintf(hint, sizeof(hint), TR("Newest on the card, %u KB per 100"),
+  textfit::fmt(hint, sizeof(hint), TR("Newest on the card, %u KB per 100"),
            (unsigned)((sizeof(ChHistEntry) * 100 + 512) / 1024));
   choiceRow(g, TR("Kept per chat"), hint, histstore::KEEP_OPTS, keep_idx, onHistKeep);
   s_clear_lbl = actionRow(g, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Delete message history")), onHistClear, NULL, theme::FAIL);
@@ -367,7 +368,7 @@ void UITask::pollStorage() {
       char c[16], t[16], line[160];
       fmtBytes(c, sizeof(c), s_sd_card);
       fmtBytes(t, sizeof(t), s_sd_total);
-      snprintf(line, sizeof(line), TR("The card is %s but its FAT partition only %s. "
+      textfit::fmt(line, sizeof(line), TR("The card is %s but its FAT partition only %s. "
                "Format it as one FAT32 partition on a computer to use all of it."), c, t);
       noteLabel(lv_obj_get_parent(s_sd_bar), line, THEME_FONT_SMALL, theme::ACCENT);
     }
@@ -384,8 +385,8 @@ void UITask::pollStorage() {
   if (s_live_info) {
     char b[16], t[96];
     fmtBytes(b, sizeof(b), mapview::s_live_cache.bytes());
-    if (mapview::s_live_cache.clearing()) snprintf(t, sizeof(t), TR("Deleting... %lu left"), (unsigned long)mapview::s_live_cache.count());
-    else snprintf(t, sizeof(t), TR("%lu tiles, %s"), (unsigned long)mapview::s_live_cache.count(), b);
+    if (mapview::s_live_cache.clearing()) textfit::fmt(t, sizeof(t), TR("Deleting... %lu left"), (unsigned long)mapview::s_live_cache.count());
+    else textfit::fmt(t, sizeof(t), TR("%lu tiles, %s"), (unsigned long)mapview::s_live_cache.count(), b);
     setText(s_live_info, t);
   }
 }

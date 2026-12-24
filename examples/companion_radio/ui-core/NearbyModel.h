@@ -12,6 +12,7 @@
 //
 // Header-only; include after UiCore.h (needs the_mesh, rtc_clock, geo::).
 
+#include "../TextFit.h"
 #include "../GeoUtils.h"
 
 class NearbyModel {
@@ -134,8 +135,7 @@ public:
       Entry* slot = slotFor(c, false);
       if (!slot) continue;
       Entry& e = *slot;
-      strncpy(e.name, ci.name, sizeof(e.name) - 1);
-      e.name[sizeof(e.name) - 1] = '\0';
+      textfit::copy(e.name, sizeof(e.name), ci.name);
       memcpy(e.pub_key, ci.id.pub_key, PUB_KEY_SIZE);
       e.has_key = true;
       e.has_prefix = true;
@@ -169,8 +169,7 @@ public:
     for (int i = 0; i < n && _count < MAX_NEARBY; i++) {
       if (!typeMatchesFilter(dr[i].type, 0, false)) continue;
       Entry& e = _entries[_count++];
-      strncpy(e.name, dr[i].name, sizeof(e.name) - 1);
-      e.name[sizeof(e.name) - 1] = '\0';
+      textfit::copy(e.name, sizeof(e.name), dr[i].name);
       e.type          = dr[i].type;
       memcpy(e.pub_key, dr[i].pub_key, PUB_KEY_SIZE);
       e.has_key       = true;
@@ -274,8 +273,7 @@ protected:
         if (!slot) continue;
         Entry& e = *slot;
         memset(&e, 0, sizeof(e));
-        strncpy(e.name, s.name, sizeof(e.name) - 1);
-        e.name[sizeof(e.name) - 1] = '\0';
+        textfit::copy(e.name, sizeof(e.name), s.name);
         // Only a key *prefix* is kept for shares, so Ping and the key view stay
         // unavailable for a non-contact live entry; Navigate / waypoint work off
         // lat/lon. A DM share's prefix is real (a Locator person target); a
@@ -352,8 +350,7 @@ protected:
       if (!slot) continue;
       Entry& e = *slot;
       memset(&e, 0, sizeof(e));
-      strncpy(e.name, a.name, sizeof(e.name) - 1);
-      e.name[sizeof(e.name) - 1] = '\0';
+      textfit::copy(e.name, sizeof(e.name), a.name);
       memcpy(e.pub_key, a.pub_key, PUB_KEY_SIZE);
       e.has_key     = true;
       e.has_prefix  = true;

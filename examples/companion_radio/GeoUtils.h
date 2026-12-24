@@ -4,6 +4,7 @@
 // scaled by 1e6 (the same representation used by the GPS provider and the
 // contact/trail records). All functions are pure and header-inline.
 
+#include "TextFit.h"
 #include <Arduino.h>
 #include <math.h>
 #include <stdlib.h>
@@ -92,6 +93,15 @@ inline void fmtDist(char* buf, int n, float km, bool imperial, bool spaced = fal
 // than reading the RTC itself, so this stays a pure function like the rest
 // of this file. An e-ink build says "<1m" for the first minute: a count of
 // seconds would refresh the panel every second.
+// A height or a climb, always in the small unit: "1850 m", "6070 ft".
+inline void fmtHeight(char* buf, int n, int m, bool imperial) {
+  snprintf(buf, n, "%d %s", imperial ? (int)lroundf(m * 3.28084f) : m, imperial ? "ft" : "m");
+}
+// A setting's threshold in metres, its feet rounded to tens: "250 m", "820 ft".
+inline void fmtThreshold(char* buf, int n, int m, bool imperial) {
+  snprintf(buf, n, "%d %s", imperial ? (int)lroundf(m * 0.328084f) * 10 : m, imperial ? "ft" : "m");
+}
+
 inline void fmtAgeShort(char* buf, int n, uint32_t now, uint32_t lastmod) {
   if (lastmod == 0) { buf[0] = '\0'; return; }
   uint32_t age = (now > lastmod) ? (now - lastmod) : 0;
@@ -170,7 +180,7 @@ inline bool parseLatLon(const char* text, int32_t& lat_1e6, int32_t& lon_1e6,
       const char* s = end2;
       while (*s == ' ') s++;
       int n = 0;
-      while (s[n] && n < label_n - 1) { label[n] = s[n]; n++; }
+      n = textfit::copy(label, (size_t)label_n, s);
       while (n > 0 && label[n - 1] == ' ') n--;        // trim trailing spaces
       label[n] = '\0';
     }
@@ -191,7 +201,7 @@ inline void fmtWaypointShare(char* buf, int n, int32_t lat_1e6, int32_t lon_1e6,
     if (o < 0 || o >= n) return;
     fmtLatLon(buf + o, n - o, lat_1e6, lon_1e6);
   }
-  if (label && label[0]) { size_t l = strlen(buf); snprintf(buf + l, n - l, " %s", label); }
+  if (label && label[0]) { size_t l = strlen(buf); textfit::fmt(buf + l, n - l, " %s", label); }
   for (size_t l = strlen(buf); l > 0 && (buf[l - 1] == ' ' || buf[l - 1] == '\t');) buf[--l] = '\0';   // MECP can't end in a space or tab
 }
 
@@ -208,7 +218,7 @@ inline void fmtLocShare(char* buf, int n, int32_t lat_1e6, int32_t lon_1e6, cons
   int o = snprintf(buf, n, LOCATION_MSG_TAG);
   if (o < 0 || o >= n) return;
   fmtLatLon(buf + o, n - o, lat_1e6, lon_1e6);
-  if (name && name[0]) { size_t l = strlen(buf); snprintf(buf + l, n - l, " %s", name); }
+  if (name && name[0]) { size_t l = strlen(buf); textfit::fmt(buf + l, n - l, " %s", name); }
 }
 
 // Your position once, to a conversation picked, as MECP's "At GPS

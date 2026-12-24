@@ -23,6 +23,7 @@
 #endif
 #include "../i18n/I18n.h"   // TRN: the part names, translated where shown
 #include "JsonText.h"
+#include "../TextFit.h"
 #include "BackupCrypt.h"
 
 namespace bkfile {
@@ -74,7 +75,9 @@ struct Report {
     if (n_notes >= NOTES) { n_notes = NOTES; return; }
     va_list a;
     va_start(a, fmt);
-    vsnprintf(notes[n_notes++], sizeof(notes[0]), fmt, a);
+    const int r = vsnprintf(notes[n_notes], sizeof(notes[0]), fmt, a);
+    if (r > 0) textfit::dropBroken(notes[n_notes], (size_t)r < sizeof(notes[0]) ? (size_t)r : sizeof(notes[0]) - 1);
+    n_notes++;
     va_end(a);
   }
 };

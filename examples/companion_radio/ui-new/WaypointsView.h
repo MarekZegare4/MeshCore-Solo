@@ -7,6 +7,7 @@
 // Included by TrailScreen.h (which UITask.cpp pulls in after UITask is fully
 // defined, so the inline _task->… calls below see the complete type).
 
+#include "../TextFit.h"
 #include "../Waypoint.h"
 #include "../GeoUtils.h"
 #include "../Trail.h"
@@ -82,8 +83,7 @@ class WaypointsView {
 
   // Store the just-typed label (the only ADD field that still uses the keyboard).
   void applyAddField(const char* buf) {
-    strncpy(_add_label, buf, sizeof(_add_label) - 1);
-    _add_label[sizeof(_add_label) - 1] = '\0';
+    textfit::copy(_add_label, sizeof(_add_label), buf);
   }
 
   // Validate the ADD form and save the waypoint.
@@ -98,7 +98,7 @@ class WaypointsView {
     int32_t lat = (int32_t)(la * 1e6 + (la < 0 ? -0.5 : 0.5));
     int32_t lon = (int32_t)(lo * 1e6 + (lo < 0 ? -0.5 : 0.5));
     char label[WAYPOINT_LABEL_LEN];
-    if (_add_label[0]) { strncpy(label, _add_label, sizeof(label) - 1); label[sizeof(label) - 1] = '\0'; }
+    if (_add_label[0]) { textfit::copy(label, sizeof(label), _add_label); }
     else               snprintf(label, sizeof(label), "WP%d", _task->waypoints().count() + 1);
     if (_task->addWaypoint(lat, lon, label)) { _mode = OFF; }
   }
@@ -170,7 +170,7 @@ class WaypointsView {
       } else {
         char val[24];
         if (i < 2) snprintf(val, sizeof(val), "%c %.5f", hemi, i == 0 ? _add_lat_mag : _add_lon_mag);
-        else       snprintf(val, sizeof(val), "%s", _add_label[0] ? _add_label : TR("(auto)"));
+        else       textfit::copy(val, sizeof(val), _add_label[0] ? _add_label : TR("(auto)"));
         info::valueRow(display, y, label, val, sel, 0);
       }
       display.setColor(UIColor::primary_txt);
@@ -185,9 +185,9 @@ class WaypointsView {
     const int top  = display.listStart();
     const int step = display.lineStep();
     char line[28];
-    snprintf(line, sizeof(line), TR("%ds left (of %us)"), _avg.remainingSecs(), (unsigned)_avg.totalSecs());
+    textfit::fmt(line, sizeof(line), TR("%ds left (of %us)"), _avg.remainingSecs(), (unsigned)_avg.totalSecs());
     display.setCursor(2, top);            display.print(line);
-    snprintf(line, sizeof(line), TR("Samples: %u"), (unsigned)_avg.samples());
+    textfit::fmt(line, sizeof(line), TR("Samples: %u"), (unsigned)_avg.samples());
     display.setCursor(2, top + step);     display.print(line);
     display.setCursor(2, top + 2 * step); display.print(TR("Cancel to abort"));
   }
@@ -198,7 +198,7 @@ class WaypointsView {
     int mq_delay = 0;
     display.setColor(UIColor::primary_txt);
     char title[24];
-    snprintf(title, sizeof(title), TR("Waypoints %d/%d"),
+    textfit::fmt(title, sizeof(title), TR("Waypoints %d/%d"),
              _task->waypoints().count(), WaypointStore::CAPACITY);
     drawScreenHeader(display, title);
 

@@ -417,8 +417,8 @@ with `resolvePersonPos()` (live `[LOC]` share, else last-advertised fix).
 - **Time:** `millis()` wraps after ~49.7 days. Compare deadlines as
   `(int32_t)(millis() - deadline) >= 0`, never `millis() >= deadline`, and use
   0 as "now / none" (`UITask::refreshDue()`, `alertShowing()`).
-- **Strings:** always `strncpy`+NUL or `snprintf`; treat every name/label as
-  untrusted-length and render through `drawTextEllipsized`.
+- **Strings:** `textfit::copy()` / `textfit::fmt()` (`TextFit.h`), which cut on a
+  whole UTF-8 character; treat every name/label as untrusted-length and render through `drawTextEllipsized`.
 
 ---
 

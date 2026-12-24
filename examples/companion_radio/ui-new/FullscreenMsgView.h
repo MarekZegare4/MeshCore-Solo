@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../TextFit.h"
 #include <helpers/ui/DisplayDriver.h>
 #include <Arduino.h>
 #include "icons.h"
@@ -143,7 +144,7 @@ struct FullscreenMsgView {
     if (to_nick[0]) {
       char trans_nick[32], to_label[36];
       display.translateUTF8ToBlocks(trans_nick, to_nick, sizeof(trans_nick));
-      snprintf(to_label, sizeof(to_label), TR("To: %s"), trans_nick);
+      textfit::fmt(to_label, sizeof(to_label), TR("To: %s"), trans_nick);
       display.drawTextEllipsized(2, lineH + 3, display.width() - 4, to_label);
     }
     display.setColor(UIColor::primary_txt);

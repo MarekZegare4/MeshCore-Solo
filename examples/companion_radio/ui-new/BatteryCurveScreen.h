@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 #include "InfoKit.h"
 #include "../ui-core/Battery.h"
 #include "../ui-core/BattLearn.h"
@@ -48,26 +49,26 @@ public:
       drawRowSelection(display, y, sel, reserve);
       char l[12], v[20];
       if (i == 0) {
-        snprintf(l, sizeof(l), "%s", TR("Now"));
-        snprintf(v, sizeof(v), TR("%d mV %d%%"), mv, battery::rawPercent(mv));
+        textfit::copy(l, sizeof(l), TR("Now"));
+        textfit::fmt(v, sizeof(v), TR("%d mV %d%%"), mv, battery::rawPercent(mv));
 #if BATT_LEARN
       } else if (i == 1) {
         static const char* SRC[] = { TRN("Built in"), TRN("Manual"), TRN("Learned") };
-        snprintf(l, sizeof(l), "%s", TR("Curve"));
+        textfit::copy(l, sizeof(l), TR("Curve"));
         const auto src = _prefs ? battlearn::source(_prefs->batt_curve_mv, _prefs->batt_curve_src) : battlearn::BUILTIN;
-        if (src == battlearn::LEARNED) snprintf(v, sizeof(v), TR("Learned %ux"), _prefs->batt_learn_runs);
-        else snprintf(v, sizeof(v), "%s", i18n::tr(SRC[src]));
+        if (src == battlearn::LEARNED) textfit::fmt(v, sizeof(v), TR("Learned %ux"), _prefs->batt_learn_runs);
+        else textfit::copy(v, sizeof(v), i18n::tr(SRC[src]));
       } else if (i == 2) {
-        snprintf(l, sizeof(l), "%s", TR("Learn"));
-        if (!_prefs || !_prefs->batt_learn) snprintf(v, sizeof(v), "%s", TR("Off"));
-        else if (!_task->core().battLearning()) snprintf(v, sizeof(v), "%s", TR("Manual"));   // a curve set by hand: Reset first
+        textfit::copy(l, sizeof(l), TR("Learn"));
+        if (!_prefs || !_prefs->batt_learn) textfit::copy(v, sizeof(v), TR("Off"));
+        else if (!_task->core().battLearning()) textfit::copy(v, sizeof(v), TR("Manual"));   // a curve set by hand: Reset first
         else _task->core().batt_learn.shortText(millis(), v, sizeof(v));
 #endif
       } else if (i < TOP + PTS) {
         snprintf(l, sizeof(l), "%d%%", (i - TOP) * 10);
         snprintf(v, sizeof(v), "%d mV", battery::curveMvAt(i - TOP));
       } else {
-        snprintf(l, sizeof(l), "%s", TR("Reset"));
+        textfit::copy(l, sizeof(l), TR("Reset"));
         strcpy(v, custom ? "" : "LiPo");   // the built-in curve is the one in use
       }
       info::valueRow(display, y, l, v, sel, reserve);

@@ -14,6 +14,7 @@
 // Single-TU fragment: included by ui-lvgl/UITask.cpp after NavMap.h (the
 // minimap draws with the map's tile cache).
 
+#include "../TextFit.h"
 #include <helpers/sensors/LPPDataHelpers.h>
 
 namespace home {
@@ -612,7 +613,7 @@ void UITask::buildHomeClock(lv_obj_t* box) {
   char opts[200];
   int o = 0;
   for (int k = 0; k < telemetry::COUNT && o < (int)sizeof(opts) - 24; k++)   // 137 bytes today; the list only grows
-    o += snprintf(opts + o, sizeof(opts) - o, "%s%s", k ? "\n" : "", i18n::tr(telemetry::NAME[k]));
+    o += textfit::fmt(opts + o, sizeof(opts) - o, "%s%s", k ? "\n" : "", i18n::tr(telemetry::NAME[k]));
   for (int i = 0; i < FIELDS; i++) {
     uint8_t f = _prefs ? _prefs->dashboard_fields[i] : uint8_t(telemetry::NONE);
     if (f >= telemetry::COUNT) f = telemetry::NONE;
@@ -802,15 +803,15 @@ bool UITask::homeMapFit() {
   // The trail and the route are redrawn when they change, even with the dots still.
   const bool lines = navTrailSync() | routemap::sync(g);
   char cap[64];
-  int o = snprintf(cap, sizeof(cap), "%s", me ? TR("You") : last ? TR("Last position") : TR("No position yet"));
+  int o = textfit::fmt(cap, sizeof(cap), "%s", me ? TR("You") : last ? TR("Last position") : TR("No position yet"));
   if (guided) {
     char l[28];
     g.label(l, sizeof(l), _prefs && _prefs->units_imperial);
-    o += snprintf(cap + o, sizeof(cap) - o, "  %s", l);
+    o += textfit::fmt(cap + o, sizeof(cap) - o, "  %s", l);
   } else if (target && np > 0 && pts[0].kind != P_TARGET) {
     char d[12];
     geo::fmtDist(d, sizeof(d), geo::haversineKm(pts[0].lat, pts[0].lon, tlat, tlon), _prefs && _prefs->units_imperial);
-    o += snprintf(cap + o, sizeof(cap) - o, "  " UI_SYMBOL_FLAG " %s", d);
+    o += textfit::fmt(cap + o, sizeof(cap) - o, "  " UI_SYMBOL_FLAG " %s", d);
   }
   if (live) snprintf(cap + o, sizeof(cap) - o, "  " LV_SYMBOL_GPS " %d", live);
   setText(s_caption, cap);   // the distances move with the dots still

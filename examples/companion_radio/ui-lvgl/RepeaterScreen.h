@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Home > Repeater -- ui-new's Tools > Repeater: relay other people's
 // messages from this device. The switch, the network it relays on (the
 // companion's own frequency, or a dedicated profile with its preset / freq /
@@ -38,8 +39,8 @@ static void onRptScopeSwitch(lv_event_t* e) {
 
 static void extraScopesSummary(const NodePrefs* p, char* b, int n) {
   const ScopeList& sl = the_mesh.scopeList();
-  if (sl.count == 0) snprintf(b, n, "%s", TR("No scopes set up (Settings > Radio)"));
-  else snprintf(b, n, TR("%d of %u relayed besides the default"), rptctl::extraScopesPicked(p), (unsigned)sl.count);
+  if (sl.count == 0) textfit::copy(b, n, TR("No scopes set up (Settings > Radio)"));
+  else textfit::fmt(b, n, TR("%d of %u relayed besides the default"), rptctl::extraScopesPicked(p), (unsigned)sl.count);
 }
 
 void UITask::showRepeater() {

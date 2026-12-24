@@ -83,6 +83,20 @@ TEST(TextFit, CutAt) {
   EXPECT_EQ(textfit::cutAt("\x80\x80\x80\x80\x80", 5, 4), 4u);   // no lead near: cut where it is
 }
 
+// A "%.Ns" ends inside a letter in the middle of the text: its half goes, the
+// rest stays.
+TEST(TextFit, FmtPrecisionInsideALetter) {
+  char b[32];
+  EXPECT_EQ(textfit::fmt(b, sizeof(b), "To: %.3s!", "abł"), 7);
+  EXPECT_STREQ(b, "To: ab!");
+  textfit::fmt(b, sizeof(b), "%.4s > %.4s", "Łódź", "€€");
+  EXPECT_STREQ(b, "Łó > €");
+  textfit::fmt(b, sizeof(b), "%.4s", "Łódź");
+  EXPECT_STREQ(b, "Łó");
+  textfit::fmt(b, sizeof(b), "%.4s", "Ló€");
+  EXPECT_STREQ(b, "Ló");
+}
+
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();

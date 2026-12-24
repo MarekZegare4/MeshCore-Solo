@@ -8,6 +8,7 @@
 // one-shot "Share my pos" lives on the Map screen.
 // Included by UITask.cpp after AutoAdvertScreen.h.
 
+#include "../TextFit.h"
 #include "InfoKit.h"
 #include "../NodePrefs.h"
 #include "icons.h"   // drawList (shared scrolling-list helper)
@@ -50,17 +51,17 @@ public:
 
   // Resolve the configured target's display name (channel name or contact name).
   void currentTargetName(char* buf, int n) {
-    if (!_prefs) { snprintf(buf, n, "%s", TR("none")); return; }
+    if (!_prefs) { textfit::copy(buf, n, TR("none")); return; }
     if (_prefs->loc_share_target_type == 0) {
       ChannelDetails ch;
       if (the_mesh.getChannel(_prefs->loc_share_channel_idx, ch) && ch.name[0])
-        snprintf(buf, n, "%s", ch.name);
+        textfit::copy(buf, n, ch.name);
       else
-        snprintf(buf, n, "%s", TR("none"));
+        textfit::copy(buf, n, TR("none"));
     } else {
       ContactInfo* c = the_mesh.lookupContactByPubKey(_prefs->loc_share_dm_prefix, NodePrefs::FAVOURITE_PREFIX_LEN);
-      if (c) snprintf(buf, n, "%s", c->name);
-      else   snprintf(buf, n, "%s", TR("(contact?)"));
+      if (c) textfit::copy(buf, n, c->name);
+      else   textfit::copy(buf, n, TR("(contact?)"));
     }
   }
 
@@ -82,23 +83,23 @@ public:
         // 0 = follow the target; n>0 = scope-list index n-1 ("*" first).
         uint8_t v = _prefs ? _prefs->loc_share_scope : 0;
         const ScopeList& sl = the_mesh.scopeList();
-        if (v == 0 || v > sl.count + 1) snprintf(buf, n, "%s", TR("Target"));
-        else                            snprintf(buf, n, "%s", sl.name(v - 1));
+        if (v == 0 || v > sl.count + 1) textfit::copy(buf, n, TR("Target"));
+        else                            textfit::copy(buf, n, sl.name(v - 1));
         break;
       }
       case K_MOVE:
-        snprintf(buf, n, "%u m", (unsigned)NodePrefs::locShareMoveMeters(_prefs ? _prefs->loc_share_move_idx : 1));
+        geo::fmtThreshold(buf, n, NodePrefs::locShareMoveMeters(_prefs ? _prefs->loc_share_move_idx : 1), _prefs && _prefs->units_imperial);
         break;
       case K_GAP: {
         uint16_t s = NodePrefs::locShareIntervalSecs(_prefs ? _prefs->loc_share_interval_idx : 1);
         if (s < 60) snprintf(buf, n, "%u s", (unsigned)s);
-        else        snprintf(buf, n, TR("%u min"), (unsigned)(s / 60));
+        else        textfit::fmt(buf, n, TR("%u min"), (unsigned)(s / 60));
         break;
       }
       case K_HB: {
         uint16_t s = NodePrefs::locShareHeartbeatSecs(_prefs ? _prefs->loc_share_heartbeat_idx : 0);
-        if (s == 0) snprintf(buf, n, "%s", TR("Off"));
-        else        snprintf(buf, n, TR("%u min"), (unsigned)(s / 60));
+        if (s == 0) textfit::copy(buf, n, TR("Off"));
+        else        textfit::fmt(buf, n, TR("%u min"), (unsigned)(s / 60));
         break;
       }
       default: buf[0] = '\0';

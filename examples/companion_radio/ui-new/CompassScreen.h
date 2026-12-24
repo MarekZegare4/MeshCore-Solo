@@ -19,6 +19,7 @@
 // better. On a board with a magnetometer (HAS_COMPASS) Enter calibrates it
 // (CompassCalView.h).
 
+#include "../TextFit.h"
 #include "../GeoUtils.h"
 #include "../ui-core/CompassView.h"
 #include "GfxUtils.h"
@@ -105,12 +106,12 @@ class CompassScreen : public UIScreen {
         const char* w = q;
         while (*w && *w != ' ') w++;
         char trial[40];
-        snprintf(trial, sizeof(trial), "%s%s%.*s", line, line[0] ? " " : "", (int)(w - q), q);
+        textfit::fmt(trial, sizeof(trial), "%s%s%.*s", line, line[0] ? " " : "", (int)(w - q), q);
         if (line[0] && d.getTextWidth(trial) > max_w) break;
-        snprintf(line, sizeof(line), "%s", trial);
+        textfit::copy(line, sizeof(line), trial);
         q = *w ? w + 1 : w;
       }
-      snprintf(lines[n++], sizeof(lines[0]), "%s", line);
+      textfit::copy(lines[n], sizeof(lines[0]), line); n++;
       p = q;
     }
     const int ch = d.getLineHeight();
@@ -123,7 +124,7 @@ class CompassScreen : public UIScreen {
     char t[64];
     const char* more = st.status == compassview::NOT_CALIBRATED ? TR(": Enter to calibrate")
                      : st.status == compassview::GPS_OFF        ? TR(", turn it on in Status > GPS") : "";
-    snprintf(t, sizeof(t), "%s%s", compassview::statusText(st.status), more);
+    textfit::fmt(t, sizeof(t), "%s%s", compassview::statusText(st.status), more);
     wrapCentered(d, cx, mid, max_w, t);
   }
 
@@ -131,7 +132,7 @@ class CompassScreen : public UIScreen {
   void goalLine(char* out, size_t n, const compassview::State& st) const {
     char dist[12];
     geo::fmtDist(dist, sizeof(dist), st.goal_km, _task->useImperial(), true);
-    snprintf(out, n, TR("Target %d\xC2\xB0 %s %s"), st.goal_deg, geo::bearingCardinal(st.goal_deg), dist);
+    textfit::fmt(out, n, TR("Target %d\xC2\xB0 %s %s"), st.goal_deg, geo::bearingCardinal(st.goal_deg), dist);
   }
 
   // ── tape ────────────────────────────────────────────────────────────────────

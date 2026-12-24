@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Conversations beyond plain sending -- ui-new's Messages extras:
 //  - room servers: opening one logs in first (the saved password silently, else
 //    a password popup), then the thread shows each post under its author;
@@ -44,15 +45,15 @@ static void whenText(char* when, size_t n, uint32_t ts, uint8_t packed, bool own
       char date[32];
       fmtDate(date, sizeof(date), ti);
       snprintf(when, n, "%s  %s", date, clk);
-    } else snprintf(when, n, TR("%s  -  %s ago"), clk, age);
+    } else textfit::fmt(when, n, TR("%s  -  %s ago"), clk, age);
   } else {
-    snprintf(when, n, TR("%s ago"), age);
+    textfit::fmt(when, n, TR("%s ago"), age);
   }
   if (!own) {   // incoming: how far it came, on the same line
     uint8_t hops = contactctl::hopCount(packed);
     size_t o = strlen(when);
-    if (hops > 0) snprintf(when + o, n - o, TRP("  -  %u hop", "  -  %u hops", hops), hops);
-    else snprintf(when + o, n - o, "%s", TR("  -  direct"));
+    if (hops > 0) textfit::fmt(when + o, n - o, TRP("  -  %u hop", "  -  %u hops", hops), hops);
+    else textfit::copy(when + o, n - o, TR("  -  direct"));
   }
 }
 
@@ -351,8 +352,8 @@ void UITask::messageMenu(int idx) {
     label(panel, i18n::Join(sym, st), THEME_FONT_BODY, col);
   } else if (relay) {   // our channel post: the repeaters heard passing it on
     char hd[48];
-    if (hops > 0) snprintf(hd, sizeof(hd), TRP("Heard %u repeater pass it on", "Heard %u repeaters pass it on", hops), hops);
-    else snprintf(hd, sizeof(hd), "%s", TR("No repeater heard passing it on yet"));
+    if (hops > 0) textfit::fmt(hd, sizeof(hd), TRP("Heard %u repeater pass it on", "Heard %u repeaters pass it on", hops), hops);
+    else textfit::copy(hd, sizeof(hd), TR("No repeater heard passing it on yet"));
     label(panel, hd, THEME_FONT_BODY, hops > 0 ? theme::OK : theme::TEXT_MUTED);
     if (hops > 0) {   // each one an echo of ours: a fan out from us, not a chain
       lv_obj_t* diag = pathDiagram(panel);
@@ -367,9 +368,9 @@ void UITask::messageMenu(int idx) {
     lv_obj_t* diag = pathDiagram(panel);
     pathStop(diag, m.from[0] ? m.from : TR("Sender"), TR("sender"), true, false, theme::ACCENT, true);
     for (uint8_t i = 0; i < hops; i++) {
-      char nm[33], role[12];
+      char nm[33], role[24];
       contactctl::hopName(packed, path, i, nm, sizeof(nm));
-      snprintf(role, sizeof(role), TR("hop %u"), (unsigned)(i + 1));
+      textfit::fmt(role, sizeof(role), TR("hop %u"), (unsigned)(i + 1));
       pathStop(diag, nm, role, false, false, theme::TEXT_MUTED, false);
     }
     pathStop(diag, the_mesh.getNodeName(), TR("you"), false, true, theme::OK, true);
@@ -462,7 +463,7 @@ void UITask::messageAction(uint8_t act, lv_obj_t* lbl) {
     const MsgLoc& l = s_msg_locs[m.loc];
     navSetTarget(0, nullptr, l.lat, l.lon, l.label);   // a place snapshotted from the text
     char msg[48];
-    snprintf(msg, sizeof(msg), TR("Target: %s"), l.label);
+    textfit::fmt(msg, sizeof(msg), TR("Target: %s"), l.label);
     showToast(msg);
   } else if ((act == M_RESEND || act == M_EDIT) && m.own && m.pos >= 0 && _compose_ta) {
     if (act == M_RESEND) {

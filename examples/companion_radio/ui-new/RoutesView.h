@@ -12,6 +12,7 @@
 // Routes come from the site's Tools page over USB (MyMeshRoutes.h).
 
 #if FEAT_ROUTES
+#include "../TextFit.h"
 #include "../PlannedRoute.h"
 #include "PopupMenu.h"
 #include "NavView.h"
@@ -49,7 +50,7 @@ class RoutesView {
       r.slot = (int8_t)i;
       r.length_m = ri.length_m;
       memcpy(r.name, ri.name, ROUTE_NAME_LEN);
-      if (!r.name[0]) snprintf(r.name, sizeof(r.name), TR("Route %d"), i + 1);
+      if (!r.name[0]) textfit::fmt(r.name, sizeof(r.name), TR("Route %d"), i + 1);
     }
     if (_sel >= _n) _sel = _n > 0 ? _n - 1 : 0;
   }
@@ -57,7 +58,7 @@ class RoutesView {
   int renderList(DisplayDriver& display) {
     if (_gen != PlannedRoutes::generation()) reload();
     char title[24];
-    snprintf(title, sizeof(title), TR("Routes %d/%d"), _n, PlannedRoutes::SLOTS);
+    textfit::fmt(title, sizeof(title), TR("Routes %d/%d"), _n, PlannedRoutes::SLOTS);
     drawScreenHeader(display, title);
     if (_n == 0) {
       const int y = display.listStart() + display.lineStep();
@@ -76,7 +77,7 @@ class RoutesView {
       const int bw = display.getTextWidth(dist) + 2;
       char nm[ROUTE_NAME_LEN + 2];
       char shown[ROUTE_NAME_LEN + 4];
-      snprintf(shown, sizeof(shown), "%s%s", r.slot == followed ? "> " : "", r.name);
+      textfit::fmt(shown, sizeof(shown), "%s%s", r.slot == followed ? "> " : "", r.name);
       display.translateUTF8ToBlocks(nm, shown, sizeof(nm));
       int mqr = display.drawTextEllipsized(2, y, display.width() - 2 - bw - reserve, nm, sel);
       if (sel && mqr > 0) mq_delay = mqr;

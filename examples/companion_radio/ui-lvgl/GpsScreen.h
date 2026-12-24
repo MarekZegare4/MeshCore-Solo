@@ -13,6 +13,7 @@
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp after CompassScreen.h.
 
+#include "../TextFit.h"
 #include <helpers/sensors/GpsSky.h>
 
 namespace gpsview {
@@ -516,9 +517,9 @@ void UITask::refreshGps() {
     status = TR("No data");
     status_col = theme::FAIL;
 #if defined(SEEED_WIO_TRACKER_L2)
-    snprintf(used, sizeof(used), TR("Nothing from the receiver (%lu B)"), (unsigned long)gps.rxChars());
+    textfit::fmt(used, sizeof(used), TR("Nothing from the receiver (%lu B)"), (unsigned long)gps.rxChars());
 #else
-    snprintf(used, sizeof(used), "%s", TR("Nothing from the receiver"));
+    textfit::copy(used, sizeof(used), TR("Nothing from the receiver"));
 #endif
   } else if (g) {
     int tracked = 0, used_n = 0, cn_sum = 0, best_i = -1;
@@ -529,8 +530,8 @@ void UITask::refreshGps() {
     fix = g->hasFix();
     status = fix ? (g->fix_mode == 2 ? TR("2D fix") : TR("3D fix")) : TR("Searching");
     status_col = fix ? theme::OK : theme::ACCENT;
-    snprintf(used, sizeof(used), TR("%d of %d used"), fix ? (used_n ? used_n : g->sats_used) : 0, s_n);
-    snprintf(inview, sizeof(inview), TR("%d heard"), tracked);
+    textfit::fmt(used, sizeof(used), TR("%d of %d used"), fix ? (used_n ? used_n : g->sats_used) : 0, s_n);
+    textfit::fmt(inview, sizeof(inview), TR("%d heard"), tracked);
     uint32_t since = g->start_ms ? (millis() - g->start_ms) / 1000 : 0;
     if (g->ttff_ms) snprintf(ttff, sizeof(ttff), "%lu s", (unsigned long)(g->ttff_ms / 1000));
     else snprintf(search, sizeof(search), "%lu:%02lu", (unsigned long)(since / 60), (unsigned long)(since % 60));
@@ -551,7 +552,7 @@ void UITask::refreshGps() {
     if (fix) { dopText(g->hdop, hdop, sizeof(hdop)); dopText(g->vdop, vdop, sizeof(vdop)); dopText(g->pdop, pdop, sizeof(pdop)); }
     if (used_n && cn_sum) snprintf(cn0, sizeof(cn0), "%d dB-Hz", cn_sum / used_n);
     if (best_i >= 0) snprintf(best, sizeof(best), "%c%d  %d dB-Hz", GpsSky::sysLetter(s_sats[best_i].sys), s_sats[best_i].prn, s_sats[best_i].snr);
-    if (g->sentences) snprintf(nmea, sizeof(nmea), g->bad_sentences ? TR("%lu, %lu bad") : "%lu",
+    if (g->sentences) textfit::fmt(nmea, sizeof(nmea), g->bad_sentences ? TR("%lu, %lu bad") : "%lu",
                                (unsigned long)g->sentences, (unsigned long)g->bad_sentences);
 #if defined(SEEED_WIO_TRACKER_L2)
     const unsigned long b = gps.rxChars();

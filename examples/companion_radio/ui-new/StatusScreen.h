@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 #include <helpers/ui/DisplayDriver.h>
 #include <helpers/Uptime.h>
 #include <helpers/ui/UIScreen.h>
@@ -83,6 +84,8 @@ private:
     info::chart(d, 1, f.at + d.lineStep(), d.width() - rsv - 3, ch, hs, min_span, bars, span, TR("now"), axis);
   }
 
+  // `label` marked with TRN(): the bar translates it as it draws, so a language
+  // picked later shows at once.
   void addTab(uint8_t t, const char* label) { _tabs[_count] = t; _labels[_count] = label; _count++; }
   uint8_t tab() const { return _tabs[_cur]; }
 
@@ -137,7 +140,7 @@ private:
     row(d, f, rsv, TR("TX power"), a);
     // Bytes per repeater in a path we send (Settings > Radio > Advanced).
     const unsigned hb = p ? p->path_hash_mode + 1u : 1u;
-    snprintf(a, sizeof(a), TRP("%u byte", "%u bytes", hb), hb);
+    textfit::fmt(a, sizeof(a), TRP("%u byte", "%u bytes", hb), hb);
     row(d, f, rsv, TR("Path hash"), a);
     const int nf = (int)radio_driver.getNoiseFloor();
     if (nf) snprintf(a, sizeof(a), "%d dBm", nf); else strcpy(a, "-");
@@ -187,10 +190,10 @@ private:
       const char* st = !on ? TR("OFF") : sleeping ? TR("SLEEP") : !fix ? TR("NO FIX") : (g && g->fix_mode == 2) ? TR("2D FIX") : TR("3D FIX");
       info::chip(d, 1, f.at, st, on && fix && !sleeping);
 #ifdef STATUS_HAS_SKY
-      if (g) snprintf(a, sizeof(a), TR("%d/%d sats"), skyview::usedCount(*g), g->count);
+      if (g) textfit::fmt(a, sizeof(a), TR("%d/%d sats"), skyview::usedCount(*g), g->count);
       else
 #endif
-      snprintf(a, sizeof(a), TR("%ld sats"), loc->satellitesCount());
+      textfit::fmt(a, sizeof(a), TR("%ld sats"), loc->satellitesCount());
       d.drawTextRightAlign(d.width() - rsv - 2, f.at + 1, a);
     }
     const long lat = fix ? loc->getLatitude() : lround(sensors.node_lat * 1000000.0);
@@ -218,8 +221,8 @@ private:
       else if (on && g->start_ms) {
         const unsigned long s = (millis() - g->start_ms) / 1000;
         if (!Features::IS_EINK) snprintf(a, sizeof(a), "%lu s", s);
-        else if (s < 60)        snprintf(a, sizeof(a), "%s", TR("<1 min"));   // seconds would refresh the panel every second
-        else                    snprintf(a, sizeof(a), TR("%lu min"), s / 60);
+        else if (s < 60)        textfit::copy(a, sizeof(a), TR("<1 min"));   // seconds would refresh the panel every second
+        else                    textfit::fmt(a, sizeof(a), TR("%lu min"), s / 60);
       }
       else                  strcpy(a, "-");
       row(d, f, rsv, g->ttff_ms ? TR("First fix") : TR("Searching"), a);
@@ -242,17 +245,17 @@ private:
     // The time left at the drain since unplugged (BattLog::estimate()).
     const NodePrefs* np = the_mesh.getNodePrefs();
     const auto est = _batt.estimate(np ? (int)np->low_batt_mv : 0);
-    if (est.charging) snprintf(a, sizeof(a), "%s", TR("charging"));
-    else if (!est.ok) snprintf(a, sizeof(a), "%s", TR("after 30 min"));
-    else if (!est.minutes_left) snprintf(a, sizeof(a), "%s", TR("no drain"));
+    if (est.charging) textfit::copy(a, sizeof(a), TR("charging"));
+    else if (!est.ok) textfit::copy(a, sizeof(a), TR("after 30 min"));
+    else if (!est.minutes_left) textfit::copy(a, sizeof(a), TR("no drain"));
     else { a[0] = '~'; uicore::spanText(est.minutes_left, a + 1, sizeof(a) - 1); }
     row(d, f, rsv, TR("Time left"), a);
     // Trend: since boot, the whole width.
     const int slots = _batt.mv.n;
     if (Features::IS_EINK) {
       char span[24];
-      if (_batt.spanMinutes()) { char t[16]; uicore::spanText(_batt.spanMinutes(), t, sizeof(t)); snprintf(span, sizeof(span), TR("%s ago"), t); }
-      else snprintf(span, sizeof(span), "%s", TR("since boot"));
+      if (_batt.spanMinutes()) { char t[16]; uicore::spanText(_batt.spanMinutes(), t, sizeof(t)); textfit::fmt(span, sizeof(span), TR("%s ago"), t); }
+      else textfit::copy(span, sizeof(span), TR("since boot"));
       if (f.place(d.lineStep() + info::chartH(d, 3 * d.getLineHeight()) + 2)) {
         info::valueRow(d, f.at, TR("Trend"), nullptr, false, rsv, 1);
         info::chart(d, 1, f.at + d.lineStep(), d.width() - rsv - 3, 3 * d.getLineHeight(), _batt.mv, 20, false,
@@ -316,7 +319,7 @@ private:
     row(d, f, rsv, TR("Adverts"), a);
     snprintf(a, sizeof(a), "%lu / %lu", (unsigned long)diag::sumByTypes(true, ROUTE, 3), (unsigned long)diag::sumByTypes(false, ROUTE, 3));
     row(d, f, rsv, TR("Acks, paths"), a);
-    snprintf(a, sizeof(a), TR("%lu"), (unsigned long)the_mesh.getNumForwarded());
+    textfit::fmt(a, sizeof(a), TR("%lu"), (unsigned long)the_mesh.getNumForwarded());
     row(d, f, rsv, TR("Forwarded"), a);
     snprintf(a, sizeof(a), "%d", heardLastHour());
     row(d, f, rsv, TR("Heard in 1 h"), a);
@@ -328,8 +331,8 @@ private:
     char a[32];
     uint32_t up = (uint32_t)(uptimeMillis() / 1000);
     unsigned long dd = up / 86400, h = (up % 86400) / 3600, m = (up % 3600) / 60;
-    if (dd) snprintf(a, sizeof(a), TR("%lud %luh %lum"), dd, h, m);
-    else    snprintf(a, sizeof(a), TR("%luh %lum"), h, m);
+    if (dd) textfit::fmt(a, sizeof(a), TR("%lud %luh %lum"), dd, h, m);
+    else    textfit::fmt(a, sizeof(a), TR("%luh %lum"), h, m);
     row(d, f, rsv, TR("Uptime"), a);
     diag::shortVersion(a, sizeof(a));
     row(d, f, rsv, TR("Firmware"), a);
@@ -338,7 +341,7 @@ private:
     row(d, f, rsv, TR("QR codes"), _task->oneButtonUi() ? TR("Hold: you, manual") : TR("Enter: you, manual"));
     uint32_t heap_free, heap_total;
     DeviceDiag::getHeapStats(heap_free, heap_total);
-    if (heap_total) snprintf(a, sizeof(a), TR("%lu of %lu KB"), (unsigned long)(heap_free / 1024), (unsigned long)(heap_total / 1024));
+    if (heap_total) textfit::fmt(a, sizeof(a), TR("%lu of %lu KB"), (unsigned long)(heap_free / 1024), (unsigned long)(heap_total / 1024));
     else            strcpy(a, "-");
     row(d, f, rsv, TR("Free heap"), a);
     snprintf(a, sizeof(a), "%lu B", (unsigned long)DeviceDiag::getStackFreeBytes());
@@ -348,7 +351,7 @@ private:
     snprintf(a, sizeof(a), "%d", the_mesh.getOutboundQueueLen());
     row(d, f, rsv, TR("Send queue"), a);
     const uint16_t err = the_mesh.getErrFlags();
-    if (!err) snprintf(a, sizeof(a), "%s", TR("none"));
+    if (!err) textfit::copy(a, sizeof(a), TR("none"));
     else snprintf(a, sizeof(a), "%s%s%s", (err & ERR_EVENT_FULL) ? "full " : "",
                   (err & ERR_EVENT_CAD_TIMEOUT) ? "CAD " : "", (err & ERR_EVENT_STARTRX_TIMEOUT) ? "RX" : "");
     row(d, f, rsv, TR("Errors"), a);
@@ -453,18 +456,18 @@ private:
 
 public:
   StatusScreen(UITask* task) : _task(task), _lpp(160) {
-    addTab(TAB_RADIO, TR("Radio"));
+    addTab(TAB_RADIO, TRN("Radio"));
 #if ENV_INCLUDE_GPS == 1
-    addTab(TAB_GPS, TR("GPS"));
+    addTab(TAB_GPS, TRN("GPS"));
 #endif
 #ifdef STATUS_HAS_SKY
-    addTab(TAB_SKY, TR("Sky"));
+    addTab(TAB_SKY, TRN("Sky"));
 #endif
-    addTab(TAB_POWER, TR("Power"));
-    addTab(TAB_MESH, TR("Mesh"));
-    addTab(TAB_SYSTEM, TR("System"));
+    addTab(TAB_POWER, TRN("Power"));
+    addTab(TAB_MESH, TRN("Mesh"));
+    addTab(TAB_SYSTEM, TRN("System"));
 #if defined(EINK_COLORS) && EINK_COLORS == 4
-    addTab(TAB_COLORS, TR("Colors"));
+    addTab(TAB_COLORS, TRN("Colors"));
 #endif
   }
 

@@ -68,7 +68,7 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
   }
   if (strncmp(command, "set name ", 9) == 0) {
     if (command[9] && strlen(&command[9]) < sizeof(_prefs.node_name)) {
-      StrHelper::strncpy(_prefs.node_name, &command[9], sizeof(_prefs.node_name));
+      textfit::copy(_prefs.node_name, sizeof(_prefs.node_name), &command[9]);
       savePrefs();
       snprintf(reply, n, "OK");
     } else {
@@ -368,7 +368,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
   if (strcmp(command, "set ble.name") == 0 || strncmp(command, "set ble.name ", 13) == 0) {
     const char* name = command[12] ? &command[13] : "";   // empty: back to the default
     if (*name && !AdvertDataParser::isValidName(name)) { snprintf(reply, n, "Error, bad chars"); return true; }
-    StrHelper::strncpy(_prefs.ble_name, name, sizeof(_prefs.ble_name));
+    textfit::copy(_prefs.ble_name, sizeof(_prefs.ble_name), name);
     savePrefs();
     if (*name) snprintf(reply, n, "> BLE name is now %s (reboot to apply)", _prefs.ble_name);
     else snprintf(reply, n, "> BLE name reset to %s%s (reboot to apply)", BLE_NAME_PREFIX, _prefs.node_name);

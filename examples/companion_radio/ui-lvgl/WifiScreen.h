@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // WiFi settings (Settings > WiFi, or from the map's download popup): the saved
 // networks -- up to lvport::WIFI_SAVED_MAX; map downloads, live tiles and
 // updates join the strongest one in range -- and a form to add one or change
@@ -35,10 +36,10 @@ static void onWifiForget(lv_event_t* e) {
 }
 static void wifiHint(char* sub, size_t n) {
   int saved = lvport::wifiSavedCount();
-  if (!lvport::wifiAllowed()) snprintf(sub, n, "%s", TR("Off"));
+  if (!lvport::wifiAllowed()) textfit::copy(sub, n, TR("Off"));
   else if (saved == 1) snprintf(sub, n, "%s", lvport::wifiSaved(0)->ssid);
-  else if (saved > 1) snprintf(sub, n, TR("%d saved networks"), saved);
-  else snprintf(sub, n, "%s", TR("On  -  no network saved yet"));   // Settings and the WiFi screen both
+  else if (saved > 1) textfit::fmt(sub, n, TR("%d saved networks"), saved);
+  else textfit::copy(sub, n, TR("On  -  no network saved yet"));   // Settings and the WiFi screen both
 }
 static void onWifiAllowed(lv_event_t* e) {
   lv_obj_t* sw = (lv_obj_t*)lv_event_get_target(e);
@@ -207,14 +208,14 @@ static void wifiTestPoll(UITask* ui, bool in_use) {
   bool timed_out = millis() - s_wifi_test_ms > WIFI_TEST_MS;
   if (ns != lvport::NET_UP && ns != lvport::NET_FAILED && !timed_out) return;
   s_wifi_test_ms = 0;
-  char msg[80];
+  char msg[128];
   if (ns == lvport::NET_UP) {
-    snprintf(msg, sizeof(msg), i18n::Join(LV_SYMBOL_OK "  ", TR("Connected to %s - password OK.")), s_wifi_test_ssid);
+    textfit::fmt(msg, sizeof(msg), i18n::Join(LV_SYMBOL_OK "  ", TR("Connected to %s - password OK.")), s_wifi_test_ssid);
   } else if (lvport::netNotFound()) {
-    snprintf(msg, sizeof(msg), TR("Saved. %s isn't in range now - the password is checked when it is."), s_wifi_test_ssid);
+    textfit::fmt(msg, sizeof(msg), TR("Saved. %s isn't in range now - the password is checked when it is."), s_wifi_test_ssid);
   } else {
     lvport::wifiPutBack();
-    snprintf(msg, sizeof(msg), i18n::Join(LV_SYMBOL_WARNING "  ", TR("%s turned the password down - not saved.")), s_wifi_test_ssid);
+    textfit::fmt(msg, sizeof(msg), i18n::Join(LV_SYMBOL_WARNING "  ", TR("%s turned the password down - not saved.")), s_wifi_test_ssid);
   }
   // Connected: kept on until the clock has heard from the network (or
   // half a minute), see wifiClockTick(); else the radio goes now.
@@ -284,8 +285,8 @@ void UITask::wifiOpenSaved(int idx) {
 
 void UITask::wifiForget(int idx) {
   const lvport::WifiNet* w = lvport::wifiSaved(idx);
-  char msg[48];
-  snprintf(msg, sizeof(msg), TR("Forgot %s"), w ? w->ssid : "");
+  char msg[96];
+  textfit::fmt(msg, sizeof(msg), TR("Forgot %s"), w ? w->ssid : "");
   lvport::forgetWifi(idx);
   wifiRebuild(this, _body);
   showToast(msg);
@@ -302,16 +303,16 @@ void UITask::wifiSave() {
   wifiKeyboardHide();
   wifiRebuild(this, _body);
   // Then joined once, to check the password -- unless WiFi is off or busy.
-  char msg[80];
+  char msg[128];
   if (!lvport::wifiAllowed() || wifiInUse()) {
-    snprintf(msg, sizeof(msg), TR("Saved %s"), s_wifi_test_ssid);
+    textfit::fmt(msg, sizeof(msg), TR("Saved %s"), s_wifi_test_ssid);
     showToast(msg);
     return;
   }
   lvport::netEnd();   // a scan might have left the radio on
   lvport::netJoin(s_wifi_test_ssid, s_wifi_test_pass);
   s_wifi_test_ms = (millis() - 1) | 1;   // never 0, never ahead of millis()
-  snprintf(msg, sizeof(msg), i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Connecting to %s...")), s_wifi_test_ssid);
+  textfit::fmt(msg, sizeof(msg), i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Connecting to %s...")), s_wifi_test_ssid);
   wifiTestShow(msg, nullptr, nullptr);
 }
 

@@ -1,3 +1,4 @@
+#include "../TextFit.h"
 #include <new>   // std::nothrow
 #include <helpers/UTF8Helpers.h>
 #include "UITask.h"
@@ -558,14 +559,14 @@ void UITask::drainCoreEvents() {
       break;
     case UiEventType::SosHeard: {
       char text[48];
-      snprintf(text, sizeof(text), TR("SOS: %s"), ev.text);
+      textfit::fmt(text, sizeof(text), TR("SOS: %s"), ev.text);
       showAlert(text, 5000);
       _next_refresh = 0;
       break;
     }
     case UiEventType::SosEnded: {
       char text[48];
-      snprintf(text, sizeof(text), TR("SOS over: %s"), ev.text);
+      textfit::fmt(text, sizeof(text), TR("SOS over: %s"), ev.text);
       showAlert(text, 4000);
       _next_refresh = 0;
       break;
@@ -653,7 +654,7 @@ void UITask::simMessage(const char* text) {
   ev.type = UiEventType::MessageArrived;
   ev.kind = UIEventType::channelMessage;
   ev.idx = 0;
-  snprintf(ev.text, sizeof(ev.text), "%s", text);
+  textfit::copy(ev.text, sizeof(ev.text), text);
   onMessageArrived(ev);
 }
 
@@ -884,7 +885,7 @@ void UITask::clearDMUnread(const uint8_t* pub_key) { _core->clearDMUnread(pub_ke
 void UITask::clearAllDMUnread() { _core->clearAllDMUnread(); }
 
 void UITask::showAlert(const char* text, int duration_millis) {
-  snprintf(_alert, sizeof(_alert), "%s", text);
+  textfit::copy(_alert, sizeof(_alert), text);
   _alert_seq++;
   if (!alertShowing() || _alert_badge) _alert_t0 = millis();   // a banner already down only changes its text
   _alert_badge = false;
@@ -935,7 +936,7 @@ void UITask::onMessageArrived(const UiEvent& ev) {
   } else if (!in_view && style == NodePrefs::MSG_ALERT_NORMAL) {
     char alert_buf[80];
     int cut = (int)mesh::validUtf8PrefixLength(ev.text, 20);   // never half a letter
-    snprintf(alert_buf, sizeof(alert_buf), TR("Msg: %.*s"), cut, ev.text);
+    textfit::fmt(alert_buf, sizeof(alert_buf), TR("Msg: %.*s"), cut, ev.text);
     showAlert(alert_buf, 2000);
   }
 
@@ -1105,7 +1106,7 @@ void UITask::handleUnlockKey(char c) {
   auto res = _kb.handleInput(c);
   if (res == KeyboardWidget::DONE && _pin_tries.blocked()) {
     char msg[32];
-    snprintf(msg, sizeof(msg), TR("Wait %lu s"), (unsigned long)_pin_tries.secondsLeft());
+    textfit::fmt(msg, sizeof(msg), TR("Wait %lu s"), (unsigned long)_pin_tries.secondsLeft());
     showAlert(msg, 1200);
   } else if (res == KeyboardWidget::DONE) { // Process input on submit
     if (_node_prefs && screenlock::check(*_node_prefs, _kb.buf)) {
@@ -1120,8 +1121,8 @@ void UITask::handleUnlockKey(char c) {
     } else {
       // Invalid: Clear input and reset keyboard; TRIES misses pause the entry
       char msg[32];
-      if (_pin_tries.miss()) snprintf(msg, sizeof(msg), TR("Wait %lu s"), (unsigned long)(screenlock::PAUSE_MS / 1000));
-      else snprintf(msg, sizeof(msg), TR("Wrong PIN, %u left"), (unsigned)_pin_tries.left());
+      if (_pin_tries.miss()) textfit::fmt(msg, sizeof(msg), TR("Wait %lu s"), (unsigned long)(screenlock::PAUSE_MS / 1000));
+      else textfit::fmt(msg, sizeof(msg), TR("Wrong PIN, %u left"), (unsigned)_pin_tries.left());
       showAlert(msg, 1200);
       _kb.len = 0;
       _kb.buf[0] = '\0';
@@ -2942,7 +2943,7 @@ bool UITask::testCli(const char* cmd, char* reply, int n) {
     const char* name = "?";
     for (const auto& e : SCREENS) if (e.s && e.s == curr) { name = e.name; break; }
     char where[32];
-    snprintf(where, sizeof(where), "%s", name);
+    textfit::copy(where, sizeof(where), name);
     if (curr && curr == home) {   // Home's page too: "home/tools"
       static const char* const PAGES[] = { "clock", "favourites", "status", "bluetooth", "advert", "settings",
                                            "map", "tools", "quick", "shutdown", "?", "lock" };

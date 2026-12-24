@@ -831,9 +831,9 @@ struct KeyboardWidget {
     } else if (!isPin()) {
       // Bottom-right of the preview: what the field is, or near the limit how
       // much room is left. Only when it clears the text on that line.
-      char left[12];
+      char left[20];
       const char* tag = prompt;
-      if (sent_limit <= 0 && max_len > 0 && len * 4 >= max_len * 3) { snprintf(left, sizeof(left), TR("%d left"), max_len - len); tag = left; }
+      if (sent_limit <= 0 && max_len > 0 && len * 4 >= max_len * 3) { textfit::fmt(left, sizeof(left), TR("%d left"), max_len - len); tag = left; }
       if (tag) {
         int tw = display.getTextWidth(tag);
         // Codepoints on the last preview line, plus the cursor if it's there.
@@ -909,9 +909,9 @@ struct KeyboardWidget {
 #if KB_HAS_ALT_KEY
           char hint[40];
           const uint8_t alt = altLanguage();
-          if (alt == kbd::ALT_OFF)      snprintf(hint, sizeof(hint), "%s", TR("Fn+letter: accent"));
-          else if (alt == kbd::ALT_ALL) snprintf(hint, sizeof(hint), "%s", TR("Alt, Fn+letter: accent"));
-          else snprintf(hint, sizeof(hint), TR("Alt: %s  Fn: accent"), kbd::ALT_LANGS[alt - kbd::ALT_FIRST_LANG].name);
+          if (alt == kbd::ALT_OFF)      textfit::copy(hint, sizeof(hint), TR("Fn+letter: accent"));
+          else if (alt == kbd::ALT_ALL) textfit::copy(hint, sizeof(hint), TR("Alt, Fn+letter: accent"));
+          else textfit::fmt(hint, sizeof(hint), TR("Alt: %s  Fn: accent"), kbd::ALT_LANGS[alt - kbd::ALT_FIRST_LANG].name);
           display.drawTextCentered(display.width() / 2, chars_y + lh, hint);
 #else
           display.drawTextCentered(display.width() / 2, chars_y + lh, TR("Fn+letter: accent"));
@@ -919,7 +919,7 @@ struct KeyboardWidget {
         }
       } else if (input_mode_hint) {
         char hint[40];
-        snprintf(hint, sizeof(hint), TR("FN: %s"), input_mode_hint);
+        textfit::fmt(hint, sizeof(hint), TR("FN: %s"), input_mode_hint);
         display.setColor(UIColor::primary_txt);
         display.setCursor(display.width() - display.getTextWidth(hint) - 2, display.height() - lh);
         display.print(hint);

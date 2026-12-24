@@ -12,7 +12,7 @@ bool MyMesh::setPrimaryScope(const char* name) {
     // Find-or-create a matching named entry (e.g. the app driving this
     // remotely via CMD_SET_DEFAULT_FLOOD_SCOPE), then mark it default.
     char nm[sizeof(_prefs.default_scope_name)];
-    StrHelper::strncpy(nm, name, sizeof(nm));
+    textfit::copy(nm, sizeof(nm), name);
     uint8_t idx = 0;
     for (uint8_t i = 0; i < _scope_list.count; i++) {
       if (strcmp(_scope_list.entries[i].name, nm) == 0) { idx = i + 1; break; }
@@ -40,7 +40,7 @@ void MyMesh::syncLegacyDefaultScope() {
     memset(_prefs.default_scope_key, 0, sizeof(_prefs.default_scope_key));
   } else {
     const ScopeEntry& e = _scope_list.entries[idx - 1];
-    StrHelper::strncpy(_prefs.default_scope_name, e.name, sizeof(_prefs.default_scope_name));
+    textfit::copy(_prefs.default_scope_name, sizeof(_prefs.default_scope_name), e.name);
     memcpy(_prefs.default_scope_key, e.key, sizeof(_prefs.default_scope_key));
   }
 }
@@ -54,7 +54,7 @@ uint8_t MyMesh::addScope(const char* name) {
 void MyMesh::renameScope(uint8_t idx, const char* name) {
   if (idx < 1 || idx > _scope_list.count || !name || !name[0]) return;
   ScopeEntry& e = _scope_list.entries[idx - 1];
-  StrHelper::strncpy(e.name, name, sizeof(e.name));
+  textfit::copy(e.name, sizeof(e.name), name);
   ScopeList::deriveKey(e.name, e.key);
   saveScopes();
   if (_scope_list.default_idx == idx) {   // renaming the default changes its key too

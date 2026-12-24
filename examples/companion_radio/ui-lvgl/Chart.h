@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // A chart drawn by its object (LV_EVENT_DRAW_MAIN_END): round values up the
 // left with a grid line each, labels along the bottom, the samples as a line
 // over a fill or as bars. A finger on it shows the sample under it -- a line
@@ -271,10 +272,10 @@ static lv_obj_t* create(lv_obj_t* parent, Chart& c, int h) {
 
 // "35 min ago", "2 h 10 min ago", "now".
 static void ago(uint32_t mins, char* out, size_t n) {
-  if (!mins) snprintf(out, n, "%s", TR("now"));
-  else if (mins < 60) snprintf(out, n, TR("%lu min ago"), (unsigned long)mins);
-  else if (mins % 60) snprintf(out, n, TR("%lu h %lu min ago"), (unsigned long)(mins / 60), (unsigned long)(mins % 60));
-  else snprintf(out, n, TR("%lu h ago"), (unsigned long)(mins / 60));
+  if (!mins) textfit::copy(out, n, TR("now"));
+  else if (mins < 60) textfit::fmt(out, n, TR("%lu min ago"), (unsigned long)mins);
+  else if (mins % 60) textfit::fmt(out, n, TR("%lu h %lu min ago"), (unsigned long)(mins / 60), (unsigned long)(mins % 60));
+  else textfit::fmt(out, n, TR("%lu h ago"), (unsigned long)(mins / 60));
 }
 
 }  // namespace chart

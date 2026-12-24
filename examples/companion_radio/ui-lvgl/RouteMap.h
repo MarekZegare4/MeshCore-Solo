@@ -11,6 +11,7 @@
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp after NavMap.h.
 
+#include "../TextFit.h"
 #include "../ui-core/GpxImport.h"
 
 namespace routemap {
@@ -154,9 +155,9 @@ void UITask::routesPopup() {
   for (int s = 0; s < PlannedRoutes::SLOTS; s++) {
     if (!PlannedRoutes::info(s, ri)) continue;
     char title[ROUTE_NAME_LEN + 8], sub[48], d[12];
-    snprintf(title, sizeof(title), "%s%s", s == g.slot() ? LV_SYMBOL_GPS " " : "", ri.name[0] ? ri.name : TR("Route"));
+    textfit::fmt(title, sizeof(title), "%s%s", s == g.slot() ? LV_SYMBOL_GPS " " : "", ri.name[0] ? ri.name : TR("Route"));
     geo::fmtDist(d, sizeof(d), ri.length_m / 1000.0f, imperial);
-    snprintf(sub, sizeof(sub), TR("%s  -  %u points%s"), d, (unsigned)ri.count, s == g.slot() ? TR("  -  following") : "");
+    textfit::fmt(sub, sizeof(sub), TR("%s  -  %u points%s"), d, (unsigned)ri.count, s == g.slot() ? TR("  -  following") : "");
     listRow(list, title, sub, onPlannedRouteRow, (void*)(intptr_t)s);
   }
   if (lv_obj_get_child_count(list) == 0)
@@ -172,7 +173,7 @@ void UITask::routePopup(int slot) {
   lv_obj_t* panel = navPopupPanel(ri.name[0] ? ri.name : TR("Route"), false, true);   // at the bottom: the route above it
   char d[12], info[64];
   geo::fmtDist(d, sizeof(d), ri.length_m / 1000.0f, _prefs && _prefs->units_imperial);
-  snprintf(info, sizeof(info), TR("%s  -  %u points"), d, (unsigned)ri.count);
+  textfit::fmt(info, sizeof(info), TR("%s  -  %u points"), d, (unsigned)ri.count);
   label(panel, info, THEME_FONT_BODY, theme::TEXT);
   lv_obj_t* r = buttonBar(panel);
   if (slot == _core->guide.slot()) {
@@ -197,7 +198,7 @@ void UITask::routeGpxPopup() {
     const char* p = routemap::s_gpx[i];
     struct stat st;
     char sub[32];
-    snprintf(sub, sizeof(sub), "%s  -  %ld KB", strncmp(p, "/sdcard/routes/", 15) == 0 ? TR("routes") : TR("card"),
+    textfit::fmt(sub, sizeof(sub), "%s  -  %ld KB", strncmp(p, "/sdcard/routes/", 15) == 0 ? TR("routes") : TR("card"),
              stat(p, &st) == 0 ? (long)(st.st_size + 1023) / 1024 : 0L);
     listRow(list, strrchr(p, '/') + 1, sub, onRouteGpx, (void*)(intptr_t)i);
   }
@@ -236,7 +237,7 @@ void UITask::routeImportTick() {
   const gpximport::Result r = gpximport::write(s_imp_p, slot);
   if (r != gpximport::OK) { showToast(gpximport::message(r), 3000); return; }
   char t[64];
-  snprintf(t, sizeof(t), TR("Imported: %d points (within %d m)"), kept, (int)lroundf(dev));
+  textfit::fmt(t, sizeof(t), TR("Imported: %d points (within %d m)"), kept, (int)lroundf(dev));
   showToast(t, 3500);
   if (_screen == SCR_MAP) routePopup(slot);
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // MessagesScreen's open conversation: the DM and channel histories (stacked
 // bubbles, newest at the bottom, the full-screen message view, the message
 // menu) -- drawing and keys. Included at the end of MessagesScreen.h.
@@ -42,7 +43,7 @@ inline int MessagesScreen::renderDmHist(DisplayDriver& display) {
   int cby = display.height() - lh;   // compose button is now exactly lh tall, no added border padding
 
   char title[24];
-  snprintf(title, sizeof(title), "%.23s", filtered_name);
+  textfit::fmt(title, sizeof(title), "%.23s", filtered_name);
   drawScreenHeader(display, title, -1, 0, true, _ctx_menu.active);
 
   int dm_count = dmViewCount();
@@ -256,9 +257,9 @@ inline int MessagesScreen::renderChannelHist(DisplayDriver& display) {
     // Non-wildcard scope set on this channel -- surface it in the title,
     // same as the app's own per-channel scope tag, so it's obvious at a
     // glance the channel isn't sending unscoped.
-    snprintf(title, sizeof(title), "%.16s [%.8s]", ch.name, the_mesh.scopeList().name(hdr_sc_idx));
+    textfit::fmt(title, sizeof(title), "%.16s [%.8s]", ch.name, the_mesh.scopeList().name(hdr_sc_idx));
   } else {
-    snprintf(title, sizeof(title), "%.23s", ch.name);
+    textfit::fmt(title, sizeof(title), "%.23s", ch.name);
   }
   drawScreenHeader(display, title, -1, 0, true, _ctx_menu.active);
 

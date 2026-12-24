@@ -16,6 +16,7 @@
 // a Navigate row opens the navigation view to it (a person's as they move).
 // Included by UITask.cpp after LiveShareScreen.h.
 
+#include "../TextFit.h"
 #include "InfoKit.h"
 #include "../NodePrefs.h"
 #include "../Waypoint.h"
@@ -120,10 +121,10 @@ public:
         if (_prefs && _prefs->locator_has_target) {
           const char* nm = _prefs->locator_label[0] ? _prefs->locator_label : TR("(unnamed)");
           // '@' prefix marks a live contact target (a moving person) vs a waypoint.
-          if (_prefs->locator_target_kind != 0) snprintf(buf, n, "@%s", nm);
-          else                                    snprintf(buf, n, "%s", nm);
+          if (_prefs->locator_target_kind != 0) textfit::fmt(buf, n, "@%s", nm);
+          else                                    textfit::copy(buf, n, nm);
         } else {
-          snprintf(buf, n, "%s", TR("none"));
+          textfit::copy(buf, n, TR("none"));
         }
         break;
       case K_RADIUS: {
@@ -223,7 +224,7 @@ public:
     Target& t = _targets[_target_n++];
     t.kind = 1; t.lat = lat; t.lon = lon; t.ts = ts; t.live = live; t.fav = fav;
     memcpy(t.key, key, 6);
-    snprintf(t.name, sizeof(t.name), "%s", name);
+    textfit::copy(t.name, sizeof(t.name), name);
     return true;
   }
 
@@ -239,7 +240,7 @@ public:
     Target& none = _targets[_target_n++];
     none.kind = 2; none.lat = 0; none.lon = 0; none.ts = 0; none.live = false; none.fav = false;
     memset(none.key, 0, 6);
-    snprintf(none.name, sizeof(none.name), "%s", TR("(none)"));
+    textfit::copy(none.name, sizeof(none.name), TR("(none)"));
     // The waypoints come last but keep their places: on a busy mesh the
     // contacts with a position would take them all.
     WaypointStore& wp = _task->waypoints();
@@ -260,7 +261,7 @@ public:
       Target& t = _targets[_target_n++];
       t.kind = 0; t.lat = w.lat_1e6; t.lon = w.lon_1e6; t.fav = false;
       memset(t.key, 0, 6);
-      snprintf(t.name, sizeof(t.name), "%s", w.label);
+      textfit::copy(t.name, sizeof(t.name), w.label);
     }
   }
 
@@ -317,15 +318,15 @@ public:
       const Target& t = _targets[i];
       char row[36];
       if (t.kind != 1) {
-        snprintf(row, sizeof(row), "%s", t.name);          // a plain name is a waypoint
+        textfit::copy(row, sizeof(row), t.name);          // a plain name is a waypoint
       } else if (t.live) {
-        snprintf(row, sizeof(row), "@%s", t.name);          // '@' marks a person; live needs no age tag
+        textfit::fmt(row, sizeof(row), "@%s", t.name);          // '@' marks a person; live needs no age tag
       } else if (t.ts) {
         char age[8];
         geo::fmtAgeShort(age, sizeof(age), now, t.ts);
-        snprintf(row, sizeof(row), "@%s (%s)", t.name, age);   // last-advertised, not actively sharing
+        textfit::fmt(row, sizeof(row), "@%s (%s)", t.name, age);   // last-advertised, not actively sharing
       } else {
-        snprintf(row, sizeof(row), "@%s", t.name);          // favourite, no position known yet
+        textfit::fmt(row, sizeof(row), "@%s", t.name);          // favourite, no position known yet
       }
       int sw = t.fav ? favStarWidth(display) : 0;
       int mqr = display.drawTextEllipsized(2, y, display.width() - 2 - sw - reserve, row, sel);

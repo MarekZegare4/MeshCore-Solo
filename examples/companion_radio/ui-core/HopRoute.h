@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 #include "../i18n/I18n.h"
 // A route written in a message -- a bot's {path} / !path reply ("3f:a1:c8",
 // "3fa1:c802") -- placed on the map: this device, then each hop's repeater,
@@ -104,8 +105,8 @@ public:
 
   // "3 of 4 hops on the map" (or "4 hops on the map").
   void summary(char* out, size_t len) const {
-    if (_placed == _n) snprintf(out, len, TRP("%u hop on the map", "%u hops on the map", _n), (unsigned)_n);
-    else               snprintf(out, len, TRP("%u of %u hop on the map", "%u of %u hops on the map", _n), (unsigned)_placed, (unsigned)_n);
+    if (_placed == _n) textfit::fmt(out, len, TRP("%u hop on the map", "%u hops on the map", _n), (unsigned)_n);
+    else               textfit::fmt(out, len, TRP("%u of %u hop on the map", "%u of %u hops on the map", _n), (unsigned)_placed, (unsigned)_n);
   }
 
 private:

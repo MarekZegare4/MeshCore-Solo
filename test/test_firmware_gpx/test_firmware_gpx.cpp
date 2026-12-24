@@ -296,6 +296,18 @@ TEST(Gpx, LongNameCutOnACharacter) {
   EXPECT_EQ(r.i.name, "Szlak przez Rysy i dal") << "not half a character";
 }
 
+TEST(Gpx, NameWithXmlEntities) {
+  auto name = [](const std::string& xml) {
+    Imported r(import(writeGpx("ent.gpx", gpx("<trk><name>" + xml + "</name><trkseg>" + trkpt(49.1, 20.0) + trkpt(49.2, 20.0) + "</trkseg></trk>"))));
+    return r.i.name;
+  };
+  EXPECT_EQ(name("Tom &amp; Jerry"), "Tom & Jerry");
+  EXPECT_EQ(name("&#321;&#xF3;d&#x17a;"), "Łódź");
+  EXPECT_EQ(name("a &lt;b&gt; &quot;c&quot;"), "a <b> \"c\"");
+  EXPECT_EQ(name("R&D &foo; x"), "R&D &foo; x") << "no entity: as it is";
+  EXPECT_EQ(name("<![CDATA[Rysy & <Mnich>]]>"), "Rysy & <Mnich>");
+}
+
 TEST(Gpx, SlotsFull) {
   const Frame info = ask({ CMD_ROUTE, R_INFO });
   ASSERT_GE(info.size(), 4u);

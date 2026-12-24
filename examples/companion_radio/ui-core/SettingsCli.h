@@ -7,6 +7,7 @@
 // "Everyone"; case doesn't matter), "on" / "off" for a switch, or a number:
 // the index for a list, one of the stored values for a table (seconds, mV ...).
 
+#include "../TextFit.h"
 #include "SettingsSchema.h"
 #include "Battery.h"
 #include "BotCommands.h"
@@ -834,7 +835,7 @@ static bool quickMessages(NodePrefs* p, const char* cmd, char* reply, int n) {
   if (!set) { snprintf(reply, n, "> %s", p->custom_msgs[i]); return true; }
   const char* text = *end ? end + 1 : "";
   if ((int)strlen(text) >= LEN) { snprintf(reply, n, "Error, at most %d bytes", LEN - 1); return true; }
-  snprintf(p->custom_msgs[i], LEN, "%s", text);
+  textfit::copy(p->custom_msgs[i], LEN, text);
   the_mesh.savePrefs();
   snprintf(reply, n, "OK");
   return true;

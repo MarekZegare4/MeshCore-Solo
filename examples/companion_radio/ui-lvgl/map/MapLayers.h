@@ -130,7 +130,7 @@ static void useBuiltin() {
   for (int i = 0; i < BUILTIN_COUNT; i++) {
     MapLayer& L = s_layers[s_layer_count++];
     const BuiltinLayer& B = BUILTIN[i];
-    snprintf(L.name, sizeof(L.name), "%s", B.name);
+    textfit::copy(L.name, sizeof(L.name), B.name);
     snprintf(L.url, sizeof(L.url), "%s", B.url);
     snprintf(L.attr, sizeof(L.attr), "%s", B.attr);
     L.zmax = B.zmax;
@@ -211,7 +211,7 @@ static void makeOpts() {
   size_t o = 0;
   s_layer_opts[0] = '\0';
   for (int i = 0; i < s_layer_count; i++)
-    o += snprintf(s_layer_opts + o, sizeof(s_layer_opts) - o, "%s%s", i ? "\n" : "", s_layers[i].name);
+    o += textfit::fmt(s_layer_opts + o, sizeof(s_layer_opts) - o, "%s%s", i ? "\n" : "", s_layers[i].name);
 }
 
 // Read once the card is there; till then the built-in list.

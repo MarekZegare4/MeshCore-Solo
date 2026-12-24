@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Home > Gallery. Three tabs:
 //   Screenshots -- the card's screenshots/ (takeScreenshot(): side + top
 //                  button), newest first, as a grid of thumbnails PAGE at a
@@ -59,11 +60,11 @@ static void scan() {
   while (struct dirent* de = readdir(d)) {
     size_t l = strlen(de->d_name);
     if (de->d_name[0] == '.' || l < 5 || l >= sizeof(s_names[0]) || strcasecmp(de->d_name + l - 4, ".bmp") != 0) continue;
-    if (s_n < SHOTS_MAX) { snprintf(s_names[s_n++], sizeof(s_names[0]), "%s", de->d_name); continue; }
+    if (s_n < SHOTS_MAX) { textfit::copy(s_names[s_n++], sizeof(s_names[0]), de->d_name); continue; }
     // Full: the newest SHOTS_MAX stay, whatever order the folder lists them in.
     int lo = 0;
     for (int k = 1; k < s_n; k++) if (strcmp(s_names[k], s_names[lo]) < 0) lo = k;
-    if (strcmp(de->d_name, s_names[lo]) > 0) snprintf(s_names[lo], sizeof(s_names[0]), "%s", de->d_name);
+    if (strcmp(de->d_name, s_names[lo]) > 0) textfit::copy(s_names[lo], sizeof(s_names[0]), de->d_name);
   }
   closedir(d);
   // Newest first: scr_NNNN numbers count up.
@@ -290,9 +291,9 @@ void UITask::buildGallery() {
     for (int s = 0; s < PlannedRoutes::SLOTS; s++) {
       if (!PlannedRoutes::info(s, ri)) continue;
       char title[ROUTE_NAME_LEN + 8], sub[48], d[12];
-      snprintf(title, sizeof(title), "%s%s", s == followed ? LV_SYMBOL_GPS " " : "", ri.name[0] ? ri.name : TR("Route"));
+      textfit::fmt(title, sizeof(title), "%s%s", s == followed ? LV_SYMBOL_GPS " " : "", ri.name[0] ? ri.name : TR("Route"));
       geo::fmtDist(d, sizeof(d), ri.length_m / 1000.0f, imperial);
-      snprintf(sub, sizeof(sub), TR("%s  -  %u points%s"), d, (unsigned)ri.count, s == followed ? TR("  -  following") : "");
+      textfit::fmt(sub, sizeof(sub), TR("%s  -  %u points%s"), d, (unsigned)ri.count, s == followed ? TR("  -  following") : "");
       listRow(list, title, sub, onGalleryRoute, (void*)(intptr_t)s);
     }
     if (lv_obj_get_child_count(list) == 0)
@@ -305,7 +306,7 @@ void UITask::buildGallery() {
           const char* p = routemap::s_gpx[i];
           struct stat st;
           char sub[32];
-          snprintf(sub, sizeof(sub), "%s  -  %ld KB", strncmp(p, "/sdcard/routes/", 15) == 0 ? TR("routes") : TR("card"),
+          textfit::fmt(sub, sizeof(sub), "%s  -  %ld KB", strncmp(p, "/sdcard/routes/", 15) == 0 ? TR("routes") : TR("card"),
                    stat(p, &st) == 0 ? (long)(st.st_size + 1023) / 1024 : 0L);
           listRow(g, strrchr(p, '/') + 1, sub, onGalleryGpx, (void*)(intptr_t)i);
         }
@@ -323,7 +324,7 @@ void UITask::buildGallery() {
         snprintf(p, sizeof(p), "%s/%s", navmap::TRAILS_DIR, navmap::s_st_names[i]);
         struct stat st;
         long pts = stat(p, &st) == 0 ? ((long)st.st_size - navmap::TRAIL_HDR) / (long)sizeof(TrailPoint) : 0;
-        snprintf(sub, sizeof(sub), TR("%ld points"), pts > 0 ? pts : 0);
+        textfit::fmt(sub, sizeof(sub), TR("%ld points"), pts > 0 ? pts : 0);
         listRow(list, title, sub, onGalleryTrail, (void*)(intptr_t)i);
       }
     }

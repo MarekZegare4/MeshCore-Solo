@@ -33,6 +33,7 @@
 //
 // Standalone header: no MeshCore or display dependencies but Battery.h.
 
+#include "../TextFit.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -73,9 +74,9 @@ template <typename P> inline void markBuiltin(P& p) {
 // "Learned (2 runs)", "Set by hand", "Built in".
 inline void sourceText(const uint16_t* curve, uint8_t src, uint8_t runs, char* o, int n) {
   switch (source(curve, src)) {
-    case LEARNED: snprintf(o, n, TRP("Learned (%u run)", "Learned (%u runs)", runs), runs); break;
-    case MANUAL:  snprintf(o, n, "%s", TR("Set by hand")); break;
-    default:      snprintf(o, n, "%s", TR("Built in")); break;
+    case LEARNED: textfit::fmt(o, n, TRP("Learned (%u run)", "Learned (%u runs)", runs), runs); break;
+    case MANUAL:  textfit::copy(o, n, TR("Set by hand")); break;
+    default:      textfit::copy(o, n, TR("Built in")); break;
   }
 }
 
@@ -245,20 +246,20 @@ public:
   // "14 h", "Waiting" ... for a value column (8 characters).
   void shortText(uint32_t now, char* o, int n) const {
     switch (_state) {
-      case WAITING:  snprintf(o, n, "%s", TR("Waiting")); break;
-      case SETTLING: snprintf(o, n, "%s", TR("Starting")); break;
-      case TOO_LOW:  snprintf(o, n, "%s", TR("Charge")); break;
+      case WAITING:  textfit::copy(o, n, TR("Waiting")); break;
+      case SETTLING: textfit::copy(o, n, TR("Starting")); break;
+      case TOO_LOW:  textfit::copy(o, n, TR("Charge")); break;
       default:       snprintf(o, n, "%lu h", (unsigned long)(runMs(now) / 3600000UL)); break;
     }
   }
   // A line saying what to do.
   void longText(uint32_t now, char* o, int n) const {
     switch (_state) {
-      case WAITING:  snprintf(o, n, "%s", TR("Learning starts when unplugged")); break;
-      case SETTLING: snprintf(o, n, "%s", TR("Learning: starting, keep it on battery")); break;
-      case TOO_LOW:  snprintf(o, n, "%s", TR("To learn: charge it to 3.9 V or more, unplug")); break;
+      case WAITING:  textfit::copy(o, n, TR("Learning starts when unplugged")); break;
+      case SETTLING: textfit::copy(o, n, TR("Learning: starting, keep it on battery")); break;
+      case TOO_LOW:  textfit::copy(o, n, TR("To learn: charge it to 3.9 V or more, unplug")); break;
       default:
-        snprintf(o, n, TR("Learning: %lu h, keep it on battery until it turns off"),
+        textfit::fmt(o, n, TR("Learning: %lu h, keep it on battery until it turns off"),
                  (unsigned long)(runMs(now) / 3600000UL));
         break;
     }

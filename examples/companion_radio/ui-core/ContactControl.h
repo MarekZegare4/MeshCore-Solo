@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Conversation-level helpers shared by the messages screens (ui-new's
 // Messages, ui-lvgl's Chats / thread): per-contact notification and melody
 // overrides, the favourite flag, the reply prefix, splitting a room post into
@@ -65,7 +66,7 @@ inline bool share(const uint8_t* pub_key) {
 }
 
 // "@[nick] " -- how a reply names who it answers (raw UTF-8, over the air as is).
-inline void replyPrefix(const char* nick, char* out, size_t n) { snprintf(out, n, "@[%.31s] ", nick); }
+inline void replyPrefix(const char* nick, char* out, size_t n) { textfit::fmt(out, n, "@[%.31s] ", nick); }
 
 // A room post is filed "Author: text" (UiCore::onMessageRecvEx). Author into
 // `author` ("" when there is none), returns the text after it.
@@ -95,7 +96,7 @@ inline void hopName(uint8_t path_len_packed, const uint8_t* path, int i, char* o
   for (int idx = MAX_ANON_CONTACTS; ; idx++) {
     ContactInfo c;
     if (!the_mesh.getContactByIdx(idx, c)) break;
-    if (c.id.isHashMatch(hash, hash_size)) { snprintf(out, n, "%s", c.name); return; }
+    if (c.id.isHashMatch(hash, hash_size)) { textfit::copy(out, n, c.name); return; }
   }
   char hex[9] = {0};
   uint8_t b = hash_size > 4 ? 4 : hash_size;
@@ -112,12 +113,12 @@ inline bool favName(const NodePrefs* p, int slot, char* out, size_t n, ContactIn
   if (favslots::kind(p, slot) == NodePrefs::FAV_KIND_CHANNEL) {
     ChannelDetails ch;
     if (!the_mesh.getChannel(pfx[0], ch) || !ch.name[0]) return false;
-    snprintf(out, n, "%s", ch.name);
+    textfit::copy(out, n, ch.name);
     return true;
   }
   ContactInfo* c = the_mesh.lookupContactByPubKey(pfx, NodePrefs::FAVOURITE_PREFIX_LEN);
   if (!c) return false;
-  snprintf(out, n, "%s", c->name);
+  textfit::copy(out, n, c->name);
   if (contact_out) *contact_out = *c;
   return true;
 }

@@ -29,6 +29,7 @@
 // Either way only a 16-byte (128-bit) secret is produced, matching the
 // existing CMD_GET_CHANNEL comment ("NOTE: only 128-bit supported").
 
+#include "../TextFit.h"
 #include "../ui-core/ChannelControl.h"
 #include "InfoKit.h"
 
@@ -105,7 +106,7 @@ public:
   }
   void openEdit(int idx, const char* existing_name) {
     _mode = EDIT; _idx = idx;
-    strncpy(_name, existing_name, sizeof(_name) - 1); _name[sizeof(_name) - 1] = '\0';
+    textfit::copy(_name, sizeof(_name), existing_name);
     _secret_text[0] = '\0'; _hex_mode = false; _sel = 0;
   }
 
@@ -166,9 +167,9 @@ public:
     if (_kb_active) {
       auto r = kb().handleInput(c);
       if (r == KeyboardWidget::DONE) {
-        if      (_kb_field == 0) { strncpy(_name, kb().buf, sizeof(_name) - 1); _name[sizeof(_name) - 1] = '\0'; }
+        if      (_kb_field == 0) { textfit::copy(_name, sizeof(_name), kb().buf); }
         else if (_kb_field == 1) { strncpy(_secret_text, kb().buf, sizeof(_secret_text) - 1); _secret_text[sizeof(_secret_text) - 1] = '\0'; }
-        else                     { strncpy(_topic, kb().buf, sizeof(_topic) - 1); _topic[sizeof(_topic) - 1] = '\0'; }
+        else                     { textfit::copy(_topic, sizeof(_topic), kb().buf); }
         _kb_active = false; _kb_field = -1;
       } else if (r == KeyboardWidget::CANCELLED) {
         _kb_active = false; _kb_field = -1;

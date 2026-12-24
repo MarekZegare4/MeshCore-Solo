@@ -5,6 +5,7 @@
 // accidentally stops tracking.
 // Included by UITask.cpp after Trail store + ToolsScreen.
 
+#include "../TextFit.h"
 #include "InfoKit.h"
 #include "../Trail.h"
 #include "../ui-core/TrailProfile.h"
@@ -388,8 +389,8 @@ private:
     // collide. Without a BLE link the app might be on USB itself, so warn
     // the user — they may need to reconnect their app afterwards.
     char alert[28];
-    if (_task->hasConnection()) snprintf(alert, sizeof(alert), TR("GPX %u B (USB)"),       (unsigned)n);
-    else                         snprintf(alert, sizeof(alert), TR("GPX %u B - disc. app"), (unsigned)n);
+    if (_task->hasConnection()) textfit::fmt(alert, sizeof(alert), TR("GPX %u B (USB)"),       (unsigned)n);
+    else                         textfit::fmt(alert, sizeof(alert), TR("GPX %u B - disc. app"), (unsigned)n);
     _task->showAlert(alert, 1500);
   }
 
@@ -397,24 +398,24 @@ private:
   // preserved, so PopupMenu picks up the new text on the next render.
   void refreshActionLabels() {
     NodePrefs* p = _task->getNodePrefs();
-    snprintf(_act_min_dist_label, sizeof(_act_min_dist_label),
+    textfit::fmt(_act_min_dist_label, sizeof(_act_min_dist_label),
               TR("Min dist: %s"), TrailStore::minDeltaLabel(p ? p->trail_min_delta_idx : 0,
                                                         p && p->units_imperial));
     // Unit system (km/mi) is the global Settings choice; here we only toggle
     // what the Summary readout shows — speed or pace.
-    snprintf(_act_units_label, sizeof(_act_units_label),
+    textfit::fmt(_act_units_label, sizeof(_act_units_label),
               TR("Readout: %s"),  (p && p->trail_show_pace) ? TR("Pace") : TR("Speed"));
-    snprintf(_act_grid_label,   sizeof(_act_grid_label),
+    textfit::fmt(_act_grid_label,   sizeof(_act_grid_label),
               TR("Grid: %s"),      _map_grid ? TR("ON") : TR("OFF"));
-    snprintf(_act_view_label,   sizeof(_act_view_label),
+    textfit::fmt(_act_view_label,   sizeof(_act_view_label),
               TR("View: %s"),      _map_scale >= 0 ? TR("Manual") : i18n::tr(mapframe::viewName(p ? p->map_view : 0)));
-    snprintf(_act_autopause_label, sizeof(_act_autopause_label),
+    textfit::fmt(_act_autopause_label, sizeof(_act_autopause_label),
               TR("Auto-pause: %s"), NodePrefs::trailAutoPauseLabel(p ? p->trail_autopause_idx : 0));
-    snprintf(_act_mark_avg_label, sizeof(_act_mark_avg_label),
+    textfit::fmt(_act_mark_avg_label, sizeof(_act_mark_avg_label),
               TR("Mark avg: %s"), NodePrefs::gpsAvgLabel(p ? p->gps_avg_idx : 0));
-    snprintf(_act_autosave_label, sizeof(_act_autosave_label),
+    textfit::fmt(_act_autosave_label, sizeof(_act_autosave_label),
               TR("Auto-save: %s"), (p && p->trail_autosave_lowbatt) ? TR("ON") : TR("OFF"));
-    snprintf(_act_toggle_label, sizeof(_act_toggle_label),
+    textfit::fmt(_act_toggle_label, sizeof(_act_toggle_label),
               TR("%s tracking"),  _store->isActive() ? TR("Stop") : TR("Start"));
   }
 
@@ -590,8 +591,8 @@ private:
     bool pace     = p && p->trail_show_pace;
     uint16_t kmh  = _store->avgSpeedKmh();
     if (!pace) {
-      if (imperial) snprintf(buf, n, TR("Avg: %u mph"), (unsigned)((float)kmh * 0.621371f + 0.5f));
-      else          snprintf(buf, n, TR("Avg: %u km/h"), (unsigned)kmh);
+      if (imperial) textfit::fmt(buf, n, TR("Avg: %u mph"), (unsigned)((float)kmh * 0.621371f + 0.5f));
+      else          textfit::fmt(buf, n, TR("Avg: %u km/h"), (unsigned)kmh);
       return;
     }
     uint32_t d_m  = _store->totalDistanceMeters();
@@ -599,13 +600,13 @@ private:
     const char* unit = imperial ? "/mi" : "/km";
     float dist_unit  = imperial ? (d_m / 1609.344f) : (d_m / 1000.0f);
     if (d_m == 0 || es_s == 0 || dist_unit <= 0) {
-      snprintf(buf, n, TR("Pace: --:-- %s"), unit);
+      textfit::fmt(buf, n, TR("Pace: --:-- %s"), unit);
       return;
     }
     float pace_min = (es_s / 60.0f) / dist_unit;
     unsigned pm = (unsigned)pace_min;
     unsigned ps = (unsigned)((pace_min - pm) * 60.0f);
-    snprintf(buf, n, TR("Pace: %u:%02u %s"), pm, ps, unit);
+    textfit::fmt(buf, n, TR("Pace: %u:%02u %s"), pm, ps, unit);
   }
 
   // The summary: the distance large with the time and state beside it, the
@@ -622,8 +623,8 @@ private:
       info::big(d, 1, f.at, a, b);
       const uint32_t es = _store->elapsedSeconds();
       // Unit-suffixed so "1h 05m" can't be misread as "1m 05s".
-      if (es < 3600) snprintf(a, sizeof(a), TR("%lum %02lus"), (unsigned long)(es / 60), (unsigned long)(es % 60));
-      else           snprintf(a, sizeof(a), TR("%luh %02lum"), (unsigned long)(es / 3600), (unsigned long)((es % 3600) / 60));
+      if (es < 3600) textfit::fmt(a, sizeof(a), TR("%lum %02lus"), (unsigned long)(es / 60), (unsigned long)(es % 60));
+      else           textfit::fmt(a, sizeof(a), TR("%luh %02lum"), (unsigned long)(es / 3600), (unsigned long)((es % 3600) / 60));
       d.drawTextRightAlign(right, f.at, a);
       const char* st = !_store->isActive() ? TR("stopped") : _store->isPaused() ? TR("paused")
                      : _store->empty() ? TR("waiting fix") : TR("tracking");
@@ -702,9 +703,13 @@ private:
       px = cx; py = cy;
     });
     const int gain = st.gain;
-    char a[16], b[16];
-    snprintf(a, sizeof(a), "+%d m", gain);
-    snprintf(b, sizeof(b), TR("max %d m"), st.hi);
+    char a[16], b[24];
+    const bool imp = _task->useImperial();
+    a[0] = '+';
+    geo::fmtHeight(a + 1, sizeof(a) - 1, gain, imp);
+    char hi_t[12];
+    geo::fmtHeight(hi_t, sizeof(hi_t), st.hi, imp);
+    textfit::fmt(b, sizeof(b), TR("max %s"), hi_t);
     const int cy = y + fh + 2;
     miniIconDraw(d, x, cy, ICON_ARROW_NE);
     d.setCursor(x + ICON_ARROW_NE.w * miniIconScale(d) + 2, cy);
@@ -745,7 +750,7 @@ private:
 
       char dist[12];
       if (idx == 0 || (pt.flags & TRAIL_FLAG_SEG_START)) {
-        snprintf(dist, sizeof(dist), "%s", TR("start"));
+        textfit::copy(dist, sizeof(dist), TR("start"));
       } else {
         const TrailPoint& prev = _store->at(idx - 1);
         float d = TrailStore::haversineMeters(prev.lat_1e6, prev.lon_1e6,

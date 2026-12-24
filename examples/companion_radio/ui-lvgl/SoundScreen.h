@@ -263,8 +263,8 @@ void UITask::buildSoundRows(lv_obj_t* body, bool top) {
     soundctl::Melody m;
     soundctl::load(_prefs, slot, m);
     char sub[40];
-    if (m.len) snprintf(sub, sizeof(sub), TRP("%d note, %u BPM", "%d notes, %u BPM", m.len), m.len, soundctl::bpm(m.bpm_idx));
-    else snprintf(sub, sizeof(sub), "%s", TR("Empty  -  tap to compose"));
+    if (m.len) textfit::fmt(sub, sizeof(sub), TRP("%d note, %u BPM", "%d notes, %u BPM", m.len), m.len, soundctl::bpm(m.bpm_idx));
+    else textfit::copy(sub, sizeof(sub), TR("Empty  -  tap to compose"));
     listRow(g, slot ? TR("Melody 2") : TR("Melody 1"), sub, onMelodyRow, (void*)(uintptr_t)slot);
   }
   groupNote(body, TR("Per chat: hold it in Chats for its options."));

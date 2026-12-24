@@ -15,6 +15,7 @@
 // MicroNMEALocationProvider (a made-up sky in the simulator: GpsSkySim.h).
 // The GPS is kept awake while the Sky tab is open (UITask's keep-awake list).
 
+#include "../TextFit.h"
 #include <math.h>
 #include <helpers/sensors/GpsSky.h>
 #ifdef SIM_PLATFORM
@@ -102,7 +103,7 @@ namespace skyview {
     d.setCursor(x0, y);
     d.print(g.fix_mode == 3 ? TR("3D fix") : g.hasFix() ? TR("2D fix") : TR("No fix"));
     y += step;
-    snprintf(buf, sizeof(buf), TR("Sats %d/%d"), usedCount(g), g.count);
+    textfit::fmt(buf, sizeof(buf), TR("Sats %d/%d"), usedCount(g), g.count);
     d.setCursor(x0, y); d.print(buf);
     y += step;
     if (g.hdop > 0 && g.hdop < 99) snprintf(buf, sizeof(buf), "HDOP %.1f", g.hdop);
@@ -116,9 +117,9 @@ namespace skyview {
     if (g.ttff_ms) snprintf(buf, sizeof(buf), "TTFF %lus", (unsigned long)(g.ttff_ms / 1000));
     else if (g.start_ms) {
       const unsigned long secs = (millis() - g.start_ms) / 1000;
-      if (!d.isEink())    snprintf(buf, sizeof(buf), TR("Wait %lus"), secs);
-      else if (secs < 60) snprintf(buf, sizeof(buf), "%s", TR("Wait <1m"));   // in minutes, as the panel refreshes
-      else                snprintf(buf, sizeof(buf), TR("Wait %lum"), secs / 60);
+      if (!d.isEink())    textfit::fmt(buf, sizeof(buf), TR("Wait %lus"), secs);
+      else if (secs < 60) textfit::copy(buf, sizeof(buf), TR("Wait <1m"));   // in minutes, as the panel refreshes
+      else                textfit::fmt(buf, sizeof(buf), TR("Wait %lum"), secs / 60);
     }
     else buf[0] = 0;
     d.setCursor(x0, y); d.print(buf);

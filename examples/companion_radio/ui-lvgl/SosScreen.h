@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // SOS on the L2. The engine and the messages are ui-core (SosEngine,
 // UiCore::sendSos); here: Home > SOS (the settings), and the view over
 // everything, the lock screen and a screen PIN too, on lv_layer_top:
@@ -126,9 +127,9 @@ void UITask::sosSheet() {
   const int ch = SosEngine::channels(_prefs), dm = SosEngine::contacts(_prefs);
   char to[64];
   char chs[24], dms[24];
-  snprintf(chs, sizeof(chs), TRP("%d channel", "%d channels", ch), ch);
-  snprintf(dms, sizeof(dms), TRP("%d contact", "%d contacts", dm), dm);
-  snprintf(to, sizeof(to), TR("Sends your position to %s and %s"), chs, dms);
+  textfit::fmt(chs, sizeof(chs), TRP("%d channel", "%d channels", ch), ch);
+  textfit::fmt(dms, sizeof(dms), TRP("%d contact", "%d contacts", dm), dm);
+  textfit::fmt(to, sizeof(to), TR("Sends your position to %s and %s"), chs, dms);
   sosText(s_view, to, THEME_FONT_BODY, theme::TEXT_MUTED);
   flexFill(s_view);
   s_slider = slideBar(s_view, TR("slide for SOS"), theme::FAIL);
@@ -194,8 +195,8 @@ void UITask::sosRefresh() {
       if (on) {
         const SosEngine::Responder& r = s.responder(i);
         const uint32_t mins = (now - r.at) / 60000UL;
-        if (mins) snprintf(buf, sizeof(buf), TR("%s, %u min ago"), r.name, (unsigned)mins);
-        else      snprintf(buf, sizeof(buf), TR("%s, now"), r.name);
+        if (mins) textfit::fmt(buf, sizeof(buf), TR("%s, %u min ago"), r.name, (unsigned)mins);
+        else      textfit::fmt(buf, sizeof(buf), TR("%s, now"), r.name);
       }
       setText(s_line[i * 2], buf);
       setText(s_line[i * 2 + 1], on ? s.responder(i).text : "");
@@ -324,13 +325,13 @@ void UITask::buildSos() {
 
   g = group(list, TR("SENT TO"));   // where it goes, and what it says
   char val[40];
-  snprintf(val, sizeof(val), TR("%d on"), SosEngine::channels(p));
+  textfit::fmt(val, sizeof(val), TR("%d on"), SosEngine::channels(p));
   s_ch_lbl = sosValueRow(g, TR("Channels"), nullptr, val, R_CHANNELS);
   for (int i = 0; i < NodePrefs::SOS_DM_MAX; i++) {
     ContactInfo* c = SosEngine::hasDm(p, i)
       ? the_mesh.lookupContactByPubKey(p->sos_dm[i], NodePrefs::FAVOURITE_PREFIX_LEN) : nullptr;
     char name[12];
-    snprintf(name, sizeof(name), TR("Contact %d"), i + 1);
+    textfit::fmt(name, sizeof(name), TR("Contact %d"), i + 1);
     sosValueRow(g, name, nullptr, c ? c->name : "-", R_DM1 + i);
   }
   sosValueRow(g, TR("Message"), TR("After the position, which always goes"), p->sos_msg[0] ? p->sos_msg : "-", R_MSG);
@@ -365,7 +366,7 @@ void UITask::sosChannel(int idx, bool on) {
   else    _prefs->sos_ch_mask &= ~(1ULL << idx);
   prefsSave();
   char val[16];
-  snprintf(val, sizeof(val), TR("%d on"), SosEngine::channels(_prefs));
+  textfit::fmt(val, sizeof(val), TR("%d on"), SosEngine::channels(_prefs));
   if (s_ch_lbl) pickSet(s_ch_lbl, val);
 }
 
@@ -417,8 +418,8 @@ void UITask::sosContact(int idx) {
 void UITask::sosTextDone(bool ok) {
   using namespace sosview;
   if (ok && _nav_ta && _prefs && (s_edit == R_ACK || s_edit == R_MSG)) {
-    if (s_edit == R_ACK) snprintf(_prefs->sos_ack, sizeof(_prefs->sos_ack), "%s", lv_textarea_get_text(_nav_ta));
-    else                 snprintf(_prefs->sos_msg, sizeof(_prefs->sos_msg), "%s", lv_textarea_get_text(_nav_ta));
+    if (s_edit == R_ACK) textfit::copy(_prefs->sos_ack, sizeof(_prefs->sos_ack), lv_textarea_get_text(_nav_ta));
+    else                 textfit::copy(_prefs->sos_msg, sizeof(_prefs->sos_msg), lv_textarea_get_text(_nav_ta));
     prefsSave();
   }
   navClosePopup();

@@ -13,10 +13,12 @@
 // one bit of a uint8_t field; size FLOAT_X100 is a float field with values in
 // hundredths.
 
+#include "../TextFit.h"
 #include <stddef.h>
 #include "../NodePrefs.h"
 #include "../Features.h"   // FEAT_*: which boards have the screen rows below
 #include "../Trail.h"
+#include "../GeoUtils.h"
 #include "SoundControl.h"
 #include "Telemetry.h"   // the dashboard's fields
 #include "MapFrame.h"    // Map view
@@ -117,49 +119,49 @@ static int32_t at(const int32_t* table, uint8_t v) { return v == CURRENT ? s_raw
 // ── Value labels ──────────────────────────────────────────────────────────────
 #ifndef TRAIL_FIXED_MIN_DELTA_M
 static void optMinDelta(uint8_t v, char* b, int n, const NodePrefs& p) {
-  snprintf(b, n, "%s", i18n::tr(TrailStore::minDeltaLabel(v, p.units_imperial)));
+  textfit::copy(b, n, i18n::tr(TrailStore::minDeltaLabel(v, p.units_imperial)));
 }
 #endif
 static void optAutoPause(uint8_t v, char* b, int n, const NodePrefs&) {
   uint16_t s = NodePrefs::trailAutoPauseSecs(v);
-  if (s == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, TR("%u min"), (unsigned)(s / 60));
+  if (s == 0) textfit::copy(b, n, TR("Off")); else textfit::fmt(b, n, TR("%u min"), (unsigned)(s / 60));
 }
 static void optGpsAvg(uint8_t v, char* b, int n, const NodePrefs&) {
   uint16_t s = NodePrefs::gpsAvgSecs(v);
-  if (s == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, TR("%u s"), (unsigned)s);
+  if (s == 0) textfit::copy(b, n, TR("Off")); else textfit::fmt(b, n, TR("%u s"), (unsigned)s);
 }
 static void optDuration(uint8_t v, char* b, int n, const NodePrefs&) {
-  snprintf(b, n, TR("%u h"), (unsigned)(NodePrefs::locShareDurationMins(v) / 60));
+  textfit::fmt(b, n, TR("%u h"), (unsigned)(NodePrefs::locShareDurationMins(v) / 60));
 }
-static void optMove(uint8_t v, char* b, int n, const NodePrefs&) {
-  snprintf(b, n, "%u m", (unsigned)NodePrefs::locShareMoveMeters(v));
+static void optMove(uint8_t v, char* b, int n, const NodePrefs& p) {
+  geo::fmtThreshold(b, n, NodePrefs::locShareMoveMeters(v), p.units_imperial);
 }
 static void optGap(uint8_t v, char* b, int n, const NodePrefs&) {
   uint16_t s = NodePrefs::locShareIntervalSecs(v);
-  if (s < 60) snprintf(b, n, TR("%u s"), (unsigned)s); else snprintf(b, n, TR("%u min"), (unsigned)(s / 60));
+  if (s < 60) textfit::fmt(b, n, TR("%u s"), (unsigned)s); else textfit::fmt(b, n, TR("%u min"), (unsigned)(s / 60));
 }
 static void optHeartbeat(uint8_t v, char* b, int n, const NodePrefs&) {
   uint16_t s = NodePrefs::locShareHeartbeatSecs(v);
-  if (s == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, TR("%u min"), (unsigned)(s / 60));
+  if (s == 0) textfit::copy(b, n, TR("Off")); else textfit::fmt(b, n, TR("%u min"), (unsigned)(s / 60));
 }
 static void optRadius(uint8_t v, char* b, int n, const NodePrefs&) {
   uint16_t m = NodePrefs::locatorRadiusMeters(v);
   if (m < 1000) snprintf(b, n, "%u m", (unsigned)m); else snprintf(b, n, "%u km", (unsigned)(m / 1000));
 }
 static void optLocMode(uint8_t v, char* b, int n, const NodePrefs&) {
-  snprintf(b, n, "%s", i18n::tr(NodePrefs::locatorModeLabel(v)));
+  textfit::copy(b, n, i18n::tr(NodePrefs::locatorModeLabel(v)));
 }
 static void optBrightness(uint8_t v, char* b, int n, const NodePrefs&) {
   static const char* L[5] = { TRN("Lowest"), TRN("Low"), TRN("Medium"), TRN("High"), TRN("Max") };
-  snprintf(b, n, "%s", i18n::tr(L[v < 5 ? v : 2]));
+  textfit::copy(b, n, i18n::tr(L[v < 5 ? v : 2]));
 }
 // Seconds -> "30 s" / "2 min" / "1 h", in the largest unit that holds it
 // whole ("90 s", "90 min"); 0 reads as `zero`.
 static void fmtSecs(char* b, int n, int32_t s, const char* zero) {
-  if (s == 0) snprintf(b, n, "%s", i18n::tr(zero));
-  else if (s < 60 || s % 60) snprintf(b, n, TR("%ld s"), (long)s);
-  else if (s < 3600 || s % 3600) snprintf(b, n, TR("%ld min"), (long)(s / 60));
-  else snprintf(b, n, TR("%ld h"), (long)(s / 3600));
+  if (s == 0) textfit::copy(b, n, i18n::tr(zero));
+  else if (s < 60 || s % 60) textfit::fmt(b, n, TR("%ld s"), (long)s);
+  else if (s < 3600 || s % 3600) textfit::fmt(b, n, TR("%ld min"), (long)(s / 60));
+  else textfit::fmt(b, n, TR("%ld h"), (long)(s / 3600));
 }
 static const int32_t AUTO_OFF[] = { 5, 15, 30, 60, 120, 300, 0 };
 static void optAutoOff(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, at(AUTO_OFF, v), TRN("Never")); }
@@ -168,7 +170,7 @@ static void optGpsDuty(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b,
 static const int32_t LOW_BATT[] = { 0, 3000, 3100, 3200, 3300, 3400, 3500 };
 static void optLowBatt(uint8_t v, char* b, int n, const NodePrefs&) {
   const int32_t mv = at(LOW_BATT, v);
-  if (mv == 0) snprintf(b, n, "%s", TR("Off"));
+  if (mv == 0) textfit::copy(b, n, TR("Off"));
   else if (mv % 100) snprintf(b, n, "%ld.%02ld V", (long)(mv / 1000), (long)(mv % 1000 / 10));
   else snprintf(b, n, "%ld.%ld V", (long)(mv / 1000), (long)(mv % 1000 / 100));
 }
@@ -185,24 +187,24 @@ static const int32_t AUTO_ADVERT[] = { 0, 30, 60, 120, 300, 600, 1800, 3600 };
 static void optAutoAdvert(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, at(AUTO_ADVERT, v), TRN("Off")); }
 static const int32_t INVERTED[] = { 1, 0 };   // switch over a field stored as "off" flag
 static void optResend(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (v == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, TR("%u more"), (unsigned)v);
+  if (v == 0) textfit::copy(b, n, TR("Off")); else textfit::fmt(b, n, TR("%u more"), (unsigned)v);
 }
 #ifdef HIST_FLASH
 static void optMsgKeep(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (v == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, "%u", (unsigned)NodePrefs::msgKeepTotal(v));
+  if (v == 0) textfit::copy(b, n, TR("Off")); else snprintf(b, n, "%u", (unsigned)NodePrefs::msgKeepTotal(v));
 }
 static void optMsgExpire(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (v == 0) snprintf(b, n, "%s", TR("Never"));
-  else { unsigned d = NodePrefs::contactExpiryDays(v); snprintf(b, n, TRP("%u day", "%u days", d), d); }
+  if (v == 0) textfit::copy(b, n, TR("Never"));
+  else { unsigned d = NodePrefs::contactExpiryDays(v); textfit::fmt(b, n, TRP("%u day", "%u days", d), d); }
 }
 #endif
 static void optBattDisplay(uint8_t v, char* b, int n, const NodePrefs&) {
   static const char* L[] = { TRN("Icon"), TRN("Percent"), TRN("Voltage") };
-  snprintf(b, n, "%s", i18n::tr(L[v < 3 ? v : 0]));
+  textfit::copy(b, n, i18n::tr(L[v < 3 ? v : 0]));
 }
 static void optMsgAlert(uint8_t v, char* b, int n, const NodePrefs&) {
   static const char* const L[] = { TRN("Normal"), TRN("Compact"), TRN("Off") };
-  snprintf(b, n, "%s", i18n::tr(L[v < 3 ? v : 0]));
+  textfit::copy(b, n, i18n::tr(L[v < 3 ? v : 0]));
 }
 #ifdef EINK_FONT_SCALE
 static const int32_t TEXT_SCALE[] = { 1, 2, 3, 4, 5 };
@@ -210,62 +212,62 @@ static void optTextScale(uint8_t v, char* b, int n, const NodePrefs&) { snprintf
 #endif
 #ifdef STATUS_ICON_SCALE
 static void optIconScale(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (v == 0) snprintf(b, n, "%s", TR("Auto")); else snprintf(b, n, "%ux", (unsigned)v);
+  if (v == 0) textfit::copy(b, n, TR("Auto")); else snprintf(b, n, "%ux", (unsigned)v);
 }
 #endif
-static void optLockLook(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? TR("Compact") : TR("Big")); }
+static void optLockLook(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, v ? TR("Compact") : TR("Big")); }
 static void optExpiry(uint8_t v, char* b, int n, const NodePrefs&) {
-  snprintf(b, n, "%s", i18n::tr(NodePrefs::contactExpiryLabel(v)));
+  textfit::copy(b, n, i18n::tr(NodePrefs::contactExpiryLabel(v)));
 }
 static void optDst(uint8_t v, char* b, int n, const NodePrefs&) {
   static const char* L[NodePrefs::DST_COUNT] = { TRN("Off"), TRN("Europe"), TRN("North America"), TRN("Australia"), TRN("New Zealand") };
-  snprintf(b, n, "%s", i18n::tr(L[v < NodePrefs::DST_COUNT ? v : 0]));
+  textfit::copy(b, n, i18n::tr(L[v < NodePrefs::DST_COUNT ? v : 0]));
 }
 static void optChSort(uint8_t v, char* b, int n, const NodePrefs&) {
   static const char* L[NodePrefs::CH_SORT_COUNT] = { TRN("Slots"), TRN("Newest"), TRN("Name") };
-  snprintf(b, n, "%s", i18n::tr(L[v < NodePrefs::CH_SORT_COUNT ? v : 0]));
+  textfit::copy(b, n, i18n::tr(L[v < NodePrefs::CH_SORT_COUNT ? v : 0]));
 }
-static void optMapView(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", i18n::tr(mapframe::viewName(v))); }
+static void optMapView(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, i18n::tr(mapframe::viewName(v))); }
 static void optVolume(uint8_t v, char* b, int n, const NodePrefs&) {
   static const char* L[5] = { TRN("Quietest"), TRN("Quiet"), TRN("Medium"), TRN("Loud"), TRN("Loudest") };
-  snprintf(b, n, "%s", i18n::tr(L[v < 5 ? v : 4]));
+  textfit::copy(b, n, i18n::tr(L[v < 5 ? v : 4]));
 }
 static void optHour(uint8_t v, char* b, int n, const NodePrefs& p) {   // "22:00", or "10 PM" with the 12-hour clock
   if (!p.clock_12h) snprintf(b, n, "%02u:00", (unsigned)v);
-  else snprintf(b, n, "%d %s", calmath::hour12(v), v < 12 ? "AM" : "PM");
+  else textfit::fmt(b, n, "%d %s", calmath::hour12(v), v < 12 ? TR("AM") : TR("PM"));
 }
-static void optSound(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", i18n::tr(soundctl::soundLabel(v))); }
+static void optSound(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, i18n::tr(soundctl::soundLabel(v))); }
 static void optAdvertScope(uint8_t v, char* b, int n, const NodePrefs&) {
-  snprintf(b, n, "%s", v == ADVERT_SOUND_SCOPE_ZERO_HOP ? TR("Direct") : TRC("adverts", "All"));
+  textfit::copy(b, n, v == ADVERT_SOUND_SCOPE_ZERO_HOP ? TR("Direct") : TRC("adverts", "All"));
 }
 
 static void optLocPrec(uint8_t v, char* b, int n, const NodePrefs&) {
   static const char* const L[NodePrefs::ADV_LOC_PREC_COUNT] = { TRN("Exact"), TRN("~100 m"), TRN("~500 m"), TRN("~1 km") };
-  snprintf(b, n, "%s", i18n::tr(L[v < NodePrefs::ADV_LOC_PREC_COUNT ? v : 0]));
+  textfit::copy(b, n, i18n::tr(L[v < NodePrefs::ADV_LOC_PREC_COUNT ? v : 0]));
 }
 static void optTelemetry(uint8_t v, char* b, int n, const NodePrefs&) {
   static const char* const L[] = { TRN("Nobody"), TRN("Allowed"), TRN("Everyone") };   // TELEM_MODE_*
-  snprintf(b, n, "%s", i18n::tr(L[v < 3 ? v : 0]));
+  textfit::copy(b, n, i18n::tr(L[v < 3 ? v : 0]));
 }
-static void optAutoAdd(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? TR("By type") : TRC("nodes", "All")); }
+static void optAutoAdd(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, v ? TR("By type") : TRC("nodes", "All")); }
 // autoadd_max_hops: 0 = any, 1 = direct only, N = up to N-1 hops.
 static const int32_t MAX_HOPS[] = { 0, 1, 2, 3, 4, 6, 9 };
 static void optMaxHops(uint8_t v, char* b, int n, const NodePrefs&) {
   int32_t h = at(MAX_HOPS, v);
-  if (h == 0) snprintf(b, n, "%s", TR("Any"));
-  else if (h == 1) snprintf(b, n, "%s", TR("Direct"));
-  else snprintf(b, n, TRP("%ld hop", "%ld hops", h - 1), (long)(h - 1));
+  if (h == 0) textfit::copy(b, n, TR("Any"));
+  else if (h == 1) textfit::copy(b, n, TR("Direct"));
+  else textfit::fmt(b, n, TRP("%ld hop", "%ld hops", h - 1), (long)(h - 1));
 }
-static void optHashSize(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, TRP("%d byte", "%d bytes", v + 1), v + 1); }
+static void optHashSize(uint8_t v, char* b, int n, const NodePrefs&) { textfit::fmt(b, n, TRP("%d byte", "%d bytes", v + 1), v + 1); }
 static const int32_t INT_THRESH[] = { 0, 8, 10, 12, 14, 16, 20 };
 static void optIntThresh(uint8_t v, char* b, int n, const NodePrefs&) {
   const int32_t db = at(INT_THRESH, v);
-  if (db == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, "%ld dB", (long)db);
+  if (db == 0) textfit::copy(b, n, TR("Off")); else snprintf(b, n, "%ld dB", (long)db);
 }
 static const int32_t RX_DELAY[] = { 0, 200, 500, 1000, 2000 };   // rx_delay_base, x100
 static void optRxDelay(uint8_t v, char* b, int n, const NodePrefs&) {
   const int32_t d = at(RX_DELAY, v);
-  if (d == 0) snprintf(b, n, "%s", TR("Off"));
+  if (d == 0) textfit::copy(b, n, TR("Off"));
   else if (d % 100) snprintf(b, n, "%ld.%02ld", (long)(d / 100), (long)(d % 100));
   else snprintf(b, n, "%ld", (long)(d / 100));
 }
@@ -284,27 +286,27 @@ static const int32_t RPT_SNR[] = { NodePrefs::REPEAT_SNR_DISABLED, -20, -19, -18
                                    -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
 static void optRptSnr(uint8_t v, char* b, int n, const NodePrefs&) {
   const int32_t db = at(RPT_SNR, v);
-  if (db == NodePrefs::REPEAT_SNR_DISABLED) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, "%ld", (long)db);
+  if (db == NodePrefs::REPEAT_SNR_DISABLED) textfit::copy(b, n, TR("Off")); else snprintf(b, n, "%ld", (long)db);
 }
-static void optRptNet(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? TR("Custom") : TR("Current")); }
+static void optRptNet(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, v ? TR("Custom") : TR("Current")); }
 
 // The bot's: who (a favourites-only flag), and the reply gap.
-static void optAllFav(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? TR("Favourites") : TRC("people", "All")); }
+static void optAllFav(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, v ? TR("Favourites") : TRC("people", "All")); }
 static void optBotGap(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::botGapSecs(v), TRN("Off")); }
 
 // The SOS's, as its screen shows them.
 static void optSosCountdown(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::sosCountdownSecs(v), TRN("Off")); }
 static void optSosRepeat(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::sosRepeatMins(v) * 60, TRN("Off")); }
 static void optSosBeep(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::sosBeepSecs(v), TRN("Off")); }
-static void optSosAdvert(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", i18n::tr(NodePrefs::sosAdvertLabel(v))); }
+static void optSosAdvert(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, i18n::tr(NodePrefs::sosAdvertLabel(v))); }
 
 // The tools': coverage's home radius, the GPIO pins' modes.
-static void optCovHome(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (v == 0) snprintf(b, n, "%s", TR("Off")); else snprintf(b, n, "%lu m", (unsigned long)NodePrefs::covHomeRadiusM(v));
+static void optCovHome(uint8_t v, char* b, int n, const NodePrefs& p) {
+  if (v == 0) textfit::copy(b, n, TR("Off")); else geo::fmtThreshold(b, n, (int)NodePrefs::covHomeRadiusM(v), p.units_imperial);
 }
 static void optGpio(uint8_t v, char* b, int n, const NodePrefs&) {
   static const char* const L[] = { TRN("Off"), TRN("Input"), TRN("Output low"), TRN("Output high"), TRN("Analog") };
-  snprintf(b, n, "%s", i18n::tr(L[v < 5 ? v : 0]));
+  textfit::copy(b, n, i18n::tr(L[v < 5 ? v : 0]));
 }
 
 // PG_MORE's: the screen, the keyboard, the radio's power save.
@@ -313,40 +315,40 @@ static void optGpio(uint8_t v, char* b, int n, const NodePrefs&) {
 // A square panel: every quarter turn, counted from the build's own.
 static const int32_t ROTATION[] = { DISPLAY_ROTATION & 3, (DISPLAY_ROTATION + 1) & 3,
                                     (DISPLAY_ROTATION + 2) & 3, (DISPLAY_ROTATION + 3) & 3 };
-static void optRotation(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, TR("%u deg"), (unsigned)(v & 3) * 90); }
+static void optRotation(uint8_t v, char* b, int n, const NodePrefs&) { textfit::fmt(b, n, TR("%u deg"), (unsigned)(v & 3) * 90); }
 #else
 // Each build turns its own shape upside down only (ui-new UITask::applyRotation).
 static const int32_t ROTATION[] = { DISPLAY_ROTATION & 3, (DISPLAY_ROTATION ^ 2) & 3 };
-static void optRotation(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? TR("Upside down") : TR("Normal")); }
+static void optRotation(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, v ? TR("Upside down") : TR("Normal")); }
 #endif
 #endif
 #if FEAT_JOYSTICK_ROTATION_SETTING
-static void optJoystick(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, TR("%u deg"), (unsigned)(v & 3) * 90); }
+static void optJoystick(uint8_t v, char* b, int n, const NodePrefs&) { textfit::fmt(b, n, TR("%u deg"), (unsigned)(v & 3) * 90); }
 #endif
 #if FEAT_FULL_REFRESH_SETTING
 static void optFullRefresh(uint8_t v, char* b, int n, const NodePrefs&) {
   static const char* const L[] = { TRN("Off"), TRN("Every 5"), TRN("Every 10"), TRN("Every 20"), TRN("Every 30") };   // ui-new UITask::applyFullRefreshInterval
-  snprintf(b, n, "%s", i18n::tr(L[v < 5 ? v : 0]));
+  textfit::copy(b, n, i18n::tr(L[v < 5 ? v : 0]));
 }
 #endif
 static void optDashField(uint8_t v, char* b, int n, const NodePrefs&) {
-  snprintf(b, n, "%s", i18n::tr(telemetry::NAME[v < telemetry::COUNT ? v : 0]));
+  textfit::copy(b, n, i18n::tr(telemetry::NAME[v < telemetry::COUNT ? v : 0]));
 }
 static void optKbType(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? "T9" : "ABC"); }
-static void optAlphabet(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", i18n::tr(NodePrefs::keyboardAlphabetLabel(v))); }
+static void optAlphabet(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, i18n::tr(NodePrefs::keyboardAlphabetLabel(v))); }
 #if defined(CARDKB_I2C)   // the CardKB only: a built-in keyboard is always Compact (KB_BUILTIN_KEYBOARD)
-static void optCardKb(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? TR("Compact") : TR("Full")); }
+static void optCardKb(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, v ? TR("Compact") : TR("Full")); }
 #endif
 #if KB_HAS_ALT_KEY
 static void optAltLetters(uint8_t v, char* b, int n, const NodePrefs&) {
-  if (v >= kbd::ALT_FIRST_LANG && v < kbd::ALT_SETTING_COUNT) snprintf(b, n, "%s", kbd::ALT_LANGS[v - kbd::ALT_FIRST_LANG].name);
-  else snprintf(b, n, "%s", v == kbd::ALT_AUTO ? TR("Auto") : v == kbd::ALT_OFF ? TR("Off") : TR("Accents"));
+  if (v >= kbd::ALT_FIRST_LANG && v < kbd::ALT_SETTING_COUNT) textfit::copy(b, n, kbd::ALT_LANGS[v - kbd::ALT_FIRST_LANG].name);
+  else textfit::copy(b, n, v == kbd::ALT_AUTO ? TR("Auto") : v == kbd::ALT_OFF ? TR("Off") : TR("Accents"));
 }
 #endif
 #if FEAT_RX_POWERSAVE
 static void optPowerSave(uint8_t v, char* b, int n, const NodePrefs&) {
   static const char* const L[] = { TRN("Off"), TRN("On"), TRN("Max") };
-  snprintf(b, n, "%s", i18n::tr(L[v < 3 ? v : 0]));
+  textfit::copy(b, n, i18n::tr(L[v < 3 ? v : 0]));
 }
 #endif
 
@@ -354,7 +356,7 @@ static void optPowerSave(uint8_t v, char* b, int n, const NodePrefs&) {
 static void optLanguage(uint8_t v, char* b, int n, const NodePrefs&) {
   int k;
   const i18n::Lang* const* L = i18n::languages(&k);
-  snprintf(b, n, "%s", v < k ? L[v]->name : "English");
+  textfit::copy(b, n, v < k ? L[v]->name : "English");
 }
 
 // ── Side effects ──────────────────────────────────────────────────────────────
@@ -795,7 +797,7 @@ static const char* text(const NodePrefs& p, const Setting& s, char* buf, int n,
                         const char* on = nullptr, const char* off = nullptr) {
   uint8_t v = get(p, s);
   if (s.option) option(p, s, v, buf, n);
-  else snprintf(buf, n, "%s", v ? (on ? on : TR("On")) : (off ? off : TR("Off")));
+  else textfit::copy(buf, n, v ? (on ? on : TR("On")) : (off ? off : TR("Off")));
   return buf;
 }
 // One step along the choices, wrapping; then the setting's side effect.

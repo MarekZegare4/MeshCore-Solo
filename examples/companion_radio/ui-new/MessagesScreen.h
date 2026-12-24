@@ -73,9 +73,9 @@ class MessagesScreen : public UIScreen {
   // no per-row value cycling needed since Enter just picks and closes).
   bool      _scope_pick_active = false;
   char      _ctx_pin_item[28];   // "Pin to dial" or "Unpin (slot N)"
-  char      _ctx_fav_item[12]; // "Fav: ON" / "Fav: OFF" — shared by the channel,
+  char      _ctx_fav_item[20]; // "Fav: ON" / "Fav: OFF" — shared by the channel,
                                // contact and room menus (never open at once)
-  char      _ctx_save_item[12]; // "Save: ON" / "Save: OFF"
+  char      _ctx_save_item[20]; // "Save: ON" / "Save: OFF"
   int       _ctx_save_idx = -1; // its row in the channel menu, -1 with nothing to save
   int       _ctx_fav_idx = -1; // row the Fav toggle sits on, frozen at menu open
   int       _ctx_pin_idx = -1; // ...and the Pin row, in the room menu (it sits after Fav,
@@ -332,7 +332,7 @@ class MessagesScreen : public UIScreen {
     char nick[32];
     chSenderParts(text, nick, sizeof(nick));
     if (strcmp(nick, "Me") == 0) return false;
-    snprintf(_reply_prefix, sizeof(_reply_prefix), "@[%s] ", nick);
+    textfit::fmt(_reply_prefix, sizeof(_reply_prefix), "@[%s] ", nick);
     return true;
   }
 
@@ -346,7 +346,7 @@ class MessagesScreen : public UIScreen {
   void buildDmReplyPrefix(const DmHistEntry& e) {
     char nick[32];
     dmDisplayParts(e, _sel_contact.type == ADV_TYPE_ROOM, _sel_contact.name, nick, sizeof(nick));
-    snprintf(_reply_prefix, sizeof(_reply_prefix), "@[%.31s] ", nick);
+    textfit::fmt(_reply_prefix, sizeof(_reply_prefix), "@[%.31s] ", nick);
   }
 
   void startReply(bool to_channel) {
@@ -362,7 +362,7 @@ class MessagesScreen : public UIScreen {
     const char* to = _sel_contact.name;
     ChannelDetails ch;
     if (_sending_to_channel && the_mesh.getChannel(_sel_channel_idx, ch)) to = ch.name;
-    snprintf(_kb_prompt, sizeof(_kb_prompt), "%.12s", to);
+    textfit::fmt(_kb_prompt, sizeof(_kb_prompt), "%.12s", to);
     _kb->prompt = _kb_prompt;
     // The room it really has: this node's name rides a channel post, and the
     // placeholders grow when sent.
@@ -421,8 +421,8 @@ class MessagesScreen : public UIScreen {
                          _ctx_menu.addItem(TR("Save waypoint")); _fs_act[_fs_act_n++] = FS_SAVE;
                          _ctx_menu.addItem(TR("Set as target")); _fs_act[_fs_act_n++] = FS_TARGET; }
     if (has_path_item) {
-      if (path_is_relay) snprintf(_fs_path_item, sizeof(_fs_path_item), TR("Relayed by (%u)"), (unsigned)hop_count);
-      else               snprintf(_fs_path_item, sizeof(_fs_path_item), TRP("Path (%u hop)", "Path (%u hops)", hop_count), (unsigned)hop_count);
+      if (path_is_relay) textfit::fmt(_fs_path_item, sizeof(_fs_path_item), TR("Relayed by (%u)"), (unsigned)hop_count);
+      else               textfit::fmt(_fs_path_item, sizeof(_fs_path_item), TRP("Path (%u hop)", "Path (%u hops)", hop_count), (unsigned)hop_count);
       _ctx_menu.addItem(_fs_path_item);
       _fs_act[_fs_act_n++] = FS_PATH;
     }
@@ -566,7 +566,7 @@ class MessagesScreen : public UIScreen {
       // Kind 0 (a place): the coordinates were snapshotted out of the message
       // text, so there is no contact to keep re-resolving them from.
       _task->setTargetNow(0, nullptr, _nav_lat, _nav_lon,
-                          _nav_label[0] ? _nav_label : "Msg loc");
+                          _nav_label[0] ? _nav_label : TR("Msg loc"));
     } else if (a == FS_PATH) {
       showPathDetail();
     } else if (a == FS_ROUTE) {
@@ -844,7 +844,7 @@ class MessagesScreen : public UIScreen {
     NodePrefs* p = _task->getNodePrefs();
     for (int s = 0; s < NodePrefs::FAVOURITES_COUNT; s++) {
       if (!p || _task->isFavouriteSlotEmpty(s)) {
-        snprintf(_pin_slot_labels[s], sizeof(_pin_slot_labels[s]), TR("Slot %d: empty"), s + 1);
+        textfit::fmt(_pin_slot_labels[s], sizeof(_pin_slot_labels[s]), TR("Slot %d: empty"), s + 1);
         continue;
       }
       char nm[16] = "?";
@@ -873,7 +873,7 @@ class MessagesScreen : public UIScreen {
     favslots::pinContact(_task->getNodePrefs(), slot, ci.id.pub_key);
     the_mesh.savePrefs();
     char alert[24];
-    snprintf(alert, sizeof(alert), TR("Pinned to slot %d"), slot + 1);
+    textfit::fmt(alert, sizeof(alert), TR("Pinned to slot %d"), slot + 1);
     _task->showAlert(alert, 800);
   }
 
@@ -885,7 +885,7 @@ class MessagesScreen : public UIScreen {
       _task->clearFavouriteSlot(pinned_slot);
       the_mesh.savePrefs();
       char alert[24];
-      snprintf(alert, sizeof(alert), TR("Unpinned (slot %d)"), pinned_slot + 1);
+      textfit::fmt(alert, sizeof(alert), TR("Unpinned (slot %d)"), pinned_slot + 1);
       _task->showAlert(alert, 800);
       return;
     }
@@ -901,7 +901,7 @@ class MessagesScreen : public UIScreen {
     favslots::pinChannel(_task->getNodePrefs(), slot, ch_idx);
     the_mesh.savePrefs();
     char alert[24];
-    snprintf(alert, sizeof(alert), TR("Pinned to slot %d"), slot + 1);
+    textfit::fmt(alert, sizeof(alert), TR("Pinned to slot %d"), slot + 1);
     _task->showAlert(alert, 800);
   }
 
@@ -928,7 +928,7 @@ class MessagesScreen : public UIScreen {
   void toggleContactFav(const ContactInfo& ci) {
     bool now_fav = !contactctl::favourite(ci);
     if (!contactctl::setFavourite(ci.id.pub_key, now_fav)) return;
-    snprintf(_ctx_fav_item, sizeof(_ctx_fav_item), "%s", now_fav ? TR("Fav: ON") : TR("Fav: OFF"));
+    textfit::copy(_ctx_fav_item, sizeof(_ctx_fav_item), now_fav ? TR("Fav: ON") : TR("Fav: OFF"));
   }
 
   void buildContactList() {
@@ -1007,13 +1007,13 @@ class MessagesScreen : public UIScreen {
       uint8_t v = dmNotifState(ci.id.pub_key);
       v = (dir > 0) ? (v + 1) % 3 : (v + 2) % 3;
       setDmNotifState(ci.id.pub_key, v);
-      snprintf(_ctx_notif_item, sizeof(_ctx_notif_item), TR("Notif: %s"), i18n::tr(NOTIF_LABELS[v]));
+      textfit::fmt(_ctx_notif_item, sizeof(_ctx_notif_item), TR("Notif: %s"), i18n::tr(NOTIF_LABELS[v]));
       _ctx_dirty = true;
     } else if (sel == 2) {
       uint8_t v = dmMelodySlot(ci.id.pub_key);
       v = (dir > 0) ? (v + 1) % 3 : (v + 2) % 3;
       setDmMelody(ci.id.pub_key, v);
-      snprintf(_ctx_melody_item, sizeof(_ctx_melody_item), TR("Melody: %s"), i18n::tr(MELODY_LABELS[v]));
+      textfit::fmt(_ctx_melody_item, sizeof(_ctx_melody_item), TR("Melody: %s"), i18n::tr(MELODY_LABELS[v]));
       _ctx_dirty = true;
     } else if (sel == _ctx_fav_idx) {
       toggleContactFav(ci);
@@ -1037,26 +1037,26 @@ class MessagesScreen : public UIScreen {
       uint8_t v = chNotifState(ch_idx);
       v = (dir > 0) ? (v + 1) % 3 : (v + 2) % 3;
       setChNotifState(ch_idx, v);
-      snprintf(_ctx_notif_item, sizeof(_ctx_notif_item), TR("Notif: %s"), i18n::tr(NOTIF_LABELS[v]));
+      textfit::fmt(_ctx_notif_item, sizeof(_ctx_notif_item), TR("Notif: %s"), i18n::tr(NOTIF_LABELS[v]));
       _ctx_dirty = true;
     } else if (sel == 2) {
       uint8_t v = chNotifMelody(ch_idx);
       v = (dir > 0) ? (v + 1) % 3 : (v + 2) % 3;
       setChNotifMelody(ch_idx, v);
-      snprintf(_ctx_melody_item, sizeof(_ctx_melody_item), TR("Melody: %s"), i18n::tr(MELODY_LABELS[v]));
+      textfit::fmt(_ctx_melody_item, sizeof(_ctx_melody_item), TR("Melody: %s"), i18n::tr(MELODY_LABELS[v]));
       _ctx_dirty = true;
     } else if (sel == _ctx_fav_idx) {
       NodePrefs* p2 = _task->getNodePrefs();
       if (p2) {
         p2->ch_fav_bitmask ^= (1ULL << ch_idx);
         bool is_fav = (p2->ch_fav_bitmask & (1ULL << ch_idx));
-        snprintf(_ctx_fav_item, sizeof(_ctx_fav_item), "%s", is_fav ? TR("Fav: ON") : TR("Fav: OFF"));
+        textfit::copy(_ctx_fav_item, sizeof(_ctx_fav_item), is_fav ? TR("Fav: ON") : TR("Fav: OFF"));
         _ctx_dirty = true;
       }
     } else if (sel == _ctx_save_idx) {
       bool on = !chanctl::saved(_task->getNodePrefs(), ch_idx);
       chanctl::setSaved(_task->getNodePrefs(), ch_idx, on);
-      snprintf(_ctx_save_item, sizeof(_ctx_save_item), "%s", on ? TR("Save: ON") : TR("Save: OFF"));
+      textfit::copy(_ctx_save_item, sizeof(_ctx_save_item), on ? TR("Save: ON") : TR("Save: OFF"));
       _ctx_dirty = true;
     }
   }
@@ -1092,7 +1092,7 @@ public:
   // Sim tests: channel 0's keyboard holding `text`.
   void simCompose(const char* text) {
     _sel_channel_idx = 0;
-    snprintf(_share_text, sizeof(_share_text), "%s", text);
+    textfit::copy(_share_text, sizeof(_share_text), text);
     beginShareCompose(true);
   }
 #endif
@@ -1450,7 +1450,7 @@ public:
 
   void markReadAlert(int n) {
     char msg[32];
-    snprintf(msg, sizeof(msg), TRP("%d marked read", "%d marked read", n), n);
+    textfit::fmt(msg, sizeof(msg), TRP("%d marked read", "%d marked read", n), n);
     _task->showAlert(msg, 800);
   }
 
@@ -1782,15 +1782,15 @@ public:
       if (rlen < 0) rlen = 0;
       if (rlen > 20) rlen = 20;
       char nick_raw[32], nick_trans[32];
-      snprintf(nick_raw, sizeof(nick_raw), "%.*s", rlen, _reply_prefix + 2);
+      textfit::copyN(nick_raw, sizeof(nick_raw), _reply_prefix + 2, (size_t)rlen);
       display.translateUTF8ToBlocks(nick_trans, nick_raw, sizeof(nick_trans));
-      snprintf(title, sizeof(title), TR("Re: %s"), nick_trans);
+      textfit::fmt(title, sizeof(title), TR("Re: %s"), nick_trans);
     } else if (_sending_to_channel) {
       ChannelDetails ch;
       the_mesh.getChannel(_sel_channel_idx, ch);
-      snprintf(title, sizeof(title), "%.23s", ch.name);
+      textfit::fmt(title, sizeof(title), "%.23s", ch.name);
     } else {
-      snprintf(title, sizeof(title), TR("To: %.14s"), _sel_contact.name);
+      textfit::fmt(title, sizeof(title), TR("To: %.14s"), _sel_contact.name);
     }
     drawScreenHeader(display, title);
 

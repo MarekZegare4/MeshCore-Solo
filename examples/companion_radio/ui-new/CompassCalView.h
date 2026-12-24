@@ -15,6 +15,7 @@
 // readings, the magnetometer taken from the middle of what's been collected
 // (its hard iron, roughly), as nothing is calibrated yet.
 
+#include "../TextFit.h"
 #include <math.h>
 #include "GfxUtils.h"
 #include "../ui-core/Compass.h"
@@ -105,27 +106,27 @@ public:
       d.setCursor(tx, y); d.print(TR("phones, speakers.")); y += lh * 2;
       // Coverage: the share of the sphere's 54 cells with a reading.
       const int pct = cells * 100 / magcal::Collector::CELLS;
-      snprintf(t, sizeof(t), TR("Covered %d %%"), pct);
+      textfit::fmt(t, sizeof(t), TR("Covered %d %%"), pct);
       d.setCursor(tx, y); d.print(t); y += lh + 2 * s;
       d.drawRect(tx, y, tw, 6 * s);
       d.fillRect(tx, y, tw * cells / magcal::Collector::CELLS, 6 * s);
       y += 6 * s + lh / 2;
-      snprintf(t, sizeof(t), TRP("%d reading", "%d readings", n), n);
+      textfit::fmt(t, sizeof(t), TRP("%d reading", "%d readings", n), n);
       d.setCursor(tx, y); d.print(t);
       return 40;   // the ball follows the hand; only its rows go to the panel
     }
     if (res == Compass::SAVED) {
       d.setCursor(tx, y); d.print(TR("Calibrated.")); y += lh * 3 / 2;
-      snprintf(t, sizeof(t), TR("%.1f %% off the sphere"), _c->autoRms() * 100);
+      textfit::fmt(t, sizeof(t), TR("%.1f %% off the sphere"), _c->autoRms() * 100);
       d.setCursor(tx, y); d.print(t); y += lh;
-      snprintf(t, sizeof(t), TR("Field %.0f uT"), _c->cal().field);
+      textfit::fmt(t, sizeof(t), TR("Field %.0f uT"), _c->cal().field);
       d.setCursor(tx, y); d.print(t); y += lh * 2;
       d.setCursor(tx, y); d.print(TR("Enter: again")); y += lh;
       d.setCursor(tx, y); d.print(TR("Back: done"));
     } else {
       d.setCursor(tx, y); d.print(res == Compass::POOR ? TR("A poor fit") : TR("No fit")); y += lh;
       if (_c->autoRms() >= 0) {
-        snprintf(t, sizeof(t), TR("(%.1f %% off the sphere)."), _c->autoRms() * 100);
+        textfit::fmt(t, sizeof(t), TR("(%.1f %% off the sphere)."), _c->autoRms() * 100);
         d.setCursor(tx, y); d.print(t); y += lh;
       }
       y += lh / 2;

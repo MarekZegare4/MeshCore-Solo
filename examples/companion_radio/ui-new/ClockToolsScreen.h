@@ -28,6 +28,7 @@
 // (and immediately on any key); the millis() timing underneath is unaffected.
 // Included by UITask.cpp after the other screen fragments.
 
+#include "../TextFit.h"
 #include "InfoKit.h"
 #include <helpers/Uptime.h>
 #include "../NodePrefs.h"
@@ -69,7 +70,7 @@ class ClockToolsScreen : public UIScreen {
   static void fmtHMS(char* b, int n, uint32_t ms) {
     uint32_t s = ms / 1000, h = s / 3600; s %= 3600;
     uint32_t m = s / 60; s %= 60;
-    snprintf(b, n, TR("%lu:%02lu:%02lu"), (unsigned long)h, (unsigned long)m, (unsigned long)s);
+    textfit::fmt(b, n, TR("%lu:%02lu:%02lu"), (unsigned long)h, (unsigned long)m, (unsigned long)s);
   }
 
   // Stopwatch readout: "M:SS.t" while under an hour (tenths only on a fast
@@ -77,9 +78,9 @@ class ClockToolsScreen : public UIScreen {
   static void fmtStopwatch(char* b, int n, uint32_t ms, bool tenths) {
     if (ms >= 3600000UL) { fmtHMS(b, n, ms); return; }
     uint32_t total_s = ms / 1000, m = total_s / 60, s = total_s % 60;
-    if (tenths) snprintf(b, n, TR("%lu:%02lu.%lu"), (unsigned long)m, (unsigned long)s,
+    if (tenths) textfit::fmt(b, n, TR("%lu:%02lu.%lu"), (unsigned long)m, (unsigned long)s,
                          (unsigned long)((ms % 1000) / 100));
-    else        snprintf(b, n, TR("%lu:%02lu"), (unsigned long)m, (unsigned long)s);
+    else        textfit::fmt(b, n, TR("%lu:%02lu"), (unsigned long)m, (unsigned long)s);
   }
 
   uint32_t stopwatchMs() const {

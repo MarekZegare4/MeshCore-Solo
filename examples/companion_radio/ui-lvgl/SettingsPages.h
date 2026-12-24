@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Included into UITask.cpp only, where it stands (it uses what is defined above it).
 // Settings: the schema-driven pages and the hand-built ones (Privacy ...).
 
@@ -76,11 +77,11 @@ void UITask::pruneContacts() {
     return;
   }
   char ask[40];
-  snprintf(ask, sizeof(ask), TRP("Remove %d contact?", "Remove %d contacts?", n), n);
+  textfit::fmt(ask, sizeof(ask), TRP("Remove %d contact?", "Remove %d contacts?", n), n);
   if (!tapConfirmed(_prune_lbl, ask)) return;
   int removed = the_mesh.pruneStaleContacts();
   char t[40];
-  snprintf(t, sizeof(t), TRP("Removed %d contact", "Removed %d contacts", removed), removed);
+  textfit::fmt(t, sizeof(t), TRP("Removed %d contact", "Removed %d contacts", removed), removed);
   showToast(t);
 }
 
@@ -260,9 +261,9 @@ enum : int { OWNPOS_TYPE, OWNPOS_WAYPOINTS, OWNPOS_CLEAR, OWNPOS_WP0 = 100 };
 // The Fixed position row's value (GPS > Options).
 void UITask::ownPositionText(char* sub, size_t n) {
   int32_t lat, lon;
-  if (_core->gpsEnabled()) snprintf(sub, n, "%s", TR("From the GPS while it's on"));
+  if (_core->gpsEnabled()) textfit::copy(sub, n, TR("From the GPS while it's on"));
   else if (_core->fixedPosition(lat, lon)) geo::fmtLatLon(sub, n, lat, lon, true);
-  else snprintf(sub, n, "%s", TR("Not set"));
+  else textfit::copy(sub, n, TR("Not set"));
 }
 
 void UITask::ownPositionPopup() {
@@ -273,7 +274,7 @@ void UITask::ownPositionPopup() {
   listRow(g, TR("Type coordinates"), TR("Latitude, longitude in degrees"), onOwnPosPick, (void*)(uintptr_t)OWNPOS_TYPE);
   if (_core->waypoints.count() > 0) {
     char sub[24];
-    snprintf(sub, sizeof(sub), TR("%d saved"), _core->waypoints.count());
+    textfit::fmt(sub, sizeof(sub), TR("%d saved"), _core->waypoints.count());
     listRow(g, TR("From a waypoint"), sub, onOwnPosPick, (void*)(uintptr_t)OWNPOS_WAYPOINTS);
   }
   if (have) actionRow(g, TR("Clear"), onOwnPosPick, (void*)(uintptr_t)OWNPOS_CLEAR);
@@ -299,7 +300,7 @@ void UITask::ownPositionPick(int code) {
     for (int i = 0; i < wp.count(); i++) {
       const Waypoint& w = wp.at(i);
       char title[WAYPOINT_LABEL_LEN + 8], sub[40];
-      snprintf(title, sizeof(title), UI_SYMBOL_FLAG "  %s", w.label[0] ? w.label : TR("(unnamed)"));
+      textfit::fmt(title, sizeof(title), UI_SYMBOL_FLAG "  %s", w.label[0] ? w.label : TR("(unnamed)"));
       geo::fmtLatLon(sub, sizeof(sub), w.lat_1e6, w.lon_1e6, true);
       listRow(list, title, sub, onOwnPosPick, (void*)(uintptr_t)(OWNPOS_WP0 + i));
     }
@@ -362,7 +363,7 @@ void UITask::clockText(char* b, size_t n) {
   struct tm t;
   if (_core->localNow(t))
     snprintf(b, n, "%04d-%02d-%02d %02d:%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min);
-  else snprintf(b, n, "%s", TR("Not set"));
+  else textfit::copy(b, n, TR("Not set"));
 }
 
 void UITask::clockSetPopup() {
@@ -414,8 +415,8 @@ void UITask::clockSetDone(bool ok) {
   if (back <= UiCore::CLOCK_ASK_BACK) { clockSetApply(); return; }
   char title[32], span[16], text[200];
   UiCore::clockBackSpan(span, sizeof(span), back);
-  snprintf(title, sizeof(title), TR("Clock %s back?"), span);
-  snprintf(text, sizeof(text), TR("Other nodes keep the newest time they had from this one: for %s they won't take "
+  textfit::fmt(title, sizeof(title), TR("Clock %s back?"), span);
+  textfit::fmt(text, sizeof(text), TR("Other nodes keep the newest time they had from this one: for %s they won't take "
                                   "its adverts (a new name or position) or its logins to repeaters and rooms. Messages go as usual."), span);
   confirmBody(navPopupPanel(title, false), text, TR("Set the clock"), onClockSetBack, 0);
 }
@@ -479,8 +480,8 @@ void UITask::schemaExtras(int page) {
   if (page == settings::PG_MESSAGES) {
     lv_obj_t* c = s_sec_card[settings::SEC_CONTACTS];   // the action that goes with "Contact expiry"
     if (c) _prune_lbl = actionRow(c, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Remove inactive contacts now")), onPruneContacts, NULL, theme::FAIL);
-    char sub[48];
-    snprintf(sub, sizeof(sub), TR("%d of %d set  -  sent with one tap"), msgtext::quickUsed(_prefs), msgtext::QUICK_COUNT);
+    char sub[80];
+    textfit::fmt(sub, sizeof(sub), TR("%d of %d set  -  sent with one tap"), msgtext::quickUsed(_prefs), msgtext::QUICK_COUNT);
     if (lv_obj_t* m = s_sec_card[settings::SEC_MESSAGES]) listRow(m, TR("Quick messages"), sub, onOpenQuickMsgs, NULL);
   }
 }
@@ -737,7 +738,7 @@ void UITask::buildSettings() {
 
 void UITask::settingsGroup(int i) {
   lv_obj_t* body = _body;
-  char sub[48];
+  char sub[80];
   lv_obj_t* g;
   char v1[24];
   switch (i) {
@@ -773,9 +774,9 @@ void UITask::settingsGroup(int i) {
       snprintf(sub, sizeof(sub), "%s, %s", soundctl::modeLabel(soundctl::mode(_prefs)), vol);
     }
     listRow(g, i18n::Join(LV_SYMBOL_VOLUME_MAX "  ", TR("Sound")), sub, onOpenSchemaPage, (void*)(uintptr_t)settings::PG_SOUND);
-    snprintf(sub, sizeof(sub), TR("Battery display, shutdown at %s, curve"), settingText(*_prefs, SETTING(low_batt_mv), v1, sizeof(v1)));
+    textfit::fmt(sub, sizeof(sub), TR("Battery display, shutdown at %s, curve"), settingText(*_prefs, SETTING(low_batt_mv), v1, sizeof(v1)));
     listRow(g, i18n::Join(LV_SYMBOL_BATTERY_FULL "  ", TR("Power")), sub, onOpenSchemaPage, (void*)(uintptr_t)PG_POWER);
-    snprintf(sub, sizeof(sub), "%s%s, %s, %s", settingText(*_prefs, SETTING(tz_offset_min), v1, sizeof(v1)),
+    textfit::fmt(sub, sizeof(sub), "%s%s, %s, %s", settingText(*_prefs, SETTING(tz_offset_min), v1, sizeof(v1)),
              inSummerTime(*_prefs, rtc_clock.getCurrentTime()) ? TR(" summer") : "", _prefs->clock_12h ? "12 h" : "24 h",
              _prefs->units_imperial ? TR("imperial") : TR("metric"));
     listRow(g, i18n::Join(UI_SYMBOL_CLOCK "  ", TR("Time & units")), sub, onOpenSchemaPage, (void*)(uintptr_t)PG_TIME);
@@ -783,7 +784,7 @@ void UITask::settingsGroup(int i) {
       static const char* const SCRIPT[] = { TRN("Latin"), TRN("Cyrillic"), TRN("Greek") };
       uint8_t ma = _prefs->keyboard_main_alphabet % NodePrefs::KB_ALPHABET_COUNT;
       uint8_t aa = _prefs->keyboard_alt_alphabet % NodePrefs::KB_ALPHABET_COUNT;
-      snprintf(sub, sizeof(sub), aa == ma ? "%s" : "%s + %s", i18n::tr(SCRIPT[ma]), i18n::tr(SCRIPT[aa]));
+      textfit::fmt(sub, sizeof(sub), aa == ma ? "%s" : "%s + %s", i18n::tr(SCRIPT[ma]), i18n::tr(SCRIPT[aa]));
     }
     listRow(g, i18n::Join(LV_SYMBOL_KEYBOARD "  ", TR("Keyboard")), sub, onOpenSchemaPage, (void*)(uintptr_t)PG_KEYBOARD);
     break;

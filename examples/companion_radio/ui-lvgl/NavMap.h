@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Navigation map (Home > Map): one of the map screen's two modes. It shows only
 // what you navigate by: saved waypoints, people sharing their position live,
 // the recorded trail, and the Locator's active target with a line to it and a
@@ -393,7 +394,7 @@ void UITask::rebuildNavMarkers() {
   for (int i = 0; i < wp.count(); i++) {
     const Waypoint& w = wp.at(i);
     char t[WAYPOINT_LABEL_LEN + 8];
-    snprintf(t, sizeof(t), UI_SYMBOL_FLAG " %s", w.label[0] ? w.label : "?");
+    textfit::fmt(t, sizeof(t), UI_SYMBOL_FLAG " %s", w.label[0] ? w.label : "?");
     addMapMark(mapview::MK_WAYPOINT, i, w.lat_1e6, w.lon_1e6, theme::ACCENT, t);
   }
   const LiveTrackStore& lt = _core->live_share.track();
@@ -403,7 +404,7 @@ void UITask::rebuildNavMarkers() {
     const LiveTrackStore::Entry& e = lt.slotAt(i);
     char age[8], t[LiveTrackStore::NAME_LEN + 12];
     geo::fmtAgeShort(age, sizeof(age), now, e.ts);
-    snprintf(t, sizeof(t), "%s%s%s", e.name, age[0] ? "  " : "", age);
+    textfit::fmt(t, sizeof(t), "%s%s%s", e.name, age[0] ? "  " : "", age);
     addMapMark(mapview::MK_LIVE, i, e.lat_1e6, e.lon_1e6, e.sos ? theme::FAIL : theme::OK, t, e.sos);
   }
 
@@ -576,13 +577,13 @@ void UITask::refreshNavBar() {
     if (ts.isActive()) {
       char d[12];
       geo::fmtDist(d, sizeof(d), ts.totalDistanceMeters() / 1000.0f, _prefs && _prefs->units_imperial);
-      o += snprintf(t + o, sizeof(t) - o, ts.isPaused() ? "#%06lX " LV_SYMBOL_PAUSE "# PAUSED %s" : "#%06lX " LV_SYMBOL_STOP "# REC %s",
-                    (unsigned long)(ts.isPaused() ? theme::ACCENT : theme::FAIL), d);
+      o += textfit::fmt(t + o, sizeof(t) - o, "#%06lX %s# %s %s", (unsigned long)(ts.isPaused() ? theme::ACCENT : theme::FAIL),
+                        ts.isPaused() ? LV_SYMBOL_PAUSE : LV_SYMBOL_STOP, ts.isPaused() ? TR("PAUSED") : TR("REC"), d);
     }
     if (_prefs && _prefs->loc_share_enabled) {
       char left[12];
       navmap::fmtDuration(left, sizeof(left), _core->live_share.remainingSecs());
-      o += snprintf(t + o, sizeof(t) - o, "%s#%06lX " LV_SYMBOL_GPS "# LIVE %s", o ? "   " : "", (unsigned long)theme::ACCENT, left);
+      o += textfit::fmt(t + o, sizeof(t) - o, "%s#%06lX " LV_SYMBOL_GPS "# %s %s", o ? "   " : "", (unsigned long)theme::ACCENT, TR("LIVE"), left);
     }
     setText(_nav_rec, t);
     if (o) lv_obj_set_hidden(_nav_rec, false); else lv_obj_set_hidden(_nav_rec, true);
@@ -620,7 +621,7 @@ void UITask::refreshNavBar() {
   // On a route the ETA is to its end (the target is only the next bend); none off it.
   const float eta_km = route ? (_core->guide.offRoute() ? -1.0f : _core->guide.remainingM() / 1000.0f) : km;
   if (eta_km >= 0) navmap::s_eta.update(eta_km, millis());
-  char dist[12], eta[12], what[20];
+  char dist[12], eta[12], what[32];
   geo::fmtDist(dist, sizeof(dist), km, imperial);
   int to = geo::bearingDeg(lat, lon, tlat, tlon);
   int cog;
@@ -629,10 +630,10 @@ void UITask::refreshNavBar() {
   // Walking: how far to turn (the dial shows it); standing: where the target lies.
   if (course) {
     int turn = geo::turnDeg(to, cog);
-    if (navmap::s_dial_ahead) snprintf(what, sizeof(what), "%s", TR("straight ahead"));
-    else snprintf(what, sizeof(what), turn > 0 ? TR("turn right %d\xC2\xB0") : TR("turn left %d\xC2\xB0"), turn > 0 ? turn : -turn);
+    if (navmap::s_dial_ahead) textfit::copy(what, sizeof(what), TR("straight ahead"));
+    else textfit::fmt(what, sizeof(what), turn > 0 ? TR("turn right %d\xC2\xB0") : TR("turn left %d\xC2\xB0"), turn > 0 ? turn : -turn);
   } else {
-    snprintf(what, sizeof(what), "%d\xC2\xB0 %s", to, geo::bearingCardinal(to));
+    textfit::fmt(what, sizeof(what), "%d\xC2\xB0 %s", to, geo::bearingCardinal(to));
   }
   if (eta_km >= 0 && navmap::s_eta.eta(eta_km, eta, sizeof(eta)))
     setTextFmt(_nav_info, TR("%s  %s  -  ETA %s"), dist, what, eta);
@@ -658,7 +659,7 @@ bool UITask::navCurrentTarget(int32_t& lat, int32_t& lon, char* name, int n, boo
   set = _prefs && _prefs->locator_has_target;
   if (!set) return false;
   person = _prefs->locator_target_kind != 0;
-  snprintf(name, n, "%s", _prefs->locator_label[0] ? _prefs->locator_label : TR("Target"));
+  textfit::copy(name, n, _prefs->locator_label[0] ? _prefs->locator_label : TR("Target"));
   return _core->locator.activeTargetPos(lat, lon);
 }
 
@@ -764,7 +765,7 @@ void UITask::navSetTarget(uint8_t kind, const uint8_t* key, int32_t lat, int32_t
   prefsSave();
   navmap::s_eta.reset();
   char t[40];
-  snprintf(t, sizeof(t), TR("Navigating to %s"), name);
+  textfit::fmt(t, sizeof(t), TR("Navigating to %s"), name);
   showToast(t);
 }
 
@@ -957,7 +958,7 @@ void UITask::navRenameDone(bool ok) {
                       _prefs->locator_lat_1e6 == w.lat_1e6 && _prefs->locator_lon_1e6 == w.lon_1e6;
     _core->waypoints.rename(_nav_wp, lv_textarea_get_text(_nav_ta));
     if (was_target) {   // the bar shows the target's saved label
-      snprintf(_prefs->locator_label, sizeof(_prefs->locator_label), "%s", _core->waypoints.at(_nav_wp).label);
+      textfit::copy(_prefs->locator_label, sizeof(_prefs->locator_label), _core->waypoints.at(_nav_wp).label);
       prefsSave();
     }
     rebuildMapMarkers();
@@ -974,7 +975,7 @@ void UITask::navAddWaypoint(int32_t lat, int32_t lon) {
   if (!_core->waypoints.add(lat, lon, rtc_clock.getCurrentTime(), "")) return;
   int i = _core->waypoints.count() - 1;
   char t[48];
-  snprintf(t, sizeof(t), TR("Saved %s"), _core->waypoints.at(i).label);
+  textfit::fmt(t, sizeof(t), TR("Saved %s"), _core->waypoints.at(i).label);
   showToast(t);
   rebuildMapMarkers();
   layoutMap();
@@ -1005,7 +1006,7 @@ void UITask::navPollAveraging() {
   if (_nav_avg_pill) {
     if (st == GpsAverager::RUNNING) {
       char fmt[96];
-      snprintf(fmt, sizeof(fmt), UI_SYMBOL_PIN "  %s  " LV_SYMBOL_CLOSE, TR("Averaging GPS...  %d s  (%lu fixes)"));
+      textfit::fmt(fmt, sizeof(fmt), UI_SYMBOL_PIN "  %s  " LV_SYMBOL_CLOSE, TR("Averaging GPS...  %d s  (%lu fixes)"));
       lv_label_set_text_fmt(_nav_avg_pill, fmt, navmap::s_avg.remainingSecs(), (unsigned long)navmap::s_avg.samples());
       lv_obj_set_hidden(_nav_avg_pill, false);
     } else {
@@ -1027,7 +1028,7 @@ void UITask::navDropAt(int x, int y) {
 
 // Pick a conversation; the text is waiting in its compose field.
 void UITask::shareToMessage(const char* text) {
-  snprintf(_share_text, sizeof(_share_text), "%s", text);
+  textfit::copy(_share_text, sizeof(_share_text), text);
   showChats();
   showToast(TR("Pick a conversation to share it in"));
 }
@@ -1091,7 +1092,7 @@ static void trailTitle(const char* name, char* out, size_t n) {
   int y, mo, d, h, mi;
   if (sscanf(name, "trail-%4d%2d%2d-%2d%2d", &y, &mo, &d, &h, &mi) == 5 && mo >= 1 && mo <= 12)
     snprintf(out, n, "%d %s %d  %02d:%02d", d, calmath::monthAbbr(mo - 1), y, h, mi);
-  else snprintf(out, n, "%s", name);
+  else textfit::copy(out, n, name);
 }
 
 // Points, distance and recorded time of a saved trail, from its file.
@@ -1211,7 +1212,7 @@ void UITask::navToolsPopup(bool back) {
   switchRow(g, TR("Vector map (test)"), TR("Drawn on the device: trails, contours"), lvport::vectorOn(), onVectorMap);
   char vr[48];
   int nv = mapview::s_vpacks.count();
-  snprintf(vr, sizeof(vr), nv ? TR("%d on the card") : TR("None - packs go in /vmap"), nv);
+  textfit::fmt(vr, sizeof(vr), nv ? TR("%d on the card") : TR("None - packs go in /vmap"), nv);
   listRow(g, TR("Vector regions"), vr, onNavTool, (void*)(uintptr_t)navmap::TL_REGIONS);
 #endif
 
@@ -1238,7 +1239,7 @@ void UITask::navToolsPopup(bool back) {
     if (_prefs->loc_share_target_type == 0 && _prefs->loc_share_channel_idx == i) sel = navmap::s_share_n;
     navmap::s_share_kind[navmap::s_share_n] = 0;
     navmap::s_share_ch[navmap::s_share_n++] = (uint8_t)i;
-    o += snprintf(opts + o, sizeof(opts) - o, "%s%s", o ? "\n" : "", ch.name);
+    o += textfit::fmt(opts + o, sizeof(opts) - o, "%s%s", o ? "\n" : "", ch.name);
   }
   int favs = 0;
   for (int i = 0; i < the_mesh.getNumContacts() && favs < 16 && navmap::s_share_n < navmap::SHARE_TARGETS; i++) {
@@ -1249,7 +1250,7 @@ void UITask::navToolsPopup(bool back) {
         memcmp(_prefs->loc_share_dm_prefix, c.id.pub_key, NodePrefs::FAVOURITE_PREFIX_LEN) == 0) sel = navmap::s_share_n;
     navmap::s_share_kind[navmap::s_share_n] = 1;
     memcpy(navmap::s_share_key[navmap::s_share_n++], c.id.pub_key, NodePrefs::FAVOURITE_PREFIX_LEN);
-    o += snprintf(opts + o, sizeof(opts) - o, "%s" UI_SYMBOL_STAR " %s", o ? "\n" : "", c.name);
+    o += textfit::fmt(opts + o, sizeof(opts) - o, "%s" UI_SYMBOL_STAR " %s", o ? "\n" : "", c.name);
     favs++;
   }
   choiceRow(group(list, nullptr), TR("Send to"), nullptr, o ? opts : TR("(no channels)"), sel, onNavShareTarget);
@@ -1264,13 +1265,13 @@ void UITask::navToolsPopup(bool back) {
   char al[48], rad[12];
   uint16_t m = NodePrefs::locatorRadiusMeters(_prefs->locator_radius_idx);
   geo::fmtDist(rad, sizeof(rad), m / 1000.0f, _prefs->units_imperial);
-  snprintf(al, sizeof(al), TR("%s radius, %s"), rad, i18n::tr(NodePrefs::locatorModeLabel(_prefs->locator_mode)));
+  textfit::fmt(al, sizeof(al), TR("%s radius, %s"), rad, i18n::tr(NodePrefs::locatorModeLabel(_prefs->locator_mode)));
   listRow(g, TR("Alert options"), al, onNavTool, (void*)(uintptr_t)navmap::TL_OPT_ALERT);
 
   g = group(list, TR("OFFLINE MAPS"));
   char ar[48];
   int na = mapview::s_areas.count();
-  snprintf(ar, sizeof(ar), na ? TR("%d on the card - new, rename, refresh, delete") : TR("None yet - pick one with a frame"), na);
+  textfit::fmt(ar, sizeof(ar), na ? TR("%d on the card - new, rename, refresh, delete") : TR("None yet - pick one with a frame"), na);
   listRow(g, TR("Map areas"), ar, onNavTool, (void*)(uintptr_t)navmap::TL_AREAS);
   switchRow(g, TR("Live tiles"), TR("Load missing tiles over WiFi"), lvport::liveTiles(), onLiveTiles);
 
@@ -1455,7 +1456,7 @@ void UITask::savedTrailsPopup() {
     snprintf(path, sizeof(path), "%s/%s", navmap::TRAILS_DIR, navmap::s_st_names[i]);
     struct stat st;
     long pts = stat(path, &st) == 0 ? ((long)st.st_size - navmap::TRAIL_HDR) / (long)sizeof(TrailPoint) : 0;
-    snprintf(sub, sizeof(sub), TR("%ld points"), pts > 0 ? pts : 0);
+    textfit::fmt(sub, sizeof(sub), TR("%ld points"), pts > 0 ? pts : 0);
     listRow(list, title, sub, onSavedTrail, (void*)(intptr_t)i);
   }
   if (TrailEngine::savedExists()) listRow(list, TR("Saved on the device"), TR("Without a card, or on low battery"), onSavedTrail, (void*)(intptr_t)-1);
@@ -1468,7 +1469,7 @@ void UITask::savedTrailPopup(int idx) {
   if (idx >= navmap::s_st_n) return;
   navmap::s_st_sel = idx;
   char title[32];
-  if (idx < 0) snprintf(title, sizeof(title), "%s", TR("Saved on the device"));
+  if (idx < 0) textfit::copy(title, sizeof(title), TR("Saved on the device"));
   else navmap::trailTitle(navmap::s_st_names[idx], title, sizeof(title));
   // On the map, framed above a card at the bottom; the profile on a
   // centred card of its own (too tall for the bottom one).
@@ -1490,8 +1491,8 @@ void UITask::savedTrailPopup(int idx) {
   char dist[12], dur[12], info[64];
   geo::fmtDist(dist, sizeof(dist), m / 1000.0f, _prefs && _prefs->units_imperial);
   navmap::fmtDuration(dur, sizeof(dur), secs);
-  if (ok) snprintf(info, sizeof(info), TR("%s  -  %s  -  %d points"), dist, dur, pts);
-  else snprintf(info, sizeof(info), "%s", TR("Can't read this file"));
+  if (ok) textfit::fmt(info, sizeof(info), TR("%s  -  %s  -  %d points"), dist, dur, pts);
+  else textfit::copy(info, sizeof(info), TR("Can't read this file"));
   label(panel, info, THEME_FONT_BODY, theme::TEXT);
   if (ok && prof_on) profileChart(panel, 104, _prefs && _prefs->units_imperial);
   if (!_core->trail.store().empty())
@@ -1532,7 +1533,7 @@ void UITask::savedTrailAction(uint8_t act) {
     if (in) fclose(in);
     if (out) ok = (fclose(out) == 0) && ok;
     char t[64];
-    if (ok) { snprintf(t, sizeof(t), TR("Saved trails/%s"), strrchr(gpx, '/') + 1); showToast(t, 3500); }
+    if (ok) { textfit::fmt(t, sizeof(t), TR("Saved trails/%s"), strrchr(gpx, '/') + 1); showToast(t, 3500); }
     else showToast(TR("Can't write to the SD card"));
     return;
   }
@@ -1580,7 +1581,7 @@ void UITask::navToolAction(uint8_t act) {
       if (tr.store().empty()) { showToast(TR("No trail to save")); break; }
       char name[32], t[64];
       if (lvport::mountStorage()) {   // on the card, one file per save
-        if (saveTrailToCard(name, sizeof(name))) { snprintf(t, sizeof(t), TR("Saved trails/%s"), name); showToast(t, 3000); }
+        if (saveTrailToCard(name, sizeof(name))) { textfit::fmt(t, sizeof(t), TR("Saved trails/%s"), name); showToast(t, 3000); }
         else showToast(TR("Can't write to the SD card"));
         break;
       }
@@ -1630,7 +1631,7 @@ void UITask::navToolAction(uint8_t act) {
     case navmap::TL_TRAIL_GPX: {
       if (tr.store().empty()) { showToast(TR("No trail to export")); break; }
       char name[40], t[64];
-      if (exportTrailGpx(name, sizeof(name))) { snprintf(t, sizeof(t), TR("Saved trails/%s"), name); showToast(t, 3500); }
+      if (exportTrailGpx(name, sizeof(name))) { textfit::fmt(t, sizeof(t), TR("Saved trails/%s"), name); showToast(t, 3500); }
       else showToast(TR("Can't write to the SD card"));
       break;
     }
@@ -1724,17 +1725,17 @@ void UITask::navTargetsPopup() {
 
   if (_prefs && _prefs->locator_has_target) {
     char sub[40];
-    snprintf(sub, sizeof(sub), TR("Now: %s"), _prefs->locator_label[0] ? _prefs->locator_label : TR("target"));
+    textfit::fmt(sub, sizeof(sub), TR("Now: %s"), _prefs->locator_label[0] ? _prefs->locator_label : TR("target"));
     listRow(list, i18n::Join(LV_SYMBOL_CLOSE "  ", TR("Clear target")), sub, onNavPick, (void*)(uintptr_t)navmap::code(navmap::T_CLEAR, 0));
   }
 
   char sec[32];
-  snprintf(sec, sizeof(sec), TR("WAYPOINTS  %d/%d"), wp.count(), WaypointStore::CAPACITY);
+  textfit::fmt(sec, sizeof(sec), TR("WAYPOINTS  %d/%d"), wp.count(), WaypointStore::CAPACITY);
   sectionTitle(list, sec);
   for (int i = 0; i < wp.count(); i++) {
     const Waypoint& w = wp.at(i);
     char title[WAYPOINT_LABEL_LEN + 8], sub[40], d[12];
-    snprintf(title, sizeof(title), UI_SYMBOL_FLAG "  %s", w.label[0] ? w.label : TR("(unnamed)"));
+    textfit::fmt(title, sizeof(title), UI_SYMBOL_FLAG "  %s", w.label[0] ? w.label : TR("(unnamed)"));
     geo::fmtLatLon(sub, sizeof(sub), w.lat_1e6, w.lon_1e6, true);
     lv_obj_t* row = listRow(list, title, sub, onNavPick, (void*)(uintptr_t)navmap::code(navmap::T_WAYPOINT, i));
     lv_obj_t* more = lv_button_create(row);   // the waypoint menu
@@ -1755,7 +1756,7 @@ void UITask::navTargetsPopup() {
   if (!ts.empty()) {
     char d[12], sub[24];
     dist(ts.first().lat_1e6, ts.first().lon_1e6, d, sizeof(d));
-    snprintf(sub, sizeof(sub), TR("%d trail points"), ts.count());
+    textfit::fmt(sub, sizeof(sub), TR("%d trail points"), ts.count());
     lv_obj_t* row = listRow(list, i18n::Join(LV_SYMBOL_HOME "  ", TR("Trail start")), sub, onNavPick,
                             (void*)(uintptr_t)navmap::code(navmap::T_TRAILSTART, 0));
     if (d[0]) navRowRight(row, d, theme::TEXT_MUTED, theme::PAD);
@@ -1770,7 +1771,7 @@ void UITask::navTargetsPopup() {
     const LiveTrackStore::Entry& e = lt.slotAt(i);
     char age[8], sub[40], d[12];
     geo::fmtAgeShort(age, sizeof(age), now, e.ts);
-    snprintf(sub, sizeof(sub), TR("%s%s  -  %s ago"), e.sos ? "SOS, " : "", e.verified ? TR("direct") : TR("channel"), age[0] ? age : "0s");
+    textfit::fmt(sub, sizeof(sub), TR("%s%s  -  %s ago"), e.sos ? "SOS, " : "", e.verified ? TR("direct") : TR("channel"), age[0] ? age : "0s");
     lv_obj_t* row = listRow(list, e.name, sub, onNavPick, (void*)(uintptr_t)navmap::code(navmap::T_LIVE, i));
     dist(e.lat_1e6, e.lon_1e6, d, sizeof(d));
     if (d[0]) navRowRight(row, d, e.sos ? theme::FAIL : theme::OK, theme::PAD);
@@ -1815,7 +1816,7 @@ void UITask::navCoordsDone(bool ok) {
   if (!_core->waypoints.add(lat, lon, rtc_clock.getCurrentTime(), name)) { showToast(waypointsFull()); return; }
   const Waypoint& w = _core->waypoints.at(_core->waypoints.count() - 1);
   char t[40];
-  snprintf(t, sizeof(t), TR("Saved %s"), w.label);
+  textfit::fmt(t, sizeof(t), TR("Saved %s"), w.label);
   showToast(t);
   // Show where it is.
   double n = (double)(1 << _map_z);

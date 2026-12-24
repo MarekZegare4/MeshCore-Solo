@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Home > Diagnostics -- ui-new's Tools > Diagnostics. Tabs Live / History /
 // System / Font / Noise; the rows come from ui-core/Diagnostics.h. Live
 // refreshes every second and its header button resets the counters (after a
@@ -153,19 +154,19 @@ static void setupCharts() {
   r.value = [](const Chart& c, int i, char* o, size_t n) { snprintf(o, n, "%.1f dB", c.v[i] / 4.0f); };
   r.where = [](const Chart& c, int i, char* o, size_t n) {
     const int k = c.n - 1 - i;
-    if (!k) snprintf(o, n, "%s", TR("last packet")); else snprintf(o, n, TRP("%d packet back", "%d packets back", k), k);
+    if (!k) textfit::copy(o, n, TR("last packet")); else textfit::fmt(o, n, TRP("%d packet back", "%d packets back", k), k);
   };
   static const char* const PKTS[3] = { TRN("32 back"), "16", TRN("last") };
   for (int j = 0; j < 5; j++) r.under[j] = j < 3 ? i18n::tr(PKTS[j]) : nullptr;
   Chart& t = s_charts[3];   // packets per interval
   t.bars = true; t.min_span = 4;
   t.axis = [](int v, int, char* o, size_t n) { snprintf(o, n, "%d", v); };
-  t.value = [](const Chart& c, int i, char* o, size_t n) { snprintf(o, n, TRP("%d packet", "%d packets", c.v[i]), c.v[i]); };
+  t.value = [](const Chart& c, int i, char* o, size_t n) { textfit::fmt(o, n, TRP("%d packet", "%d packets", c.v[i]), c.v[i]); };
   Chart& m = s_charts[4];   // KB free; since boot (memChart())
   m.min_span = 100; m.unit = 10;
   m.where = [](const Chart& c, int i, char* o, size_t n) { (void)c; chart::ago(s_mem.agoMinutes(i), o, n); };
   m.axis = [](int v, int, char* o, size_t n) { snprintf(o, n, "%d", v); };
-  m.value = [](const Chart& c, int i, char* o, size_t n) { snprintf(o, n, TR("%d KB, block %d"), c.v[i], s_mem.big_kb.at(i)); };
+  m.value = [](const Chart& c, int i, char* o, size_t n) { textfit::fmt(o, n, TR("%d KB, block %d"), c.v[i], s_mem.big_kb.at(i)); };
 }
 
 // A chart card: the title and the value now over the chart.
@@ -254,7 +255,7 @@ static const Name* nameOf(const char* core) {
 static void showValue(const char* core, const char* v, char* out, size_t n) {
   const char* slash = strchr(v, '/');
   if (!strcmp(core, "RSSI/SNR") && slash) snprintf(out, n, "%.*s dBm, SNR %s", (int)(slash - v), v, slash + 1);
-  else if (!strcmp(core, "Heap free") && slash) snprintf(out, n, TR("%.*s of %s"), (int)(slash - v), v, slash + 1);
+  else if (!strcmp(core, "Heap free") && slash) textfit::fmt(out, n, TR("%.*s of %s"), (int)(slash - v), v, slash + 1);
   else snprintf(out, n, "%s", v);
   size_t l = strlen(out);   // "KB" / "B" units get their space
   if (l > 2 && !strcmp(out + l - 2, "KB") && out[l - 3] != ' ') snprintf(out + l - 2, n - (l - 2), " KB");
@@ -475,7 +476,7 @@ void UITask::buildDiag() {
       float mesh_f = s_near.f0 + s_near.step * (s_near.n / 2);   // where it was measured
       lv_obj_t* card = infoCard(s_list);
       char v[40];
-      snprintf(v, sizeof(v), TR("%d dBm (low %d)"), s_floor_med, s_floor_lo);
+      textfit::fmt(v, sizeof(v), TR("%d dBm (low %d)"), s_floor_med, s_floor_lo);
       infoRow(card, TR("Noise floor"), v, s_floor_med <= -110 ? theme::OK : theme::TEXT);
       snprintf(v, sizeof(v), "%.3f MHz", mesh_f);
       infoRow(card, TR("Mesh frequency"), v);
@@ -530,7 +531,7 @@ void UITask::buildDiag() {
     infoRow(card, TR("Coding rate"), v);
     snprintf(v, sizeof(v), "%d dBm", (int)p->tx_power_dbm);
     infoRow(card, TR("TX power"), v);
-    snprintf(v, sizeof(v), TRP("%u byte", "%u bytes", p->path_hash_mode + 1u), p->path_hash_mode + 1u);
+    textfit::fmt(v, sizeof(v), TRP("%u byte", "%u bytes", p->path_hash_mode + 1u), p->path_hash_mode + 1u);
     infoRow(card, TR("Path hash"), v);   // bytes per repeater in a path we send
   }
 }

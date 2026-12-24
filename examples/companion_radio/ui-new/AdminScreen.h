@@ -21,6 +21,7 @@
 // draws them and edits values. The trailing "Custom command..." row is a
 // free-text escape hatch with {}-key CLI command-name completion.
 
+#include "../TextFit.h"
 #include "FullscreenMsgView.h"
 #include "TabBar.h"
 #include "PopupMenu.h"           // "Start OTA" / "Reboot" confirmation
@@ -93,7 +94,7 @@ class AdminScreen : public UIScreen {
     const char* prompt = admin::confirmPrompt(f);
     if (prompt) {
       _pending_confirm_field = &f;
-      _confirm.beginConfirm(prompt, f.label);
+      _confirm.beginConfirm(prompt, i18n::tr(f.label));
       return;
     }
     if (S().run(f) && S().state() == AdminSession::WAITING)
@@ -103,7 +104,7 @@ class AdminScreen : public UIScreen {
   // Right-column text for the row in _value_editing (freq draws its own editor).
   void formatEditValue(const admin::Field& f, char* buf, size_t n) const {
     switch (f.kind) {
-      case admin::K_ONOFF:    snprintf(buf, n, "%s", S().value != 0 ? TR("On") : TR("Off")); break;
+      case admin::K_ONOFF:    textfit::copy(buf, n, S().value != 0 ? TR("On") : TR("Off")); break;
       case admin::K_RADIO_BW: snprintf(buf, n, "%.1f", S().radio_bw); break;
       case admin::K_RADIO_SF: snprintf(buf, n, "%d", (int)S().radio_sf); break;
       case admin::K_RADIO_CR: snprintf(buf, n, "%d", (int)S().radio_cr); break;
@@ -185,7 +186,7 @@ public:
     if (_kb_active) return kb().render(display);
     if (st == AdminSession::WAITING) {
       char title[24];
-      snprintf(title, sizeof(title), "%.23s", S().target().name);
+      textfit::fmt(title, sizeof(title), "%.23s", S().target().name);
       drawScreenHeader(display, title);
       return waiting(display, S().fetching() ? TR("Fetching") : TR("Waiting for reply"));
     }
@@ -200,7 +201,7 @@ public:
       // Room for the value column only on the row showing one, so a long label
       // can't run under the value being edited.
       int label_max = show_val ? display.valCol() - 4 : display.width() - 4 - reserve;
-      int r = display.drawTextEllipsized(2, y, label_max, f.label, sel);
+      int r = display.drawTextEllipsized(2, y, label_max, i18n::tr(f.label), sel);
       if (sel && r > 0) mq_delay = r;
       if (show_val) {
         if (f.kind == admin::K_RADIO_FREQ) {

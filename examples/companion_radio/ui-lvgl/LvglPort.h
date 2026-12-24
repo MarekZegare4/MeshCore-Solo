@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // LVGL <-> board glue: display flush, pointer input, the storage card (map
 // tiles, mounted at /sdcard) and the network used to download map tiles (WiFi
 // on the board, the browser in the simulator). One implementation per board;
@@ -754,7 +755,7 @@ static bool crashSummary(char* out, size_t n) {
   if (s_have < 0) {
     esp_core_dump_summary_t sum;
     s_have = esp_core_dump_image_check() == ESP_OK && esp_core_dump_get_summary(&sum) == ESP_OK;
-    if (s_have) snprintf(s_sum, sizeof(s_sum), "%.10s %08lx", sum.exc_task, (unsigned long)sum.exc_pc);
+    if (s_have) textfit::fmt(s_sum, sizeof(s_sum), "%.10s %08lx", sum.exc_task, (unsigned long)sum.exc_pc);
   }
   if (s_have) snprintf(out, n, "%s", s_sum);
   return s_have;
@@ -976,7 +977,7 @@ static void fetchTask(void*) {
         FetchSink sink;
         if (http.writeToStream(&sink) < 0) {
           code = -1;
-          snprintf(s_ferr, sizeof(s_ferr), "%s", millis() - s_fstart_ms > FETCH_MAX_MS ? TR("too slow (30 s)") : TR("read failed / out of memory"));
+          textfit::copy(s_ferr, sizeof(s_ferr), millis() - s_fstart_ms > FETCH_MAX_MS ? TR("too slow (30 s)") : TR("read failed / out of memory"));
         }
       } else if (code < 0) {
         char tls_err[40] = "";
@@ -989,7 +990,7 @@ static void fetchTask(void*) {
       }
       http.end();
     } else {
-      snprintf(s_ferr, sizeof(s_ferr), "%s", TR("bad URL"));
+      textfit::copy(s_ferr, sizeof(s_ferr), TR("bad URL"));
     }
     s_fcode = code;
     portENTER_CRITICAL(&s_fmux);   // against fetchAbandon() on the UI core: test and set as one

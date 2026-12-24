@@ -62,7 +62,7 @@ public:
     _found_n = 0;
     _disc_done = _disc_answered = 0;
     memcpy(_target_key, c->id.pub_key, PUB_KEY_SIZE);
-    snprintf(_target_name, sizeof(_target_name), "%s", c->name);
+    textfit::copy(_target_name, sizeof(_target_name), c->name);
     _target_repeats = c->type == ADV_TYPE_REPEATER;
     _to_node = _target_repeats;
     _n = 0;
@@ -314,7 +314,7 @@ public:
     const bool rev = back && as_route;
     size_t o = 0;
     out[0] = '\0';
-    if (hops == 0) { snprintf(out, n, "%s", TR("direct")); return; }
+    if (hops == 0) { textfit::copy(out, n, TR("direct")); return; }
     for (int h = 0; h < kept && o + 4 < n; h++) {
       char nm[NAME_LEN];
       hashName(&p[(rev ? kept - 1 - h : h) * size], size, nm, sizeof(nm));

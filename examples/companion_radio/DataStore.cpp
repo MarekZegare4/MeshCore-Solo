@@ -1,3 +1,4 @@
+#include "TextFit.h"
 #include <Arduino.h>
 #include <stddef.h>   // offsetof
 #include "DataStore.h"
@@ -909,7 +910,7 @@ bool DataStore::loadScopeList(ScopeList& list, const NodePrefs& prefs) {
   bool migrated = (prefs.default_scope_name[0] != '\0');
   if (migrated) {
     ScopeEntry& e = list.entries[0];
-    StrHelper::strncpy(e.name, prefs.default_scope_name, sizeof(e.name));
+    textfit::copy(e.name, sizeof(e.name), prefs.default_scope_name);
     memcpy(e.key, prefs.default_scope_key, sizeof(e.key));   // already-derived key, no need to re-derive
     list.count = 1;
     list.default_idx = 1;

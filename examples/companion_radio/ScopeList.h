@@ -1,4 +1,5 @@
 #pragma once
+#include "TextFit.h"
 #include <Arduino.h>
 #include <helpers/TransportKeyStore.h>
 #include <helpers/TxtDataHelpers.h>
@@ -59,7 +60,7 @@ public:
   // rather than re-implemented here.
   static void deriveKey(const char* name, uint8_t key[16]) {
     char hashtag[1 + 24];
-    snprintf(hashtag, sizeof(hashtag), "#%s", name);
+    textfit::fmt(hashtag, sizeof(hashtag), "#%s", name);
     TransportKeyStore temp;
     TransportKey tk;
     temp.getAutoKeyFor(0, hashtag, tk);
@@ -71,7 +72,7 @@ public:
   uint8_t add(const char* name) {
     if (!name || !name[0] || count >= MAX_SCOPE_ENTRIES) return 0;
     ScopeEntry& e = entries[count];
-    StrHelper::strncpy(e.name, name, sizeof(e.name));
+    textfit::copy(e.name, sizeof(e.name), name);
     deriveKey(e.name, e.key);
     count++;
     return count;   // list index of the new entry

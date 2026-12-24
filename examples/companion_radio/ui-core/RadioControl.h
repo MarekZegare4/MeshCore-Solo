@@ -7,6 +7,7 @@
 // ui-new's Settings / Repeater screens and ui-lvgl's Radio screen both go
 // through here.
 
+#include "../TextFit.h"
 #include "../RadioPresets.h"
 
 namespace radioctl {
@@ -88,8 +89,7 @@ static bool saveUserPreset(NodePrefs* p, const char* name, float freq, float bw,
       if (!p->user_radio_presets[i].name[0]) { slot = i; break; }
   if (slot < 0) slot = 0;
   NodePrefs::UserRadioPreset& u = p->user_radio_presets[slot];
-  strncpy(u.name, name, sizeof(u.name) - 1);
-  u.name[sizeof(u.name) - 1] = '\0';
+  textfit::copy(u.name, sizeof(u.name), name);
   u.freq = freq; u.bw = bw; u.sf = sf; u.cr = cr;
   return true;
 }

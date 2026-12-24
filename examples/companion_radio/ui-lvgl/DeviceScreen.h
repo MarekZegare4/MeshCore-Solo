@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Device-level pieces from ui-new's Settings > System and Home:
 //  - node name (Settings > System > Name), reboot / power off (Settings > System);
 //  - lock screen (Settings > Display > Lock screen, NodePrefs::auto_lock):
@@ -539,7 +540,7 @@ static void pickContacts(lv_obj_t* list, bool rooms, lv_event_cb_t cb, int base,
       if (rows >= PICK_MAX) { more = true; break; }
       memcpy(s_pick_keys[rows], c.id.pub_key, PUB_KEY_SIZE);
       char t[48];
-      snprintf(t, sizeof(t), "%s%s%s", contactctl::favourite(c) ? UI_SYMBOL_STAR " " : "", c.name,
+      textfit::fmt(t, sizeof(t), "%s%s%s", contactctl::favourite(c) ? UI_SYMBOL_STAR " " : "", c.name,
                c.type == ADV_TYPE_ROOM ? TR("  (room)") : "");
       lv_obj_t* row = listRow(list, t, NULL, cb, (void*)(uintptr_t)(base + rows));
       if (selected && memcmp(c.id.pub_key, selected, NodePrefs::FAVOURITE_PREFIX_LEN) == 0) styleSelected(row, true);
@@ -548,7 +549,7 @@ static void pickContacts(lv_obj_t* list, bool rooms, lv_event_cb_t cb, int base,
   }
   if (more) {
     char t[96];
-    snprintf(t, sizeof(t), TR("Only the first %d are shown: favourites come first"), PICK_MAX);
+    textfit::fmt(t, sizeof(t), TR("Only the first %d are shown: favourites come first"), PICK_MAX);
     noteLabel(list, t);
   }
 }
@@ -558,7 +559,7 @@ void UITask::favPickPopup(int slot) {
   using namespace devview;
   s_fav_slot = slot;
   char title[24];
-  snprintf(title, sizeof(title), TR("Slot %d"), slot + 1);
+  textfit::fmt(title, sizeof(title), TR("Slot %d"), slot + 1);
   lv_obj_t* panel = navPopupPanel(title, true);
   lv_obj_t* list = lv_obj_create(panel);
   styleSurface(list, theme::BG);
@@ -603,7 +604,7 @@ void UITask::pinPopup(bool channel, uint8_t ch_idx, const uint8_t* pub_key) {
   for (int s = 0; s < NodePrefs::FAVOURITES_COUNT; s++) {
     char name[33], t[48];
     bool used = contactctl::favName(_prefs, s, name, sizeof(name));
-    snprintf(t, sizeof(t), "%d  %s", s + 1, used ? name : TR("empty"));
+    textfit::fmt(t, sizeof(t), "%d  %s", s + 1, used ? name : TR("empty"));
     lv_obj_t* b = lv_button_create(grid);
     lv_obj_set_size(b, 90, 36);
     lv_obj_set_style_pad_hor(b, 4, 0);
@@ -626,11 +627,11 @@ void UITask::pinTo(int slot) {
   char msg[32];
   if (here == slot) {
     favslots::clear(_prefs, slot);
-    snprintf(msg, sizeof(msg), "%s", TR("Unpinned"));
+    textfit::copy(msg, sizeof(msg), TR("Unpinned"));
   } else {
     if (s_pin_channel) favslots::pinChannel(_prefs, slot, s_pin_ch);
     else favslots::pinContact(_prefs, slot, s_pin_key);
-    snprintf(msg, sizeof(msg), TR("Pinned to slot %d"), slot + 1);
+    textfit::fmt(msg, sizeof(msg), TR("Pinned to slot %d"), slot + 1);
   }
   prefsSave();
   navClosePopup();

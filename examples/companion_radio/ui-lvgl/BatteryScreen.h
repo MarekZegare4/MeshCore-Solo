@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Settings › Power › Battery curve: the cell voltage at 0, 10, ... 100 %
 // (NodePrefs::batt_curve_mv, ui-core/Battery.h) as a chart. A tap selects
 // the point nearest it along the % axis: ▲ / ▼ appear by it, each tap 0.01 V
@@ -261,11 +262,11 @@ void UITask::refreshBattCurve() {
 #if BATT_LEARN
   if (_prefs && _prefs->batt_learn) {
     if (_core->battLearning()) _core->batt_learn.longText(millis(), learn, sizeof(learn));
-    else snprintf(learn, sizeof(learn), "%s", TR("Not learning: set by hand (Reset to learn)"));
+    else textfit::copy(learn, sizeof(learn), TR("Not learning: set by hand (Reset to learn)"));
   }
 #endif
-  if (mv > 0) snprintf(t, sizeof(t), TR("Now %d mV  -  %d %%  -  %s"), mv, battery::rawPercent(mv), src);
-  else snprintf(t, sizeof(t), TR("%s  -  tap a point, then its arrows"), src);
+  if (mv > 0) textfit::fmt(t, sizeof(t), TR("Now %d mV  -  %d %%  -  %s"), mv, battery::rawPercent(mv), src);
+  else textfit::fmt(t, sizeof(t), TR("%s  -  tap a point, then its arrows"), src);
   if (learn[0]) { strncat(t, "\n", sizeof(t) - strlen(t) - 1); strncat(t, learn, sizeof(t) - strlen(t) - 1); }
   setText(s_now, t);
   const lv_opa_t ro = custom ? LV_OPA_COVER : LV_OPA_40;

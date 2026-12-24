@@ -16,6 +16,7 @@
 //               can't land outside what's legal for the operator's region).
 // Included by UITask.cpp.
 
+#include "../TextFit.h"
 #include "InfoKit.h"
 #include <helpers/ui/DisplayDriver.h>
 #include <helpers/ui/UIScreen.h>
@@ -107,28 +108,28 @@ class RepeaterScreen : public UIScreen {
   }
 
   void itemValue(int item, NodePrefs* p, char* buf, size_t n) const {
-    if (!p) { strncpy(buf, "OFF", n); buf[n-1]=0; return; }
+    if (!p) { textfit::copy(buf, n, "OFF"); buf[n-1]=0; return; }
     switch (item) {
-      case IT_REPEATER: strncpy(buf, p->client_repeat ? "ON" : "OFF", n); break;
-      case IT_NETWORK:  strncpy(buf, p->repeater_use_profile ? TR("Custom") : TR("Current"), n); break;
-      case IT_RPRESET:  strncpy(buf, _picker.currentName(p, rptTarget(p)), n); break;
+      case IT_REPEATER: textfit::copy(buf, n, p->client_repeat ? "ON" : "OFF"); break;
+      case IT_NETWORK:  textfit::copy(buf, n, p->repeater_use_profile ? TR("Custom") : TR("Current")); break;
+      case IT_RPRESET:  textfit::copy(buf, n, _picker.currentName(p, rptTarget(p))); break;
       case IT_RFREQ:    snprintf(buf, n, "%.3f", p->repeater_freq); break;
       case IT_RSF:      snprintf(buf, n, "%d", (int)p->repeater_sf); break;
       case IT_RBW:      snprintf(buf, n, "%.1f kHz", p->repeater_bw); break;
       case IT_RCR:      snprintf(buf, n, "%d", (int)p->repeater_cr); break;
-      case IT_SKIP:     strncpy(buf, p->repeat_skip_adverts ? "ON" : "OFF", n); break;
+      case IT_SKIP:     textfit::copy(buf, n, p->repeat_skip_adverts ? "ON" : "OFF"); break;
       case IT_HOPS:     rptctl::fmtHops(buf, n, p->repeat_max_hops); break;    // "Off": a value, not a switch
       case IT_YIELD:    rptctl::fmtYield(buf, n, p->repeat_delay_boost); break;
       case IT_SNR:      rptctl::fmtSnr(buf, n, p->repeat_min_snr); break;
-      case IT_SUPPRESS: strncpy(buf, p->repeat_suppress_dup ? "ON" : "OFF", n); break;
-      case IT_SCOPE:    strncpy(buf, p->repeat_scope_only ? "ON" : "OFF", n); break;
+      case IT_SUPPRESS: textfit::copy(buf, n, p->repeat_suppress_dup ? "ON" : "OFF"); break;
+      case IT_SCOPE:    textfit::copy(buf, n, p->repeat_scope_only ? "ON" : "OFF"); break;
       case IT_SCOPE_EXTRA: {
         uint8_t total = the_mesh.scopeList().count;
-        if (total == 0)   strncpy(buf, TR("(none)"), n);
+        if (total == 0)   textfit::copy(buf, n, TR("(none)"));
         else              snprintf(buf, n, "%d/%d", rptctl::extraScopesPicked(p), (int)total);
         break;
       }
-      default: strncpy(buf, "", n); break;
+      default: textfit::copy(buf, n, ""); break;
     }
     buf[n - 1] = '\0';
   }

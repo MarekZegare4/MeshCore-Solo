@@ -19,6 +19,7 @@
 //
 // Plain stdio on /sdcard: the same code runs in the sim (Emscripten's MEMFS).
 
+#include "../TextFit.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -316,7 +317,7 @@ private:
       while (struct dirent* de = readdir(d)) {
         const char* nm = de->d_name;
         if ((nm[0] == 'c' || nm[0] == 'd') && nm[1] == '_' && strlen(nm) == 14 && !strcmp(nm + 10, ".bin") && n < MAX_FILES)
-          snprintf(names[n++], 20, "%s", nm);
+          textfit::copy(names[n++], 20, nm);
       }
     }
     closedir(d);

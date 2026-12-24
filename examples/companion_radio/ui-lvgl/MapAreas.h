@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Map areas: picking an area to download with a frame on the map, and the
 // list of downloaded areas (map/AreaStore.h). Picking one frames it on the
 // map above a small sheet -- rename, fill gaps, refresh, trails on / off,
@@ -341,7 +342,7 @@ void UITask::areaSelectDownload() {
   if (!areaStartDownload(a, false, s_trails)) return;
   int i = mapview::s_areas.add(mapview::s_dl.area(), s_trails, rtc_clock.getCurrentTime());
   char t[64];
-  snprintf(t, sizeof(t), TR("Downloading %s - rename it in Map areas"), i >= 0 ? mapview::s_areas.at(i).name : "");
+  textfit::fmt(t, sizeof(t), TR("Downloading %s - rename it in Map areas"), i >= 0 ? mapview::s_areas.at(i).name : "");
   showToast(t, 3000);
   areaSelectEnd();
 }
@@ -355,14 +356,14 @@ void UITask::mapAreasPopup() {
   int n = mapview::s_areas.count();
   if (mapview::s_areas.deleting()) {
     char t[48];
-    snprintf(t, sizeof(t), TR("Deleting... %lu files"), (unsigned long)mapview::s_areas.deleted());
+    textfit::fmt(t, sizeof(t), TR("Deleting... %lu files"), (unsigned long)mapview::s_areas.deleted());
     label(list, t, THEME_FONT_SMALL, theme::ACCENT);
   }
   mapview::TileArea job;   // a download running or left unfinished: its progress / Resume
   if (mapview::s_dl.active() || mapview::s_dl.savedJob(job)) {
     char sub[48];
     if (mapview::s_dl.active())
-      snprintf(sub, sizeof(sub), TR("%lu of %lu tiles"), (unsigned long)mapview::s_dl.processed(), (unsigned long)mapview::s_dl.total());
+      textfit::fmt(sub, sizeof(sub), TR("%lu of %lu tiles"), (unsigned long)mapview::s_dl.processed(), (unsigned long)mapview::s_dl.total());
     listRow(group(list, nullptr), mapview::s_dl.active() ? i18n::Join(LV_SYMBOL_DOWNLOAD "  ", TR("Downloading")) : i18n::Join(LV_SYMBOL_PAUSE "  ", TR("Unfinished download")),
             mapview::s_dl.active() ? sub : TR("Resume or discard it"), onDlOpen, nullptr);
   }
@@ -372,7 +373,7 @@ void UITask::mapAreasPopup() {
       const mapview::MapArea& m = mapview::s_areas.at(i);
       char sub[64], date[16];
       fmtDate(date, sizeof(date), m.created, _prefs);
-      snprintf(sub, sizeof(sub), "z%d-%d%s%s%s%s", m.box.zmin, m.box.zmax,
+      textfit::fmt(sub, sizeof(sub), "z%d-%d%s%s%s%s", m.box.zmin, m.box.zmax,
                (m.flags & mapview::AreaStore::F_TRAILS) ? TR("  -  trails") : "",
                (m.flags & mapview::AreaStore::F_COMPLETE) ? "" : TR("  -  unfinished"), date[0] ? "  -  " : "", date);
       listRow(g, m.name, sub, onArea, (void*)(intptr_t)i);
@@ -392,7 +393,7 @@ void UITask::mapAreaPopup(int idx) {
   char info[96], date[16];
   fmtDate(date, sizeof(date), m.created, _prefs);
   uint32_t n = mapview::countTiles(m.box);
-  snprintf(info, sizeof(info), TR("Zoom %d-%d, %lu tiles%s%s%s%s"), m.box.zmin, m.box.zmax, (unsigned long)n,
+  textfit::fmt(info, sizeof(info), TR("Zoom %d-%d, %lu tiles%s%s%s%s"), m.box.zmin, m.box.zmax, (unsigned long)n,
            (m.flags & mapview::AreaStore::F_TRAILS) ? TR(", trails") : "", date[0] ? "  -  " : "", date,
            (m.flags & mapview::AreaStore::F_COMPLETE) ? "" : TR("\nUnfinished - Fill gaps completes it"));
   noteLabel(panel, info);

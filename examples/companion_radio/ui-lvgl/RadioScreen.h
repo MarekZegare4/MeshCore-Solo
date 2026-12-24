@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Settings > Radio: preset, frequency, SF / bandwidth / coding rate, TX power,
 // Adaptive Power Control and RX power save -- ui-new's Settings > Radio; the saved presets
 // and scopes below them are RadioExtras.h. Every change is
@@ -34,10 +35,10 @@ static lv_obj_t* rowDropdown(lv_obj_t* row, const char* opts, int sel, int width
 // rate. `ids` are the radioSet / repeaterSet codes for preset, SF, BW, CR.
 static void paramRows(lv_obj_t* g, const NodePrefs* p, int preset, float freq, uint8_t sf_v, float bw_v, uint8_t cr_v,
                       lv_event_cb_t cb, const uint8_t ids[4], lv_event_cb_t freq_cb, const char* sf_hint) {
-  int o = snprintf(s_opts, OPTS_LEN, "%s", TR("Custom"));
+  int o = textfit::fmt(s_opts, OPTS_LEN, "%s", TR("Custom"));
   const char* name; float f, b; uint8_t sf, cr;
   for (int i = 0; radioctl::presetAt(p, i, name, f, b, sf, cr) && o < OPTS_LEN - 24; i++)
-    o += snprintf(s_opts + o, OPTS_LEN - o, "\n%s", name);
+    o += textfit::fmt(s_opts + o, OPTS_LEN - o, "\n%s", name);
   rowDropdown(settingRow(g, TR("Preset"), nullptr), s_opts, preset + 1, 0, cb, ids[0]);
   char fs[16];
   snprintf(fs, sizeof(fs), "%.3f MHz", freq);
@@ -47,7 +48,7 @@ static void paramRows(lv_obj_t* g, const NodePrefs* p, int preset, float freq, u
   rowDropdown(settingRow(g, TR("Spreading factor"), sf_hint), s_opts, sf_v >= 5 && sf_v <= 12 ? sf_v - 5 : 0, 0, cb, ids[1]);
   o = 0;
   for (int i = 0; i < LORA_BW_OPT_COUNT; i++)
-    o += snprintf(s_opts + o, OPTS_LEN - o, "%s%g kHz", i ? "\n" : "", (double)LORA_BW_OPTS[i]);
+    o += textfit::fmt(s_opts + o, OPTS_LEN - o, "%s%g kHz", i ? "\n" : "", (double)LORA_BW_OPTS[i]);
   rowDropdown(settingRow(g, TR("Bandwidth"), nullptr), s_opts, nearestBwIndex(bw_v), 0, cb, ids[2]);
   o = 0;
   for (int v = 5; v <= 8; v++) o += snprintf(s_opts + o, OPTS_LEN - o, v > 5 ? "\n4/%d" : "4/%d", v);
@@ -120,10 +121,10 @@ void UITask::radioGroup(int i) {
   const uint8_t ps = p->rx_powersave <= 2 ? p->rx_powersave : 0;
   const int pct = radio_driver.rxPsSleepPercent(ps);
   char hint[48];
-  if (p->client_repeat) snprintf(hint, sizeof(hint), "%s", TR("Off while repeating"));
-  else if (!ps) snprintf(hint, sizeof(hint), "%s", TR("The radio always listens"));
-  else if (pct < 0) snprintf(hint, sizeof(hint), "%s", TR("Not at these radio settings"));
-  else snprintf(hint, sizeof(hint), ps == 2 ? TR("Sleeps %d%%, misses nodes before v1.16") : TR("Sleeps %d%% of the time"), pct);
+  if (p->client_repeat) textfit::copy(hint, sizeof(hint), TR("Off while repeating"));
+  else if (!ps) textfit::copy(hint, sizeof(hint), TR("The radio always listens"));
+  else if (pct < 0) textfit::copy(hint, sizeof(hint), TR("Not at these radio settings"));
+  else textfit::fmt(hint, sizeof(hint), ps == 2 ? TR("Sleeps %d%%, misses nodes before v1.16") : TR("Sleeps %d%% of the time"), pct);
   lv_obj_t* dd = rowDropdown(settingRow(g, TR("Power save"), hint), TR("Off\nOn\nMax"), ps, 0, onRadioDropdown, R_PS);
   if (p->client_repeat) lv_obj_add_state(dd, LV_STATE_DISABLED);
 }
@@ -166,7 +167,7 @@ void UITask::radioFreqPopup(bool repeater) {
   float lo, hi;
   radio_driver.getFreqBounds(lo, hi);
   char t[48];
-  snprintf(t, sizeof(t), TR("Frequency, MHz (%.0f - %.0f)"), lo, hi);
+  textfit::fmt(t, sizeof(t), TR("Frequency, MHz (%.0f - %.0f)"), lo, hi);
   label(panel, t, THEME_FONT_BODY, theme::TEXT);
   s_ta = textField(panel);
   lv_textarea_set_accepted_chars(s_ta, "0123456789.");

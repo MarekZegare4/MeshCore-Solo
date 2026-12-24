@@ -14,6 +14,7 @@
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp only (after LvglPort.h).
 
+#include "../../TextFit.h"
 #include <stdio.h>
 #include <string.h>
 #include <dirent.h>
@@ -120,7 +121,7 @@ private:
       if (!d) return remove(p) == 0;   // a file
       char name[40] = "";
       while (struct dirent* e = readdir(d)) {
-        if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) { snprintf(name, sizeof(name), "%s", e->d_name); break; }
+        if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) { textfit::copy(name, sizeof(name), e->d_name); break; }
       }
       closedir(d);
       if (!name[0]) return rmdir(p) == 0 && strcmp(p, LIVE_OLD) != 0;

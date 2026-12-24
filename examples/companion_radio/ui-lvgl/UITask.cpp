@@ -1,3 +1,4 @@
+#include "../TextFit.h"
 #include "UITask.h"
 #include <helpers/TxtDataHelpers.h>
 #include "../MyMesh.h"
@@ -109,8 +110,8 @@ namespace storeview { static void stopWalk(); }   // StorageScreen.h
 #include "Keyboard.h"
 
 static const char* waypointsFull() {
-  static char t[24];
-  snprintf(t, sizeof(t), TR("Waypoints full (%d)"), WaypointStore::CAPACITY);
+  static char t[48];
+  textfit::fmt(t, sizeof(t), TR("Waypoints full (%d)"), WaypointStore::CAPACITY);
   return t;
 }
 
@@ -284,7 +285,7 @@ void UITask::begin(DisplayDriver* display_drv, SensorManager* sensors, NodePrefs
   showSplash();                // over both; fades out by itself
   if (s_crash_file[0]) {
     char t[80];
-    snprintf(t, sizeof(t), TR("Restarted after a fault - report in meshcore/crash/%s"), s_crash_file);
+    textfit::fmt(t, sizeof(t), TR("Restarted after a fault - report in meshcore/crash/%s"), s_crash_file);
     showToast(t, 6000);
   }
 }
@@ -684,13 +685,13 @@ void UITask::drainCoreEvents() {
       break;
     case UiEventType::SosHeard: {
       char text[48];
-      snprintf(text, sizeof(text), TR("SOS: %s"), ev.text);
+      textfit::fmt(text, sizeof(text), TR("SOS: %s"), ev.text);
       showToast(text, 5000);
       break;
     }
     case UiEventType::SosEnded: {
       char text[48];
-      snprintf(text, sizeof(text), TR("SOS over: %s"), ev.text);
+      textfit::fmt(text, sizeof(text), TR("SOS over: %s"), ev.text);
       showToast(text, 4000);
       break;
     }
@@ -1333,7 +1334,7 @@ void UITask::takeScreenshot() {
     anim::run(edge, anim::setBgOpa, LV_OPA_COVER, LV_OPA_TRANSP, 400, anim::coverDone);
   }
   char msg[40];
-  snprintf(msg, sizeof(msg), TR("Saved scr_%04d.bmp"), n);
+  textfit::fmt(msg, sizeof(msg), TR("Saved scr_%04d.bmp"), n);
   showToast(msg);
 }
 
@@ -1550,7 +1551,7 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   if (!same) prefsSaveSoon(anim::FADE_MS + 60);   // left the screen they were changed on
   if (_shown_screen == SCR_HOME && _screen != SCR_HOME) home::leave();   // arranging the apps ends, saved
   _shown_screen = _screen;
-  snprintf(_shown_title, sizeof(_shown_title), "%s", title ? title : "");
+  textfit::copy(_shown_title, sizeof(_shown_title), title ? title : "");
   _scr = scr;
   if (!same) crashlog::note("scr %d %.14s", (int)_screen, title ? title : "");
   if (_fade_next && prev && !_asleep && prev == lv_screen_active()) {

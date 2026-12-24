@@ -930,7 +930,7 @@ static lv_obj_t* choiceCreate(lv_obj_t* parent, const char* opts, int sel, const
   Choice* ch = (Choice*)lv_malloc(sizeof(Choice));
   LV_ASSERT_MALLOC(ch);
   memset(ch, 0, sizeof(*ch));
-  snprintf(ch->title, sizeof(ch->title), "%s", title ? title : "");
+  textfit::copy(ch->title, sizeof(ch->title), title ? title : "");
   ch->value = label(c, "", THEME_FONT_BODY, theme::VALUE);
   lv_obj_set_style_max_width(ch->value, 140, 0);   // a long value wraps (LONG_DOT mis-sizes with SIZE_CONTENT)
   lv_obj_set_style_text_align(ch->value, LV_TEXT_ALIGN_RIGHT, 0);
@@ -1238,7 +1238,7 @@ static bool tapConfirmed(lv_obj_t* lbl, const char* ask) {
   askReset();
   if (yes || !lbl) return yes;
   s_ask_lbl = lbl;
-  snprintf(s_ask_text, sizeof(s_ask_text), "%s", lv_label_get_text(lbl));
+  textfit::copy(s_ask_text, sizeof(s_ask_text), lv_label_get_text(lbl));
   lv_label_set_text(lbl, ask);
   lv_obj_add_event_cb(lbl, onAskDeleted, LV_EVENT_DELETE, NULL);
   s_ask_timer = lv_timer_create([](lv_timer_t*) { s_ask_timer = nullptr; askReset(); }, 3000, NULL);
@@ -1304,6 +1304,7 @@ static void tileBadge(lv_obj_t* tile, int n) {
 static bool localTime(const NodePrefs* p, struct tm& out, uint32_t utc = rtc_clock.getCurrentTime()) {
   return localTm(utc, tzMinAt(p, utc), out);
 }
+#include "../TextFit.h"
 #include "../ui-core/CalendarMath.h"   // day and month names, the 12-hour clock
 // "14:05", or "2:05" (+ " PM" with suffix) with Settings > 12-hour clock;
 // with `seconds`, ":09" follows unless Settings > Time > Clock seconds is off.
@@ -1313,7 +1314,7 @@ static void fmtClock(char* b, size_t n, const struct tm& ti, const NodePrefs* p,
   const bool h12 = p && p->clock_12h;
   char hm[8];
   calmath::fmtHM(hm, sizeof(hm), ti.tm_hour, ti.tm_min, h12);
-  snprintf(b, n, "%s%s%s", hm, sec, h12 && suffix ? (ti.tm_hour < 12 ? " AM" : " PM") : "");
+  textfit::fmt(b, n, "%s%s%s%s", hm, sec, h12 && suffix ? " " : "", !h12 || !suffix ? "" : ti.tm_hour < 12 ? TR("AM") : TR("PM"));
 }
 // "Thu 25 Sep 2026".
 static void fmtDate(char* b, size_t n, const struct tm& ti) {
@@ -1520,6 +1521,6 @@ static void fmtMsgAge(char* b, size_t n, uint32_t now, uint32_t ts, const NodePr
 
 static void contactName(const uint8_t* prefix, char* out, size_t n) {
   ContactInfo c;
-  if (MessageHistory::contactByPrefix(prefix, c) && c.name[0]) snprintf(out, n, "%s", c.name);
+  if (MessageHistory::contactByPrefix(prefix, c) && c.name[0]) textfit::copy(out, n, c.name);
   else snprintf(out, n, "%02X%02X%02X%02X", prefix[0], prefix[1], prefix[2], prefix[3]);
 }

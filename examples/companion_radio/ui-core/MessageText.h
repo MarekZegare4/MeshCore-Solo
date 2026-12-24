@@ -7,6 +7,7 @@
 //
 // Include after target.h (sensors, board, rtc_clock).
 
+#include "../TextFit.h"
 #include "../MsgExpand.h"
 
 namespace msgtext {
@@ -20,7 +21,7 @@ static const char* quick(const NodePrefs* p, int i) {
 }
 // "" clears the slot. The caller saves the prefs.
 static void setQuick(NodePrefs* p, int i, const char* text) {
-  if (p && i >= 0 && i < QUICK_COUNT) snprintf(p->custom_msgs[i], QUICK_LEN, "%s", text ? text : "");
+  if (p && i >= 0 && i < QUICK_COUNT) textfit::copy(p->custom_msgs[i], QUICK_LEN, text ? text : "");
 }
 static int quickUsed(const NodePrefs* p) {
   int n = 0;

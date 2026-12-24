@@ -1,4 +1,5 @@
 #pragma once
+#include "TextFit.h"
 // Bot logic — not part of upstream MyMesh.cpp.
 // Included at the bottom of MyMesh.cpp after all class definitions.
 
@@ -73,7 +74,7 @@ bool MyMesh::botDmSenderAllowed(const ContactInfo& from) const {
 // the poster isn't a known contact (unverified beyond the 4-byte prefix).
 void MyMesh::botRoomSenderName(const uint8_t* sender_prefix, char* out, int out_len) {
   ContactInfo* sc = sender_prefix ? lookupContactByPubKey(sender_prefix, 4) : nullptr;
-  if (sc && sc->name[0]) snprintf(out, out_len, "%s", sc->name);
+  if (sc && sc->name[0]) textfit::copy(out, out_len, sc->name);
   else                   snprintf(out, out_len, "someone");
 }
 

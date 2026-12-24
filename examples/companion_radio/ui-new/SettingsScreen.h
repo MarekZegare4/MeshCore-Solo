@@ -3,6 +3,7 @@
 // Included by UITask.cpp after SensorPlaceholders.h is defined.
 
 #if defined(GDFU_PROXY) && defined(NRF52_PLATFORM)
+#include "../TextFit.h"
 #include <helpers/gdfu/GdfuProxy.h>   // Settings > System > GDFU proxy
 #endif
 #include "../Features.h"
@@ -801,8 +802,7 @@ public:
       auto res = _kb->handleInput(c);
       if (res == KeyboardWidget::DONE) {
         if (p) {
-          strncpy(p->custom_msgs[_edit_slot], _kb->buf, sizeof(p->custom_msgs[0]) - 1);
-          p->custom_msgs[_edit_slot][sizeof(p->custom_msgs[0]) - 1] = '\0';
+          textfit::copy(p->custom_msgs[_edit_slot], sizeof(p->custom_msgs[0]), _kb->buf);
           _dirty = true;
         }
         _edit_slot = -1;
@@ -817,8 +817,7 @@ public:
       auto res = _kb->handleInput(c);
       if (res == KeyboardWidget::DONE) {
         if (p) {
-          strncpy(p->node_name, _kb->buf, sizeof(p->node_name) - 1);
-          p->node_name[sizeof(p->node_name) - 1] = '\0';
+          textfit::copy(p->node_name, sizeof(p->node_name), _kb->buf);
           _dirty = true;   // savePrefsIfDirty on exit; getNodeName()/self-advert read node_name live
         }
         _edit_name = false;
@@ -977,7 +976,7 @@ public:
           _clock_pending = utc;
           char span[16];
           UiCore::clockBackSpan(span, sizeof(span), back);
-          snprintf(_clock_confirm_title, sizeof(_clock_confirm_title), TR("Clock %s back?"), span);
+          textfit::fmt(_clock_confirm_title, sizeof(_clock_confirm_title), TR("Clock %s back?"), span);
           _clock_confirm.beginConfirm(_clock_confirm_title, TR("Set, adverts wait"));
         } else setClockNow(utc, back);
       }
@@ -1090,8 +1089,8 @@ public:
 #endif
       if (res == PopupMenu::SELECTED && _prune_confirm.selectedIndex() == 0) {   // "Remove"
         int n = the_mesh.pruneStaleContacts();
-        char msg[24];
-        snprintf(msg, sizeof(msg), TRP("Removed %d contact", "Removed %d contacts", n), n);
+        char msg[48];
+        textfit::fmt(msg, sizeof(msg), TRP("Removed %d contact", "Removed %d contacts", n), n);
         _task->showAlert(msg, 1400);
       }
       return true;
@@ -1360,7 +1359,7 @@ public:
         // doesn't look broken when the threshold simply isn't set yet.
         _task->showAlert(p && p->contact_expiry_idx == 0 ? TR("Expire is Off") : TR("No inactive contacts"), 1400);
       } else {
-        snprintf(_prune_confirm_title, sizeof(_prune_confirm_title), TRP("Remove %d contact?", "Remove %d contacts?", n), n);
+        textfit::fmt(_prune_confirm_title, sizeof(_prune_confirm_title), TRP("Remove %d contact?", "Remove %d contacts?", n), n);
         _prune_confirm.beginConfirm(_prune_confirm_title, TR("Remove"));
       }
       return true;

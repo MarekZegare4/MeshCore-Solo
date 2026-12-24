@@ -791,7 +791,7 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
       namelist::escape(ssid, sizeof(ssid), a);
       snprintf(cmd, sizeof(cmd), "set wifi.add %s,%s", ssid, b);
       char label[48];
-      snprintf(label, sizeof(label), "WiFi %.36s", a);
+      textfit::fmt(label, sizeof(label), "WiFi %.36s", a);
       bkPut(cmd, label, rep);
     }
     next();

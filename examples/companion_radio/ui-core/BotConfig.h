@@ -9,6 +9,7 @@
 // (quiet from / to; equal hours = quiet hours off), a list of the commands a
 // target answers (a mask over botcmd::, a list popup in the frontend).
 
+#include "../TextFit.h"
 #include "BotCommands.h"
 
 namespace botcfg {
@@ -159,7 +160,7 @@ static const char* GAP_LABELS[NodePrefs::BOT_GAP_COUNT + 1] = { "10s", "30s", "1
 static void logLine(const BotLogEntry& e, int16_t tz, char* out, size_t n) {
   uint32_t t = e.ts + (int32_t)tz * 60;
   const char* mark = e.where == BotLog::CHANNEL ? "#" : e.where == BotLog::ROOM ? "@" : "";
-  snprintf(out, n, "%02u:%02u %s%s: %s > %s", (unsigned)(t / 3600 % 24), (unsigned)(t / 60 % 60), mark,
+  textfit::fmt(out, n, "%02u:%02u %s%s: %s > %s", (unsigned)(t / 3600 % 24), (unsigned)(t / 60 % 60), mark,
            e.who[0] ? e.who : "?", e.req, e.reply);
 }
 
@@ -177,13 +178,13 @@ static const char* shownText(const char* t, bool trigger) {
 static bool channelName(const NodePrefs* p, char* out, size_t n, int slot = -1) {
   ChannelDetails ch;
   if (!the_mesh.getChannel(*p->botCh(slot < 0 ? s_ch_slot : slot).idx, ch) || !ch.name[0]) return false;
-  snprintf(out, n, "%s", ch.name);
+  textfit::copy(out, n, ch.name);
   return true;
 }
 static bool roomName(const NodePrefs* p, char* out, size_t n) {
   ContactInfo* c = the_mesh.lookupContactByPubKey(p->bot_room_prefix, NodePrefs::FAVOURITE_PREFIX_LEN);
   if (!c || !c->name[0]) return false;
-  snprintf(out, n, "%s", c->name);
+  textfit::copy(out, n, c->name);
   return true;
 }
 static void setRoom(NodePrefs* p, const uint8_t* pub_key) {

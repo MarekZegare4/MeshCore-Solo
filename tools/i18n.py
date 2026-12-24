@@ -6,7 +6,8 @@
   python3 tools/i18n.py pack [-o DIR] [CODE...]
                                   i18n/po/<code>.po -> DIR/lang-<code>.bin, the pack the
                                   configurator puts on a device (i18n/LangPack.h)
-  python3 tools/i18n.py check     fail if solo.pot or the header is stale (CI)
+  python3 tools/i18n.py check     fail if solo.pot or the header is stale, or a text
+                                  doesn't fit its buffer in some language (CI)
   python3 tools/i18n.py stats     translated share and flash bytes per language
 
 The English text is the key: TR("x"), TRC("ctx", "x"), TRN("x"), TRCN("ctx", "x")
@@ -610,6 +611,132 @@ PACK_SLOT = 128 * 1024   # i18n/LangPack.h's SLOT_SIZE: the largest pack
 LFS_BLOCK = 4096   # the LittleFS block of nRF52's QSPI flash, where a pack is a file
 
 
+# ── Do the texts fit where they are written? ─────────────────────────────────
+
+FILL_RE = re.compile(r"\b(snprintf|textfit::fmt|textfit::copy)\(")
+# Texts to a computer, or a log: a cut inside a letter bothers nobody there.
+RAW_OK = ("SettingsCli.h", "MyMeshCli.h", "MyMeshBackup.h", "CoverageRecorder.h", "TestHooks.h", "TestCommands.h", "CrashLog.h", "TextFit.h")
+SPEC_RE = re.compile(r"%([-+ #0]*)(\d+|\*)?(?:\.(\d+|\*))?(?:hh|h|ll|l|z|j|t|L)?([diouxXeEfgGcsp%])")
+CHAR_DECL_RE = re.compile(r"\bchar\s+([^;(){}]*\[[^;(){}]*)[;=]")
+UNKNOWN_TEXT, UNKNOWN_NUMBER = 5, 3   # a %s nobody can tell the length of; a %d
+
+
+def call_args(s, i):
+    """s[i] just past the opening parenthesis: the call's arguments as text."""
+    args, depth, start = [], 0, i
+    while i < len(s):
+        c = s[i]
+        if c == '"':
+            _, i = read_c_literal(s, i)
+            continue
+        if c == "'":
+            i += 4 if s[i + 1] == "\\" else 3
+            continue
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            if not depth:
+                args.append(s[start:i])
+                return args
+            depth -= 1
+        elif c == "," and not depth:
+            args.append(s[start:i])
+            start = i + 1
+        i += 1
+    raise ParseError("unterminated call")
+
+
+def texts_in(expr, longest):
+    """The string literals of an expression, each in every language: [(text, bytes)]."""
+    out, i = [], 0
+    while True:
+        i = expr.find('"', i)
+        if i < 0:
+            return out
+        head = expr[:i].rstrip()
+        try:
+            data, i = read_literals(expr, i)
+        except ParseError:
+            return out
+        if re.search(r"(?:==|!=|strcmp\([^()]*,|TRCN?\()$", head):   # compared with, or a context
+            continue
+        text = data.decode("utf-8", "replace")
+        out += longest.get(text, [text]) if re.search(r"TR[PCN]*\((?:[^()]*,)?$", head) else [text]
+
+
+def length(fmt, args):
+    """About how many bytes a format fills: numbers and names taken short, translated words as they are."""
+    n, last, k = 0, 0, 0
+    for m in SPEC_RE.finditer(fmt):
+        n += len(fmt[last:m.start()].encode())
+        last = m.end()
+        flags, width, prec, kind = m.groups()
+        if kind == "%":
+            n += 1
+            continue
+        k += (width == "*") + (prec == "*")
+        known = args[k] if k < len(args) else None
+        k += 1
+        if kind == "s":
+            w = max((len(t.encode()) for t in known), default=0) if known else UNKNOWN_TEXT
+            if prec and prec != "*":
+                w = min(w, int(prec))
+        elif kind == "c":
+            w = 1
+        elif kind in "eEfgG":
+            w = 2 + (1 + int(prec) if prec not in (None, "*", "0") else 0)
+        else:
+            w = int(width) if width and width != "*" and "0" in flags else UNKNOWN_NUMBER
+        n += max(w, int(width) if width and width != "*" else 0)
+    return n + len(fmt[last:].encode())
+
+
+def tight_buffers():
+    """Translated texts longer than the buffer they are written into (cut in one language and not in another),
+    and texts written with a plain snprintf, which cuts in the middle of a letter."""
+    longest = {}
+    for _, code, _, _ in read_langs():
+        path = os.path.join(PO_DIR, code + ".po")
+        if os.path.exists(path):
+            for e in parse_po(path)[1]:
+                if not e.obsolete:
+                    longest.setdefault(e.msgid, [e.msgid]).extend([t for t in ([e.msgstr] if e.plural is None else e.forms + [e.plural]) if t])
+    out = []
+    for path in source_files():
+        with open(path, encoding="utf-8") as fh:
+            s = fh.read()
+        rel = os.path.relpath(path, ROOT)
+        decls = {}
+        for m in CHAR_DECL_RE.finditer(s):
+            for name, size in re.findall(r"(\w+)\[(\d+)\]", m.group(1)):
+                decls.setdefault(name, []).append((m.start(), int(size)))
+        for m in FILL_RE.finditer(s):
+            try:
+                a = [x.strip() for x in call_args(s, m.end())]
+            except (ParseError, IndexError):
+                continue
+            if len(a) < 3:
+                continue
+            where = "%s:%d: " % (rel, s.count("\n", 0, m.start()) + 1)
+            shown = re.search(r"\bTR[PC]?\(|\btrc?\(", ",".join(a[2:])) or re.search(r"%\.\d+s", a[2])
+            if m.group(1) == "snprintf" and shown and os.path.basename(path) not in RAW_OK:
+                out.append(where + "a text for the screen: textfit::fmt, not snprintf")
+            if a[1] != "sizeof(%s)" % a[0] or "TR" not in ",".join(a[2:]):
+                continue
+            if m.group(1) == "textfit::copy":
+                a.insert(2, '"%s"')
+            sizes = decls.get(re.split(r"\.|->", a[0])[-1])
+            if not sizes:
+                continue
+            before = [n for at, n in sizes if at < m.start()]
+            size = before[-1] if before else min(n for _, n in sizes)
+            args = [texts_in(x, longest) for x in a[3:]]
+            need, text = max(((length(f, args), f) for f in texts_in(a[2], longest)), default=(0, ""))
+            if need >= size:
+                out.append(where + "%s[%d] is too small, about %d bytes: %r" % (a[0], size, need + 1, text))
+    return out
+
+
 def lfs_block_starts(limit):
     """Where each block's data starts in a LittleFS file, up to limit: block
     i > 0 begins with ctz(i) + 1 pointers of its own (littlefs's CTZ list)."""
@@ -696,6 +823,13 @@ def cmd_stats():
     return 1 if errors else 0
 
 
+def cmd_fits():
+    bad = tight_buffers()
+    for b in bad:
+        print("error: " + b, file=sys.stderr)
+    return 1 if bad else 0
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "extract":
@@ -703,7 +837,7 @@ def main():
     if cmd == "compile":
         return cmd_compile()
     if cmd == "check":
-        return cmd_extract(check=True) or cmd_compile(check=True)
+        return cmd_extract(check=True) or cmd_compile(check=True) or cmd_fits()
     if cmd == "stats":
         return cmd_stats()
     if cmd == "pack":

@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 #include "../i18n/I18n.h"
 // The bot's ! commands as a table: which ones a target (channel, room, direct)
 // answers. A target keeps a mask of the ones switched off, so 0 is all of them
@@ -84,7 +85,7 @@ static inline void help(char* out, int n, uint16_t off, bool actions) {
   for (int i = 0; i < COUNT && o < n; i++) {
     if (i == HELP || (i >= GPS && !actions)) continue;
     if ((off & flag(i)) || (i == DIST && !position(off))) continue;
-    o += snprintf(out + o, n - o, " !%s", CMDS[i].name);
+    o += textfit::fmt(out + o, n - o, " !%s", CMDS[i].name);
   }
 }
 

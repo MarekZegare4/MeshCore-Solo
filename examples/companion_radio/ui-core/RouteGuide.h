@@ -21,6 +21,7 @@
 // Off route past OFF_ENTER_M, back on under OFF_LEAVE_M (no flicker at the
 // edge); the end within ARRIVE_M: finished. Each pushes a RouteAlert event.
 
+#include "../TextFit.h"
 #include "Every.h"
 #include "../PlannedRoute.h"
 #include "../GeoUtils.h"
@@ -116,14 +117,14 @@ public:
   void label(char* out, int n, bool imperial) const {
     char d[12];
     if (_state == FINISHED) { snprintf(out, n, "%s", finishedText()); return; }
-    if (_snap) { snprintf(out, n, "%s", _slot == PlannedRoutes::TRAIL_SLOT ? TR("Track back: no fix") : TR("Route: no fix")); return; }
+    if (_snap) { textfit::copy(out, n, _slot == PlannedRoutes::TRAIL_SLOT ? TR("Track back: no fix") : TR("Route: no fix")); return; }
     if (_state == OFF_ROUTE) {
       geo::fmtDist(d, sizeof(d), _off_m / 1000.0f, imperial);
-      snprintf(out, n, TR("Off route %s"), d);
+      textfit::fmt(out, n, TR("Off route %s"), d);
       return;
     }
     geo::fmtDist(d, sizeof(d), remainingM() / 1000.0f, imperial);
-    snprintf(out, n, _slot == PlannedRoutes::TRAIL_SLOT ? TR("%s to start") : TR("%s left"), d);
+    textfit::fmt(out, n, _slot == PlannedRoutes::TRAIL_SLOT ? TR("%s to start") : TR("%s left"), d);
   }
 
   void loop() {

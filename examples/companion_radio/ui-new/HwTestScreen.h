@@ -22,6 +22,7 @@
 
 #ifdef SOLO_HWTEST
 
+#include "../TextFit.h"
 #include "../ui-core/HwCheck.h"
 
 class HwTestScreen : public UIScreen {
@@ -162,8 +163,8 @@ class HwTestScreen : public UIScreen {
     int o = 0;
     out[0] = '\0';
     for (int i = 0; i < _nbtn && o < n - 1; i++) {
-      if (_btn[i].held)       o += snprintf(out + o, n - o, "%s%s!", o ? "," : "", _btn[i].name);
-      else if (!_btn[i].seen) o += snprintf(out + o, n - o, "%s%s?", o ? "," : "", _btn[i].name);
+      if (_btn[i].held)       o += textfit::fmt(out + o, n - o, "%s%s!", o ? "," : "", _btn[i].name);
+      else if (!_btn[i].seen) o += textfit::fmt(out + o, n - o, "%s%s?", o ? "," : "", _btn[i].name);
     }
     if (o == 0 && o < n) o += snprintf(out, n, _nbtn ? "ok" : "-");
     if (_keyboard && o < n) snprintf(out + o, n - o, " kbd %d", codesSeen());
@@ -262,18 +263,18 @@ public:
       int o = 0;
       buf[0] = '\0';
       for (int i = 0; i < _nbtn && o < (int)sizeof(buf) - 1; i++)
-        o += snprintf(buf + o, sizeof(buf) - o, "%s%s%s", i ? "  " : "", i18n::tr(_btn[i].name),
+        o += textfit::fmt(buf + o, sizeof(buf) - o, "%s%s%s", i ? "  " : "", i18n::tr(_btn[i].name),
                       _btn[i].held ? "!" : _btn[i].seen ? "+" : "?");
       display.setCursor(1, y);
       display.printWordWrap(buf, w);
       y = display.height() - 2 * lh;
       if (_keyboard) {
-        snprintf(buf, sizeof(buf), TR("Keyboard: %d keys"), codesSeen());
+        textfit::fmt(buf, sizeof(buf), TR("Keyboard: %d keys"), codesSeen());
         display.setCursor(1, y);
         display.print(buf);
       }
       const uint32_t left = KEYS_IDLE_MS - (now - _last_key_at);
-      snprintf(buf, sizeof(buf), TR("Next in %lu s"), (unsigned long)((left + 999) / 1000));
+      textfit::fmt(buf, sizeof(buf), TR("Next in %lu s"), (unsigned long)((left + 999) / 1000));
       display.setCursor(1, display.height() - lh);
       display.print(buf);
       return 250;
@@ -299,7 +300,7 @@ public:
     if (_step == LED) {
       int o = 0;
       for (int i = 0; i < _nled && o < (int)sizeof(buf) - 1; i++)
-        o += snprintf(buf + o, sizeof(buf) - o, "%s%s %d%s", i ? ", " : "", _led[i].name, _led[i].pin,
+        o += textfit::fmt(buf + o, sizeof(buf) - o, "%s%s %d%s", i ? ", " : "", _led[i].name, _led[i].pin,
                       _led[i].on == 0xFF ? TR(" (the buzzer's pin)") : "");
       display.setCursor(1, display.height() - 3 * lh);
       display.print(buf);
@@ -308,7 +309,7 @@ public:
     display.print(TR("Any key: yes"));
     const uint32_t gone = now - _step_at;
     const uint32_t left = SHOW_MS + ANSWER_MS > gone ? SHOW_MS + ANSWER_MS - gone : 0;
-    snprintf(buf, sizeof(buf), TR("No key: no (%lu s)"), (unsigned long)((left + 999) / 1000));
+    textfit::fmt(buf, sizeof(buf), TR("No key: no (%lu s)"), (unsigned long)((left + 999) / 1000));
     display.setCursor(1, display.height() - lh);
     display.print(buf);
     return 250;

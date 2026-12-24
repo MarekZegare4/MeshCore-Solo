@@ -1,3 +1,4 @@
+#include "TextFit.h"
 #include <Arduino.h>   // needed for PlatformIO
 #include <Mesh.h>
 #include "MyMesh.h"
@@ -772,7 +773,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int sim_test_set_node_name(const char* name) {
   if (!g_sim_ready || !name || !*name) return 0;
   NodePrefs* prefs = the_mesh.getNodePrefs();
   if (!prefs) return 0;
-  snprintf(prefs->node_name, sizeof(prefs->node_name), "%s", name);
+  textfit::copy(prefs->node_name, sizeof(prefs->node_name), name);
   return 1;
 }
 
@@ -970,7 +971,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int sim_test_add_channel(const char* name) {
     ChannelDetails ch;
     if (the_mesh.getChannel(i, ch) && ch.name[0]) continue;
     memset(&ch, 0, sizeof(ch));
-    strncpy(ch.name, name, sizeof(ch.name) - 1);
+    textfit::copy(ch.name, sizeof(ch.name), name);
     uint8_t digest[32];
     mesh::Utils::sha256(digest, sizeof(digest), (const uint8_t*)name, (int)strlen(name));
     memcpy(ch.channel.secret, digest, 16);

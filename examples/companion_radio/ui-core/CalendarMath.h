@@ -46,7 +46,7 @@ inline const char* wdayAbbr(int wday) {   // 0 = Sunday, as tm_wday
   return i18n::tr(W[((wday % 7) + 7) % 7]);
 }
 inline const char* colHead(int col) {     // a calendar's column, 0 = Monday
-  static const char* const C[] = { "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su" };
+  static const char* const C[] = { TRN("Mo"), TRN("Tu"), TRN("We"), TRN("Th"), TRN("Fr"), TRN("Sa"), TRN("Su") };
   return i18n::tr(C[((col % 7) + 7) % 7]);
 }
 

@@ -47,10 +47,10 @@ static void onQuickEditKb(lv_event_t* e)  { s_ui->quickEditDone(lv_event_get_cod
 static void onQuickList(lv_event_t* e)    { (void)e; s_ui->showQuickMsgs(); }
 static void onAdvertGo(lv_event_t* e)     { s_ui->advertSend((uintptr_t)lv_event_get_user_data(e) != 0); }
 static void bluetoothHint(char* sub, size_t n) {
-  if (!s_ui->isBluetoothEnabled()) snprintf(sub, n, "%s", TR("Off"));
-  else if (s_ui->hasConnection()) snprintf(sub, n, "%s", TR("App connected"));
-  else if (the_mesh.getBLEPin()) snprintf(sub, n, TR("PIN %06lu"), (unsigned long)the_mesh.getBLEPin());
-  else snprintf(sub, n, "%s", TR("Waiting for the app"));
+  if (!s_ui->isBluetoothEnabled()) textfit::copy(sub, n, TR("Off"));
+  else if (s_ui->hasConnection()) textfit::copy(sub, n, TR("App connected"));
+  else if (the_mesh.getBLEPin()) textfit::fmt(sub, n, TR("PIN %06lu"), (unsigned long)the_mesh.getBLEPin());
+  else textfit::copy(sub, n, TR("Waiting for the app"));
 }
 static void onBtSwitch(lv_event_t* e) {
   lv_obj_t* sw = (lv_obj_t*)lv_event_get_target(e);
@@ -120,7 +120,7 @@ void UITask::buildQuickMsgs() {
   for (int i = 0; i < msgtext::QUICK_COUNT; i++) {
     const char* q = msgtext::quick(_prefs, i);
     char title[msgtext::QUICK_LEN + 8];
-    snprintf(title, sizeof(title), "%d   %s", i + 1, q[0] ? q : TR("(empty)"));
+    textfit::fmt(title, sizeof(title), "%d   %s", i + 1, q[0] ? q : TR("(empty)"));
     lv_obj_t* row = listRow(g, title, NULL, onQuickSlot, (void*)(uintptr_t)i);
     if (!q[0]) lv_obj_set_style_text_color(rowTitle(row), lv_color_hex(theme::TEXT_MUTED), 0);
   }
@@ -135,7 +135,7 @@ void UITask::quickEdit(int slot) {
   collect();
   s_edit = slot;
   char ph[40];
-  snprintf(ph, sizeof(ph), TR("Quick message %d (empty clears it)"), slot + 1);
+  textfit::fmt(ph, sizeof(ph), TR("Quick message %d (empty clears it)"), slot + 1);
   TextEntry t = { "", onQuickEditKb };
   t.hint = ph;
   t.text = msgtext::quick(_prefs, slot);

@@ -15,6 +15,8 @@
 // the value into `value` / `radio_*`; the frontend edits those, sendValue()
 // sends the set. Results arrive as Outcomes, one at a time, via take().
 
+#include "../TextFit.h"
+#include "../i18n/I18n.h"
 #include <helpers/ClientACL.h>   // PERM_ACL_ADMIN / PERM_ACL_ROLE_MASK
 
 namespace admin {
@@ -22,7 +24,8 @@ namespace admin {
 enum Kind : uint8_t { K_TEXT, K_ONOFF, K_NUMBER, K_RADIO_FREQ, K_RADIO_BW, K_RADIO_SF, K_RADIO_CR };
 
 struct Field {
-  const char* label; const char* get_cmd; const char* set_prefix;
+  const char* label;   // TRN(): i18n::tr() where it is drawn
+  const char* get_cmd; const char* set_prefix;
   Kind kind;
   float min_val, max_val, step;   // K_NUMBER (K_RADIO_FREQ: range)
   // Explicit ctor: the nRF52 toolchain's C++ standard predates aggregates with
@@ -37,38 +40,38 @@ struct Field {
 
 enum Tab : uint8_t { TAB_SYSTEM, TAB_RADIO, TAB_ROUTING, TAB_ACTIONS, TAB_COUNT };
 
-static const char* const TAB_LABELS[TAB_COUNT] = { "System", "Radio", "Routing", "Actions" };
+static const char* const TAB_LABELS[TAB_COUNT] = { TRN("System"), TRN("Radio"), TRN("Routing"), TRN("Actions") };
 
 static const Field SYSTEM_FIELDS[] = {
-  { "Name",           "get name",       "set name" },
-  { "Owner info",     "get owner.info", "set owner.info" },
-  { "Admin password", nullptr,          "password" },
+  { TRN("Name"),           "get name",       "set name" },
+  { TRN("Owner info"),     "get owner.info", "set owner.info" },
+  { TRN("Admin password"), nullptr,          "password" },
 };
 // The four radio rows share "get radio" / "set radio": each fetches and
 // re-sends the whole f,bw,sf,cr tuple, only its own part edited.
 static const Field RADIO_FIELDS[] = {
-  { "Frequency (MHz)",  "get radio", "set radio", K_RADIO_FREQ, 150.0f, 2500.0f },
-  { "Bandwidth (kHz)",  "get radio", "set radio", K_RADIO_BW },
-  { "Spreading factor", "get radio", "set radio", K_RADIO_SF },
-  { "Coding rate",      "get radio", "set radio", K_RADIO_CR },
-  { "TX power (dBm)",   "get tx",    "set tx",    K_NUMBER, -9, 30, 1 },
+  { TRN("Frequency (MHz)"),  "get radio", "set radio", K_RADIO_FREQ, 150.0f, 2500.0f },
+  { TRN("Bandwidth (kHz)"),  "get radio", "set radio", K_RADIO_BW },
+  { TRN("Spreading factor"), "get radio", "set radio", K_RADIO_SF },
+  { TRN("Coding rate"),      "get radio", "set radio", K_RADIO_CR },
+  { TRN("TX power (dBm)"),   "get tx",    "set tx",    K_NUMBER, -9, 30, 1 },
 };
 static const Field ROUTING_FIELDS[] = {
-  { "Repeat",                    "get repeat",                "set repeat",                K_ONOFF },
-  { "Advert interval (min)",     "get advert.interval",       "set advert.interval",       K_NUMBER, 0, 240, 2 },
-  { "Flood advert interval (h)", "get flood.advert.interval", "set flood.advert.interval", K_NUMBER, 0, 168, 1 },
-  { "Max hops",                  "get flood.max",             "set flood.max",             K_NUMBER, 0, 64, 1 },
+  { TRN("Repeat"),                    "get repeat",                "set repeat",                K_ONOFF },
+  { TRN("Advert interval (min)"),     "get advert.interval",       "set advert.interval",       K_NUMBER, 0, 240, 2 },
+  { TRN("Flood advert interval (h)"), "get flood.advert.interval", "set flood.advert.interval", K_NUMBER, 0, 168, 1 },
+  { TRN("Max hops"),                  "get flood.max",             "set flood.max",             K_NUMBER, 0, 64, 1 },
 };
 static const Field ACTION_FIELDS[] = {
-  { "Send advert",          "advert",         nullptr },
-  { "Send zero-hop advert", "advert.zerohop", nullptr },
-  { "Sync clock",           "clock sync",     nullptr },
-  { "Reboot",               "reboot",         nullptr },   // confirmPrompt()
-  { "Start OTA",            "start ota",      nullptr },   // confirmPrompt()
+  { TRN("Send advert"),          "advert",         nullptr },
+  { TRN("Send zero-hop advert"), "advert.zerohop", nullptr },
+  { TRN("Sync clock"),           "clock sync",     nullptr },
+  { TRN("Reboot"),               "reboot",         nullptr },   // confirmPrompt()
+  { TRN("Start OTA"),            "start ota",      nullptr },   // confirmPrompt()
 #ifdef GDFU_PROXY
-  { "Start GDFU",           "start gdfu",     nullptr },   // confirmPrompt(); GDFU bootloaders only
+  { TRN("Start GDFU"),           "start gdfu",     nullptr },   // confirmPrompt(); GDFU bootloaders only
 #endif
-  { "Custom command...",    nullptr,          nullptr },
+  { TRN("Custom command..."),    nullptr,          nullptr },
 };
 
 static int rowCount(int tab) {
@@ -93,9 +96,9 @@ static const Field& field(int tab, int row) {
 // DFU mode, reboot offline for seconds): the frontend confirms these first.
 static const char* confirmPrompt(const Field& f) {
   if (!f.isAction()) return nullptr;
-  if (!strcmp(f.get_cmd, "reboot")) return "Reboot node?";
-  if (!strcmp(f.get_cmd, "start ota")) return "Start OTA update?";
-  if (!strcmp(f.get_cmd, "start gdfu")) return "Start radio update?";
+  if (!strcmp(f.get_cmd, "reboot")) return TR("Reboot node?");
+  if (!strcmp(f.get_cmd, "start ota")) return TR("Start OTA update?");
+  if (!strcmp(f.get_cmd, "start gdfu")) return TR("Start radio update?");
   return nullptr;
 }
 
@@ -257,7 +260,7 @@ public:
   bool sendSet(const char* text) {
     if (!_field) return false;
     if (_field->isCustom()) {
-      snprintf(_last_custom, sizeof(_last_custom), "%s", text);
+      textfit::copy(_last_custom, sizeof(_last_custom), text);
       return text[0] ? send(text, P_PLAIN) : false;
     }
     if (!_field->set_prefix) return false;
@@ -333,7 +336,7 @@ public:
     // A read answered with anything else is an error ("Unknown command" from an
     // older firmware): shown as it is, not taken for the value.
     if (purpose != P_PLAIN && val == text) {
-      snprintf(_reply, sizeof(_reply), "%s", text);
+      textfit::copy(_reply, sizeof(_reply), text);
       _outcome = REPLY;
       return true;
     }
@@ -352,11 +355,11 @@ public:
     static const char PW_ECHO[] = "password now: ";
     if (!strncmp(text, PW_ECHO, sizeof(PW_ECHO) - 1)) {
       char pw[32];
-      snprintf(pw, sizeof(pw), "%s", text + sizeof(PW_ECHO) - 1);
+      textfit::copy(pw, sizeof(pw), text + sizeof(PW_ECHO) - 1);
       admin::trimRight(pw);
       the_mesh.saveRoomPassword(_target.id.pub_key, pw);
     }
-    snprintf(_reply, sizeof(_reply), "%s", text);
+    textfit::copy(_reply, sizeof(_reply), text);
     _outcome = REPLY;
     return true;
   }

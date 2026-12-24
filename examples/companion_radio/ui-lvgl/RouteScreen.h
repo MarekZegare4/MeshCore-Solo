@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Route: the repeaters between this node and one contact, edited, traced and
 // saved (node detail > Route). The list, the out-and-back trace, the search
 // for where a route stops and the save are the UI Core's PathEditor
@@ -195,14 +196,14 @@ void UITask::routeRebuild() {
     right[0] = '\0';
     col = theme::TEXT_MUTED;
     if (R.linkSnrX4(k, o, b)) { linkText(right, sizeof(right), o, b); col = linkColour(o, b); }
-    else if (k == stop) { snprintf(right, sizeof(right), "%s", TR("no answer")); col = theme::FAIL; }
+    else if (k == stop) { textfit::copy(right, sizeof(right), TR("no answer")); col = theme::FAIL; }
   };
 
   for (int i = 0; i < n; i++) {
     char num[4];
     snprintf(num, sizeof(num), "%d", i + 1);
     link(i + 1);
-    if (!right[0] && R.hop(i).known < 4) snprintf(right, sizeof(right), "%s", TR("hash only"));
+    if (!right[0] && R.hop(i).known < 4) textfit::copy(right, sizeof(right), TR("hash only"));
     const bool sel = i == s_sel;
     lv_obj_t* r = routeRow(_route_list, 34, num, R.hop(i).name, theme::TEXT, sel ? NULL : right, col, i);
     if (sel) {
@@ -213,9 +214,9 @@ void UITask::routeRebuild() {
   }
   if (R.toNode()) {
     link(n + 1);
-    if (probed && R.reached() == n && !right[0]) { snprintf(right, sizeof(right), "%s", TR("no answer")); col = theme::FAIL; }
+    if (probed && R.reached() == n && !right[0]) { textfit::copy(right, sizeof(right), TR("no answer")); col = theme::FAIL; }
   } else {
-    snprintf(right, sizeof(right), "%s", TR("not traced"));
+    textfit::copy(right, sizeof(right), TR("not traced"));
     col = theme::TEXT_MUTED;
   }
   routeRow(_route_list, 34, "", R.targetName()[0] ? R.targetName() : TR("(unnamed)"), theme::ACCENT, right, col,
@@ -244,40 +245,40 @@ void UITask::routeStatus() {
   char t[112];
   switch (R.state()) {
     case PathEditor::RUNNING:
-      if (R.probing()) snprintf(t, sizeof(t), TR("Finding where it stops: to %s..."), R.nodeName(R.links() + 1));
-      else snprintf(t, sizeof(t), TRP("Tracing %d node out and back...", "Tracing %d nodes out and back...", R.chainNodes()), R.chainNodes());
+      if (R.probing()) textfit::fmt(t, sizeof(t), TR("Finding where it stops: to %s..."), R.nodeName(R.links() + 1));
+      else textfit::fmt(t, sizeof(t), TRP("Tracing %d node out and back...", "Tracing %d nodes out and back...", R.chainNodes()), R.chainNodes());
       break;
     case PathEditor::DONE: {
       int16_t worst = 0;
-      if (R.worstX4(worst)) snprintf(t, sizeof(t), TR("Heard back in %lu ms, weakest link %.1f dB"), (unsigned long)R.rttMs(), worst / 4.0f);
-      else snprintf(t, sizeof(t), TR("Heard back in %lu ms"), (unsigned long)R.rttMs());
+      if (R.worstX4(worst)) textfit::fmt(t, sizeof(t), TR("Heard back in %lu ms, weakest link %.1f dB"), (unsigned long)R.rttMs(), worst / 4.0f);
+      else textfit::fmt(t, sizeof(t), TR("Heard back in %lu ms"), (unsigned long)R.rttMs());
       break;
     }
     case PathEditor::TIMEOUT:
-      if (n > 0) snprintf(t, sizeof(t), "%s", TR("No reply: one of them didn't answer"));
-      else snprintf(t, sizeof(t), TR("No reply. %s answers only if it repeats and hears this device"), R.targetName());
+      if (n > 0) textfit::copy(t, sizeof(t), TR("No reply: one of them didn't answer"));
+      else textfit::fmt(t, sizeof(t), TR("No reply. %s answers only if it repeats and hears this device"), R.targetName());
       break;
     case PathEditor::PROBED:
       if (R.reached() < n)
-        snprintf(t, sizeof(t), TR("Stops after %s: %s didn't answer"), R.reached() ? R.nodeName(R.reached()) : TR("this device"),
+        textfit::fmt(t, sizeof(t), TR("Stops after %s: %s didn't answer"), R.reached() ? R.nodeName(R.reached()) : TR("this device"),
                  R.nodeName(R.reached() + 1));
       else if (R.toNode())
-        snprintf(t, sizeof(t), TR("Every repeater answered: %s didn't (it may not repeat)"), R.targetName());
+        textfit::fmt(t, sizeof(t), TR("Every repeater answered: %s didn't (it may not repeat)"), R.targetName());
       else
-        snprintf(t, sizeof(t), "%s", TR("Every repeater answered this time"));
+        textfit::copy(t, sizeof(t), TR("Every repeater answered this time"));
       break;
     case PathEditor::FAILED:
       switch (R.failure()) {
-        case PathEditor::FAIL_NO_KEY: snprintf(t, sizeof(t), "%s", TR("Can't trace: a repeater has no key known (add it from contacts)")); break;
-        case PathEditor::FAIL_BUSY:   snprintf(t, sizeof(t), "%s", TR("A ping is on its way: try again in a moment")); break;
-        case PathEditor::FAIL_EMPTY:  snprintf(t, sizeof(t), "%s", TR("Nothing to trace: add a repeater, or trace to the node")); break;
-        default:                      snprintf(t, sizeof(t), "%s", TR("The trace couldn't be sent")); break;
+        case PathEditor::FAIL_NO_KEY: textfit::copy(t, sizeof(t), TR("Can't trace: a repeater has no key known (add it from contacts)")); break;
+        case PathEditor::FAIL_BUSY:   textfit::copy(t, sizeof(t), TR("A ping is on its way: try again in a moment")); break;
+        case PathEditor::FAIL_EMPTY:  textfit::copy(t, sizeof(t), TR("Nothing to trace: add a repeater, or trace to the node")); break;
+        default:                      textfit::copy(t, sizeof(t), TR("The trace couldn't be sent")); break;
       }
       break;
     default:
-      if (R.edited()) snprintf(t, sizeof(t), TRP("%d repeater, not saved yet", "%d repeaters, not saved yet", n), n);
-      else if (!R.hasStoredPath()) snprintf(t, sizeof(t), "%s", TR("No route stored: messages are flooded"));
-      else snprintf(t, sizeof(t), TRP("Stored route: %d repeater%s", "Stored route: %d repeaters%s", n), n, R.pinned() ? TR(", kept") : "");
+      if (R.edited()) textfit::fmt(t, sizeof(t), TRP("%d repeater, not saved yet", "%d repeaters, not saved yet", n), n);
+      else if (!R.hasStoredPath()) textfit::copy(t, sizeof(t), TR("No route stored: messages are flooded"));
+      else textfit::fmt(t, sizeof(t), TRP("Stored route: %d repeater%s", "Stored route: %d repeaters%s", n), n, R.pinned() ? TR(", kept") : "");
   }
   setText(_route_status, t);
   if (_route_trace_btn) setText(lv_obj_get_child(_route_trace_btn, 0), R.state() == PathEditor::RUNNING ? i18n::Join(LV_SYMBOL_CLOSE " ", TR("Stop")) : i18n::Join(LV_SYMBOL_LOOP " ", TR("Trace")));
@@ -311,7 +312,7 @@ uint32_t UITask::routeDiscSig() {
 // Between two tries: the seconds to the next one, counted in place.
 void UITask::routeDiscNext(char* t, size_t n) {
   PathEditor& R = _core->route;
-  snprintf(t, n, TR("%d of %d answered, next try in %d s"), R.discoverAnswered(), R.discoverDone(), R.discoverNextIn());
+  textfit::fmt(t, n, TR("%d of %d answered, next try in %d s"), R.discoverAnswered(), R.discoverDone(), R.discoverNextIn());
 }
 
 // Under the chain: how many tries and Discover (Stop while it runs), where
@@ -331,15 +332,15 @@ void UITask::routeDiscRebuild() {
 
   char t[160];
   t[0] = '\0';
-  if (R.discoverFailed()) snprintf(t, sizeof(t), "%s", TR("Couldn't send the request"));
+  if (R.discoverFailed()) textfit::copy(t, sizeof(t), TR("Couldn't send the request"));
   else if (R.discoverWaiting())
-    snprintf(t, sizeof(t), TR("Try %d of %d: waiting for the reply..."), R.discoverTry(), R.discoverTries());
+    textfit::fmt(t, sizeof(t), TR("Try %d of %d: waiting for the reply..."), R.discoverTry(), R.discoverTries());
   else if (R.discovering())
     routeDiscNext(t, sizeof(t));
   else if (R.discoverTries() > 0 && R.discoverAnswered())
-    snprintf(t, sizeof(t), TR("%d of %d answered"), R.discoverAnswered(), R.discoverDone());
+    textfit::fmt(t, sizeof(t), TR("%d of %d answered"), R.discoverAnswered(), R.discoverDone());
   else if (R.discoverTries() > 0)
-    snprintf(t, sizeof(t), TRP("No answer to %d try. A companion answers only if its Settings > Privacy > Status lets you, a repeater after a login",
+    textfit::fmt(t, sizeof(t), TRP("No answer to %d try. A companion answers only if its Settings > Privacy > Status lets you, a repeater after a login",
                                 "No answer to %d tries. A companion answers only if its Settings > Privacy > Status lets you, a repeater after a login",
                                 R.discoverDone()), R.discoverDone());
   if (t[0]) {
@@ -355,11 +356,11 @@ void UITask::routeDiscRebuild() {
     R.foundText(i, true, back, sizeof(back));
     const int hops = PathEditor::hopsOf(f.out_len);
     const bool same = R.foundBackSame(i);
-    int o = snprintf(sub, sizeof(sub), TRP("%d hop", "%d hops", hops), hops);
-    if (hops > PathEditor::MAX_HOPS && o < (int)sizeof(sub)) o += snprintf(sub + o, sizeof(sub) - o, "%s", TR(" (too long to use)"));
-    if (o < (int)sizeof(sub)) o += snprintf(sub + o, sizeof(sub) - o, TRP(", found %u time. ", ", found %u times. ", f.times), (unsigned)f.times);
+    int o = textfit::fmt(sub, sizeof(sub), TRP("%d hop", "%d hops", hops), hops);
+    if (hops > PathEditor::MAX_HOPS && o < (int)sizeof(sub)) o += textfit::copy(sub + o, sizeof(sub) - o, TR(" (too long to use)"));
+    if (o < (int)sizeof(sub)) o += textfit::fmt(sub + o, sizeof(sub) - o, TRP(", found %u time. ", ", found %u times. ", f.times), (unsigned)f.times);
     if (o >= (int)sizeof(sub)) o = sizeof(sub) - 1;
-    if (same) snprintf(sub + o, sizeof(sub) - o, "%s", TR("Back the same way"));
+    if (same) textfit::copy(sub + o, sizeof(sub) - o, TR("Back the same way"));
     else      textfit::fmt(sub + o, sizeof(sub) - o, TR("Back: %s"), back);
     lv_obj_t* r = groupLine(g, same);
     groupText(r, route, sub);
@@ -486,9 +487,9 @@ void UITask::buildRoutePick() {
       char sub[40] = "";
       float km = routeview::s_pick[i].km;
       if (km >= 0) geo::fmtDist(sub, sizeof(sub), km, (s_ui->_prefs && s_ui->_prefs->units_imperial));
-      else snprintf(sub, sizeof(sub), "%s", TR("no position"));
+      else textfit::copy(sub, sizeof(sub), TR("no position"));
       int at = s_ui->_core->route.indexOf(c.id.pub_key);
-      if (at >= 0) { char t[48]; snprintf(t, sizeof(t), TR("%s  -  hop %d"), sub, at + 1); rowSet(row, c.name, t); }
+      if (at >= 0) { char t[48]; textfit::fmt(t, sizeof(t), TR("%s  -  hop %d"), sub, at + 1); rowSet(row, c.name, t); }
       else rowSet(row, c.name, sub);
     },
   };

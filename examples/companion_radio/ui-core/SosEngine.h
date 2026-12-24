@@ -8,6 +8,7 @@
 // the same targets (MECP B03: endText). Only the timing and the matching live here: no radio, no clock, so it's tested on the host
 // (test/test_sos_engine). Not kept across a restart.
 
+#include "../TextFit.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -75,16 +76,16 @@ public:
 
   // How it's going, for the status views.
   void sentLine(char* out, int n) const {
-    if (_sent) snprintf(out, n, TR("Sent %u x"), (unsigned)_sent);
-    else       snprintf(out, n, "%s", TR("Not sent"));
+    if (_sent) textfit::fmt(out, n, TR("Sent %u x"), (unsigned)_sent);
+    else       textfit::copy(out, n, TR("Not sent"));
   }
   // `minutes` for a slow panel, where a line ticking every second is a refresh a second.
   void nextLine(char* out, int n, uint32_t now, bool minutes = false) const {
     const int next = nextSecs(now);
-    if (next < 0 && !advertMode()) snprintf(out, n, "%s", TR("No more sends"));
-    else if (next < 0)  snprintf(out, n, TR("Advert every %u min"), (unsigned)(beaconMs() / 60000UL));
-    else if (next < 60) snprintf(out, n, minutes ? TR("Next in <1 min") : TR("Next in %d s"), next);
-    else                snprintf(out, n, TR("Next in %d min"), (next + 59) / 60);
+    if (next < 0 && !advertMode()) textfit::copy(out, n, TR("No more sends"));
+    else if (next < 0)  textfit::fmt(out, n, TR("Advert every %u min"), (unsigned)(beaconMs() / 60000UL));
+    else if (next < 60) textfit::fmt(out, n, minutes ? TR("Next in <1 min") : TR("Next in %d s"), next);
+    else                textfit::fmt(out, n, TR("Next in %d min"), (next + 59) / 60);
   }
 
   // True when a message is due: the caller sends it and calls markSent().
@@ -150,11 +151,10 @@ public:
     Responder r = _resp[i];
     for (; i > 0; i--) _resp[i] = _resp[i - 1];   // to the front
     _resp[0] = r;
-    snprintf(_resp[0].name, sizeof(_resp[0].name), "%s", from);
+    textfit::copy(_resp[0].name, sizeof(_resp[0].name), from);
     const bool bare = said && !mecp_ack && strlen(text) == strlen(_prefs->sos_ack);
     if (!bare || !known) {   // the word alone adds nothing to what they said before
-      snprintf(_resp[0].text, sizeof(_resp[0].text), "%s", bare ? "" : text);
-      _resp[0].text[mesh::validUtf8PrefixLength(_resp[0].text, sizeof(_resp[0].text) - 1)] = '\0';   // cut off mid-character
+      textfit::copy(_resp[0].text, sizeof(_resp[0].text), bare ? "" : text);
     }
     _resp[0].at = now;
     return true;

@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Clock tools (Home > Clock): alarm, countdown timer, stopwatch and this
 // month's calendar -- ui-new's Tools > Clock on a touch screen (the calendar
 // as ui-new's e-ink has it under the clock). The alarm (NodePrefs alarm_*) and the
@@ -323,7 +324,7 @@ void UITask::buildClock() {
     char opts[48];
     int o = 0;
     for (uint8_t i = 0; i < NodePrefs::ALARM_REPEAT_COUNT; i++)
-      o += snprintf(opts + o, sizeof(opts) - o, "%s%s", i ? "\n" : "", i ? i18n::tr(NodePrefs::alarmRepeatLabel(i)) : TR("Once"));
+      o += textfit::fmt(opts + o, sizeof(opts) - o, "%s%s", i ? "\n" : "", i ? i18n::tr(NodePrefs::alarmRepeatLabel(i)) : TR("Once"));
     lv_obj_t* dd = choiceCreate(col, opts, NodePrefs::alarmRepeatIdxForMask(_prefs->alarm_repeat_mask), TR("Repeat"));
     lv_obj_set_width(dd, 112);
     lv_obj_add_event_cb(dd, onAlarmRepeat, LV_EVENT_VALUE_CHANGED, NULL);
@@ -343,7 +344,7 @@ void UITask::buildClock() {
     static const char* const LONG_MONTHS[] = { TRN("January"), TRN("February"), TRN("March"), TRN("April"), TRN("May"), TRN("June"), TRN("July"),
                                                TRN("August"), TRN("September"), TRN("October"), TRN("November"), TRN("December") };
     char title[24];   // the month on the header's right: the grid gets the height
-    snprintf(title, sizeof(title), "%s %d", i18n::tr(LONG_MONTHS[t.tm_mon]), t.tm_year + 1900);
+    textfit::fmt(title, sizeof(title), "%s %d", i18n::tr(LONG_MONTHS[t.tm_mon]), t.tm_year + 1900);
     if (_header) lv_obj_align(label(_header, title, THEME_FONT_TITLE, theme::TEXT_MUTED), LV_ALIGN_RIGHT_MID, -theme::PAD, 0);
     s_cal_tm = t;
     s_cal_marks = calmath::alarmDays(t, _prefs->alarm_on, _prefs->alarm_repeat_mask, _prefs->alarm_hour, _prefs->alarm_min);

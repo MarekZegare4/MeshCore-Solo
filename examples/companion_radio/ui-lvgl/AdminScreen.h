@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Remote admin of a repeater / room server (node detail > Admin, or the Home
 // tile's list) -- ui-new's Tools > Admin. The session (login with the saved
 // password, CLI round trips, timeouts, field table) is the UI Core's AdminSession; this draws it:
@@ -105,7 +106,7 @@ void UITask::buildAdminPick() {
         return;
       }
       char name[48];
-      snprintf(name, sizeof(name), "%s%s", contactctl::favourite(c) ? UI_SYMBOL_STAR "  " : "", c.name);
+      textfit::fmt(name, sizeof(name), "%s%s", contactctl::favourite(c) ? UI_SYMBOL_STAR "  " : "", c.name);
       rowSet(row, name, c.type == ADV_TYPE_ROOM ? TR("Room server") : TR("Repeater"));
     },
   };
@@ -169,7 +170,7 @@ void UITask::buildAdmin() {
   }
 
   static const char* TABS[admin::TAB_COUNT + 1];
-  for (int i = 0; i < admin::TAB_COUNT; i++) TABS[i] = admin::TAB_LABELS[i];
+  for (int i = 0; i < admin::TAB_COUNT; i++) TABS[i] = i18n::tr(admin::TAB_LABELS[i]);
   TABS[admin::TAB_COUNT] = "";
   s_tabs = segmented(body, TABS, s_tab, LV_PCT(100), theme::TAB_H, theme::SURFACE);
   lv_obj_add_event_cb(s_tabs, onAdminTab, LV_EVENT_VALUE_CHANGED, NULL);
@@ -184,7 +185,7 @@ void UITask::buildAdmin() {
     const admin::Field& f = admin::field(s_tab, i);
     const char* hint = f.isCustom() ? TR("Any CLI command") : f.isAction() ? nullptr
                      : f.isSetOnly() ? TR("Set a new one") : TR("Tap to read and change");
-    lv_obj_t* row = listRow(s_list, f.label, hint, onAdminRow, (void*)(uintptr_t)i);
+    lv_obj_t* row = listRow(s_list, i18n::tr(f.label), hint, onAdminRow, (void*)(uintptr_t)i);
     if (f.isAction() && admin::confirmPrompt(f))
       lv_obj_align(label(row, LV_SYMBOL_WARNING, THEME_FONT_SMALL, theme::TEXT_MUTED), LV_ALIGN_RIGHT_MID, -theme::PAD, 0);
   }
@@ -233,7 +234,7 @@ void UITask::adminRow(int row) {
   const char* prompt = admin::confirmPrompt(f);
   if (prompt) {   // takes the node out of service for a while: ask first
     s_confirm = &f;
-    confirmBody(navPopupPanel(prompt, false), TR("It's offline until it comes back."), f.label, onAdminValue, V_CONFIRM);
+    confirmBody(navPopupPanel(prompt, false), TR("It's offline until it comes back."), i18n::tr(f.label), onAdminValue, V_CONFIRM);
     return;
   }
   S.run(f);

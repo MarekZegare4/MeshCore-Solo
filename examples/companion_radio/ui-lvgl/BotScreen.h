@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Auto-reply bot settings (Home > Bot) -- ui-new's Tools > Bot. The rows and
 // their NodePrefs fields are ui-core/BotConfig.h; the bot runs in MyMesh.
 // Tabs Channel / Room / Direct / Other; switches inline, trigger / reply in a
@@ -145,7 +146,7 @@ void UITask::buildBot() {
       const uint32_t t = e.ts + (int32_t)tzMinAt(p, e.ts) * 60;
       static const char* const WHERE[] = { TRN("DM"), TRN("channel"), TRN("room") };
       char hd[64];
-      snprintf(hd, sizeof(hd), "%02u:%02u  %s  (%s)", (unsigned)(t / 3600 % 24), (unsigned)(t / 60 % 60),
+      textfit::fmt(hd, sizeof(hd), "%02u:%02u  %s  (%s)", (unsigned)(t / 3600 % 24), (unsigned)(t / 60 % 60),
                e.who[0] ? e.who : "?", i18n::tr(WHERE[e.where < 3 ? e.where : 0]));
       label(g, hd, THEME_FONT_SMALL, theme::TEXT_MUTED);
       lv_obj_t* q = label(g, e.req, THEME_FONT_SMALL, theme::TEXT);
@@ -195,10 +196,10 @@ void UITask::buildBot() {
     char val[48];
     int cap;
     if (const char* t = botcfg::text(p, r.kind, cap)) snprintf(val, sizeof(val), "%s", botcfg::shownText(t, botcfg::isTrigger(r.kind)));
-    else if (r.kind == botcfg::CHANNEL) { if (!botcfg::channelName(p, val, sizeof(val))) snprintf(val, sizeof(val), "%s", TR("(pick one)")); }
-    else if (r.kind == botcfg::ROOM)    { if (!botcfg::roomName(p, val, sizeof(val))) snprintf(val, sizeof(val), "%s", TR("(pick one)")); }
+    else if (r.kind == botcfg::CHANNEL) { if (!botcfg::channelName(p, val, sizeof(val))) textfit::copy(val, sizeof(val), TR("(pick one)")); }
+    else if (r.kind == botcfg::ROOM)    { if (!botcfg::roomName(p, val, sizeof(val))) textfit::copy(val, sizeof(val), TR("(pick one)")); }
     else if (cmd_off) botcmd::shown(*cmd_off, botcfg::actionsOn(p, r.kind), val, sizeof(val));
-    else if (botcfg::quietOff(p)) snprintf(val, sizeof(val), "%s", TR("Off"));
+    else if (botcfg::quietOff(p)) textfit::copy(val, sizeof(val), TR("Off"));
     else snprintf(val, sizeof(val), "%02d:00", botcfg::hour(p, r.kind));
     lv_obj_t* v = rowPick(row, val, botcfg::isHour(r.kind) ? 60 : cmd_off ? 80 : 150, onBotRow, (void*)(uintptr_t)i);
     if (cmd_off) s_allowed_lbl = v;
@@ -325,7 +326,7 @@ void UITask::botTextDone(bool ok) {
     int cap;
     char* t = botcfg::text(_prefs, botcfg::row(s_tab, s_row).kind, cap);
     if (t) {
-      snprintf(t, cap, "%s", lv_textarea_get_text(_nav_ta));
+      textfit::copy(t, cap, lv_textarea_get_text(_nav_ta));
       prefsSave();
     }
   }

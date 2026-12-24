@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Settings > Radio, the parts beyond the radio parameters -- ui-new's
 // Settings > Radio preset picker ("+ Save current..." / "- Delete preset...")
 // and Settings > Radio > Scope list:
@@ -51,8 +52,8 @@ void UITask::buildRadioExtras(lv_obj_t* body) {
   g = group(body, TR("SCOPE"));
   const ScopeList& sl = the_mesh.scopeList();
   char sub[48];
-  if (sl.count == 0) snprintf(sub, sizeof(sub), "%s", TR("None set up - messages go everywhere"));
-  else snprintf(sub, sizeof(sub), TR("Default: %s  (%u set up)"), sl.default_idx ? sl.name(sl.default_idx) : TR("no scope"),
+  if (sl.count == 0) textfit::copy(sub, sizeof(sub), TR("None set up - messages go everywhere"));
+  else textfit::fmt(sub, sizeof(sub), TR("Default: %s  (%u set up)"), sl.default_idx ? sl.name(sl.default_idx) : TR("no scope"),
                 (unsigned)sl.count);
   listRow(g, TR("Scopes"), sub, onOpenScopes, NULL);
 }
@@ -89,7 +90,7 @@ void UITask::presetAction(uint8_t act) {
       break;
     case P_DELETE: {
       char t[40];
-      snprintf(t, sizeof(t), TR("Delete %s?"), u.name);
+      textfit::fmt(t, sizeof(t), TR("Delete %s?"), u.name);
       confirmBody(navPopupPanel(t, false), TR("Removes the saved preset. The radio settings stay as they are."),
                   i18n::Join(LV_SYMBOL_TRASH "  ", TR("Delete")), onPresetAction, P_DELETE_GO);
       break;
@@ -123,7 +124,7 @@ void UITask::radioNameDone(bool ok) {
   using namespace radiox;
   if (!ok || !_nav_ta || !_prefs) { navClosePopup(); return; }
   char name[32];
-  snprintf(name, sizeof(name), "%s", lv_textarea_get_text(_nav_ta));
+  textfit::copy(name, sizeof(name), lv_textarea_get_text(_nav_ta));
   if (!name[0]) { showToast(TR("Name can't be empty")); return; }
   const char* toast = nullptr;
   if (s_naming == N_PRESET) {
@@ -197,7 +198,7 @@ void UITask::scopeAction(uint8_t act) {
     case S_DELETE: {
       if (s_scope == 0) break;
       char t[40];
-      snprintf(t, sizeof(t), TR("Delete %s?"), sl.name((uint8_t)s_scope));
+      textfit::fmt(t, sizeof(t), TR("Delete %s?"), sl.name((uint8_t)s_scope));
       confirmBody(navPopupPanel(t, false),
                   TR("Channels using it follow the default again. If it is the default, * becomes the default."),
                   i18n::Join(LV_SYMBOL_TRASH "  ", TR("Delete")), onScopeAction, S_DELETE_GO);

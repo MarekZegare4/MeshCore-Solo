@@ -10,6 +10,7 @@
 // Included by UITask.cpp.
 #if defined(PIN_GPIO1)
 
+#include "../TextFit.h"
 #include "InfoKit.h"
 #include <helpers/ui/DisplayDriver.h>
 #include <helpers/ui/UIScreen.h>
@@ -58,19 +59,19 @@ class GpioScreen : public UIScreen {
     switch (gpioModeOf(pin)) {
       case 1: {
         bool is_out = false, val = false;
-        if (_task->botGetGPIO(pin + 1, is_out, val)) strncpy(buf, val ? TR("Input (High)") : TR("Input (Low)"), n);
-        else strncpy(buf, TR("Input"), n);
+        if (_task->botGetGPIO(pin + 1, is_out, val)) textfit::copy(buf, n, val ? TR("Input (High)") : TR("Input (Low)"));
+        else textfit::copy(buf, n, TR("Input"));
         break;
       }
       case 2:
-      case 3: strncpy(buf, TR("Output"), n); break;
+      case 3: textfit::copy(buf, n, TR("Output")); break;
       case 4: {
         int mv = 0;
         if (_task->botGetGPIOAnalog(pin + 1, mv)) snprintf(buf, n, "%d mV", mv);
-        else strncpy(buf, TR("Analog"), n);
+        else textfit::copy(buf, n, TR("Analog"));
         break;
       }
-      default: strncpy(buf, TR("Off"), n); break;
+      default: textfit::copy(buf, n, TR("Off")); break;
     }
     buf[n - 1] = '\0';
   }
@@ -89,7 +90,7 @@ class GpioScreen : public UIScreen {
     _task->setGpioMode(pin + 1, next);
     const char* name = (next == 0) ? TR("Off") : (next == 1) ? TR("Input") : (next == 2) ? TR("Output") : TR("Analog");
     char msg[24];
-    snprintf(msg, sizeof(msg), TR("GPIO%d: %s"), pin + 1, name);
+    textfit::fmt(msg, sizeof(msg), TR("GPIO%d: %s"), pin + 1, name);
     _task->showAlert(msg, 800);
     buildItems();
   }
@@ -98,7 +99,7 @@ class GpioScreen : public UIScreen {
     bool on = (gpioModeOf(pin) == 3);
     _task->setGpioMode(pin + 1, on ? 2 : 3);
     char msg[24];
-    snprintf(msg, sizeof(msg), TR("GPIO%d: %s"), pin + 1, on ? TR("Off") : TR("On"));
+    textfit::fmt(msg, sizeof(msg), TR("GPIO%d: %s"), pin + 1, on ? TR("Off") : TR("On"));
     _task->showAlert(msg, 800);
   }
 

@@ -7,6 +7,7 @@
 //
 // Pure render helper; the caller supplies its own GPS fix + COG (from UITask).
 
+#include "../TextFit.h"
 #include <helpers/ui/DisplayDriver.h>
 #include "../GeoUtils.h"
 #include "../ui-core/EtaTracker.h"   // navview::EtaTracker (shared with ui-lvgl)
@@ -122,16 +123,16 @@ inline void draw(DisplayDriver& d,
     else           info::rose(d, dial_x, dial_y, dial_r, to_deg);
   }
   if (dial_r && cog_valid) {   // how far to turn says what "To" and "Hdg" leave to be subtracted
-    if (ahead) snprintf(line, sizeof(line), "%s", TR("Straight on"));
-    else       snprintf(line, sizeof(line), TR("Turn %c %d"), turn > 0 ? 'R' : 'L', turn > 0 ? turn : -turn);
+    if (ahead) textfit::copy(line, sizeof(line), TR("Straight on"));
+    else       textfit::fmt(line, sizeof(line), TR("Turn %c %d"), turn > 0 ? 'R' : 'L', turn > 0 ? turn : -turn);
     d.drawTextLeftAlign(2, y, line); y += step;
   }
-  snprintf(line, sizeof(line), TR("To:  %d %s"), to_deg, geo::bearingCardinal(to_deg));
+  textfit::fmt(line, sizeof(line), TR("To:  %d %s"), to_deg, geo::bearingCardinal(to_deg));
   d.drawTextLeftAlign(2, y, line); y += step;
 
   if (!(dial_r && cog_valid)) {
-    if (cog_valid) snprintf(line, sizeof(line), TR("Hdg: %d %s"), cog_deg, geo::bearingCardinal(cog_deg));
-    else           snprintf(line, sizeof(line), "%s", TR("Hdg: --"));
+    if (cog_valid) textfit::fmt(line, sizeof(line), TR("Hdg: %d %s"), cog_deg, geo::bearingCardinal(cog_deg));
+    else           textfit::copy(line, sizeof(line), TR("Hdg: --"));
     d.drawTextLeftAlign(2, y, line); y += step;
   }
 
@@ -143,9 +144,9 @@ inline void draw(DisplayDriver& d,
     char eta_s[12];
     if (eta->eta(to_km, eta_s, sizeof(eta_s))) {
       float spd = imperial ? eta->closing_kmh * 0.621371f : eta->closing_kmh;
-      snprintf(line, sizeof(line), TR("ETA: %s @%d%s"), eta_s, (int)(spd + 0.5f), imperial ? "mph" : "kmh");
+      textfit::fmt(line, sizeof(line), TR("ETA: %s @%d%s"), eta_s, (int)(spd + 0.5f), imperial ? "mph" : "kmh");
     } else {
-      snprintf(line, sizeof(line), "%s", TR("ETA: --"));
+      textfit::copy(line, sizeof(line), TR("ETA: --"));
     }
     d.drawTextLeftAlign(2, y, line); y += step;
   }

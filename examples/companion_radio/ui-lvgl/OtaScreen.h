@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Settings > System > Firmware update: one-button OTA from this fork's GitHub
 // Releases. The latest release's app image for this board (the asset whose
 // name ends in OTA_ASSET_SUFFIX, published by build-solo-firmwares.yml) is
@@ -77,7 +78,7 @@ static void check(HTTPClient& http, NetworkClientSecure& tls) {
   if (code != 200) {
     if (code == 404) fail(TR("No published release yet"));
     else if (code < 0) fail(HTTPClient::errorToString(code).c_str());
-    else { snprintf(s_msg, sizeof(s_msg), TR("GitHub answered %d"), code); s_state = FAILED; }
+    else { textfit::fmt(s_msg, sizeof(s_msg), TR("GitHub answered %d"), code); s_state = FAILED; }
     http.end();
     return;
   }
@@ -86,7 +87,7 @@ static void check(HTTPClient& http, NetworkClientSecure& tls) {
   const char* b = body.c_str();
   if (!jsonStr(b, "tag_name", s_latest, sizeof(s_latest))) { fail(TR("Unexpected answer from GitHub")); return; }
   const char* a = strstr(b, OTA_ASSET_SUFFIX "\"");   // the asset's "name" comes before its size / URL
-  if (!a) { snprintf(s_msg, sizeof(s_msg), TR("%s has no image for this device"), s_latest); s_state = FAILED; return; }
+  if (!a) { textfit::fmt(s_msg, sizeof(s_msg), TR("%s has no image for this device"), s_latest); s_state = FAILED; return; }
   const char* sz = strstr(a, "\"size\":");
   s_size = sz ? (uint32_t)strtoul(sz + 7, nullptr, 10) : 0;
   if (!jsonStr(a, "browser_download_url", s_url, sizeof(s_url)) || !s_size) { fail(TR("Unexpected answer from GitHub")); return; }
@@ -101,23 +102,23 @@ static void install(HTTPClient& http, NetworkClientSecure& tls) {
   int code = http.GET();   // github.com answers with a redirect to its download host
   if (code != 200) {
     if (code < 0) fail(HTTPClient::errorToString(code).c_str());
-    else { snprintf(s_msg, sizeof(s_msg), TR("Download answered %d"), code); s_state = FAILED; }
+    else { textfit::fmt(s_msg, sizeof(s_msg), TR("Download answered %d"), code); s_state = FAILED; }
     http.end();
     return;
   }
   int len = http.getSize();
   if (len <= 0 || (uint32_t)len != s_size) { fail(TR("Download size doesn't match the release")); http.end(); return; }
-  if (!Update.begin(len)) { snprintf(s_msg, sizeof(s_msg), TR("No room for the update: %s"), Update.errorString()); s_state = FAILED; http.end(); return; }
+  if (!Update.begin(len)) { textfit::fmt(s_msg, sizeof(s_msg), TR("No room for the update: %s"), Update.errorString()); s_state = FAILED; http.end(); return; }
   uint8_t* buf = (uint8_t*)heap_caps_malloc(4096, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   if (!buf) buf = (uint8_t*)malloc(4096);
   NetworkClient* in = http.getStreamPtr();
   uint32_t last_data = millis();
   bool ok = buf != nullptr;
-  if (!ok) snprintf(s_msg, sizeof(s_msg), "%s", TR("Out of memory"));
+  if (!ok) textfit::copy(s_msg, sizeof(s_msg), TR("Out of memory"));
   while (ok && s_written < (uint32_t)len) {
     size_t avail = in->available();
     if (!avail || (s_written == 0 && avail < 16)) {   // the header check below wants its 16 bytes in one read
-      if (!in->connected() || millis() - last_data > 20000) { snprintf(s_msg, sizeof(s_msg), "%s", TR("Download stalled")); ok = false; break; }
+      if (!in->connected() || millis() - last_data > 20000) { textfit::copy(s_msg, sizeof(s_msg), TR("Download stalled")); ok = false; break; }
       vTaskDelay(pdMS_TO_TICKS(5));
       continue;
     }
@@ -126,17 +127,17 @@ static void install(HTTPClient& http, NetworkClientSecure& tls) {
     last_data = millis();
     // The image header: ESP magic, and the chip (offset 12, little endian) must be this one.
     if (s_written == 0 && (n < 16 || buf[0] != 0xE9 || (buf[12] | (buf[13] << 8)) != CONFIG_IDF_FIRMWARE_CHIP_ID)) {
-      snprintf(s_msg, sizeof(s_msg), "%s", TR("Not a firmware image for this chip"));
+      textfit::copy(s_msg, sizeof(s_msg), TR("Not a firmware image for this chip"));
       ok = false;
       break;
     }
-    if (Update.write(buf, n) != (size_t)n) { snprintf(s_msg, sizeof(s_msg), TR("Flash write failed: %s"), Update.errorString()); ok = false; break; }
+    if (Update.write(buf, n) != (size_t)n) { textfit::fmt(s_msg, sizeof(s_msg), TR("Flash write failed: %s"), Update.errorString()); ok = false; break; }
     s_written += n;
   }
   free(buf);
   http.end();
   if (!ok) { Update.abort(); s_state = FAILED; return; }
-  if (!Update.end(true)) { snprintf(s_msg, sizeof(s_msg), TR("Image rejected: %s"), Update.errorString()); s_state = FAILED; return; }
+  if (!Update.end(true)) { textfit::fmt(s_msg, sizeof(s_msg), TR("Image rejected: %s"), Update.errorString()); s_state = FAILED; return; }
   s_state = DONE;
 }
 
@@ -202,7 +203,7 @@ void UITask::buildOta() {
   _ota_btn_lbl = lv_obj_get_child(_ota_btn, 0);
   {
     char note[200];
-    snprintf(note, sizeof(note), TR("From github.com/%s releases, over WiFi. About a minute; keep the device "
+    textfit::fmt(note, sizeof(note), TR("From github.com/%s releases, over WiFi. About a minute; keep the device "
                                     "charged. Settings, contacts and messages are kept."), OTA_REPO);
     groupNote(body, note);
   }
@@ -219,36 +220,36 @@ void UITask::refreshOta() {
   switch (s_state) {
     case IDLE:
 #if OTA_SUPPORTED
-      snprintf(st, sizeof(st), "%s", TR("Looks for a newer release on GitHub."));
+      textfit::copy(st, sizeof(st), TR("Looks for a newer release on GitHub."));
 #elif defined(SIM_PLATFORM)
-      snprintf(st, sizeof(st), "%s", TR("Not available in the simulator."));
+      textfit::copy(st, sizeof(st), TR("Not available in the simulator."));
       btn_on = false;
 #else
-      snprintf(st, sizeof(st), "%s", TR("Not available in this build (needs the Arduino-ESP32 3.x firmware line)."));
+      textfit::copy(st, sizeof(st), TR("Not available in this build (needs the Arduino-ESP32 3.x firmware line)."));
       btn_on = false;
 #endif
       break;
-    case CONNECTING: snprintf(st, sizeof(st), "%s", TR("Connecting to WiFi...")); btn_on = false; break;
-    case CHECKING:   snprintf(st, sizeof(st), "%s", TR("Asking GitHub for the latest release...")); btn_on = false; break;
+    case CONNECTING: textfit::copy(st, sizeof(st), TR("Connecting to WiFi...")); btn_on = false; break;
+    case CHECKING:   textfit::copy(st, sizeof(st), TR("Asking GitHub for the latest release...")); btn_on = false; break;
     case CHECKED:
       if (s_newer) {
-        snprintf(st, sizeof(st), TR("%s is available."), s_latest);
+        textfit::fmt(st, sizeof(st), TR("%s is available."), s_latest);
         static char b[48];
-        snprintf(b, sizeof(b), i18n::Join(LV_SYMBOL_DOWNLOAD "  ", TR("Install %s (%.1f MB)")), s_latest, s_size / 1048576.0);
+        textfit::fmt(b, sizeof(b), i18n::Join(LV_SYMBOL_DOWNLOAD "  ", TR("Install %s (%.1f MB)")), s_latest, s_size / 1048576.0);
         btn = b;
       } else {
-        snprintf(st, sizeof(st), TR("Up to date - the latest release is %s."), s_latest);
+        textfit::fmt(st, sizeof(st), TR("Up to date - the latest release is %s."), s_latest);
         btn = TR("Check again");
       }
       break;
     case INSTALLING:
-      snprintf(st, sizeof(st), TR("Installing %s: %lu of %lu KB. Don't turn the device off."), s_latest,
+      textfit::fmt(st, sizeof(st), TR("Installing %s: %lu of %lu KB. Don't turn the device off."), s_latest,
                (unsigned long)(s_written / 1024), (unsigned long)(s_size / 1024));
       bar = true; btn_on = false;
       if (s_size) lv_bar_set_value(_ota_bar, (int32_t)((uint64_t)s_written * 1000 / s_size), LV_ANIM_OFF);
       break;
     case DONE:
-      snprintf(st, sizeof(st), TR("Installed %s - restarting..."), s_latest);
+      textfit::fmt(st, sizeof(st), TR("Installed %s - restarting..."), s_latest);
       bar = true; btn_on = false;
       lv_bar_set_value(_ota_bar, 1000, LV_ANIM_OFF);
       break;

@@ -13,6 +13,7 @@
 // needs a new source filter or include path. It relies on the same globals the
 // frontend does (the_mesh, rtc_clock).
 
+#include "../TextFit.h"
 #include "Every.h"
 #include "MessageHistory.h"
 #include "../i18n/LangPack.h"   // the language pack, found at begin()
@@ -156,15 +157,15 @@ public:
     const SignalMeter::Reading r = signalNow();
     if (snr && m) snr[0] = 0;
     if (r.age < SignalMeter::STALE) {
-      snprintf(name, n, "%s", r.age == SignalMeter::NONE ? (compact ? TR("none 30m") : TR("none in 30 min")) : TR("none yet"));
+      textfit::copy(name, n, r.age == SignalMeter::NONE ? (compact ? TR("none 30m") : TR("none in 30 min")) : TR("none yet"));
       return false;
     }
     contactctl::hopName((uint8_t)((r.hash_len - 1) << 6 | 1), r.hash, 0, name, n);
     const unsigned mins = (unsigned)(r.ago_ms / 60000);
     if (snr && m) {
       if (compact) snprintf(snr, m, "%.1fdB %um", r.snr_x4 / 4.0f, mins);   // a 128 px row
-      else if (mins) snprintf(snr, m, TR("%.1f dB %u min ago"), r.snr_x4 / 4.0f, mins);
-      else      snprintf(snr, m, TR("%.1f dB just now"), r.snr_x4 / 4.0f);
+      else if (mins) textfit::fmt(snr, m, TR("%.1f dB %u min ago"), r.snr_x4 / 4.0f, mins);
+      else      textfit::fmt(snr, m, TR("%.1f dB just now"), r.snr_x4 / 4.0f);
     }
     return true;
   }
@@ -289,7 +290,7 @@ public:
     if (!the_mesh.sendGroupMessage(rtc_clock.getCurrentTime(), ch.channel,
                                    the_mesh.getNodeName(), text, strlen(text))) return false;
     char entry[MSG_TEXT_BUF];
-    snprintf(entry, sizeof(entry), "Me: %s", text);
+    textfit::fmt(entry, sizeof(entry), "Me: %s", text);
     int pos = addChannelMsg(channel_idx, entry, 0, nullptr, 0, true);
     if (pos >= 0) history.armChannelRelay(pos, the_mesh.lastChannelRelaySeq());
     history.setChUnread(channel_idx, 0);
@@ -393,13 +394,13 @@ public:
   static void clockBackSpan(char* b, int n, uint32_t back) {
     if (back < 5400) snprintf(b, n, "%lu min", (unsigned long)((back + 59) / 60));
     else if (back < 172800UL) snprintf(b, n, "%lu h", (unsigned long)((back + 1800) / 3600));
-    else { const unsigned long d = (back + 43200) / 86400; snprintf(b, n, TRP("%lu day", "%lu days", d), d); }
+    else { const unsigned long d = (back + 43200) / 86400; textfit::fmt(b, n, TRP("%lu day", "%lu days", d), d); }
   }
   // "Adverts, logins wait 20 min" for a clock set `back` seconds back.
   static void clockBackCost(char* b, int n, uint32_t back) {
     char span[16];
     clockBackSpan(span, sizeof(span), back);
-    snprintf(b, n, TR("Adverts, logins wait %s"), span);
+    textfit::fmt(b, n, TR("Adverts, logins wait %s"), span);
   }
   void setClock(uint32_t utc) { the_mesh.setClock(utc); }
   // The local date and time now, the clock's own fields; false while it isn't set.
@@ -492,7 +493,7 @@ public:
     // "ours". Someone else named "Me" gets quotes, so theirs stays theirs (a
     // bubble on the left, counted unread).
     char quoted[MSG_TEXT_BUF];
-    if (strncmp(text, "Me: ", 4) == 0) { snprintf(quoted, sizeof(quoted), "\"Me\"%s", text + 2); text = quoted; }
+    if (strncmp(text, "Me: ", 4) == 0) { textfit::fmt(quoted, sizeof(quoted), "\"Me\"%s", text + 2); text = quoted; }
     addChannelMsg(channel_idx, text, timestamp, pkt->path, (uint8_t)pkt->path_len);
     pushMessageArrived(UIEventType::channelMessage, channel_details.name, channel_idx);
     if (_prefs && (_prefs->sos_ch_mask & (1ULL << channel_idx))) {   // only where the SOS went

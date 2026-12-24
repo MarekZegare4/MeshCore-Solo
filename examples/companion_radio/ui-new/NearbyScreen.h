@@ -77,8 +77,8 @@ class RouteView {
     PathEditor& r = R();
     if (_seen_disc && !r.discovering() && r.discoverTries() > 0) {   // a discovery just ended
       char t[32];
-      if (r.discoverAnswered()) snprintf(t, sizeof(t), TR("%d/%d answered"), r.discoverAnswered(), r.discoverDone());
-      else snprintf(t, sizeof(t), "%s", TR("No answer"));
+      if (r.discoverAnswered()) textfit::fmt(t, sizeof(t), TR("%d/%d answered"), r.discoverAnswered(), r.discoverDone());
+      else textfit::copy(t, sizeof(t), TR("No answer"));
       _task->showAlert(t, 1500);
     }
     _seen_disc = r.discovering();
@@ -88,20 +88,20 @@ class RouteView {
     switch (r.state()) {
       case PathEditor::DONE: {
         int16_t w = 0;
-        if (r.worstX4(w)) snprintf(t, sizeof(t), TR("Weakest %d dB"), (int)lroundf(w / 4.0f));
+        if (r.worstX4(w)) textfit::fmt(t, sizeof(t), TR("Weakest %d dB"), (int)lroundf(w / 4.0f));
         else return;
         break;
       }
       case PathEditor::TIMEOUT:
-        snprintf(t, sizeof(t), "%s", r.count() ? TR("No reply: Find break") : TR("No reply"));
+        textfit::copy(t, sizeof(t), r.count() ? TR("No reply: Find break") : TR("No reply"));
         break;
       case PathEditor::PROBED:
-        if (r.reached() < r.count()) snprintf(t, sizeof(t), TR("Stops at %.14s"), r.nodeName(r.reached() + 1));
-        else if (r.toNode()) snprintf(t, sizeof(t), "%s", TR("Node not repeating?"));
-        else snprintf(t, sizeof(t), "%s", TR("All answered"));
+        if (r.reached() < r.count()) textfit::fmt(t, sizeof(t), TR("Stops at %.14s"), r.nodeName(r.reached() + 1));
+        else if (r.toNode()) textfit::copy(t, sizeof(t), TR("Node not repeating?"));
+        else textfit::copy(t, sizeof(t), TR("All answered"));
         break;
       case PathEditor::FAILED:
-        snprintf(t, sizeof(t), "%s", r.failure() == PathEditor::FAIL_NO_KEY ? TR("Repeater key unknown")
+        textfit::copy(t, sizeof(t), r.failure() == PathEditor::FAIL_NO_KEY ? TR("Repeater key unknown")
                                    : r.failure() == PathEditor::FAIL_BUSY ? TR("Busy, try again")
                                    : r.failure() == PathEditor::FAIL_EMPTY ? TR("Nothing to trace") : TR("Send failed"));
         break;
@@ -146,13 +146,13 @@ public:
     char title[32];
     switch (r.state()) {
       case PathEditor::RUNNING:
-        if (r.probing()) snprintf(title, sizeof(title), TR("Probe %d/%d"), r.links() + 1, n);
-        else snprintf(title, sizeof(title), "%s", TR("Tracing..."));
+        if (r.probing()) textfit::fmt(title, sizeof(title), TR("Probe %d/%d"), r.links() + 1, n);
+        else textfit::copy(title, sizeof(title), TR("Tracing..."));
         break;
       case PathEditor::DONE:    snprintf(title, sizeof(title), "OK %lums", (unsigned long)r.rttMs()); break;
-      case PathEditor::TIMEOUT: snprintf(title, sizeof(title), "%s", TR("No reply")); break;
-      case PathEditor::PROBED:  snprintf(title, sizeof(title), TR("Reached %d/%d"), r.reached(), n); break;
-      case PathEditor::FAILED:  snprintf(title, sizeof(title), "%s", TR("Can't trace")); break;
+      case PathEditor::TIMEOUT: textfit::copy(title, sizeof(title), TR("No reply")); break;
+      case PathEditor::PROBED:  textfit::fmt(title, sizeof(title), TR("Reached %d/%d"), r.reached(), n); break;
+      case PathEditor::FAILED:  textfit::copy(title, sizeof(title), TR("Can't trace")); break;
       default:                  textfit::fmt(title, sizeof(title), "%s%s", r.edited() ? "*" : "", r.targetName());
     }
     drawScreenHeader(display, title, -1, 0, true, false);
@@ -166,7 +166,7 @@ public:
       int16_t o, b;
       switch (kind[idx]) {
         case R_HOP:
-          snprintf(left, sizeof(left), "%d %s", idx + 1, r.hop(idx).name);
+          textfit::fmt(left, sizeof(left), "%d %s", idx + 1, r.hop(idx).name);
           if (r.linkSnrX4(idx + 1, o, b)) linkText(right, sizeof(right), o, b);
           else if (idx + 1 == stop) snprintf(right, sizeof(right), "x");
           else if (r.hop(idx).known < 4) snprintf(right, sizeof(right), "?");
@@ -177,17 +177,17 @@ public:
           else if (r.linkSnrX4(n + 1, o, b)) linkText(right, sizeof(right), o, b);
           else if (stop == n + 1) snprintf(right, sizeof(right), "x");
           break;
-        case R_ADD:     snprintf(left, sizeof(left), "%s", TR("+ Add repeater")); break;
-        case R_TRACE:   snprintf(left, sizeof(left), "%s", r.state() == PathEditor::RUNNING ? TR("Stop") : TR("Trace")); break;
-        case R_PROBE:   snprintf(left, sizeof(left), "%s", TR("Find break")); break;
-        case R_TO_NODE: snprintf(left, sizeof(left), "%s", TR("To node")); snprintf(right, sizeof(right), "%s", r.toNode() ? TR("ON") : TR("OFF")); break;
-        case R_SAVE:    snprintf(left, sizeof(left), "%s", n ? TR("Save path") : TR("Save direct")); break;
-        case R_KEEP:    snprintf(left, sizeof(left), "%s", TR("Keep path")); snprintf(right, sizeof(right), "%s", r.pinned() ? TR("ON") : TR("OFF")); break;
+        case R_ADD:     textfit::copy(left, sizeof(left), TR("+ Add repeater")); break;
+        case R_TRACE:   textfit::copy(left, sizeof(left), r.state() == PathEditor::RUNNING ? TR("Stop") : TR("Trace")); break;
+        case R_PROBE:   textfit::copy(left, sizeof(left), TR("Find break")); break;
+        case R_TO_NODE: textfit::copy(left, sizeof(left), TR("To node")); textfit::copy(right, sizeof(right), r.toNode() ? TR("ON") : TR("OFF")); break;
+        case R_SAVE:    textfit::copy(left, sizeof(left), n ? TR("Save path") : TR("Save direct")); break;
+        case R_KEEP:    textfit::copy(left, sizeof(left), TR("Keep path")); textfit::copy(right, sizeof(right), r.pinned() ? TR("ON") : TR("OFF")); break;
         case R_DISCOVER:
-          if (r.discoverWaiting()) snprintf(left, sizeof(left), TR("Discover %d/%d..."), r.discoverTry(), r.discoverTries());
-          else if (r.discovering()) snprintf(left, sizeof(left), TR("Next try %ds"), r.discoverNextIn());
-          else snprintf(left, sizeof(left), "%s", TR("Discover"));
-          snprintf(right, sizeof(right), "%s", r.discovering() ? TR("Stop") : _tries == 0 ? TR("1 try") : _tries == 1 ? TR("3 tries") : TR("5 tries"));
+          if (r.discoverWaiting()) textfit::fmt(left, sizeof(left), TR("Discover %d/%d..."), r.discoverTry(), r.discoverTries());
+          else if (r.discovering()) textfit::fmt(left, sizeof(left), TR("Next try %ds"), r.discoverNextIn());
+          else textfit::copy(left, sizeof(left), TR("Discover"));
+          textfit::copy(right, sizeof(right), r.discovering() ? TR("Stop") : _tries == 0 ? TR("1 try") : _tries == 1 ? TR("3 tries") : TR("5 tries"));
           break;
         case R_FOUND: {
           const int f = foundIndex(kind, idx);
@@ -404,8 +404,8 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   static void fmtAge(char* buf, int n, uint32_t lastmod) {
     char s[8];
     geo::fmtAgeShort(s, sizeof(s), rtc_clock.getCurrentTime(), lastmod);
-    if (!s[0]) { snprintf(buf, n, "%s", TR("unknown")); return; }
-    snprintf(buf, n, TR("%s ago"), s);
+    if (!s[0]) { textfit::copy(buf, n, TR("unknown")); return; }
+    textfit::fmt(buf, n, TR("%s ago"), s);
   }
 
   // The selected entry, or nullptr when the list is empty.
@@ -430,8 +430,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     if (saved_contact) memcpy(saved_key, _entries[_sel].pub_key, PUB_KEY_SIZE);
     char saved_name[sizeof(_entries[0].name)]; saved_name[0] = '\0';
     if (_sel < _count) {
-      strncpy(saved_name, _entries[_sel].name, sizeof(saved_name) - 1);
-      saved_name[sizeof(saved_name) - 1] = '\0';
+      textfit::copy(saved_name, sizeof(saved_name), _entries[_sel].name);
     }
     refreshStored();
     int i = saved_contact ? findContact(saved_key)
@@ -485,7 +484,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       _task->clearFavouriteSlot(slot);
       the_mesh.savePrefs();
       char alert[24];
-      snprintf(alert, sizeof(alert), TR("Unpinned (slot %d)"), slot + 1);
+      textfit::fmt(alert, sizeof(alert), TR("Unpinned (slot %d)"), slot + 1);
       _task->showAlert(alert, 1000);
       return;
     }
@@ -494,7 +493,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
         _task->setFavouriteSlot(s, pub_key);
         the_mesh.savePrefs();
         char alert[24];
-        snprintf(alert, sizeof(alert), TR("Pinned to slot %d"), s + 1);
+        textfit::fmt(alert, sizeof(alert), TR("Pinned to slot %d"), s + 1);
         _task->showAlert(alert, 1000);
         return;
       }
@@ -554,12 +553,12 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
 
   void startPingForKey(const uint8_t* pub_key) {
     resetPingLines();
-    snprintf(_ping_time_str, sizeof(_ping_time_str), "%s", TR("RTT: ..."));
+    textfit::copy(_ping_time_str, sizeof(_ping_time_str), TR("RTT: ..."));
     if (_task && _task->startPing(pub_key)) {
       _pinging = true;
       _ping_started_ms = millis();
     } else {
-      snprintf(_ping_time_str, sizeof(_ping_time_str), "%s", TR("RTT: send fail"));
+      textfit::copy(_ping_time_str, sizeof(_ping_time_str), TR("RTT: send fail"));
     }
     if (_ping_menu.active) rebuildPingMenu();   // surface "RTT: ..." immediately
   }
@@ -575,15 +574,15 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       if (rtt > 0 && rtt < 10000) {
         snprintf(_ping_time_str, sizeof(_ping_time_str), "RTT: %lums", (unsigned long)rtt);
       } else {
-        snprintf(_ping_time_str, sizeof(_ping_time_str), "%s", TR("RTT: timeout"));
+        textfit::copy(_ping_time_str, sizeof(_ping_time_str), TR("RTT: timeout"));
       }
       if (snr_out != 0)
-        snprintf(_ping_snr_out_str, sizeof(_ping_snr_out_str), TR("SNR out: %.1f"), snr_out / 4.0f);
+        textfit::fmt(_ping_snr_out_str, sizeof(_ping_snr_out_str), TR("SNR out: %.1f"), snr_out / 4.0f);
       if (snr_back != 0)
-        snprintf(_ping_snr_back_str, sizeof(_ping_snr_back_str), TR("SNR back: %.1f"), snr_back / 4.0f);
+        textfit::fmt(_ping_snr_back_str, sizeof(_ping_snr_back_str), TR("SNR back: %.1f"), snr_back / 4.0f);
       _pinging = false;
     } else if (_pinging && millis() - _ping_started_ms >= _task->pingTimeoutMs()) {
-      snprintf(_ping_time_str, sizeof(_ping_time_str), "%s", TR("RTT: timeout"));
+      textfit::copy(_ping_time_str, sizeof(_ping_time_str), TR("RTT: timeout"));
       _ping_snr_out_str[0] = '\0';
       _ping_snr_back_str[0] = '\0';
       _pinging = false;
@@ -608,7 +607,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
 
   // ── action menu (Hold Enter) — same everywhere ──────────────────────────────
   void buildSortLabel() {
-    snprintf(_sort_label, sizeof(_sort_label),
+    textfit::fmt(_sort_label, sizeof(_sort_label),
              TR("Sort: %s"), _sort == SORT_TIME ? TR("Recent") : TR("Dist"));
   }
 
@@ -618,8 +617,8 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     return e && ((e->contact_idx >= 0) || (_source == SRC_SCAN && e->is_known));
   }
 
-  char _fav_label[12];   // "Fav: ON" / "Fav: OFF" -- rewritten in place by L/R
-  char _flow_label[12];  // "Flow: ON" / "Flow: OFF" -- the map's packet flow
+  char _fav_label[20];   // "Fav: ON" / "Fav: OFF" -- rewritten in place by L/R
+  char _flow_label[24];  // "Flow: ON" / "Flow: OFF" -- the map's packet flow
   char _pin_label[24];   // "Pin to dial" / "Unpin (slot N)" -- _menu stores the pointer
   char _telem_label[20]; // "Telem: ..." -- rewritten in place by L/R
 
@@ -637,7 +636,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   }
   void buildTelemLabel(uint8_t perms) {
     static const char* const NAMES[5] = { TRN("None"), TRN("Status"), TRN("Stat+loc"), TRN("Stat+sens"), TRN("All") };
-    snprintf(_telem_label, sizeof(_telem_label), TR("Telem: %s"), i18n::tr(NAMES[telemStep(perms)]));
+    textfit::fmt(_telem_label, sizeof(_telem_label), TR("Telem: %s"), i18n::tr(NAMES[telemStep(perms)]));
   }
 
   void openActionMenu() {
@@ -678,13 +677,13 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     if (has_gps) add(TR("Set as target"), ACT_LOCATOR);
     if (can_add)            add(TR("Add contact"), ACT_ADD);
     if (is_contact && has_key) {
-      snprintf(_fav_label, sizeof(_fav_label), "%s", e->fav ? TR("Fav: ON") : TR("Fav: OFF"));
+      textfit::copy(_fav_label, sizeof(_fav_label), e->fav ? TR("Fav: ON") : TR("Fav: OFF"));
       addValue(_fav_label, ACT_FAV);
     }
     if (is_contact && has_key) {
-      if (is_pinned) snprintf(_pin_label, sizeof(_pin_label), TR("Unpin (slot %d)"),
+      if (is_pinned) textfit::fmt(_pin_label, sizeof(_pin_label), TR("Unpin (slot %d)"),
                               _task->findFavouriteSlot(e->pub_key) + 1);
-      else           snprintf(_pin_label, sizeof(_pin_label), "%s", TR("Pin to dial"));
+      else           textfit::copy(_pin_label, sizeof(_pin_label), TR("Pin to dial"));
       add(_pin_label, ACT_PIN);
     }
     // A saved contact (not a scan row): its telemetry permissions -- only where
@@ -711,7 +710,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     if (!e || !e->has_key) return;
     bool now_fav = !e->fav;
     if (!contactctl::setFavourite(e->pub_key, now_fav)) return;
-    snprintf(_fav_label, sizeof(_fav_label), "%s", now_fav ? TR("Fav: ON") : TR("Fav: OFF"));
+    textfit::copy(_fav_label, sizeof(_fav_label), now_fav ? TR("Fav: ON") : TR("Fav: OFF"));
     refreshKeepingSelection();
   }
 
@@ -719,7 +718,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   // are two-state, so LEFT and RIGHT do the same there; Telem steps by `dir`.
   void buildFlowLabel() {
     NodePrefs* p = _task->getNodePrefs();
-    snprintf(_flow_label, sizeof(_flow_label), TR("Flow: %s"), p && p->flow_show ? TR("ON") : TR("OFF"));
+    textfit::fmt(_flow_label, sizeof(_flow_label), TR("Flow: %s"), p && p->flow_show ? TR("ON") : TR("OFF"));
   }
 
   void cycleMenuValue(int i, int dir = 1) {
@@ -862,7 +861,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     const int tx = x0 + 2;
     int step = display.lineStep();
     if (step * 5 > bottom - top) step = (bottom - top) / 5;
-    char buf[32];
+    char buf[48];
     // Without a line to spare for the path (the OLED), the position takes one
     // row, unlabelled: then there are five rows either way.
     const bool one_pos = top + step * 5 + display.getLineHeight() > bottom;
@@ -870,9 +869,9 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       geo::fmtLatLon(buf, sizeof(buf), e.lat_e6, e.lon_e6);
       display.drawTextEllipsized(tx, top, w - 4, buf);
     } else {
-      snprintf(buf, sizeof(buf), TR("Lat: %.5f"), e.lat_e6 / 1e6);
+      textfit::fmt(buf, sizeof(buf), TR("Lat: %.5f"), e.lat_e6 / 1e6);
       display.setCursor(tx, top); display.print(buf);
-      snprintf(buf, sizeof(buf), TR("Lon: %.5f"), e.lon_e6 / 1e6);
+      textfit::fmt(buf, sizeof(buf), TR("Lon: %.5f"), e.lon_e6 / 1e6);
       display.setCursor(tx, top + step); display.print(buf);
     }
     const int r0 = one_pos ? -1 : 0;   // the rows under the position move up one
@@ -881,21 +880,21 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       char dist[12];
       geo::fmtDist(dist, sizeof(dist), e.dist_km, useImperial());
       int az = geo::bearingDeg(_own_lat, _own_lon, e.lat_e6, e.lon_e6);
-      snprintf(buf, sizeof(buf), TR("Dist: %s %s"), dist, geo::bearingCardinal(az));
+      textfit::fmt(buf, sizeof(buf), TR("Dist: %s %s"), dist, geo::bearingCardinal(az));
     } else {
-      snprintf(buf, sizeof(buf), "%s", TR("Dist: no GPS"));
+      textfit::copy(buf, sizeof(buf), TR("Dist: no GPS"));
     }
     display.setCursor(tx, top + step * (2 + r0)); display.print(buf);
-    snprintf(buf, sizeof(buf), TR("Type: %s"), i18n::tr(typeName(e.type)));
+    textfit::fmt(buf, sizeof(buf), TR("Type: %s"), i18n::tr(typeName(e.type)));
     display.setCursor(tx, top + step * (3 + r0)); display.print(buf);
     char age[16];
     fmtAge(age, sizeof(age), e.lastmod);
     // For a live [LOC] row, label the timestamp as a position share and note
     // whether the sender's identity is verified (DM) or name-only (channel).
-    if (e.is_live) snprintf(buf, sizeof(buf), TR("Sharing pos: %s %s"), age, e.live_verified ? TR("(DM)") : TR("(chan)"));
-    else if (e.hops == 0) snprintf(buf, sizeof(buf), TR("Seen: %s, direct"), age);   // its advert's hops
-    else if (e.hops > 0)  snprintf(buf, sizeof(buf), TRP("Seen: %s, %d hop", "Seen: %s, %d hops", e.hops), age, e.hops);
-    else                  snprintf(buf, sizeof(buf), TR("Seen: %s"), age);
+    if (e.is_live) textfit::fmt(buf, sizeof(buf), TR("Sharing pos: %s %s"), age, e.live_verified ? TR("(DM)") : TR("(chan)"));
+    else if (e.hops == 0) textfit::fmt(buf, sizeof(buf), TR("Seen: %s, direct"), age);   // its advert's hops
+    else if (e.hops > 0)  textfit::fmt(buf, sizeof(buf), TRP("Seen: %s, %d hop", "Seen: %s, %d hops", e.hops), age, e.hops);
+    else                  textfit::fmt(buf, sizeof(buf), TR("Seen: %s"), age);
     display.drawTextEllipsized(tx, top + step * (4 + r0), w - 4, buf);
 
     const int lh = display.getLineHeight();
@@ -922,8 +921,8 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
           if (k == 0 || k == shown + 1) display.fillRect(x + 1, cy - r + 1, 2 * r - 1, 2 * r - 1);
           x += 2 * r + 1 + gap;
         }
-        if (hops == 0) snprintf(buf, sizeof(buf), "%s", TR("direct"));
-        else snprintf(buf, sizeof(buf), TRP("%d hop", "%d hops", hops), hops);
+        if (hops == 0) textfit::copy(buf, sizeof(buf), TR("direct"));
+        else textfit::fmt(buf, sizeof(buf), TRP("%d hop", "%d hops", hops), hops);
         display.setCursor(x, y);
         display.print(buf);
       }
@@ -1176,8 +1175,8 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     if (dkm < 0.0f && me) dkm = geo::haversineKm(mla, mlo, sel.lat_e6, sel.lon_e6);
     if (dkm >= 0.0f) geo::fmtDist(dist, sizeof(dist), dkm, useImperial(), true);
     char name[40];
-    if (near > 0) snprintf(name, sizeof(name), "%s +%d", sel.name, near);
-    else          snprintf(name, sizeof(name), "%s", sel.name);
+    if (near > 0) textfit::fmt(name, sizeof(name), "%s +%d", sel.name, near);
+    else          textfit::copy(name, sizeof(name), sel.name);
     if (wide) {
       renderMapPane(d, sel, name, dist, me ? geo::bearingDeg(mla, mlo, sel.lat_e6, sel.lon_e6) : -1, mw);
       return;
@@ -1218,17 +1217,17 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       else          snprintf(buf, sizeof(buf), "%s", dist);
       d.drawTextEllipsized(px, y, pw, buf); y += step;
     }
-    snprintf(buf, sizeof(buf), "%s", i18n::tr(typeName(e.type)));
+    textfit::copy(buf, sizeof(buf), i18n::tr(typeName(e.type)));
     d.drawTextEllipsized(px, y, pw, buf); y += step;
     char age[16];
     fmtAge(age, sizeof(age), e.lastmod);
-    snprintf(buf, sizeof(buf), "%s %s", e.is_live ? TR("Sharing") : TR("Seen"), age);
+    textfit::fmt(buf, sizeof(buf), "%s %s", e.is_live ? TR("Sharing") : TR("Seen"), age);
     d.drawTextEllipsized(px, y, pw, buf); y += step;
     ContactInfo ci;
     if (e.contact_idx >= 0 && the_mesh.getContactByIdx(e.contact_idx, ci)) {
-      if (ci.out_path_len == 0xFF) snprintf(buf, sizeof(buf), "%s", TR("Path: flood"));
-      else if ((ci.out_path_len & 63) == 0) snprintf(buf, sizeof(buf), "%s", TR("Path: direct"));
-      else snprintf(buf, sizeof(buf), TRP("Path: %d hop", "Path: %d hops", ci.out_path_len & 63), ci.out_path_len & 63);
+      if (ci.out_path_len == 0xFF) textfit::copy(buf, sizeof(buf), TR("Path: flood"));
+      else if ((ci.out_path_len & 63) == 0) textfit::copy(buf, sizeof(buf), TR("Path: direct"));
+      else textfit::fmt(buf, sizeof(buf), TRP("Path: %d hop", "Path: %d hops", ci.out_path_len & 63), ci.out_path_len & 63);
       d.drawTextEllipsized(px, y, pw, buf); y += step;
     }
 
@@ -1276,8 +1275,8 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     const int hdr = display.listStart();   // content top (gap below the header separator)
 
     char label[32];
-    if (e.name[0]) { strncpy(label, e.name, 31); label[31] = '\0'; }
-    else           { snprintf(label, sizeof(label), "[%s]", i18n::tr(typeName(e.type))); }
+    if (e.name[0]) { textfit::copy(label, 32, e.name); }
+    else           { textfit::fmt(label, sizeof(label), "[%s]", i18n::tr(typeName(e.type))); }
     display.drawInvertedHeader(label, true, ctxMenuOpen());
 
     char b64[48];
@@ -1299,12 +1298,12 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     int step = display.lineStep();
     if (step * 5 > display.height() - hdr) step = (display.height() - hdr) / 5;
     char buf[32];
-    snprintf(buf, sizeof(buf), TR("RSSI: %d dBm"), (int)e.rssi);
+    textfit::fmt(buf, sizeof(buf), TR("RSSI: %d dBm"), (int)e.rssi);
     display.setCursor(2, hdr + step);     display.print(buf);
-    snprintf(buf, sizeof(buf), TR("SNR:  %.1f dB"), e.snr_x4 / 4.0f);
+    textfit::fmt(buf, sizeof(buf), TR("SNR:  %.1f dB"), e.snr_x4 / 4.0f);
     display.setCursor(2, hdr + step * 2); display.print(buf);
     drawSignalBars(display, display.width() - 2, hdr + step * 2, e.snr_x4);          // how we hear them
-    snprintf(buf, sizeof(buf), TR("Rem:  %.1f dB"), e.remote_snr_x4 / 4.0f);
+    textfit::fmt(buf, sizeof(buf), TR("Rem:  %.1f dB"), e.remote_snr_x4 / 4.0f);
     display.setCursor(2, hdr + step * 3); display.print(buf);
     drawSignalBars(display, display.width() - 2, hdr + step * 3, e.remote_snr_x4);   // how they hear us
     display.setCursor(2, hdr + step * 4);
@@ -1446,11 +1445,11 @@ public:
       char title[28];
       const char* base = _scanning ? TR("Scanning") : TR("Scan");
       if (flt) {
-        if (!_scanning && _count == 0) snprintf(title, sizeof(title), TR("Scan %s: none"), flt);
+        if (!_scanning && _count == 0) textfit::fmt(title, sizeof(title), TR("Scan %s: none"), flt);
         else                           snprintf(title, sizeof(title), "%s %s (%d)", base, flt, _count);
-      } else if (_scanning)            snprintf(title, sizeof(title), TR("Scanning (%d)"), _count);
-      else if (_count == 0)            snprintf(title, sizeof(title), "%s", TR("Scan: none"));
-      else                             snprintf(title, sizeof(title), TR("Scan (%d)"), _count);
+      } else if (_scanning)            textfit::fmt(title, sizeof(title), TR("Scanning (%d)"), _count);
+      else if (_count == 0)            textfit::copy(title, sizeof(title), TR("Scan: none"));
+      else                             textfit::fmt(title, sizeof(title), TR("Scan (%d)"), _count);
       drawScreenHeader(display, title, -1, 0, true, ctxMenuOpen());
     } else {
       // Stored list: the filter is a visible tab strip (LEFT/RIGHT switches tabs).
@@ -1467,14 +1466,14 @@ public:
           if (mq_delay <= 0 || r < mq_delay) mq_delay = r;
           msg = nullptr;
         }
-        else if (flt)  { snprintf(empty, sizeof(empty), TR("No %s nodes"), flt); msg = empty; }
+        else if (flt)  { textfit::fmt(empty, sizeof(empty), TR("No %s nodes"), flt); msg = empty; }
         else             msg = TR("No nodes found");
         if (msg) display.drawTextCentered(display.width() / 2, display.height() / 2, msg);
       } else {
         const char* hint;
-        if (_pick_admin_target && !flt) { snprintf(empty, sizeof(empty), "%s", TR("Nothing to admin")); hint = TR("Repeaters & rooms"); }
-        else if (flt) { snprintf(empty, sizeof(empty), TR("No %s contacts"), flt); hint = _task->oneButtonUi() ? TR("Click: next filter") : TR("Left/Right: filter"); }
-        else          { snprintf(empty, sizeof(empty), "%s", TR("No contacts found"));   hint = _task->oneButtonUi() ? TR("Hold: discover") : TR("Enter: discover");}
+        if (_pick_admin_target && !flt) { textfit::copy(empty, sizeof(empty), TR("Nothing to admin")); hint = TR("Repeaters & rooms"); }
+        else if (flt) { textfit::fmt(empty, sizeof(empty), TR("No %s contacts"), flt); hint = _task->oneButtonUi() ? TR("Click: next filter") : TR("Left/Right: filter"); }
+        else          { textfit::copy(empty, sizeof(empty), TR("No contacts found"));   hint = _task->oneButtonUi() ? TR("Hold: discover") : TR("Enter: discover");}
         display.drawTextCentered(display.width() / 2, display.height() / 2 - display.lineStep() / 2, empty);
         display.drawTextCentered(display.width() / 2, display.height() / 2 + display.lineStep() / 2, hint);
       }
@@ -1526,7 +1525,7 @@ public:
 
         display.translateUTF8ToBlocks(filt, e.name, sizeof(filt));
         if (_source == SRC_SCAN && !e.name[0]) {  // unknown node → "[Type]"
-          snprintf(filt, sizeof(filt), "[%s]", i18n::tr(typeName(e.type)));
+          textfit::fmt(filt, sizeof(filt), "[%s]", i18n::tr(typeName(e.type)));
         }
         const int name_right = lw - reserve - 2 - rw - display.getCharWidth();
         int mqr = display.drawTextEllipsized(tx, y, name_right > tx ? name_right - tx : 0, filt, sel);

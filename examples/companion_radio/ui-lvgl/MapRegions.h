@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Map tools > Vector regions: the region packs on the card (/vmap/*.vpk,
 // map/VectorPacks.h, made with tools/maps/osm_vector.py --pack): show one on
 // the map, delete it.
@@ -39,7 +40,7 @@ void UITask::mapRegionsPopup() {
       const mapview::VectorPacks::Pack& p = mapview::s_vpacks.at(i);
       char sub[48], mb[16];
       fmtMB(mb, sizeof(mb), p.size);
-      snprintf(sub, sizeof(sub), "%s%s", mb, (p.flags & mapview::VectorPacks::F_CONTOURS) ? TR("  -  contours") : "");
+      textfit::fmt(sub, sizeof(sub), "%s%s", mb, (p.flags & mapview::VectorPacks::F_CONTOURS) ? TR("  -  contours") : "");
       listRow(g, p.name[0] ? p.name : p.file, sub, onPack, (void*)(intptr_t)i);
     }
   }
@@ -55,7 +56,7 @@ void UITask::mapRegionPopup(int idx) {
   lv_obj_t* panel = navPopupPanel(p.name[0] ? p.name : p.file, false);
   char info[128], mb[16];
   fmtMB(mb, sizeof(mb), p.size);
-  snprintf(info, sizeof(info), TR("%s, zoom %d-18%s\n%s"), mb, p.zmin, (p.flags & mapview::VectorPacks::F_CONTOURS) ? TR(", contours") : "", p.file);
+  textfit::fmt(info, sizeof(info), TR("%s, zoom %d-18%s\n%s"), mb, p.zmin, (p.flags & mapview::VectorPacks::F_CONTOURS) ? TR(", contours") : "", p.file);
   noteLabel(panel, info, THEME_FONT_SMALL, theme::TEXT);
   lv_obj_t* r = buttonBar(panel);
   actButton(r, i18n::Join(UI_SYMBOL_MAP " ", TR("Show")), A_SHOW, true);

@@ -12,6 +12,7 @@
 //   - hex key: the exact 32 hex chars, e.g. from a channel QR (docs/qr_codes.md).
 // A hashtag channel "#topic" uses "#topic" itself as the passphrase.
 
+#include "../TextFit.h"
 #include <Utils.h>
 #include "Favourites.h"
 #include "../i18n/I18n.h"
@@ -99,7 +100,7 @@ static Result save(int idx, const char* name, const uint8_t secret[32]) {
   if (secretInUse(secret, idx)) return EXISTS;
   ChannelDetails ch;
   memset(&ch, 0, sizeof(ch));
-  strncpy(ch.name, name, sizeof(ch.name) - 1);
+  textfit::copy(ch.name, sizeof(ch.name), name);
   memcpy(ch.channel.secret, secret, sizeof(ch.channel.secret));
   return the_mesh.setChannelLocal((uint8_t)idx, ch) ? OK : FAILED;
 }

@@ -17,6 +17,7 @@
 #include <algorithm>
 #include "../PlannedRoute.h"
 #include "../TextFit.h"
+#include "JsonText.h"   // putUtf8
 #include "../i18n/I18n.h"
 
 namespace gpximport {
@@ -60,6 +61,33 @@ static bool attr(const char* tag, const char* end, const char* name, double& out
   return false;
 }
 
+// XML text into n bytes: &amp; and its kind, &#322; and &#x142; as the letters
+// they stand for, blanks off both ends, cut on a whole character.
+static void xmlText(char* out, size_t n, const char* s, size_t len) {
+  static const struct { const char* name; char c; } ENT[] = { { "amp;", '&' }, { "lt;", '<' }, { "gt;", '>' }, { "quot;", '"' }, { "apos;", '\'' } };
+  auto blank = [](char c) { return c == ' ' || c == '\n' || c == '\r' || c == '\t'; };
+  while (len && blank(*s)) { s++; len--; }
+  while (len && blank(s[len - 1])) len--;
+  char t[160];
+  size_t o = 0;
+  for (size_t i = 0; i < len && o < sizeof(t) - 5;) {
+    const char* p = s + i;
+    if (*p == '&') {
+      size_t l = 1;
+      while (i + l < len && l < 12 && p[l] != ';') l++;
+      if (i + l < len && p[l] == ';') {
+        uint32_t cp = 0;
+        if (p[1] == '#') cp = p[2] == 'x' ? strtoul(p + 3, nullptr, 16) : strtoul(p + 2, nullptr, 10);
+        else for (const auto& e : ENT) if (strlen(e.name) == l && !strncmp(p + 1, e.name, l)) cp = (uint8_t)e.c;
+        if (cp && cp < 0x110000) { jsonr::putUtf8(cp, t, sizeof(t), o); i += l + 1; continue; }
+      }
+    }
+    t[o++] = *p;
+    i++;
+  }
+  textfit::copyN(out, n, t, textfit::wholeChars(t, o));
+}
+
 // Reads the GPX into a PSRAM array; *n points, *name the track's name (if any).
 static Result readGpx(FILE* f, Pt*& pts, int& n, char* name, size_t name_n) {
   n = 0;
@@ -87,10 +115,17 @@ static Result readGpx(FILE* f, Pt*& pts, int& n, char* name, size_t name_n) {
         in_ele = false;
       }
       if (want_name) {
-        size_t l = lt - (buf + i);
-        while (l && (buf[i] == ' ' || buf[i] == '\n' || buf[i] == '\r' || buf[i] == '\t')) { i++; l--; }
-        while (l && (buf[i + l - 1] == ' ' || buf[i + l - 1] == '\n' || buf[i + l - 1] == '\r')) l--;
-        textfit::copyN(name, name_n, buf + i, l);
+        static const char CDATA[] = "<![CDATA[";
+        const size_t left = buf + have - lt, cd = sizeof(CDATA) - 1;
+        if (!strncmp(lt, CDATA, left < cd ? left : cd)) {   // the name as it is, up to "]]>"
+          char* end = left > cd ? strstr(lt + cd, "]]>") : nullptr;
+          if (!end) { i = lt - buf; break; }   // past the block: next read
+          textfit::copyN(name, name_n, lt + cd, end - lt - cd);
+          want_name = false;
+          i = end + 3 - buf;
+          continue;
+        }
+        xmlText(name, name_n, buf + i, lt - (buf + i));
         want_name = false;
       }
       char* gt = (char*)memchr(lt, '>', buf + have - lt);
@@ -215,7 +250,7 @@ static Result prepare(const char* path, const char* fallback_name, int max_point
   fclose(f);
   if (r != OK) return r;
   if (!out.name[0] && fallback_name) {
-    snprintf(out.name, sizeof(out.name), "%s", fallback_name);
+    textfit::copy(out.name, sizeof(out.name), fallback_name);
     char* dot = strrchr(out.name, '.');
     if (dot) *dot = '\0';
   }

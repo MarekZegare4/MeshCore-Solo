@@ -17,6 +17,7 @@
 //
 // Single-TU fragment: included at the end of ui-lvgl/UITask.cpp.
 
+#include "../TextFit.h"
 #include "../ui-core/BackupFile.h"
 #include <sys/stat.h>
 #include <dirent.h>
@@ -240,7 +241,7 @@ static bool saveFile(const NodePrefs* prefs, const char* pw, char* name, size_t 
     who[o++] = (isalnum((unsigned char)*c) || *c == '-') ? *c : '_';
   who[o] = '\0';
   char path[96], tmp[96];
-  snprintf(name, name_n, "%04d-%02d-%02d_%02d%02d_%s.json", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
+  textfit::fmt(name, name_n, "%04d-%02d-%02d_%02d%02d_%s.json", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
            t.tm_hour, t.tm_min, o ? who : "device");
   snprintf(path, sizeof(path), "%s/%s", DIR_PATH, name);
   struct stat st;
@@ -327,16 +328,16 @@ void UITask::backupSave() {
   backupKeyboardHide();
   if (!lvport::mountStorage()) { showToast(TR("No SD card.")); return; }
   char pw[PW_BUF], name[64];
-  snprintf(pw, sizeof(pw), "%s", s_pass ? lv_textarea_get_text(s_pass) : "");
+  textfit::copy(pw, sizeof(pw), s_pass ? lv_textarea_get_text(s_pass) : "");
   bkfile::Report rep;
   const bool ok = saveFile(_prefs, pw, name, sizeof(name), rep);
   memset(pw, 0, sizeof(pw));
   if (!ok) { showToast(TR("Couldn't write the backup to the card."), 3000); return; }
   char msg[256];
-  int at = snprintf(msg, sizeof(msg), TR("Saved %s%s.\nContacts: %d, channels: %d, routes: %d."), name,
+  int at = textfit::fmt(msg, sizeof(msg), TR("Saved %s%s.\nContacts: %d, channels: %d, routes: %d."), name,
                     rep.key ? TR(", encrypted, with the identity key") : "", rep.contacts, rep.channels, rep.routes);
   for (int i = 0; i < rep.n_notes && at < (int)sizeof(msg) - 8; i++)
-    at += snprintf(msg + at, sizeof(msg) - at, i ? "; %s" : TR("\nLeft out: %s"), rep.notes[i]);
+    at += textfit::fmt(msg + at, sizeof(msg) - at, i ? "; %s" : TR("\nLeft out: %s"), rep.notes[i]);
   // Rebuilt for the new file in the list; the message under the button.
   showBackup();
   if (s_status) { lv_label_set_text(s_status, msg); lv_obj_set_hidden(s_status, false); }
@@ -379,7 +380,7 @@ void UITask::backupPasswordDone(bool ok) {
   const int idx = s_asking;
   char pw[PW_BUF] = "";
   if (s_open_pw) {
-    snprintf(pw, sizeof(pw), "%s", lv_textarea_get_text(s_open_pw));
+    textfit::copy(pw, sizeof(pw), lv_textarea_get_text(s_open_pw));
     lv_textarea_set_text(s_open_pw, "");
   }
   if (s_overlay) lv_obj_delete(s_overlay);   // now: the next popup takes its place
@@ -411,7 +412,7 @@ void UITask::backupOpenWith(int idx, const char* pw) {
   label(panel, TR("Restore from this backup?"), THEME_FONT_TITLE, theme::TEXT);
   char line[96], when[32];
   savedText(_prefs, s_head.saved, when, sizeof(when));
-  snprintf(line, sizeof(line), "%s  -  %s", s_head.name[0] ? s_head.name : TR("a device"), when);
+  textfit::fmt(line, sizeof(line), "%s  -  %s", s_head.name[0] ? s_head.name : TR("a device"), when);
   noteLabel(panel, line);
   lv_obj_t* list = scrollList(panel);
   lv_obj_set_flex_grow(list, 1);
@@ -420,8 +421,8 @@ void UITask::backupOpenWith(int idx, const char* pw) {
     if (!(s_head.parts & (1u << i))) continue;
     const jsonr::Value v = d[bkfile::PART_KEY[i]];
     char sub[48] = "";
-    if (i == bkfile::P_KEY) snprintf(sub, sizeof(sub), "%s", TR("This node becomes the one backed up"));
-    else if (v.isArray()) snprintf(sub, sizeof(sub), (i == bkfile::P_CONTACTS || i == bkfile::P_WAYPOINTS || i == bkfile::P_ROUTES)
+    if (i == bkfile::P_KEY) textfit::copy(sub, sizeof(sub), TR("This node becomes the one backed up"));
+    else if (v.isArray()) textfit::fmt(sub, sizeof(sub), (i == bkfile::P_CONTACTS || i == bkfile::P_WAYPOINTS || i == bkfile::P_ROUTES)
                                    ? TR("%d, added to those here") : "%d", v.size());
     switchRow(g, i18n::tr(bkfile::PART_LABEL[i]), sub[0] ? sub : nullptr, (s_parts >> i) & 1, onBackupPart, (void*)(intptr_t)i);
   }
@@ -468,8 +469,8 @@ void UITask::backupTap(int act) {
   lv_obj_set_style_pad_row(panel, 8, 0);
   label(panel, rep.bad ? TR("Restored, not all of it") : TR("Restored"), THEME_FONT_TITLE, theme::TEXT);
   char msg[600];
-  int at = snprintf(msg, sizeof(msg), rep.bad ? TR("%d put back, %d not:") : TR("%d put back."), rep.ok, rep.bad);
-  for (int i = 0; i < rep.n_notes && at < (int)sizeof(msg) - 4; i++) at += snprintf(msg + at, sizeof(msg) - at, "\n%s", rep.notes[i]);
+  int at = textfit::fmt(msg, sizeof(msg), rep.bad ? TR("%d put back, %d not:") : TR("%d put back."), rep.ok, rep.bad);
+  for (int i = 0; i < rep.n_notes && at < (int)sizeof(msg) - 4; i++) at += textfit::fmt(msg + at, sizeof(msg) - at, "\n%s", rep.notes[i]);
   noteLabel(panel, msg);
   noteLabel(panel, TR("Restart now, so that everything put back takes effect."));
   lv_obj_t* row = flexBox(panel, LV_FLEX_FLOW_ROW);
@@ -527,13 +528,13 @@ bool UITask::backupTestCommand(const char* cmd, char* reply, int n) {
     char name[64];
     bkfile::Report rep;
     if (!saveFile(_prefs, cmd[6] ? cmd + 7 : "", name, sizeof(name), rep)) { snprintf(reply, n, "Error, not written"); return true; }
-    snprintf(reply, n, "> %s,%lu,%d,%d", name, (unsigned long)(millis() - t0), rep.contacts, rep.settings);
+    textfit::fmt(reply, n, "> %s,%lu,%d,%d", name, (unsigned long)(millis() - t0), rep.contacts, rep.settings);
     return true;
   }
   if (!load) {
     scan();
     int o = snprintf(reply, n, "> ");
-    for (int i = 0; i < s_files_n && o < n - 2; i++) o += snprintf(reply + o, n - o, "%s%s", i ? "," : "", s_files[i]);
+    for (int i = 0; i < s_files_n && o < n - 2; i++) o += textfit::fmt(reply + o, n - o, "%s%s", i ? "," : "", s_files[i]);
     return true;
   }
   char file[64];

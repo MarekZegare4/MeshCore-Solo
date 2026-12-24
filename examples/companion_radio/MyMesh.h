@@ -1,5 +1,6 @@
 #pragma once
 
+#include "TextFit.h"
 #include <Arduino.h>
 #include <Mesh.h>
 #include <helpers/ui/DisplayDriver.h>
@@ -150,7 +151,7 @@ public:
       // text_len < 0: text is null-terminated; otherwise only text_len bytes.
       int addOwnChannelMsg(uint8_t channel_idx, const char* text, int text_len = -1, uint32_t timestamp = 0) {
         char buf[MAX_TEXT_LEN + 8];   // "Me: "(4) + text(MAX_TEXT_LEN) + margin
-        if (text_len < 0) snprintf(buf, sizeof(buf), "Me: %s", text);
+        if (text_len < 0) textfit::fmt(buf, sizeof(buf), "Me: %s", text);
         else              snprintf(buf, sizeof(buf), "Me: %.*s", text_len, text);
         return addChannelMsg(channel_idx, buf, timestamp, nullptr, 0, true);
       }
@@ -510,7 +511,7 @@ public:
     if (len + ADMIN_TAG_LEN > MAX_TEXT_LEN) return false;
     const bool tag = len >= 2;   // shorter, a node takes no prefix
     _admin_tag = _admin_tag >= 'z' || _admin_tag < 'a' ? 'a' : _admin_tag + 1;
-    if (tag) snprintf(tagged, sizeof(tagged), "~%c|%s", _admin_tag, cmd_text);
+    if (tag) textfit::fmt(tagged, sizeof(tagged), "~%c|%s", _admin_tag, cmd_text);
     if (sendCommandData(contact, rtc_clock.getCurrentTime(), 0, TXT_TYPE_CLI_DATA, tag ? tagged : cmd_text, est_timeout) == MSG_SEND_FAILED)
       return false;
     _admin_tagged = tag;

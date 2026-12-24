@@ -1,4 +1,6 @@
 #pragma once
+#include "../../TextFit.h"
+#include "../../i18n/I18n.h"
 // Downloaded map areas: what was fetched where, so it can be shown, named,
 // refreshed, given trails or deleted later (Map tools > Map areas). One text
 // line per area in <root>/areas.txt:
@@ -46,8 +48,8 @@ public:
     int k = 1;   // "Area n": the first number not taken
     for (bool taken = true; taken; k++) {
       taken = false;
-      char want[16];
-      snprintf(want, sizeof(want), "Area %d", k);
+      char want[24];
+      textfit::fmt(want, sizeof(want), TR("Area %d"), k);
       for (int i = 0; i < _n; i++) if (!strcmp(_a[i].name, want)) taken = true;
       if (!taken) snprintf(m.name, sizeof(m.name), "%s", want);
     }
@@ -76,7 +78,7 @@ public:
     if (i < 0 || i >= count()) return;
     while (*name == ' ') name++;
     if (!*name) return;
-    snprintf(_a[i].name, sizeof(_a[i].name), "%s", name);
+    textfit::copy(_a[i].name, sizeof(_a[i].name), name);
     for (char* p = _a[i].name; *p; p++) if (*p == '\n' || *p == '\r') *p = ' ';
     save();
   }
@@ -249,7 +251,7 @@ private:
       snprintf(m.name, sizeof(m.name), "%s", line + off);
       size_t k = strlen(m.name);
       while (k > 0 && (m.name[k - 1] == '\n' || m.name[k - 1] == '\r' || m.name[k - 1] == ' ')) m.name[--k] = '\0';
-      if (!m.name[0]) snprintf(m.name, sizeof(m.name), "Area");
+      if (!m.name[0]) textfit::copy(m.name, sizeof(m.name), TR("Area"));
       if (!fn(m)) break;
     }
     fclose(f);

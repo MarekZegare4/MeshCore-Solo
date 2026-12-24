@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Included into UITask.cpp only, where it stands (it uses what is defined above it).
 // Chats: the conversation list and the contact picker (start a DM).
 
@@ -209,11 +210,11 @@ void UITask::fillChats() {
       ChannelDetails ch;
       if (!the_mesh.getChannel((int)i, ch)) ch.name[0] = '\0';
       char title[48], sub[64] = "";
-      snprintf(title, sizeof(title), "%s%s%s", chanctl::favourite(ui->_prefs, (int)i) ? UI_SYMBOL_STAR " " : "", ch.name,
+      textfit::fmt(title, sizeof(title), "%s%s%s", chanctl::favourite(ui->_prefs, (int)i) ? UI_SYMBOL_STAR " " : "", ch.name,
                chanctl::notif(ui->_prefs, (int)i) == chanctl::NOTIF_MUTED ? "  " UI_SYMBOL_MUTE : "");
       if (ui->_core->history.histCountForChannel((int)i) > 0) {
         const ChHistEntry& e = ui->_core->history.chAtPos(ui->_core->history.histEntryForChannel((int)i, 0));
-        snprintf(sub, sizeof(sub), "%s", e.text);
+        textfit::copy(sub, sizeof(sub), e.text);
         plainMentions(sub);
       }
       rowSet(row, title, sub[0] ? sub : NULL);
@@ -255,10 +256,10 @@ void UITask::fillChats() {
       bool known = s_dm_known[r] && MessageHistory::contactByPrefix(s_dm_rows[r], c);
       char name[48];
       contactName(s_dm_rows[r], name, sizeof(name));
-      if (known && contactctl::favourite(c)) { char t[48]; snprintf(t, sizeof(t), UI_SYMBOL_STAR " %s", name); strcpy(name, t); }
+      if (known && contactctl::favourite(c)) { char t[48]; textfit::fmt(t, sizeof(t), UI_SYMBOL_STAR " %s", name); strcpy(name, t); }
       if (known && contactctl::notif(ui->_prefs, c.id.pub_key) == contactctl::NOTIF_MUTED) strncat(name, "  " UI_SYMBOL_MUTE, sizeof(name) - strlen(name) - 1);
       char sub[64];
-      snprintf(sub, sizeof(sub), "%s%s", e.outgoing ? TR("Me: ") : "", e.text);
+      textfit::fmt(sub, sizeof(sub), "%s%s", e.outgoing ? TR("Me: ") : "", e.text);
       plainMentions(sub);
       rowSet(row, name, sub);
       rowBadge(row, ui->_core->dmUnread(s_dm_rows[r]), ui->_core->dmUnreadOverflow(s_dm_rows[r]));
@@ -296,13 +297,13 @@ void UITask::fillChats() {
         return;
       }
       char title[48], sub[64];
-      snprintf(title, sizeof(title), "%s%s", contactctl::favourite(c) ? UI_SYMBOL_STAR " " : "", c.name);
+      textfit::fmt(title, sizeof(title), "%s%s", contactctl::favourite(c) ? UI_SYMBOL_STAR " " : "", c.name);
       if (ui->_core->history.dmHistCountForContact(c.id.pub_key) > 0) {
         const DmHistEntry& e = ui->_core->history.dmAtPos(ui->_core->history.dmHistEntryForContact(c.id.pub_key, 0));
-        snprintf(sub, sizeof(sub), "%s%s", e.outgoing ? TR("Me: ") : "", e.text);
+        textfit::fmt(sub, sizeof(sub), "%s%s", e.outgoing ? TR("Me: ") : "", e.text);
         plainMentions(sub);
       } else {
-        snprintf(sub, sizeof(sub), "%s", ui->_core->rooms.isLoggedIn(c.id.pub_key) ? TR("Logged in") : TR("Tap to log in"));
+        textfit::copy(sub, sizeof(sub), ui->_core->rooms.isLoggedIn(c.id.pub_key) ? TR("Logged in") : TR("Tap to log in"));
       }
       rowSet(row, title, sub);
     },

@@ -13,6 +13,7 @@
 // ring window lapses undismissed. While isRinging() the frontend keeps the
 // melody going (it owns the buzzer).
 
+#include "../TextFit.h"
 #include "UiEvents.h"
 #include "../i18n/I18n.h"
 
@@ -121,7 +122,7 @@ private:
     if (now_wall < _alarm_next_fire) return;
     if (now_wall - _alarm_next_fire < ALARM_CATCHUP_SECS) {
       char lbl[20];
-      snprintf(lbl, sizeof(lbl), TR("Alarm %02d:%02d"), _prefs->alarm_hour, _prefs->alarm_min);
+      textfit::fmt(lbl, sizeof(lbl), TR("Alarm %02d:%02d"), _prefs->alarm_hour, _prefs->alarm_min);
       if (_prefs->alarm_repeat_mask == 0) {
         _prefs->alarm_on = 0;                     // one-shot
         the_mesh.savePrefs();

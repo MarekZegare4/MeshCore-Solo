@@ -2,6 +2,7 @@
 // Custom screen — not part of upstream UITask.cpp
 // Included by UITask.cpp after KeyboardWidget.h is defined.
 
+#include "../TextFit.h"
 #include "InfoKit.h"
 #include "TabBar.h"
 #include "../ui-core/BotConfig.h"
@@ -164,7 +165,7 @@ public:
         shown = !any ? TR("(none)") : !ok ? "?" : name;
       } else if (botcfg::isHour(r.kind)) {
         char hb[10];
-        if (botcfg::quietOff(_prefs)) snprintf(hb, sizeof(hb), "%s", TR("Off"));
+        if (botcfg::quietOff(_prefs)) textfit::copy(hb, sizeof(hb), TR("Off"));
         else snprintf(hb, sizeof(hb), "%02d:00", botcfg::hour(_prefs, r.kind));
         // Bracket the value while the stepper sub-mode is open on this row,
         // as a visual cue that UP/DOWN now steps it instead of moving rows.
@@ -225,7 +226,7 @@ public:
         Kind  k   = tabRow(_tab, _kb_row).kind;
         int   cap = 0;
         char* dst = botcfg::text(_prefs, k, cap);
-        if (dst) { strncpy(dst, _kb->buf, cap - 1); dst[cap - 1] = '\0'; }
+        if (dst) { textfit::copy(dst, cap, _kb->buf); }
         _dirty  = true;
         _kb_row = -1;
       } else if (res == KeyboardWidget::CANCELLED) {

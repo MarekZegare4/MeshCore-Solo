@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // MessagesScreen's pickers before a conversation: DMs / channels / rooms,
 // the contact list (with its menu: pin, notifications, room login) and the
 // channel list (with its menu: scope, notifications, edit) -- drawing and
@@ -10,9 +11,9 @@ inline int MessagesScreen::renderModeSelect(DisplayDriver& display) {
   const int start_y = display.listStart();
   // Say which dial slot is being filled -- entered from the Favourites page,
   // a bare "Messages" gives no sign that this browse is a pick.
-  char hdr[16];
-  if (_pick_fav_slot >= 0) snprintf(hdr, sizeof(hdr), TR("Pin slot %d"), _pick_fav_slot + 1);
-  else                     snprintf(hdr, sizeof(hdr), "%s", TR("Messages"));
+  char hdr[32];
+  if (_pick_fav_slot >= 0) textfit::fmt(hdr, sizeof(hdr), TR("Pin slot %d"), _pick_fav_slot + 1);
+  else                     textfit::copy(hdr, sizeof(hdr), TR("Messages"));
   drawScreenHeader(display, hdr, -1, 0, true, _ctx_menu.active);
   const char* opts[] = { TR("Direct message"), TR("Channels"), TR("Room Servers") };
   int badges[3] = {
@@ -327,11 +328,11 @@ inline bool MessagesScreen::inputContactPick(char c) {
     ContactInfo ci;
     bool have = the_mesh.getContactByIdx(_sorted[_contact_sel], ci);
     bool logged_in = have && isRoomLoggedIn(ci.id.pub_key);
-    snprintf(_ctx_fav_item, sizeof(_ctx_fav_item), "%s",
+    textfit::copy(_ctx_fav_item, sizeof(_ctx_fav_item),
              (have && contactctl::favourite(ci)) ? TR("Fav: ON") : TR("Fav: OFF"));
     { int pinned_slot = have ? _task->findFavouriteSlot(ci.id.pub_key) : -1;
-      if (pinned_slot >= 0) snprintf(_ctx_pin_item, sizeof(_ctx_pin_item), TR("Unpin (slot %d)"), pinned_slot + 1);
-      else                  snprintf(_ctx_pin_item, sizeof(_ctx_pin_item), "%s", TR("Pin to dial")); }
+      if (pinned_slot >= 0) textfit::fmt(_ctx_pin_item, sizeof(_ctx_pin_item), TR("Unpin (slot %d)"), pinned_slot + 1);
+      else                  textfit::copy(_ctx_pin_item, sizeof(_ctx_pin_item), TR("Pin to dial")); }
     _ctx_menu.begin(TR("Room options"), logged_in ? 2 : 1);
     _ctx_menu.addItem(TR("Login..."));
     if (logged_in) _ctx_menu.addItem(TR("Logout"));
@@ -344,14 +345,14 @@ inline bool MessagesScreen::inputContactPick(char c) {
   if (c == KEY_CONTEXT_MENU && _num_contacts > 0 && !_room_mode) {
     ContactInfo ci;
     the_mesh.getContactByIdx(_sorted[_contact_sel], ci);
-    snprintf(_ctx_notif_item, sizeof(_ctx_notif_item), TR("Notif: %s"),
+    textfit::fmt(_ctx_notif_item, sizeof(_ctx_notif_item), TR("Notif: %s"),
              i18n::tr(NOTIF_LABELS[dmNotifState(ci.id.pub_key)]));
-    snprintf(_ctx_melody_item, sizeof(_ctx_melody_item), TR("Melody: %s"),
+    textfit::fmt(_ctx_melody_item, sizeof(_ctx_melody_item), TR("Melody: %s"),
              i18n::tr(MELODY_LABELS[dmMelodySlot(ci.id.pub_key)]));
     int pinned_slot = _task->findFavouriteSlot(ci.id.pub_key);
-    if (pinned_slot >= 0) snprintf(_ctx_pin_item, sizeof(_ctx_pin_item), TR("Unpin (slot %d)"), pinned_slot + 1);
-    else                  snprintf(_ctx_pin_item, sizeof(_ctx_pin_item), "%s", TR("Pin to dial"));
-    snprintf(_ctx_fav_item, sizeof(_ctx_fav_item), "%s",
+    if (pinned_slot >= 0) textfit::fmt(_ctx_pin_item, sizeof(_ctx_pin_item), TR("Unpin (slot %d)"), pinned_slot + 1);
+    else                  textfit::copy(_ctx_pin_item, sizeof(_ctx_pin_item), TR("Pin to dial"));
+    textfit::copy(_ctx_fav_item, sizeof(_ctx_fav_item),
              contactctl::favourite(ci) ? TR("Fav: ON") : TR("Fav: OFF"));
     _ctx_menu.begin(TR("Contact options"), 3);
     _ctx_menu.addItem(TR("Mark as read"));
@@ -424,7 +425,7 @@ inline bool MessagesScreen::inputChannelPick(char c) {
         markReadAlert(cleared);
       } else if (sel == 4) {              // Scope
         const ScopeList& sl = the_mesh.scopeList();
-        snprintf(_ctx_scope_def, sizeof(_ctx_scope_def), TR("Default (%s)"), sl.name(sl.default_idx));
+        textfit::fmt(_ctx_scope_def, sizeof(_ctx_scope_def), TR("Default (%s)"), sl.name(sl.default_idx));
         _ctx_menu.begin(TR("Scope"), 4);
         _ctx_menu.addItem(_ctx_scope_def);
         for (uint8_t i = 0; i <= sl.count; i++) _ctx_menu.addItem(sl.name(i));
@@ -437,7 +438,7 @@ inline bool MessagesScreen::inputChannelPick(char c) {
           _task->clearFavouriteSlot(pinned_slot);
           the_mesh.savePrefs();
           char alert[24];
-          snprintf(alert, sizeof(alert), TR("Unpinned (slot %d)"), pinned_slot + 1);
+          textfit::fmt(alert, sizeof(alert), TR("Unpinned (slot %d)"), pinned_slot + 1);
           _task->showAlert(alert, 800);
         } else {
           buildSlotLabels();
@@ -499,18 +500,18 @@ inline bool MessagesScreen::inputChannelPick(char c) {
   if (c == KEY_CONTEXT_MENU && _num_channels > 0 && _channel_sel < _num_channels) {
     uint8_t ch_idx = _channel_indices[_channel_sel];
     _ctx_ch_idx = ch_idx;   // freeze the menu's target channel
-    snprintf(_ctx_notif_item, sizeof(_ctx_notif_item), TR("Notif: %s"),
+    textfit::fmt(_ctx_notif_item, sizeof(_ctx_notif_item), TR("Notif: %s"),
              i18n::tr(NOTIF_LABELS[chNotifState(ch_idx)]));
-    snprintf(_ctx_melody_item, sizeof(_ctx_melody_item), TR("Melody: %s"),
+    textfit::fmt(_ctx_melody_item, sizeof(_ctx_melody_item), TR("Melody: %s"),
              i18n::tr(MELODY_LABELS[chNotifMelody(ch_idx)]));
     { NodePrefs* p2 = _task->getNodePrefs();
       bool is_fav = p2 && (p2->ch_fav_bitmask & (1ULL << ch_idx));
-      snprintf(_ctx_fav_item, sizeof(_ctx_fav_item), "%s", is_fav ? TR("Fav: ON") : TR("Fav: OFF")); }
+      textfit::copy(_ctx_fav_item, sizeof(_ctx_fav_item), is_fav ? TR("Fav: ON") : TR("Fav: OFF")); }
     { int pinned_slot = _task->findFavouriteChannelSlot(ch_idx);
-      if (pinned_slot >= 0) snprintf(_ctx_pin_item, sizeof(_ctx_pin_item), TR("Unpin (slot %d)"), pinned_slot + 1);
-      else                  snprintf(_ctx_pin_item, sizeof(_ctx_pin_item), "%s", TR("Pin to dial")); }
+      if (pinned_slot >= 0) textfit::fmt(_ctx_pin_item, sizeof(_ctx_pin_item), TR("Unpin (slot %d)"), pinned_slot + 1);
+      else                  textfit::copy(_ctx_pin_item, sizeof(_ctx_pin_item), TR("Pin to dial")); }
     { const uint8_t row = chanctl::scope(_task->getNodePrefs(), ch_idx);
-      snprintf(_ctx_scope_item, sizeof(_ctx_scope_item), TR("Scope: %s"),
+      textfit::fmt(_ctx_scope_item, sizeof(_ctx_scope_item), TR("Scope: %s"),
                row ? the_mesh.scopeList().name(row - 1) : TR("Default")); }
     _ctx_menu.begin(TR("Channel options"), 6);
     _ctx_menu.addItem(TR("Mark all read"));
@@ -521,7 +522,7 @@ inline bool MessagesScreen::inputChannelPick(char c) {
     _ctx_save_idx = -1;
 #ifdef HIST_FLASH
     if (_task->getNodePrefs() && _task->getNodePrefs()->msg_keep) {   // only with the log on
-      snprintf(_ctx_save_item, sizeof(_ctx_save_item), "%s",
+      textfit::copy(_ctx_save_item, sizeof(_ctx_save_item),
                chanctl::saved(_task->getNodePrefs(), ch_idx) ? TR("Save: ON") : TR("Save: OFF"));
       _ctx_save_idx = 4;
       _ctx_menu.addValueItem(_ctx_save_item);

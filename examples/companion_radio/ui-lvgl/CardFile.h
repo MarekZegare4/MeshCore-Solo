@@ -5,6 +5,7 @@
 // whole by then (synced to the card first), and recover() puts it in place.
 // <path>.tmp is one still being written, never read.
 
+#include "../TextFit.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -23,7 +24,7 @@ static void keepNewest(char (*names)[W], int& n, int max, const char* name) {
     for (int i = 1; i < n; i++) if (strcmp(names[i], names[at]) < 0) at = i;
     if (strcmp(name, names[at]) <= 0) return;
   }
-  snprintf(names[at], W, "%s", name);
+  textfit::copy(names[at], W, name);
 }
 
 namespace cardfile {

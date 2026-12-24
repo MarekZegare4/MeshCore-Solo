@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Included into UITask.cpp only, where it stands (it uses what is defined above it).
 // Nodes: the nearby list and a node's detail card.
 
@@ -144,10 +145,10 @@ void UITask::refreshScanPopup() {
     [](lv_obj_t* row, intptr_t i) {
       const NearbyModel::Entry& e = s_ui->_scan->at((int)i);
       char title[40], sub[48], right[12];
-      if (e.name[0]) snprintf(title, sizeof(title), "%s", e.name);
-      else snprintf(title, sizeof(title), "%s %02X%02X%02X%02X", i18n::tr(NearbyModel::typeName(e.type)),
+      if (e.name[0]) textfit::copy(title, sizeof(title), e.name);
+      else textfit::fmt(title, sizeof(title), "%s %02X%02X%02X%02X", i18n::tr(NearbyModel::typeName(e.type)),
                     e.pub_key[0], e.pub_key[1], e.pub_key[2], e.pub_key[3]);
-      snprintf(sub, sizeof(sub), "%s  -  SNR %.1f / %.1f%s", i18n::tr(NearbyModel::typeName(e.type)),
+      textfit::fmt(sub, sizeof(sub), "%s  -  SNR %.1f / %.1f%s", i18n::tr(NearbyModel::typeName(e.type)),
                e.snr_x4 / 4.0f, e.remote_snr_x4 / 4.0f, e.is_known ? "" : TR("  -  new"));
       snprintf(right, sizeof(right), "%d dBm", e.rssi);
       rowSet(row, title, sub);
@@ -196,14 +197,14 @@ uint32_t UITask::nearbySignature() const {
 struct NearbyText { char title[48], sub[48], right[16]; uint32_t right_col; };
 static void nearbyText(const NearbyModel::Entry& e, uint32_t now, bool imperial, NearbyText& t) {
   const char* name = e.name[0] ? e.name : TR("(unknown)");
-  snprintf(t.title, sizeof(t.title), "%s%s", e.fav ? UI_SYMBOL_STAR " " : "", name);
+  textfit::fmt(t.title, sizeof(t.title), "%s%s", e.fav ? UI_SYMBOL_STAR " " : "", name);
   char age[8];
   geo::fmtAgeShort(age, sizeof(age), now, e.lastmod);
   t.right[0] = 0;
   if (e.dist_km >= 0.0f) geo::fmtDist(t.right, sizeof(t.right), e.dist_km, imperial);
   else if (age[0]) snprintf(t.right, sizeof(t.right), "%s", age);
   const char* kind = e.contact_idx >= 0 ? i18n::tr(NearbyModel::typeName(e.type)) : TR("not a contact");
-  snprintf(t.sub, sizeof(t.sub), "%s%s%s%s", kind, e.is_sos ? "  -  SOS" : e.is_live ? TR("  -  live") : "",
+  textfit::fmt(t.sub, sizeof(t.sub), "%s%s%s%s", kind, e.is_sos ? "  -  SOS" : e.is_live ? TR("  -  live") : "",
            (e.dist_km >= 0.0f && age[0]) ? "  -  " : "", (e.dist_km >= 0.0f && age[0]) ? age : "");
   t.right_col = e.is_sos ? theme::FAIL : e.is_live ? theme::OK : theme::TEXT_MUTED;
 }
@@ -410,14 +411,14 @@ void UITask::refreshNode() {
     }
     geo::fmtLatLon(pos, sizeof(pos), e.lat_e6, e.lon_e6, true);
   } else if (!_node_from_scan) {
-    snprintf(pos, sizeof(pos), "%s", TR("Not shared"));
+    textfit::copy(pos, sizeof(pos), TR("Not shared"));
   }
   char age[8];
   geo::fmtAgeShort(age, sizeof(age), rtc_clock.getCurrentTime(), e.lastmod);
   // With its advert's hops: how far it is, with no position too.
-  if (age[0] && e.hops == 0)     snprintf(heard, sizeof(heard), TR("%s ago, direct"), age);
-  else if (age[0] && e.hops > 0) snprintf(heard, sizeof(heard), TRP("%s ago, %d hop", "%s ago, %d hops", e.hops), age, e.hops);
-  else if (age[0])               snprintf(heard, sizeof(heard), TR("%s ago"), age);
+  if (age[0] && e.hops == 0)     textfit::fmt(heard, sizeof(heard), TR("%s ago, direct"), age);
+  else if (age[0] && e.hops > 0) textfit::fmt(heard, sizeof(heard), TRP("%s ago, %d hop", "%s ago, %d hops", e.hops), age, e.hops);
+  else if (age[0])               textfit::fmt(heard, sizeof(heard), TR("%s ago"), age);
   if (_node_from_scan)
     snprintf(sig, sizeof(sig), "%d dBm, SNR %.1f / %.1f", e.rssi, e.snr_x4 / 4.0f, e.remote_snr_x4 / 4.0f);
   if (e.has_prefix) snprintf(id, sizeof(id), "%02X%02X%02X%02X", e.pub_key[0], e.pub_key[1], e.pub_key[2], e.pub_key[3]);
@@ -505,7 +506,7 @@ void UITask::nodeAction(uint8_t action) {
       if (_core->waypoints.full()) { showToast(waypointsFull()); break; }
       char t[48];
       if (_core->waypoints.add(e.lat_e6, e.lon_e6, rtc_clock.getCurrentTime(), e.name[0] ? e.name : TR("Node"))) {
-        snprintf(t, sizeof(t), TR("Saved %s"), _core->waypoints.at(_core->waypoints.count() - 1).label);
+        textfit::fmt(t, sizeof(t), TR("Saved %s"), _core->waypoints.at(_core->waypoints.count() - 1).label);
         showToast(t);
       }
       break;

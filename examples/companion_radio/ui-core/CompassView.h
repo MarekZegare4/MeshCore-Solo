@@ -8,6 +8,7 @@
 // fix. The goal: the next bend of a route followed or of Track back, else the
 // Locator target (UiCore::goalPos()), measured from the fix.
 
+#include "../TextFit.h"
 #include <stdint.h>
 #include <stdio.h>
 #include "../GeoUtils.h"
@@ -67,8 +68,8 @@ State read(const Core& core) {
 // The goal from the heading: "ahead", "40° right", "40° left".
 static inline void turnText(char* out, size_t n, const State& s) {
   const int t = s.turn < 0 ? -s.turn : s.turn;
-  if (t < AHEAD_DEG) snprintf(out, n, "%s", TR("ahead"));
-  else snprintf(out, n, "%d\xC2\xB0 %s", t, s.turn > 0 ? TR("right") : TR("left"));
+  if (t < AHEAD_DEG) textfit::copy(out, n, TR("ahead"));
+  else textfit::fmt(out, n, "%d\xC2\xB0 %s", t, s.turn > 0 ? TR("right") : TR("left"));
 }
 
 // Where the heading comes from.

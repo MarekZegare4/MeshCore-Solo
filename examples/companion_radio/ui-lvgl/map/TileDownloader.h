@@ -277,7 +277,7 @@ public:
       }
       if (!reason) reason = r == -403 || r == -401 ? TR("server refused (403)") : lvport::fetchError()[0] ? lvport::fetchError() : TR("download failed");
       char why[80];
-      snprintf(why, sizeof(why), _layer ? TR("Trails: %s") : "%s", reason);
+      textfit::fmt(why, sizeof(why), _layer ? TR("Trails: %s") : "%s", reason);
       lvport::fetchRelease();
       if (r == -403 || r == -401) {   // refused: no point asking again
         if (++_refused >= 10) { finish(FAILED, TR("Server refused (403)")); return; }
@@ -301,7 +301,7 @@ public:
         static const uint8_t WAIT_S[RETRIES] = { 2, 8, 30 };
         _last_start = millis() + WAIT_S[_tries] * 1000u;
         _tries++;
-        snprintf(_msg, sizeof(_msg), TR("%s - retrying"), why);
+        textfit::fmt(_msg, sizeof(_msg), TR("%s - retrying"), why);
         return;
       }
       tileFailed(why, r != -1);
@@ -320,12 +320,12 @@ public:
           _consec_fail = 0;
           _last_start = millis() + RETRY_WAIT_S[_round] * 1000u;
           _round++;
-          snprintf(_msg, sizeof(_msg), TR("Retrying %u missing tiles (%d of %d)"), (unsigned)_fl_n, _round, RETRY_ROUNDS);
+          textfit::fmt(_msg, sizeof(_msg), TR("Retrying %u missing tiles (%d of %d)"), (unsigned)_fl_n, _round, RETRY_ROUNDS);
           nextRetry();
           return;
         }
         char m[80];
-        if (_failed) snprintf(m, sizeof(m), TR("Done, %lu missing - download again"), (unsigned long)_failed);
+        if (_failed) textfit::fmt(m, sizeof(m), TR("Done, %lu missing - download again"), (unsigned long)_failed);
         finish(DONE, _failed ? m : TR("Done"));
         return;
       }
@@ -573,7 +573,7 @@ private:
       if (wait_s > 60) wait_s = 60;
       _last_start = millis() + wait_s * 1000u;
       size_t o = strlen(_msg);
-      snprintf(_msg + o, sizeof(_msg) - o, TR(" - pause %lus"), (unsigned long)wait_s);
+      textfit::fmt(_msg + o, sizeof(_msg) - o, TR(" - pause %lus"), (unsigned long)wait_s);
     }
     advance();
   }

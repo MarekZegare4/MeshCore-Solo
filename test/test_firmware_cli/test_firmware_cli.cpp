@@ -56,6 +56,16 @@ TEST(SettingsCli, KeysNotOnThisBoard) {
   }
 }
 
+// Thresholds kept in metres, shown in feet with the imperial units on.
+TEST(SettingsCli, ThresholdsFollowTheUnits) {
+  EXPECT_NE(cli("opts share.move").find("250 m"), std::string::npos) << cli("opts share.move");
+  ASSERT_EQ(cli("set units.imperial 1").substr(0, 2), "OK");
+  const std::string r = cli("opts share.move");
+  cli("set units.imperial 0");
+  EXPECT_NE(r.find("820 ft"), std::string::npos) << r;
+  EXPECT_EQ(r.find("0 m"), std::string::npos) << r;
+}
+
 // "optsall": a frame a key, each "@key <opts>" as "optsat" gives it, the
 // value after a "=key" frame where it's too long for the first, then "end N".
 TEST(SettingsCli, OptsAllStreamsEveryKey) {

@@ -4,6 +4,7 @@
 // whatever is showing, on a locked device too. Engine: ui-core/SosEngine.h.
 // Included by UITask.cpp after LiveShareScreen.h.
 
+#include "../TextFit.h"
 #include "InfoKit.h"
 #include "../NodePrefs.h"
 #include "icons.h"   // drawList (shared scrolling-list helper)
@@ -57,29 +58,29 @@ class SosScreen : public UIScreen {
       case K_COUNTDOWN: snprintf(buf, n, "%u s", (unsigned)NodePrefs::sosCountdownSecs(_prefs->sos_countdown_idx)); break;
       case K_REPEAT: {
         unsigned m = NodePrefs::sosRepeatMins(_prefs->sos_repeat_idx);
-        if (m) snprintf(buf, n, TR("%u min"), m);
-        else   snprintf(buf, n, "%s", TR("Off"));
+        if (m) textfit::fmt(buf, n, TR("%u min"), m);
+        else   textfit::copy(buf, n, TR("Off"));
         break;
       }
       case K_ADVERT: snprintf(buf, n, "%s", NodePrefs::sosAdvertLabel(_prefs->sos_advert)); break;
       case K_BEEP: {
         unsigned s = NodePrefs::sosBeepSecs(_prefs->sos_beep_idx);
-        if (!s)        snprintf(buf, n, "%s", TR("Off"));
+        if (!s)        textfit::copy(buf, n, TR("Off"));
         else if (s < 60) snprintf(buf, n, "%u s", s);
-        else           snprintf(buf, n, TR("%u min"), s / 60);
+        else           textfit::fmt(buf, n, TR("%u min"), s / 60);
         break;
       }
-      case K_CHANNELS: snprintf(buf, n, TR("%d on"), SosEngine::channels(_prefs)); break;
+      case K_CHANNELS: textfit::fmt(buf, n, TR("%d on"), SosEngine::channels(_prefs)); break;
       case K_DM1: case K_DM2: case K_DM3: {
         int slot = k - K_DM1;
         ContactInfo* c = SosEngine::hasDm(_prefs, slot)
           ? the_mesh.lookupContactByPubKey(_prefs->sos_dm[slot], NodePrefs::FAVOURITE_PREFIX_LEN) : nullptr;
-        snprintf(buf, n, "%s", c ? c->name : "-");
+        textfit::copy(buf, n, c ? c->name : "-");
         break;
       }
       case K_ACK:  snprintf(buf, n, "%s", _prefs->sos_ack[0] ? _prefs->sos_ack : "-"); break;
       case K_MSG: snprintf(buf, n, "%s", _prefs->sos_msg[0] ? _prefs->sos_msg : "-"); break;
-      case K_START: snprintf(buf, n, "%s", _task->core().sos.idle() ? "" : TR("Running")); break;
+      case K_START: textfit::copy(buf, n, _task->core().sos.idle() ? "" : TR("Running")); break;
     }
   }
 
@@ -272,8 +273,8 @@ public:
       const SosEngine::Responder& r = s.responder(0);
       char line[64];
       const uint32_t mins = (now - r.at) / 60000UL;
-      if (s.responders() > 1) snprintf(line, sizeof(line), "%s +%d", r.name, s.responders() - 1);
-      else                    snprintf(line, sizeof(line), "%s", r.name);
+      if (s.responders() > 1) textfit::fmt(line, sizeof(line), "%s +%d", r.name, s.responders() - 1);
+      else                    textfit::copy(line, sizeof(line), r.name);
       d.translateUTF8ToBlocks(buf, line, sizeof(buf));
       d.drawTextEllipsized(2, y, d.width() - 4, buf, false);
       y += d.lineStep();
@@ -282,7 +283,7 @@ public:
         d.drawTextEllipsized(2, y, d.width() - 4, buf, false);
         y += d.lineStep();
       }
-      if (mins) { snprintf(buf, sizeof(buf), TR("%u min ago"), (unsigned)mins); d.drawTextCentered(cx, y, buf); }
+      if (mins) { textfit::fmt(buf, sizeof(buf), TR("%u min ago"), (unsigned)mins); d.drawTextCentered(cx, y, buf); }
       d.drawTextCentered(cx, foot, _task->oneButtonUi() ? TR("Hold 2 s: end") : TR("Hold Enter: end"));
       return status_ms;
     }

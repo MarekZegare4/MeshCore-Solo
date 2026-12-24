@@ -1,4 +1,5 @@
 #pragma once
+#include "../TextFit.h"
 // Custom screen — not part of upstream UITask.cpp
 // Included by UITask.cpp after the global KB_* constants are defined.
 
@@ -25,9 +26,9 @@ class RingtoneEditorScreen : public UIScreen {
   int     _scroll;
   PopupMenu _menu;
   char    _play_buf[220];  // persistent RTTTL buffer — library holds a pointer into it
-  char    _menu_play_label[8];
+  char    _menu_play_label[16];
   char    _menu_slot_label[16];
-  char    _menu_dur_label[16];
+  char    _menu_dur_label[24];
   char    _menu_bpm_label[10];
 
   static uint8_t notePitch(uint8_t b)  { return soundctl::notePitch(b); }
@@ -78,10 +79,10 @@ public:
   EditMode editMode() override { return _ob_note && !_menu.active ? EDIT_VALUE : EDIT_NONE; }
 
   void openMenu() {
-    snprintf(_menu_play_label, sizeof(_menu_play_label), "%s", _task->isMelodyPlaying() ? TR("Stop") : TR("Play"));
-    snprintf(_menu_slot_label, sizeof(_menu_slot_label), TR("Melody %d"), (_slot == 0) ? 2 : 1);
+    textfit::copy(_menu_play_label, sizeof(_menu_play_label), _task->isMelodyPlaying() ? TR("Stop") : TR("Play"));
+    textfit::fmt(_menu_slot_label, sizeof(_menu_slot_label), TR("Melody %d"), (_slot == 0) ? 2 : 1);
     uint8_t di = (_cursor < _len) ? noteDurIdx(_notes[_cursor]) : 0;
-    snprintf(_menu_dur_label, sizeof(_menu_dur_label), TR("Duration: %s"), soundctl::durLabel(di));
+    textfit::fmt(_menu_dur_label, sizeof(_menu_dur_label), TR("Duration: %s"), soundctl::durLabel(di));
     snprintf(_menu_bpm_label, sizeof(_menu_bpm_label), "BPM: %u", soundctl::bpm(_bpm_idx));
     _menu.begin(TR("Options"), 5);
     _menu.addItem(_menu_play_label);
@@ -110,7 +111,7 @@ public:
     // melody drawn as a roll under the notes (see drawRoll()).
     char hdr[40];
     if (wide) {
-      snprintf(hdr, sizeof(hdr), TR("Melody %d  %u BPM  %d/%d"), _slot + 1, soundctl::bpm(_bpm_idx), _len, MAX_NOTES);
+      textfit::fmt(hdr, sizeof(hdr), TR("Melody %d  %u BPM  %d/%d"), _slot + 1, soundctl::bpm(_bpm_idx), _len, MAX_NOTES);
       drawScreenHeader(display, hdr, -1, 0, true, _menu.active);
     } else {
       snprintf(hdr, sizeof(hdr), "M%d BPM:%u %d/%d", _slot + 1, soundctl::bpm(_bpm_idx), _len, MAX_NOTES);
@@ -159,7 +160,7 @@ public:
     if (_scroll + _visible_notes <= _len) { display.setCursor(display.width() - display.getCharWidth(), info_y); display.print(">"); }
     if (_cursor < _len) {
       char info[24];
-      snprintf(info, sizeof(info), TR("oct:%d dur:%s"),
+      textfit::fmt(info, sizeof(info), TR("oct:%d dur:%s"),
                noteOctave(_notes[_cursor]), soundctl::durLabel(noteDurIdx(_notes[_cursor])));
       display.setCursor(display.getCharWidth() + 2, info_y);
       display.print(info);
@@ -215,7 +216,7 @@ public:
       uint8_t di = noteDurIdx(_notes[_cursor]);
       di = (dir > 0) ? (di + 1) & 0x03 : (di + 3) & 0x03;
       _notes[_cursor] = packNote(p, o, di);
-      snprintf(_menu_dur_label, sizeof(_menu_dur_label), TR("Duration: %s"), soundctl::durLabel(di));
+      textfit::fmt(_menu_dur_label, sizeof(_menu_dur_label), TR("Duration: %s"), soundctl::durLabel(di));
     } else if (sel == MI_BPM) {
       if (dir > 0) { if (_bpm_idx < 4) _bpm_idx++; }
       else         { if (_bpm_idx > 0) _bpm_idx--; }

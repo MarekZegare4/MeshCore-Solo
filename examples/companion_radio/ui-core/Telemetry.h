@@ -5,6 +5,7 @@
 // names and formats; each frontend passes its own Style (the degree glyph in
 // its font, how much room it has).
 
+#include "../TextFit.h"
 #include "../i18n/I18n.h"   // TRN: these labels are translated where they are shown
 #include <stdint.h>
 #include <stdio.h>
@@ -112,18 +113,18 @@ static void text(uint8_t f, const Inputs& in, const Style& st, char* v, int n) {
     case BATT_PCT:
       if (in.batt_mv) snprintf(v, n, "%d%%", battery::percent(in.batt_mv, in.low_batt_mv));
       return;
-    case NODES: snprintf(v, n, st.nouns ? TRP("%d node", "%d nodes", in.nodes) : "%d", in.nodes); return;
-    case MSGS:  snprintf(v, n, st.nouns ? TRP("%d%s msg", "%d%s msgs", in.unread) : "%d%s", in.unread, in.unread_more ? "+" : ""); return;
+    case NODES: textfit::fmt(v, n, st.nouns ? TRP("%d node", "%d nodes", in.nodes) : "%d", in.nodes); return;
+    case MSGS:  textfit::fmt(v, n, st.nouns ? TRP("%d%s msg", "%d%s msgs", in.unread) : "%d%s", in.unread, in.unread_more ? "+" : ""); return;
     case SATS:
-      if (in.loc && in.gps_on) snprintf(v, n, st.nouns ? TR("%ld sats") : "%ld", (long)in.loc->satellitesCount());
+      if (in.loc && in.gps_on) textfit::fmt(v, n, st.nouns ? TR("%ld sats") : "%ld", (long)in.loc->satellitesCount());
       return;
     case GPS:
       if (fix) snprintf(v, n, "%.*f %.*f", st.gps_dp, in.loc->getLatitude() / 1e6, st.gps_dp, in.loc->getLongitude() / 1e6);
-      else if (in.loc) snprintf(v, n, "%s", TR("no fix"));
+      else if (in.loc) textfit::copy(v, n, TR("no fix"));
       return;
     case ALT_GPS:
       if (fix) altText(in.loc->getAltitude() / 1000.0f, in.imperial, st, v, n);
-      else if (in.loc) snprintf(v, n, "%s", TR("no fix"));
+      else if (in.loc) textfit::copy(v, n, TR("no fix"));
       return;
   }
   uint8_t want = lppType(f);
