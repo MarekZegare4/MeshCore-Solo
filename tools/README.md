@@ -16,7 +16,7 @@ Helper scripts that run on your computer, not on the device.
 | `memwatch.py` | the L2's memory, live, on a build with the test hooks |
 | `rxps_trial.py` | the radio's receive power saving, compared on a device ([what it measures](../docs/solo/developer/rx-power-save.md)) |
 | `powercut.py` | on an nRF52 test build: restarts the board before each flash write in turn (moving the filesystem, saving settings, a file) and checks it comes up whole |
-| `companion.py` | the companion-protocol framing `console.py`, `route.py` and `config.py` share |
+| `companion.py` | what the tools above share: the companion protocol over USB, the console, the screen |
 | `gpx-downloader/index.html` | the same GPX capture in a browser, via Web Serial |
 | `bdf2mono.py` | convert a fixed-cell BDF font to a MonoFont header |
 
@@ -61,14 +61,15 @@ PLATFORMIO_BUILD_FLAGS="-D ENABLE_SCREENSHOT" pio run -e <env> -t upload
    Options:
    - `--port PORT` — serial port to use (default: auto-detect)
    - `--scale SCALE` — upscale factor for the output image (1 = none; default: 1)
+   - `--out FILE` — take one screenshot to this file and exit
 
 3. Press **S** in the tool's interactive menu to capture
 4. The PNG lands in `tools/pngs/` with a timestamped filename
 
 **How it works:**
 
-- The tool sends `CMD_GET_SCREENSHOT` (66) to the device
-- The device replies with `RESP_CODE_SCREENSHOT` (29) carrying the framebuffer
+- The tool sends `CMD_GET_SCREENSHOT` (0x7E; 66 to firmware before 2.0) to the device
+- The device replies with `RESP_CODE_SCREENSHOT` (0x7E; 29 before 2.0) carrying the framebuffer
 - The framebuffer arrives in chunks (a 128 × 64 display is 1024 bytes, split
   across several frames), which the tool reassembles into a PNG
 - A colour screen (Wio Tracker L2) sends a freshly rendered frame as RGB565

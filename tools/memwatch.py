@@ -28,14 +28,10 @@ round, a reading and its change from the first.
 
 import argparse
 import csv
-import struct
 import sys
 import time
-import zlib
 
-from companion import Companion, DeviceError, cli_frame
-
-RESP_CLI_REPLY = 29
+from companion import Cli, DeviceError, connect, read_screen
 
 FIELDS = ["psram_free", "psram_total", "psram_low", "psram_big", "blocks_used", "blocks_free",
           "int_free", "int_big", "objs", "screens", "timers", "anims", "uptime"]
@@ -45,48 +41,17 @@ SCREENS = ["home", "chats", "contacts", "nearby", "map", "settings", "radio", "s
 
 
 def cli(dev, cmd):
-    f = dev.ask(cli_frame(cmd), RESP_CLI_REPLY)
-    return f[1:].decode(errors="replace").strip()
-
-
-CMD_GET_SCREENSHOT = 0x7E
-RESP_SCREENSHOT = 0x7E
+    return Cli(dev).run(cmd).strip()
 
 
 def png(dev, path):
-    """The screen (a colour UI's RGB565 frame) to a PNG file, without Pillow."""
-    dev.send(bytes([CMD_GET_SCREENSHOT]))
-    buf, total, got, w, h = bytearray(), None, 0, 0, 0
-    end = time.time() + 8
-    while time.time() < end and (total is None or got < total):
-        f = dev.read_frame(end - time.time())
-        if f is None:
-            break
-        if f[0] != RESP_SCREENSHOT or len(f) < 11 or f[1] != 2:
-            continue
-        fw, fh, idx, n = struct.unpack_from("<HHHH", f, 3)
-        if idx == 0:
-            buf, total, got, w, h = bytearray(), n, 0, fw, fh
-        if total is None:
-            continue
-        buf += f[11:]
-        got += 1
-    if total is None or got < total or len(buf) < w * h * 2:
+    """The screen to a PNG file."""
+    import screenshot   # Pillow: only for this step
+    shot = read_screen(dev)
+    if shot is None:
         print(f"  png {path}: no screenshot")
         return
-    rows = bytearray()
-    for y in range(h):
-        rows.append(0)
-        for x in range(w):
-            c = buf[2 * (y * w + x)] | buf[2 * (y * w + x) + 1] << 8
-            r, g, b = c >> 11 & 31, c >> 5 & 63, c & 31
-            rows += bytes(((r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)))
-
-    def chunk(t, d):
-        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
-    with open(path, "wb") as o:
-        o.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
-                + chunk(b"IDAT", zlib.compress(bytes(rows), 6)) + chunk(b"IEND", b""))
+    screenshot.to_image(shot).save(path)
 
 
 def reading(dev):
@@ -118,7 +83,7 @@ def check_restart(m, prev):
 
 
 def open_dev(args):
-    dev = Companion(args.port)
+    dev, _ = connect(args.port)
     ver = cli(dev, "ver")
     if "+test" not in ver:
         print(f"Not a test build ({ver}): flash one with hwtest.py --flash first.", file=sys.stderr)

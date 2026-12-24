@@ -1,121 +1,35 @@
 #!/usr/bin/env python3
 """
-Screenshot tool for Wio L1 Tracker Pro (OLED SH1106 and e-ink GxEPD2).
-Connects via USB serial using mesh companion protocol, captures framebuffer, saves as PNG.
+A Solo device's screen over USB as a PNG: OLED, e-ink, colour (Wio Tracker L2)
+or Sharp memory LCD. The build needs ENABLE_SCREENSHOT, which the solo builds have.
 
 Usage:
-    python screenshot.py [--port PORT] [--scale SCALE]
-
-Options:
-    --port PORT    Serial port to use (default: auto-detect)
-    --scale SCALE  Upscale factor: 1=no upscale, 2=2x, 3=3x, 4=4x, etc. (default: 1)
+    uv run tools/screenshot.py                 # interactive: S takes one, Q leaves
+    uv run tools/screenshot.py -o screen.png   # one, to this file
+    uv run tools/screenshot.py --scale 3 --port /dev/cu.usbmodem1101
 """
 
 import argparse
-import serial
-import serial.tools.list_ports
-from datetime import datetime
-from PIL import Image, ImageDraw
-import sys
-import time
 import os
+import sys
+from datetime import datetime
 
-# Mesh protocol constants
-FRAME_START_OUT = 0x3C  # '<' - used when sending TO device
-FRAME_START_IN = 0x3E  # '>' - used when receiving FROM device
-CMD_GET_SCREENSHOT = 0x7E
-RESP_CODE_SCREENSHOT = 0x7E
+from PIL import Image
+
+from companion import Companion, read_screen
+
 # Firmware before v2.0 used 66 / 29, which upstream gave to its CLI since:
 # asked with the new code, such firmware answers an error, and we ask again.
 CMD_GET_SCREENSHOT_OLD = 66
-RESP_CODE_SCREENSHOT_OLD = 29
-RESP_CODE_ERR = 1
+RESP_SCREENSHOT_OLD = 29
 
-# display_type values (byte [5] in response frame)
+# The frame's type byte (MyMeshScreenshot.h)
 DISPLAY_TYPE_OLED = 0   # page-based, column-major (SH1106/SSD1306)
 DISPLAY_TYPE_EINK = 1   # row-major, MSB-first, 1=white/0=black (GxEPD2)
 DISPLAY_TYPE_RGB565 = 2 # row-major, 16-bit little-endian (colour screens, e.g. Wio Tracker L2)
-DISPLAY_TYPE_SHARP = 4  # (3 is RGB565 RLE, the live view's) row-major, LSB-first, 1=white (Adafruit_SharpMem's buffer)
+DISPLAY_TYPE_SHARP = 4  # (3 is RGB565 RLE, companion.py unpacks it) row-major, LSB-first, 1=white (Adafruit_SharpMem's buffer)
 
-# No panel-specific constants needed — the firmware now sends GxEPD2's own reported
-# dimensions (which use WIDTH_VISIBLE, not the full physical WIDTH), so the header
-# already carries the correct visible height and width for any panel/rotation.
-
-
-def parse_args():
-    parser = argparse.ArgumentParser(
-        description="Capture screenshots from Wio L1 Tracker Pro (OLED or e-ink)"
-    )
-    parser.add_argument(
-        "--port", "-p", help="Serial port to use (default: auto-detect)"
-    )
-    parser.add_argument(
-        "--scale",
-        "-s",
-        type=int,
-        default=1,
-        help="Upscale factor: 1=no upscale, 2=2x, 3=3x, 4=4x, etc. (default: 1)",
-    )
-    return parser.parse_args()
-
-
-def find_wio_port():
-    """Find Wio Tracker L1 serial port"""
-    ports = serial.tools.list_ports.comports()
-    for port in ports:
-        desc = str(port.description).lower()
-        if "wio" in desc or "seeed" in desc:
-            return port.device
-
-    # Fallback: check common port names
-    for port in ports:
-        if "ACM" in port.device or port.device.startswith("COM"):
-            return port.device
-    return None
-
-
-def read_frame(ser):
-    """Read a complete frame from the mesh protocol (from device)"""
-    header = ser.read(3)
-    if len(header) != 3:
-        return None
-
-    if header[0] != FRAME_START_IN:
-        print(
-            f"Error: Invalid frame start byte: {header[0]:02x} (expected {FRAME_START_IN:02x})"
-        )
-        return None
-
-    frame_len = header[1] | (header[2] << 8)
-
-    if frame_len > 0:
-        data = bytearray()
-        while len(data) < frame_len:
-            chunk = ser.read(frame_len - len(data))
-            if not chunk:
-                print(f"Error: Timeout waiting for frame data")
-                return None
-            data.extend(chunk)
-        return bytes(data)
-    else:
-        return b""
-
-
-def send_command(ser, command, data=b""):
-    """Send a command frame using mesh protocol (to device)"""
-    frame_len = len(data) + 1
-    header = bytes([FRAME_START_OUT, frame_len & 0xFF, (frame_len >> 8) & 0xFF])
-    frame = header + bytes([command]) + data
-    ser.write(frame)
-    ser.flush()
-    return frame_len + 3
-
-
-HEADER_SIZE = 11   # see firmware sendScreenshotResponse() for layout
-
-
-def _u16le(buf, off):
-    return buf[off] | (buf[off + 1] << 8)
+TYPE_NAMES = {DISPLAY_TYPE_EINK: "e-ink", DISPLAY_TYPE_RGB565: "colour", DISPLAY_TYPE_SHARP: "Sharp"}
 
 
 def _expected_buffer_size(width, height, display_type):
@@ -134,81 +48,6 @@ def _expected_buffer_size(width, height, display_type):
         return phys_stride * phys_height
     # OLED: packed bits, no padding
     return (width * height) // 8
-
-
-def receive_screenshot(ser, timeout=5, code=RESP_CODE_SCREENSHOT):
-    """Receive a multi-chunk screenshot response. Returns (buf, w, h, type, rot) or None."""
-    start_time      = time.time()
-    buffer_data     = bytearray()
-    width           = None
-    height          = None
-    display_type    = None
-    disp_rotation   = 0
-    total_chunks    = None
-    received_chunks = 0
-
-    while time.time() - start_time < timeout:
-        frame = read_frame(ser)
-        if frame is None:
-            continue
-        if len(frame) < 1:
-            continue
-
-        resp_code = frame[0]
-
-        if resp_code == RESP_CODE_ERR:
-            err = frame[1] if len(frame) > 1 else 0xFF
-            print(f"Error: Device returned error code 0x{err:02x}")
-            return None
-
-        if resp_code != code:   # 29 is now the CLI reply: only the code asked for
-            continue
-
-        if len(frame) < HEADER_SIZE:
-            print(f"Error: Screenshot frame too short: {len(frame)} bytes (need >= {HEADER_SIZE})")
-            return None
-
-        disp_type  = frame[1]
-        rotation   = frame[2]
-        w          = _u16le(frame, 3)
-        h          = _u16le(frame, 5)
-        chunk_idx  = _u16le(frame, 7)
-        num_chunks = _u16le(frame, 9)
-        chunk_data = frame[HEADER_SIZE:]
-
-        if chunk_idx == 0:
-            width           = w
-            height          = h
-            display_type    = disp_type
-            disp_rotation   = rotation
-            total_chunks    = num_chunks
-            buffer_data     = bytearray()
-            received_chunks = 0
-
-        if width is None:
-            print(f"Error: Missed chunk 0 (first chunk seen: {chunk_idx})")
-            return None
-        if width != w or height != h:
-            print(f"Error: Inconsistent dimensions in chunk {chunk_idx}")
-            return None
-        if total_chunks != num_chunks:
-            print(f"Error: Inconsistent chunk count in chunk {chunk_idx}")
-            return None
-
-        buffer_data.extend(chunk_data)
-        received_chunks += 1
-
-        if received_chunks >= total_chunks:
-            expected = _expected_buffer_size(width, height, display_type)
-            if len(buffer_data) != expected:
-                print(f"Error: Expected {expected} bytes, got {len(buffer_data)}")
-                return None
-            return bytes(buffer_data), width, height, display_type, disp_rotation
-
-    print(
-        f"Error: Timeout waiting for screenshot (received {received_chunks}/{total_chunks or '?'} chunks)"
-    )
-    return None
 
 
 def oled_buffer_to_image(buffer, width, height):
@@ -335,93 +174,59 @@ def buffer_to_image(buffer, width, height, display_type, rotation=0, scale=1):
     return image_rgb
 
 
+def to_image(shot, scale=1):
+    """What companion.read_screen() gave as a picture."""
+    kind, rotation, width, height, buf = shot
+    return buffer_to_image(buf, width, height, kind, rotation=rotation, scale=scale)
+
+
 def generate_filename():
-    """Generate timestamp filename in local time with seconds"""
-    now = datetime.now()
+    """A timestamped file (local time) in tools/pngs."""
     os.makedirs("tools/pngs", exist_ok=True)
-    return os.path.join("tools/pngs", now.strftime("screenshot_%Y-%m-%d_%H-%M-%S.png"))
+    return os.path.join("tools/pngs", datetime.now().strftime("screenshot_%Y-%m-%d_%H-%M-%S.png"))
+
+
+def capture(dev, filename, scale):
+    """The screen to `filename`; False (and the reason printed) without one."""
+    shot = read_screen(dev) or read_screen(dev, cmd=CMD_GET_SCREENSHOT_OLD, code=RESP_SCREENSHOT_OLD, timeout=5)
+    if shot is None:
+        print("No screenshot: a build without ENABLE_SCREENSHOT, or the phone app is connected.")
+        return False
+    kind, rotation, width, height, buf = shot
+    expected = _expected_buffer_size(width, height, kind)
+    if len(buf) != expected:
+        print(f"The frame came damaged: {len(buf)} bytes of {expected}.")
+        return False
+    image = to_image(shot, scale)
+    image.save(filename)
+    print(f"{width}x{height} {TYPE_NAMES.get(kind, 'OLED')}, rotation {rotation}: "
+          f"saved as {filename} ({image.width}x{image.height})")
+    return True
 
 
 def main():
-    args = parse_args()
+    ap = argparse.ArgumentParser(description="The device's screen over USB as a PNG")
+    ap.add_argument("--port", "-p", help="serial port (default: auto-detect)")
+    ap.add_argument("--scale", "-s", type=int, default=1, help="upscale factor (default: 1, none)")
+    ap.add_argument("--out", "-o", help="take one screenshot to this file and exit")
+    args = ap.parse_args()
 
-    port = args.port
-    if not port:
-        port = find_wio_port()
-
-    if not port:
-        print("Error: Could not find Wio Tracker L1 serial port")
-        print("\nAvailable ports:")
-        for p in serial.tools.list_ports.comports():
-            print(f"  {p.device}: {p.description}")
-
-        port = input("\nEnter serial port manually: ")
-
-    print(f"\nConnecting to {port} at 115200 baud (scale: {args.scale}x)...")
-
-    try:
-        ser = serial.Serial(port, 115200, timeout=3)
-        print("Connected!\n")
-    except serial.SerialException as e:
-        print(f"Error opening serial port: {e}")
-        sys.exit(1)
-
-    try:
-        print("Screenshot Tool for Wio L1 Tracker Pro (OLED + e-ink)")
-        print("Press 'S' to capture screenshot, 'Q' to quit\n")
-
+    with Companion(args.port) as dev:
+        if args.out:
+            sys.exit(0 if capture(dev, args.out, args.scale) else 1)
+        print(f"Connected on {dev.port}. S takes a screenshot, Q leaves.")
         while True:
             try:
                 key = input("> ").strip().upper()
             except (KeyboardInterrupt, EOFError):
-                print("\nExiting...")
+                print()
                 break
-
             if key == "Q":
-                print("Exiting...")
                 break
-
             if key == "S":
-                print("Requesting screenshot...")
-
-                ser.reset_input_buffer()
-                send_command(ser, CMD_GET_SCREENSHOT)
-                time.sleep(0.1)
-
-                result = receive_screenshot(ser)
-                if result is None:   # older firmware: the old code
-                    ser.reset_input_buffer()
-                    send_command(ser, CMD_GET_SCREENSHOT_OLD)
-                    time.sleep(0.1)
-                    result = receive_screenshot(ser, code=RESP_CODE_SCREENSHOT_OLD)
-                if result:
-                    buffer_data, width, height, display_type, disp_rotation = result
-                    type_str = {DISPLAY_TYPE_EINK: "e-ink", DISPLAY_TYPE_RGB565: "colour", DISPLAY_TYPE_SHARP: "Sharp"}.get(display_type, "OLED")
-                    print(
-                        f"Received framebuffer: {width}x{height} {type_str} rot={disp_rotation}, {len(buffer_data)} bytes"
-                    )
-
-                    try:
-                        image = buffer_to_image(
-                            buffer_data, width, height, display_type,
-                            rotation=disp_rotation, scale=args.scale
-                        )
-                        filename = generate_filename()
-                        image.save(filename)
-                        print(f"Saved as {filename} ({image.width}x{image.height})")
-                    except Exception as e:
-                        print(f"Error saving image: {e}")
-                else:
-                    print("Error: Failed to receive screenshot")
-            else:
-                print("Unknown command. Press 'S' for screenshot, 'Q' to quit")
-
-    except KeyboardInterrupt:
-        print("\nExiting...")
-
-    finally:
-        ser.close()
-        print("Connection closed.")
+                capture(dev, generate_filename(), args.scale)
+            elif key:
+                print("S takes a screenshot, Q leaves.")
 
 
 if __name__ == "__main__":

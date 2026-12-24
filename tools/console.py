@@ -13,17 +13,7 @@ Usage:
 import argparse
 import sys
 
-from companion import Companion, DeviceError, cli_frame
-
-CMD_DEVICE_QUERY = 22
-RESP_DEVICE_INFO = 13
-RESP_CLI_REPLY = 29
-CLI_MIN_VER = 14
-
-
-def run(dev, cmd):
-    f = dev.ask(cli_frame(cmd), RESP_CLI_REPLY)
-    return f[1:].decode(errors="replace")
+from companion import Cli, DeviceError, connect
 
 
 def main():
@@ -32,17 +22,12 @@ def main():
     ap.add_argument("command", nargs="*", help="one command to run (default: interactive)")
     args = ap.parse_args()
 
-    with Companion(args.port) as dev:
-        try:
-            info = dev.ask(bytes([CMD_DEVICE_QUERY, CLI_MIN_VER]), RESP_DEVICE_INFO)
-        except DeviceError as e:
-            sys.exit(f"The device didn't answer ({e}). Is the phone app connected over Bluetooth?")
-        if info[1] < CLI_MIN_VER:
-            sys.exit("This firmware has no console: it needs Solo 2.0 or newer.")
-
+    dev, _ = connect(args.port)
+    with dev:
+        cli = Cli(dev)
         if args.command:
             try:
-                print(run(dev, " ".join(args.command)))
+                print(cli.run(" ".join(args.command)))
             except DeviceError as e:
                 sys.exit(str(e))
             return
@@ -59,7 +44,7 @@ def main():
             if not cmd:
                 continue
             try:
-                print(run(dev, cmd) or "(no reply)")
+                print(cli.run(cmd) or "(no reply)")
             except DeviceError as e:
                 print(f"! {e}")
 

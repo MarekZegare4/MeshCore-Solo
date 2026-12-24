@@ -41,20 +41,7 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-import serial
-
-from companion import Companion, DeviceError, cli_frame, cut_utf8
-
-try:
-    import termios
-    PORT_GONE = (serial.SerialException, OSError, termios.error)
-except ImportError:   # Windows
-    PORT_GONE = (serial.SerialException, OSError)
-
-CMD_DEVICE_QUERY = 22
-RESP_DEVICE_INFO = 13
-RESP_CLI_REPLY = 29
-CLI_MIN_VER = 14
+from companion import PORT_GONE, Cli, DeviceError, connect, cut_utf8
 
 FORMAT = "meshcore-solo-config"
 WPT_LABEL = 11   # bytes a device waypoint's name holds
@@ -64,53 +51,6 @@ WPT_LABEL = 11   # bytes a device waypoint's name holds
 MAX_NOTES, OCT_MIN, OCT_MAX = 32, 4, 6
 BPMS = [60, 90, 120, 150, 180]
 LETTERS = "pcdefgab"
-
-
-class Cli:
-    def __init__(self, dev):
-        self.dev = dev
-
-    def run(self, cmd):
-        f = self.dev.ask(cli_frame(cmd), RESP_CLI_REPLY)
-        return f[1:].decode(errors="replace")
-
-    def get(self, cmd):
-        r = self.run(cmd)
-        if not r.startswith("> "):
-            raise DeviceError(r or "no reply", "cli")   # the device's refusal (an answer came)
-        return r[2:]
-
-    def put(self, cmd):
-        r = self.run(cmd)
-        if r != "OK" and not r.startswith("> ") and not r.startswith("OK"):
-            raise DeviceError(r or "no reply", "cli")
-        return r
-
-
-def connect(port):
-    # An ESP32-C3/C6's own USB port restarts the chip as it opens, and on macOS
-    # the port can go and come back meanwhile: it's waited for, once.
-    for tries in range(2):
-        try:
-            dev = Companion(port)
-            break
-        except PORT_GONE as e:
-            if tries or not port:
-                sys.exit(f"Can't open the device's port: {e}")
-            end = time.time() + 10
-            while time.time() < end and not os.path.exists(port):
-                time.sleep(0.3)
-            time.sleep(1)
-    try:
-        info = dev.ask(bytes([CMD_DEVICE_QUERY, CLI_MIN_VER]), RESP_DEVICE_INFO)
-    except DeviceError as e:
-        dev.close()
-        sys.exit(f"The device didn't answer ({e}). Is the phone app connected over Bluetooth?")
-    if info[1] < CLI_MIN_VER:
-        dev.close()
-        sys.exit("This firmware has no console: it needs Solo 2.0 or newer.")
-    s = lambda a, n: info[a:a + n].split(b"\0")[0].decode(errors="replace")
-    return dev, {"board": s(20, 40), "firmware": s(60, 20)}
 
 
 # ── Melodies ──────────────────────────────────────────────────────────────────
@@ -497,7 +437,7 @@ def export_steps(dev, cli, info, out, password, args):
 
     @add("name and radio")
     def _():
-        out["device"] = info
+        out["device"] = {k: info[k] for k in ("board", "firmware")}
         r = cli.run("get tz.offset")
         tz = float(r[2:]) if r.startswith("> ") else 0.0
         out["identity"] = {"name": cli.get("get name"), "tz": int(tz) if tz.is_integer() else tz}

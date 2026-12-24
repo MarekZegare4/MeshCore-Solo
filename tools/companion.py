@@ -1,16 +1,25 @@
 """
-Companion-protocol frames over USB serial, shared by the host tools here
-(console.py, route.py). The same frames the phone app and the Solo site's USB
+Companion-protocol frames over USB serial, the device's console on them and its
+screen: what the host tools here share. The same frames the phone app and the Solo site's USB
 tools send: '<' len_lo len_hi payload to the device, '>' len_lo len_hi payload
 back. Anything else on the line (log output, a GPX export) is skipped.
 """
 
+import os
 import struct
 import sys
 import time
 
 import serial
 import serial.tools.list_ports
+
+try:
+    import termios
+    # The port going away: a restart (and, as it drops, pyserial's tcflush raises
+    # termios.error, which is no OSError).
+    PORT_GONE = (serial.SerialException, OSError, termios.error)
+except ImportError:   # Windows
+    PORT_GONE = (serial.SerialException, OSError)
 
 FRAME_OUT = 0x3C   # '<'
 FRAME_IN = 0x3E    # '>'
@@ -45,7 +54,11 @@ def cut_utf8(s, n):
     return b[:n]
 
 
+CMD_DEVICE_QUERY = 22
+RESP_DEVICE_INFO = 13
 CMD_RUN_CLI = 66
+RESP_CLI_REPLY = 29
+CLI_MIN_VER = 14   # the protocol version the console came with (Solo 2.0)
 CLI_MAX = 160   # the longest console command the firmware takes, in bytes
 
 
@@ -158,3 +171,112 @@ class Companion:
                 raise DeviceError("left out of this firmware", "disabled")
             # anything else (a push) is not ours: keep waiting
         raise DeviceError("no answer from the device")
+
+
+def device_info(dev):
+    """{"proto", "board", "firmware"} of a companion that answers."""
+    f = dev.ask(bytes([CMD_DEVICE_QUERY, CLI_MIN_VER]), RESP_DEVICE_INFO)
+    s = lambda a, n: f[a:a + n].split(b"\0")[0].decode(errors="replace")
+    return {"proto": f[1], "board": s(20, 40), "firmware": s(60, 20)}
+
+
+class Cli:
+    """The device's console."""
+
+    def __init__(self, dev):
+        self.dev = dev
+
+    def run(self, cmd):
+        f = self.dev.ask(cli_frame(cmd), RESP_CLI_REPLY)
+        return f[1:].decode(errors="replace")
+
+    def get(self, cmd):
+        """A question's answer, without its "> "."""
+        r = self.run(cmd)
+        if not r.startswith("> "):
+            raise DeviceError(r or "no reply", "cli")   # the device's refusal (an answer came)
+        return r[2:]
+
+    def put(self, cmd):
+        """A setting: anything but an OK or an answer raises."""
+        r = self.run(cmd)
+        if not r.startswith(("OK", "> ")):
+            raise DeviceError(r or "no reply", "cli")
+        return r
+
+
+def connect(port=None):
+    """(device, device_info()) of a Solo with a console; exits with the reason when there's none."""
+    # An ESP32-C3/C6's own USB port restarts the chip as it opens, and on macOS
+    # the port can go and come back meanwhile: it's waited for, once.
+    for tries in range(2):
+        try:
+            dev = Companion(port)
+            break
+        except PORT_GONE as e:
+            if tries or not port:
+                sys.exit(f"Can't open the device's port: {e}")
+            end = time.time() + 10
+            while time.time() < end and not os.path.exists(port):
+                time.sleep(0.3)
+            time.sleep(1)
+    try:
+        info = device_info(dev)
+    except DeviceError as e:
+        dev.close()
+        sys.exit(f"The device didn't answer ({e}). Is the phone app connected over Bluetooth?")
+    if info["proto"] < CLI_MIN_VER:
+        dev.close()
+        sys.exit("This firmware has no console: it needs Solo 2.0 or newer.")
+    return dev, info
+
+
+# ── The screen (MyMeshScreenshot.h) ───────────────────────────────────────────
+CMD_GET_SCREENSHOT = RESP_SCREENSHOT = 0x7E
+SHOT_HEADER = 11   # code, type, rotation, then u16: width, height, chunk, chunks
+
+
+def un_rle(d):
+    """MyMeshScreenshot.h's RLE: a byte c, then c + 1 pixels (c < 128) or one pixel c - 127 times."""
+    o, i = bytearray(), 0
+    while i < len(d):
+        c = d[i]
+        i += 1
+        if c >= 128:
+            o += d[i:i + 2] * (c - 127)
+            i += 2
+        else:
+            o += d[i:i + 2 * (c + 1)]
+            i += 2 * (c + 1)
+    return bytes(o)
+
+
+def read_screen(dev, rle=False, cmd=CMD_GET_SCREENSHOT, code=RESP_SCREENSHOT, timeout=8.0):
+    """(type, rotation, w, h, bytes) of the screen (screenshot.py makes a picture
+    of it), or None without screenshots. rle: asked for RLE (2.4), which a colour
+    screen answers as type 3 -- returned decoded, as type 2."""
+    dev.send(bytes([cmd, 1] if rle else [cmd]))
+    parts, total, w = {}, None, None
+    end = time.time() + timeout
+    while time.time() < end:
+        f = dev.read_frame(end - time.time())
+        if f is None:
+            break
+        if f[0] == RESP_ERR and len(f) <= 2:
+            return None   # no screenshots here
+        if f[0] != code or len(f) < SHOT_HEADER:
+            continue
+        fw, fh, idx, n = struct.unpack_from("<HHHH", f, 3)
+        if idx == 0:
+            parts, total, w, h, kind, rot = {}, None, fw, fh, f[1], f[2]
+        if w is None:
+            continue
+        parts[idx] = f[SHOT_HEADER:]
+        if n != 0xFFFF:
+            total = n   # RLE: only the last chunk says how many
+        if total is not None and len(parts) >= total:
+            buf = b"".join(parts[i] for i in sorted(parts))
+            if kind == 3:
+                buf, kind = un_rle(buf), 2
+            return kind, rot, w, h, buf
+    return None

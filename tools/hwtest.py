@@ -46,7 +46,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import serial
 import serial.tools.list_ports
-from companion import CMD_RUN_CLI, Companion, DeviceError
+from companion import (CLI_MIN_VER, CMD_RUN_CLI, PORT_GONE, RESP_CLI_REPLY, Cli, Companion, DeviceError,
+                       device_info, read_screen)
 import config
 import langpack
 import route
@@ -91,15 +92,6 @@ def candidate_ports():
     return out
 
 
-# A port that vanishes while it is opened or flushed (a board restarting after
-# a flash) raises termios.error from pyserial's tcflush, which is no OSError.
-try:
-    import termios
-    PORT_GONE = (serial.SerialException, OSError, termios.error)
-except ImportError:
-    PORT_GONE = (serial.SerialException, OSError)
-
-
 def probe(port):
     """(board, firmware) when a Solo companion answers on `port`, else None."""
     try:
@@ -107,9 +99,8 @@ def probe(port):
     except PORT_GONE + (SystemExit,):
         return None
     try:
-        info = dev.ask(bytes([config.CMD_DEVICE_QUERY, config.CLI_MIN_VER]), config.RESP_DEVICE_INFO)
-        s = lambda a, n: info[a:a + n].split(b"\0")[0].decode(errors="replace")
-        return s(20, 40), s(60, 20)
+        info = device_info(dev)
+        return info["board"], info["firmware"]
     except PORT_GONE + (DeviceError,):
         return None   # not a companion, or gone mid-way (a board restarting)
     finally:
@@ -141,7 +132,7 @@ def wait_port(timeout, gone_first=None, board=None, prefer=None):
     return None
 
 
-class TaggedCli(config.Cli):
+class TaggedCli(Cli):
     """The CLI with each command tagged ("k3|get tx"): the device reflects the
     tag, so a reply is matched to its command. Without it one late or
     duplicated reply would shift every later one by one. Replies with another
@@ -169,7 +160,7 @@ class TaggedCli(config.Cli):
             f = self.dev.read_frame(end - time.time())
             if f is None:
                 break
-            if f[0] == config.RESP_CLI_REPLY:
+            if f[0] == RESP_CLI_REPLY:
                 text = f[1:].decode(errors="replace")
                 if text.startswith(tag + "|"):
                     return text[3:]
@@ -191,9 +182,8 @@ class Dut:
         self.cli = TaggedCli(self.dev, self)
         self.strays = getattr(self, "strays", [])
         self.current = getattr(self, "current", "-")
-        info = self.dev.ask(bytes([config.CMD_DEVICE_QUERY, config.CLI_MIN_VER]), config.RESP_DEVICE_INFO)
-        s = lambda a, n: info[a:a + n].split(b"\0")[0].decode(errors="replace")
-        self.proto, self.board, self.firmware = info[1], s(20, 40), s(60, 20)
+        info = device_info(self.dev)
+        self.proto, self.board, self.firmware = info["proto"], info["board"], info["firmware"]
         self.hooks = "+test" in self.cli.run("ver")
 
     def close(self):
@@ -252,7 +242,7 @@ def test(name, needs_reboot=False):
 @test("identity")
 def t_identity(d, out):
     """ver, board and the protocol version."""
-    check(d.proto >= config.CLI_MIN_VER, f"protocol {d.proto}, the CLI needs {config.CLI_MIN_VER}")
+    check(d.proto >= CLI_MIN_VER, f"protocol {d.proto}, the CLI needs {CLI_MIN_VER}")
     ver = d.cli.run("ver")
     check(ver and "unknown" not in ver.lower(), f"ver: {ver!r}")
     board = d.cli.run("board")
@@ -368,7 +358,7 @@ def t_optsall(d, out):
     while end is None:
         f = d.dev.read_frame()
         check(f is not None, f"optsall stopped after {len(got)} keys")
-        if f[0] != config.RESP_CLI_REPLY:
+        if f[0] != RESP_CLI_REPLY:
             continue
         r = f[1:].decode(errors="replace")
         k, _, rest = r.partition(" ")
@@ -1090,61 +1080,12 @@ def t_lang_pack(d, out):
     return f"{len(data)} bytes in {secs:.1f} s" + ("" if not had else f", its {info['code']} pack put back")
 
 
-def shot_raw(d, rle=False):
-    """(type, rotation, w, h, bytes) of the screen, or None without screenshots.
-    Read through the companion reader, which passes over anything else on the
-    line. rle: asked for RLE (2.4), which a colour screen answers as type 3 --
-    returned decoded, as type 2."""
-    d.dev.send(bytes([screenshot.CMD_GET_SCREENSHOT, 1] if rle else [screenshot.CMD_GET_SCREENSHOT]))
-    parts, total, w = {}, None, None
-    end = time.time() + 6
-    while time.time() < end:
-        f = d.dev.read_frame(end - time.time())
-        if f is None:
-            break
-        if f[0] == 1 and len(f) <= 2:
-            return None   # no screenshots here
-        if f[0] != screenshot.RESP_CODE_SCREENSHOT or len(f) < screenshot.HEADER_SIZE:
-            continue
-        kind, rot = f[1], f[2]
-        fw, fh, idx, n = struct.unpack_from("<HHHH", f, 3)
-        if idx == 0:
-            parts, total, w, h, k, r = {}, None, fw, fh, kind, rot
-        if w is None:
-            continue
-        parts[idx] = f[screenshot.HEADER_SIZE:]
-        if n != 0xFFFF:
-            total = n   # RLE: only the last chunk says how many
-        if total is not None and len(parts) >= total:
-            buf = b"".join(parts[i] for i in sorted(parts))
-            if k == 3:
-                buf, k = un_rle(buf), 2
-            return k, r, w, h, buf
-    return None
-
-
-def un_rle(d):
-    """MyMeshScreenshot.h's RLE: a byte c, then c + 1 pixels (c < 128) or one pixel c - 127 times."""
-    o, i = bytearray(), 0
-    while i < len(d):
-        c = d[i]
-        i += 1
-        if c >= 128:
-            o += d[i:i + 2] * (c - 127)
-            i += 2
-        else:
-            o += d[i:i + 2 * (c + 1)]
-            i += 2 * (c + 1)
-    return bytes(o)
-
-
 def shot(d, out, name):
     """The screen as a PNG in `out` (the image), or None without screenshots."""
-    s = shot_raw(d)
+    s = read_screen(d.dev)
     if s is None:
         return None
-    k, r, w, h, buf = s
-    img = screenshot.buffer_to_image(buf, w, h, k, rotation=r, scale=1 if w >= 240 else 3)
+    img = screenshot.to_image(s, scale=1 if s[2] >= 240 else 3)
     img.save(out / name)
     return img
 
@@ -1157,11 +1098,11 @@ def t_screenshot(d, out):
         raise Skip("no screenshot (old firmware, or the phone app holds it)")
     check(img.getextrema() != ((0, 0), (0, 0), (0, 0)), "the screen is all black")
     note = ""
-    if shot_raw(d)[0] == 2:
+    if read_screen(d.dev)[0] == 2:
         # A colour screen asked for RLE: the same picture as without, while
         # the screen stays put (a clock may tick between two: a few goes).
         for _ in range(5):
-            a, z, b = shot_raw(d), shot_raw(d, rle=True), shot_raw(d)
+            a, z, b = read_screen(d.dev), read_screen(d.dev, rle=True), read_screen(d.dev)
             check(z is not None and len(z[4]) == len(a[4]), "the RLE frame is not a whole screen")
             if a[4] == b[4]:
                 check(z[4] == a[4], "the RLE frame is not the screen")
@@ -1557,7 +1498,7 @@ def t_route_reversed(d, out):
         g = w.at(0, 0, 2.2)
         check(g["state"] == FINISHED, f"at the south end: state {g['state']} ({g['label']})")
         w.check_alerts("Route finished")
-    return f"finished at the start of the route"
+    return "finished at the start of the route"
 
 
 @test("route-loop")
