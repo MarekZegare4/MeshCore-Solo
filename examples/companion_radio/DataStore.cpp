@@ -10,6 +10,10 @@
 #include "StorageMap.h"
 #include "Waypoint.h"   // WAYPOINT_CAPACITY
 
+#ifdef SOLO_TEST_HOOKS
+StoreStats g_store_stats = {};
+#endif
+
 static RecordFiles contactFiles(FILESYSTEM* fs);   // the contacts' files, below
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM) || defined(SIM_PLATFORM)
 static RecordFiles blobFiles(FILESYSTEM* fs);      // the advert blobs' files, below
@@ -677,6 +681,7 @@ void DataStore::loadPrefs(NodePrefs& prefs, double& node_lat, double& node_lon) 
 }
 
 void DataStore::savePrefs(NodePrefs& prefs, double node_lat, double node_lon) {
+  STORE_STAT(prefs_saves);
   // Atomic temp-then-rename (see commitTempFile): an interrupted save leaves
   // the previous /prefs.json in place.
   File file = ::openWrite(_fs, "/prefs.tmp");
@@ -822,6 +827,7 @@ void DataStore::loadContacts(DataStoreHost* host) {
 }
 
 void DataStore::saveContacts(DataStoreHost* host, bool (*filter)(const ContactInfo& c)) {
+  STORE_STAT(contact_saves);
   ContactSource src;
   src.host = host;
   src.filter = filter;
@@ -914,6 +920,7 @@ bool DataStore::loadChannels(DataStoreHost* host) {
 }
 
 void DataStore::saveChannels(DataStoreHost* host) {
+  STORE_STAT(channel_saves);
   FILESYSTEM* fs = _getContactsChannelsFS();
   // Same atomic temp-then-rename pattern as saveContacts() — never truncate the
   // live /channels3 before the new copy is fully written.
@@ -1225,6 +1232,7 @@ uint8_t DataStore::getBlobByKey(const uint8_t key[], int key_len, uint8_t dest_b
 }
 
 bool DataStore::putBlobByKey(const uint8_t key[], int key_len, const uint8_t src_buf[], uint8_t len) {
+  STORE_STAT(blob_puts);
   if (len < PUB_KEY_SIZE+4+SIGNATURE_SIZE || len > MAX_ADVERT_PKT_LEN) return false;
   RecordFiles files = blobFiles(_getContactsChannelsFS());
   BlobIndex* ix = blobIndex(_blobs, files);
@@ -1283,6 +1291,7 @@ uint8_t DataStore::getBlobByKey(const uint8_t key[], int key_len, uint8_t dest_b
 }
 
 bool DataStore::putBlobByKey(const uint8_t key[], int key_len, const uint8_t src_buf[], uint8_t len) {
+  STORE_STAT(blob_puts);
   char path[64];
   makeBlobPath(key, key_len, path, sizeof(path));
 

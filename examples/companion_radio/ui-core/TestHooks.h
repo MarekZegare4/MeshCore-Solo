@@ -93,7 +93,7 @@
 //                              again and read back: "> <page rewrite ms>,<save ms>,<blob avg
 //                              ms>,<blob worst ms>,<page writes in the save>,<read back 0/1>".
 //                              The area is erased after. Feeds the watchdog itself.
-//   contactsbench <kb> <contacts>  (nRF52) the same area, the blobs in DataStore's files of 10
+//   contactsbench <kb> <contacts> [run]  (nRF52; run: 1 the adverts' run only, 2 the saves', 3 both) the same area, the blobs in DataStore's files of 10
 //                              and /channels3, then the DataStore's own
 //                              contacts: a /contacts3 as a firmware before 2.5.1 left it, moved
 //                              by a save to the files of 25 (last first, /contacts3 cut back),
@@ -102,7 +102,11 @@
 //                              <blocks>,<all loaded as saved 0/1>,<6 advert blobs replaced with
 //                              the list full 0/1>,<the first ms (it reads the ring's index)>,
 //                              <the slowest of the other 5 ms>,<the most page writes one of
-//                              them took>,<the one change's page writes>"
+//                              them took>,<the one change's page writes>, then a run of 30
+//                              adverts (nodes in the ring) and 10 saves of one contact changed: <the adverts' page
+//                              rewrites>,<of them, ones that had to erase>,<the saves' page
+//                              rewrites>,<of them, ones that had to erase>,<the loop's stack
+//                              never used, bytes>"
 //   reccut init|<n>|check|end  (nRF52, QSPI) RecordFiles cut by a restart (power cut): init
 //                              formats the area below 0xD4000 and saves 15 records; <n> runs
 //                              the next step (a save, or a write of one record) with a restart
@@ -110,6 +114,9 @@
 //                              not reached; check: "> ok,<generation>,<files of the step's
 //                              result, the old ones after>,<records>" or "> bad,..."; end
 //                              erases the area and the journal
+//   storestat                  what the DataStore wrote since the start: "> <seconds up>,<advert
+//                              blobs put>,<contact saves>,<record files written>,<channel saves>,
+//                              <settings saves>"
 //   contactslegacy             (nRF52) the contacts' files of 25 put back together as the one
 //                              /contacts3 a firmware before 2.5.1 kept (its files removed), as
 //                              after an update: "> <records>". A restart then loads it.
@@ -551,7 +558,7 @@ inline void lfsbenchCmd(const char* a, char* reply, int n) {
 #if defined(NRF52_PLATFORM) && LFS_VERSION >= 0x00020000
 // "contactsbench": the contacts list of contacts contacts, made up, for the DataStore.
 struct BenchContacts : DataStoreHost {
-  uint32_t count = 0, changed = 0xFFFFFFFF, loaded = 0;
+  uint32_t count = 0, changed = 0xFFFFFFFF, loaded = 0, bump = 7;   // the changed one's change
   bool all_same = true;
   static void make(uint32_t i, ContactInfo& c, uint32_t bump) {
     memset(&c, 0, sizeof(c));
@@ -566,12 +573,12 @@ struct BenchContacts : DataStoreHost {
   }
   bool getContactForSave(uint32_t idx, ContactInfo& c) override {
     if (idx >= count) return false;
-    make(idx, c, idx == changed ? 7 : 0);
+    make(idx, c, idx == changed ? bump : 0);
     return true;
   }
   bool onContactLoaded(const ContactInfo& c) override {
     ContactInfo want;
-    make(loaded, want, loaded == changed ? 7 : 0);
+    make(loaded, want, loaded == changed ? bump : 0);
     all_same = all_same && !memcmp(c.id.pub_key, want.id.pub_key, 32) && !strcmp(c.name, want.name) && c.lastmod == want.lastmod;
     loaded++;
     return true;
@@ -581,8 +588,8 @@ struct BenchContacts : DataStoreHost {
 };
 
 inline void contactsbenchCmd(const char* a, char* reply, int n) {
-  unsigned kb = 0, contacts = 0;
-  if (sscanf(a, "%u %u", &kb, &contacts) != 2 || kb < 24 || contacts == 0) { snprintf(reply, n, "Error, contactsbench <kb, 24 or more> <contacts>"); return; }
+  unsigned kb = 0, contacts = 0, run = 3;   // run: 1 the 30 adverts, 2 the 10 saves
+  if (sscanf(a, "%u %u %u", &kb, &contacts, &run) < 2 || kb < 24 || contacts == 0) { snprintf(reply, n, "Error, contactsbench <kb, 24 or more> <contacts>"); return; }
   const uint32_t app_end = (uint32_t)&__etext + ((uint32_t)&__data_end__ - (uint32_t)&__data_start__);
   const uint32_t top = 0xD4000, base = top - kb * 1024;
   if (base % 4096 || base < ((app_end + 4095) & ~4095u)) { snprintf(reply, n, "Error, only %lu KB free below 0xD4000", (unsigned long)((top - ((app_end + 4095) & ~4095u)) / 1024)); return; }
@@ -619,7 +626,11 @@ inline void contactsbenchCmd(const char* a, char* reply, int n) {
     for (int i = 0; f && i < 40; i++) f.write(buf, 68);
     if (f) f.close();
   }
-  BenchContacts host;
+  // on the heap, and the DataStores too: run from the CLI, deep in the loop's
+  // 4 KB stack, a save below them overran it (its high-water mark at 0)
+  BenchContacts* hostp = new BenchContacts();
+  if (!hostp) { snprintf(reply, n, "Error, no heap"); delete fs; return; }
+  BenchContacts& host = *hostp;
   host.count = contacts;
   // /contacts3 as before: one file, the records one after another
   if (ok) {
@@ -640,9 +651,11 @@ inline void contactsbenchCmd(const char* a, char* reply, int n) {
     if (f) f.close();
   }
   uint32_t move_ms = 0, change_ms = 0, files = 0, used = 0, blocks = 0, blob_first = 0, blob_ms = 0, blob_ops = 0, change_ops = 0;
+  uint32_t run_blob_rw = 0, run_blob_er = 0, run_change_rw = 0, run_change_er = 0;
   bool legacy_gone = false, blobs_ok = true;
   if (ok) {
-    DataStore ds(*fs, rtc_clock);
+    DataStore* dsp = new DataStore(*fs, rtc_clock);
+    DataStore& ds = *dsp;
     uint32_t t0 = millis();
     ds.saveContacts(&host);
     move_ms = millis() - t0;
@@ -671,24 +684,52 @@ inline void contactsbenchCmd(const char* a, char* reply, int n) {
       else if (d > blob_ms) blob_ms = d;
       feed();
     }
+    // a run as a busy mesh brings it: 30 adverts from nodes in the ring
+    // (each its slot replaced; new nodes would lengthen the files here, the
+    // ring of 100 only partly filled, and the area is nearly full), then 10
+    // saves of the one contact changed again: the page rewrites they cost,
+    // and how many of them had to erase (the rest only programmed bits to 0)
+    uint32_t rw0 = flash_cache_rewrites, er0 = flash_cache_erases;
+    for (int i = 0; i < 30 && (run & 1); i++) {
+      blobKey((i * 7 + 3) % nblobs, key);
+      pkt[0] = (uint8_t)i;
+      if (!ds.putBlobByKey(key, 32, pkt, sizeof(pkt))) blobs_ok = false;
+      feed();
+    }
+    run_blob_rw = flash_cache_rewrites - rw0;
+    run_blob_er = flash_cache_erases - er0;
+    rw0 = flash_cache_rewrites, er0 = flash_cache_erases;
+    for (int i = 0; i < 10 && (run & 2); i++) {
+      host.bump = 8 + i;
+      ds.saveContacts(&host);
+      feed();
+    }
+    run_change_rw = flash_cache_rewrites - rw0;
+    run_change_er = flash_cache_erases - er0;
     char path[24];
     for (;; files++) { snprintf(path, sizeof(path), "/contacts3_%lu", (unsigned long)files); if (!fs->exists(path)) break; }
     used = (uint32_t)lfs_fs_size(fs->_getFS());
     blocks = fs->_getFS()->cfg->block_count;
+    delete dsp;
     fs->end();
     ok = fs->begin();
     if (ok) {
-      DataStore again(*fs, rtc_clock);
-      again.loadContacts(&host);
+      DataStore* again = new DataStore(*fs, rtc_clock);
+      again->loadContacts(&host);
+      delete again;
     }
     fs->end();
   }
   for (uint32_t p = base; p < top; p += 4096) { flash_nrf5x_erase_page(p); feed(); }
   delete fs;
+  const bool all_same = host.all_same && host.loaded == contacts;
+  delete hostp;
   if (!ok) { snprintf(reply, n, "Error, failed"); return; }
-  snprintf(reply, n, "> %lu,%lu,%lu,%d,%lu,%lu,%d,%d,%lu,%lu,%lu,%lu", (unsigned long)move_ms, (unsigned long)change_ms, (unsigned long)files,
-           legacy_gone ? 1 : 0, (unsigned long)used, (unsigned long)blocks, host.all_same && host.loaded == contacts ? 1 : 0,
-           blobs_ok ? 1 : 0, (unsigned long)blob_first, (unsigned long)blob_ms, (unsigned long)blob_ops, (unsigned long)change_ops);
+  snprintf(reply, n, "> %lu,%lu,%lu,%d,%lu,%lu,%d,%d,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu", (unsigned long)move_ms, (unsigned long)change_ms, (unsigned long)files,
+           legacy_gone ? 1 : 0, (unsigned long)used, (unsigned long)blocks, all_same ? 1 : 0,
+           blobs_ok ? 1 : 0, (unsigned long)blob_first, (unsigned long)blob_ms, (unsigned long)blob_ops, (unsigned long)change_ops,
+           (unsigned long)run_blob_rw, (unsigned long)run_blob_er, (unsigned long)run_change_rw, (unsigned long)run_change_er,
+           (unsigned long)DeviceDiag::getStackFreeBytes());
 }
 
 // "reccut": RecordFiles (records 152 B, 5 a file, 11..19 of them) on a 128-byte
@@ -1167,6 +1208,12 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
   if (!strncmp(cmd, "lfsbench ", 9)) { lfsbenchCmd(cmd + 9, reply, n); return true; }
   if (!strncmp(cmd, "contactsbench ", 14)) { contactsbenchCmd(cmd + 14, reply, n); return true; }
   if (!strncmp(cmd, "reccut ", 7)) { reccut::cmd(cmd + 7, reply, n); return true; }
+  if (!strcmp(cmd, "storestat")) {
+    const StoreStats& s = g_store_stats;
+    snprintf(reply, n, "> %lu,%lu,%lu,%lu,%lu,%lu", (unsigned long)(millis() / 1000), (unsigned long)s.blob_puts,
+             (unsigned long)s.contact_saves, (unsigned long)s.record_files, (unsigned long)s.channel_saves, (unsigned long)s.prefs_saves);
+    return true;
+  }
   if (!strcmp(cmd, "contactslegacy")) { contactsLegacyCmd(reply, n); return true; }
   if (!strcmp(cmd, "contactssave")) { contactsSaveCmd(reply, n); return true; }
   if (!strncmp(cmd, "fscut ", 6)) { fscutCmd(cmd + 6, reply, n); return true; }

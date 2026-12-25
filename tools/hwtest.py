@@ -644,24 +644,28 @@ def t_contacts_bench(d, out):
     blobs = 100 * 190 if kb >= 96 else 20 * 190
     # past what a whole second copy left room for, short of the area's own size
     contacts = int((kb * 1024 * 0.7 - blobs - 2720) / 152)   # filled as 350 fill a 100 KB ExtraFS
-    t, d.dev.timeout = d.dev.timeout, 120.0
+    t, d.dev.timeout = d.dev.timeout, 240.0
     try:
         r = d.cli.run(f"contactsbench {kb} {contacts}")
     finally:
         d.dev.timeout = t
-    m = re.match(r"^> (\d+),(\d+),(\d+),([01]),(\d+),(\d+),([01]),([01]),(\d+),(\d+),(\d+),(\d+)$", r)
+    m = re.match(r"^> (\d+),(\d+),(\d+),([01]),(\d+),(\d+),([01]),([01]),(\d+),(\d+),(\d+),(\d+),(\d+),(\d+),(\d+),(\d+),(\d+)$", r)
     check(m, f"contactsbench {kb} {contacts}: {r!r}")
-    move, change, files, gone, used, blocks, same, blobs_ok, blob_first, blob_ms, blob_ops, change_ops = (int(x) for x in m.groups())
+    move, change, files, gone, used, blocks, same, blobs_ok, blob_first, blob_ms, blob_ops, change_ops, rblob_rw, rblob_er, rchg_rw, rchg_er, stack = (int(x) for x in m.groups())
     check(gone == 1, "/contacts3 still there after the move")
     check(files == (contacts + 24) // 25, f"{files} files for {contacts} contacts")
     check(same == 1, "the contacts didn't load as saved")
     check(change < 10000, f"one contact changed took {change} ms")
     check(blobs_ok == 1, "an advert blob couldn't be replaced with the list full")
     check(blob_first < 10000, f"the first advert blob took {blob_first} ms")
+    # the loop's 4 KB on the nRF52: a save deep under the CLI once overran it
+    check(stack >= 256, f"the loop's stack had only {stack} B left")
     check(blob_ms < 10000, f"an advert blob took {blob_ms} ms")
     return (f"{kb} KB, {contacts} contacts ({contacts * 152 // 1024} KB, twice that would not fit): "
             f"moved in {move} ms to {files} files, one changed {change} ms ({change_ops} page writes), {used}/{blocks} blocks, loaded back; "
-            f"advert blobs replaced: the first {blob_first} ms (the index read), the others at most {blob_ms} ms ({blob_ops} page writes)")
+            f"advert blobs replaced: the first {blob_first} ms (the index read), the others at most {blob_ms} ms ({blob_ops} page writes); "
+            f"30 adverts {rblob_rw} page rewrites ({rblob_er} erasing), 10 saves of a change {rchg_rw} ({rchg_er} erasing); "
+            f"the loop's stack {stack} B never used")
 
 
 @test("contacts-move", needs_reboot=True)
