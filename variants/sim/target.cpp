@@ -66,12 +66,7 @@ mesh::LocalIdentity radio_new_identity() {
   return mesh::LocalIdentity(&rng);
 }
 
-// DISPLAY_CLASS too, not just __EMSCRIPTEN__: SimDisplayDriverCanvas itself
-// only exists when DISPLAY_CLASS is defined (target.h only #includes
-// SimDisplayDriver.h -- where the class lives -- inside its own #ifdef
-// DISPLAY_CLASS block), and the headless repeater/room_server wasm builds
-// never define DISPLAY_CLASS at all.
-#if defined(__EMSCRIPTEN__) && defined(DISPLAY_CLASS)
+#ifdef DISPLAY_CLASS   // the headless repeater / room server builds have none
 // Real bitmap-font text rendering for SimDisplayDriverCanvas::print()
 // (declared in SimDisplayDriver.h, defined here -- the one TU allowed to
 // include MiscFixedRenderer.h; see that header's own "include only from a
@@ -90,6 +85,10 @@ mesh::LocalIdentity radio_new_identity() {
 #include <Adafruit_GFX.h>
 #include <helpers/ui/MiscFixedRenderer.h>
 
+#ifndef __EMSCRIPTEN__
+uint16_t SimDisplayDriver::getTextWidth(const char* str) { return str ? miscFixedTextWidth(str, _text_sz) : 0; }
+uint16_t SimDisplayDriver::getCodepointWidth(uint32_t cp) { return miscFixedXAdvance(cp, _text_sz); }
+#else
 // Adafruit_GFX subclass that plots into a plain 128 x SIM_OLED_H byte buffer (one
 // pixel per byte, 0/1) instead of real display hardware -- drawPixel() is
 // the only thing MiscFixedRenderer.h's glyph-plotting code and
@@ -172,6 +171,7 @@ void SimDisplayDriverCanvas::print(const char* str) {
   // real y position across embedded '\n's internally.
   _cursor_x += getTextWidth(str);
 }
+#endif // __EMSCRIPTEN__
 
 #ifdef SIM_EINK_PANEL_W
 #include <helpers/ui/EinkGfxDisplayImpl.h>
@@ -198,6 +198,7 @@ SimEinkDisplay::SimEinkDisplay()
 // Sizes the page's canvas to the panel as it's turned, at Module.simEinkScale
 // (default 3) CSS pixels a pixel; 0 leaves the CSS size to the page.
 static void simEinkFitCanvas(int w, int h) {
+#ifdef __EMSCRIPTEN__
   EM_ASM({
     var tag = (typeof Module !== 'undefined' && Module['simInstanceTag']) ? Module['simInstanceTag'] : '';
     var c = document.getElementById(tag ? ('sim-canvas-' + tag) : 'sim-canvas');
@@ -209,6 +210,7 @@ static void simEinkFitCanvas(int w, int h) {
     Module.__simCtx.imageSmoothingEnabled = false;
     Module.__einkRefreshes = Module.__einkRefreshes || 0;
   }, w, h);
+#endif
 }
 
 bool SimEinkDisplay::begin() {
@@ -232,7 +234,11 @@ void SimEinkDisplay::setDisplayRotation(uint8_t rot) {
 // Only a frame that differs reaches the page, as only that one costs the
 // board a refresh. Read back through getPixel(), which applies the rotation.
 void SimEinkDisplay::endFrame() {
+#ifndef __EMSCRIPTEN__
+  sim_texts_shown() = sim_texts();
+#endif
   if (!frameChanged()) return;
+#ifdef __EMSCRIPTEN__
   const int w = width(), h = height();
   static uint8_t px[SIM_EINK_PANEL_W * SIM_EINK_PANEL_H];
   const SimEinkCanvas& c = (const SimEinkCanvas&)canvas();
@@ -259,6 +265,7 @@ void SimEinkDisplay::endFrame() {
     Module.__simCtx.putImageData(img, 0, 0);
     Module.__einkRefreshes++;
   }, px, w, h);
+#endif
 }
 #endif // SIM_EINK_PANEL_W
-#endif // __EMSCRIPTEN__
+#endif // DISPLAY_CLASS

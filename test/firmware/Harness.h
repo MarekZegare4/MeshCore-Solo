@@ -34,7 +34,7 @@ namespace fw {
 static const uint8_t CMD_APP_START = 1, CMD_GET_CONTACTS = 4, CMD_ADD_UPDATE_CONTACT = 9, CMD_REMOVE_CONTACT = 15, CMD_RUN_CLI = 66;
 static const uint8_t RESP_OK = 0, RESP_ERR = 1, RESP_CONTACT = 3, RESP_END_OF_CONTACTS = 4, RESP_CLI_REPLY = 29;
 static const uint8_t ADV_CHAT = 1, ADV_REPEATER = 2, ADV_ROOM = 3;
-static const char* DATA = ".pio/sim_test_data";   // SIM_FS_DIR
+static const char* DATA = SIM_FS_DIR;   // .pio/sim_test_data
 static const int MAX_FRAME = 176;                 // MAX_FRAME_SIZE
 
 using Frame = std::vector<uint8_t>;

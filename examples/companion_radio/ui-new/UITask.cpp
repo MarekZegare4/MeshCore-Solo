@@ -2861,6 +2861,15 @@ bool UITask::testCli(const char* cmd, char* reply, int n) {
       snprintf(reply, n, "OK");
       return true;
     }
+    if (!strcmp(cmd + 5, "ringtone")) { gotoRingtoneEditor(); snprintf(reply, n, "OK"); return true; }
+    if (!strcmp(cmd + 5, "status"))   { gotoStatusScreen(0); snprintf(reply, n, "OK"); return true; }
+    if (!strncmp(cmd + 5, "admin ", 6)) {   // a repeater or room by its key's first 4 bytes
+      uint8_t key[4];
+      ContactInfo* c = strlen(cmd + 11) == 8 && mesh::Utils::fromHex(key, 4, cmd + 11) ? the_mesh.lookupContactByPubKey(key, 4) : nullptr;
+      if (c) openAdminFor(*c, false);
+      snprintf(reply, n, c ? "OK" : "Error, no such contact");
+      return true;
+    }
     snprintf(reply, n, "Error, open <screen>");
     return true;
   }

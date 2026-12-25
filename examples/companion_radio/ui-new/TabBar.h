@@ -64,7 +64,8 @@ inline void drawPill(DisplayDriver& display, int x, int w, const char* label, bo
   } else {
     display.setColor(UIColor::primary_txt);
   }
-  display.drawTextCentered(x + w / 2, 0, label);
+  display.setCursor(x + (w - display.getTextWidth(label)) / 2, 0);
+  display.print(label);
   display.setColor(UIColor::primary_txt);
 }
 

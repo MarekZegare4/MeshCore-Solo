@@ -938,7 +938,7 @@ struct KeyboardWidget {
             int cx = c * cell_w;
             display.drawSelectionRow(cx, y - 1, cell_w - 1, cell_h, sel);
             int tw = display.getTextWidth(label);
-            display.setCursor(cx + (cell_w - tw) / 2, y + key_ty);
+            display.setCursor(tw < cell_w ? cx + (cell_w - tw) / 2 : cx, y + key_ty);   // "1.,!?'-" is wider on a portrait e-ink
             display.print(label);
           }
         }

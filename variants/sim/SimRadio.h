@@ -117,7 +117,7 @@ public:
 
   void getFreqBounds(float& min_mhz, float& max_mhz) const {
     min_mhz = 150.0f;
-    max_mhz = 2500.0f;
+    max_mhz = 960.0f;   // the SX1262's, as on the boards
   }
 
   void setParams(float freq, float bw, uint8_t sf, uint8_t cr) { }

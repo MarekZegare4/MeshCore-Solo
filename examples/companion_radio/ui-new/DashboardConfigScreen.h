@@ -29,7 +29,7 @@ public:
     display.setColor(UIColor::primary_txt);
     int item_h  = display.lineStep();
     int start_y = display.listStart();
-    int val_x   = display.valCol();
+    int next    = 500;
 
     drawScreenHeader(display, TR("Clock fields"));
 
@@ -38,14 +38,13 @@ public:
       int y = start_y + i * item_h;
       bool sel = (i == _sel);
       display.drawSelectionRow(0, y - 1, display.width(), item_h, sel);
-      display.setCursor(2, y);
-      display.print(i18n::tr(labels[i]));
-      display.setCursor(val_x, y);
       uint8_t f = _prefs->dashboard_fields[i];
-      display.print(i18n::tr(telemetry::COMPACT[f < telemetry::COUNT ? f : uint8_t(telemetry::NONE)]));
+      const int q = info::valueRow(display, y, i18n::tr(labels[i]),
+                                   i18n::tr(telemetry::COMPACT[f < telemetry::COUNT ? f : uint8_t(telemetry::NONE)]), sel, 0);
+      if (q > 0 && q < next) next = q;
       display.setColor(UIColor::primary_txt);
     }
-    return 500;
+    return next;
   }
 
   bool handleInput(char c) override {

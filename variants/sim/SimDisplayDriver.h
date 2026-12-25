@@ -8,20 +8,29 @@
 #include <emscripten.h>
 #endif
 
-// Height of the OLED canvas build (SimDisplayDriverCanvas): 64, or 128 for a
-// square SH1107 (build_wasm.sh SIM_OLED=square).
+// Height of the OLED: 64, or 128 for a square SH1107 (build_wasm.sh
+// SIM_OLED=square, env:native_screen_square).
 #ifndef SIM_OLED_H
   #define SIM_OLED_H 64
 #endif
+
+#ifndef __EMSCRIPTEN__
+#include <string>
+#include <vector>
+// The native builds: the texts of the frame being drawn, and of the last
+// whole one, each where it was put and how big (the native tests' eyes).
+struct SimText { int x, y, w, h; std::string s; };
+inline std::vector<SimText>& sim_texts() { static std::vector<SimText> v; return v; }
+inline std::vector<SimText>& sim_texts_shown() { static std::vector<SimText> v; return v; }
 
 // DisplayDriver for the native sim build: an in-memory framebuffer printed to
 // stdout as ASCII/block-art on endFrame(), so the real UITask/menu system's draw
 // calls are visible in a terminal.
 //
-// Logical canvas is 128x64 (matches NullDisplayDriver / a typical SSD1306
-// OLED, so layout math in the real screens behaves exactly as on that
-// hardware). For terminal rendering it's downsampled onto a coarser
-// CELL_W x CELL_H-pixel grid:
+// 128 x SIM_OLED_H with the misc-fixed font's real widths, so layout math in the
+// real screens behaves exactly as on an OLED board built with
+// OLED_MISC_FIXED_FONT=1. For terminal rendering it's downsampled onto a
+// coarser CELL_W x CELL_H-pixel grid:
 //   - fillRect()/drawRect()/drawXbm() mark the cells they cover as "filled"
 //     (drawXbm -- icons -- has no real bitmap to rasterize in ASCII, so it's
 //     approximated as a solid block, same as a fillRect over that area).
@@ -33,14 +42,14 @@ class SimDisplayDriver : public DisplayDriver {
   static const int CELL_W = 2;   // pixels per terminal column
   static const int CELL_H = 2;   // pixels per terminal row
   static const int COLS = 128 / CELL_W;   // 64
-  static const int ROWS = 64  / CELL_H;   // 32
+  static const int ROWS = SIM_OLED_H / CELL_H;
 
   bool _on = false;
   int _cursor_x = 0, _cursor_y = 0;
   ColorVal _color = UIColor::primary_txt;
   bool _filled[ROWS][COLS];
   char _text[ROWS][COLS];     // 0 = no character placed
-  bool _dirty = false;
+  int _text_sz = 1;
   int _frame_no = 0;
 
   void cellOf(int px, int py, int& cx, int& cy) const {
@@ -48,7 +57,7 @@ class SimDisplayDriver : public DisplayDriver {
   }
 
 public:
-  SimDisplayDriver() : DisplayDriver(128, 64) { clearBuffers(); }
+  SimDisplayDriver() : DisplayDriver(128, SIM_OLED_H) { clearBuffers(); }
 
   bool begin() { _on = true; return true; }
 
@@ -64,10 +73,18 @@ public:
 
   void startFrame(ColorVal bkg = UIColor::window_bkg) override {
     clearBuffers();
+    sim_texts().clear();
     _color = UIColor::primary_txt;
+    _text_sz = 1;
   }
 
-  void setTextSize(int sz) override { /* one fixed size in ASCII output */ }
+  void setTextSize(int sz) override { _text_sz = sz; }   // measured, though one size in ASCII output
+  int getCharWidth() const override { return 6 * _text_sz; }
+  int getLineHeight() const override { return 9 * _text_sz; }
+  bool isSingleFont() const override { return true; }
+  void translateUTF8ToBlocks(char* dest, const char* src, size_t dest_size) override {   // as SimDisplayDriverCanvas's
+    snprintf(dest, dest_size, "%s", src);
+  }
 
   void setColor(ColorVal c) override { _color = c; }
 
@@ -75,6 +92,7 @@ public:
 
   void print(const char* str) override {
     if (!str) return;
+    sim_texts().push_back({ _cursor_x, _cursor_y, getTextWidth(str), getLineHeight(), str });
     int cx, cy;
     cellOf(_cursor_x, _cursor_y, cx, cy);
     int col = cx;
@@ -100,11 +118,11 @@ public:
     markRect(x, y, w, h);   // icon placeholder: solid block (see class comment)
   }
 
-  uint16_t getTextWidth(const char* str) override {
-    return str ? (uint16_t)(strlen(str) * getCharWidth()) : 0;
-  }
+  uint16_t getTextWidth(const char* str) override;       // target.cpp, as SimDisplayDriverCanvas's
+  uint16_t getCodepointWidth(uint32_t cp) override;
 
   void endFrame() override {
+    sim_texts_shown() = sim_texts();
 #ifdef SIM_DISPLAY_QUIET
     return;   // the native tests (test/test_firmware_*): no frames in their output
 #endif
@@ -144,7 +162,7 @@ private:
   }
 };
 
-#ifdef __EMSCRIPTEN__
+#else // __EMSCRIPTEN__
 // ---------------------------------------------------------------------
 // DisplayDriver backend that draws to an HTML5 <canvas>, selected by
 // DISPLAY_CLASS=SimDisplayDriverCanvas (build_wasm.sh). The native build uses
@@ -432,6 +450,12 @@ public:
   void endFrame() override { }
 };
 
+extern "C" EMSCRIPTEN_KEEPALIVE inline void sim_lcd_touch(int x, int y, int down) {
+  SimLcdDisplay::Touch& t = SimLcdDisplay::touchState();
+  t.x = x; t.y = y; t.down = down != 0;
+}
+#endif // __EMSCRIPTEN__
+
 #ifdef SIM_EINK_PANEL_W
 // An e-ink panel (the Wio Tracker L1 E-ink's 2.13", 122x250 before rotation, or a 4.2" 400x300):
 // EinkGfxDisplay draws, exactly as GxEPDDisplay does on the board, into a 1-bit
@@ -455,11 +479,23 @@ public:
   void clear() override;
   void setDisplayRotation(uint8_t rot) override;
   void endFrame() override;
+#ifndef __EMSCRIPTEN__
+  void startFrame(ColorVal bkg = UIColor::window_bkg) override { sim_texts().clear(); EinkGfxDisplay::startFrame(bkg); }
+  void setCursor(int x, int y) override { _tx = x; _ty = y; EinkGfxDisplay::setCursor(x, y); }
+  void print(const char* str) override {
+    if (str) sim_texts().push_back({ _tx, _ty, getTextWidth(str), getLineHeight(), str });
+    EinkGfxDisplay::print(str);
+  }
+private:
+  int _tx = 0, _ty = 0;
+#endif
 };
 #endif
 
-extern "C" EMSCRIPTEN_KEEPALIVE inline void sim_lcd_touch(int x, int y, int down) {
-  SimLcdDisplay::Touch& t = SimLcdDisplay::touchState();
-  t.x = x; t.y = y; t.down = down != 0;
-}
-#endif // __EMSCRIPTEN__
+#ifndef __EMSCRIPTEN__
+  #ifdef SIM_EINK_PANEL_W
+    typedef SimEinkDisplay SimPanel;
+  #else
+    typedef SimDisplayDriver SimPanel;
+  #endif
+#endif

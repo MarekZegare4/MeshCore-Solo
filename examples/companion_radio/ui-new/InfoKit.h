@@ -221,36 +221,43 @@ inline void toggle(DisplayDriver& d, int x_right, int y, bool on, bool inv = fal
 // ── List rows (call after drawRowSelection(); text is already in the row's ink)
 // A setting or field: label at x0, value flush right with its unit after a
 // space ("50 m"). A value too long for the room beside the label is cut, and
-// scrolls while the row is selected (sel).
+// scrolls while the row is selected (sel); so does a label that would leave it
+// less than a third of the row.
 // Returns that marquee's next-step delay (0: nothing moving).
 inline int valueRow(DisplayDriver& d, int y, const char* label, const char* value, bool sel,
                     int reserve, int x0 = 2) {
-  d.setCursor(x0, y);
-  d.print(label);
-  if (!value || !*value) return 0;
-  const int right = d.width() - reserve - 2;
-  const int lx = x0 + (*label ? d.getTextWidth(label) + d.getCharWidth() : 0);
-  if (lx + (int)d.getTextWidth(value) <= right) { d.drawTextRightAlign(right, y, value); return 0; }
-  const int r = d.drawTextEllipsized(lx, y, right - lx, value, sel);
-  return sel && r > 0 ? r : 0;
+  const int right = d.width() - reserve - 2, vw = value && *value ? d.getTextWidth(value) : 0;
+  int lw = *label ? d.getTextWidth(label) : 0;
+  const int third = (right - x0) / 3, keep = vw < third ? vw : third;   // the value's at the least
+  const int room = right - x0 - (keep ? keep + d.getCharWidth() : 0);
+  int next = 0;
+  const bool cut = lw > room;
+  if (cut) { next = d.drawTextEllipsized(x0, y, room, label, sel); lw = room; }
+  else { d.setCursor(x0, y); d.print(label); }
+  if (vw) {
+    const int lx = x0 + (lw ? lw + d.getCharWidth() : 0);
+    if (lx + vw <= right) d.drawTextRightAlign(right, y, value);
+    else {   // one text scrolls at a time
+      const int q = d.drawTextEllipsized(lx, y, right - lx, value, sel && !cut);
+      if (!cut) next = q;
+    }
+  }
+  return sel && next > 0 ? next : 0;
 }
 // A row from a screen's value formatter: exactly "ON" / "OFF" (the marker, not
 // what's shown) is a yes/no setting and gets switchRow(); anything else (an option that can be "Off"
 // among numbers included) is a value. Returns valueRow()'s marquee delay.
-inline void switchRow(DisplayDriver& d, int y, const char* label, bool on, bool sel, int reserve, int x0 = 2);
+inline int switchRow(DisplayDriver& d, int y, const char* label, bool on, bool sel, int reserve, int x0 = 2);
 inline int listRow(DisplayDriver& d, int y, const char* label, const char* value, bool sel,
                    int reserve, int x0 = 2) {
   if (value && (!strcmp(value, "ON") || !strcmp(value, "OFF"))) {
-    switchRow(d, y, label, value[1] == 'N', sel, reserve, x0);
-    return 0;
+    return switchRow(d, y, label, value[1] == 'N', sel, reserve, x0);
   }
   return valueRow(d, y, label, value, sel, reserve, x0);
 }
 // An on/off row: the label, then ON / OFF at the right edge.
-inline void switchRow(DisplayDriver& d, int y, const char* label, bool on, bool sel, int reserve, int x0) {
-  d.setCursor(x0, y);
-  d.print(label);
-  toggle(d, d.width() - reserve - 2, y, on, sel);
+inline int switchRow(DisplayDriver& d, int y, const char* label, bool on, bool sel, int reserve, int x0) {
+  return valueRow(d, y, label, on ? TR("On") : TR("Off"), sel, reserve, x0);
 }
 
 // The last N samples of one reading, oldest first, for a history line.

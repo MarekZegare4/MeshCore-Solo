@@ -376,11 +376,12 @@ private:
     }
   }
   // Caption: up to three lines, `wide` when every line fits beside / under
-  // the code, else `narrow` (lines cut to fit).
+  // the code, else `narrow` (lines cut to fit). A square panel has room for
+  // it only under the code, and for as many lines as are left there.
   template <class Dark>
   void renderQr(DisplayDriver& d, int n, Dark dark, const char* const* wide, const char* const* narrow) {
     const int W = d.width(), H = d.height(), lh = d.getLineHeight();
-    const bool tall = H > W;
+    const bool tall = H >= W;
     const int side = n + 2 * siteqr::QUIET;
     const int s = (tall ? W : H) / side > 0 ? (tall ? W : H) / side : 1;
     const int px = side * s;
@@ -389,9 +390,11 @@ private:
     for (int i = 0; i < 3 && wide[i]; i++) if (d.getTextWidth(wide[i]) > tw) cap = narrow;
     int lines = 0;
     while (lines < 3 && cap[lines]) lines++;
+    if (tall && lines > (H - px) / lh) lines = (H - px) / lh;
+    const int gap = tall && H - px - lines * lh >= lh / 2 ? lh / 2 : 0;
     // Portrait: the code and the text under it, centred together.
     const int x0 = tall ? (W - px) / 2 : 0;
-    const int y0 = tall ? (H - px - lh / 2 - lines * lh) / 2 : (H - px) / 2;
+    const int y0 = tall ? (H - px - gap - lines * lh) / 2 : (H - px) / 2;
     const bool eink = d.isEink();
     if (!eink) { d.setColor(UIColor::primary_txt); d.fillRect(x0, y0, px, px); }
     d.setColor(eink ? UIColor::primary_txt : UIColor::window_bkg);
@@ -400,7 +403,7 @@ private:
       for (int x = 0; x < n; x++)
         if (dark(x, y)) d.fillRect(q + x * s, r + y * s, s, s);
     d.setColor(UIColor::primary_txt);
-    int ty = tall ? y0 + px + lh / 2 : (H - lines * lh) / 2;
+    int ty = tall ? y0 + px + gap : (H - lines * lh) / 2;
     for (int i = 0; i < lines; i++) {
       int w = d.getTextWidth(cap[i]);
       d.drawTextEllipsized(w < tw ? tx + (tw - w) / 2 : tx, ty, tw, cap[i]);

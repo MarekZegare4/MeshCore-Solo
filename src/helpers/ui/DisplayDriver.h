@@ -102,6 +102,7 @@ public:
   virtual void drawTextCentered(int mid_x, int y, const char* str) {
     char tmp[256]; translateUTF8ToBlocks(tmp, str, sizeof(tmp));
     int w = getTextWidth(tmp);
+    if (w > width()) { drawTextEllipsized(0, y, width(), str); return; }   // wider than the screen: its start, not its middle
     setCursor(mid_x - w/2, y);
     print(tmp);
   }

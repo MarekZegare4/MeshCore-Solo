@@ -38,5 +38,16 @@ extern SimSensorManager sensors;
   extern DISPLAY_CLASS display;
 #endif
 
+#ifdef PIN_USER_BTN
+// A one-button board's button (env:native_screen_one_button), never pressed:
+// the tests use the "btn" commands (UITask::remoteInput, testCli).
+struct SimButton {
+  void begin() { }
+  bool isPressed() const { return false; }
+  bool nextEdge(bool&, uint32_t&) { return false; }
+};
+static SimButton user_btn;
+#endif
+
 bool radio_init();
 mesh::LocalIdentity radio_new_identity();

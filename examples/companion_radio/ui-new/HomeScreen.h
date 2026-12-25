@@ -418,7 +418,11 @@ class HomeScreen : public UIScreen {
       d.setColor(UIColor::primary_txt);
       if (sel) { d.fillSoftRect(m - 3, y - 1, W - 2 * m + 6, lh + 1); d.setColor(UIColor::window_bkg); }
       switch (r.kind) {
-        case Q_SWITCH: info::switchRow(d, y, r.label, r.n != 0, sel, reserve, m); break;
+        case Q_SWITCH: {
+          const int q = info::switchRow(d, y, r.label, r.n != 0, sel, reserve, m);
+          if (q > 0) mq = q;
+          break;
+        }
         case Q_BAR: {
           d.setCursor(m, y); d.print(r.label);
           const int box = lh - 3, gap = 2, s = miniIconScale(d), bars = 5 * box + 4 * gap;

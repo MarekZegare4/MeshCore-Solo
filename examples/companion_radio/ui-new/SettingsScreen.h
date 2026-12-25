@@ -253,8 +253,7 @@ class SettingsScreen : public UIScreen {
       return 0;
     }
     if (!st.option) {   // a switch
-      info::switchRow(display, y, label, settings::get(*p, st) != 0, sel, _reserve);
-      return 0;
+      return info::switchRow(display, y, label, settings::get(*p, st) != 0, sel, _reserve);
     }
     char v[24];
     settings::text(*p, st, v, sizeof(v));
@@ -433,7 +432,7 @@ class SettingsScreen : public UIScreen {
     int mq = 0;
     char buf[24];
     auto val = [&](const char* label, const char* v) { mq = info::valueRow(display, y, label, v, sel, _reserve); };
-    auto sw  = [&](const char* label, bool on) { info::switchRow(display, y, label, on, sel, _reserve); };
+    auto sw  = [&](const char* label, bool on) { mq = info::switchRow(display, y, label, on, sel, _reserve); };
 
     drawRowSelection(display, y, sel, _reserve);
     display.setCursor(2, y);

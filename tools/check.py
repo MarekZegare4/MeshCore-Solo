@@ -4,7 +4,7 @@
   python3 tools/check.py                  # the usual: a minute or two
   python3 tools/check.py --quick          # the files only, no tests, no compiler: seconds
   python3 tools/check.py --build ENV ...  # also builds these firmwares
-  python3 tools/check.py --full           # also the sanitizer tests (CI runs them too)
+  python3 tools/check.py --full           # also the sanitizer tests and every screen size (as CI)
   python3 tools/check.py --only warnings,docs
   python3 tools/check.py --update-warnings    # the warnings as they are now become the known ones
   python3 tools/check.py --update-docs        # the generated tables in the docs written again
@@ -218,7 +218,9 @@ QUICK = {"i18n": c_i18n, "boards": c_boards, "sources": c_sources, "docs": c_doc
 USUAL = {"warnings": c_warnings,
          "native": lambda: tests("-e", "native", "-e", "native_kiss_modem"),
          "firmware": lambda: tests("-e", "native_firmware", "-a", "--gtest_shuffle")}
-FULL = {"sanitize": lambda: tests("-e", "native_firmware_sanitize", "-e", "native_sanitize")}
+SCREENS = ["square", "eink", "eink_portrait", "eink_wide", "one_button"]   # variants/sim/platformio.ini
+FULL = {"sanitize": lambda: tests("-e", "native_firmware_sanitize", "-e", "native_sanitize"),
+        "screens": lambda: tests(*[a for s in SCREENS for a in ("-e", "native_screen_" + s)])}
 
 
 def timed(fn):
@@ -236,7 +238,7 @@ def timed(fn):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--quick", action="store_true", help="the files only: no tests, no compiler")
-    ap.add_argument("--full", action="store_true", help="also the sanitizer tests")
+    ap.add_argument("--full", action="store_true", help="also the sanitizer tests and every screen size")
     ap.add_argument("--only", help="comma-separated: " + ", ".join([*QUICK, *USUAL, *FULL]))
     ap.add_argument("--build", nargs="+", metavar="ENV", default=[], help="firmwares to build too, one after another")
     ap.add_argument("--strict", action="store_true", help="a skipped check fails too (CI)")
