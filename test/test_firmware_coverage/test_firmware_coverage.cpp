@@ -135,4 +135,146 @@ TEST_F(Coverage, AFinishCutShortIsDoneAgain) {
   expectWhole(slurp(csvs()[0]));
 }
 
+// ── The home zone ───────────────────────────────────────────────────────────
+// No row from inside it may leave the device, nor stay on the card.
+
+static const CoverageRecorder::Fix AWAY = { 49300000, 19950000, 5, 0 };   // 5.5 km north of AT
+
+class HomeZone : public Coverage {
+protected:
+  void home(const CoverageRecorder::Fix& at) {   // a radius of 250 m
+    prefs->cov_home_lat = at.lat;
+    prefs->cov_home_lon = at.lon;
+    prefs->cov_home_r = 1;
+    ASSERT_GT(NodePrefs::covHomeRadiusM(prefs->cov_home_r), 0u);
+    ASSERT_LT(NodePrefs::covHomeRadiusM(prefs->cov_home_r), 5000u);
+  }
+  void rowsAt(const CoverageRecorder::Fix& at, int n) {
+    for (int i = 0; i < n; i++) { t += 31; sim_skip_ms(16000); rec->tick(true, at, t); rec->tick(true, at, t); }
+  }
+  static int count(const std::string& s, const char* what) {
+    int n = 0;
+    for (size_t at = 0; (at = s.find(what, at)) != std::string::npos; at++) n++;
+    return n;
+  }
+  static constexpr const char* IN = ",49.25000,19.95000,";
+  static constexpr const char* OUT = ",49.30000,19.95000,";
+};
+
+TEST_F(HomeZone, NothingIsWrittenInsideIt) {
+  rowsAt(AWAY, 3);
+  ASSERT_EQ(csvs().size(), 1u);
+  home(AT);
+  rowsAt(AT, 5);
+  EXPECT_FALSE(rec->recording()) << "back home: the file is finished";
+  EXPECT_TRUE(rec->status().home);
+  ASSERT_EQ(csvs().size(), 1u);
+  expectWhole(slurp(csvs()[0]));
+  EXPECT_EQ(count(slurp(csvs()[0]), IN), 1) << "SetUp's own row, before there was a zone";
+  rowsAt(AWAY, 1);
+  EXPECT_TRUE(rec->recording()) << "on in a new file once away";
+  EXPECT_FALSE(rec->status().home);
+  // Its edge: just inside, just outside.
+  const int32_t r = (int32_t)(NodePrefs::covHomeRadiusM(prefs->cov_home_r) / 0.1112f);   // m to 1e-6 degrees
+  rowsAt({ AT.lat + r * 95 / 100, AT.lon, 5, 0 }, 1);
+  EXPECT_FALSE(rec->recording());
+  rowsAt({ AT.lat + r * 105 / 100, AT.lon, 5, 0 }, 1);
+  EXPECT_TRUE(rec->recording());
+}
+
+TEST_F(HomeZone, SetLaterTakesTheRowsAlreadyThereOut) {
+  rowsAt(AT, 4);
+  rowsAt(AWAY, 3);
+  prefs->cov_on = 0; rec->apply();             // a finished file with both
+  prefs->cov_on = 1;
+  t += 100;
+  rowsAt(AT, 2);
+  prefs->cov_on = 0; rec->apply();             // one with only home rows
+  prefs->cov_on = 1;
+  t += 100;
+  rowsAt(AWAY, 2);
+  rowsAt(AT, 2);                               // the one being written, both
+  sim_skip_ms(16000); rec->tick(true, AT, t);   // to the card
+  ASSERT_EQ(csvs().size(), 3u);
+  int in = 0, out = 0;
+  for (const auto& p : csvs()) { in += count(slurp(p), IN); out += count(slurp(p), OUT); }
+  ASSERT_GE(in, 8);
+  EXPECT_EQ(rec->scrubHome(), 0) << "no zone set";
+
+  home(AT);
+  EXPECT_EQ(rec->scrubHome(), in);
+  ASSERT_EQ(csvs().size(), 2u) << "the one of home rows only is gone";
+  int left = 0;
+  for (const auto& p : csvs()) { EXPECT_EQ(count(slurp(p), IN), 0) << p; left += count(slurp(p), OUT); }
+  EXPECT_EQ(left, out) << "none of the others lost";
+  expectWhole(slurp(csvs()[0]));
+  EXPECT_TRUE(rec->recording()) << "on with the same file";
+  rowsAt(AWAY, 2);
+  stop();
+  ASSERT_EQ(csvs().size(), 2u);
+  expectWhole(slurp(csvs()[1]));
+  EXPECT_EQ(rec->scrubHome(), 0) << "nothing left to take out";
+}
+
+TEST_F(HomeZone, BeforeAnUploadItsRowsGo) {
+  rowsAt(AT, 3);
+  rowsAt(AWAY, 3);
+  prefs->cov_on = 0; rec->apply();
+  const std::string name = csvs()[0].filename().string();
+  home(AT);
+  EXPECT_GT(rec->scrubForUpload(name.c_str()), 0);
+  const std::string sent = slurp(csvs()[0]);
+  EXPECT_EQ(count(sent, IN), 0);
+  EXPECT_EQ(count(sent, OUT), 3);
+  expectWhole(sent);
+  // Begun: a resumed upload needs the same bytes, wherever home is moved.
+  home(AWAY);
+  EXPECT_EQ(rec->scrubForUpload(name.c_str()), 0);
+  EXPECT_EQ(rec->scrubHome(), 0);
+  EXPECT_EQ(slurp(csvs()[0]), sent);
+  rec->moveDone(name.c_str(), true);
+  EXPECT_TRUE(csvs().empty());
+  EXPECT_EQ(slurp(std::string(DIR_COV) + "/sent/" + name), sent);
+}
+
+// A card with no room for the copy: the file isn't sent as it is.
+TEST_F(HomeZone, NotSentWhenItsRowsCantBeTakenOut) {
+  rowsAt(AT, 3);
+  rowsAt(AWAY, 3);
+  prefs->cov_on = 0; rec->apply();
+  const std::string name = csvs()[0].filename().string(), was = slurp(csvs()[0]);
+  home(AT);
+  fileLimit(60);
+  EXPECT_EQ(rec->scrubForUpload(name.c_str()), -1);
+  EXPECT_FALSE(fsys::exists(std::string(DIR_COV) + "/" + name.substr(0, 15) + ".up")) << "not begun";
+  fileLimit(0);
+  EXPECT_EQ(slurp(csvs()[0]), was) << "nothing lost either";
+  EXPECT_GT(rec->scrubForUpload(name.c_str()), 0);
+  EXPECT_EQ(count(slurp(csvs()[0]), IN), 0);
+}
+
+TEST_F(HomeZone, EverythingDeleted) {
+  rowsAt(AWAY, 2);
+  prefs->cov_on = 0; rec->apply();
+  rec->moveDone(csvs()[0].filename().string().c_str(), true);
+  prefs->cov_on = 1;
+  t += 100;
+  rowsAt(AWAY, 2);
+  prefs->cov_on = 0; rec->apply();
+  rec->moveDone(csvs()[0].filename().string().c_str(), false);
+  for (int i = 10; i < 50; i++)   // more than one batch
+    std::ofstream(std::string(DIR_COV) + "/20200101-0000" + std::to_string(i) + ".csv") << "#MMCOV1\n#END\n";
+  std::ofstream(std::string(DIR_COV) + "/notes.txt") << "mine";
+  prefs->cov_on = 1;
+  t += 100;
+  rowsAt(AWAY, 2);
+  EXPECT_TRUE(rec->clearAll());
+  std::vector<std::string> left;
+  for (const auto& e : fsys::recursive_directory_iterator(DIR_COV)) if (e.is_regular_file()) left.push_back(e.path().filename());
+  EXPECT_EQ(left, std::vector<std::string>{ "notes.txt" });
+  EXPECT_EQ(waiting(), 0);
+  rowsAt(AWAY, 1);
+  EXPECT_TRUE(rec->recording()) << "recording goes on in a new file";
+}
+
 FIRMWARE_TEST_MAIN()

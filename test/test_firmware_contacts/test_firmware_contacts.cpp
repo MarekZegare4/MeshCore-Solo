@@ -488,4 +488,40 @@ TEST(Contacts, AskedAgainWhileOnItsWayIsBusy) {
   removeContact(0x5B);
 }
 
+// A setting that names a contact lets go of it when the contact goes, and is
+// saved so: one at a time, as each alone has to see to the saving. A contact
+// added later doesn't inherit it.
+TEST(Contacts, ARemovedContactIsNoLongerPicked) {
+  // on: the switch that goes off with the contact (the pick itself stays, for
+  // when it is added again: nothing goes to it until it's switched on).
+  struct { const char* key; const char* on; uint8_t type; } picks[] = {
+    { "home.fav3", nullptr, ADV_CHAT },
+    { "sos.contact2", nullptr, ADV_CHAT },
+    { "share.to", "share", ADV_CHAT },
+    { "bot.room.room", "bot.room", ADV_ROOM },
+  };
+  for (const auto& p : picks) {
+    ASSERT_EQ(addContact(0x5C, "Gone", p.type), RESP_OK);
+    ASSERT_EQ(addContact(0x5D, "Stays", p.type), RESP_OK);
+    const std::string was = get(p.key);
+    const std::string clean = readFile("/prefs.json");
+    ASSERT_EQ(cli(std::string("set ") + p.key + " Gone"), "OK") << p.key;
+    ASSERT_EQ(get(p.key), "Gone");
+    if (p.on) { ASSERT_EQ(cli(std::string("set ") + p.on + " on"), "OK") << p.on; }
+    const std::string set = readFile("/prefs.json");
+    ASSERT_NE(set, clean) << p.key;
+    removeContact(0x5D);
+    EXPECT_EQ(get(p.key), "Gone") << p.key << ": another one was removed";
+    removeContact(0x5C);
+    pass(1000);
+    EXPECT_EQ(get(p.key), "none") << p.key;
+    EXPECT_NE(readFile("/prefs.json"), set) << p.key << ": let go of, but not saved";
+    ASSERT_EQ(addContact(0x5C, "Gone", p.type), RESP_OK);
+    if (p.on) EXPECT_EQ(get(p.on), "off") << p.on << ": back with the same key";
+    else EXPECT_EQ(get(p.key), "none") << p.key << ": back with the same key";
+    removeContact(0x5C);
+    cli(std::string("set ") + p.key + " " + was);
+  }
+}
+
 FIRMWARE_TEST_MAIN()

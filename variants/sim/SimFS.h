@@ -29,6 +29,9 @@ struct SimFault {
   // Past that write() returns 0.
   static bool& full() { static bool on = false; return on; }
   static const size_t FULL_CACHE = 256;
+  // Room for this many more bytes: they stay, a write past them returns 0
+  // (blocks written before the flash filled). -1: no limit.
+  static int& room() { static int n = -1; return n; }
   // The power gone after this many more changes to the disk (an open to
   // write, a write, a remove, a rename): later ones do nothing. -1: on.
   static int& powerFor() { static int n = -1; return n; }
@@ -39,7 +42,7 @@ struct SimFault {
     n--;
     return true;
   }
-  static void reset() { full() = false; powerFor() = -1; }
+  static void reset() { full() = false; room() = -1; powerFor() = -1; }
 };
 
 class SimFile : public Stream {
@@ -113,6 +116,10 @@ public:
   size_t write(const uint8_t* buf, size_t len) override {
     if (!_fp || !_writes) return 0;
     if (SimFault::full() && _written + len > SimFault::FULL_CACHE) return 0;
+    if (SimFault::room() >= 0) {
+      if (len > (size_t)SimFault::room()) return 0;
+      SimFault::room() -= (int)len;
+    }
     if (!SimFault::change()) return len;   // the power is gone: nobody sees the answer
     const size_t n = fwrite(buf, 1, len, _fp);
     _written += n;

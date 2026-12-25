@@ -9,6 +9,7 @@
 
 #include "UITask.h"
 #include "../../examples/companion_radio/ui-core/UiCore.h"
+#include "../../examples/companion_radio/ui-core/SoundControl.h"
 #include "../../examples/companion_radio/i18n/I18n.h"   // the screen's language beside the console's
 
 // The settings console (ui-core/SettingsCli.h) on the whole firmware
@@ -1008,6 +1009,50 @@ TEST(CompanionCli, BuzzerIsTheSoundSwitch) {
   EXPECT_EQ(cli("get buzzer"), "> on");
   EXPECT_EQ(get("sound"), "On");
   EXPECT_NE(prefsFile().find("buzz_q:0"), std::string::npos) << prefsFile();
+}
+
+// "clock" in local time, the month and the day as a person says them.
+TEST(CompanionCli, ClockInWords) {
+  const std::string tz = get("tz.offset");
+  const uint32_t now = deviceTime();
+  ASSERT_EQ(cli("set tz.offset 2"), "OK");
+  EXPECT_TRUE(startsWith(cli("time 2027-01-31 23:30"), "> 2027-01-31 23:30:0")) << cli("clock");
+  pass(31 * 60000, 1000);
+  EXPECT_TRUE(startsWith(cli("clock"), "> 2027-02-01 00:01")) << cli("clock");
+  ASSERT_EQ(cli("set tz.offset 0"), "OK");
+  EXPECT_TRUE(startsWith(cli("clock"), "> 2027-01-31 22:01")) << cli("clock");
+  cli("set tz.offset " + tz);
+  cli("time " + std::to_string(now + 31 * 60));
+}
+
+// Quiet hours: silent in them, a switch by hand in them stands until they end.
+TEST(Sound, QuietHours) {
+  std::unique_ptr<NodePrefs> p(new NodePrefs());
+  genericBuzzer b;
+  p->quiet_hours = 1;
+  p->quiet_from = 22;
+  p->quiet_to = 7;
+  p->tz_offset_min = 0;
+  const uint32_t day = 1800000000u / 86400 * 86400;
+  auto at = [&](int h) { soundctl::tick(p.get(), b, false, day + h * 3600); return b.isQuiet(); };
+  EXPECT_FALSE(at(21));
+  EXPECT_TRUE(at(22));
+  EXPECT_TRUE(at(24 + 6));
+  EXPECT_FALSE(at(24 + 7));
+  EXPECT_FALSE(at(24 + 12));
+  EXPECT_TRUE(at(24 + 23));
+  soundctl::setMode(p.get(), b, soundctl::MODE_ON, false);   // by hand, at night
+  EXPECT_FALSE(b.isQuiet());
+  EXPECT_FALSE(at(48 + 5)) << "stands";
+  EXPECT_FALSE(at(48 + 8));
+  EXPECT_TRUE(at(48 + 22)) << "the next night is quiet again";
+  p->quiet_hours = 0;
+  EXPECT_FALSE(at(48 + 23));
+  soundctl::setMode(p.get(), b, soundctl::MODE_AUTO, false);
+  EXPECT_FALSE(b.isQuiet());
+  EXPECT_TRUE(soundctl::tick(p.get(), b, true, day)) << "an app connected: it tells";
+  EXPECT_TRUE(b.isQuiet());
+  EXPECT_FALSE(soundctl::tick(p.get(), b, true, day)) << "nothing changed";
 }
 
 FIRMWARE_TEST_MAIN()

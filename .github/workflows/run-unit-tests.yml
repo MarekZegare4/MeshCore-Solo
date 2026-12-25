@@ -37,5 +37,5 @@ jobs:
 
       # The same under ASan + UBSan, and LeakSanitizer (Linux only): a bad
       # read or write, undefined behaviour or a leak fails it.
-      - name: Run Firmware Tests (sanitizers)
-        run: pio test -e native_firmware_sanitize -vv
+      - name: Run Tests (sanitizers)
+        run: pio test -e native_firmware_sanitize -e native_sanitize -vv

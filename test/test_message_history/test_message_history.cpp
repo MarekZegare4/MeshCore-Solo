@@ -64,6 +64,7 @@ static FakeClock rtc_clock;
 static FakeMesh the_mesh;
 
 #include "../../examples/companion_radio/ui-core/MessageHistory.h"
+#include "../../examples/companion_radio/ui-core/DmUnreadTable.h"
 
 namespace {
 
@@ -428,6 +429,68 @@ TEST_F(History, ForgettingAChannelAcrossTheRingsWrap) {
   h.forgetChannel(-1);   // out of range: nothing
   h.forgetChannel(MAX_GROUP_CHANNELS);
   EXPECT_EQ(HIST_CH_MAX, h.chHistCount());
+}
+
+// ── Unread direct messages (ui-core/DmUnreadTable.h) ────────────────────────
+
+class Unread : public History {
+protected:
+  DmUnreadTable u;
+  void in(const uint8_t* key, const char* text = "x") {   // as UiCore takes one
+    u.onIncoming(key);
+    h.addDMMsg(key, false, text, ++ts);
+    u.afterInsert(h);
+  }
+  uint32_t ts = 900000;
+};
+
+TEST_F(Unread, CountedByContact) {
+  in(KEY_A); in(KEY_A); in(KEY_B);
+  EXPECT_EQ(2, u.get(h, KEY_A));
+  EXPECT_EQ(1, u.get(h, KEY_B));
+  EXPECT_EQ(3, u.total(h));
+  EXPECT_FALSE(u.anyOverflow());
+  u.clear(KEY_A);
+  EXPECT_EQ(0, u.get(h, KEY_A));
+  EXPECT_EQ(1, u.get(h, KEY_B)) << "only the one read";
+  EXPECT_EQ(1, u.total(h));
+  in(KEY_A);
+  EXPECT_EQ(1, u.get(h, KEY_A)) << "from nothing again";
+  u.clearAll();
+  EXPECT_EQ(0, u.total(h));
+}
+
+// The list drops an unread message: the count is what is still there to
+// read, and says there were more (shown as "4+").
+TEST_F(Unread, OnesDroppedUnreadAreTold) {
+  for (int i = 0; i < HIST_DM_MAX; i++) in(KEY_A);
+  EXPECT_FALSE(u.overflow(KEY_A)) << "all still there";
+  in(KEY_B);   // another's message takes the place of A's oldest
+  EXPECT_EQ(HIST_DM_MAX - 1, u.get(h, KEY_A));
+  EXPECT_TRUE(u.overflow(KEY_A));
+  EXPECT_FALSE(u.overflow(KEY_B));
+  EXPECT_TRUE(u.anyOverflow());
+  EXPECT_EQ(HIST_DM_MAX, u.total(h));
+  for (int i = 0; i < HIST_DM_MAX; i++) in(KEY_B);
+  EXPECT_EQ(0, u.get(h, KEY_A)) << "none of A's left";
+  EXPECT_FALSE(u.overflow(KEY_A));
+  u.clear(KEY_B);
+  EXPECT_FALSE(u.anyOverflow());
+  in(KEY_B);
+  EXPECT_FALSE(u.overflow(KEY_B)) << "the mark went with the reading";
+}
+
+// More senders than the table holds: the first ones counted right, the rest
+// not at all, and a place freed serves the next.
+TEST_F(Unread, AFullTable) {
+  uint8_t key[PUB_KEY_SIZE] = {};
+  for (int i = 0; i <= DmUnreadTable::SIZE; i++) { key[0] = (uint8_t)(i + 1); u.onIncoming(key); }
+  h.addDMMsg(key, false, "x", ++ts);
+  EXPECT_EQ(0, u.get(h, key)) << "one too many";
+  u.reconcile(h);   // the ring holds nothing of the others
+  EXPECT_EQ(0, u.total(h));
+  in(key);
+  EXPECT_EQ(1, u.get(h, key));
 }
 
 }  // namespace

@@ -218,7 +218,7 @@ QUICK = {"i18n": c_i18n, "boards": c_boards, "sources": c_sources, "docs": c_doc
 USUAL = {"warnings": c_warnings,
          "native": lambda: tests("-e", "native", "-e", "native_kiss_modem"),
          "firmware": lambda: tests("-e", "native_firmware", "-a", "--gtest_shuffle")}
-FULL = {"sanitize": lambda: tests("-e", "native_firmware_sanitize")}
+FULL = {"sanitize": lambda: tests("-e", "native_firmware_sanitize", "-e", "native_sanitize")}
 
 
 def timed(fn):

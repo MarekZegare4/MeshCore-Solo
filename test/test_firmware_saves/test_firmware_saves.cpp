@@ -108,6 +108,32 @@ TEST_F(Saves, AFullFlashKeepsWhatWasSaved) {
   }
 }
 
+// The flash fills part of the way: what was written stays on it, whole blocks
+// of it, so only the refused write tells that the file is short.
+TEST_F(Saves, AFlashFullHalfWayKeepsWhatWasSaved) {
+  for (const Kind& k : KINDS) {
+    for (int room : { 0, 1, 40, 100 }) {
+      k.save('a');
+      ASSERT_EQ(k.load(), "a") << k.what;
+      SimFault::room() = room;
+      k.save('b');
+      const bool all = SimFault::room() > 0;   // it needed less than that
+      SimFault::reset();
+      const std::string got = k.load();
+      EXPECT_TRUE(got == "a" || (all && got == "b")) << k.what << " with room for " << room << ": \"" << got << "\"";
+    }
+  }
+  ASSERT_EQ(cli("set tx 10"), "OK");
+  const std::string was = readFile("/prefs.json");
+  for (int room : { 0, 256, 1024, (int)was.size() - 1 }) {
+    SimFault::room() = room;
+    EXPECT_TRUE(startsWith(cli("set tx 12"), "Error")) << room;
+    SimFault::reset();
+    EXPECT_EQ(readFile("/prefs.json"), was) << room;
+  }
+  EXPECT_EQ(cli("set tx 10"), "OK");
+}
+
 TEST_F(Saves, APowerCutLeavesTheOldOrTheNew) {
   for (bool spiffs : { false, true }) {
     SimFS::spiffsLike() = spiffs;
@@ -226,6 +252,76 @@ TEST_F(Saves, AMoveToTheSecondFlashLosesNothing) {
   { DataStore two(a, b, rtc_clock); two.migrateToSecondaryFS(); }
   SimFault::reset();
   EXPECT_TRUE(kept()) << "the second flash full";
+}
+
+// The channels of a firmware from before /channels3: in their order, the
+// empty ones left out, and written the new way.
+TEST_F(Saves, ChannelsOfTheOldLayoutAreRead) {
+  const std::string now = readFile("/channels3");
+  fsys::remove(disk("/channels3"));
+  std::string old;
+  for (const char* name : { "One", "", "Two" }) {
+    std::string rec(4 + 32 + 32, '\0');
+    rec.replace(4, strlen(name), name);
+    if (*name) rec[36] = 9;
+    old += rec;
+  }
+  std::ofstream(disk("/channels2"), std::ios::binary) << old << "cut";
+  struct Host : DataStoreHost {
+    std::vector<ChannelDetails> got;
+    bool onContactLoaded(const ContactInfo&) override { return true; }
+    bool getContactForSave(uint32_t, ContactInfo&) override { return false; }
+    bool onChannelLoaded(uint8_t i, const ChannelDetails& c) override {
+      if (got.size() <= i) got.resize(i + 1);
+      got[i] = c;
+      return true;
+    }
+    bool getChannelForSave(uint8_t i, ChannelDetails& c) override { if (i >= got.size()) return false; c = got[i]; return true; }
+  } host, again;
+  EXPECT_TRUE(ds().loadChannels(&host));
+  fsys::remove(disk("/channels2"));
+  EXPECT_TRUE(ds().loadChannels(&again));   // from /channels3 now
+  for (const Host* h : { &host, &again }) {
+    ASSERT_EQ(h->got.size(), 2u);
+    EXPECT_STREQ(h->got[0].name, "One");
+    EXPECT_STREQ(h->got[1].name, "Two");
+  }
+  std::ofstream(disk("/channels3"), std::ios::binary) << now;
+}
+
+// The one scope of a firmware from before the list: its first entry, the
+// default, with the key as it was. A damaged list: what of it is whole.
+TEST_F(Saves, TheOneScopeBecomesTheListsFirst) {
+  const std::string now = readFile("/scopes1");
+  fsys::remove(disk("/scopes1"));
+  std::unique_ptr<NodePrefs> p(new NodePrefs());
+  ScopeList l;
+  EXPECT_FALSE(ds().loadScopeList(l, *p)) << "none set: nothing to take over";
+  EXPECT_EQ(l.count, 0);
+  fsys::remove(disk("/scopes1"));
+  strcpy(p->default_scope_name, "hills");
+  memset(p->default_scope_key, 0x42, sizeof(p->default_scope_key));
+  EXPECT_TRUE(ds().loadScopeList(l, *p));
+  for (int pass = 0; pass < 2; pass++) {   // then read back from the file
+    ASSERT_EQ(l.count, 1);
+    EXPECT_EQ(l.default_idx, 1);
+    EXPECT_STREQ(l.entries[0].name, "hills");
+    EXPECT_EQ(memcmp(l.entries[0].key, p->default_scope_key, 16), 0);
+    l = ScopeList();
+    EXPECT_FALSE(ds().loadScopeList(l, *p)) << "taken over once";
+  }
+
+  std::string two = readFile("/scopes1");
+  two[0] = 2; two[1] = 2;   // the default is the second, which isn't there whole
+  std::ofstream(disk("/scopes1"), std::ios::binary) << two << "city";
+  ds().loadScopeList(l, *p);
+  EXPECT_EQ(l.count, 1);
+  EXPECT_EQ(l.default_idx, 0);
+  two[1] = (char)200;       // more than the list holds
+  std::ofstream(disk("/scopes1"), std::ios::binary) << two;
+  ds().loadScopeList(l, *p);
+  EXPECT_EQ(l.count, 0);
+  std::ofstream(disk("/scopes1"), std::ios::binary) << now;
 }
 
 FIRMWARE_TEST_MAIN()

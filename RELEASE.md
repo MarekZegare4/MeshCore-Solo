@@ -25,5 +25,9 @@ Then:
    the on-device update reads `releases/latest`, and the website's simulator
    is refreshed from its `solo-sim-wasm.zip`.
 
+After it is published, keep that release's files for the update test:
+`test/fixtures/releases/make.sh <tag>`, and the tag in the list at the end of
+`test/test_firmware_update/test_firmware_update.cpp`.
+
 The upstream `companion-v*`, `repeater-v*` and `room-server-v*` tags still
 build the stock firmwares through their own workflows.

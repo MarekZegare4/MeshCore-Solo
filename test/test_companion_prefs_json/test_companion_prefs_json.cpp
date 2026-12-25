@@ -4,15 +4,12 @@
 #include <string>
 
 // NodePrefs saved as /prefs.json (NodePrefs::structure()) and read back: every
-// field comes back as it was -- one without a key would come back zero. The
-// fields are packed here (this test only), so that comparing them byte for
-// byte has no padding in it, which no key holds. The serializer's own headers
-// first, unpacked, as the library they're compiled into has them.
-#include <helpers/ConfigSerializer.h>
-#include <helpers/DynamicConfigSerializer.h>
-#pragma pack(push, 1)
+// field comes back as it was, and none is without a key: the bytes reading
+// leaves alone are the padding between the fields, no more (packed_size.cpp
+// knows how much of it there is).
 #include "../../examples/companion_radio/NodePrefs.h"
-#pragma pack(pop)
+
+extern const size_t NODE_PREFS_PACKED_SIZE;
 
 namespace {
 
@@ -88,13 +85,24 @@ TEST(NodePrefsJson, EveryFieldRoundTrips) {
   StringOut out;
   ASSERT_TRUE(a.saveSerial(out));
 
-  NodePrefs b;
-  StringIn in(out.text);
-  ASSERT_TRUE(b.loadSerial(in)) << out.text;
+  // Read twice, over zeroes and over ones: a byte that differs wasn't read.
+  NodePrefs b, c;
+  memset((void*)static_cast<NodePrefsFields*>(&b), 0x00, sizeof(NodePrefsFields));
+  memset((void*)static_cast<NodePrefsFields*>(&c), 0xFF, sizeof(NodePrefsFields));
+  for (NodePrefs* p : { &b, &c }) {
+    StringIn in(out.text);
+    ASSERT_TRUE(p->loadSerial(in)) << out.text;
+  }
   const uint8_t* pa = (const uint8_t*)static_cast<NodePrefsFields*>(&a);
   const uint8_t* pb = (const uint8_t*)static_cast<NodePrefsFields*>(&b);
-  for (size_t i = 0; i < sizeof(NodePrefsFields); i++)
+  const uint8_t* pc = (const uint8_t*)static_cast<NodePrefsFields*>(&c);
+  size_t not_read = 0;
+  std::string where;
+  for (size_t i = 0; i < sizeof(NodePrefsFields); i++) {
+    if (pb[i] != pc[i]) { not_read++; where += " " + std::to_string(i); continue; }
     ASSERT_EQ(pa[i], pb[i]) << "first difference at byte " << i << " of NodePrefsFields";
+  }
+  EXPECT_EQ(not_read, sizeof(NodePrefsFields) - NODE_PREFS_PACKED_SIZE) << "a field without a key among bytes" << where;
   EXPECT_DOUBLE_EQ(a.node_lat, b.node_lat);
   EXPECT_DOUBLE_EQ(a.node_lon, b.node_lon);
 }

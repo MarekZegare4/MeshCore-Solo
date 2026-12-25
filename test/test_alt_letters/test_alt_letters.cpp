@@ -72,6 +72,27 @@ TEST(AltLetters, AutoFollowsTheUiLanguage) {
   EXPECT_EQ(letters(kbd::ALT_OFF, 'a'), "");
 }
 
+// Capitals: every small letter of the ranges the keyboard and the fonts have,
+// their first and last ones, and the pairs that break the rule.
+TEST(Capitals, EveryAlphabetWhole) {
+  auto up = [](const std::string& s) {
+    char out[256];
+    kbd::toUpperUtf8(s.c_str(), out, sizeof(out));
+    return std::string(out);
+  };
+  EXPECT_EQ(up("abcxyz 019"), "ABCXYZ 019");
+  EXPECT_EQ(up("àáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿß"), "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞŸẞ");
+  EXPECT_EQ(up("÷×"), "÷×");   // no letters
+  EXPECT_EQ(up("āăąćĉċčďđēĕėęěĝğġģĥħĩīĭįĳĵķ"), "ĀĂĄĆĈĊČĎĐĒĔĖĘĚĜĞĠĢĤĦĨĪĬĮĲĴĶ");
+  EXPECT_EQ(up("ĺļľŀłńņňŋōŏőœŕŗřśŝşšţťŧũūŭůűųŵŷźżž"), "ĹĻĽĿŁŃŅŇŊŌŎŐŒŔŖŘŚŜŞŠŢŤŦŨŪŬŮŰŲŴŶŹŻŽ");
+  EXPECT_EQ(up("șț"), "ȘȚ");
+  EXPECT_EQ(up("абвгдежзийклмнопрстуфхцчшщъыьэюя"), "АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ");
+  EXPECT_EQ(up("ѐёђѓєѕіїјљњћќѝўџґ"), "ЀЁЂЃЄЅІЇЈЉЊЋЌЍЎЏҐ");
+  EXPECT_EQ(up("αβγδεζηθικλμνξοπρσςτυφχψω"), "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΣΤΥΦΧΨΩ");
+  EXPECT_EQ(up("άέήίόύώϊϋ"), "ΆΈΉΊΌΎΏΪΫ");
+  for (const char* same : { "ZAŻÓŁĆ ĄĘ", "ЯЪ", "ΩΆ", "ĀĶĹŇŊŶŸŽ", "→☀" }) EXPECT_EQ(up(same), same);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
