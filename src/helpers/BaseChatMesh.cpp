@@ -552,7 +552,10 @@ bool BaseChatMesh::sendGroupMessage(uint32_t timestamp, mesh::GroupChannel& chan
   char *ep = strchr((char *) &temp[5], 0);
   int prefix_len = ep - (char *) &temp[5];
 
-  if (text_len + prefix_len > MAX_TEXT_LEN) text_len = MAX_TEXT_LEN - prefix_len;
+  if (text_len + prefix_len > MAX_TEXT_LEN) {
+    text_len = MAX_TEXT_LEN - prefix_len;
+    while (text_len > 0 && mesh::isUtf8Continuation((uint8_t)text[text_len])) text_len--;   // cut on a whole character
+  }
   memcpy(ep, text, text_len);
   ep[text_len] = 0;  // null terminator
 

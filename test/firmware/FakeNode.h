@@ -10,6 +10,7 @@
 //   FakeNode node(7, "Hill");            // keys from seed 7
 //   node.add();                          // a contact, as the app adds one
 //   node.password = "pw";  node.on("get name", "> Hill");
+//   node.dm("hello");  node.texts;       // plain messages, both ways
 //   node.serve();                        // the device's packets to it answered
 
 #include "Harness.h"
@@ -35,7 +36,9 @@ public:
   std::map<std::string, std::string> replies;    // a command's reply; else "Unknown command"
   std::string last_tag, force_tag;   // the last command's "xx|"; one to answer with instead (a late reply)
   std::vector<std::string> commands;              // the commands it got, in order
+  std::vector<std::string> texts;                 // the plain messages it got, in order
   std::vector<std::string> logins;                // the passwords tried
+  bool acks = false;                              // a plain message acknowledged, as a companion does
   std::function<std::string(const std::string&)> handler;   // in place of `replies` when set
   // A path discovery's answer: the repeaters' hashes (hash_size bytes each)
   // the flood came to it by, from the device on, and those its reply came
@@ -77,6 +80,7 @@ public:
     f.insert(f.end(), nm, nm + 32);
     f.insert(f.end(), 4, 0);
     const Frame r = ask(f);
+    knowDevice();
     return r.empty() ? 0xFF : r[0];
   }
   void remove() {
@@ -95,6 +99,24 @@ public:
     d[4] = TXT_TYPE_PLAIN << 2;
     d.insert(d.end(), text.begin(), text.end());
     send(PAYLOAD_TYPE_TXT_MSG, d.data(), d.size());
+  }
+
+  // A post as a room sends it on (TXT_MSG, signed), by the one whose key
+  // begins with those 4 bytes.
+  void post(const uint8_t* author, const std::string& text, uint32_t ts = 0) {
+    std::vector<uint8_t> d(5);
+    if (!ts) ts = deviceTime() + ++_sent;
+    memcpy(d.data(), &ts, 4);
+    d[4] = TXT_TYPE_SIGNED_PLAIN << 2;
+    d.insert(d.end(), author, author + 4);
+    d.insert(d.end(), text.begin(), text.end());
+    payload(PAYLOAD_TYPE_TXT_MSG, d);
+  }
+
+  // Any bytes, encrypted for the device as this node's.
+  void payload(uint8_t type, const std::vector<uint8_t>& d) {
+    knowDevice();
+    send(type, d.data(), d.size());
   }
 
   // An advert heard straight (a zero-hop flood): this node's name, type and,
@@ -166,6 +188,10 @@ public:
       const int n = mesh::Utils::MACThenDecrypt(_secret, data, &p.payload[2], p.payload_len - 2);
       if (n < 5) return false;
       std::string cmd((const char*)&data[5], strnlen((const char*)&data[5], n - 5));
+      if ((data[4] >> 2) == TXT_TYPE_PLAIN) {
+        texts.push_back(cmd);
+        if (acks) ack(data, 5 + cmd.size());
+      }
       // "xx|" before the command goes back on the reply (simple_repeater).
       std::string tag;
       if (cmd.size() > 4 && cmd[2] == '|') { tag = cmd.substr(0, 3); cmd = cmd.substr(3); }
@@ -219,6 +245,17 @@ private:
     return (uint8_t)(((hash_size - 1) << 6) | (hashes.size() / hash_size));
   }
 
+  // "Got it" for a message: the hash the device keeps for it.
+  void ack(const uint8_t* data, size_t len) {
+    mesh::Packet p;
+    p.header = (PAYLOAD_TYPE_ACK << PH_TYPE_SHIFT) | ROUTE_TYPE_DIRECT;
+    p.path_len = 0;
+    mesh::Utils::sha256(p.payload, 4, data, (int)len, _dev_pub, PUB_KEY_SIZE);
+    p.payload_len = 4;
+    uint8_t raw[MAX_TRANS_UNIT + 8];
+    hear(Frame(raw, raw + p.writeTo(raw)));
+  }
+
   // The device's key, for a message it didn't start (a login does it too).
   void knowDevice() {
     const Frame k = devicePub();
@@ -249,6 +286,68 @@ private:
   std::string _name;
   uint8_t _dev_pub[PUB_KEY_SIZE] = {};
   uint8_t _secret[PUB_KEY_SIZE] = {};
+  uint32_t _sent = 0;
+};
+
+// A channel's other end: puts the channel on the device (setUp) and talks on
+// it as another companion would.
+class FakeChannel {
+public:
+  std::vector<std::string> heard;   // the device's messages on it, "Name: text"
+
+  FakeChannel(uint8_t slot, const char* name, uint8_t secret) : _slot(slot), _name(name) {
+    memset(_ch.secret, 0, sizeof(_ch.secret));
+    memset(_ch.secret, secret, 16);
+    mesh::Utils::sha256(_ch.hash, sizeof(_ch.hash), _ch.secret, 16);
+  }
+  void setUp() { set(_name, _ch.secret); }
+  void remove() { const uint8_t none[16] = {}; set("", none); }
+
+  void say(const std::string& who, const std::string& text, const std::vector<uint8_t>& path = {}) {
+    std::vector<uint8_t> d(5);
+    const uint32_t ts = deviceTime() + ++_sent;
+    memcpy(d.data(), &ts, 4);
+    d[4] = 0;
+    const std::string all = who + ": " + text;
+    d.insert(d.end(), all.begin(), all.end());
+    payload(PAYLOAD_TYPE_GRP_TXT, d, path);
+  }
+  // Any bytes, encrypted for the channel.
+  void payload(uint8_t type, const std::vector<uint8_t>& d, const std::vector<uint8_t>& path = {}) {
+    mesh::Packet p;
+    p.header = (type << PH_TYPE_SHIFT) | ROUTE_TYPE_FLOOD;
+    p.path_len = (uint8_t)path.size();
+    memcpy(p.path, path.data(), path.size());
+    p.payload[0] = _ch.hash[0];
+    p.payload_len = 1 + mesh::Utils::encryptThenMAC(_ch.secret, &p.payload[1], d.data(), (int)d.size());
+    uint8_t raw[MAX_TRANS_UNIT + 8];
+    hear(Frame(raw, raw + p.writeTo(raw)));
+  }
+  // Runs the device `ms` on; what it said here is in `heard`.
+  void listen(uint32_t ms = 3000) {
+    for (uint32_t t = 0; t < ms; t += 50) {
+      pass(50, 50);
+      for (const Frame& raw : sent()) {
+        mesh::Packet p;
+        if (!p.readFrom(raw.data(), (uint8_t)raw.size()) || p.getPayloadType() != PAYLOAD_TYPE_GRP_TXT || p.payload[0] != _ch.hash[0]) continue;
+        uint8_t d[MAX_PACKET_PAYLOAD + 1] = {};
+        const int n = mesh::Utils::MACThenDecrypt(_ch.secret, d, &p.payload[1], p.payload_len - 1);
+        if (n > 5) heard.push_back(std::string((const char*)&d[5], strnlen((const char*)&d[5], n - 5)));
+      }
+    }
+  }
+
+private:
+  void set(const char* name, const uint8_t* secret) {
+    Frame f{ 32, _slot };   // CMD_SET_CHANNEL
+    f.insert(f.end(), name, name + strlen(name));
+    f.resize(2 + 32, 0);
+    f.insert(f.end(), secret, secret + 16);
+    ASSERT_EQ(ask(f), Frame{ RESP_OK });
+  }
+  uint8_t _slot;
+  const char* _name;
+  mesh::GroupChannel _ch;
   uint32_t _sent = 0;
 };
 

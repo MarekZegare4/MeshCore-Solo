@@ -1857,7 +1857,28 @@ bool MyMesh::setChannelLocal(uint8_t idx, const ChannelDetails& ch) {
   return true;
 }
 
+// The shortest whole frame of the commands that take what follows as given:
+// cut short, the rest would be read from the frame before (the buffer is one),
+// and a bare CMD_REMOVE_CONTACT remove whoever it named. The others look at
+// `len` themselves.
+static size_t minFrameLen(uint8_t cmd) {
+  switch (cmd) {
+    case CMD_REMOVE_CONTACT:
+    case CMD_SHARE_CONTACT:
+    case CMD_GET_CONTACT_BY_KEY: return 1 + PUB_KEY_SIZE;
+    case CMD_SET_RADIO_PARAMS:   return 1 + 4 + 4 + 1 + 1;
+    case CMD_SET_TUNING_PARAMS:  return 1 + 4 + 4;
+    case CMD_SET_RADIO_TX_POWER:
+    case CMD_SET_OTHER_PARAMS:
+    case CMD_SET_AUTOADD_CONFIG: return 2;
+    case CMD_REBOOT:             return 1 + 6;   // "reboot"
+    case CMD_FACTORY_RESET:      return 1 + 5;   // "reset"
+    default:                     return 1;
+  }
+}
+
 void MyMesh::handleCmdFrame(size_t len) {
+  if (len < minFrameLen(cmd_frame[0])) { writeErrFrame(ERR_CODE_ILLEGAL_ARG); return; }
   if (cmd_frame[0] == CMD_DEVICE_QUERY && len >= 2) { // sent when app establishes connection
     app_target_ver = cmd_frame[1];                    // which version of protocol does app understand
 
@@ -2042,6 +2063,10 @@ void MyMesh::handleCmdFrame(size_t len) {
     if (path_len != OUT_PATH_UNKNOWN) {
       i += mesh::Packet::writePath(path, &cmd_frame[i], path_len);
     }
+    if ((size_t)i + 2 > len) {   // no room for the type: cut short
+      writeErrFrame(ERR_CODE_ILLEGAL_ARG);
+      return;
+    }
 
     uint16_t data_type = ((uint16_t)cmd_frame[i]) | (((uint16_t)cmd_frame[i + 1]) << 8);
     i += 2;
@@ -2085,8 +2110,7 @@ void MyMesh::handleCmdFrame(size_t len) {
       l->active = true;
     }
   } else if (cmd_frame[0] == CMD_SET_ADVERT_NAME && len >= 2) {
-    int nlen = len - 1;
-    if (nlen > sizeof(_prefs.node_name) - 1) nlen = sizeof(_prefs.node_name) - 1; // max len
+    size_t nlen = textfit::cutAt((const char*)&cmd_frame[1], len - 1, sizeof(_prefs.node_name) - 1);   // never half a letter
     memcpy(_prefs.node_name, &cmd_frame[1], nlen);
     _prefs.node_name[nlen] = 0; // null terminator
     savePrefs();

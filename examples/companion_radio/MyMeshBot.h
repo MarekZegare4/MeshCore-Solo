@@ -10,6 +10,13 @@ static const unsigned long BOT_REPLY_COOLDOWN_MS = 10000UL;
 // incoming message (MAX_TEXT_LEN ~160) plus the 140-byte reply templates.
 static const int BOT_SCRATCH = 200;
 
+// An answer cut to what one message carries, on a whole character: a DM longer
+// than that isn't sent at all, and a broken letter makes the receiver drop it.
+static void botFit(char* text, int max_len) { text[textfit::cutAt(text, strlen(text), max_len)] = '\0'; }
+
+// On a channel the message also carries "<our name>: ".
+static int botChannelMax(const char* node_name) { return MAX_TEXT_LEN - (int)strlen(node_name) - 2; }
+
 // Reply gap on the bot channel / room: airtime for everyone in range, and with
 // botTriggerMatches()'s loop check it guards against bot<->bot ping-pong. last
 // is 0 until the first reply: the wait isn't owed from boot.
@@ -200,6 +207,7 @@ void MyMesh::tryBotReplyDM(const ContactInfo& from, const char* text, uint8_t ho
             ts, tzMinAt(_prefs, ts),
             &sensors, (float)board.getBattMilliVolts() / 1000.0f,
             from.name, hops, board.getMCUTemperature(), &s_bot_in);
+  botFit(expanded, MAX_TEXT_LEN);
   uint32_t expected_ack, est_timeout;
   if (sendMessage(from, ts, 0, expanded, expected_ack, est_timeout) != MSG_SEND_FAILED) {
     botDmRecord(from.id.pub_key);
@@ -253,6 +261,7 @@ void MyMesh::tryBotReplyChannel(uint8_t channel_idx, const char* text, uint8_t h
             ts, tzMinAt(_prefs, ts),
             &sensors, (float)board.getBattMilliVolts() / 1000.0f,
             sender_name, hops, board.getMCUTemperature(), &s_bot_in);
+  botFit(expanded, botChannelMax(_prefs.node_name));
   // Anti-loop: don't echo a message identical to our own reply (e.g. another bot
   // on the channel sending the same text), which would ping-pong forever. The
   // per-channel cooldown caps any residual back-and-forth between mismatched bots.
@@ -298,6 +307,7 @@ void MyMesh::tryBotReplyRoom(const ContactInfo& from, const uint8_t* sender_pref
             ts, tzMinAt(_prefs, ts),
             &sensors, (float)board.getBattMilliVolts() / 1000.0f,
             sender_name, hops, board.getMCUTemperature(), &s_bot_in);
+  botFit(expanded, MAX_TEXT_LEN);
   // Anti-loop, mirrors the channel path: don't echo a message identical to
   // our own reply (e.g. re-synced back from the room server).
   if (strcmp(text, expanded) == 0) return;
@@ -544,6 +554,7 @@ bool MyMesh::tryBotCommand(const ContactInfo& from, const char* text, uint8_t ho
   char out[BOT_SCRATCH];
   if (botScanCommands(text, hops, ts, out, sizeof(out), from.name, _prefs.bot_actions_dm != 0 && botActionsFrom(&from), cmd_off) == 0) return false;  // no commands
   if (!botDmAllowed(from.id.pub_key)) { resetPendingBotActions(); return true; }  // throttled
+  botFit(out, MAX_TEXT_LEN);
 
   uint32_t expected_ack, est_timeout;
   if (sendMessage(from, ts, 0, out, expected_ack, est_timeout) != MSG_SEND_FAILED) {
@@ -582,6 +593,7 @@ bool MyMesh::tryBotChannelCommand(uint8_t channel_idx, const char* text, uint8_t
 
   ChannelDetails ch;
   if (!getChannel(channel_idx, ch)) { resetPendingBotActions(); return true; }
+  botFit(out, botChannelMax(_prefs.node_name));
   int rlen = strlen(out);
   if (sendGroupMessage(ts, ch.channel, _prefs.node_name, out, rlen)) {
     _bot_last_ch_reply_ms[slot] = millis();
@@ -614,6 +626,7 @@ bool MyMesh::tryBotRoomCommand(const ContactInfo& from, const uint8_t* sender_pr
   if (botScanCommands(text, hops, ts, out, sizeof(out), sender_name, _prefs.bot_actions_room != 0 && botActionsFrom(s_bot_sender), _prefs.bot_cmd_off_room) == 0) return false;  // no commands
   if (botInQuietHours()) { resetPendingBotActions(); return true; }                          // quiet hours
   if (!botGapPassed(_bot_last_room_reply_ms)) { resetPendingBotActions(); return true; }   // throttled
+  botFit(out, MAX_TEXT_LEN);
 
   uint32_t expected_ack, est_timeout;
   if (sendMessage(from, ts, 0, out, expected_ack, est_timeout) != MSG_SEND_FAILED) {

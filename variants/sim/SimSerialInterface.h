@@ -7,7 +7,7 @@
 #endif
 
 // BaseSerialInterface for the sim build: no companion app ever connects, so
-// this reports "not connected".
+// this reports "not connected" (a test may say one did: connected()).
 class SimSerialInterface : public BaseSerialInterface {
 public:
   void begin() { }
@@ -15,11 +15,12 @@ public:
   void enable() override { }
   void disable() override { }
   bool isEnabled() const override { return true; }    // so MultiSerialInterface polls it (sim_frame_send)
-  bool isConnected() const override { return false; }
+  static bool& connected() { static bool on = false; return on; }
+  bool isConnected() const override { return connected(); }
   bool isWriteBusy() const override { return false; }
   // Sim tests (sim_frame_send / sim_frame_recv): one frame in, the replies
-  // out, for the commands a client sends over USB (the site's Tools page). Not
-  // "connected", so no app pushes arrive here.
+  // out, for the commands a client sends over USB (the site's Tools page). No app
+  // pushes arrive here unless connected().
   size_t writeFrame(const uint8_t src[], size_t len) override {
 #ifdef SOLO_TEST_HOOKS
     g_serial_tx.frames++;
