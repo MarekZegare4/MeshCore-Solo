@@ -413,7 +413,8 @@ void UITask::sosKey(char c) {
     closeSosView();
   } else if (c == KEY_CANCEL) {
     closeSosView();
-    showAlert(oneButtonUi() ? TR("Hold 5 s: SOS view") : TR("Hold Back: SOS view"), 2500);   // the way back, which was not obvious
+    showAlert(oneButtonUi() ? TR("Hold 5 s: SOS view")
+              : UI_NO_BACK_BUTTON ? TR("Hold Left: SOS view") : TR("Hold Back: SOS view"), 2500);   // the way back, which was not obvious
   } else {
     openSosView(SOS_VIEW_MS);
   }
@@ -1595,8 +1596,23 @@ void UITask::pollInput() {
         return;
       }
 #endif
+#if UI_NO_BACK_BUTTON
+      // No left/right to reach the other digits, or the keyboard's other
+      // columns: OK is on to the next digit (past the last, done), or the
+      // strip's pick -- as one button's hold.
+      if (_kb.isVisible() || _unlock_kb || (curr && curr->editMode() == UIScreen::EDIT_DIGITS)) {
+        enqueueKey(checkDisplayOn(KEY_NEXT));
+        return;
+      }
+#endif
       enqueueKey(checkDisplayOn(KEY_ENTER));
     }
+  };
+  auto backClick = [&]() {
+#if UI_FOUR_BUTTONS
+    if (_ob_edit) { _ob_edit = false; checkDisplayOn(0); _next_refresh = 0; return; }
+#endif
+    enqueueKey(checkDisplayOn(KEY_CANCEL));
   };
   int ev = user_btn.check();
 #ifdef UI_ENTER_DOUBLE_BACK
@@ -1609,7 +1625,7 @@ void UITask::pollInput() {
     if (_unlock_kb || _kb.isVisible() || back_btn.isPressed()) {
       for (int i = 0; i < n; i++) enterClick();
     } else {
-      enqueueKey(checkDisplayOn(KEY_CANCEL));
+      backClick();
     }
     ev = BUTTON_EVENT_NONE;
   }
@@ -1622,7 +1638,28 @@ void UITask::pollInput() {
   // Drain each direction fully: a burst of taps captured during a blocking
   // refresh replays as several CLICKs, queued here and applied before one
   // redraw (see enqueueKey / the dispatch at the end of loop()).
-#if UI_FOUR_BUTTONS
+#if UI_NO_BACK_BUTTON
+  // Three buttons: Up held is Back; held on, SOS, as Back is. Down held locks and unlocks.
+  while ((ev = joystick_up.check()) != BUTTON_EVENT_NONE) {
+    if (ev == BUTTON_EVENT_CLICK) { fourButtonStep(false); continue; }
+    if (ev == BUTTON_EVENT_LONG_PRESS) { backClick(); _back_held_at = millis() | 1; }
+    break;
+  }
+  if (!joystick_up.isPressed()) _back_held_at = 0;
+  else if (_back_held_at && (int32_t)(millis() - _back_held_at) >= (int32_t)(SOS_HOLD_MS - 1000)) {   // the long press was 1 s
+    _back_held_at = 0;
+    onBackHeld();
+  }
+  while ((ev = joystick_down.check()) != BUTTON_EVENT_NONE) {
+    if (ev == BUTTON_EVENT_CLICK) { fourButtonStep(true); continue; }
+    if (ev == BUTTON_EVENT_LONG_PRESS) {
+      checkDisplayOn(0);
+      _lock_wake_until = millis() + 5000;
+      toggleLock();
+    }
+    break;
+  }
+#elif UI_FOUR_BUTTONS
   while (joystick_up.check() == BUTTON_EVENT_CLICK)   fourButtonStep(false);
   while (joystick_down.check() == BUTTON_EVENT_CLICK) fourButtonStep(true);
 #elif UI_HAS_JOYSTICK_UPDOWN
@@ -1639,6 +1676,7 @@ void UITask::pollInput() {
     if (ev == BUTTON_EVENT_CLICK) enqueueKey(checkDisplayOn(rotateJoystickKey(KEY_RIGHT, joy_rot)));
     else { if (ev == BUTTON_EVENT_LONG_PRESS) enqueueKey(handleLongPress(rotateJoystickKey(KEY_RIGHT, joy_rot))); break; }
   }
+#if !UI_NO_BACK_BUTTON
   if (_lock_seq_used && millis() - _lock_seq_ms > 5000) {
     _lock_seq_used = false;  // safety reset if Back release event was missed
   }
@@ -1668,15 +1706,12 @@ void UITask::pollInput() {
       _lock_seq_count = 0;
       _lock_seq_used = false;
     } else {
-#if UI_FOUR_BUTTONS
-      if (_ob_edit) { _ob_edit = false; checkDisplayOn(0); _next_refresh = 0; }
-      else
-#endif
-      enqueueKey(checkDisplayOn(KEY_CANCEL));
+      backClick();
     }
   } else if (ev == BUTTON_EVENT_TRIPLE_CLICK) {
     if (!_locked) enqueueKey(handleTripleClick(KEY_SELECT));
   }
+#endif
 #elif defined(PIN_USER_BTN) && !UI_ONE_BUTTON
   // A board with a button beside other input (the Simpson's keypad): the
   // MomentaryButton's events, as before one-button boards.
@@ -1888,7 +1923,7 @@ void UITask::loop() {
     _display_was_on = on;
   }
   if (status_screen) ((StatusScreen*)status_screen)->sample();   // Status history lines, once a minute
-  _kb.one_button = oneButtonUi();   // the keyboard as the strip (KeyboardWidget::stripKey); not with a CardKB
+  _kb.one_button = oneButtonUi() || UI_NO_BACK_BUTTON;   // the keyboard as the strip (KeyboardWidget::stripKey); not with a CardKB
   pollInput();
 
   // A ringing alarm/timer is dismissed by ANY key, even when locked or on another
@@ -2357,7 +2392,8 @@ void UITask::fourButtonStep(bool fwd) {
   const UIScreen::EditMode em = _kb.isVisible() || _unlock_kb ? UIScreen::EDIT_DIGITS
                    : curr ? curr->editMode() : UIScreen::EDIT_NONE;
   char k;
-  if (em == UIScreen::EDIT_DIGITS)                  k = fwd ? KEY_DOWN : KEY_UP;
+  if (UI_NO_BACK_BUTTON && (_kb.isVisible() || _unlock_kb)) k = fwd ? KEY_UP : KEY_DOWN;   // the strip's on and back
+  else if (em == UIScreen::EDIT_DIGITS)             k = fwd ? KEY_DOWN : KEY_UP;
   else if (_ob_edit || em == UIScreen::EDIT_VALUE)  k = fwd ? KEY_LEFT : KEY_RIGHT;
   else                                              k = fwd ? KEY_STEP : KEY_STEP_BACK;
   enqueueKey(checkDisplayOn(k));

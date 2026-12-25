@@ -9,10 +9,21 @@
 #include <helpers/sensors/EnvironmentSensorManager.h>
 
 #ifdef DISPLAY_CLASS
-  #include <helpers/ui/AutoDetectDisplay.h>
+  #ifdef EINK_DISPLAY_MODEL
+    #include <helpers/ui/GxEPDDisplay.h>
+  #else
+    #include <helpers/ui/AutoDetectDisplay.h>
+  #endif
   extern DISPLAY_CLASS display;
   #include <helpers/ui/MomentaryButton.h>
   extern MomentaryButton user_btn;
+  #if UI_HAS_JOYSTICK
+  extern MomentaryButton joystick_left;
+  extern MomentaryButton joystick_right;
+  extern MomentaryButton joystick_up;
+  extern MomentaryButton joystick_down;
+  extern MomentaryButton back_btn;
+  #endif
   #if defined(PIN_USER_BTN_ANA)
   extern MomentaryButton analog_btn;
   #endif

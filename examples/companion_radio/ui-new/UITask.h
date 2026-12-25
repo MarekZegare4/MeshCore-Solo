@@ -7,6 +7,16 @@
   #define UI_FOUR_BUTTONS 0
 #endif
 
+// Three buttons, with UI_FOUR_BUTTONS (the RAK14000 e-ink's left / middle /
+// right as Up / OK / Down): no Back, so Up held is Back, held 3 s SOS, and
+// Down held locks and unlocks.
+#ifndef UI_NO_BACK_BUTTON
+  #define UI_NO_BACK_BUTTON 0
+#endif
+#if UI_NO_BACK_BUTTON && !UI_FOUR_BUTTONS
+  #error "UI_NO_BACK_BUTTON needs UI_FOUR_BUTTONS"
+#endif
+
 #include <MeshCore.h>
 #include <helpers/ui/DisplayDriver.h>
 #include <helpers/ui/UIScreen.h>

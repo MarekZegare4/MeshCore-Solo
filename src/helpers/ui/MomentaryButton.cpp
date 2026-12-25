@@ -9,7 +9,10 @@
 // pulls the level back — surfaces as a second CLICK (seen as a double-tap, e.g.
 // start+stop on the stopwatch). 5 ms was too tight for the joystick switch.
 // Still far below any human tap cadence (>100 ms), so real fast bursts are kept.
-#define ISR_DEBOUNCE_MS  25
+// A board whose buttons bounce for longer sets its own (the RAK14000's).
+#ifndef ISR_DEBOUNCE_MS
+  #define ISR_DEBOUNCE_MS  25
+#endif
 
 MomentaryButton* MomentaryButton::_isr_table[MomentaryButton::MAX_ISR_BUTTONS] = { nullptr };
 
