@@ -13,6 +13,7 @@
 // card wear and no power; only after a restart that wasn't a normal one is
 // the ring read back and written out. note() is for the loop task only.
 
+#include "SdRoot.h"
 #include <Arduino.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -129,8 +130,8 @@ static bool writeReport(bool card, const char* fw, const char* board, const char
   if (nn) name[0] = '\0';
   if (!s_report || !card) return false;
   s_report = false;
-  mkdir("/sdcard/meshcore", 0777);
-  mkdir("/sdcard/meshcore/crash", 0777);
+  mkdir(SD_ROOT "/meshcore", 0777);
+  mkdir(SD_ROOT "/meshcore/crash", 0777);
   const uint32_t now = clockNow();
   char fn[40];
   if (now) {
@@ -145,7 +146,7 @@ static bool writeReport(bool card, const char* fw, const char* board, const char
 #endif
   }
   char path[72];
-  snprintf(path, sizeof(path), "/sdcard/meshcore/crash/%s", fn);
+  snprintf(path, sizeof(path), SD_ROOT "/meshcore/crash/%s", fn);
   FILE* f = fopen(path, "w");
   if (!f) return false;
   char ts[32];

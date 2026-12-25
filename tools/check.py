@@ -218,9 +218,9 @@ QUICK = {"i18n": c_i18n, "boards": c_boards, "sources": c_sources, "docs": c_doc
 USUAL = {"warnings": c_warnings,
          "native": lambda: tests("-e", "native", "-e", "native_kiss_modem"),
          "firmware": lambda: tests("-e", "native_firmware", "-a", "--gtest_shuffle")}
-SCREENS = ["square", "eink", "eink_portrait", "eink_wide", "one_button"]   # variants/sim/platformio.ini
+SCREENS = ["screen_square", "screen_eink", "screen_eink_portrait", "screen_eink_wide", "screen_one_button", "lvgl"]   # variants/sim/platformio.ini
 FULL = {"sanitize": lambda: tests("-e", "native_firmware_sanitize", "-e", "native_sanitize"),
-        "screens": lambda: tests(*[a for s in SCREENS for a in ("-e", "native_screen_" + s)])}
+        "screens": lambda: tests(*[a for s in SCREENS for a in ("-e", "native_" + s)])}
 
 
 def timed(fn):
@@ -240,7 +240,7 @@ def main():
     ap.add_argument("--quick", action="store_true", help="the files only: no tests, no compiler")
     ap.add_argument("--full", action="store_true", help="also the sanitizer tests and every screen size")
     ap.add_argument("--only", help="comma-separated: " + ", ".join([*QUICK, *USUAL, *FULL]))
-    ap.add_argument("--build", nargs="+", metavar="ENV", default=[], help="firmwares to build too, one after another")
+    ap.add_argument("--build", nargs="+", action="extend", metavar="ENV", default=[], help="firmwares to build too, one after another")
     ap.add_argument("--strict", action="store_true", help="a skipped check fails too (CI)")
     ap.add_argument("--update-warnings", action="store_true", help=f"write {KNOWN}")
     ap.add_argument("--update-docs", action="store_true", help="write the docs' generated tables")

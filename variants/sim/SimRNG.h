@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Arduino.h>
 #include <Utils.h>
 #include <cstdlib>
 #include <ctime>
@@ -14,6 +15,7 @@ class SimRNG : public mesh::RNG {
 public:
   SimRNG() { }
   void begin() {
+    if (_sim_held_from()) { srand((unsigned)_sim_held_from()); return; }
     unsigned seed = (unsigned)time(NULL) ^ (unsigned)(uintptr_t)this ^ sim_instance_salt() ^ sim_instance_entropy();
     srand(seed);
   }

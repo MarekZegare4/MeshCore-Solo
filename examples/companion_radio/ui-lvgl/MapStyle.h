@@ -52,38 +52,48 @@ static void polyline(lv_layer_t* layer, const lv_point_precise_t* p, int n, uint
   lv_draw_line(layer, &d);
 }
 
+// Where a -> a + d (each component; `len` px in all) is inside lo..hi, the
+// span from s0 to s1 cut down to it; false when nothing is left.
+static bool cutSpan(double a, double d, double lo, double hi, double len, double& s0, double& s1) {
+  if (d == 0) return a >= lo && a <= hi;
+  double in = (lo - a) * len / d, out = (hi - a) * len / d;
+  if (in > out) { const double t = in; in = out; out = t; }
+  if (in > s0) s0 = in;
+  if (out < s1) s1 = out;
+  return s0 <= s1;
+}
 // The dashes of a polyline, the pattern carried on across its bends; only
-// those in the layer's clip.
+// those in the layer's clip. Counted from the start of each line, not stepped
+// along it: a step can come out smaller than a float resolves, and never end;
+// and a line reaching far off the screen costs only what's seen of it.
 static void dashes(lv_layer_t* layer, const lv_point_precise_t* p, int n, const lv_draw_line_dsc_t& proto) {
   lv_draw_line_dsc_t d = proto;
   d.points = nullptr;
   d.point_cnt = 0;
   const lv_area_t& clip = layer->_clip_area;
-  const float pad = d.width;
-  float phase = 0;   // along the pattern: 0..DASH a dash, DASH..DASH+GAP a gap
+  const double pad = d.width;
+  double phase = 0;   // how far into the pattern (a dash, then a gap) the line starts
   for (int i = 1; i < n; i++) {
     const lv_point_precise_t a = p[i - 1], b = p[i];
     if (a.x == LV_DRAW_LINE_POINT_NONE || b.x == LV_DRAW_LINE_POINT_NONE) { phase = 0; continue; }
-    const float dx = (float)(b.x - a.x), dy = (float)(b.y - a.y);
-    const float len = sqrtf(dx * dx + dy * dy);
-    if (len < 0.5f) continue;
-    const bool off = fminf(a.x, b.x) - pad > clip.x2 || fmaxf(a.x, b.x) + pad < clip.x1 ||
-                     fminf(a.y, b.y) - pad > clip.y2 || fmaxf(a.y, b.y) + pad < clip.y1;
-    float s = 0;
-    while (s < len) {
-      const float left = phase < DASH ? DASH - phase : DASH + GAP - phase;
-      const float e = fminf(len, s + left);
-      if (phase < DASH && !off) {
-        d.p1.x = (lv_value_precise_t)lroundf(a.x + dx * s / len);
-        d.p1.y = (lv_value_precise_t)lroundf(a.y + dy * s / len);
-        d.p2.x = (lv_value_precise_t)lroundf(a.x + dx * e / len);
-        d.p2.y = (lv_value_precise_t)lroundf(a.y + dy * e / len);
+    const double dx = (double)b.x - a.x, dy = (double)b.y - a.y;
+    const double len = sqrt(dx * dx + dy * dy);
+    if (len < 0.5) continue;
+    double s0 = 0, s1 = len;   // the part of it in the clip
+    if (cutSpan(a.x, dx, clip.x1 - pad, clip.x2 + pad, len, s0, s1) && cutSpan(a.y, dy, clip.y1 - pad, clip.y2 + pad, len, s0, s1)) {
+      const int32_t last = (int32_t)((s1 + phase) / (DASH + GAP));
+      for (int32_t k = (int32_t)((s0 + phase) / (DASH + GAP)); k <= last; k++) {
+        const double at = (double)k * (DASH + GAP) - phase;
+        const double s = at > 0 ? at : 0, e = at + DASH < len ? at + DASH : len;
+        if (e <= s) continue;
+        d.p1.x = (lv_value_precise_t)lround(a.x + dx * s / len);
+        d.p1.y = (lv_value_precise_t)lround(a.y + dy * s / len);
+        d.p2.x = (lv_value_precise_t)lround(a.x + dx * e / len);
+        d.p2.y = (lv_value_precise_t)lround(a.y + dy * e / len);
         lv_draw_line(layer, &d);
       }
-      phase += e - s;
-      if (phase >= DASH + GAP) phase = 0;
-      s = e;
     }
+    phase = fmod(phase + len, DASH + GAP);
   }
 }
 

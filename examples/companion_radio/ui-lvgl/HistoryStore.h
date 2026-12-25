@@ -19,6 +19,7 @@
 //
 // Plain stdio on /sdcard: the same code runs in the sim (Emscripten's MEMFS).
 
+#include "SdRoot.h"
 #include "../TextFit.h"
 #include <stdio.h>
 #include <string.h>
@@ -30,8 +31,8 @@
 
 namespace histstore {
 
-static const char* const ROOT = "/sdcard/meshcore";
-static const char* const DIR_PATH = "/sdcard/meshcore/history";
+static const char* const ROOT = SD_ROOT "/meshcore";
+static const char* const DIR_PATH = SD_ROOT "/meshcore/history";
 static const uint32_t MAGIC   = 0x5453484D;   // "MHST"
 static const uint16_t VERSION = 1;
 
@@ -67,7 +68,7 @@ public:
     _tried = true;
     _last_try = now;
     if (!lvport::mountStorage()) return false;
-    mkdir("/sdcard", 0777);   // the sim's MEMFS has it only once maps are loaded (the card: fails, harmless)
+    mkdir(SD_ROOT, 0777);   // the sim's MEMFS has it only once maps are loaded (the card: fails, harmless)
     mkdir(ROOT, 0777);
     mkdir(DIR_PATH, 0777);
     struct stat st;

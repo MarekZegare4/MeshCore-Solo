@@ -189,7 +189,7 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
   if (!strncmp(command, "crash line ", 11)) {
     if (!s_crash_file[0]) { snprintf(reply, n, "Error, no report"); return true; }
     char path[72];
-    snprintf(path, sizeof(path), "/sdcard/meshcore/crash/%s", s_crash_file);
+    snprintf(path, sizeof(path), SD_ROOT "/meshcore/crash/%s", s_crash_file);
     FILE* f = fopen(path, "r");
     if (!f) { snprintf(reply, n, "Error, %s not readable", s_crash_file); return true; }
     const int want = atoi(command + 11);
@@ -207,7 +207,7 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
   if (!strcmp(command, "crash") || !strcmp(command, "crash rm")) {
     if (!s_crash_file[0]) { snprintf(reply, n, "> "); return true; }
     char path[72];
-    snprintf(path, sizeof(path), "/sdcard/meshcore/crash/%s", s_crash_file);
+    snprintf(path, sizeof(path), SD_ROOT "/meshcore/crash/%s", s_crash_file);
     if (command[5]) { snprintf(reply, n, remove(path) == 0 ? "OK" : "Error, can't delete"); s_crash_file[0] = '\0'; return true; }
     FILE* f = fopen(path, "r");
     if (!f) { snprintf(reply, n, "Error, %s not readable", s_crash_file); return true; }

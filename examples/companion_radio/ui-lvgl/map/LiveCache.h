@@ -14,6 +14,7 @@
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp only (after LvglPort.h).
 
+#include "../SdRoot.h"
 #include "../../TextFit.h"
 #include <stdio.h>
 #include <string.h>
@@ -23,8 +24,8 @@
 
 namespace mapview {
 
-static const char* const LIVE_ROOT = "/sdcard/maps-live";
-static const char* const LIVE_OLD  = "/sdcard/maps-live.old";
+static const char* const LIVE_ROOT = SD_ROOT "/maps-live";
+static const char* const LIVE_OLD  = SD_ROOT "/maps-live.old";
 
 // Settings > Storage > Live map tiles: "Keep up to".
 static const uint32_t LIVE_CAP_MB[] = { 16, 64, 256, 1024 };

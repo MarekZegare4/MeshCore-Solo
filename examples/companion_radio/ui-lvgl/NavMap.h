@@ -877,7 +877,9 @@ lv_obj_t* UITask::navTextEntry(const TextEntry& t) {
 }
 
 static void navRowRight(lv_obj_t* row, const char* text, uint32_t col, int right) {
-  lv_obj_align(label(row, text, THEME_FONT_SMALL, col), LV_ALIGN_RIGHT_MID, -right, 0);
+  lv_obj_t* l = label(row, text, THEME_FONT_SMALL, col);
+  lv_obj_align(l, LV_ALIGN_RIGHT_MID, -right, 0);
+  rowTextFit(row, right + labelW(l));
 }
 
 // A place's coordinates and, with a fix, how far and which way.
@@ -993,8 +995,15 @@ void UITask::navMarkHere() {
 
 void UITask::navAveragingCancel() {
   navmap::s_avg.cancel();
-  if (_nav_avg_pill) lv_obj_set_hidden(_nav_avg_pill, true);
+  navAvgPill(false);
   showToast(TR("Mark cancelled"));
+}
+
+// The averaging's pill shown or hidden, the map's hint giving way to it.
+void UITask::navAvgPill(bool on) {
+  if (!_nav_avg_pill || on == !lv_obj_is_hidden(_nav_avg_pill)) return;
+  lv_obj_set_hidden(_nav_avg_pill, !on);
+  layoutMap();
 }
 
 // From mapLoop(): sample, update the pill, mark the mean when the window closes.
@@ -1008,9 +1017,9 @@ void UITask::navPollAveraging() {
       char fmt[96];
       textfit::fmt(fmt, sizeof(fmt), UI_SYMBOL_PIN "  %s  " LV_SYMBOL_CLOSE, TR("Averaging GPS...  %d s  (%lu fixes)"));
       lv_label_set_text_fmt(_nav_avg_pill, fmt, navmap::s_avg.remainingSecs(), (unsigned long)navmap::s_avg.samples());
-      lv_obj_set_hidden(_nav_avg_pill, false);
+      navAvgPill(true);
     } else {
-      lv_obj_set_hidden(_nav_avg_pill, true);
+      navAvgPill(false);
     }
   }
   if (st == GpsAverager::DONE) navAddWaypoint(mlat, mlon);
@@ -1079,7 +1088,7 @@ struct FileRW {
 // Saved trails on the card (L2): /sdcard/trails/trail-YYYYMMDD-HHMM.trl, the
 // same format as the one internal slot (TrailEngine's /trail), which the
 // list also offers -- the low-battery auto-save still goes there.
-static const char* const TRAILS_DIR = "/sdcard/trails";
+static const char* const TRAILS_DIR = SD_ROOT "/trails";
 static const int ST_MAX = 40;
 static PSRAM_BSS char s_st_names[ST_MAX][28];   // newest first
 static int  s_st_n = 0;
@@ -1376,7 +1385,7 @@ bool UITask::saveTrailToCard(char* name_out, size_t n) {
 // saying "recording"; count and time (6, 8) are patched in place. A full
 // ring (the oldest points dropping off) is rewritten, at most every 10 min.
 namespace navmap {
-static const char* const LIVE_TRAIL = "/sdcard/trails/.live.trl";
+static const char* const LIVE_TRAIL = SD_ROOT "/trails/.live.trl";
 static const long TRAIL_HDR = 12;   // a trail file's header (TrailStore::writeTo): magic, version, flags, count (uint16), time (uint32)
 static uint32_t s_j_gen = 0xFFFFFFFF, s_j_seq = 0, s_j_full_at = 0;
 static Every s_j_next;

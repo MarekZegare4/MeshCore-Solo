@@ -3,9 +3,7 @@
 #include <random>   // before Arduino.h's macros
 #include <set>
 
-#include "../firmware/FakeNode.h"
-#include "../firmware/LangPacks.h"
-#include "../firmware/Routes.h"
+#include "../firmware/Walks.h"
 
 #include "SimDisplayDriver.h"
 #include "TextFit.h"
@@ -26,8 +24,6 @@ using namespace fw;
 extern DISPLAY_CLASS display;
 
 namespace {
-
-uint32_t env(const char* name, uint32_t otherwise) { const char* v = getenv(name); return v ? (uint32_t)atol(v) : otherwise; }
 
 const char* const SCREENS[] = { "home", "settings", "messages", "tools", "nearby", "dashboard", "auto-advert", "battery", "live-share",
                                 "locator", "trail", "compass", "repeater", "clock", "flashlight", "sos", "bot", "ringtone", "status" };
@@ -68,32 +64,6 @@ void lookAtTexts(const std::string& keys) {
   }
 }
 
-// The Polish texts as the configurator would put them on (tools/i18n.py).
-void inPolish(bool on) {
-  const std::string DIR = std::string(DATA) + "_lang";
-  if (!on) { cli("lang delete"); return; }
-  ASSERT_EQ(system(("python3 tools/i18n.py pack -o " + DIR + " pl > /dev/null").c_str()), 0);
-  std::ifstream in(DIR + "/lang-pl.bin", std::ios::binary);
-  const std::string b((std::istreambuf_iterator<char>(in)), {});
-  ASSERT_EQ(sendPack(Frame(b.begin(), b.end())).size(), 3u);
-}
-
-void fill() {
-  cli("fakegps 50.061430,19.936580,219");
-  cli("set name Zażółć gęślą jaźń bardzo");
-  static const char* const NAMES[] = { "Łódź Śródmieście 🚀", "Wzgórze św. Bronisławy", "Ann", "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", "Pokój Rynek Główny" };
-  const uint8_t types[] = { ADV_CHAT, ADV_REPEATER, ADV_CHAT, ADV_REPEATER, ADV_ROOM };
-  for (int i = 0; i < 5; i++) {
-    addContactFull((uint8_t)(0x21 + i), NAMES[i], types[i], i < 3, 50061430 + i * 9000, 19936580 - i * 12000, deviceTime() - i * 4000);
-  }
-  cli("chadd 1 #żółć-kanał-testowy-dł");
-  cli("chadd 2 #bots");
-  cli("histfill 1 0 12");
-  cli("histfill 2 0 12 Me");
-  cli("dmadd Grzegorz Brzęczyszczykiewicz");
-  sendRoute({ { 0, 0 }, { 500, 300 }, { 900, 1200 }, { 1500, 1300 } }, "Szlak na Połoninę Wetlińską");
-}
-
 struct Walk {
   std::mt19937 rng;
   std::string keys;
@@ -121,8 +91,6 @@ struct Walk {
     ann.add(under(2) ? ADV_CHAT : ADV_REPEATER);
     FakeNode hill(410, "Wzgórze Lubań");
     hill.add();
-    const std::string say[] = { "Cześć!", std::string(150, 'W'), "długa wiadomość żółtą łódką po Śniardwach, a potem jeszcze kawałek dalej", "[SOS] help 50.1,19.9",
-                                "[LOC] 50.10000,19.90000", "@[Zażółć gęślą jaźń bardzo] hej", "[WAY] Schronisko Śnieżka 50.7,15.7", "🚀🚀🚀" };
     for (uint32_t i = 0; i < presses; i++) {
       if (i % 25 == 0) {
         const bool admin = under(12) == 0;
@@ -136,7 +104,7 @@ struct Walk {
       key();
       if (::testing::Test::HasFatalFailure()) return;
       pass(under(20) ? 150 : 4000, 50);
-      if (under(30) == 0) ann.dm(say[under(8)], deviceTime() + i);
+      if (under(30) == 0) ann.dm(SAY[under(8)], deviceTime() + i);
       if (under(60) == 0) cli("fakegps 50.0" + std::to_string(10000 + under(80000)) + ",19.93");
       if (under(150) == 0) cli("fakegps off");
       lookAtTexts(keys);
@@ -152,6 +120,7 @@ TEST(Walk, EveryScreenUnderRandomKeys) {
   std::filesystem::remove_all(DATA);
   const uint32_t seed = env("WALK_SEED", 1), walks = env("WALKS", 12), presses = env("WALK_KEYS", 400);
   for (uint32_t w = 0; w < walks; w++) {
+    sim_hold_clock(HELD_FROM + (seed + w) * 7919);   // the same walk every run
     device(("walk " + std::to_string(seed + w)).c_str(), [&] {
       pass(9000);   // past the splash, and the 8 s in which a held Enter is the CLI rescue
       inPolish(w % 2);

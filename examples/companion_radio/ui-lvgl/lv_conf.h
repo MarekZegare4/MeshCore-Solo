@@ -10,6 +10,8 @@
 // tiles decode on the other core. Elsewhere (the sim): LVGL's own pool.
 #if defined(ESP32)
   #define LV_USE_STDLIB_MALLOC  LV_STDLIB_CUSTOM
+#elif defined(SIM_PLATFORM) && !defined(__EMSCRIPTEN__)   // the native tests: the sanitizers see each allocation
+  #define LV_USE_STDLIB_MALLOC  LV_STDLIB_CLIB
 #else
   #define LV_USE_STDLIB_MALLOC  LV_STDLIB_BUILTIN
   #define LV_MEM_SIZE           (2048U * 1024U)   // map tiles decode through it (~0.5 MB peak per PNG)

@@ -103,8 +103,8 @@ static void rebuildStrip() {
     lv_obj_set_style_shadow_width(c, 0, 0);
     lv_obj_set_style_border_color(c, lv_color_hex(theme::ACCENT), 0);
     lv_obj_add_event_cb(c, onMelNote, LV_EVENT_CLICKED, (void*)(uintptr_t)i);
-    lv_obj_align(label(c, "", THEME_FONT_BODY, theme::TEXT), LV_ALIGN_TOP_MID, 0, 5);
-    lv_obj_align(label(c, "", THEME_FONT_SMALL, theme::TEXT_MUTED), LV_ALIGN_BOTTOM_MID, 0, -4);
+    lv_obj_align(label(c, "", THEME_FONT_BODY, theme::TEXT), LV_ALIGN_TOP_MID, 0, 2);
+    lv_obj_align(label(c, "", THEME_FONT_SMALL, theme::TEXT_MUTED), LV_ALIGN_BOTTOM_MID, 0, -2);
     s_cells[i] = c;
     cellText(i);
     styleCell(i, i == s_sel);
@@ -310,6 +310,7 @@ void UITask::buildMelodies() {
   lv_obj_set_scrollbar_mode(s_strip, LV_SCROLLBAR_MODE_OFF);
 
   s_pitch = segmented(body, PITCHES, -1, LV_PCT(100), 34);
+  for (int i = 0; PITCHES[i][0]; i++) lv_buttonmatrix_set_button_width(s_pitch, i, i ? 4 : 6);   // "Rest" wider than a note's letter
   lv_obj_add_event_cb(s_pitch, onMelMatrix, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)MS_PITCH);
 
   lv_obj_t* bottom = flexRow(body);

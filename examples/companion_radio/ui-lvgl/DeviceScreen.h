@@ -476,12 +476,7 @@ void UITask::favGrid(lv_obj_t* grid) {
     lv_obj_add_event_cb(b, onFavTap, LV_EVENT_CLICKED, (void*)(uintptr_t)s);
     lv_obj_add_event_cb(b, onFavHold, LV_EVENT_LONG_PRESSED, (void*)(uintptr_t)s);
     const char* icon = !used ? LV_SYMBOL_PLUS : chan ? "#" : c.type == ADV_TYPE_ROOM ? LV_SYMBOL_HOME : UI_SYMBOL_USERS;
-    lv_obj_align(label(b, icon, THEME_FONT_LARGE, used ? theme::ACCENT : theme::TEXT_MUTED), LV_ALIGN_CENTER, 0, -11);
-    lv_obj_t* n = label(b, used ? name : TR("Add"), THEME_FONT_SMALL, used ? theme::TEXT : theme::TEXT_MUTED);
-    lv_label_set_long_mode(n, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_width(n, w - 10);
-    lv_obj_align(n, LV_ALIGN_CENTER, 0, 14);
+    tileFace(b, w, icon, used ? theme::ACCENT : theme::TEXT_MUTED, used ? name : TR("Add"), used ? theme::TEXT : theme::TEXT_MUTED);
     if (used) {
       int unread = chan ? _core->history.chUnread(_prefs->favourite_contacts[s][0])
                         : (c.type == ADV_TYPE_CHAT ? _core->dmUnread(c.id.pub_key) : 0);
@@ -614,7 +609,7 @@ void UITask::pinPopup(bool channel, uint8_t ch_idx, const uint8_t* pub_key) {
     lv_obj_add_event_cb(b, onPinSlot, LV_EVENT_CLICKED, (void*)(uintptr_t)s);
     lv_obj_t* l = label(b, t, THEME_FONT_SMALL, used ? theme::TEXT : theme::TEXT_MUTED);
     lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_width(l, 82);
+    lv_obj_set_size(l, 82, lv_font_get_line_height(THEME_FONT_SMALL));   // one line, cut
     lv_obj_center(l);
     if (s == here) styleSelected(b, true);
   }

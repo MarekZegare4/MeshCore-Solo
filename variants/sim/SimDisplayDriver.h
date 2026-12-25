@@ -162,6 +162,39 @@ private:
   }
 };
 
+// The Wio Tracker L2's LCD (ui-lvgl): LVGL's picture kept in memory, its size
+// and turnOn()/turnOff() as SimLcdDisplay has them in the browser below.
+class SimLcdDisplay : public DisplayDriver {
+  bool _on = false;
+public:
+  static const int W = 320, H = 240;
+  uint16_t px[W * H] = {};   // RGB565
+  SimLcdDisplay() : DisplayDriver(W, H) { }
+
+  struct Touch { int x, y; bool down; };
+  static Touch& touchState() { static Touch t = {0, 0, false}; return t; }
+
+  bool begin() { _on = true; return true; }
+  void blit(int x, int y, int w, int h, const uint16_t* from) {
+    if (!_on || x < 0 || y < 0 || x + w > W || y + h > H) return;
+    for (int i = 0; i < h; i++) memcpy(px + (y + i) * W + x, from + i * w, w * sizeof(uint16_t));
+  }
+  bool isOn() override { return _on; }
+  void turnOn() override { _on = true; }
+  void turnOff() override { _on = false; }
+  void clear() override { }
+  void startFrame(ColorVal bkg = UIColor::window_bkg) override { (void)bkg; }
+  void setTextSize(int sz) override { (void)sz; }
+  void setColor(ColorVal c) override { (void)c; }
+  void setCursor(int x, int y) override { (void)x; (void)y; }
+  void print(const char* str) override { (void)str; }
+  void fillRect(int x, int y, int w, int h) override { (void)x; (void)y; (void)w; (void)h; }
+  void drawRect(int x, int y, int w, int h) override { (void)x; (void)y; (void)w; (void)h; }
+  void drawXbm(int x, int y, const uint8_t* bits, int w, int h) override { (void)x; (void)y; (void)bits; (void)w; (void)h; }
+  uint16_t getTextWidth(const char* str) override { return str ? strlen(str) * 6 : 0; }
+  void endFrame() override { }
+};
+
 #else // __EMSCRIPTEN__
 // ---------------------------------------------------------------------
 // DisplayDriver backend that draws to an HTML5 <canvas>, selected by

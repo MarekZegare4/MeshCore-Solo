@@ -177,7 +177,7 @@ static void wheelDraw(lv_event_t* e) {
     td.align = LV_TEXT_ALIGN_CENTER;
     int32_t fh = sel ? h_sel : h_main;
     for (int32_t k = -span; k <= span; k++) {
-      int32_t y = mid + ((k << 8) - frac) * pitch / 256;   // the row's middle
+      int32_t y = mid + (k * 256 - frac) * pitch / 256;   // the row's middle
       if (y + fh < layer->_clip_area.y1 || y - fh > layer->_clip_area.y2) continue;
       td.text = s_nums[(((base + k) % w->n) + w->n) % w->n + w->base];
       lv_area_t ta = { a.x1, y - fh / 2, a.x2, y - fh / 2 + fh - 1 };

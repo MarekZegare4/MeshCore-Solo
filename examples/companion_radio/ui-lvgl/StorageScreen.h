@@ -91,7 +91,7 @@ static void startWalk() {
   snprintf(s_path, sizeof(s_path), "%d:", s_drive);
   if (f_opendir(&s_dir[0], s_path) == FR_OK) {
 #else
-  snprintf(s_path, sizeof(s_path), "/sdcard");
+  snprintf(s_path, sizeof(s_path), SD_ROOT);
   if (DIR* d = opendir(s_path)) {
     s_dir[0] = d;
 #endif

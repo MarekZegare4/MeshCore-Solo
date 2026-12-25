@@ -187,7 +187,7 @@ void UITask::buildBot() {
     }
     if (fl) {
       static const char* SCOPE[] = { TRN("All"), TRN("Fav"), "" };
-      lv_obj_t* seg = segmented(row, SCOPE, *fl ? 1 : 0, 110, 32);
+      lv_obj_t* seg = segmented(row, SCOPE, *fl ? 1 : 0, 128, 32);
       lv_obj_align(seg, LV_ALIGN_RIGHT_MID, -4, 0);
       lv_obj_add_event_cb(seg, onBotScope, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)i);
       continue;

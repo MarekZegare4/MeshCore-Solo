@@ -1,4 +1,5 @@
 #pragma once
+#include "SdRoot.h"
 #include "../TextFit.h"
 #include "../ui-core/JsonText.h"
 // Settings > Coverage map: MatterMap recording (ui-core/CoverageRecorder.h),
@@ -34,9 +35,9 @@ static const char* const BASE = "https://mattermeshos.com";
 // A test build fakes GPS fixes (ui-core/TestHooks.h): its files go elsewhere,
 // where a release build never looks, and it uploads nothing at all -- so no
 // made-up data reaches the map, even from a test cut short.
-static const char* const DIR = "/sdcard/meshcore/coverage-test";
+static const char* const DIR = SD_ROOT "/meshcore/coverage-test";
 #else
-static const char* const DIR = "/sdcard/meshcore/coverage";
+static const char* const DIR = SD_ROOT "/meshcore/coverage";
 #endif
 static const uint32_t CHUNK = 12 * 1024;
 static const uint32_t COV_AUTO_RETRY_MS = 30UL * 60 * 1000;   // after a failed try, on its own

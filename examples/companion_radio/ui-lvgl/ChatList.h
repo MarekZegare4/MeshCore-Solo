@@ -63,7 +63,7 @@ static lv_obj_t* listRow(lv_obj_t* parent, const char* title, const char* sub,
   lv_obj_add_event_cb(row, cb, LV_EVENT_CLICKED, user);
   lv_obj_t* t = label(row, title, THEME_FONT_BODY, theme::TEXT);
   lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
-  lv_obj_set_width(t, 230);
+  lv_obj_set_size(t, 230, lv_font_get_line_height(THEME_FONT_BODY));   // one line: a long name is cut, not wrapped over the subtitle
   lv_obj_align(t, LV_ALIGN_TOP_LEFT, theme::PAD, sub ? 4 : 13);
   lv_obj_set_user_data(row, t);
   if (sub) {
@@ -94,6 +94,22 @@ static void rowSet(lv_obj_t* row, const char* title, const char* sub, uint32_t t
 }
 
 // The same with a value on the right (a distance, a signal), set by rowValue().
+// The title and the subtitle of a listRow() kept clear of what is on its
+// right: `taken` px from the row's edge.
+static void rowTextFit(lv_obj_t* row, int32_t taken) {
+  const int32_t w = innerW(row);
+  if (w < 0) return;
+  const int32_t room = LV_MIN(230, w - theme::PAD - taken - 4);
+  lv_obj_t* t = rowTitle(row);
+  lv_obj_t* s = lv_obj_get_child(row, 1);
+  if (lv_obj_get_style_width(t, LV_PART_MAIN) != room) lv_obj_set_width(t, room);
+  if (s && lv_obj_get_style_width(s, LV_PART_MAIN) != room) lv_obj_set_width(s, room);
+}
+static int32_t labelW(lv_obj_t* l) {
+  lv_point_t sz;
+  lv_text_get_size(&sz, lv_label_get_text(l), lv_obj_get_style_text_font(l, LV_PART_MAIN), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+  return sz.x;
+}
 static lv_obj_t* vRowValue(lv_obj_t* list, lv_event_cb_t cb) {
   lv_obj_t* row = vRow(list, cb, NULL);
   lv_obj_align(label(row, "", THEME_FONT_SMALL, theme::TEXT_MUTED), LV_ALIGN_RIGHT_MID, -theme::PAD, 0);
@@ -103,6 +119,7 @@ static void rowValue(lv_obj_t* row, const char* text, uint32_t col) {
   lv_obj_t* r = lv_obj_get_child(row, 2);
   setText(r, text);
   setTextColor(r, col);
+  rowTextFit(row, theme::PAD + labelW(r));
 }
 
 static lv_obj_t* sectionTitle(lv_obj_t* parent, const char* text) {

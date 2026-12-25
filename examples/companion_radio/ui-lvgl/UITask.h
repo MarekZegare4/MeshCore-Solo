@@ -248,6 +248,7 @@ public:
   void navRenameDone(bool ok);
   void navMarkHere();
   void navAveragingCancel();
+  void navAvgPill(bool on);
   void navToNode(const uint8_t* key, int32_t lat, int32_t lon, const char* name);
   void navToolsPopup(bool back = false);   // back: from a page it led to, as it was left
   void navToolAction(uint8_t act);

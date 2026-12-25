@@ -616,6 +616,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE int sim_frame_recv(uint8_t* out, int cap) {
 }
 // Sim tests: the clock moved on by ms at once (millis(), the RTC, a fix's time).
 extern "C" EMSCRIPTEN_KEEPALIVE void sim_skip_ms(uint32_t ms) { _sim_skipped_ms() += ms; }
+// ...the wall clock with those skips, and a clock that moves by nothing else (Arduino.h).
+extern "C" EMSCRIPTEN_KEEPALIVE uint32_t sim_time() { return (uint32_t)_sim_time(); }
+extern "C" EMSCRIPTEN_KEEPALIVE void sim_hold_clock(uint32_t from) { _sim_held_from() = from; }
 #endif
 
 #if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)

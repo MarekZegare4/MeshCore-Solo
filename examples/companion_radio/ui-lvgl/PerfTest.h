@@ -518,7 +518,7 @@ void UITask::perfWalk() {
         lv_refr_now(NULL);
         perfDrawProfile("home");
         {   // a popup over Home, the screen under it frozen as it opened
-          lv_obj_t* ov = nullptr;
+          static lv_obj_t* ov = nullptr;   // popupOpen() keeps its address
           uint32_t t = micros();
           lv_obj_t* p = popupOpen(lv_layer_top(), POP_FIT, ov);
           float took = (micros() - t) / 1000.0f;

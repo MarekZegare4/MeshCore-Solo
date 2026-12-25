@@ -17,6 +17,7 @@
 //
 // Single-TU fragment: included at the end of ui-lvgl/UITask.cpp.
 
+#include "SdRoot.h"
 #include "../TextFit.h"
 #include "../ui-core/BackupFile.h"
 #include <sys/stat.h>
@@ -28,7 +29,7 @@
 
 namespace bkview {
 
-static const char* const DIR_PATH = "/sdcard/backup";
+static const char* const DIR_PATH = SD_ROOT "/backup";
 static const int KEEP = 5;            // the device's own backups kept
 static const int FILES_MAX = 24;
 static const size_t FILE_MAX = 4u << 20;   // a backup bigger than this isn't one of ours
@@ -230,7 +231,7 @@ namespace bkview {
 // The device to a new file in DIR_PATH (sealed when pw isn't empty); its
 // name into name. False: the card couldn't take it (nothing left half-written).
 static bool saveFile(const NodePrefs* prefs, const char* pw, char* name, size_t name_n, bkfile::Report& rep) {
-  mkdir("/sdcard", 0777);   // the sim's MEMFS may not have it yet (the card: fails, harmless)
+  mkdir(SD_ROOT, 0777);   // the sim's MEMFS may not have it yet (the card: fails, harmless)
   mkdir(DIR_PATH, 0777);
   // The name: local time, then the node's name in safe letters.
   struct tm t;

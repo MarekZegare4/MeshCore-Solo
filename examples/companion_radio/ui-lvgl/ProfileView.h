@@ -59,6 +59,9 @@ static lv_obj_t* profileChart(lv_obj_t* parent, int h, bool imperial) {
   char t[96];
   textfit::fmt(t, sizeof(t), TR("Climb %d %s  -  highest %d %s  -  lowest %d %s"), height(s_prof.st.gain), unit(), height(s_prof.st.hi), unit(),
            height(s_prof.st.lo), unit());
-  lv_obj_align(label(o, t, THEME_FONT_SMALL, theme::TEXT_MUTED), LV_ALIGN_TOP_LEFT, 0, 0);
+  lv_obj_t* cap = label(o, t, THEME_FONT_SMALL, theme::TEXT_MUTED);
+  lv_label_set_long_mode(cap, LV_LABEL_LONG_MODE_DOTS);
+  lv_obj_set_size(cap, LV_PCT(100), lh);
+  lv_obj_align(cap, LV_ALIGN_TOP_LEFT, 0, 0);
   return box;
 }

@@ -324,11 +324,31 @@ namespace freeze {
 // POP_BOTTOM: as tall as its content, at the bottom, nothing dimmed -- for
 // what's shown on the screen above it (a map area's preview).
 enum PopFit : uint8_t { POP_FIT, POP_FULL, POP_TOP, POP_BOTTOM };
+// Where each popup's caller keeps its layer. A popup on a screen goes with the
+// screen, however that one is left (a message opened, a button, a console
+// command): the caller's pointer is cleared then, or the next Back would close
+// a popup that is no longer there. newScreen() clears them for the screen it
+// takes down (which stays until the new one is in), the delete for the rest.
+static lv_obj_t** s_pop_slots[12];
+static void popupSlot(lv_obj_t** slot) {
+  for (lv_obj_t**& s : s_pop_slots) if (s == slot) return;
+  for (lv_obj_t**& s : s_pop_slots) if (!s) { s = slot; return; }
+}
+static void popupsForget(lv_obj_t* scr) {
+  for (lv_obj_t** s : s_pop_slots) if (s && *s && lv_obj_get_screen(*s) == scr) *s = nullptr;
+}
+static void popupDeleted(lv_event_t* e) {
+  lv_obj_t** s = (lv_obj_t**)lv_event_get_user_data(e);
+  if (*s == lv_event_get_current_target_obj(e)) *s = nullptr;
+}
 // The next popup is already up: back to it from a page it led to, it is
 // there at once -- dimmed in full, no rise -- not opening again.
 static bool s_pop_still = false;
+// `overlay` is a static or the UITask's own: it outlives the popup.
 static lv_obj_t* popupOpen(lv_obj_t* parent, PopFit fit, lv_obj_t*& overlay, int32_t inset = 8) {
   overlay = dimOverlay(parent);
+  popupSlot(&overlay);
+  lv_obj_add_event_cb(overlay, popupDeleted, LV_EVENT_DELETE, &overlay);
   s_fit_pending = true;   // rowsFit()
   lv_obj_t* panel = lv_obj_create(overlay);
   int32_t w = lv_display_get_horizontal_resolution(NULL), h = lv_display_get_vertical_resolution(NULL);
@@ -1081,7 +1101,13 @@ static lv_obj_t* segmented(lv_obj_t* parent, const char** map, int sel, int w, i
   *text = '\0';
   tm[n] = text;
   lv_buttonmatrix_set_map(m, tm);
-  lv_obj_add_event_cb(m, [](lv_event_t* e) { lv_free(lv_event_get_user_data(e)); }, LV_EVENT_DELETE, tm);
+  // Off the matrix before it's freed: deleted under a finger, the matrix reads
+  // its map once more after this event (the touch let go of, LV_EVENT_INDEV_RESET).
+  lv_obj_add_event_cb(m, [](lv_event_t* e) {
+    static const char* const NONE[] = { "" };
+    lv_buttonmatrix_set_map(lv_event_get_current_target_obj(e), NONE);
+    lv_free(lv_event_get_user_data(e));
+  }, LV_EVENT_DELETE, tm);
   lv_buttonmatrix_set_button_ctrl_all(m, (lv_buttonmatrix_ctrl_t)(LV_BUTTONMATRIX_CTRL_CHECKABLE | LV_BUTTONMATRIX_CTRL_CLICK_TRIG));
   lv_buttonmatrix_set_one_checked(m, true);
   if (sel >= 0) lv_buttonmatrix_set_button_ctrl(m, sel, LV_BUTTONMATRIX_CTRL_CHECKED);
@@ -1173,6 +1199,26 @@ static void styleSelected(lv_obj_t* b, bool on) {
   textUnder(b, on ? theme::SEL_FG : theme::TEXT);
 }
 
+// A label with a space after its icon is collapsible: clipped to the icon's
+// width, its text untouched, so a screen may rewrite it later.
+static void collapseLabel(lv_obj_t* l, const lv_font_t* font, bool on) {
+  const char* t = lv_label_get_text(l);
+  const char* sp = strchr(t, ' ');
+  if (!on || !sp) {
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(l, LV_SIZE_CONTENT);
+    return;
+  }
+  char icon[8];
+  size_t n = (size_t)(sp - t) < sizeof(icon) - 1 ? (size_t)(sp - t) : sizeof(icon) - 1;
+  memcpy(icon, t, n);
+  icon[n] = '\0';
+  lv_point_t sz;
+  lv_text_get_size(&sz, icon, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+  lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_CLIP);
+  lv_obj_set_width(l, sz.x);
+}
+
 // A row of equal buttons at the foot of a popup or screen: buttonBar(), then
 // barButton() for each -- `accent` for the main action, in the full accent
 // (barButtonOn() flips it later; a button that is on, as Fav, takes
@@ -1200,6 +1246,14 @@ static lv_obj_t* barButton(lv_obj_t* bar, const char* text, lv_event_cb_t cb, ui
   lv_obj_set_style_shadow_width(b, 0, 0);
   lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, (void*)user);
   lv_obj_center(label(b, text, THEME_FONT_SMALL, theme::TEXT));
+  lv_obj_add_event_cb(b, [](lv_event_t* e) {   // too narrow for its icon and word (a long translation): the icon alone
+    lv_obj_t* o = lv_event_get_current_target_obj(e);
+    lv_obj_t* l = lv_obj_get_child(o, 0);
+    if (!l || (uint8_t)lv_label_get_text(l)[0] != 0xEF) return;   // no icon first (U+F000 .. are EF ..)
+    lv_point_t sz;
+    lv_text_get_size(&sz, lv_label_get_text(l), THEME_FONT_SMALL, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    collapseLabel(l, THEME_FONT_SMALL, sz.x > lv_obj_get_width(o) - 2);
+  }, LV_EVENT_SIZE_CHANGED, NULL);
   barButtonOn(b, accent);
   return b;
 }

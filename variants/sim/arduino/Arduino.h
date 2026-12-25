@@ -43,7 +43,15 @@ inline uint32_t _sim_millis_start_epoch_ms() {
 // waits on millis() still sees it move.
 inline uint64_t& _sim_skipped_ms() { static uint64_t ms = 0; return ms; }
 
+// A held clock (sim_hold_clock() in main.cpp): it starts at that wall-clock
+// time and moves only by skips, delay() and a microsecond each time it is
+// asked, and the random numbers start from the same seed -- so a random test
+// does the same thing every time it is run with the same seed. 0: the real clock.
+inline time_t& _sim_held_from() { static time_t t = 0; return t; }
+inline uint64_t _sim_held_us() { static uint64_t asked = 0; return _sim_skipped_ms() * 1000 + ++asked; }
+
 inline unsigned long millis() {
+  if (_sim_held_from()) return (unsigned long)(uint32_t)(_sim_held_us() / 1000);
   // The start before now: the first call sets it, and a millisecond ticking over
   // between the two would give -1, a time 49 days ahead for whoever keeps it.
   const uint32_t start = _sim_millis_start_epoch_ms();
@@ -53,17 +61,19 @@ inline unsigned long millis() {
 }
 
 inline unsigned long micros() {
+  if (_sim_held_from()) return (unsigned long)_sim_held_us();
   uint64_t now = (uint64_t)std::chrono::duration_cast<std::chrono::microseconds>(
       std::chrono::steady_clock::now().time_since_epoch()).count();
   return (unsigned long)(now + _sim_skipped_ms() * 1000);
 }
 
 // The wall clock in seconds (the RTC, a GPS fix's time), skips included.
-inline time_t _sim_time() { return time(NULL) + (time_t)(_sim_skipped_ms() / 1000); }
+inline time_t _sim_time() { return (_sim_held_from() ? _sim_held_from() : time(NULL)) + (time_t)(_sim_skipped_ms() / 1000); }
 
 // Real delay(). The one-shot pauses before a reboot/shutdown (MyMesh, UITask)
 // have a SIM_PLATFORM branch that skips it.
 inline void delay(unsigned long ms) {
+  if (_sim_held_from()) { _sim_skipped_ms() += ms; return; }
   std::this_thread::sleep_for(std::chrono::milliseconds(ms));
 }
 

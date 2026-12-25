@@ -184,7 +184,7 @@ uint32_t UITask::nearbySignature() const {
                + (_prefs && _prefs->units_imperial ? 13 : 0);
   for (int i = 0; i < _nearby->count(); i++) {
     const NearbyModel::Entry& e = _nearby->at(i);
-    sig = sig * 31 + e.contact_idx + (uint32_t)e.lastmod + (uint32_t)(e.dist_km * 100) + e.rssi + e.fav
+    sig = sig * 31 + e.contact_idx + (uint32_t)e.lastmod + (uint32_t)(int32_t)(e.dist_km * 100) + e.rssi + e.fav
         + e.type * 5 + (e.is_live ? 3 : 0) + (e.is_sos ? 17 : 0);
     for (const char* p = e.name; *p; p++) sig = sig * 31 + (uint8_t)*p;
   }

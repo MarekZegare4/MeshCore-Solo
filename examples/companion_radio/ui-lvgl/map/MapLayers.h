@@ -26,6 +26,7 @@
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp only (after LvglPort.h).
 
+#include "../SdRoot.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,7 +36,7 @@
 
 namespace mapview {
 
-static const char* const LAYERS_FILE = "/sdcard/layers.txt";
+static const char* const LAYERS_FILE = SD_ROOT "/layers.txt";
 static const int MAX_LAYERS = 12;
 
 struct MapLayer {
@@ -88,9 +89,9 @@ static bool folderOk(const char* f) {
 
 // Folders from what the file says: "maps" as Topo always was, the rest by its name.
 static void setFolder(MapLayer& L, const char* f) {
-  snprintf(L.root, sizeof(L.root), "/sdcard/%s", f);
-  if (!strcmp(f, "maps")) snprintf(L.live, sizeof(L.live), "/sdcard/maps-live");
-  else snprintf(L.live, sizeof(L.live), "/sdcard/maps-live/%s", f + 5);
+  snprintf(L.root, sizeof(L.root), SD_ROOT "/%s", f);
+  if (!strcmp(f, "maps")) snprintf(L.live, sizeof(L.live), SD_ROOT "/maps-live");
+  else snprintf(L.live, sizeof(L.live), SD_ROOT "/maps-live/%s", f + 5);
 }
 
 static bool urlOk(const char* u) {

@@ -221,6 +221,21 @@ static lv_obj_t* dot(uint8_t kind) {
 
 }  // namespace home
 
+// What a Home tile (`w` wide) shows: the icon over the name, centred. A name
+// longer than a line has two, with the icon up to make room; past them it's cut.
+static void tileFace(lv_obj_t* b, int32_t w, const char* icon, uint32_t icon_col, const char* text, uint32_t col) {
+  const int32_t line = lv_font_get_line_height(THEME_FONT_SMALL);
+  lv_point_t sz;
+  lv_text_get_size(&sz, text, THEME_FONT_SMALL, 0, 0, w - 10, LV_TEXT_FLAG_NONE);
+  const bool two = sz.y > line;
+  lv_obj_align(label(b, icon, THEME_FONT_LARGE, icon_col), LV_ALIGN_CENTER, 0, two ? -22 : -11);
+  lv_obj_t* n = label(b, text, THEME_FONT_SMALL, col);
+  lv_label_set_long_mode(n, LV_LABEL_LONG_MODE_DOTS);
+  lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_size(n, w - 10, two ? 2 * line : line);
+  lv_obj_align(n, LV_ALIGN_CENTER, 0, 14);
+}
+
 // Home tile: an app or a favourite, icon over name, a badge for unread.
 static lv_obj_t* homeTile(lv_obj_t* parent, const char* icon, const char* text, lv_event_cb_t cb, int badge_n) {
   int w = (lv_display_get_horizontal_resolution(NULL) - 2 * theme::PAD - 2 * theme::GAP) / 3;
@@ -232,12 +247,7 @@ static lv_obj_t* homeTile(lv_obj_t* parent, const char* icon, const char* text, 
   lv_obj_set_style_bg_color(b, lv_color_hex(theme::SURFACE), 0);
   lv_obj_set_style_bg_color(b, lv_color_hex(theme::SURFACE_2), LV_STATE_PRESSED);
   if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
-  lv_obj_align(label(b, icon, THEME_FONT_LARGE, theme::ACCENT), LV_ALIGN_CENTER, 0, -11);   // icon over name, centred
-  lv_obj_t* n = label(b, text, THEME_FONT_SMALL, theme::TEXT);
-  lv_label_set_long_mode(n, LV_LABEL_LONG_MODE_DOTS);
-  lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_width(n, w - 10);
-  lv_obj_align(n, LV_ALIGN_CENTER, 0, 14);
+  tileFace(b, w, icon, theme::ACCENT, text, theme::TEXT);
   tileBadge(b, badge_n);
   return b;
 }
@@ -998,6 +1008,10 @@ void UITask::refreshHome() {
     if (!s_field_val[i] || !_prefs) continue;
     char v[24];
     homeFieldText(_prefs->dashboard_fields[i], v, sizeof(v));
+    lv_point_t sz;   // a position with three decimals is wider than its card in the title font
+    lv_text_get_size(&sz, v, THEME_FONT_TITLE, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const lv_font_t* f = sz.x > lv_obj_get_content_width(lv_obj_get_parent(s_field_val[i])) ? THEME_FONT_BODY : THEME_FONT_TITLE;
+    if (lv_obj_get_style_text_font(s_field_val[i], LV_PART_MAIN) != f) lv_obj_set_style_text_font(s_field_val[i], f, 0);
     setText(s_field_val[i], v);
   }
 }

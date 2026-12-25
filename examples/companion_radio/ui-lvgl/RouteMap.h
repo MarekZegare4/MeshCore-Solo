@@ -57,7 +57,7 @@ static int s_gpx_n = 0;
 
 static void scanGpx() {
   s_gpx_n = 0;
-  static const char* const DIRS[] = { "/sdcard/routes", "/sdcard" };
+  static const char* const DIRS[] = { SD_ROOT "/routes", SD_ROOT };
   for (const char* dir : DIRS) {
     DIR* d = opendir(dir);
     if (!d) continue;
@@ -198,7 +198,7 @@ void UITask::routeGpxPopup() {
     const char* p = routemap::s_gpx[i];
     struct stat st;
     char sub[32];
-    textfit::fmt(sub, sizeof(sub), "%s  -  %ld KB", strncmp(p, "/sdcard/routes/", 15) == 0 ? TR("routes") : TR("card"),
+    textfit::fmt(sub, sizeof(sub), "%s  -  %ld KB", strncmp(p, SD_ROOT "/routes/", sizeof(SD_ROOT "/routes/") - 1) == 0 ? TR("routes") : TR("card"),
              stat(p, &st) == 0 ? (long)(st.st_size + 1023) / 1024 : 0L);
     listRow(list, strrchr(p, '/') + 1, sub, onRouteGpx, (void*)(intptr_t)i);
   }

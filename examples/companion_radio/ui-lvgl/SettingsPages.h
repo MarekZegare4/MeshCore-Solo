@@ -447,7 +447,7 @@ void UITask::factoryResetStep(int stage) {
 // The companion CLI's settings keys (ui-core/SettingsCli.h); a Settings page
 // open on the screen is built again with the new value.
 bool UITask::cliCommand(const char* command, char* reply, int n) {
-#ifdef SEEED_WIO_TRACKER_L2
+#if defined(SEEED_WIO_TRACKER_L2) || defined(SIM_PLATFORM)
   // The device driven from the configurator's live view (or the console):
   // "input" says how ("> touch"); a locked screen stays locked.
   if (!strcmp(command, "input")) { snprintf(reply, n, "> touch"); return true; }

@@ -122,7 +122,7 @@ static lv_obj_t* tile(lv_obj_t* parent, int t, int w) {
   lv_label_set_long_mode(s_cap[t], LV_LABEL_LONG_MODE_DOTS);
   lv_obj_set_style_text_align(s_cap[t], LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_anim_duration(s_cap[t], 0, 0);
-  lv_obj_set_width(s_cap[t], w - 4);
+  lv_obj_set_size(s_cap[t], w - 4, 18);   // one line: a second one would lie over the icon
   lv_obj_align(s_cap[t], LV_ALIGN_BOTTOM_MID, 0, -4);
   return b;
 }
@@ -310,7 +310,7 @@ void UITask::quickPanelRefresh() {
   tileSet(T_WIFI, LV_SYMBOL_WIFI, lvport::netRadio() == lvport::NET_UP ? TR("Online") : TR("WiFi"), lvport::wifiAllowed());
   int32_t lat, lon;
   const bool gps_on = _core->gpsEnabled();
-  tileSet(T_GPS, LV_SYMBOL_GPS, !_core->gpsAvailable() ? TR("No GPS") : gps_on && _core->course.currentLocation(lat, lon) ? TR("GPS fix") : TR("GPS"),
+  tileSet(T_GPS, LV_SYMBOL_GPS, !_core->gpsAvailable() ? TR("No GPS") : gps_on && _core->course.currentLocation(lat, lon) ? TRC("quick panel", "GPS fix") : TR("GPS"),
           gps_on, !_core->gpsAvailable());
 #ifdef PIN_BUZZER
   const bool auto_mode = _prefs && soundctl::mode(_prefs) == soundctl::MODE_AUTO;
@@ -321,7 +321,7 @@ void UITask::quickPanelRefresh() {
 #endif
   tileSet(T_ADVERT, UI_SYMBOL_RADIO, TR("Advert"), _prefs && _prefs->advert_auto_interval_sec > 0);
   tileSet(T_TRAIL, UI_SYMBOL_ROUTE, TR("Trail"), _core->trail.isActive());
-  tileSet(T_SHARE, UI_SYMBOL_PIN, TR("Live share"), _prefs && _prefs->loc_share_enabled);
+  tileSet(T_SHARE, UI_SYMBOL_PIN, TRC("quick panel", "Live share"), _prefs && _prefs->loc_share_enabled);
   tileSet(T_LOCK, UI_SYMBOL_LOCK, TR("Lock"), false);
   if (_prefs) {
     const int pct = _prefs->display_brightness_pct ? _prefs->display_brightness_pct

@@ -234,11 +234,11 @@ private:
     int r0 = (y0 - 8 + 15) >> 4, r1 = (y1 - 8 + 15) >> 4;   // rows r0 .. r1-1 (centre in [y0, y1))
     if (r1 <= r0 || r1 <= 0 || r0 >= TILE_PX) return;
     if (_ne >= _edge_cap && !reserveEdges(_ne + 1)) return;
-    int64_t slope = ((int64_t)(x1 - x0) << 16) / (y1 - y0);   // 1/16 px of x per 1/16 px of y, 16.16
+    int64_t slope = (int64_t)(x1 - x0) * 65536 / (y1 - y0);   // 1/16 px of x per 1/16 px of y, 16.16
     int32_t yc = r0 * 16 + 8;
     Edge& e = _edges[_ne++];
     e.r0 = r0; e.r1 = r1;
-    e.x = ((int64_t)x0 << 16) + slope * (yc - y0);
+    e.x = (int64_t)x0 * 65536 + slope * (yc - y0);
     e.dx = slope * 16;
   }
 
@@ -334,7 +334,7 @@ private:
   void thinSegment(int32_t ax, int32_t ay, int32_t bx, int32_t by, int pen, uint16_t col, bool dots = false) {
     int32_t dx = bx - ax, dy = by - ay;
     int steps = (vmax(abs(dx), abs(dy)) >> 4) + 1;
-    int32_t x = ax << 8, y = ay << 8, ix = (dx << 8) / steps, iy = (dy << 8) / steps;   // 1/16 px << 8
+    int32_t x = ax * 256, y = ay * 256, ix = dx * 256 / steps, iy = dy * 256 / steps;   // 1/16 px << 8
     for (int i = 0; i <= steps; i++, x += ix, y += iy) {
       if (dots && (_dash++ & 3) >= 2) continue;   // 2 px on, 2 off, carried across segments
       int px = x >> 12, py = y >> 12;

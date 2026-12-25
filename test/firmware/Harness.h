@@ -9,7 +9,9 @@
 // A test program's main() is FIRMWARE_TEST_MAIN(): a first boot each run (its
 // files in .pio/sim_test_data wiped), then the tests.
 
+#include <execinfo.h>
 #include <gtest/gtest.h>
+#include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -25,6 +27,8 @@ void loop();
 extern "C" int sim_frame_send(const uint8_t* f, int len);
 extern "C" int sim_frame_recv(uint8_t* out, int cap);
 extern "C" void sim_skip_ms(uint32_t ms);
+extern "C" uint32_t sim_time();
+extern "C" void sim_hold_clock(uint32_t from);
 extern "C" int sim_radio_poll_tx(uint8_t* out, int max_len);
 extern "C" void sim_radio_inject_rx(const uint8_t* data, int len);
 extern "C" void sim_radio_set_snr(float snr);
@@ -98,19 +102,16 @@ inline std::vector<std::string> split(const std::string& s, char sep) {
   return v;
 }
 
-// The time skipped so far (pass()), on top of the host's clock.
-inline uint64_t& skipped_ms() { static uint64_t ms = 0; return ms; }
 // The clock on by ms, the firmware's loop running through it as it would.
 inline void pass(uint32_t ms, uint32_t step = 100) {
   for (uint32_t t = 0; t < ms; t += step) {
     sim_skip_ms(step);
-    skipped_ms() += step;
     loop();
   }
 }
 // The device's clock (the sim's RTC: the host's, plus what was skipped),
 // unless a test set it.
-inline uint32_t deviceTime() { return (uint32_t)(time(nullptr) + skipped_ms() / 1000); }
+inline uint32_t deviceTime() { return sim_time(); }
 
 // A test contact's key: key0, then 0x41, 0x42 ...
 inline Frame testKey(uint8_t key0) {
@@ -232,6 +233,13 @@ inline int run(int argc, char** argv) {
 // process of its own (the firmware starts once in one), and `use` run on it.
 // Its failures are printed there and fail the test here. For it the program's
 // main() is FIRMWARE_TEST_MAIN_NO_DEVICE().
+// One that hangs is ended after DEVICE_SECS (FIRMWARE_DEVICE_SECS), saying where it was.
+inline void deviceHangs(int) {
+  void* at[64];
+  static const char WHAT[] = "the device hangs, here:\n";
+  if (write(2, WHAT, sizeof(WHAT) - 1) > 0) backtrace_symbols_fd(at, backtrace(at, 64), 2);
+  _exit(1);
+}
 template <typename Use>
 inline void device(const char* what, Use use) {
   std::cout.flush();
@@ -239,6 +247,9 @@ inline void device(const char* what, Use use) {
   const pid_t child = fork();
   ASSERT_GE(child, 0);
   if (child == 0) {
+    const char* secs = getenv("FIRMWARE_DEVICE_SECS");
+    signal(SIGALRM, deviceHangs);
+    alarm(secs ? atoi(secs) : 300);
     setup();
     for (int i = 0; i < 20; i++) loop();
     use();

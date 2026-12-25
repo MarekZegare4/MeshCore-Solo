@@ -26,12 +26,12 @@
 
 namespace mapview {
 
-static PSRAM_BSS RasterTileProvider s_raster("/sdcard/maps", LIVE_ROOT);
+static PSRAM_BSS RasterTileProvider s_raster(SD_ROOT "/maps", LIVE_ROOT);
 static PSRAM_BSS VectorTileProvider s_vector(s_raster);   // spike: vector data where there is some, raster elsewhere
 static TileProvider*      s_provider = &s_raster;   // Map tools > Vector map (test) swaps it
 static TileCache&         s_cache = *new (psramBuf<TileCache>(1)) TileCache();   // decoded tiles, in PSRAM
-static PSRAM_BSS TileDownloader     s_dl("/sdcard/maps");
-static PSRAM_BSS AreaStore          s_areas("/sdcard/maps");
+static PSRAM_BSS TileDownloader     s_dl(SD_ROOT "/maps");
+static PSRAM_BSS AreaStore          s_areas(SD_ROOT "/maps");
 
 // The base layer `i` (MapLayers.h) for everything that reads or writes tiles;
 // false while a download or an area's deletion works in the current one's folder.
@@ -1135,7 +1135,8 @@ void UITask::layoutMap() {
                    : mapview::s_dl.liveQueued() > 0 ? nullptr   // being fetched
                    : (!_map_pending && shown == 0 && missing > 0)
                        ? TR("No map here at this zoom -\nzoom out or download the area") : nullptr;
-  if (hint && !areaSelecting()) { setText(_map_hint, hint); lv_obj_set_hidden(_map_hint, false); }
+  const bool averaging = _nav_avg_pill && !lv_obj_is_hidden(_nav_avg_pill);   // its pill has the place (navAvgPill())
+  if (hint && !areaSelecting() && !averaging) { setText(_map_hint, hint); lv_obj_set_hidden(_map_hint, false); }
   else lv_obj_set_hidden(_map_hint, true);
   areaLayout();
 }
@@ -1682,8 +1683,8 @@ void UITask::buildRouteBar(lv_obj_t* body) {
   lv_obj_set_style_border_width(_route_bar, 2, 0);
   lv_obj_set_style_pad_all(_route_bar, 4, 0);
   _route_lbl = label(_route_bar, "", THEME_FONT_SMALL, theme::TEXT);
-  lv_label_set_long_mode(_route_lbl, LV_LABEL_LONG_MODE_WRAP);
-  lv_obj_set_width(_route_lbl, 150);
+  lv_label_set_long_mode(_route_lbl, LV_LABEL_LONG_MODE_DOTS);
+  lv_obj_set_size(_route_lbl, 150, 2 * lv_font_get_line_height(THEME_FONT_SMALL));   // two lines, cut past them
   lv_obj_align(_route_lbl, LV_ALIGN_LEFT_MID, 2, 0);
   lv_obj_t* done = lv_button_create(_route_bar);
   lv_obj_set_size(done, 70, 34);
@@ -1695,7 +1696,6 @@ void UITask::buildRouteBar(lv_obj_t* body) {
   stylePrimary(done);
   if (_route_show) {   // only looked at: the label has the room Undo would take
     lv_obj_set_width(_route_lbl, lv_pct(75));
-    lv_label_set_long_mode(_route_lbl, LV_LABEL_LONG_MODE_DOTS);
     routeMapRefresh();
     return;
   }
@@ -2110,7 +2110,7 @@ void UITask::simMapAt(const char* spec) {
   layoutMap();
 }
 
-#if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
+#if defined(SIM_PLATFORM)
 // Sim page / tests: a saved WiFi network without going through Settings > WiFi.
 extern "C" EMSCRIPTEN_KEEPALIVE void sim_wifi_save(const char* ssid, const char* pass) { lvport::saveWifi(ssid, pass); }
 // ...and this device's name (a test mentions it).

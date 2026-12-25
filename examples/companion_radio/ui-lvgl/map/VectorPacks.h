@@ -10,11 +10,12 @@
 //
 // Single-TU fragment: included by ui-lvgl/MapScreen.h before VectorTileProvider.h.
 
+#include "../SdRoot.h"
 #include <dirent.h>
 
 namespace mapview {
 
-static const char* const VECTOR_ROOT = "/sdcard/vmap";
+static const char* const VECTOR_ROOT = SD_ROOT "/vmap";
 
 class VectorPacks {
 public:

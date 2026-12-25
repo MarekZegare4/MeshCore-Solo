@@ -95,6 +95,7 @@ static bool s_chats_stale = false;   // Messages: a refresh waits for a held row
 #include "../ui-core/SiteQr.h"
 #include "Theme.h"
 #include "Anim.h"
+#include "SdRoot.h"
 #include "CrashLog.h"   // after a crash: a report on the card, with the last things done
 #include "LvglPort.h"
 #include "lv_mem_psram.h"
@@ -126,8 +127,12 @@ static bool s_hdr_fit;           // the title bar's contents changed: fitHeader(
 static char s_hdr_batt_full[12], s_hdr_batt_icon[8];
 static bool s_hdr_batt_short;
 
-#if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
+#if defined(SIM_PLATFORM)
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#define EMSCRIPTEN_KEEPALIVE   // the native tests: called straight
+#endif
 // The board's one button, pressed from the simulator page (web/lvgl.html).
 static bool s_sim_btn_click = false, s_sim_btn_hold = false, s_sim_wake = false;
 extern "C" EMSCRIPTEN_KEEPALIVE void sim_lcd_button() { s_sim_btn_click = true; }
@@ -374,7 +379,7 @@ void UITask::pollButtons() {
   int ev = user_btn.check();
   btn_click = ev == BUTTON_EVENT_CLICK;
   btn_hold = ev == BUTTON_EVENT_LONG_PRESS;
-#elif defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
+#elif defined(SIM_PLATFORM)
   btn_click = s_sim_btn_click;
   btn_hold = s_sim_btn_hold;
   wake_press = wake_release = s_sim_wake;   // the page's button is a click
@@ -399,7 +404,7 @@ void UITask::pollButtons() {
   bool side_down = user_btn.isPressed();
   if (wake_press && side_down) { user_btn.cancelClick(); shot = true; mute_armed = false; wake_used = true; }
   if (mute_armed && !side_down) { mute_armed = false; mute = true; }
-#elif defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
+#elif defined(SIM_PLATFORM)
   shot = s_sim_shot;
   s_sim_shot = false;
   if (mute_armed) { mute_armed = false; mute = true; }   // the page sends the hold on release
@@ -413,7 +418,7 @@ void UITask::pollButtons() {
     sos_held = true;
     sos_hold = true;
   }
-#elif defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
+#elif defined(SIM_PLATFORM)
   sos_hold = s_sim_wake_hold;
   s_sim_wake_hold = false;
 #endif
@@ -952,26 +957,6 @@ static void placeLeftOf(lv_obj_t* o, lv_obj_t* base, int32_t dx) {
 // (their icons stay, last button first), then the battery's % or volts on the
 // clock pill (its icon stays). Only when that is not enough is the title cut,
 // on its one line, with "...".
-// A label with a space after its icon is collapsible: clipped to the icon's
-// width, its text untouched, so a screen may rewrite it later.
-static void collapseLabel(lv_obj_t* l, const lv_font_t* font, bool on) {
-  const char* t = lv_label_get_text(l);
-  const char* sp = strchr(t, ' ');
-  if (!on || !sp) {
-    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_width(l, LV_SIZE_CONTENT);
-    return;
-  }
-  char icon[8];
-  size_t n = (size_t)(sp - t) < sizeof(icon) - 1 ? (size_t)(sp - t) : sizeof(icon) - 1;
-  memcpy(icon, t, n);
-  icon[n] = '\0';
-  lv_point_t sz;
-  lv_text_get_size(&sz, icon, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-  lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_CLIP);
-  lv_obj_set_width(l, sz.x);
-}
-
 void UITask::fitHeader() {
   if (!_header || !_hdr_clock || !_hdr_title) return;
   lv_obj_t* lbl[8];   // the collapsible labels, in the row's order
@@ -1268,12 +1253,12 @@ const uint16_t* UITask::shotMirror(int& w, int& h) {
 // The screen, written to the card as a 24-bit BMP: /sdcard/screenshots/scr_NNNN.bmp.
 void UITask::takeScreenshot() {
   if (!lvport::mountStorage()) { showToast(TR("No SD card")); return; }
-  mkdir("/sdcard", 0777);   // the sim's MEMFS may not have it yet (the card: fails, harmless)
-  mkdir("/sdcard/screenshots", 0777);
+  mkdir(SD_ROOT, 0777);   // the sim's MEMFS may not have it yet (the card: fails, harmless)
+  mkdir(SD_ROOT "/screenshots", 0777);
   // One past the highest number: a deleted one's isn't reused, so the newest
   // stays first in the Gallery (one pass over the folder, not a stat a file).
   int n = 0;
-  if (DIR* d = opendir("/sdcard/screenshots")) {
+  if (DIR* d = opendir(SD_ROOT "/screenshots")) {
     while (struct dirent* de = readdir(d)) {
       int k;
       if (sscanf(de->d_name, "scr_%4d", &k) == 1 && k > n) n = k;
@@ -1282,7 +1267,7 @@ void UITask::takeScreenshot() {
   }
   if (++n > 9999) { showToast(TR("Screenshots folder full")); return; }
   char path[48];
-  snprintf(path, sizeof(path), "/sdcard/screenshots/scr_%04d.bmp", n);
+  snprintf(path, sizeof(path), SD_ROOT "/screenshots/scr_%04d.bmp", n);
   FILE* f = fopen(path, "wb");
   if (!f) { showToast(TR("Couldn't save the screenshot")); return; }
 
@@ -1457,6 +1442,7 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   _ota_status = _ota_bar = _ota_btn = _ota_btn_lbl = nullptr;
   for (lv_obj_t*& t : _map_tiles) t = nullptr;
   lv_obj_t* prev = _scr;
+  if (prev) popupsForget(prev);
   lv_obj_t* scr = lv_obj_create(NULL);
   s_fit_screen = scr;   // rowsFit()
   s_fit_pending = true;
@@ -1792,7 +1778,7 @@ bool UITask::cpuNeeded() {
   return false;
 }
 
-#if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
+#if defined(SIM_PLATFORM)
 void UITask::simCompose(const char* text) {
   if (!_compose_ta) return;
   setKeyboardVisible(true);
@@ -1966,7 +1952,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int sim_scroll(int dy) {
 }
 #endif
 
-#if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
+#if defined(SIM_PLATFORM)
 // The simulator page opens a screen by name (screenshots of the layout):
 // home, chats, contacts, settings, settings:<page>, nearby, map, navmap, places, clock, radio,
 // gps, diag, compass, storage, repeater, wifi, bot, quick, node, channel, layer:<n>.

@@ -37,8 +37,10 @@ extern uint32_t g_loop_idle_us;   // main.cpp: tools/hwtest.py's "loops", the ti
   #endif
   #include <mbedtls/platform.h>
   #include <esp_sntp.h>
-#elif defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
+#elif defined(SIM_PLATFORM)
+  #ifdef __EMSCRIPTEN__
   #include <emscripten/fetch.h>
+  #endif
   #include <dirent.h>
   #include <sys/stat.h>
 #endif
@@ -520,7 +522,7 @@ static bool mountStorage() {
   if (s_sd_last_try && millis() - s_sd_last_try < 5000) return false;
   s_sd_last_try = (millis() - 1) | 1;   // never 0, never ahead of millis()
   SD_MMC.setPins(SD_CLK, SD_CMD, SD_D0);
-  s_sd_mounted = SD_MMC.begin("/sdcard", true /* 1-bit */);
+  s_sd_mounted = SD_MMC.begin(SD_ROOT, true /* 1-bit */);
   return s_sd_mounted;
 }
 // Settings > Storage > Format card: one FAT32 volume over the whole card
@@ -540,10 +542,10 @@ static bool formatCard() {
   mc.max_files = 4;
   mc.allocation_unit_size = 16 * 1024;
   sdmmc_card_t* card = nullptr;
-  esp_err_t e = esp_vfs_fat_sdmmc_mount("/sdcard", &host, &slot, &mc, &card);
+  esp_err_t e = esp_vfs_fat_sdmmc_mount(SD_ROOT, &host, &slot, &mc, &card);
   if (e == ESP_OK) {
-    e = esp_vfs_fat_sdcard_format("/sdcard", card);
-    esp_vfs_fat_sdcard_unmount("/sdcard", card);
+    e = esp_vfs_fat_sdcard_format(SD_ROOT, card);
+    esp_vfs_fat_sdcard_unmount(SD_ROOT, card);
   }
   s_sd_last_try = 0;
   mountStorage();
@@ -717,7 +719,7 @@ static bool sdInfo(uint64_t& total, uint64_t& used, uint64_t& card) {
   card = SD_MMC.cardSize();
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
   uint64_t fs_free = 0;
-  if (esp_vfs_fat_info("/sdcard", &total, &fs_free) == ESP_OK) {   // asks the mounted volume, not drive 0:
+  if (esp_vfs_fat_info(SD_ROOT, &total, &fs_free) == ESP_OK) {   // asks the mounted volume, not drive 0:
     used = total - fs_free;
     return total > 0;
   }
@@ -1045,9 +1047,11 @@ static void fetchFreeBuffer() {
   s_flen = 0;
 }
 
-#elif defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
-// Browser simulator (variants/sim/build_wasm_lvgl.sh): SimLcdDisplay blits to
-// a <canvas>, the host page feeds the mouse in as touch.
+#elif defined(SIM_PLATFORM)
+// The simulator: in the browser (variants/sim/build_wasm.sh, SIM_UI=lvgl)
+// SimLcdDisplay blits to a <canvas> and the host page feeds the mouse in as
+// touch; in the native tests it is a picture in memory, touched by `tap` and
+// `swipe` (fakeTouch()).
 
 // The device's NVS (Preferences) as a table for the session: the UI settings
 // below read and write it by the same names.
@@ -1084,8 +1088,26 @@ static void flushCb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map) 
   lv_display_flush_ready(disp);
 }
 
+// A made-up finger, as the board's port has it: `tap` and `swipe` (cliCommand()).
+struct FakeTouch { int16_t x0, y0, x1, y1; uint32_t t0, ms; bool on; };
+static FakeTouch s_fake = {};
+static void fakeTouch(int x0, int y0, int x1, int y1, uint32_t ms) {
+  s_fake = { (int16_t)x0, (int16_t)y0, (int16_t)x1, (int16_t)y1, (uint32_t)millis(), ms ? ms : 1, true };
+}
 static void touchCb(lv_indev_t* indev, lv_indev_data_t* data) {
   (void)indev;
+  if (s_fake.on) {
+    const uint32_t t = millis() - s_fake.t0;
+    if (t >= s_fake.ms) {
+      s_fake.on = false;
+      data->state = LV_INDEV_STATE_RELEASED;
+      return;
+    }
+    data->state = LV_INDEV_STATE_PRESSED;
+    data->point.x = s_fake.x0 + (int32_t)(s_fake.x1 - s_fake.x0) * (int32_t)t / (int32_t)s_fake.ms;
+    data->point.y = s_fake.y0 + (int32_t)(s_fake.y1 - s_fake.y0) * (int32_t)t / (int32_t)s_fake.ms;
+    return;
+  }
   const SimLcdDisplay::Touch& t = SimLcdDisplay::touchState();
   if (s_swallow) {
     if (!t.down) s_swallow = false;
@@ -1133,7 +1155,7 @@ static void rmTree(const char* path) {
     closedir(d);
   }
 }
-static bool formatCard() { rmTree("/sdcard"); return true; }   // the MEMFS card: emptied
+static bool formatCard() { rmTree(SD_ROOT); return true; }   // the MEMFS card: emptied
 static bool usbHost() { return false; }   // no USB in a browser
 static bool usbDriveOn() { return false; }
 static bool usbDriveStart() { return false; }
@@ -1147,7 +1169,11 @@ static void wifiStoreWrite() {}
 // The browser has no card: a nominal 32 GB, used = what the files add up to
 // (the storage screen counts them anyway; it passes that in).
 static bool sdInfo(uint64_t& total, uint64_t& used, uint64_t& card) { total = card = 32ULL << 30; used = 0; return true; }
+#ifdef SIM_FS_DIR
+static const char* const FLASH_ROOT = SIM_FS_DIR;
+#else
 static const char* const FLASH_ROOT = "/sim_data";
+#endif
 static const char* resetReason() { return TRN("Power on"); }
 static bool crashSummary(char*, size_t) { return false; }
 static bool flashInfo(uint64_t& total, uint64_t& used) { total = 1536ULL << 10; used = 0; return true; }
@@ -1181,6 +1207,7 @@ static uint8_t* s_fbuf = nullptr;
 static size_t   s_flen = 0;
 static bool     s_fabandoned = false;
 
+#ifdef __EMSCRIPTEN__
 static void fetchDone(emscripten_fetch_t* f) {
   if (!s_fabandoned) {
     s_fcode = f->status;
@@ -1201,8 +1228,11 @@ static void fetchDone(emscripten_fetch_t* f) {
   emscripten_fetch_close(f);
 }
 
+#endif
+
 static int fetchStart(const char* url) {   // 1 started, 0 busy
   if (s_fstate != F_IDLE) return 0;
+#ifdef __EMSCRIPTEN__
   emscripten_fetch_attr_t a;
   emscripten_fetch_attr_init(&a);
   strcpy(a.requestMethod, "GET");
@@ -1211,6 +1241,11 @@ static int fetchStart(const char* url) {   // 1 started, 0 busy
   a.onerror = fetchDone;
   s_fstate = F_BUSY;
   emscripten_fetch(&a, url);
+#else
+  (void)url;   // the native tests have no network: every request fails
+  s_fcode = 0;
+  s_fstate = F_FAILED;
+#endif
   return 1;
 }
 static int fetchPoll() {

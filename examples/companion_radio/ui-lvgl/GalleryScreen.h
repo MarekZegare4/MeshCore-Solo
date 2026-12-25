@@ -16,7 +16,7 @@
 
 namespace gallery {
 
-static const char* const SHOTS_DIR = "/sdcard/screenshots";
+static const char* const SHOTS_DIR = SD_ROOT "/screenshots";
 static const int SHOTS_MAX = 300;          // names kept, newest first
 static const int PAGE = 30;                // thumbnails on the grid at a time
 static const int TW = 96, TH = 72;         // a thumbnail: 3 to a row
@@ -306,7 +306,7 @@ void UITask::buildGallery() {
           const char* p = routemap::s_gpx[i];
           struct stat st;
           char sub[32];
-          textfit::fmt(sub, sizeof(sub), "%s  -  %ld KB", strncmp(p, "/sdcard/routes/", 15) == 0 ? TR("routes") : TR("card"),
+          textfit::fmt(sub, sizeof(sub), "%s  -  %ld KB", strncmp(p, SD_ROOT "/routes/", sizeof(SD_ROOT "/routes/") - 1) == 0 ? TR("routes") : TR("card"),
                    stat(p, &st) == 0 ? (long)(st.st_size + 1023) / 1024 : 0L);
           listRow(g, strrchr(p, '/') + 1, sub, onGalleryGpx, (void*)(intptr_t)i);
         }

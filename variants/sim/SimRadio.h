@@ -112,6 +112,7 @@ public:
     // crypto.getRandomValues()-sourced entropy from the host page. See
     // SimInstance.h and SimRNG.h for the full story (found while testing
     // meshcore-solo-site's cross-visitor relay bridge).
+    if (_sim_held_from()) return (uint32_t)_sim_held_from();
     return (uint32_t)time(NULL) ^ (uint32_t)(uintptr_t)this ^ (uint32_t)rand() ^ sim_instance_salt() ^ sim_instance_entropy();
   }
 

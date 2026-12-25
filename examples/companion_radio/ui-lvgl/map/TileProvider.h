@@ -6,6 +6,7 @@
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp only.
 
+#include "../SdRoot.h"
 #include <stdio.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -43,7 +44,7 @@ static const int TILE_PX = 256;
 // {z}/{x}/{y}.png layout, drawn over whatever base tile is shown while
 // s_trails_on. A 0-byte file there means "fetched, no trail on this tile" --
 // most tiles, and an empty file takes no cluster on a FAT card.
-static const char* const TRAILS_ROOT = "/sdcard/maps-trails";
+static const char* const TRAILS_ROOT = SD_ROOT "/maps-trails";
 static const char* const TRAILS_URL = "https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png";
 static const char* const TRAILS_ATTR = "Trails \xC2\xA9 waymarkedtrails.org (CC-BY-SA)";
 static const int TRAILS_MAX_Z = 18;
