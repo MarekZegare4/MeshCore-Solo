@@ -5,6 +5,13 @@
 #include <SparkFun_u-blox_GNSS_Arduino_Library.h>
 #include "GpsGuard.h"   // epochFromFields()
 
+// The module's power isn't switched and no slot pin is driven to look for it: on the RAK3401, and
+// where another module needs 3V3_S or has WB_IO4 / WB_IO5 for itself (the RAK14000 e-ink's BUSY
+// and middle button).
+#if defined(RAK_3401) || defined(RAK_SLOT_POWER_ALWAYS_ON)
+  #define RAK_GPS_FIXED_POWER
+#endif
+
 // Driver for the RAK12500 (u-blox, I2C). Serial NMEA modules are handled by NmeaGpsDriver.
 class RakI2cGpsDriver : public GpsDriver {
     TwoWire& _wire;
@@ -19,7 +26,7 @@ class RakI2cGpsDriver : public GpsDriver {
         if (powerPin == WB_IO2) return false;
 #endif
 
-#ifndef RAK_3401
+#ifndef RAK_GPS_FIXED_POWER
         pinMode(powerPin, OUTPUT);
         digitalWrite(powerPin, LOW);
         delay(500);
@@ -42,7 +49,7 @@ class RakI2cGpsDriver : public GpsDriver {
             return true;
         }
 
-#ifndef RAK_3401
+#ifndef RAK_GPS_FIXED_POWER
         if (powerPin == WB_IO2) {
             // WB_IO2 switches the 3V3_S slot rail, which also powers a serial GPS and the other
             // slot modules. Left as an input, the rail follows whatever the base board pulls it
@@ -61,7 +68,7 @@ public:
 
     void begin() override {
         if (!_detected) return;
-#ifndef RAK_3401
+#ifndef RAK_GPS_FIXED_POWER
         pinMode(_powerPin, OUTPUT);
         digitalWrite(_powerPin, HIGH);
 #endif
@@ -72,7 +79,7 @@ public:
 
     void stop() override {
         if (_detected) {
-#ifndef RAK_3401
+#ifndef RAK_GPS_FIXED_POWER
             pinMode(_powerPin, OUTPUT);
             digitalWrite(_powerPin, LOW);
 #endif

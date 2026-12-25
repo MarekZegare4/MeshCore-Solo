@@ -40,6 +40,12 @@ void RAK4631Board::initiateShutdown(uint8_t reason) {
 
 void RAK4631Board::begin() {
   NRF52BoardDCDC::begin();
+#ifdef RAK_SLOT_POWER_ALWAYS_ON
+  // 3V3_S powers the e-ink module: on before the display starts, and left on.
+  digitalWrite(WB_IO2, HIGH);
+  pinMode(WB_IO2, OUTPUT);
+  digitalWrite(WB_IO2, HIGH);
+#endif
   pinMode(PIN_VBAT_READ, INPUT);
 #ifdef PIN_USER_BTN
   pinMode(PIN_USER_BTN, INPUT_PULLUP);

@@ -1278,7 +1278,11 @@ struct KeyboardWidget {
       item(i, cx);
     }
     d.setColor(UIColor::primary_txt);
+#if UI_NO_BACK_BUTTON
+    d.drawTextCentered(W / 2, H - lh, strip_group >= 0 ? TR("OK:type Hold Left:back") : TR("OK:pick Hold Left:cancel"));
+#else
     d.drawTextCentered(W / 2, H - lh, strip_group >= 0 ? TR("Hold:type 2s:back") : TR("Hold:pick 2s:cancel"));
+#endif
     return strip_dir ? 15 : 1000;
   }
 

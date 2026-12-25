@@ -31,7 +31,7 @@ class SosScreen : public UIScreen {
   // what happens while it runs.
   static Row rows(int i) {
     static const Row R[ROW_COUNT] = {
-      { K_HOLD,      TRN("Hold Back") },
+      { K_HOLD,      UI_NO_BACK_BUTTON ? TRN("Hold Left") : TRN("Hold Back") },
       { K_COUNTDOWN, TRN("Countdown") },
       { K_CHANNELS,  TRN("Channels") },
       { K_DM1,       TRN("Contact 1") },

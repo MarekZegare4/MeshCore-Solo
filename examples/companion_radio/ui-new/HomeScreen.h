@@ -1248,7 +1248,9 @@ public:
 
     if (hint) {
       const int n = _task->lockSeqCount();
-#if defined(CARDPUTER_ADV)
+#if UI_NO_BACK_BUTTON
+      const char* first = TR("Hold Right to unlock");
+#elif defined(CARDPUTER_ADV)
       const char* first = TR("Fn+Del to unlock");   // no Back to hold: its keyboard's lock key
 #elif defined(CARDKB_I2C)
       const char* first = _task->hasCardKB() ? TR("Back+3xEnter/Fn+Esc") : TR("Hold Back + 3xEnter");

@@ -10,7 +10,18 @@ RAK4631Board board;
 
 #ifdef DISPLAY_CLASS
   DISPLAY_CLASS display;
+  #if UI_HAS_JOYSTICK
+  MomentaryButton user_btn(PIN_USER_BTN, 1000, true, true, false);
+  // The RAK14000's left and right buttons step up and down. Held, they are Back
+  // and the lock (UI_NO_BACK_BUTTON); the lock takes longer, so it isn't hit by chance.
+  MomentaryButton joystick_up(JOYSTICK_UP, 1000, true, true, false);
+  MomentaryButton joystick_down(JOYSTICK_DOWN, 2000, true, true, false);
+  MomentaryButton joystick_left(-1);    // not there
+  MomentaryButton joystick_right(-1);
+  MomentaryButton back_btn(-1);
+  #else
   MomentaryButton user_btn(PIN_USER_BTN, 1000, true, true);
+  #endif
 
   #if defined(PIN_USER_BTN_ANA)
   MomentaryButton analog_btn(PIN_USER_BTN_ANA, 1000, 20);

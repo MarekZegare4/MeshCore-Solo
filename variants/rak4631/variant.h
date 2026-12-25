@@ -133,7 +133,26 @@ extern "C"
 /*
  * SPI Interfaces
  */
+#ifdef RAK14000_EINK
+// RAK14000 2.13" e-ink on the IO slot: the slot's SPI pins as SPI1 (SPI is the
+// radio's), and its three buttons, active low. The middle one is WB_IO5,
+// PIN_USER_BTN. No reset line.
+#define SPI_INTERFACES_COUNT 2
+
+#define PIN_SPI1_MISO (29)
+#define PIN_SPI1_MOSI (30)
+#define PIN_SPI1_SCK (3)
+
+#define PIN_DISPLAY_CS (26)
+#define PIN_DISPLAY_DC (17)    // WB_IO1
+#define PIN_DISPLAY_RST (-1)
+#define PIN_DISPLAY_BUSY (4)   // WB_IO4
+
+#define JOYSTICK_UP (21)       // left button, WB_IO3
+#define JOYSTICK_DOWN (10)     // right button, WB_IO6
+#else
 #define SPI_INTERFACES_COUNT 1
+#endif
 
 #define PIN_SPI_MISO (29)
 #define PIN_SPI_MOSI (30)

@@ -1,0 +1,76 @@
+# RAK4631 with the RAK14000 e-ink module: what the board has and what the Solo build supports.
+# Checked against the build by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "RAK4631 + RAK14000 (e-ink)"
+vendor = "RAKwireless"
+variant = "rak4631"
+envs = ["RAK_4631_eink_solo_dual"]
+sources = [
+  "https://docs.rakwireless.com/product-categories/wisblock/rak14000/ (datasheet, pin map)",
+  "meshtastic/firmware variants/nrf52840/rak4631_epaper/variant.h",
+]
+
+[display]
+status = "supported"
+part = "RAK14000 2.13\" 250x122 e-ink (DEPG0213BNS800F41HP) on the IO slot; no light"
+flags = ["DISPLAY_CLASS=GxEPDDisplay", "EINK_DISPLAY_MODEL=GxEPD2_213_BN", "PIN_DISPLAY_CS", "PIN_DISPLAY_DC", "PIN_DISPLAY_BUSY"]
+compiles = ["src/helpers/ui/GxEPDDisplay.cpp"]
+note = "the module's other panel (F42HP, 212x104) needs another model"
+
+[input.buttons]
+status = "supported"
+part = "the module's left (WB_IO3), middle (WB_IO5) and right (WB_IO6) buttons, active low: Up, OK, Down"
+flags = ["UI_FOUR_BUTTONS=1", "UI_NO_BACK_BUTTON=1", "PIN_USER_BTN=9", "JOYSTICK_UP", "JOYSTICK_DOWN"]
+
+[sound]
+status = "absent"
+part = "no buzzer; a RAK18001's pins are the module's buttons"
+no_flags = ["PIN_BUZZER"]
+
+[vibration]
+status = "absent"
+part = "no motor"
+no_flags = ["PIN_VIBRATION"]
+
+[led]
+status = "supported"
+part = "green status LED P1.03 (the blue one, P1.04, off)"
+flags = ["PIN_STATUS_LED=35"]
+
+[gps]
+status = "supported"
+part = "optional WisBlock GPS: RAK12500 (I2C) or RAK12501 (UART)"
+flags = ["ENV_INCLUDE_GPS=1", "PIN_GPS_TX", "RAK_SLOT_POWER_ALWAYS_ON"]
+note = "its power can't be switched off: 3V3_S feeds the screen. Its PPS line may meet the module's pins, depending on the slot: not tried"
+
+[sensors.i2c]
+status = "supported"
+part = "WisBlock environment sensors on I2C"
+flags = ["UI_SENSORS_PAGE=1", "ENV_INCLUDE_BME280=1"]
+
+[sensors.bme680]
+status = "skipped"
+part = "RAK1906 (BME680)"
+reason = "its BSEC library takes 33 KB of flash, more than is left"
+no_flags = ["ENV_INCLUDE_BME680", "ENV_INCLUDE_BME680_BSEC"]
+
+[battery]
+status = "supported"
+part = "divider to P0.05"
+flags = ["PIN_VBAT_READ"]
+
+[storage.flash]
+status = "supported"
+part = "no external flash (its pins are the panel's); the history in the nRF52840's own flash (ExtraFS partition)"
+flags = ["EXTRAFS", "HIST_FLASH"]
+
+[wireless]
+status = "supported"
+part = "nRF52840 Bluetooth LE; no WiFi"
+flags = ["BLE_PIN_CODE"]
+
+[power]
+status = "supported"
+part = "3V3_S, the slots' switched rail (WB_IO2): kept on for the panel; no power button"
+flags = ["RAK_SLOT_POWER_ALWAYS_ON"]

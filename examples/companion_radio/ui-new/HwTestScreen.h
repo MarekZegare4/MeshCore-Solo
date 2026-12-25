@@ -189,7 +189,9 @@ public:
     addBtn(TRN("Up"), &joystick_up);
     addBtn(TRN("Down"), &joystick_down);
   #endif
+  #if !UI_NO_BACK_BUTTON
     addBtn(TRN("Back"), &back_btn);
+  #endif
 #elif UI_ONE_BUTTON && defined(PIN_BACK_BTN)
     addBtn(TRN("Back"), &back_btn);
 #endif
