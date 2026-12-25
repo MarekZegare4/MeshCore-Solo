@@ -20,7 +20,7 @@ against the build ([adding a board](./developer/new-board.md)).
 | M5Stack Cardputer ADV | ✓¹ | ✓¹ | part¹ | — | ✗ | ✓¹ | part¹ | ✓¹ | part¹ |
 | MuziWorks Base + Super IO | ✓¹ | ✓¹ | ✓¹ | — | ✓¹ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
 | ProMicro (DIY) | ✓¹ | ✓¹ | — | — | ✗ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
-| RAK4631 + RAK14000 (e-ink) | ✓¹ | ✓¹ | — | — | ✗ | ✓¹ | part¹ | ✓¹ | ✓¹ |
+| RAK4631 + RAK14000 (e-ink) | ✓¹ | ✓¹ | — | — | ✓¹ | ✓¹ | part¹ | ✓¹ | ✓¹ |
 | Sharp devboard (ESP32, ESP-NOW) | ✓ | ✓ | — | — | — | ✗ | — | — | ✓¹ |
 | Simpson | ✓¹ | ✓¹ | ✓¹ | ✓¹ | ✗ | ✓¹ | — | ✓¹ | ✓¹ |
 | Wio Tracker L1 (OLED) | ✓ | ✓ | ✓ | — | ✗ | ✓ | ✓ | ✓ | ✓ |

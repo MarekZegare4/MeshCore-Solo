@@ -34,9 +34,9 @@ part = "no motor"
 no_flags = ["PIN_VIBRATION"]
 
 [led]
-status = "skipped"
-part = "green (P1.03) and blue (P1.04) LEDs"
-reason = "the screen's Bluetooth icon shows the link"
+status = "supported"
+part = "green status LED P1.03 (the blue one, P1.04, off)"
+flags = ["PIN_STATUS_LED=35"]
 
 [gps]
 status = "supported"
