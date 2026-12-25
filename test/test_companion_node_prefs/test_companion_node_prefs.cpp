@@ -69,11 +69,9 @@ TEST(AlarmRepeatRoundTrip, OutOfRangeIndexClampsToNone) {
   EXPECT_EQ((uint8_t)NodePrefs::ALARM_REPEAT_NONE, NodePrefs::alarmRepeatMaskForIdx(99));
 }
 
-TEST(AlarmRepeatRoundTrip, AnArbitraryNonPresetMaskReadsAsOff) {
-  // Documents the reverse-lookup's documented behaviour: a mask that doesn't
-  // match a preset (e.g. a future custom-day picker's value) reads as index 0
-  // ("OFF") even though it isn't actually the all-zero NONE mask.
-  EXPECT_EQ(0, NodePrefs::alarmRepeatIdxForMask(0x15));
+TEST(AlarmRepeatRoundTrip, OtherDaysAreNotOnce) {   // set alarm.days mon,wed,fri
+  EXPECT_EQ((uint8_t)NodePrefs::ALARM_REPEAT_OTHER, NodePrefs::alarmRepeatIdxForMask(0x15));
+  EXPECT_STREQ("Some days", NodePrefs::alarmRepeatLabel(NodePrefs::alarmRepeatIdxForMask(0x15)));
 }
 
 TEST(AlarmRepeatLabel, MatchesEachPresetIndex) {

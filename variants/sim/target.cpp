@@ -60,7 +60,9 @@ bool radio_init() {
 
 mesh::LocalIdentity radio_new_identity() {
   static SimRNG rng;
-  rng.begin();
+  static bool seeded = false;   // once: seeded again within the second, it gave the reserved key it was asked to replace
+  if (!seeded) rng.begin();
+  seeded = true;
   return mesh::LocalIdentity(&rng);
 }
 

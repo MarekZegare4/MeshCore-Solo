@@ -437,7 +437,7 @@ static void sanitize(NodePrefs& p) {
   flag(p.alarm_on, 0);
   if (p.alarm_hour > 23) p.alarm_hour = 0;
   if (p.alarm_min > 59) p.alarm_min = 0;
-  if (NodePrefs::alarmRepeatIdxForMask(p.alarm_repeat_mask) == 0) p.alarm_repeat_mask = 0;
+  p.alarm_repeat_mask &= NodePrefs::ALARM_REPEAT_DAILY;   // any days, not only the menu's sets
   flag(p.keyboard_type, 0);
   if (p.keyboard_alt_alphabet >= NodePrefs::KB_ALPHABET_COUNT) p.keyboard_alt_alphabet = 0;
   if (p.keyboard_main_alphabet >= NodePrefs::KB_ALPHABET_COUNT) p.keyboard_main_alphabet = 0;

@@ -1,8 +1,5 @@
 #include "../firmware/Harness.h"
 
-#include <sys/wait.h>
-#include <unistd.h>
-
 #include "MyMesh.h"
 
 // An update: this firmware started on the files a released one left, as that
@@ -10,7 +7,7 @@
 // after. Nothing of the user's may be lost: the identity, contacts, channels,
 // scopes, waypoints and, from 2.0 on, every setting.
 //
-// The firmware starts once in a process, so each start is a child of its own.
+// Each start is a process of its own (fw::device).
 
 using namespace fw;
 namespace fsys = std::filesystem;
@@ -97,21 +94,8 @@ TEST_P(Update, LosesNothing) {
   const std::string identity((std::istreambuf_iterator<char>(id)), {});
   ASSERT_GE(identity.size(), 96u);
   for (int start = 0; start < 2; start++) {   // the update, then an ordinary start
-    std::cout.flush();
-    fflush(stdout);
-    const pid_t child = fork();
-    ASSERT_GE(child, 0);
-    if (child == 0) {
-      setup();
-      for (int i = 0; i < 20; i++) loop();
-      everythingIsThere(tag, identity, tag != "v1.28");   // before 2.0 only the name, radio and PIN go over
-      if (HasFailure()) std::cout << "  ^ " << tag << ", start " << start + 1 << std::endl;
-      fflush(stdout);
-      _exit(HasFailure() ? 1 : 0);
-    }
-    int status = 0;
-    ASSERT_EQ(waitpid(child, &status, 0), child);
-    ASSERT_TRUE(WIFEXITED(status) && WEXITSTATUS(status) == 0) << tag << ", start " << start + 1 << ": see above";
+    device((tag + ", start " + std::to_string(start + 1)).c_str(),
+           [&] { everythingIsThere(tag, identity, tag != "v1.28"); });   // before 2.0 only the name, radio and PIN go over
   }
 }
 INSTANTIATE_TEST_SUITE_P(From, Update, ::testing::Values("v1.28", "v2.0.2", "v2.4.1", "v2.5.2"),
@@ -121,7 +105,4 @@ INSTANTIATE_TEST_SUITE_P(From, Update, ::testing::Values("v1.28", "v2.0.2", "v2.
                            return s;
                          });
 
-int main(int argc, char** argv) {
-  ::testing::InitGoogleTest(&argc, argv);
-  return RUN_ALL_TESTS();
-}
+FIRMWARE_TEST_MAIN_NO_DEVICE()

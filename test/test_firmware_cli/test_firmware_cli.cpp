@@ -556,9 +556,9 @@ TEST(SettingsCli, RadioPreset) {
 TEST(SettingsCli, LockPin) {
   for (const char* bad : { "123", "123456789", "12a4" })
     EXPECT_EQ(cli(std::string("set lock.pin ") + bad), "Error, 4 to 8 digits, or nothing for none") << bad;
-  EXPECT_EQ(cli("set lock.pin 4321"), "OK");
+  EXPECT_EQ(cli("set lock.pin 90817263"), "OK");
   EXPECT_EQ(get("lock.pin"), "");
-  EXPECT_EQ(prefsFile().find("4321"), std::string::npos);   // a hash, not the digits
+  EXPECT_EQ(prefsFile().find("90817263"), std::string::npos);   // a hash, not the digits (four could be in one by chance)
   EXPECT_EQ(cli("set lock.pin "), "OK");
 }
 

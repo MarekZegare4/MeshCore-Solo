@@ -377,25 +377,25 @@ struct NodePrefsFields {
   static const uint8_t ALARM_REPEAT_WEEKDAYS = 0x3E;  // Mon-Fri
   static const uint8_t ALARM_REPEAT_WEEKENDS = 0x41;  // Sat+Sun
   static const uint8_t ALARM_REPEAT_COUNT    = 4;
+  static const uint8_t ALARM_REPEAT_OTHER    = ALARM_REPEAT_COUNT;   // index of any other days (alarm.days, the console's)
   static uint8_t alarmRepeatMaskForIdx(uint8_t idx) {
     static const uint8_t M[ALARM_REPEAT_COUNT] =
       { ALARM_REPEAT_NONE, ALARM_REPEAT_DAILY, ALARM_REPEAT_WEEKDAYS, ALARM_REPEAT_WEEKENDS };
     return M[idx < ALARM_REPEAT_COUNT ? idx : 0];
   }
-  // Reverse lookup for display: an arbitrary mask (e.g. loaded from a future
-  // custom-day picker) that doesn't match a preset just reads as "OFF" here —
-  // it still fires correctly, computeAlarmNextFire() reads the raw mask.
+  // Reverse lookup for display.
   static uint8_t alarmRepeatIdxForMask(uint8_t mask) {
     switch (mask) {
       case ALARM_REPEAT_DAILY:    return 1;
       case ALARM_REPEAT_WEEKDAYS: return 2;
       case ALARM_REPEAT_WEEKENDS: return 3;
-      default:                    return 0;
+      case ALARM_REPEAT_NONE:     return 0;
+      default:                    return ALARM_REPEAT_OTHER;
     }
   }
   static const char* alarmRepeatLabel(uint8_t idx) {
-    static const char* L[ALARM_REPEAT_COUNT] = { TRN("Once"), TRN("Daily"), TRN("Weekdays"), TRN("Weekends") };   // 0: no repeat (as the L2 shows it)
-    return L[idx < ALARM_REPEAT_COUNT ? idx : 0];
+    static const char* L[ALARM_REPEAT_COUNT + 1] = { TRN("Once"), TRN("Daily"), TRN("Weekdays"), TRN("Weekends"), TRN("Some days") };
+    return L[idx <= ALARM_REPEAT_OTHER ? idx : 0];
   }
 
   // ── Buzzer & notifications ────────────────────────────────────────────

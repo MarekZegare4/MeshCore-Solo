@@ -25,7 +25,8 @@ goes off again); the time zone and summer time are in Settings.
 
 **Enter** on the clock opens the clock tools:
 
-- **Alarm**: a time, repeating daily, on weekdays, at weekends or once. It
+- **Alarm**: a time, repeating daily, on weekdays, at weekends or once;
+  other days with the console's or configurator's `alarm.days`. It
   rings with the screen off or locked, but not after a shutdown.
 - **Timer**: a countdown that rings when it reaches zero, whatever screen
   you're on.

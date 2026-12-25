@@ -23,7 +23,6 @@ msgid "Greek"
 msgstr ""
 
 #: examples/companion_radio/NodePrefs.h:397
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:326
 msgid "Once"
 msgstr ""
 
@@ -37,6 +36,10 @@ msgstr ""
 
 #: examples/companion_radio/NodePrefs.h:397
 msgid "Weekends"
+msgstr ""
+
+#: examples/companion_radio/NodePrefs.h:397
+msgid "Some days"
 msgstr ""
 
 #: examples/companion_radio/NodePrefs.h:769
@@ -215,8 +218,8 @@ msgstr ""
 
 #: examples/companion_radio/ui-core/AdminSession.h:60
 #: examples/companion_radio/ui-core/SettingsSchema.h:584
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:322
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:327
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:323
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:331
 #: examples/companion_radio/ui-lvgl/SosScreen.h:340
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:159
 #: examples/companion_radio/ui-new/SosScreen.h:42
@@ -428,7 +431,7 @@ msgid "Temperature"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotCommands.h:26
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:292
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:293
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:32
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:239
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:375
@@ -729,7 +732,7 @@ msgid "Apr"
 msgstr ""
 
 #: examples/companion_radio/ui-core/CalendarMath.h:40
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:343
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:347
 msgid "May"
 msgstr ""
 
@@ -2280,7 +2283,7 @@ msgid "To be found by"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:587
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:298
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:299
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:141
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:157
 #: examples/companion_radio/ui-new/HomeScreen.h:1281
@@ -3247,7 +3250,7 @@ msgid "Later"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/BatteryScreen.h:227
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:397
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:401
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:439
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:623
 #: examples/companion_radio/ui-lvgl/NavMap.h:1190
@@ -3606,86 +3609,86 @@ msgstr ""
 msgid "No contacts yet"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:298
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:299
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:141
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:200
 msgid "Timer"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:298
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:299
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:141
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:235
 msgid "Stopwatch"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:298
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:299
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:141
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:257
 msgid "Calendar"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:320
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:321
 msgid "Alarm on"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:331
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:335
 msgid "Rings at this local time (Settings time zone)."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:331
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:335
 msgid "The clock isn't set yet: the alarm waits for a time sync."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:340
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:344
 msgid "The clock isn't set yet: no date to show."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:343
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:347
 msgid "January"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:343
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:347
 msgid "February"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:343
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:347
 msgid "March"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:343
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:347
 msgid "April"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:343
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:347
 msgid "June"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:343
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:347
 msgid "July"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:344
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:348
 msgid "August"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:344
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:348
 msgid "September"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:344
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:348
 msgid "October"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:344
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:348
 msgid "November"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:344
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:348
 msgid "December"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:421
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:428
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:425
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:432
 #: examples/companion_radio/ui-lvgl/MapScreen.h:1918
 #: examples/companion_radio/ui-lvgl/NavMap.h:1204
 #: examples/companion_radio/ui-lvgl/NavMap.h:1297
@@ -3701,17 +3704,17 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:421
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:428
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:425
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:432
 #: examples/companion_radio/ui-new/TrailScreen.h:419
 msgid "Start"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:438
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:442
 msgid "Set a time first"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:486
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:492
 msgid "Dismiss"
 msgstr ""
 

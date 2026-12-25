@@ -26,6 +26,7 @@ static lv_obj_t* s_ring_lbl = nullptr;
 static lv_obj_t* s_alarm_sw = nullptr;     // follows a time change (setting it arms the alarm)
 
 static struct tm s_cal_tm;    // the day the calendar was drawn for (local)
+static uint8_t s_alarm_days = 0;  // the days as the Alarm tab found them: "Some days" picked again
 static uint32_t s_cal_marks = 0;  // its alarm days, bit (day - 1)
 static lv_obj_t* s_cal = nullptr;
 
@@ -320,11 +321,14 @@ void UITask::buildClock() {
     label(on, TR("Alarm on"), THEME_FONT_SMALL, theme::TEXT_MUTED);
     lv_obj_add_event_cb(sw, onAlarmSwitch, LV_EVENT_VALUE_CHANGED, NULL);
     label(col, TR("Repeat"), THEME_FONT_SMALL, theme::TEXT_MUTED);
-    char opts[48];
+    char opts[96];
     int o = 0;
-    for (uint8_t i = 0; i < NodePrefs::ALARM_REPEAT_COUNT; i++)
-      o += textfit::fmt(opts + o, sizeof(opts) - o, "%s%s", i ? "\n" : "", i ? i18n::tr(NodePrefs::alarmRepeatLabel(i)) : TR("Once"));
-    lv_obj_t* dd = choiceCreate(col, opts, NodePrefs::alarmRepeatIdxForMask(_prefs->alarm_repeat_mask), TR("Repeat"));
+    const uint8_t now = NodePrefs::alarmRepeatIdxForMask(_prefs->alarm_repeat_mask);
+    s_alarm_days = _prefs->alarm_repeat_mask;
+    const uint8_t n = NodePrefs::ALARM_REPEAT_COUNT + (now == NodePrefs::ALARM_REPEAT_OTHER);   // "Some days" only when it is so
+    for (uint8_t i = 0; i < n; i++)
+      o += textfit::fmt(opts + o, sizeof(opts) - o, "%s%s", i ? "\n" : "", i18n::tr(NodePrefs::alarmRepeatLabel(i)));
+    lv_obj_t* dd = choiceCreate(col, opts, now, TR("Repeat"));
     lv_obj_set_width(dd, 112);
     lv_obj_add_event_cb(dd, onAlarmRepeat, LV_EVENT_VALUE_CHANGED, NULL);
     bool synced = rtc_clock.getCurrentTime() > 1000000000UL;
@@ -454,7 +458,9 @@ void UITask::setAlarm(int which, int v) {
     case 0: _prefs->alarm_hour = (uint8_t)v; _prefs->alarm_on = 1; break;   // setting a time arms it
     case 1: _prefs->alarm_min = (uint8_t)v;  _prefs->alarm_on = 1; break;
     case 2: _prefs->alarm_on = (uint8_t)v; break;
-    case 3: _prefs->alarm_repeat_mask = NodePrefs::alarmRepeatMaskForIdx((uint8_t)v); break;
+    case 3:
+      _prefs->alarm_repeat_mask = v == NodePrefs::ALARM_REPEAT_OTHER ? clockview::s_alarm_days : NodePrefs::alarmRepeatMaskForIdx((uint8_t)v);
+      break;
   }
   _core->clock.onAlarmChanged();
   prefsSave();

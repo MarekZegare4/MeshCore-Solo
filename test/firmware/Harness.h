@@ -10,6 +10,8 @@
 // files in .pio/sim_test_data wiped), then the tests.
 
 #include <gtest/gtest.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include <cmath>
 #include <filesystem>
@@ -226,7 +228,34 @@ inline int run(int argc, char** argv) {
   return RUN_ALL_TESTS();
 }
 
+// For a test about restarts: a device started on the files as they are, in a
+// process of its own (the firmware starts once in one), and `use` run on it.
+// Its failures are printed there and fail the test here. For it the program's
+// main() is FIRMWARE_TEST_MAIN_NO_DEVICE().
+template <typename Use>
+inline void device(const char* what, Use use) {
+  std::cout.flush();
+  fflush(stdout);
+  const pid_t child = fork();
+  ASSERT_GE(child, 0);
+  if (child == 0) {
+    setup();
+    for (int i = 0; i < 20; i++) loop();
+    use();
+    const bool failed = ::testing::Test::HasFailure();
+    std::cout.flush();
+    fflush(stdout);
+    _exit(failed ? 1 : 0);
+  }
+  int status = 0;
+  ASSERT_EQ(waitpid(child, &status, 0), child);
+  ASSERT_TRUE(WIFEXITED(status) && WEXITSTATUS(status) == 0) << what << ": see above";
+}
+
 }  // namespace fw
+
+#define FIRMWARE_TEST_MAIN_NO_DEVICE() \
+  int main(int argc, char** argv) { ::testing::InitGoogleTest(&argc, argv); return RUN_ALL_TESTS(); }
 
 #define FIRMWARE_TEST_MAIN() \
   int main(int argc, char** argv) { return fw::run(argc, argv); }

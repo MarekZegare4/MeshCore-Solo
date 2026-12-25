@@ -331,14 +331,14 @@ class ClockToolsScreen : public UIScreen {
     }
     if (c == KEY_UP)   { _sel = (_sel > 0) ? _sel - 1 : 2; return true; }
     if (c == KEY_DOWN) { _sel = (_sel < 2) ? _sel + 1 : 0; return true; }
-    // Repeat: LEFT/RIGHT steps Off -> Daily -> Weekdays -> Weekends (wrapping),
+    // Repeat: LEFT/RIGHT steps Once -> Daily -> Weekdays -> Weekends (wrapping),
     // matching the rest of the UI's convention for multi-value fields (e.g.
     // Settings' Keyboard Alphabet / Battery display); Enter still advances one
     // step too, for parity with those same fields.
     if (_sel == 1 && (keyIsPrev(c) || keyIsNext(c) || c == KEY_ENTER)) {
       int idx = NodePrefs::alarmRepeatIdxForMask(_prefs->alarm_repeat_mask);
       idx = keyIsPrev(c) ? (idx + NodePrefs::ALARM_REPEAT_COUNT - 1) % NodePrefs::ALARM_REPEAT_COUNT
-                         : (idx + 1) % NodePrefs::ALARM_REPEAT_COUNT;
+                         : idx < NodePrefs::ALARM_REPEAT_COUNT - 1 ? idx + 1 : 0;   // "Some days" is past the last: Once after it
       _prefs->alarm_repeat_mask = NodePrefs::alarmRepeatMaskForIdx(idx);
       _alarm_dirty = true; _task->onAlarmChanged();
       return true;
