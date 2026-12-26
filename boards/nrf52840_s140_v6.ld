@@ -13,8 +13,9 @@ MEMORY
    * - Max ATT MTU
    * - Concurrent connection peripheral + central + secure links
    * - Event Len, HVN queue, Write CMD queue
-   */ 
-  RAM (rwx) :  ORIGIN = 0x20006000, LENGTH = 0x20040000 - 0x20006000
+   * __softdevice_ram_end__ (a --defsym) moves it for a build whose need is known.
+   */
+  RAM (rwx) :  ORIGIN = DEFINED(__softdevice_ram_end__) ? __softdevice_ram_end__ : 0x20006000, LENGTH = 0x20040000 - ORIGIN(RAM)
 }
 
 SECTIONS

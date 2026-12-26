@@ -1,3 +1,8 @@
+#include <random>
+#include <vector>
+extern "C" {
+#include <ed_25519.h>
+}
 #include "../firmware/Harness.h"
 
 #include "MyMesh.h"
@@ -521,6 +526,30 @@ TEST(Contacts, ARemovedContactIsNoLongerPicked) {
     else EXPECT_EQ(get(p.key), "none") << p.key << ": back with the same key";
     removeContact(0x5C);
     cli(std::string("set ") + p.key + " " + was);
+  }
+}
+
+// helpers/SharedSecrets.h: always the pair's own secret, whoever was asked for
+// before, how many ever, and whichever key of ours it is.
+TEST(SharedSecretsKept, AreThePairsOwn) {
+  static SharedSecrets<4> kept;
+  auto node = [](int n) {
+    uint8_t seed[32] = { (uint8_t)n, (uint8_t)(n >> 8), 7 }, both[PRV_KEY_SIZE + PUB_KEY_SIZE];
+    ed25519_create_keypair(both + PRV_KEY_SIZE, both, seed);
+    mesh::LocalIdentity id;
+    id.readFrom(both, sizeof(both));
+    return id;
+  };
+  const mesh::LocalIdentity me[2] = { node(1000), node(1001) };
+  std::vector<mesh::LocalIdentity> others;
+  for (int i = 0; i < 9; i++) others.push_back(node(i));
+  std::mt19937 rnd(4);
+  for (int n = 0; n < 400; n++) {
+    const mesh::LocalIdentity& self = me[n / 50 % 2];   // our key changes now and then
+    const mesh::LocalIdentity& other = others[rnd() % (n % 3 ? 3 : 9)];
+    uint8_t want[PUB_KEY_SIZE];
+    self.calcSharedSecret(want, other);
+    ASSERT_EQ(memcmp(kept.get(self, other.pub_key), want, PUB_KEY_SIZE), 0) << n;
   }
 }
 

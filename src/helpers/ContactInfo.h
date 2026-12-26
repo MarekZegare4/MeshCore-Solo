@@ -2,6 +2,9 @@
 
 #include <Arduino.h>
 #include <Mesh.h>
+#ifdef CONTACT_SECRETS   // how many are kept, all contacts together (SharedSecrets.h); else one in each
+  #include "SharedSecrets.h"
+#endif
 
 #define OUT_PATH_UNKNOWN   0xFF
 
@@ -25,6 +28,12 @@ struct ContactInfo {
   int32_t gps_lat, gps_lon;    // 6 dec places
   uint32_t sync_since;
 
+#ifdef CONTACT_SECRETS
+  const uint8_t* getSharedSecret(const mesh::LocalIdentity& self_id) const {
+    static SharedSecrets<CONTACT_SECRETS> secrets;
+    return secrets.get(self_id, id.pub_key);
+  }
+#else
   const uint8_t* getSharedSecret(const mesh::LocalIdentity& self_id) const {
     if (!shared_secret_valid) {
       self_id.calcSharedSecret(shared_secret, id.pub_key);
@@ -32,6 +41,7 @@ struct ContactInfo {
     }
     return shared_secret;
   }
+#endif
 
   bool isFav() const { return flags & 0x01; }
   bool isTelemBaseAllowed() const { return flags & 0x02; }
@@ -45,6 +55,8 @@ struct ContactInfo {
     return true;
   }
 
+#ifndef CONTACT_SECRETS
 private:
   mutable uint8_t shared_secret[PUB_KEY_SIZE];
+#endif
 };

@@ -252,7 +252,27 @@ static void resolveBLEPin(bool has_display) {
   bool wifi_enabled = false;   // set at boot from prefs; false also when the effective SSID is blank
 #endif
 
+#if defined(NRF52_PLATFORM) && defined(LOOP_STACK)
+// The nRF52 core gives setup() and loop() a stack of 4 KB, fixed in its source.
+// setup(), called there, starts this task with a larger one instead and ends the
+// core's, whose stack goes back to the heap before anything else is allocated.
+static void loopTask(void*) {
+  delay(2);
+  setup();
+  for (;;) { loop(); yield(); }
+}
+static bool startLoopTask() {   // false: this is it already, or there's no memory for it (then on the core's)
+  static bool tried = false;
+  if (tried) return false;
+  tried = true;
+  return xTaskCreate(loopTask, "main", LOOP_STACK / sizeof(StackType_t), NULL, TASK_PRIO_LOW, NULL) == pdPASS;
+}
+#endif
+
 void setup() {
+#if defined(NRF52_PLATFORM) && defined(LOOP_STACK)
+  if (startLoopTask()) vTaskDelete(NULL);   // doesn't return
+#endif
   // Stuck for 30 s, the device starts again (the trail comes back from flash
   // or card); unwatched, a hang stayed frozen until a reset. From here, so a
   // hang in setup() too (32cbf28b's contacts load on SPIFFS left an ESP32

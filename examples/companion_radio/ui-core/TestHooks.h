@@ -1260,6 +1260,17 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
              (unsigned long)DeviceDiag::getStackFreeBytes(), (unsigned long)(uptimeMillis() / 1000));
     return true;
   }
+#if defined(NRF52_PLATFORM)
+  if (!strcmp(cmd, "tasks")) {   // the bytes each task's stack never needed: "> loop 1200,BLE 3000,..."
+    TaskStatus_t st[12];
+    const UBaseType_t got = uxTaskGetSystemState(st, 12, NULL);
+    int o = snprintf(reply, n, ">");
+    for (UBaseType_t i = 0; i < got && o < n - 24; i++)
+      o += snprintf(reply + o, n - o, "%c%s %lu", i ? ',' : ' ', st[i].pcTaskName,
+                    (unsigned long)st[i].usStackHighWaterMark * sizeof(StackType_t));
+    return true;
+  }
+#endif
   if (!strcmp(cmd, "lastdm")) {
     const MessageHistory& h = core.history;
     if (h.dmHistCount() == 0) { snprintf(reply, n, "> none"); return true; }
