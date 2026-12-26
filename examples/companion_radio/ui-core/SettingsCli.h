@@ -45,6 +45,7 @@ enum XKind : uint8_t { XK_TEXT, XK_LIST, XK_PICK };
   X(XS_MSG, SEC_SOS_TO, "Message", XK_TEXT)           X(XS_ACK, SEC_SOS_RUN, "ACK word", XK_TEXT) \
   X(XA_TIME, SEC_ALARM, "Time", XK_TEXT)              X(XA_DAYS, SEC_ALARM, "Days", XK_LIST) \
   X(XC_HOME, SEC_COVERAGE, "Home", XK_TEXT) \
+  X(XO_TARGET, SEC_LOCATOR, "Target", XK_TEXT) \
   X(XL_TO, SEC_LIVE_SHARE, "Share to", XK_PICK)       X(XL_SCOPE, SEC_LIVE_SHARE, "Scope", XK_PICK) \
   X(XN_FAV, SEC_CHATS, "Favourite channels", XK_LIST) X(XN_UNSAVED, SEC_MESSAGES, "Channels not kept", XK_LIST) \
   X(XN_MUTED, SEC_SOUND_FOR, "Muted channels", XK_LIST) X(XN_ALWAYS, SEC_SOUND_FOR, "Channels always heard", XK_LIST) \
@@ -117,7 +118,7 @@ static const Key KEYS[] = {
   K("share.others", track_shared_loc), K("share.stop", loc_share_duration_idx), K("share.move", loc_share_move_idx),
   K("share.every", loc_share_interval_idx), K("share.heartbeat", loc_share_heartbeat_idx),
   K("alert", locator_enabled), K("alert.radius", locator_radius_idx), K("alert.on", locator_mode),
-  K("alert.beeper", locator_beeper),
+  K("alert.beeper", locator_beeper), KX("alert.target", XO_TARGET),
   K("repeater", client_repeat), K("repeater.network", repeater_use_profile),
   K("repeater.skip.adverts", repeat_skip_adverts), K("repeater.max.hops", repeat_max_hops),
   K("repeater.yield", repeat_delay_boost), K("repeater.min.snr", repeat_min_snr),
@@ -570,6 +571,62 @@ static bool contactListSet(NodePrefs* p, uint8_t id, const char* v, char* reply,
   return true;
 }
 
+// "lat,lon" in degrees at v, v past it; false when it isn't one.
+static bool latLon(const char*& v, int32_t& lat, int32_t& lon) {
+  char* e;
+  const double la = strtod(v, &e);
+  if (e == v || *e != ',') return false;
+  const char* second = e + 1;
+  const double lo = strtod(second, &e);
+  if (e == second || (*e && *e != ' ') || !(la >= -90 && la <= 90 && lo >= -180 && lo <= 180)) return false;
+  lat = (int32_t)lround(la * 1e6);
+  lon = (int32_t)lround(lo * 1e6);
+  v = e;
+  while (*v == ' ') v++;
+  return true;
+}
+// What the Locator points at: "lat,lon name" (a place), "contact <key> lat,lon
+// name" (a contact: where it was last), "share lat,lon name" (someone's live
+// share on a channel, known by the name) or "none".
+static void targetGet(const NodePrefs& p, char* reply, int n) {
+  if (!p.locator_has_target) { snprintf(reply, n, "> none"); return; }
+  char who[24] = "";
+  if (p.locator_target_kind == 1) {
+    int o = snprintf(who, sizeof(who), "contact ");
+    for (const uint8_t b : p.locator_key) o += snprintf(who + o, sizeof(who) - o, "%02x", b);
+    snprintf(who + o, sizeof(who) - o, " ");
+  } else if (p.locator_target_kind == 2) snprintf(who, sizeof(who), "share ");
+  snprintf(reply, n, "> %s%.6f,%.6f %s", who, p.locator_lat_1e6 / 1e6, p.locator_lon_1e6 / 1e6, p.locator_label);
+}
+static bool targetSet(UiCore& core, const char* v) {
+  if (!*v || !strcasecmp(v, "none")) { core.locator.clearTarget(); return true; }
+  uint8_t kind = 0, key[NodePrefs::FAVOURITE_PREFIX_LEN] = {};
+  int32_t lat = 0, lon = 0;
+  const char* name = "";
+  if (!strncasecmp(v, "contact ", 8)) {
+    kind = 1;
+    char hex[2 * sizeof(key) + 1];
+    snprintf(hex, sizeof(hex), "%s", v += 8);
+    if (strspn(hex, "0123456789abcdefABCDEF") != sizeof(hex) - 1 || !mesh::Utils::fromHex(key, sizeof(key), hex)) return false;
+    v += sizeof(hex) - 1;
+    if (*v && *v != ' ') return false;
+    while (*v == ' ') v++;
+    const ContactInfo* c = the_mesh.lookupContactByPubKey(key, sizeof(key));
+    if (!c) return false;
+    lat = c->gps_lat; lon = c->gps_lon; name = c->name;
+  } else if (!strncasecmp(v, "share ", 6)) {
+    kind = 2;
+    v += 6;
+  }
+  if (kind != 1 || *v) {
+    if (!latLon(v, lat, lon)) return false;
+    if (*v) name = v;
+    else if (kind == 2) return false;   // known only by the name
+  }
+  core.locator.setTarget(kind, key, lat, lon, *name ? name : "Target");
+  return true;
+}
+
 static void xGet(NodePrefs* p, uint8_t id, char* reply, int n, int from = 0) {
   const XKey& x = XKEYS[id];
   if (contactList(id)) { contactListGet(p, id, from, reply, n); return; }
@@ -588,6 +645,7 @@ static void xGet(NodePrefs* p, uint8_t id, char* reply, int n, int from = 0) {
     snprintf(reply, n, "> %.6f,%.6f", p->cov_home_lat / 1e6, p->cov_home_lon / 1e6);
     return;
   }
+  if (id == XO_TARGET) { targetGet(*p, reply, n); return; }
   if (x.kind == XK_TEXT) { int cap; snprintf(reply, n, "> %s", xText(p, id, cap)); return; }
   if (x.kind == XK_PICK) {
     char nm[40];
@@ -657,6 +715,8 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
       p->cov_home_lat = (int32_t)(la * 1e6 + (la < 0 ? -0.5 : 0.5));
       p->cov_home_lon = (int32_t)(lo * 1e6 + (lo < 0 ? -0.5 : 0.5));
     }
+  } else if (id == XO_TARGET) {
+    if (!targetSet(core, v)) { snprintf(reply, n, "Error, lat,lon name; contact <12 hex digits> [lat,lon name]; share lat,lon name; or none"); return; }
   } else if (x.kind == XK_TEXT) {
     int cap;
     char* t = xText(p, id, cap);
@@ -708,7 +768,7 @@ static void xOpts(NodePrefs* p, uint8_t id, char* reply, int n) {
   int o = snprintf(reply, n, "> %s/%s|%s|", settings::pageTitle(settings::sectionPage(x.section)),
                    settings::sectionTitle(x.section), x.label);
   if (x.kind == XK_TEXT) {
-    int cap = id == XA_TIME ? 6 : id == XC_HOME ? 24 : id == XK_PIN ? 9 : id == XT_RADIO ? 32 : radioPreset(id) ? 48 : id == XW_ADD ? 98 : 0;
+    int cap = id == XA_TIME ? 6 : id == XC_HOME ? 24 : id == XO_TARGET ? 56 : id == XK_PIN ? 9 : id == XT_RADIO ? 32 : radioPreset(id) ? 48 : id == XW_ADD ? 98 : 0;
     if (!cap) xText(p, id, cap);
     snprintf(reply + o, n - o, "#text:%d", cap - 1);
     return;
@@ -1275,12 +1335,7 @@ static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
   // not this device's: Bluetooth pairing doesn't stand for the cable).
   if (!strncmp(cmd, "get wifi.net.", 13)) {
     if (!s_host || s_host->savedWifiCount() < 0) { snprintf(reply, n, "Error, not on this device"); return true; }
-#if FEAT_SD_BACKUP
-    const bool trusted = the_mesh.commandOverUsb() || the_mesh.commandFromDevice();   // or its own backup
-#else
-    const bool trusted = the_mesh.commandOverUsb();
-#endif
-    if (!trusted) { snprintf(reply, n, "Error, over USB only"); return true; }
+    if (!the_mesh.commandTrusted()) { snprintf(reply, n, "Error, over USB only"); return true; }
     char* e;
     const long i = strtol(cmd + 13, &e, 10);
     const char* ssid = *e || e == cmd + 13 ? nullptr : s_host->savedWifiName((int)i - 1);

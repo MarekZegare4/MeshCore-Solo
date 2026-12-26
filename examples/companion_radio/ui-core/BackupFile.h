@@ -6,7 +6,7 @@
 //   { format, version, saved, device, name,
 //     encrypted: { kdf: { name: "PBKDF2", hash: "SHA-256", iterations, salt },
 //                  cipher: { name: "AES-GCM", iv }, data } }
-// and only then does it hold the identity key and the WiFi passwords.
+// and only then does it hold the identity key, the WiFi and the room passwords.
 //
 // Here: the parts' names, a report, a growing buffer for the text, and the
 // file's outside -- sealing one, peeking at one, opening a sealed one. The
@@ -34,17 +34,18 @@ static const int VERSION = 2;
 // The parts, in config.py's order (BACKUP_PARTS): a bit each.
 enum Part : uint8_t {
   P_KEY, P_IDENTITY, P_RADIO, P_CHANNELS, P_CONTACTS, P_SCOPES, P_SETTINGS, P_HOME,
-  P_MESSAGES, P_MELODIES, P_WAYPOINTS, P_ROUTES, P_WIFI, P_BATTERY, P_COUNT
+  P_MESSAGES, P_MELODIES, P_WAYPOINTS, P_ROUTES, P_WIFI, P_BATTERY, P_ROOMS, P_COUNT
 };
 static const char* const PART_KEY[P_COUNT] = {
   "key", "identity", "radio", "channels", "contacts", "scopes", "settings", "home",
-  "messages", "melodies", "waypoints", "routes", "wifi", "battery"
+  "messages", "melodies", "waypoints", "routes", "wifi", "battery", "rooms"
 };
 // What each part is called (TRN: translated where shown -- the restore popup, "Please wait").
 static const char* const PART_LABEL[P_COUNT] = {
   TRN("Identity key"), TRN("Name, PIN, time zone"), TRN("Radio"), TRN("Channels"),
   TRN("Contacts"), TRN("Scopes"), TRN("Settings"), TRN("Home pages"), TRN("Quick messages"),
-  TRN("Melodies"), TRN("Waypoints"), TRN("Routes"), TRN("WiFi networks"), TRN("Battery curve")
+  TRN("Melodies"), TRN("Waypoints"), TRN("Routes"), TRN("WiFi networks"), TRN("Battery curve"),
+  TRN("Room passwords")
 };
 inline uint32_t partBit(Part p) { return 1u << p; }
 // What a restore puts back unless asked otherwise: all but the identity key

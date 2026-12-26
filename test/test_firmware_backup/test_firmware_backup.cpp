@@ -272,6 +272,53 @@ TEST(Backup, NamesWithCommasAndTheRepeatersOwn) {
   removeContact(0x53);
 }
 
+// What only the console sets, or a screen of its own (2.5.2's file had none of it).
+TEST(Backup, TheNodesOwnAndTheRadiosRest) {
+  ASSERT_EQ(addContact(0x54, "Room, one", ADV_ROOM), RESP_OK);
+  ASSERT_EQ(cli("set ble.name Moje L1").rfind("> ", 0), 0u);
+  ASSERT_EQ(cli("set lat 50.123456"), "OK");
+  ASSERT_EQ(cli("set lon -19.5"), "OK");
+  ASSERT_EQ(cli("set txdelay 1.5"), "OK");
+  ASSERT_EQ(cli("set direct.txdelay 0.7"), "OK");
+  ASSERT_EQ(cli("set agc.reset.interval 40").rfind("OK", 0), 0u);
+  ASSERT_EQ(cli("set alert.target 50.1,19.9 Dom"), "OK");
+  const std::string key = hexOf(testKey(0x54).data(), 4);
+  ASSERT_EQ(cli("set room.pw " + key + ",a,b c"), "OK");
+  const std::string plain = save(), sealed = save("pw");
+  EXPECT_EQ(plain.find("a,b c"), std::string::npos);
+  EXPECT_NE(plain.find("room passwords (no password)"), std::string::npos);
+
+  cli("set ble.name");
+  cli("set lat 0"); cli("set lon 0");
+  cli("set txdelay 0.5"); cli("set direct.txdelay 0.2"); cli("set agc.reset.interval 0");
+  ASSERT_EQ(cli("set alert.target none"), "OK");
+  removeContact(0x54);   // its password with it
+  char pw[16];
+  EXPECT_FALSE(the_mesh.getRoomPassword(testKey(0x54).data(), pw, sizeof(pw)));
+
+  // Without the name's part: the node's own stays.
+  EXPECT_EQ(restore(sealed, bkfile::DEFAULT_PARTS, "pw").bad, 0);
+  EXPECT_NE(get("ble.name"), "Moje L1");
+  EXPECT_EQ(get("lat"), "0.000000");
+  EXPECT_EQ(get("txdelay"), "1.5");
+  EXPECT_EQ(get("direct.txdelay"), "0.7");
+  EXPECT_EQ(get("agc.reset.interval"), "40");
+  EXPECT_EQ(get("alert.target"), "50.100000,19.900000 Dom");
+  EXPECT_EQ(get("room.pw"), "1");
+  EXPECT_EQ(get("room.pw.1"), key + ",a,b c");
+  ASSERT_TRUE(the_mesh.getRoomPassword(testKey(0x54).data(), pw, sizeof(pw)));
+  EXPECT_STREQ(pw, "a,b c");
+
+  EXPECT_EQ(restore(sealed, bkfile::partBit(bkfile::P_IDENTITY), "pw").bad, 0);
+  EXPECT_EQ(get("ble.name"), "Moje L1");
+  EXPECT_EQ(get("lat"), "50.123456");
+  EXPECT_EQ(get("lon"), "-19.500000");
+
+  removeContact(0x54);
+  EXPECT_EQ(get("room.pw"), "0");
+  cli("set ble.name"); cli("set lat 0"); cli("set lon 0"); cli("set alert.target none");
+}
+
 TEST(Backup, SealedHoldsTheKeyAndOpensWithItsPassword) {
   bkfile::Report saved;
   std::string file = save("zaq1@WSX", &saved);

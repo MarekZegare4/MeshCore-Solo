@@ -132,6 +132,7 @@ take language packs](./hardware.md#features-only-some-boards-have).
 | `alert.radius` | Radius | `50 m`, `100 m`, `250 m`, `500 m`, `1 km` |  |
 | `alert.on` | Alert on | `Arrive`, `Leave`, `Both` |  |
 | `alert.beeper` | Proximity beeper | on / off |  |
+| `alert.target` | Target | `50.061430,19.936580 Home` (a place), `contact 1a2b3c4d5e6f` (a contact, by its key), `share 50.061430,19.936580 Ala` (someone's live share on a channel), `none` |  |
 
 ## Repeater
 

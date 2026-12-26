@@ -208,6 +208,7 @@ so its documentation applies:
 | `get buzzer`, `set buzzer off` | The sound switch, as upstream names it: `on`, `off` (or `auto`); the same as the `sound` key |
 | `clock`, `time 2026-11-14 12:30`, `time 1794655800` | The local date and time; set it as local time or as seconds since 1970 (UTC), back too |
 | `get lat`, `set lat …`, `get lon`, `set lon …` | The fixed position |
+| `get room.pw`, `get room.pw.1`, `set room.pw 1a2b3c4d,password` | The passwords kept for rooms and repeaters: how many, one of them (over USB only) as the first 4 bytes of its key and the password, one put back for a contact on the device. A backup uses them (Solo 2.6) |
 | `ver`, `board` | Firmware version, hardware |
 | `reboot`, `poweroff` (or `shutdown`) | Restart or turn off |
 

@@ -8,10 +8,10 @@ Quick messages and single settings: console.py (msgs, set msg.2 ..., get/set <ke
 
 Usage:
     uv run tools/config.py export                     # solo-backup_<name>_<date>.json
-    uv run tools/config.py export -e my-l1.json       # encrypted: also the identity key, WiFi passwords
-    uv run tools/config.py import my-l1.json          # all but the key and the name/PIN/time zone
+    uv run tools/config.py export -e my-l1.json       # encrypted: also the identity key, WiFi and room passwords
+    uv run tools/config.py import my-l1.json          # all but the key and what is this node's own (--identity)
     uv run tools/config.py import my-l1.json --only settings,melodies --dry-run
-    uv run tools/config.py import my-l1.json --identity   # also the name, Bluetooth PIN and time zone
+    uv run tools/config.py import my-l1.json --identity   # also the name, Bluetooth name and PIN, time zone, position
     uv run tools/config.py import my-l1.json --key    # also the identity key (asks first)
     uv run tools/config.py melody 1                   # melody 1 as RTTTL
     uv run tools/config.py melody 2 "Tune:d=8,o=5,b=120:c,e,g,c6"
@@ -206,7 +206,7 @@ def parse_pages(r):
 # The same file both ways (configure.js, "Backup"): version 2 holds the
 # contacts, channels, scopes, routes, WiFi networks and the battery curve too;
 # with a password the whole of it is sealed (AES-GCM, the key from PBKDF2) and
-# it also holds the identity key and the WiFi passwords. Each restore step can
+# it also holds the identity key, the WiFi and the room passwords. Each restore step can
 # run twice without harm (contacts and channels put by key and slot, lists put
 # right with "+" / "-", a route already there left alone), so a run cut short
 # is run again.
@@ -224,8 +224,8 @@ LOCK_PIN_ENV = "SOLO_LOCK_PIN"
 # [part, what it is, put back unless left out]
 BACKUP_PARTS = [
     ("key", "the identity key (the node becomes the one backed up)", False),
-    ("identity", "name, Bluetooth PIN and time zone", False),
-    ("radio", "radio (frequency, bandwidth, SF, CR, TX power)", True),
+    ("identity", "name, Bluetooth name and PIN, time zone, fixed position, battery calibration", False),
+    ("radio", "radio (frequency, bandwidth, SF, CR, TX power, delays)", True),
     ("channels", "channels", True),
     ("contacts", "contacts (added to those on the device)", True),
     ("scopes", "scopes", True),
@@ -237,7 +237,10 @@ BACKUP_PARTS = [
     ("routes", "routes (added to those on the device)", True),
     ("wifi", "WiFi networks", True),
     ("battery", "battery curve", True),
+    ("rooms", "room and repeater passwords", True),
 ]
+# The radio's console-only values: (the name in the file, the command's).
+RADIO_REST = [("txdelay", "txdelay"), ("direct_txdelay", "direct.txdelay"), ("agc_reset", "agc.reset.interval")]
 PART_NAMES = [p for p, _, _ in BACKUP_PARTS]
 # Settings that are actions, not values ("get" gives nothing back): never saved,
 # and skipped on a restore -- an older file's empty lock.pin would take the
@@ -431,6 +434,15 @@ def run_steps(steps, report):
     progress_done()
 
 
+def number(cli, key):
+    """A number the console gives; None where it doesn't."""
+    r = cli.run(f"get {key}")
+    if not re.fullmatch(r"> -?\d+(\.\d+)?", r):
+        return None
+    v = float(r[2:])
+    return int(v) if v.is_integer() else v
+
+
 # ── Save ──
 def export_steps(dev, cli, info, out, password, args):
     caps = {}
@@ -446,8 +458,20 @@ def export_steps(dev, cli, info, out, password, args):
         r = cli.run("get pin")
         if re.fullmatch(r"> \d{6}", r):
             out["identity"]["pin"] = r[2:]
+        r = cli.run("get ble.name")
+        if r.startswith("> "):   # "": from the name
+            out["identity"]["ble"] = "" if r[2:] == f"MeshCore-{out['identity']['name']}" else r[2:]
+        lat, lon, adc = (number(cli, k) for k in ("lat", "lon", "adc.multiplier"))
+        if lat or lon:
+            out["identity"].update(lat=lat, lon=lon)
+        if adc is not None:
+            out["identity"]["adc"] = adc
         freq, bw, sf, cr = (float(x) for x in cli.get("get radio").split(","))
         out["radio"] = {"freq": freq, "bw": bw, "sf": int(sf), "cr": int(cr), "tx": int(cli.get("get tx"))}
+        for k, cmd in RADIO_REST:
+            v = number(cli, cmd)
+            if v is not None:
+                out["radio"][k] = v
         caps.update(capabilities(cli))
 
     @add("identity key")
@@ -617,6 +641,24 @@ def export_steps(dev, cli, info, out, password, args):
         if r.startswith("> ") and r[2:] != "builtin":
             out["battery"] = {"curve": cli.get("get batt.curve"), "src": r[2:]}
 
+    @add("room passwords")
+    def _():
+        r = cli.run("get room.pw")   # Solo 2.6
+        if not re.fullmatch(r"> [1-9]\d*", r):
+            return
+        if not password:
+            out["skipped"].append("room passwords (no password)")
+            return
+        rooms = []
+        for i in range(1, int(r[2:]) + 1):
+            r = cli.run(f"get room.pw.{i}")
+            if not r.startswith("> "):
+                out["skipped"].append(f"room passwords ({r})")
+                return
+            node, _, pw = r[2:].partition(",")
+            rooms.append({"key": node, "pass": pw})
+        out["rooms"] = rooms
+
     return s
 
 
@@ -669,7 +711,7 @@ def has_part(d, k):
     return bool(v) and not (isinstance(v, (list, dict)) and not v)
 
 
-def apply_steps(dev, cli, d, want, tally, args):
+def apply_steps(dev, cli, d, want, tally, args, board):
     caps = {}
     s = []
     add = lambda label: (lambda fn: s.append((label, fn)) or fn)
@@ -720,14 +762,25 @@ def apply_steps(dev, cli, d, want, tally, args):
                 run(f"set pin {i['pin']}", "set pin")
             if "tz" in i:
                 run(f"set tz.offset {i['tz']}")
+            if "ble" in i:
+                run(f"set ble.name {i['ble']}".strip(), "set ble.name")
+            for k in ("lat", "lon"):
+                if k in i:
+                    run(f"set {k} {i[k]:.6f}")
+            # The battery reading's scale is the board's: not onto another kind.
+            if "adc" in i and (d.get("device") or {}).get("board") == board and number(cli, "adc.multiplier") not in (None, i["adc"]):
+                run(f"set adc.multiplier {i['adc']}")
 
     if "radio" in want:
         @add("radio")
         def _():
             r = d["radio"]
-            run(f"set radio {r['freq']:g},{r['bw']:g},{r['sf']},{r['cr']}")
+            run(f"set radio {r['freq']},{r['bw']},{r['sf']},{r['cr']}")
             if "tx" in r:
                 run(f"set tx {r['tx']}")
+            for k, cmd in RADIO_REST:
+                if k in r:
+                    run(f"set {cmd} {r[k]}")
 
     if "channels" in want:
         for c in d["channels"]:
@@ -885,6 +938,12 @@ def apply_steps(dev, cli, d, want, tally, args):
 
     if "battery" in want:
         s.append(("battery curve", lambda: run(f"set batt.curve {d['battery']['curve']}")))
+
+    if "rooms" in want:
+        @add("room passwords")
+        def _():
+            for x in d["rooms"]:
+                run(f"set room.pw {x['key']},{x['pass']}", f"password of {x['key']}")
     return s
 
 
@@ -916,14 +975,14 @@ def cmd_import(args):
               "for that one. Don't keep both devices on the air with the same key.")
         if input("Put the key on this device? [y/N] ").strip().lower() not in ("y", "yes"):
             sys.exit("Left as it is.")
-    dev, _ = connect(args.port)
+    dev, info = connect(args.port)
     tally = {"ok": 0, "bad": 0}
     with dev:
         cli = Cli(dev)
         # One save at the end instead of one per key (older firmware: unknown, saves each).
         batch = cli.run("batch on") == "OK"
         try:
-            run_steps(apply_steps(dev, cli, d, set(want), tally, args), print)
+            run_steps(apply_steps(dev, cli, d, set(want), tally, args, info["board"]), print)
         finally:
             if batch:
                 try:
@@ -1024,12 +1083,12 @@ def main():
     e = sub.add_parser("export", help="save a backup of the whole device to a JSON file")
     e.add_argument("file", nargs="?")
     e.add_argument("--encrypt", "-e", action="store_true",
-                   help="encrypt it with a password (asked); then it also holds the identity key and the WiFi passwords")
+                   help="encrypt it with a password (asked); then it also holds the identity key, the WiFi and the room passwords")
     e.add_argument("--password-env", action="store_true", help=f"the password from ${PASSWORD_ENV} instead of asked")
     i = sub.add_parser("import", help="load a backup onto the device")
     i.add_argument("file")
     i.add_argument("--only", help=f"comma-separated parts: {', '.join(PART_NAMES)}")
-    i.add_argument("--identity", action="store_true", help="also the name, Bluetooth PIN and time zone")
+    i.add_argument("--identity", action="store_true", help="also what is this node's own: the name, Bluetooth name and PIN, time zone, fixed position, battery calibration")
     i.add_argument("--key", action="store_true", help="also the identity key: this device becomes the backed-up node")
     i.add_argument("--yes", "-y", action="store_true", help="don't ask before putting the key on")
     i.add_argument("--password-env", action="store_true", help=f"an encrypted file's password from ${PASSWORD_ENV}")

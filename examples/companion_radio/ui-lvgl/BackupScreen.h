@@ -181,8 +181,8 @@ void UITask::buildBackup() {
   lv_label_set_long_mode(s_status, LV_LABEL_LONG_WRAP);
   lv_obj_set_width(s_status, LV_PCT(100));
   lv_obj_set_hidden(s_status, true);   // until there is something to say
-  groupNote(body, TR("With a password the file is encrypted, and only then holds the identity key and the WiFi "
-                     "passwords. Without one, it holds neither."));
+  groupNote(body, TR("With a password the file is encrypted, and only then holds the identity key, the WiFi "
+                     "and the room passwords. Without one, it holds none of them."));
 
   scan();
   lv_obj_t* g = group(body, TR("ON THE CARD"));
@@ -423,6 +423,7 @@ void UITask::backupOpenWith(int idx, const char* pw) {
     const jsonr::Value v = d[bkfile::PART_KEY[i]];
     char sub[48] = "";
     if (i == bkfile::P_KEY) textfit::copy(sub, sizeof(sub), TR("This node becomes the one backed up"));
+    else if (i == bkfile::P_IDENTITY) textfit::copy(sub, sizeof(sub), TR("Also the position and Bluetooth name"));
     else if (v.isArray()) textfit::fmt(sub, sizeof(sub), (i == bkfile::P_CONTACTS || i == bkfile::P_WAYPOINTS || i == bkfile::P_ROUTES)
                                    ? TR("%d, added to those here") : "%d", v.size());
     switchRow(g, i18n::tr(bkfile::PART_LABEL[i]), sub[0] ? sub : nullptr, (s_parts >> i) & 1, onBackupPart, (void*)(intptr_t)i);

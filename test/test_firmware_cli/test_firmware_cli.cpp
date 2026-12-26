@@ -855,6 +855,58 @@ TEST(CompanionCli, TheUnlockPromptGivesTheKeyboardBack) {
 // ── Saved ───────────────────────────────────────────────────────────────────
 
 // What's set is in the settings file at once, not at the next save.
+// What the Locator points at: a place, a contact by its key, a live share by its name.
+TEST(SettingsCli, LocatorTarget) {
+  EXPECT_NE(cli("opts alert.target").find("|Target|#text:55"), std::string::npos);
+  EXPECT_EQ(cli("set alert.target 50.0614301,-19.9365805 Dom nad rzeką"), "OK");
+  EXPECT_EQ(get("alert.target"), "50.061430,-19.936581 Dom nad rze");
+  ASSERT_EQ(addContact(0x61, "Ala"), RESP_OK);
+  char hex[13];
+  for (int i = 0; i < 6; i++) snprintf(hex + 2 * i, 3, "%02x", testKey(0x61)[i]);
+  const std::string key = hex;
+  EXPECT_EQ(cli("set alert.target contact " + key), "OK");
+  EXPECT_EQ(get("alert.target"), "contact " + key + " 0.000000,0.000000 Ala");
+  const std::string was = "contact " + key + " 50.100000,19.900000 Ala";
+  EXPECT_EQ(cli("set alert.target " + was), "OK");
+  EXPECT_EQ(get("alert.target"), was);
+  EXPECT_EQ(cli("set alert.target share 1.5,2.5 Ola"), "OK");
+  EXPECT_EQ(get("alert.target"), "share 1.500000,2.500000 Ola");
+  for (const char* bad : { "Dom", "50", "50,", "91,0 x", "0,181 x", "nan,1 x", "50,19x", "contact", "contact 12", "contact zzzzzzzzzzzz",
+                           "contact 010203040506", "share", "share 1,2" })
+    EXPECT_EQ(cli(std::string("set alert.target ") + bad).rfind("Error", 0), 0u) << bad;
+  EXPECT_EQ(cli("set alert.target contact " + key + "7 1,2 x").rfind("Error", 0), 0u);
+  EXPECT_EQ(get("alert.target"), "share 1.500000,2.500000 Ola");
+  removeContact(0x61);
+  EXPECT_EQ(cli("set alert.target none"), "OK");
+  EXPECT_EQ(get("alert.target"), "none");
+}
+
+// Upstream's radio commands and Solo's keys for the same: set by one, read by
+// the other, each in its own words; a value the menu hasn't goes back as shown.
+TEST(SettingsCli, UpstreamsRadioOptionsAreKeysToo) {
+  static const char* const T[][4] = {   // upstream's command, its value, the key, what it shows
+    { "path.hash.mode", "1", "radio.hash.size", "2 bytes" }, { "multi.acks", "1", "radio.double.ack", "on" },
+    { "cad", "on", "radio.lbt", "on" }, { "int.thresh", "14", "radio.interference", "14 dB" },
+    { "int.thresh", "25", "radio.interference", "25 dB" }, { "rxdelay", "5", "radio.rx.delay", "5" },
+    { "rxdelay", "2.5", "radio.rx.delay", "2.50" }, { "af", "2", "radio.airtime", "2.0 x" }, { "af", "1.25", "radio.airtime", "1.25 x" },
+  };
+  for (const auto& t : T) {
+    const std::string was = get(t[2]);
+    EXPECT_EQ(cli(std::string("set ") + t[0] + " " + t[1]), "OK") << t[0];
+    const std::string shown = get(t[2]), up = get(t[0]);
+    EXPECT_EQ(shown, t[3]) << t[2];
+    EXPECT_EQ(cli(std::string("set ") + t[2] + " " + was), "OK") << t[2] << " " << was;
+    EXPECT_EQ(cli(std::string("set ") + t[2] + " " + shown), "OK") << t[2] << " " << shown;
+    EXPECT_EQ(get(t[0]), up) << t[0];
+    EXPECT_EQ(get(t[2]), shown);
+    cli(std::string("set ") + t[2] + " " + was);
+  }
+  EXPECT_EQ(cli("set radio.auto.power on"), "OK");
+  EXPECT_TRUE(the_mesh.apcActive());
+  EXPECT_EQ(cli("set radio.auto.power off"), "OK");
+  EXPECT_FALSE(the_mesh.apcActive());
+}
+
 TEST(SettingsCli, SetIsSaved) {
   const std::string was = get("msg.4");
   EXPECT_EQ(cli("set msg.4 zapisane-od-razu"), "OK");

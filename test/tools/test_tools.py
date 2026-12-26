@@ -60,7 +60,9 @@ ROUTE = [(50.0 + i * 1e-3, 20.0 + (i % 7) * 1e-3, 200 + i) for i in range(41)]
 def fill(dev):
     """Something in every part of a backup."""
     cli = companion.Cli(dev)
-    for c in ["set name Żubr, L1", "set pin 654321", "set tz.offset 5.75", "set radio 868.5,62.5,8,6", "set tx 14",
+    for c in ["set name Żubr, L1", "set pin 654321", "set tz.offset 5.75", "set radio 869.4625,62.5,8,6", "set tx 14",
+              "set ble.name Żubr w plecaku", "set lat 50.123456", "set lon -19.5", "set txdelay 1.5", "set direct.txdelay 0.75",
+              "set agc.reset.interval 40", "set alert.target 50.100000,19.900000 Dom",
               "set gps.interval 0", "set scopes +" + ",".join(map(config.esc_name, NAMES[:3])), "set scope.ch.1 a\\,b",
               "set scope.default żółw", "set units.imperial on", "set msg.1 Cześć, to ja", "set msg.10 ostatnia",
               "set melody.2 150 212223", "set wpt.1 50.100000,19.900000 Dom", "set wpt.2 -33.900000,-70.500000 Obóz",
@@ -74,6 +76,7 @@ def fill(dev):
     for i in range(30):
         dev.ask(bytes([config.CMD_ADD_UPDATE_CONTACT]) + contact(i + 1, f"Kontakt {i} ł", 1 + i % 3, i % 2,
                                                                 50_000_000 + i, -19_000_000 - i), config.RESP_OK)
+    cli.put("set room.pw 03414243,ha,sło 1")
 
 
 class ToolsTest(unittest.TestCase):
@@ -167,8 +170,12 @@ class Backup(ToolsTest):
         plain, _, said = self.backup(a)
         self.assertIn("30 contacts", said)
         self.assertNotIn("key", plain)
-        self.assertEqual(plain["identity"], {"name": "Żubr, L1", "tz": 5.75, "pin": "654321"})
-        self.assertEqual(plain["radio"], {"freq": 868.5, "bw": 62.5, "sf": 8, "cr": 6, "tx": 14})
+        self.assertEqual(plain["identity"], {"name": "Żubr, L1", "tz": 5.75, "pin": "654321", "ble": "Żubr w plecaku",
+                                             "lat": 50.123456, "lon": -19.5})
+        radio = {**plain["radio"], "freq": round(plain["radio"]["freq"], 4)}   # a float there
+        self.assertEqual(radio, {"freq": 869.4625, "bw": 62.5, "sf": 8, "cr": 6, "tx": 14,
+                                 "txdelay": 1.5, "direct_txdelay": 0.75, "agc_reset": 40})
+        self.assertNotIn("rooms", plain)
         self.assertEqual(sorted(plain["scopes"]["list"]), sorted(NAMES[:3]))
         self.assertEqual(plain["scopes"]["channels"], {"1": "a,b"})
         self.assertEqual([c["name"] for c in plain["channels"]], ["Public", "#góry", "Rodzina"])
@@ -195,6 +202,7 @@ class Backup(ToolsTest):
         got = config.unseal(self.backup(b, "-e", "--password-env", env=env)[0]["encrypted"], PASSWORD)
         self.same(got, inner)
         self.assertEqual(len(inner["key"]), 128)
+        self.assertEqual(inner["rooms"], [{"key": "03414243", "pass": "ha,sło 1"}])
 
         # Again: nothing added twice. And there after a restart.
         self.ok("config", "import", str(f), "--password-env", port=b.port, env=env)
@@ -243,15 +251,22 @@ class Backup(ToolsTest):
         self.ok("config", "import", str(f), "--only", "key", "--yes", "--password-env", port=d.port, env=env)
 
     # The configurator's file (the same format; made by the site's tests,
-    # SAVE_BACKUP in its tests/README.md) put back with config.py.
+    # SAVE_BACKUP in its tests/README.md) put back with config.py; one from
+    # before 2.6 too, which knows less.
     def test_the_sites_file(self):
-        f = ROOT / "test/tools/fixtures/site_backup.json"
+        for name in ("site_backup.json", "site_backup_2.5.json"):
+            with self.subTest(name):
+                self.site_file(ROOT / "test/tools/fixtures" / name)
+
+    def site_file(self, f):
         env = {config.PASSWORD_ENV: PASSWORD}
         want = config.unseal(json.loads(f.read_text(encoding="utf-8"))["encrypted"], PASSWORD)
         self.assertEqual((want["identity"]["name"], len(want["contacts"]), len(want["routes"][0]["points"])), ("Żubr, L1", 30, 41))
         d = self.device()
-        # Settings newer than the file stay as the device had them.
-        want["settings"] = {**self.backup(d)[0]["settings"], **want["settings"]}
+        # What the file doesn't know stays as the device had it.
+        was = self.backup(d)[0]
+        for part in ("identity", "radio", "settings"):
+            want[part] = {**was[part], **want[part]}
         out = self.ok("config", "import", str(f), "--identity", "--key", "--yes", "--password-env", port=d.port, env=env)
         self.assertRegex(out, r"Done: \d+ put back\.")
         self.same(config.unseal(self.backup(d, "-e", "--password-env", env=env)[0]["encrypted"], PASSWORD), want)

@@ -464,6 +464,8 @@ public:
   bool saveRoomPassword(const uint8_t* pub_key, const char* password);
   bool getRoomPassword(const uint8_t* pub_key, char* out_password, uint8_t max_len);
   void forgetRoomPassword(const uint8_t* pub_key);   // nullptr: those whose contact is gone
+  // The i-th saved one (from 0): its 4-byte key prefix and password; how many there are.
+  int  roomPasswordAt(int i, uint8_t* key4, char* out_password, uint8_t max_len);
 
   // On-device channel add/edit/delete (Messages > Channels). Shares the exact
   // setChannel + saveChannels + onChannelRemoved-cleanup sequence the
@@ -727,6 +729,14 @@ private:
 public:
   // The command being answered came over a USB cable (what WiFi passwords' backup asks).
   bool commandOverUsb() const { return _serial->replyOverUsb(); }
+  // Who may be told a password kept for another node or network: the cable, or
+  // the device's own backup.
+  bool commandTrusted() const {
+#if FEAT_SD_BACKUP
+    if (commandFromDevice()) return true;
+#endif
+    return commandOverUsb();
+  }
 #if FEAT_SD_BACKUP
   // The device asking itself: its own backup (MyMeshBackup.h), as trusted as the cable.
   bool commandFromDevice() const { return _cli_local; }

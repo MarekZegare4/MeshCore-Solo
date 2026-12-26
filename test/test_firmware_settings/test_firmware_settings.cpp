@@ -59,6 +59,7 @@ std::string other(const std::string& key, const std::vector<std::string>& f) {
   }
   if (key == "alarm.days") return "tue,sat";
   if (key == "alarm.time") return "07:35";
+  if (key == "alert.target") return "50.061000,-19.937000 Żółw";
   if (key == "repeater.scopes") return "city";
   if (key == "repeater.radio") return "868.1,125,9,6";
   if (key == "share.scope") return "hills";

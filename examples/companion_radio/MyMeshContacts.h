@@ -195,6 +195,21 @@ bool MyMesh::getRoomPassword(const uint8_t* pub_key, char* out_password, uint8_t
   return found;
 }
 
+int MyMesh::roomPasswordAt(int i, uint8_t* key4, char* out_password, uint8_t max_len) {
+  File f = DataStore::openSaved(_store->getPrimaryFS(), ROOM_PW_FILE, ROOM_PW_TMP);
+  if (!f) return 0;
+  RoomPwRec rec;
+  int count = 0;
+  while (count < MAX_SAVED_ROOM_PASSWORDS && f.read((uint8_t *)&rec, sizeof(rec)) == sizeof(rec)) {
+    if (count++ != i) continue;
+    memcpy(key4, rec.key, sizeof(rec.key));
+    rec.pw[sizeof(rec.pw) - 1] = 0;
+    snprintf(out_password, max_len, "%s", rec.pw);
+  }
+  f.close();
+  return count;
+}
+
 static bool writeRoomPasswords(FILESYSTEM* fs, const RoomPwRec* recs, int count) {
   File f = DataStore::openWrite(fs, ROOM_PW_TMP);
   if (!f) return false;

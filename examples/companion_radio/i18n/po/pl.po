@@ -4,7 +4,7 @@ msgstr ""
 "Language: pl\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
-#: examples/companion_radio/MyMeshBackup.h:808
+#: examples/companion_radio/MyMeshBackup.h:869
 msgid "Saving"
 msgstr "Zapisywanie"
 
@@ -379,6 +379,10 @@ msgstr "Sieci WiFi"
 #: examples/companion_radio/ui-new/BatteryCurveScreen.h:45
 msgid "Battery curve"
 msgstr "Krzywa baterii"
+
+#: examples/companion_radio/ui-core/BackupFile.h:48
+msgid "Room passwords"
+msgstr "Hasła pokojów"
 
 #: examples/companion_radio/ui-core/BattLearn.h:77
 #, c-format
@@ -3139,8 +3143,8 @@ msgid "Save backup"
 msgstr "Zapisz kopię"
 
 #: examples/companion_radio/ui-lvgl/BackupScreen.h:184
-msgid "With a password the file is encrypted, and only then holds the identity key and the WiFi passwords. Without one, it holds neither."
-msgstr "Z hasłem plik jest zaszyfrowany i tylko wtedy zawiera klucz tożsamości oraz hasła WiFi. Bez hasła nie ma w nim żadnego z nich."
+msgid "With a password the file is encrypted, and only then holds the identity key, the WiFi and the room passwords. Without one, it holds none of them."
+msgstr "Z hasłem plik jest zaszyfrowany i tylko wtedy zawiera klucz tożsamości oraz hasła WiFi i pokojów. Bez hasła nie ma w nim żadnego z nich."
 
 #: examples/companion_radio/ui-lvgl/BackupScreen.h:188
 msgid "ON THE CARD"
@@ -3156,7 +3160,7 @@ msgid "In /backup on the card; the 5 newest saved here are kept. The configurato
 msgstr "W /backup na karcie; zostaje 5 najnowszych zapisanych tutaj. Kopie z konfiguratora wgrane do tego folderu też się tu pokażą, a te stąd otworzy konfigurator."
 
 #: examples/companion_radio/ui-lvgl/BackupScreen.h:281
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:517
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:518
 msgid "Encrypting"
 msgstr "Szyfrowanie"
 
@@ -3238,12 +3242,16 @@ msgstr "urządzenie"
 msgid "This node becomes the one backed up"
 msgstr "Ten węzeł stanie się tym z kopii"
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:427
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:426
+msgid "Also the position and Bluetooth name"
+msgstr "Także pozycja i nazwa Bluetooth"
+
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:428
 #, c-format
 msgid "%d, added to those here"
 msgstr "%d, dodane do obecnych"
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:445
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:446
 #: examples/companion_radio/ui-lvgl/SosScreen.h:137
 #: examples/companion_radio/ui-lvgl/SosScreen.h:163
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:451
@@ -3254,55 +3262,55 @@ msgstr "%d, dodane do obecnych"
 msgid "Cancel"
 msgstr "Anuluj"
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:446
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:447
 msgid "Restore"
 msgstr "Przywróć"
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:452
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:453
 msgid "The backup is restored."
 msgstr "Kopia została przywrócona."
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:460
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:461
 msgid "Switch on what to put back."
 msgstr "Włącz to, co przywrócić."
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:461
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:462
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:481
 msgid "Tap again"
 msgstr "Dotknij ponownie"
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:462
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:463
 msgid "Restoring..."
 msgstr "Przywracanie..."
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:471
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:472
 msgid "Restored, not all of it"
 msgstr "Przywrócono, ale nie wszystko"
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:471
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:472
 msgid "Restored"
 msgstr "Przywrócono"
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:473
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:474
 #, c-format
 msgid "%d put back, %d not:"
 msgstr "Przywrócone: %d, odrzucone: %d:"
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:473
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:474
 #, c-format
 msgid "%d put back."
 msgstr "Przywrócone: %d."
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:476
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:477
 msgid "Restart now, so that everything put back takes effect."
 msgstr "Uruchom ponownie, żeby wszystko przywrócone zaczęło działać."
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:488
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:489
 #: examples/companion_radio/ui-lvgl/LvglPort.h:735
 msgid "Restart"
 msgstr "Restart"
 
-#: examples/companion_radio/ui-lvgl/BackupScreen.h:488
+#: examples/companion_radio/ui-lvgl/BackupScreen.h:489
 msgid "Later"
 msgstr "Później"
 

@@ -192,6 +192,31 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
     return true;
   }
 #endif
+  // The passwords kept for rooms and repeaters (RoomSessions.h, AdminSession.h):
+  // "get room.pw" how many, "get room.pw.<n>" the n-th as "<first 4 bytes of its
+  // key>,password", which "set room.pw" takes back. For a backup.
+  if (strcmp(command, "get room.pw") == 0 || strncmp(command, "get room.pw.", 12) == 0) {
+    uint8_t key[4];
+    char pw[16];
+    const int i = command[11] ? atoi(&command[12]) : 0;
+    const int count = roomPasswordAt(i - 1, key, pw, sizeof(pw));
+    if (!command[11]) snprintf(reply, n, "> %d", count);
+    else if (!commandTrusted()) snprintf(reply, n, "Error, over USB only");
+    else if (i < 1 || i > count) snprintf(reply, n, "Error, room.pw.<1-%d>", count);
+    else snprintf(reply, n, "> %02x%02x%02x%02x,%s", key[0], key[1], key[2], key[3], pw);
+    return true;
+  }
+  if (strncmp(command, "set room.pw ", 12) == 0) {
+    uint8_t key[4];
+    char hex[9];
+    snprintf(hex, sizeof(hex), "%s", &command[12]);
+    const char* pw = &command[12 + strlen(hex)];
+    if (strspn(hex, "0123456789abcdefABCDEF") != 8 || !mesh::Utils::fromHex(key, sizeof(key), hex) || *pw != ',' || strlen(pw + 1) > 15)
+      snprintf(reply, n, "Error, <8 hex digits of its key>,password (up to 15)");
+    else if (!lookupContactByPubKey(key, sizeof(key))) snprintf(reply, n, "Error, no such contact");
+    else snprintf(reply, n, saveRoomPassword(key, pw + 1) ? "OK" : "Error, not saved (storage full?)");
+    return true;
+  }
   // The position adverts carry while the GPS is off (Settings > Privacy > Position).
   if (strcmp(command, "get lat") == 0) { snprintf(reply, n, "> %.6f", sensors.node_lat); return true; }
   if (strcmp(command, "get lon") == 0) { snprintf(reply, n, "> %.6f", sensors.node_lon); return true; }
@@ -455,8 +480,8 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
     else { _prefs.rx_delay_base = d; savePrefs(); snprintf(reply, n, "OK"); }
     return true;
   }
-  if (strcmp(command, "get txdelay") == 0) { snprintf(reply, n, "> %s", StrHelper::ftoa(_prefs.tx_delay_factor)); return true; }
-  if (strcmp(command, "get direct.txdelay") == 0) { snprintf(reply, n, "> %s", StrHelper::ftoa(_prefs.direct_tx_delay_factor)); return true; }
+  if (strcmp(command, "get txdelay") == 0) { snprintf(reply, n, "> %s", StrHelper::ftoa3(_prefs.tx_delay_factor)); return true; }
+  if (strcmp(command, "get direct.txdelay") == 0) { snprintf(reply, n, "> %s", StrHelper::ftoa3(_prefs.direct_tx_delay_factor)); return true; }
   if (strncmp(command, "set txdelay ", 12) == 0 || strncmp(command, "set direct.txdelay ", 19) == 0) {
     const bool direct = command[4] == 'd';
     float f = atof(&command[direct ? 19 : 12]);

@@ -106,27 +106,35 @@ called `WP` and its number.
 
 ### Backup
 
-A backup holds the whole device: the name, Bluetooth PIN and time zone, the
-radio, the settings, Home's pages, the quick messages, the melodies, the
+A backup holds how the device is set up: the name, Bluetooth PIN and time zone,
+the radio, the settings, Home's pages, the quick messages, the melodies, the
 waypoints, and since Solo 2.5.1 also the contacts, the channels, the scope
-list, the routes, the saved WiFi networks (L2) and the battery curve.
+list, the routes, the saved WiFi networks (L2) and the battery curve. Since
+Solo 2.6 also the advanced radio settings, the Bluetooth name, the fixed
+position, the battery calibration, the Locator's target and the passwords of
+rooms and repeaters. Not in it: the messages, the recorded trail, coverage
+files and the language pack.
 
-**The password.** Without one the file is plain JSON and leaves out the two
+**The password.** Without one the file is plain JSON and leaves out the
 secrets. With one the whole file is encrypted (AES-GCM) and also holds:
 
 - the **identity key** (the node's private key), over USB or Bluetooth. When
   the screen lock is on, the page asks for its PIN;
 - the **WiFi passwords**, over USB only: the device doesn't give them out
   over Bluetooth, so a backup made over Bluetooth has the networks without
-  their passwords.
+  their passwords;
+- the **passwords of rooms and repeaters** the device has logged in to, over
+  USB only too.
 
 The password is asked when you open the file, which is decrypted in the
 browser; nothing goes to the device before **Load onto the device**. There
 is no way to open the file without the password.
 
-**Loading.** You pick which parts go back. The identity key and the name,
-PIN and time zone are left out unless you tick them, so a backup sets up a
-second device without making it a copy of the first. Ticking the key makes
+**Loading.** You pick which parts go back. The identity key and what is
+the node's own (its name, Bluetooth name and PIN, time zone, fixed position
+and battery calibration) are left out unless you tick them, so a backup sets
+up a second device without making it a copy of the first. The battery
+calibration only goes onto the same kind of board. Ticking the key makes
 the device the node that was backed up: don't keep both on the air. Contacts,
 waypoints and routes are added to those on the device, not put in their
 place.
@@ -145,7 +153,7 @@ Keep backup files private: an encrypted one is as safe as its password.
 saves the same file to the SD card, in `/backup`, named by the date, time
 and node name; the 5 newest saved there are kept, other files are left
 alone. Type a password above **Save backup** for an encrypted file (with the
-identity key and the WiFi passwords); the key takes a few seconds to work
+identity key, the WiFi and the room passwords); the key takes a few seconds to work
 out. A file of `/backup` tapped opens the same choice of parts as here (an
 encrypted one with the password typed in the field), then **Restore** twice;
 restart afterwards. Files go both ways: one saved on the card opens in the

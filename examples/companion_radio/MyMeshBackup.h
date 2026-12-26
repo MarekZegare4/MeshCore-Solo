@@ -6,8 +6,8 @@
 // outside (the password, sealing, the header) is ui-core/BackupFile.h's.
 //
 // Read as those tools read them: the settings, lists, scopes, Home pages,
-// quick messages, melodies, waypoints, WiFi networks and battery curve through
-// the console's own commands (handleCliCommand, a frame's worth a reply, as a
+// quick messages, melodies, waypoints, WiFi networks, battery curve and room
+// passwords through the console's own commands (handleCliCommand, a frame's worth a reply, as a
 // tool gets over USB); contacts, channels, the identity key and the routes
 // from their tables, in the bytes the app's frames carry them in.
 // A restore does what config.py's import does, and each step can be run
@@ -63,6 +63,11 @@ bool bkNumber(const char* s, size_t n, char* out, size_t cap) {
   if (out[0] == '+') memmove(out, out + 1, n);   // JSON has no plus
   return true;
 }
+
+// The radio's console-only values: the name in the file, the command's.
+const char* const RADIO_REST[][2] = {
+  { "txdelay", "txdelay" }, { "direct_txdelay", "direct.txdelay" }, { "agc_reset", "agc.reset.interval" }
+};
 
 // The next of a NUL-separated list ("a\0b\0" count names).
 const char* bkNextName(const char* p) { return p + strlen(p) + 1; }
@@ -267,9 +272,9 @@ bool MyMesh::backupWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep) {
 bool MyMesh::bkWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep) {
   char* list = _bk->list;
   char r[BK_REPLY + 1], cmd[64], num[24];
-  longtask::Job job(14);
+  longtask::Job job(15);
   uint32_t step = 0;
-  auto next = [&]() { watchdog::feed(); longtask::progress(++step, 14); };
+  auto next = [&]() { watchdog::feed(); longtask::progress(++step, 15); };
   auto say = [](bkfile::Part p) { longtask::say(bkfile::PART_LABEL[p]); };   // under "Please wait"
 
   w.obj();
@@ -295,6 +300,12 @@ bool MyMesh::bkWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep) {
   w.key("name"); w.str(_prefs.node_name);
   if (bkGet("get tz.offset", r, sizeof(r)) && bkNumber(r, strlen(r), num, sizeof(num))) { w.key("tz"); w.raw(num); }
   if (bkGet("get pin", r, sizeof(r)) && strlen(r) == 6 && strspn(r, "0123456789") == 6) { w.key("pin"); w.str(r); }
+  w.key("ble"); w.str(_prefs.ble_name);   // "": from the name
+  if (sensors.node_lat != 0 || sensors.node_lon != 0) {
+    snprintf(num, sizeof(num), "%.6f", sensors.node_lat); w.key("lat"); w.raw(num);
+    snprintf(num, sizeof(num), "%.6f", sensors.node_lon); w.key("lon"); w.raw(num);
+  }
+  if (bkGet("get adc.multiplier", r, sizeof(r)) && bkNumber(r, strlen(r), num, sizeof(num))) { w.key("adc"); w.raw(num); }
   w.end();
   if (bkGet("get radio", r, sizeof(r))) {
     static const char* const F[] = { "freq", "bw", "sf", "cr" };
@@ -304,6 +315,10 @@ bool MyMesh::bkWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep) {
     for (char* t = strtok_r(r, ",", &save); t && i < 4; t = strtok_r(nullptr, ",", &save), i++)
       if (bkNumber(t, strlen(t), num, sizeof(num))) { w.key(F[i]); w.raw(num); }
     if (bkGet("get tx", r, sizeof(r)) && bkNumber(r, strlen(r), num, sizeof(num))) { w.key("tx"); w.raw(num); }
+    for (const auto& x : RADIO_REST) {
+      snprintf(cmd, sizeof(cmd), "get %s", x[1]);
+      if (bkGet(cmd, r, sizeof(r)) && bkNumber(r, strlen(r), num, sizeof(num))) { w.key(x[0]); w.raw(num); }
+    }
     w.end();
   }
   next();
@@ -524,6 +539,29 @@ bool MyMesh::bkWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep) {
   }
   next();
 
+  say(bkfile::P_ROOMS);
+  // The passwords of rooms and repeaters logged in to: only into a sealed file.
+  {
+    uint8_t key[4];
+    char pw[16];
+    const int n = roomPasswordAt(-1, key, pw, sizeof(pw));
+    if (n > 0 && !secrets) {
+      rep.note("room passwords (no password)");
+    } else if (n > 0) {
+      w.key("rooms"); w.arr();
+      for (int i = 0; i < n; i++) {
+        if (roomPasswordAt(i, key, pw, sizeof(pw)) <= i) break;
+        w.obj();
+        w.key("key"); w.hex(key, sizeof(key));
+        w.key("pass"); w.str(pw);
+        w.end();
+      }
+      w.end();
+    }
+    memset(pw, 0, sizeof(pw));
+  }
+  next();
+
   w.key("skipped"); w.arr();
   for (int i = 0; i < rep.n_notes; i++) w.str(rep.notes[i]);
   w.end();
@@ -584,6 +622,16 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
       snprintf(cmd, sizeof(cmd), "set tz.offset %.*s", (int)tz.textLen(), tz.text());
       bkPut(cmd, nullptr, rep);
     }
+    if (id["ble"].isString()) { id["ble"].str(a, sizeof(a)); snprintf(cmd, sizeof(cmd), a[0] ? "set ble.name %s" : "set ble.name", a); bkPut(cmd, "Bluetooth name", rep); }
+    for (const char* k : { "lat", "lon" })
+      if (id[k].isNumber()) { snprintf(cmd, sizeof(cmd), "set %s %.*s", k, (int)id[k].textLen(), id[k].text()); bkPut(cmd, nullptr, rep); }
+    // The battery reading's scale is the board's: not onto another kind.
+    d["device"]["board"].str(b, sizeof(b));
+    if (id["adc"].isNumber() && !strcmp(b, board.getManufacturerName()) && bkGet("get adc.multiplier", r, sizeof(r)) &&
+        fabs(atof(r) - id["adc"].num(0)) > 0.0005) {
+      snprintf(cmd, sizeof(cmd), "set adc.multiplier %.*s", (int)id["adc"].textLen(), id["adc"].text());
+      bkPut(cmd, nullptr, rep);
+    }
     next();
   }
 
@@ -597,6 +645,8 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
       bkPut(cmd, "radio", rep);
     }
     if (rv["tx"].isNumber()) { snprintf(cmd, sizeof(cmd), "set tx %ld", rv["tx"].i32()); bkPut(cmd, nullptr, rep); }
+    for (const auto& x : RADIO_REST)
+      if (rv[x[0]].isNumber()) { snprintf(cmd, sizeof(cmd), "set %s %.*s", x[1], (int)rv[x[0]].textLen(), rv[x[0]].text()); bkPut(cmd, nullptr, rep); }
     next();
   }
 
@@ -802,6 +852,17 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
     d["battery"]["curve"].str(a, sizeof(a));
     snprintf(cmd, sizeof(cmd), "set batt.curve %s", a);
     bkPut(cmd, "battery curve", rep);
+    next();
+  }
+
+  if (want(P_ROOMS)) {
+    say(P_ROOMS);
+    for (jsonr::Iter it(d["rooms"]); it.next(); ) {
+      it.value["key"].str(a, sizeof(a));
+      it.value["pass"].str(b, sizeof(b));
+      snprintf(cmd, sizeof(cmd), "set room.pw %.8s,%s", a, b);
+      bkPut(cmd, "room password", rep);
+    }
     next();
   }
 
