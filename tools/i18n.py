@@ -618,6 +618,7 @@ FILL_RE = re.compile(r"\b(snprintf|textfit::fmt|textfit::copy)\(")
 RAW_OK = ("SettingsCli.h", "MyMeshCli.h", "MyMeshBackup.h", "CoverageRecorder.h", "TestHooks.h", "TestCommands.h", "CrashLog.h", "TextFit.h")
 SPEC_RE = re.compile(r"%([-+ #0]*)(\d+|\*)?(?:\.(\d+|\*))?(?:hh|h|ll|l|z|j|t|L)?([diouxXeEfgGcsp%])")
 CHAR_DECL_RE = re.compile(r"\bchar\s+([^;(){}]*\[[^;(){}]*)[;=]")
+SAME_SIZE_RE = re.compile(r"\bchar\s+(\w+)\[sizeof\((\w+)\)\]")   # char text[sizeof(_alert)]
 UNKNOWN_TEXT, UNKNOWN_NUMBER = 5, 3   # a %s nobody can tell the length of; a %d
 
 
@@ -701,15 +702,24 @@ def tight_buffers():
             for e in parse_po(path)[1]:
                 if not e.obsolete:
                     longest.setdefault(e.msgid, [e.msgid]).extend([t for t in ([e.msgstr] if e.plural is None else e.forms + [e.plural]) if t])
-    out = []
+    sources, sizes_of = [], {}
     for path in source_files():
         with open(path, encoding="utf-8") as fh:
             s = fh.read()
-        rel = os.path.relpath(path, ROOT)
         decls = {}
         for m in CHAR_DECL_RE.finditer(s):
             for name, size in re.findall(r"(\w+)\[(\d+)\]", m.group(1)):
                 decls.setdefault(name, []).append((m.start(), int(size)))
+                sizes_of.setdefault(name, set()).add(int(size))
+        sources.append((path, s, decls))
+    out = []
+    for path, s, decls in sources:
+        rel = os.path.relpath(path, ROOT)
+        for m in SAME_SIZE_RE.finditer(s):   # the other one may be a member, declared in another file
+            if m.group(2) in sizes_of:
+                decls.setdefault(m.group(1), []).append((m.start(), min(sizes_of[m.group(2)])))
+        for name in decls:
+            decls[name].sort()
         for m in FILL_RE.finditer(s):
             try:
                 a = [x.strip() for x in call_args(s, m.end())]

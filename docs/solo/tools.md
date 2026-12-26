@@ -25,17 +25,26 @@ goes off again); the time zone and summer time are in Settings.
 
 **Enter** on the clock opens the clock tools:
 
-- **Alarm**: a time, repeating daily, on weekdays, at weekends or once;
-  other days with the console's or configurator's `alarm.days`. It
-  rings with the screen off or locked, but not after a shutdown.
+- **Alarm**: three of them, each with a time, repeating daily, on weekdays, at
+  weekends or once; other days with the console's or configurator's
+  `alarm.days`. In the list **Left / Right** switches one on or off, **Enter**
+  opens it; on the L2 pick one by its time (one that is off is dimmed). They
+  ring with the screen off or locked, but not after a shutdown.
+- **Snooze**, under the alarms: off (the default), 5, 10 or 15 minutes. With it
+  on, **Back** stops an alarm and any other key puts it off, as often as you
+  like; on a one-button device a click puts it off, a double click or a hold
+  stops it; on the L2 there are two buttons on the screen, and the device's own
+  buttons put it off. One nobody answers rings three times more. While
+  one is put off the bell stays in the status bar, and the alarms' screen says
+  when it rings again and lets you stop it. A restart ends a snooze.
 - **Timer**: a countdown that rings when it reaches zero, whatever screen
   you're on.
 - **Stopwatch**.
-- **Calendar**: the month with today marked and the alarm's days
+- **Calendar**: the month with today marked and the alarms' days
   underlined; **Left / Right** pages through the months, **Enter** comes
   back to this one.
 
-Any key silences the ringing; it stops by itself after a minute.
+Without Snooze any key silences the ringing; it stops by itself after a minute.
 
 ## SOS
 

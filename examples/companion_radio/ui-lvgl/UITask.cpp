@@ -431,7 +431,7 @@ void UITask::pollButtons() {
   const bool sleep_now = wake_release && !wake_used && !_asleep && !sos_press;
   if (wake_release) wake_used = false;
   if (shot) { if (!_asleep) takeScreenshot(); }
-  else if ((btn_click || btn_hold || wake_press) && _core->clock.isRinging()) dismissRing();
+  else if ((btn_click || btn_hold || wake_press) && _core->clock.isRinging()) ringKey();
   else if (sos_press) sosButton();
   else if (wake_now) wake();
   else if (sleep_now) sleep();
@@ -1101,7 +1101,7 @@ void UITask::refreshStatusBar() {
     bool fix = _core->course.currentLocation(lat, lon);
     icons[n++] = { LV_SYMBOL_GPS, fix ? theme::OK : theme::TEXT_MUTED };
   }
-  if (_prefs && _prefs->alarm_on) icons[n++] = { LV_SYMBOL_BELL, theme::TEXT_MUTED };
+  if (_core->clock.armed()) icons[n++] = { LV_SYMBOL_BELL, theme::TEXT_MUTED };
 #ifdef PIN_BUZZER
   if (_buzzer.isQuiet()) icons[n++] = { UI_SYMBOL_MUTE, theme::TEXT_MUTED };
 #endif

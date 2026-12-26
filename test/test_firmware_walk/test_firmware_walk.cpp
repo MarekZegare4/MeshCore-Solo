@@ -7,6 +7,9 @@
 
 #include "SimDisplayDriver.h"
 #include "TextFit.h"
+#include "MyMesh.h"
+#include "UITask.h"
+#include "../../examples/companion_radio/ui-core/UiCore.h"
 
 // Every ui-new screen under random keys, on a device full of long names, with
 // things coming in meanwhile. The device must go on answering, nothing may be
@@ -22,6 +25,7 @@
 using namespace fw;
 
 extern DISPLAY_CLASS display;
+extern UITask ui_task;
 
 namespace {
 
@@ -145,6 +149,20 @@ static void shot(const std::string& name) {
   }
 }
 
+// What is shown now: no text past an edge or over another one.
+static void fits(const std::string& what) {
+  shot(what);
+  const auto t = sim_texts_shown();
+  for (size_t i = 0; i < t.size(); i++) {
+    if (t[i].s.find_first_not_of(' ') == std::string::npos) continue;
+    EXPECT_EQ(wrong(t[i]), "") << what << ": '" << t[i].s << "'";
+    for (size_t j = 0; j < i; j++) {
+      const bool apart = t[i].x >= t[j].x + t[j].w || t[j].x >= t[i].x + t[i].w || t[i].y >= t[j].y + t[j].h || t[j].y >= t[i].y + t[i].h;
+      EXPECT_TRUE(apart) << what << ": '" << t[i].s << "' over '" << t[j].s << "'";
+    }
+  }
+}
+
 // Status > Sky, its plot and its bars, laid out for every shape of screen: no
 // text past an edge or over another one.
 TEST(Walk, TheSkyFitsTheScreen) {
@@ -156,18 +174,7 @@ TEST(Walk, TheSkyFitsTheScreen) {
       const std::string lang = polish ? "-pl" : "";
       cli("screen on");
       ASSERT_EQ(cli("open status"), "OK");
-      auto look = [&](const std::string& what) {
-        shot("sky-" + what + lang);
-        const auto t = sim_texts_shown();
-        for (size_t i = 0; i < t.size(); i++) {
-          if (t[i].s.find_first_not_of(' ') == std::string::npos) continue;
-          EXPECT_EQ(wrong(t[i]), "") << what << ": '" << t[i].s << "'";
-          for (size_t j = 0; j < i; j++) {
-            const bool apart = t[i].x >= t[j].x + t[j].w || t[j].x >= t[i].x + t[i].w || t[i].y >= t[j].y + t[j].h || t[j].y >= t[i].y + t[i].h;
-            EXPECT_TRUE(apart) << what << ": '" << t[i].s << "' over '" << t[j].s << "'";
-          }
-        }
-      };
+      auto look = [&](const std::string& what) { fits("sky-" + what + lang); };
       auto shows = [](const char* s) {
         for (const SimText& t : sim_texts_shown()) if (t.s.find(s) != std::string::npos) return true;
         return false;
@@ -184,6 +191,66 @@ TEST(Walk, TheSkyFitsTheScreen) {
       pass(1500, 50);
       EXPECT_FALSE(shows("TTFF"));
       look("bars");
+    });
+    if (HasFatalFailure()) return;
+  }
+}
+
+// Clock tools > Alarm, one of them, and one ringing with Snooze on (drawn over
+// what was there, so only looked at).
+TEST(Walk, TheAlarmsFitTheScreen) {
+  std::filesystem::remove_all(DATA);
+  for (bool polish : { false, true }) {
+    device(polish ? "alarms pl" : "alarms", [&] {
+      pass(9000);
+      inPolish(polish);
+      const std::string lang = polish ? "-pl" : "";
+      auto press = [](const char* k) { cli("screen on"); ASSERT_EQ(cli(std::string("key ") + k), "OK"); pass(1500, 50); };
+      cli("set tz.offset 0");
+      cli("set alarm2.time 06:45");
+      cli("set alarm2.days mon,tue,wed,thu,fri");
+      cli("set alarm3.days mon,sat");
+      cli("set alarm3 on");
+      cli("set alarm.snooze 15 min");
+      cli("screen on");
+      ASSERT_EQ(cli("open clock"), "OK");
+      pass(1500, 50);
+      fits("clock-tools" + lang);
+      press("enter");
+      fits("alarms" + lang);
+      press("enter");
+      fits("alarm" + lang);
+      press("cancel");
+      const unsigned at = (unsigned)(deviceTime() / 60 + 1);
+      char hm[8];
+      snprintf(hm, sizeof(hm), "%02u:%02u", at / 60 % 24, at % 60);
+      cli(std::string("set alarm.time ") + hm);
+      cli("set alarm on");
+      UiCore& core = ui_task.core();
+      for (int i = 0; i < 80 && !core.clock.isRinging(); i++) pass(1000, 100);
+      ASSERT_TRUE(core.clock.isRinging());
+      pass(1500, 50);
+      shot("alarm-rings" + lang);
+      press("enter");
+      ASSERT_TRUE(core.clock.snoozed());
+      pass(5000, 50);
+      cli("screen on");
+      for (int i = 0; i < 4; i++) press("down");
+      fits("alarm-put-off" + lang);
+#if defined(PIN_USER_BTN)   // one button, locked: a click puts it off, a double click stops it
+      {
+        ASSERT_EQ(cli("btn click"), "OK");
+        ui_task.toggleLock();
+        for (const bool stop : { false, true }) {
+          for (int i = 0; i < 16 * 60 && !core.clock.isRinging(); i++) pass(1000, 100);
+          ASSERT_TRUE(core.clock.isRinging());
+          ASSERT_EQ(cli(stop ? "btn double" : "btn click"), "OK");
+          pass(500, 50);
+          EXPECT_FALSE(core.clock.isRinging());
+          EXPECT_EQ(core.clock.snoozed(), !stop);
+        }
+      }
+#endif
     });
     if (HasFatalFailure()) return;
   }

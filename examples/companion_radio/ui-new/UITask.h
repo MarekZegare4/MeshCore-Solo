@@ -537,6 +537,7 @@ public:
   uint32_t timerRemainingMs() const;
   bool isRinging() const;
   void dismissRing();
+  void snoozeRing();
   TrailStore& trail();
   WaypointStore& waypoints();   // the Core's (ui-core/WaypointModel.h)
   LiveTrackStore& liveTrack();

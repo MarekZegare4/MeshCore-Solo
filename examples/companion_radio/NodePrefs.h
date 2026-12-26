@@ -355,23 +355,30 @@ struct NodePrefsFields {
   uint8_t  dst_rule;
   // 1: a GPS fix leaves the clock alone (a spoofed GPS, a clock set by hand). Default 0.
   uint8_t  gps_time_off;
-  // Alarm clock — a wake alarm, configured from the Clock page (Enter › Alarm).
+  // Alarm clock — wake alarms, configured from the Clock page (Enter › Alarm).
   // Stored as a local time-of-day; the actual fire instant is (re)computed as an
-  // absolute time in tickBackground(), which is what makes it robust to RTC
+  // absolute time in ui-core/ClockEngine.h, which is what makes it robust to RTC
   // re-syncs: the mesh (every inbound packet), the companion app, GPS and the
   // CLI can all jump getCurrentTime() at any moment, but an absolute target
   // instant stays correct across small corrections and still fires (late) if
-  // the clock jumps over it. With alarm_repeat_mask == 0 it's one-shot: fires
-  // once, then alarm_on clears. A non-zero mask instead re-arms it for the next
-  // matching weekday (see UITask::computeAlarmNextFire/evaluateAlarm) and
-  // alarm_on stays set. The minutnik (countdown) and stoper (stopwatch) are
+  // the clock jumps over it. With days == 0 it's one-shot: fires
+  // once, then `on` clears. A non-zero mask instead re-arms it for the next
+  // matching weekday and `on` stays set. The minutnik (countdown) and stoper (stopwatch) are
   // runtime-only and not persisted.
-  uint8_t  alarm_on;    // 0=off (default), 1=armed
-  uint8_t  alarm_hour;  // 0-23, local time
-  uint8_t  alarm_min;   // 0-59
-  // Repeat-days bitmask — see the alarm doc comment above for the full
-  // explanation (bit i = 1<<tm_wday).
-  uint8_t  alarm_repeat_mask;
+  struct Alarm {
+    uint8_t on;     // 0=off (default), 1=armed
+    uint8_t hour;   // 0-23, local time
+    uint8_t min;    // 0-59
+    uint8_t days;   // the days it repeats on, bit i = 1<<tm_wday; 0 = once
+  };
+  static const uint8_t ALARM_COUNT = 3;
+  Alarm    alarms[ALARM_COUNT];
+  uint8_t  alarm_snooze_idx;   // index into alarmSnoozeMins(); 0 = no snooze, any key stops an alarm
+  static const uint8_t ALARM_SNOOZE_COUNT = 4;
+  static uint8_t alarmSnoozeMins(uint8_t idx) {
+    static const uint8_t M[ALARM_SNOOZE_COUNT] = { 0, 5, 10, 15 };
+    return M[idx < ALARM_SNOOZE_COUNT ? idx : 0];
+  }
   static const uint8_t ALARM_REPEAT_NONE     = 0x00;  // one-shot (default)
   static const uint8_t ALARM_REPEAT_DAILY    = 0x7F;  // every day
   static const uint8_t ALARM_REPEAT_WEEKDAYS = 0x3E;  // Mon-Fri
@@ -1063,8 +1070,13 @@ class NodePrefs : public NodePrefsFields, public ConfigSerializer {
   void clockSolo(Section& s) {
     s.def("hide_sec", clock_hide_seconds); s.def("h12", clock_12h); s.def("dst", dst_rule);
     s.def("gps_off", gps_time_off);
-    s.def("alarm", alarm_on); s.def("alarm_h", alarm_hour); s.def("alarm_m", alarm_min);
-    s.def("alarm_rep", alarm_repeat_mask);
+    s.def("alarm", alarms[0].on); s.def("alarm_h", alarms[0].hour); s.def("alarm_m", alarms[0].min);
+    s.def("alarm_rep", alarms[0].days);
+    s.def("alarm2", alarms[1].on); s.def("alarm2_h", alarms[1].hour); s.def("alarm2_m", alarms[1].min);
+    s.def("alarm2_rep", alarms[1].days);
+    s.def("alarm3", alarms[2].on); s.def("alarm3_h", alarms[2].hour); s.def("alarm3_m", alarms[2].min);
+    s.def("alarm3_rep", alarms[2].days);
+    s.def("snooze", alarm_snooze_idx);
   }
   void soundSolo(Section& s) {
     s.def("vol", buzzer_volume); s.def("auto", buzzer_auto);

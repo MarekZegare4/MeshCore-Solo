@@ -211,6 +211,13 @@ take language packs](./hardware.md#features-only-some-boards-have).
 | `alarm` | Alarm | on / off |  |
 | `alarm.time` | Time | `6:45` |  |
 | `alarm.days` | Days | `mon,tue,wed,thu,fri`, or `none` for once |  |
+| `alarm2` | Alarm 2 | on / off |  |
+| `alarm2.time` | Time 2 | `6:45` |  |
+| `alarm2.days` | Days 2 | as `alarm.days` |  |
+| `alarm3` | Alarm 3 | on / off |  |
+| `alarm3.time` | Time 3 | `6:45` |  |
+| `alarm3.days` | Days 3 | as `alarm.days` |  |
+| `alarm.snooze` | Snooze | `Off`, `5 min`, `10 min`, `15 min` |  |
 | `coverage` | Record coverage | on / off | Wio Tracker L2 |
 | `coverage.home` | Home | `50.06143,19.93658`, or `none` | Wio Tracker L2 |
 | `coverage.home.radius` | Home radius | `Off`, `250 m`, `500 m`, `1000 m` | Wio Tracker L2 |

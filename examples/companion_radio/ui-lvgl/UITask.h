@@ -296,6 +296,10 @@ public:
   void clockAction(uint8_t act);
   void setAlarm(int which, int v);
   void dismissRing();
+  void snoozeRing();
+  void ringKey();
+  void pickAlarm(int i);
+  void stopSnooze();
   // Sound (SoundScreen.h): the speaker, Settings > Sound, the melody editor
   void playMelody(const char* melody);   // through mute (alarms, previews)
   void stopMelody();

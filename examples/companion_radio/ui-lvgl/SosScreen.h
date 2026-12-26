@@ -357,14 +357,14 @@ void UITask::buildSos() {
   g = group(list, TR("WHILE IT RUNS"));   // until someone answers, and after
   seg = segmented(settingRow(g, TR("Repeat"), nullptr), REPEATS, p->sos_repeat_idx, 200, 32);
   lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_REPEAT);
-  seg = choiceRow(g, TR("Advert"), TR("With each send, and each Repeat gap (5 min with it off)"), ADVERTS, p->sos_advert);
+  seg = segmentedRow(g, TR("Advert"), TR("With each send, and each Repeat gap (5 min with it off)"), ADVERTS, p->sos_advert);
   lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_ADVERT);
   seg = segmented(settingRow(g, TR("Beep"), TR("To be found by")), BEEPS, p->sos_beep_idx, 170, 32);
   lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_BEEP);
   sosValueRow(g, TR("ACK word"), TR("The reply that means received"), p->sos_ack[0] ? p->sos_ack : "-", R_ACK);
 
   g = group(list, TR("OTHERS' SOS"));
-  seg = choiceRow(g, TR("Receive"), TR("Known: contacts, rooms, private channels"), RECEIVES, p->sos_receive);
+  seg = segmentedRow(g, TR("Receive"), TR("Known: contacts, rooms, private channels"), RECEIVES, p->sos_receive);
   lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_RECEIVE);
 
   sosWideButton(list, TR("Test SOS"), LV_PCT(100), 44, theme::SURFACE_2, theme::TEXT, onSosTest);

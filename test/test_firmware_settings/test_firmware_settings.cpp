@@ -57,8 +57,8 @@ std::string other(const std::string& key, const std::vector<std::string>& f) {
       if (f[c] == f[2]) return f[c + 1 < f.size() ? c + 1 : 3];
     return "(" + f[2] + " is none of its choices)";
   }
-  if (key == "alarm.days") return "tue,sat";
-  if (key == "alarm.time") return "07:35";
+  if (startsWith(key, "alarm") && endsWith(key, ".days")) return "tue,sat";
+  if (startsWith(key, "alarm") && endsWith(key, ".time")) return "07:35";
   if (key == "alert.target") return "50.061000,-19.937000 Żółw";
   if (key == "repeater.scopes") return "city";
   if (key == "repeater.radio") return "868.1,125,9,6";

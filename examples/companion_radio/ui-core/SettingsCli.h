@@ -44,6 +44,8 @@ enum XKind : uint8_t { XK_TEXT, XK_LIST, XK_PICK };
   X(XS_DM2, SEC_SOS_TO, "Contact 2", XK_PICK)         X(XS_DM3, SEC_SOS_TO, "Contact 3", XK_PICK) \
   X(XS_MSG, SEC_SOS_TO, "Message", XK_TEXT)           X(XS_ACK, SEC_SOS_RUN, "ACK word", XK_TEXT) \
   X(XA_TIME, SEC_ALARM, "Time", XK_TEXT)              X(XA_DAYS, SEC_ALARM, "Days", XK_LIST) \
+  X(XA_TIME2, SEC_ALARM, "Time 2", XK_TEXT)           X(XA_DAYS2, SEC_ALARM, "Days 2", XK_LIST) \
+  X(XA_TIME3, SEC_ALARM, "Time 3", XK_TEXT)           X(XA_DAYS3, SEC_ALARM, "Days 3", XK_LIST) \
   X(XC_HOME, SEC_COVERAGE, "Home", XK_TEXT) \
   X(XO_TARGET, SEC_LOCATOR, "Target", XK_TEXT) \
   X(XL_TO, SEC_LIVE_SHARE, "Share to", XK_PICK)       X(XL_SCOPE, SEC_LIVE_SHARE, "Scope", XK_PICK) \
@@ -144,7 +146,10 @@ static const Key KEYS[] = {
   KX("sos.msg", XS_MSG), K("sos.repeat", sos_repeat_idx), K("sos.advert", sos_advert), K("sos.beep", sos_beep_idx),
   K("sos.receive", sos_receive),
   KX("sos.ack", XS_ACK),
-  K("alarm", alarm_on), KX("alarm.time", XA_TIME), KX("alarm.days", XA_DAYS),
+  K("alarm", alarms[0].on), KX("alarm.time", XA_TIME), KX("alarm.days", XA_DAYS),
+  K("alarm2", alarms[1].on), KX("alarm2.time", XA_TIME2), KX("alarm2.days", XA_DAYS2),
+  K("alarm3", alarms[2].on), KX("alarm3.time", XA_TIME3), KX("alarm3.days", XA_DAYS3),
+  K("alarm.snooze", alarm_snooze_idx),
 #if defined(ESP32) || defined(SIM_PLATFORM)
   K("coverage", cov_on), KX("coverage.home", XC_HOME), K("coverage.home.radius", cov_home_r), K("coverage.upload", cov_auto),
 #endif
@@ -232,15 +237,20 @@ static uint16_t* xCmdOff(NodePrefs* p, uint8_t id) {
 // empty slot has no name: false). Its mask: of those on.
 // The alarm's days: bit i = 1 << tm_wday, Sunday first.
 static const char* const DAYS[7] = { "sun", "mon", "tue", "wed", "thu", "fri", "sat" };
+// Which alarm a key is of, -1 for none: they come a time and its days at a time.
+static_assert(XA_DAYS3 - XA_TIME + 1 == 2 * NodePrefs::ALARM_COUNT, "a time and days an alarm");
+static int alarmKey(uint8_t id) { return id >= XA_TIME && id <= XA_DAYS3 ? (id - XA_TIME) / 2 : -1; }
+static bool alarmTime(uint8_t id) { return alarmKey(id) >= 0 && (id - XA_TIME) % 2 == 0; }
+static bool alarmDays(uint8_t id) { return alarmKey(id) >= 0 && (id - XA_TIME) % 2 == 1; }
 // The lists of channels by slot: the SOS's, and the channels' own options.
 static bool chanList(uint8_t id) { return id == XS_CHANNELS || (id >= XN_FAV && id <= XN_MEL2); }
 static int xListCount(uint8_t id) {
   if (id == XW_NETS) return s_host && s_host->savedWifiCount() > 0 ? s_host->savedWifiCount() : 0;
   if (id == XT_SCOPES) return the_mesh.scopeList().count;
-  return chanList(id) ? 64 : id == XA_DAYS ? 7 : botcmd::COUNT;
+  return chanList(id) ? 64 : alarmDays(id) ? 7 : botcmd::COUNT;
 }
 static bool xListName(uint8_t id, int i, char* out, size_t n) {
-  if (id == XA_DAYS) { snprintf(out, n, "%s", DAYS[i]); return true; }
+  if (alarmDays(id)) { snprintf(out, n, "%s", DAYS[i]); return true; }
   if (id == XW_NETS) { const char* w = s_host ? s_host->savedWifiName(i) : nullptr; snprintf(out, n, "%s", w ? w : ""); return w != nullptr; }
   if (id == XT_SCOPES) { snprintf(out, n, "%s", the_mesh.scopeList().name((uint8_t)(i + 1))); return true; }
   if (!chanList(id)) { snprintf(out, n, "%s", botcmd::CMDS[i].name); return true; }
@@ -251,7 +261,7 @@ static bool xListName(uint8_t id, int i, char* out, size_t n) {
 }
 static uint64_t xListGet(const NodePrefs* p, uint8_t id) {
   if (id == XS_CHANNELS) return p->sos_ch_mask;
-  if (id == XA_DAYS) return p->alarm_repeat_mask;
+  if (alarmDays(id)) return p->alarms[alarmKey(id)].days;
   if (id == XT_SCOPES) return p->repeat_extra_scope_mask;   // bit i: the scope list's entry i + 1
   if (id == XN_FAV) return p->ch_fav_bitmask;
   if (id == XW_NETS) return xListCount(id) ? ((uint64_t)1 << xListCount(id)) - 1 : 0;   // every one saved
@@ -264,7 +274,7 @@ static uint64_t xListGet(const NodePrefs* p, uint8_t id) {
 }
 static void xListSet(NodePrefs* p, uint8_t id, uint64_t on) {
   if (id == XS_CHANNELS) p->sos_ch_mask = on;
-  else if (id == XA_DAYS) p->alarm_repeat_mask = (uint8_t)(on & 0x7F);
+  else if (alarmDays(id)) p->alarms[alarmKey(id)].days = (uint8_t)(on & 0x7F);
   else if (id == XT_SCOPES) { p->repeat_extra_scope_mask = (uint16_t)on; the_mesh.rebuildRepeatScopes(); }
   else if (id == XN_FAV) p->ch_fav_bitmask = on;
   else if (id == XW_NETS) {   // only forgets: wifi.add adds
@@ -639,7 +649,7 @@ static void xGet(NodePrefs* p, uint8_t id, char* reply, int n, int from = 0) {
     snprintf(reply, n, "> %s,%s,%s,%u,%u", u.name, f, b, (unsigned)u.sf, (unsigned)u.cr);
     return;
   }
-  if (id == XA_TIME) { snprintf(reply, n, "> %02u:%02u", (unsigned)p->alarm_hour, (unsigned)p->alarm_min); return; }
+  if (alarmTime(id)) { const NodePrefs::Alarm& a = p->alarms[alarmKey(id)]; snprintf(reply, n, "> %02u:%02u", (unsigned)a.hour, (unsigned)a.min); return; }
   if (id == XC_HOME) {
     if (!p->cov_home_lat && !p->cov_home_lon) { snprintf(reply, n, "> none"); return; }
     snprintf(reply, n, "> %.6f,%.6f", p->cov_home_lat / 1e6, p->cov_home_lon / 1e6);
@@ -699,12 +709,12 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
       memcpy(u.name, v, nl); u.name[nl] = '\0';
       u.freq = f; u.bw = b; u.sf = (uint8_t)sf; u.cr = (uint8_t)cr;
     }
-  } else if (id == XA_TIME) {   // "7:30" / "07:30"
+  } else if (alarmTime(id)) {   // "7:30" / "07:30"
     char* e;
     const long h = strtol(v, &e, 10);
     const long m = *e == ':' ? strtol(e + 1, &e, 10) : -1;
     if (*e || h < 0 || h > 23 || m < 0 || m > 59) { snprintf(reply, n, "Error, a time as HH:MM"); return; }
-    p->alarm_hour = (uint8_t)h; p->alarm_min = (uint8_t)m;
+    p->alarms[alarmKey(id)].hour = (uint8_t)h; p->alarms[alarmKey(id)].min = (uint8_t)m;
   } else if (id == XC_HOME) {   // "50.06143,19.93658" or none
     if (!strcasecmp(v, "none") || !*v) { p->cov_home_lat = p->cov_home_lon = 0; }
     else {
@@ -758,7 +768,7 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
     const uint64_t was = xListGet(p, id);
     xListSet(p, id, mode == LIST_ONLY ? on : mode == LIST_ADD ? was | on : was & ~on);
   }
-  if (id == XA_TIME || id == XA_DAYS) core.clock.onAlarmChanged();
+  if (alarmKey(id) >= 0) core.clock.onAlarmChanged();
   the_mesh.savePrefs();
   snprintf(reply, n, "OK");
 }
@@ -768,7 +778,7 @@ static void xOpts(NodePrefs* p, uint8_t id, char* reply, int n) {
   int o = snprintf(reply, n, "> %s/%s|%s|", settings::pageTitle(settings::sectionPage(x.section)),
                    settings::sectionTitle(x.section), x.label);
   if (x.kind == XK_TEXT) {
-    int cap = id == XA_TIME ? 6 : id == XC_HOME ? 24 : id == XO_TARGET ? 56 : id == XK_PIN ? 9 : id == XT_RADIO ? 32 : radioPreset(id) ? 48 : id == XW_ADD ? 98 : 0;
+    int cap = alarmTime(id) ? 6 : id == XC_HOME ? 24 : id == XO_TARGET ? 56 : id == XK_PIN ? 9 : id == XT_RADIO ? 32 : radioPreset(id) ? 48 : id == XW_ADD ? 98 : 0;
     if (!cap) xText(p, id, cap);
     snprintf(reply + o, n - o, "#text:%d", cap - 1);
     return;

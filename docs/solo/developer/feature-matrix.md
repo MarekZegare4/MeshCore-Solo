@@ -99,7 +99,7 @@ build flag it needs.
 | Feature | Small | E-ink L | E-ink P | E-ink 4.2" | L2 |
 | --- | --- | --- | --- | --- | --- |
 | Clock set by hand, Time from GPS | Settings › Display, field by field | same | same | same | Time & units, on wheels |
-| Clock tools (alarm, timer, stopwatch) | yes, tenths on the stopwatch | no tenths | no tenths | wide layout | Clock app |
+| Clock tools (3 alarms with snooze, timer, stopwatch) | yes, tenths on the stopwatch | no tenths | no tenths | wide layout | Clock app |
 | Calendar | Clock tools (tight grid) | Clock tools (tight grid) | + under the clock, on the lock screen | + under the clock | in the Clock app |
 | Remote bot, repeater, auto-advert | yes | yes | yes | yes | yes |
 | SOS (experimental) | Tools › SOS, hold Back | same | same | same | SOS app, hold the top button, then a slider |

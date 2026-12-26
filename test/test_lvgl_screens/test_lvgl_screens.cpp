@@ -608,6 +608,51 @@ TEST(LvglScreens, AnSosSetSentAnsweredAndEnded) {
 
 // The clock page as first drawn is the one that stays: the values beside the
 // clock came up in the small font and grew a second later.
+// Three alarms picked by their times, one rung and put off, and given up.
+TEST(LvglScreens, AlarmsAndSnooze) {
+  with("alarms", [] {
+    for (const bool pl : { false, true }) {
+      inPolish(pl);
+      cli("set alarm2.time 06:45");
+      cli("set alarm3.time 09:30");
+      cli("set alarm3.days sat,sun");
+      cli("set alarm.snooze Off");
+      const std::string to = pl ? "-pl" : "";
+      openScreen("clock");
+      tap("06:45");
+      whole();
+      shot("alarm" + to);
+      EXPECT_EQ(get("alarm2"), "off");
+      tapAt(230, 100);   // the switch
+      cli("set alarm.snooze 10 min");
+      openScreen("clock");
+      whole();
+      shot("alarm-snooze" + to);
+      cli("set tz.offset 0");
+      const uint32_t at = deviceTime() / 60 + 1;
+      char hm[8];
+      snprintf(hm, sizeof(hm), "%02u:%02u", (unsigned)(at / 60 % 24), (unsigned)(at % 60));
+      cli(std::string("set alarm.time ") + hm);
+      cli("set alarm on");
+      const char* snooze = pl ? "Drzemka 10" : "Snooze 10";
+      for (int i = 0; i < 80 && !there(snooze); i++) pass(1000, 100);
+      ASSERT_TRUE(there(snooze));
+      whole();
+      shot("alarm-rings" + to);
+      tap(snooze);
+      EXPECT_FALSE(there(snooze));
+      cli("screen on");
+      openScreen("clock");
+      EXPECT_TRUE(there(pl ? "Zadzwoni znowu za 10 min" : "Rings again in 10 min"));
+      whole();
+      shot("alarm-put-off" + to);
+      tap("Stop");
+      EXPECT_TRUE(there(pl ? "Budzik wyłączony" : "Alarm stopped"));
+      EXPECT_FALSE(there(pl ? "Zadzwoni znowu" : "Rings again"));
+    }
+  });
+}
+
 TEST(LvglScreens, TheClocksFieldsComeUpInTheirSize) {
   with("clock fields", [] {
     auto fonts = [] {

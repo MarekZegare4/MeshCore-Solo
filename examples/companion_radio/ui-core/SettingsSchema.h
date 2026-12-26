@@ -301,6 +301,7 @@ static void optSosCountdown(uint8_t v, char* b, int n, const NodePrefs&) { fmtSe
 static void optSosRepeat(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::sosRepeatMins(v) * 60, TRN("Off")); }
 static void optSosBeep(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::sosBeepSecs(v), TRN("Off")); }
 static void optSosAdvert(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, i18n::tr(NodePrefs::sosAdvertLabel(v))); }
+static void optSnooze(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::alarmSnoozeMins(v) * 60, TRN("Off")); }
 static void optSosReceive(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, i18n::tr(NodePrefs::sosReceiveLabel(v))); }
 
 // The tools': coverage's home radius, the GPIO pins' modes.
@@ -592,7 +593,10 @@ static const Setting ALL[] = {
   IDX("Beep", "To be found by", SEC_SOS_RUN, sos_beep_idx, NodePrefs::SOS_BEEP_COUNT, optSosBeep, nullptr),
   IDX("Receive", "Known: contacts, rooms, private channels", SEC_SOS_RX, sos_receive, NodePrefs::SOS_RX_COUNT, optSosReceive, nullptr),
 
-  SW("Alarm", "Rings at its time (alarm.time)", SEC_ALARM, alarm_on, applyAlarm),
+  SW("Alarm", "Rings at its time (alarm.time)", SEC_ALARM, alarms[0].on, applyAlarm),
+  SW("Alarm 2", nullptr, SEC_ALARM, alarms[1].on, applyAlarm),
+  SW("Alarm 3", nullptr, SEC_ALARM, alarms[2].on, applyAlarm),
+  IDX("Snooze", "Rings again after this long", SEC_ALARM, alarm_snooze_idx, NodePrefs::ALARM_SNOOZE_COUNT, optSnooze, nullptr),
 #if defined(ESP32) || defined(SIM_PLATFORM)   // only where a frontend begins the recorder (SettingsCli: coverageKey)
   SW("Record coverage", "Off: nothing is recorded or sent", SEC_COVERAGE, cov_on, applyCoverage),
   IDX("Home radius", "Nothing recorded this close to home", SEC_COVERAGE, cov_home_r,

@@ -438,10 +438,13 @@ static void sanitize(NodePrefs& p) {
   flag(p.trail_autosave_lowbatt, 0);
   if ((p.route_follow & 0x7F) > 32) p.route_follow = 0;   // a slot; RouteGuide checks it's there
   if (p.gps_avg_idx >= NodePrefs::GPS_AVG_COUNT) p.gps_avg_idx = 0;
-  flag(p.alarm_on, 0);
-  if (p.alarm_hour > 23) p.alarm_hour = 0;
-  if (p.alarm_min > 59) p.alarm_min = 0;
-  p.alarm_repeat_mask &= NodePrefs::ALARM_REPEAT_DAILY;   // any days, not only the menu's sets
+  for (NodePrefs::Alarm& a : p.alarms) {
+    flag(a.on, 0);
+    if (a.hour > 23) a.hour = 0;
+    if (a.min > 59) a.min = 0;
+    a.days &= NodePrefs::ALARM_REPEAT_DAILY;   // any days, not only the menu's sets
+  }
+  if (p.alarm_snooze_idx >= NodePrefs::ALARM_SNOOZE_COUNT) p.alarm_snooze_idx = 0;
   flag(p.keyboard_type, 0);
   if (p.keyboard_alt_alphabet >= NodePrefs::KB_ALPHABET_COUNT) p.keyboard_alt_alphabet = 0;
   if (p.keyboard_main_alphabet >= NodePrefs::KB_ALPHABET_COUNT) p.keyboard_main_alphabet = 0;

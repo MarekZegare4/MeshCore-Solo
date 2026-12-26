@@ -662,7 +662,7 @@ class HomeScreen : public UIScreen {
     const Sicon icons[] = {
       { _task->isBluetoothEnabled() && _task->isBLEConnected(),       &ICON_BLUETOOTH },
       { gps_on,                                                    gps_fix ? &ICON_GPS : &ICON_GPS_SEARCH },
-      { _node_prefs && _node_prefs->alarm_on,                      &ICON_ALARM },
+      { _task->core().clock.armed(),                               &ICON_ALARM },
       { mute_on,                                                   &ICON_MUTE },
       { _node_prefs && _node_prefs->advert_auto_interval_sec > 0,  &ICON_ADVERT },
       { _task->trail().isActive(),                                 &ICON_TRAIL },
@@ -1097,8 +1097,7 @@ public:
   // marks: the repeat days, or a one-shot's next (today or tomorrow).
   uint32_t alarmDays(const struct tm& t) const {
     if (!_node_prefs) return 0;
-    return calmath::alarmDays(t, _node_prefs->alarm_on, _node_prefs->alarm_repeat_mask,
-                              _node_prefs->alarm_hour, _node_prefs->alarm_min);
+    return _task->core().clock.alarmDays(t);
   }
 
   // ── Clock page: the big clock, a seconds bar under it, the date, and the
@@ -1142,7 +1141,7 @@ public:
       }
       // Alarm armed: the bell at the bar's left end (the status bar, which
       // shows it everywhere else, is hidden on this page).
-      if (_node_prefs && _node_prefs->alarm_on) miniIconDrawTop(d, W / 32, bar_y - 2, ICON_ALARM);
+      if (_task->core().clock.armed()) miniIconDrawTop(d, W / 32, bar_y - 2, ICON_ALARM);
       date_y = y + bc.h + bar + 1;
     }
     char buf[24];
@@ -1281,8 +1280,9 @@ public:
     };
     if (unread > 0)
       textfit::fmt(add(&ICON_PG_MSG, TR("Messages")), sizeof(rows[0].value), TR("%d%s new"), unread, _task->getAnyUnreadOverflow() ? "+" : "");
-    if (_node_prefs && _node_prefs->alarm_on)
-      snprintf(add(&ICON_ALARM, TR("Alarm")), sizeof(rows[0].value), "%02d:%02d", _node_prefs->alarm_hour, _node_prefs->alarm_min);
+    const int alarm = _task->core().clock.nextAlarm();
+    if (alarm >= 0)
+      snprintf(add(&ICON_ALARM, TR("Alarm")), sizeof(rows[0].value), "%02d:%02d", _node_prefs->alarms[alarm].hour, _node_prefs->alarms[alarm].min);
     uint8_t fields[3];
     const int nf = clockFields(fields);
     if (nf) refresh_sensors();

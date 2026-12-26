@@ -1128,7 +1128,7 @@ static lv_obj_t* segmented(lv_obj_t* parent, const char** map, int sel, int w, i
 
 // A setting of a group with choices too wide to sit beside its hint: the title
 // and the hint across the card, the choices under them. Returns the choices.
-static lv_obj_t* choiceRow(lv_obj_t* card, const char* text, const char* hint, const char** map, int sel) {
+static lv_obj_t* segmentedRow(lv_obj_t* card, const char* text, const char* hint, const char** map, int sel) {
   lv_obj_t* row = groupLine(card, false);
   lv_obj_set_flex_flow(row, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);

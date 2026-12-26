@@ -26,6 +26,9 @@ static lv_obj_t* s_ring_lbl = nullptr;
 static lv_obj_t* s_alarm_sw = nullptr;     // follows a time change (setting it arms the alarm)
 
 static struct tm s_cal_tm;    // the day the calendar was drawn for (local)
+static uint8_t s_alarm = 0;       // the one the Alarm tab shows
+static lv_obj_t* s_alarm_pick = nullptr;   // ... picked by its time
+static bool s_snoozed = false;    // the tab was built with one put off
 static uint8_t s_alarm_days = 0;  // the days as the Alarm tab found them: "Some days" picked again
 static uint32_t s_cal_marks = 0;  // its alarm days, bit (day - 1)
 static lv_obj_t* s_cal = nullptr;
@@ -268,6 +271,25 @@ static void onAlarmSwitch(lv_event_t* e) {
 static void onAlarmRepeat(lv_event_t* e) {
   s_ui->setAlarm(3, choiceSelected((lv_obj_t*)lv_event_get_target(e)));
 }
+// The alarms by their times. segmented()'s copy of the texts is the matrix's
+// own, and a time is always as long as the "00:00" it was made with.
+static void alarmPickTimes(lv_obj_t* m, const NodePrefs* p) {
+  for (int i = 0; i < NodePrefs::ALARM_COUNT; i++)
+    snprintf((char*)lv_buttonmatrix_get_button_text(m, i), 6, "%02u:%02u", (unsigned)(p->alarms[i].hour % 24), (unsigned)(p->alarms[i].min % 60));
+  lv_obj_invalidate(m);
+}
+// One that is off, dimmer.
+static void onAlarmPickDraw(lv_event_t* e) {
+  lv_draw_task_t* t = lv_event_get_draw_task(e);
+  const lv_draw_dsc_base_t* b = (const lv_draw_dsc_base_t*)lv_draw_task_get_draw_dsc(t);
+  if (!b || b->part != LV_PART_ITEMS || b->id1 >= NodePrefs::ALARM_COUNT || b->id1 == clockview::s_alarm) return;
+  lv_draw_label_dsc_t* l = lv_draw_task_get_label_dsc(t);
+  if (l && !the_mesh.getNodePrefs()->alarms[b->id1].on) l->color = lv_color_hex(theme::TEXT_MUTED);
+}
+static void onAlarmPick(lv_event_t* e) { s_ui->pickAlarm((int)lv_buttonmatrix_get_selected_button((lv_obj_t*)lv_event_get_target(e))); }
+static void onSnoozePick(lv_event_t* e) { s_ui->setAlarm(4, choiceSelected((lv_obj_t*)lv_event_get_target(e))); }
+static void onSnoozeStop(lv_event_t* e) { (void)e; s_ui->stopSnooze(); }
+static void onRingSnooze(lv_event_t* e) { (void)e; s_ui->snoozeRing(); }
 static void onTimerWheel(lv_event_t* e) {
   int v = clockview::wheelValue((lv_obj_t*)lv_event_get_target(e));
   switch ((uintptr_t)lv_event_get_user_data(e)) {
@@ -293,7 +315,7 @@ void UITask::buildClock() {
   lv_obj_t* body = newScreen(TR("Clock"), true);
   lv_obj_set_style_pad_row(body, 6, 0);
   lv_obj_set_scrollable(body, false);
-  s_big = s_go_lbl = s_alarm_sw = s_cal = nullptr;
+  s_big = s_go_lbl = s_alarm_sw = s_alarm_pick = s_cal = nullptr;
 
   // Tabs
   static const char* TABS[TAB_COUNT + 1] = { TRN("Alarm"), TRN("Timer"), TRN("Stopwatch"), TRN("Calendar"), "" };
@@ -301,10 +323,18 @@ void UITask::buildClock() {
   lv_obj_add_event_cb(tabs, onClockTab, LV_EVENT_VALUE_CHANGED, NULL);
 
   if (s_tab == TAB_ALARM) {
+    const NodePrefs::Alarm& a = _prefs->alarms[s_alarm];
+    static const char* PICKS[NodePrefs::ALARM_COUNT + 1] = { "00:00", "00:00", "00:00", "" };
+    lv_obj_set_style_pad_row(body, 4, 0);   // four rows, just in
+    s_alarm_pick = segmented(body, PICKS, s_alarm, LV_PCT(100), 28);
+    alarmPickTimes(s_alarm_pick, _prefs);
+    lv_obj_add_event_cb(s_alarm_pick, onAlarmPick, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_add_event_cb(s_alarm_pick, onAlarmPickDraw, LV_EVENT_DRAW_TASK_ADDED, NULL);
+    lv_obj_set_send_draw_task_events(s_alarm_pick, true);
     lv_obj_t* r = centerRow(body);
-    wheel(r, 24, _prefs->alarm_hour % 24, onAlarmWheel, 0);
+    wheel(r, 24, a.hour % 24, onAlarmWheel, 0);
     colon(r);
-    wheel(r, 60, _prefs->alarm_min % 60, onAlarmWheel, 1);
+    wheel(r, 60, a.min % 60, onAlarmWheel, 1);
     lv_obj_t* col = lv_obj_create(r);
     styleSurface(col, theme::BG);
     lv_obj_set_scrollable(col, false);
@@ -317,23 +347,50 @@ void UITask::buildClock() {
     lv_obj_set_flex_align(on, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(on, 8, 0);
     lv_obj_set_style_pad_bottom(on, 4, 0);
-    lv_obj_t* sw = s_alarm_sw = switchCreate(on, _prefs->alarm_on, nullptr, nullptr);
+    lv_obj_t* sw = s_alarm_sw = switchCreate(on, a.on, nullptr, nullptr);
     label(on, TR("Alarm on"), THEME_FONT_SMALL, theme::TEXT_MUTED);
     lv_obj_add_event_cb(sw, onAlarmSwitch, LV_EVENT_VALUE_CHANGED, NULL);
-    label(col, TR("Repeat"), THEME_FONT_SMALL, theme::TEXT_MUTED);
     char opts[96];
     int o = 0;
-    const uint8_t now = NodePrefs::alarmRepeatIdxForMask(_prefs->alarm_repeat_mask);
-    s_alarm_days = _prefs->alarm_repeat_mask;
+    const uint8_t now = NodePrefs::alarmRepeatIdxForMask(a.days);
+    s_alarm_days = a.days;
     const uint8_t n = NodePrefs::ALARM_REPEAT_COUNT + (now == NodePrefs::ALARM_REPEAT_OTHER);   // "Some days" only when it is so
     for (uint8_t i = 0; i < n; i++)
       o += textfit::fmt(opts + o, sizeof(opts) - o, "%s%s", i ? "\n" : "", i18n::tr(NodePrefs::alarmRepeatLabel(i)));
     lv_obj_t* dd = choiceCreate(col, opts, now, TR("Repeat"));
     lv_obj_set_width(dd, 112);
     lv_obj_add_event_cb(dd, onAlarmRepeat, LV_EVENT_VALUE_CHANGED, NULL);
-    bool synced = rtc_clock.getCurrentTime() > 1000000000UL;
-    label(body, synced ? TR("Rings at this local time (Settings time zone).") : TR("The clock isn't set yet: the alarm waits for a time sync."),
-          THEME_FONT_SMALL, theme::TEXT_MUTED);
+    // Below: one put off and the way to give it up, or what Snooze is set to.
+    s_snoozed = _core->clock.snoozed();
+    if (rtc_clock.getCurrentTime() <= 1000000000UL) {
+      label(body, TR("The clock isn't set: alarms wait for a time sync."), THEME_FONT_SMALL, theme::TEXT_MUTED);
+      return;
+    }
+    lv_obj_t* foot = centerRow(body);
+    if (s_snoozed) {
+      s_big = label(foot, "", THEME_FONT_BODY, theme::ACCENT);
+      lv_obj_t* stop = lv_button_create(foot);
+      lv_obj_set_size(stop, LV_SIZE_CONTENT, 28);
+      lv_obj_set_style_shadow_width(stop, 0, 0);
+      lv_obj_set_style_radius(stop, theme::RADIUS, 0);
+      lv_obj_set_style_bg_color(stop, lv_color_hex(theme::SURFACE_2), 0);
+      lv_obj_add_event_cb(stop, onSnoozeStop, LV_EVENT_CLICKED, NULL);
+      lv_obj_center(label(stop, TR("Stop"), THEME_FONT_BODY, theme::TEXT));
+      refreshClock();
+    } else {
+      label(foot, TR("Snooze"), THEME_FONT_BODY, theme::TEXT);
+      char mins[64];
+      o = 0;
+      for (uint8_t i = 0; i < NodePrefs::ALARM_SNOOZE_COUNT; i++) {
+        const int m = NodePrefs::alarmSnoozeMins(i);
+        if (i) o += textfit::fmt(mins + o, sizeof(mins) - o, "\n");
+        if (m) o += textfit::fmt(mins + o, sizeof(mins) - o, TR("%u min"), (unsigned)m);
+        else   o += textfit::fmt(mins + o, sizeof(mins) - o, "%s", TR("Off"));
+      }
+      lv_obj_t* pick = choiceCreate(foot, mins, _prefs->alarm_snooze_idx, TR("Snooze"));
+      lv_obj_set_style_pad_ver(pick, 4, 0);
+      lv_obj_add_event_cb(pick, onSnoozePick, LV_EVENT_VALUE_CHANGED, NULL);
+    }
     return;
   }
 
@@ -350,7 +407,7 @@ void UITask::buildClock() {
     textfit::fmt(title, sizeof(title), "%s %d", i18n::tr(LONG_MONTHS[t.tm_mon]), t.tm_year + 1900);
     if (_header) lv_obj_align(label(_header, title, THEME_FONT_TITLE, theme::TEXT_MUTED), LV_ALIGN_RIGHT_MID, -theme::PAD, 0);
     s_cal_tm = t;
-    s_cal_marks = calmath::alarmDays(t, _prefs->alarm_on, _prefs->alarm_repeat_mask, _prefs->alarm_hour, _prefs->alarm_min);
+    s_cal_marks = _core->clock.alarmDays(t);
     s_cal = lv_obj_create(body);
     lv_obj_remove_style_all(s_cal);
     lv_obj_set_clickable(s_cal, false);
@@ -406,11 +463,20 @@ void UITask::buildClock() {
 // From loop() while SCR_CLOCK is shown: the running readouts.
 void UITask::refreshClock() {
   using namespace clockview;
+  if (s_tab == TAB_ALARM) {
+    if (_core->clock.snoozed() != s_snoozed) { buildClock(); return; }
+    if (s_snoozed && s_big) {
+      char b[40];
+      textfit::fmt(b, sizeof(b), TR("Rings again in %d min"), _core->clock.snoozeLeftMins());
+      setText(s_big, b);
+    }
+    return;
+  }
   if (s_tab == TAB_CALENDAR) {   // past midnight, or the alarm changed: a new day to box or mark
     struct tm t;
     if (s_cal && localTime(_prefs, t)
         && (t.tm_mday != s_cal_tm.tm_mday || t.tm_mon != s_cal_tm.tm_mon
-            || calmath::alarmDays(t, _prefs->alarm_on, _prefs->alarm_repeat_mask, _prefs->alarm_hour, _prefs->alarm_min) != s_cal_marks))
+            || _core->clock.alarmDays(t) != s_cal_marks))
       buildClock();
     return;
   }
@@ -451,23 +517,48 @@ void UITask::clockAction(uint8_t act) {
   }
 }
 
-// which: 0 hour, 1 minute, 2 on/off, 3 repeat preset.
+void UITask::pickAlarm(int i) {
+  if (i < 0 || i >= NodePrefs::ALARM_COUNT) return;
+  clockview::s_alarm = (uint8_t)i;
+  buildClock();
+}
+void UITask::stopSnooze() {
+  _core->clock.cancelSnooze();
+  showToast(TR("Alarm stopped"));
+  buildClock();
+}
+
+// which: 0 hour, 1 minute, 2 on/off, 3 repeat preset, of the alarm shown; 4 Snooze.
 void UITask::setAlarm(int which, int v) {
   if (!_prefs) return;
+  NodePrefs::Alarm& a = _prefs->alarms[clockview::s_alarm];
   switch (which) {
-    case 0: _prefs->alarm_hour = (uint8_t)v; _prefs->alarm_on = 1; break;   // setting a time arms it
-    case 1: _prefs->alarm_min = (uint8_t)v;  _prefs->alarm_on = 1; break;
-    case 2: _prefs->alarm_on = (uint8_t)v; break;
+    case 0: a.hour = (uint8_t)v; a.on = 1; break;   // setting a time arms it
+    case 1: a.min = (uint8_t)v;  a.on = 1; break;
+    case 2: a.on = (uint8_t)v; break;
     case 3:
-      _prefs->alarm_repeat_mask = v == NodePrefs::ALARM_REPEAT_OTHER ? clockview::s_alarm_days : NodePrefs::alarmRepeatMaskForIdx((uint8_t)v);
+      a.days = v == NodePrefs::ALARM_REPEAT_OTHER ? clockview::s_alarm_days : NodePrefs::alarmRepeatMaskForIdx((uint8_t)v);
       break;
+    case 4: _prefs->alarm_snooze_idx = (uint8_t)v; prefsSave(); return;
   }
   _core->clock.onAlarmChanged();
   prefsSave();
   if (which < 2 && clockview::s_alarm_sw) lv_obj_add_state(clockview::s_alarm_sw, LV_STATE_CHECKED);
+  if (clockview::s_alarm_pick) alarmPickTimes(clockview::s_alarm_pick, _prefs);
 }
 
 // ── Ring card (any screen) ────────────────────────────────────────────────────
+
+static lv_obj_t* ringButton(const char* text, int32_t w, int32_t h, lv_event_cb_t cb) {
+  lv_obj_t* b = lv_button_create(clockview::s_ring);
+  lv_obj_set_size(b, w, h);
+  lv_obj_set_style_shadow_width(b, 0, 0);
+  lv_obj_set_style_radius(b, theme::RADIUS, 0);
+  lv_obj_set_style_bg_color(b, lv_color_hex(theme::SURFACE_2), 0);
+  lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
+  lv_obj_center(label(b, text, THEME_FONT_LARGE, theme::TEXT));
+  return b;
+}
 
 void UITask::showRing(const char* text) {
   using namespace clockview;
@@ -485,13 +576,15 @@ void UITask::showRing(const char* text) {
   const bool sos = _core->clock.isSosRinging();
   label(s_ring, sos ? LV_SYMBOL_WARNING : LV_SYMBOL_BELL, THEME_FONT_LARGE, sos ? theme::FAIL : theme::ACCENT);
   s_ring_lbl = label(s_ring, "", THEME_FONT_LARGE, theme::TEXT);
-  lv_obj_t* b = lv_button_create(s_ring);
-  lv_obj_set_size(b, 200, 56);
-  lv_obj_set_style_shadow_width(b, 0, 0);
-  lv_obj_set_style_radius(b, theme::RADIUS, 0);
-  lv_obj_add_event_cb(b, onRingDismiss, LV_EVENT_CLICKED, NULL);
-  lv_obj_center(label(b, TR("Dismiss"), THEME_FONT_LARGE, theme::TEXT));
-  stylePrimary(b);
+  // Snooze, the larger, first: it's what a hand half asleep should find.
+  const bool snooze = _core->clock.canSnooze();
+  if (snooze) {
+    char t[32];
+    textfit::fmt(t, sizeof(t), TR("Snooze %d min"), (int)_core->clock.snoozeMins());
+    stylePrimary(ringButton(t, 240, 64, onRingSnooze));
+  }
+  lv_obj_t* b = ringButton(snooze ? TR("Stop") : TR("Dismiss"), snooze ? 240 : 200, snooze ? 44 : 56, onRingDismiss);
+  if (!snooze) stylePrimary(b);
   lv_label_set_text(s_ring_lbl, text);
   lv_obj_set_hidden(s_ring, false);
   lv_obj_move_foreground(s_ring);   // over the lock screen too
@@ -501,6 +594,19 @@ void UITask::dismissRing() {
   stopMelody();
   _core->clock.dismissRing();
   hideRing();
+}
+
+void UITask::snoozeRing() {
+  stopMelody();
+  _core->clock.snooze();
+  hideRing();
+  char t[32];
+  textfit::fmt(t, sizeof(t), TR("Snoozed: %d min"), (int)_core->clock.snoozeMins());
+  showToast(t);
+}
+// A physical button while something rings.
+void UITask::ringKey() {
+  if (_core->clock.canSnooze()) snoozeRing(); else dismissRing();
 }
 
 void UITask::hideRing() {

@@ -358,6 +358,13 @@ bool UITask::isTimerRunning() const           { return _core->clock.isTimerRunni
 uint32_t UITask::timerRemainingMs() const     { return _core->clock.timerRemainingMs(); }
 bool UITask::isRinging() const                { return _core->clock.isRinging(); }
 void UITask::dismissRing()                    { stopMelody(); _core->clock.dismissRing(); clearAlert(); }
+void UITask::snoozeRing() {
+  stopMelody();
+  _core->clock.snooze();
+  char text[32];
+  textfit::fmt(text, sizeof(text), TR("Snoozed: %d min"), (int)_core->clock.snoozeMins());
+  showAlert(text, 2500);
+}
 
 void UITask::tickCore() {
   _core->loop();
@@ -523,7 +530,14 @@ void UITask::drainCoreEvents() {
     switch (ev.type) {
     case UiEventType::ClockAlert:
       wakeForAlarm();
-      showAlert(ev.text, ClockEngine::RING_MS);
+      if (_core->clock.canSnooze()) {
+        char text[sizeof(_alert)];
+        textfit::fmt(text, sizeof(text), "%s\n%s\n%s", ev.text, oneButtonUi() ? TR("Click: snooze") : TR("Any key: snooze"),
+                     oneButtonUi() ? TR("Hold: stop") : TR("Back: stop"));
+        showAlert(text, ClockEngine::RING_MS);
+      } else {
+        showAlert(ev.text, ClockEngine::RING_MS);
+      }
       playMelody(soundctl::MEL_ALARM);
       break;
     case UiEventType::ClockRingEnded:
@@ -1704,7 +1718,7 @@ void UITask::pollInput() {
   if (back_ev == BUTTON_EVENT_CLICK) {
     _ob_used = true;
     if (_ob_edit) { _ob_edit = false; checkDisplayOn(0); _next_refresh = 0; }
-    else enqueueKey(checkDisplayOn(_locked ? KEY_STEP : KEY_CANCEL));
+    else enqueueKey(checkDisplayOn(_locked && !_core->clock.canSnooze() ? KEY_STEP : KEY_CANCEL));
   } else if (back_ev == BUTTON_EVENT_LONG_PRESS && _display && _display->hasFrontlight()) {
     const bool was_on = _display->isOn();
     checkDisplayOn(0);
@@ -1892,10 +1906,14 @@ void UITask::loop() {
   _kb.one_button = oneButtonUi();   // the keyboard as the strip (KeyboardWidget::stripKey); not with a CardKB
   pollInput();
 
-  // A ringing alarm/timer is dismissed by ANY key, even when locked or on another
+  // A ringing alarm/timer is dismissed by ANY key (with Snooze an alarm by Back,
+  // and put off by any other), even when locked or on another
   // screen — and the queued keys are swallowed so they don't also act on the view.
   if (_kq_head != _kq_tail && isRinging()) {
-    dismissRing();
+    char k = 0;
+    dequeueKey(k);
+    if (_core->clock.canSnooze() && k != KEY_CANCEL) snoozeRing();
+    else dismissRing();
     _kq_head = _kq_tail = 0;
     _next_refresh = 0;
     // Locked: wakeForAlarm() held the wake window open for the whole ring;
@@ -2304,6 +2322,10 @@ void UITask::oneButtonGesture(OneButton::Gesture g) {
   _ob_used = true;
   if (_remote_keys) { _remote_keys = false; _next_refresh = 0; }   // the button again: its own UI
   if (g == OneButton::HOLD_SOS) { checkDisplayOn(0); onBackHeld(); return; }   // as Back held on a joystick board
+  if (_core->clock.canSnooze()) {   // locked or in an edit too
+    enqueueKey(checkDisplayOn(g == OneButton::CLICK ? KEY_STEP : KEY_CANCEL));
+    return;
+  }
   if (_locked && !_unlock_kb) {
     if (g == OneButton::VERY_LONG) {
       checkDisplayOn(0);

@@ -103,7 +103,9 @@ on `OK` when done.
   opens the menu, with the length, the tempo, **Save & Exit** and
   **Discard**; a hold on Duration or BPM changes it. Or write the melody in
   the configurator.
-- **Clock tools**: the alarm and the timer are digit editors (above); the
+- **Clock tools**: an alarm's time and the timer are digit editors (above); a
+  ringing alarm with **Snooze** on: a click puts it off, a double click or a hold
+  stops it, on a locked device too; the
   stopwatch starts and stops with a hold, a click resets it.
 - **Lock screen**: any press wakes the screen; **hold 2 s** unlocks (with a
   PIN set, the PIN strip comes up).
