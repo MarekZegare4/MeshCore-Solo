@@ -56,6 +56,11 @@ firmware's `dev`: they run there on every push and once a week. After changing a
 frame, a CLI reply or the backup's format, run them with the program built here:
 `pio run -e sim_device`, then `node tests/run.mjs dev-` there.
 
+`python3 tools/coverage.py` (two minutes) measures which lines the tests run;
+GitHub puts the same table on the page of each run of *Run Unit Tests*, every
+line in its `coverage` file. It shows where no test looks. There is no
+percentage to reach: a line that ran isn't yet a line checked.
+
 ### Tables in the docs
 
 Some are written by the tools: the boards and their features

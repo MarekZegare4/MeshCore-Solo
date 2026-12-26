@@ -32,6 +32,9 @@ extern "C" void sim_hold_clock(uint32_t from);
 extern "C" int sim_radio_poll_tx(uint8_t* out, int max_len);
 extern "C" void sim_radio_inject_rx(const uint8_t* data, int len);
 extern "C" void sim_radio_set_snr(float snr);
+#ifdef COVERAGE
+extern "C" void __gcov_dump(void);
+#endif
 
 namespace fw {
 
@@ -256,6 +259,9 @@ inline void device(const char* what, Use use) {
     const bool failed = ::testing::Test::HasFailure();
     std::cout.flush();
     fflush(stdout);
+#ifdef COVERAGE   // tools/coverage.py: what ran is written at exit(), which this isn't
+    __gcov_dump();
+#endif
     _exit(failed ? 1 : 0);
   }
   int status = 0;

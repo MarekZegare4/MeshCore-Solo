@@ -11,6 +11,7 @@ Helper scripts that run on your computer, not on the device.
 | `langpack.py` | put a language pack on the device (made from `po/<code>.po`), see which one it has, take it off |
 | `i18n.py` | the UI's texts: extract them, check the translations, make the language packs |
 | `config.py` | the whole configuration to a JSON backup and back; the melodies (RTTTL); the order of Home's pages; waypoints from a GPX |
+| `coverage.py` | which lines of the firmware the tests on the computer run |
 | `hwtest.py` | tests on a device plugged in: builds and flashes a firmware, then drives it over USB and checks what it does |
 | `check.py` | every check a change goes through before a commit: translations, board descriptions, docs, compiler warnings, the native tests ([how a change goes](../docs/solo/developer/workflow.md)) |
 | `memwatch.py` | the L2's memory, live, on a build with the test hooks |

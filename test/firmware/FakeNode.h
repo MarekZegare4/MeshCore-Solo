@@ -12,6 +12,7 @@
 //   node.password = "pw";  node.on("get name", "> Hill");
 //   node.dm("hello");  node.texts;       // plain messages, both ways
 //   node.serve();                        // the device's packets to it answered
+//   node.request({ 3, 0 });  node.serve();  node.responses;   // the other way round
 
 #include "Harness.h"
 
@@ -46,6 +47,15 @@ public:
   std::vector<uint8_t> route, back;
   uint8_t hash_size = 1;
   int discoveries = 0;                            // the discovery floods it got
+  // Any request (its body, after the tag) answered with these bytes, under
+  // `answer_tag` when set; before the discovery above.
+  std::function<std::vector<uint8_t>(const std::vector<uint8_t>&)> asked;
+  uint32_t answer_tag = 0;
+  // The device's answers to request(): the tag it was asked under, then the
+  // rest (as decrypted, zeroes to the cipher's block). `returned`: the way the
+  // flood went, given back with the last one.
+  std::vector<std::vector<uint8_t>> responses;
+  std::vector<uint8_t> returned;
 
   explicit FakeNode(uint32_t seed, const char* name) : _name(name) {
     struct Seeded : mesh::RNG {
@@ -69,6 +79,7 @@ public:
 
   // A contact (a repeater by default) added as the app adds one.
   uint8_t add(uint8_t type = ADV_REPEATER) {
+    _room = type == ADV_ROOM;
     Frame f{ CMD_ADD_UPDATE_CONTACT };
     f.insert(f.end(), _id.pub_key, _id.pub_key + PUB_KEY_SIZE);
     f.push_back(type);
@@ -113,6 +124,25 @@ public:
     payload(PAYLOAD_TYPE_TXT_MSG, d);
   }
 
+  // A request of the device (REQ_TYPE_*, its data); heard straight, or as a
+  // flood by those repeaters. Returns its tag.
+  uint32_t request(const std::vector<uint8_t>& body, const std::vector<uint8_t>* flood = nullptr) {
+    knowDevice();
+    const uint32_t tag = deviceTime() + ++_sent;
+    std::vector<uint8_t> d(4);
+    memcpy(d.data(), &tag, 4);
+    d.insert(d.end(), body.begin(), body.end());
+    send(PAYLOAD_TYPE_REQ, d.data(), d.size(), flood);
+    return tag;
+  }
+  // An answer nobody asked for, under that tag.
+  void respond(uint32_t tag, const std::vector<uint8_t>& body) {
+    std::vector<uint8_t> d(4);
+    memcpy(d.data(), &tag, 4);
+    d.insert(d.end(), body.begin(), body.end());
+    payload(PAYLOAD_TYPE_RESPONSE, d);
+  }
+
   // Any bytes, encrypted for the device as this node's.
   void payload(uint8_t type, const std::vector<uint8_t>& d) {
     knowDevice();
@@ -120,14 +150,15 @@ public:
   }
 
   // An advert heard straight (a zero-hop flood): this node's name, type and,
-  // unless both are 0, position.
-  void advert(uint8_t type, double lat = 0, double lon = 0) {
+  // unless both are 0, position; or relayed by those (one-byte hashes).
+  void advert(uint8_t type, double lat = 0, double lon = 0, const std::vector<uint8_t>& by = {}) {
     uint8_t app[MAX_ADVERT_DATA_SIZE];
     AdvertDataBuilder b = lat || lon ? AdvertDataBuilder(type, _name.c_str(), lat, lon) : AdvertDataBuilder(type, _name.c_str());
     const uint8_t app_len = b.encodeTo(app);
     mesh::Packet p;
     p.header = (PAYLOAD_TYPE_ADVERT << PH_TYPE_SHIFT) | ROUTE_TYPE_FLOOD;
-    p.path_len = 0;
+    p.path_len = (uint8_t)by.size();
+    memcpy(p.path, by.data(), by.size());
     int len = 0;
     memcpy(&p.payload[len], _id.pub_key, PUB_KEY_SIZE); len += PUB_KEY_SIZE;
     const uint32_t ts = deviceTime() + ++_sent;
@@ -165,8 +196,9 @@ public:
       _id.calcSharedSecret(_secret, _dev_pub);
       uint8_t data[MAX_PACKET_PAYLOAD + 1] = {};
       const int n = mesh::Utils::MACThenDecrypt(_secret, data, &p.payload[1 + PUB_KEY_SIZE], p.payload_len - 1 - PUB_KEY_SIZE);
-      if (n < 4) return false;
-      const std::string pw((const char*)&data[4], strnlen((const char*)&data[4], n - 4));
+      const int at = _room ? 8 : 4;   // a room is also told since when to send its posts
+      if (n < at) return false;
+      const std::string pw((const char*)&data[at], strnlen((const char*)&data[at], n - at));
       logins.push_back(pw);
       if (!answer || pw != password) return true;
       uint8_t r[13];
@@ -220,6 +252,13 @@ public:
       if (p.payload[1] != _dev_pub[0]) return false;
       uint8_t data[MAX_PACKET_PAYLOAD + 1] = {};
       const int n = mesh::Utils::MACThenDecrypt(_secret, data, &p.payload[2], p.payload_len - 2);
+      if (n >= 5 && asked) {
+        uint32_t tag;
+        memcpy(&tag, data, 4);
+        const std::vector<uint8_t> d = asked(std::vector<uint8_t>(data + 4, data + n));
+        if (answer) respond(answer_tag ? answer_tag : tag, d);
+        return true;
+      }
       if (n < 5 || data[4] != REQ_TELEMETRY || !p.isRouteFlood()) return false;
       discoveries++;
       if (!answer) return true;
@@ -234,6 +273,21 @@ public:
       const uint8_t lpp[] = { 1, 0x74, 0x01, (uint8_t)(++_sent) };   // no two answers alike
       d.insert(d.end(), lpp, lpp + sizeof(lpp));
       send(PAYLOAD_TYPE_PATH, d.data(), d.size(), &back);
+      return true;
+    }
+    if (type == PAYLOAD_TYPE_RESPONSE || type == PAYLOAD_TYPE_PATH) {
+      if (p.payload_len < 2 + CIPHER_MAC_SIZE || p.payload[0] != _id.pub_key[0] || p.payload[1] != _dev_pub[0]) return false;
+      uint8_t data[MAX_PACKET_PAYLOAD + 1] = {};
+      const int n = mesh::Utils::MACThenDecrypt(_secret, data, &p.payload[2], p.payload_len - 2);
+      int at = 0;
+      if (type == PAYLOAD_TYPE_PATH) {   // the response rides on the path returned
+        const int path = (data[0] & 63) * ((data[0] >> 6) + 1);
+        at = 1 + path + 1;
+        if (n < at + 4 || data[1 + path] != PAYLOAD_TYPE_RESPONSE) return false;
+        returned.assign(data + 1, data + 1 + path);
+      }
+      if (n < at + 4) return false;
+      responses.emplace_back(data + at, data + n);
       return true;
     }
     return false;
@@ -287,6 +341,7 @@ private:
   uint8_t _dev_pub[PUB_KEY_SIZE] = {};
   uint8_t _secret[PUB_KEY_SIZE] = {};
   uint32_t _sent = 0;
+  bool _room = false;
 };
 
 // A channel's other end: puts the channel on the device (setUp) and talks on

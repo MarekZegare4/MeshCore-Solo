@@ -43,8 +43,9 @@ LocationProvider* SimSensorManager::getLocationProvider() {
 }
 
 bool SimSensorManager::querySensors(uint8_t requester_permissions, CayenneLPP& telemetry) {
-  if ((requester_permissions & TELEM_PERM_LOCATION) && sim_location_provider().isValid()) {
-    telemetry.addGPS(TELEM_CHANNEL_SELF, (float)node_lat, (float)node_lon, (float)node_altitude);
+  LocationProvider* loc = getLocationProvider();   // the fix itself, as EnvironmentSensorManager's
+  if ((requester_permissions & TELEM_PERM_LOCATION) && loc->isValid()) {
+    telemetry.addGPS(TELEM_CHANNEL_SELF, loc->getLatitude() / 1e6f, loc->getLongitude() / 1e6f, loc->getAltitude() / 1000.0f);
   }
   if (requester_permissions & TELEM_PERM_ENVIRONMENT) {
     telemetry.addTemperature(TELEM_CHANNEL_SELF + 1, envTemperatureRef());
