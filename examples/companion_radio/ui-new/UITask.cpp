@@ -90,6 +90,7 @@ static const telemetry::Style L1_INFO      = { "\xc2\xb0", true,  false, 5 };
 #include "../ui-core/TestHooks.h"        // -D SOLO_TEST_HOOKS only: tools/hwtest.py's commands
 #include "../ui-core/PleaseWait.h"       // a long job (../LongTask.h): "Please wait" and a bar
 #include "SettingsScreen.h"
+#include "QrView.h"
 #include "MessagesScreen.h"
 
 // ── Custom screens (separate files to ease upstream merges) ───────────────────

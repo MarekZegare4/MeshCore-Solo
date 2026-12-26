@@ -11,7 +11,7 @@
 
 namespace chanview {
 
-enum : uint8_t { A_FAV, A_EDIT, A_DELETE, A_READ, A_PIN };
+enum : uint8_t { A_FAV, A_EDIT, A_DELETE, A_READ, A_PIN, A_QR };
 enum : uint8_t { T_PUBLIC, T_HASHTAG, T_PRIVATE };
 enum : uint8_t { C_NOTIF, C_SCOPE, C_MELODY };
 
@@ -95,6 +95,7 @@ void UITask::channelMenu(int idx) {
     { UI_SYMBOL_STAR " ", TR("Fav"), A_FAV },
     { LV_SYMBOL_OK " ", TR("Read"), A_READ },
     { UI_SYMBOL_TACK, "", A_PIN },
+    { "", "QR", A_QR },
     { LV_SYMBOL_EDIT " ", TR("Edit"), A_EDIT },
     { LV_SYMBOL_TRASH, "", A_DELETE },
   };
@@ -112,6 +113,18 @@ void UITask::channelSet(uint8_t which, int v) {
   else if (which == C_SCOPE) the_mesh.setChannelScope(s_idx, chanctl::scopeFromRow(v));
   else if (which == C_MELODY) { chanctl::setMelody(_prefs, s_idx, (uint8_t)v); hearMelody(v); }
   prefsSave();
+}
+
+static lv_obj_t* linkQr(lv_obj_t* parent, int fit);   // SettingsPages.h
+
+// The channel with its key as a QR code, for someone else's phone.
+void UITask::channelQrPopup(int idx) {
+  ChannelDetails ch;
+  if (!the_mesh.getChannel(idx, ch) || !linkqr::channel(idx)) return;
+  lv_obj_t* panel = navPopupPanel(ch.name, false);
+  lv_obj_set_flex_align(panel, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  linkQr(panel, 140);   // the line under it still in view
+  label(panel, TR("Scan with the MeshCore app to join"), THEME_FONT_SMALL, theme::TEXT_MUTED);
 }
 
 void UITask::channelAction(uint8_t act) {
@@ -142,6 +155,9 @@ void UITask::channelAction(uint8_t act) {
       break;
     case A_PIN:
       pinPopup(true, (uint8_t)idx, nullptr);   // DeviceScreen.h
+      break;
+    case A_QR:
+      channelQrPopup(idx);
       break;
     case A_DELETE:
       deletePopup(idx, nullptr);   // ConversationScreen.h

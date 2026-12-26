@@ -276,6 +276,16 @@ TEST(Walk, TheChannelsOptionsFitTheScreen) {
         EXPECT_EQ(wrong(t), "") << t.s;
       }
       EXPECT_TRUE(shown);
+      // The channel as a QR code, from there: Delete's row is the last, it's before.
+      for (const char* k : { "up", "up", "enter" }) { ASSERT_EQ(cli(std::string("key ") + k), "OK"); pass(500, 50); }
+      fits(std::string("channel-qr") + (polish ? "-pl" : ""));
+      ASSERT_FALSE(sim_texts_shown().empty());
+      bool told = false;   // on a square screen one line fits under the code
+      for (const SimText& t : sim_texts_shown()) told = told || t.s == (polish ? "Zeskanuj" : "Scan to join") || t.s == (polish ? "Kod QR" : "QR code");
+      EXPECT_TRUE(told);
+      cli("key enter");
+      pass(500, 50);
+      EXPECT_EQ(screen(), "messages");
     });
     if (HasFatalFailure()) return;
   }

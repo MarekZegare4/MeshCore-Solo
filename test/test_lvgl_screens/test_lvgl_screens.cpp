@@ -701,6 +701,28 @@ TEST(LvglScreens, SoundsUntilRead) {
   });
 }
 
+// A channel's options and the channel as a QR code, a long name's too.
+TEST(LvglScreens, TheChannelsQrCode) {
+  with("channel qr", [] {
+    cli("chadd 1 Żółta łódź na Śniardwach");
+    for (const bool pl : { false, true }) {
+      inPolish(pl);
+      for (const char* name : { "Public", "Żółta łódź" }) {
+        openScreen("chats");
+        tap(name);
+        tapAt(213, 20);
+        whole();
+        const std::string to = std::string(name[0] == 'P' ? "-short" : "-long") + (pl ? "-pl" : "");
+        shot("channel-options" + to);
+        tap("QR");
+        EXPECT_TRUE(there(pl ? "Zeskanuj" : "Scan with"));
+        whole();
+        shot("channel-qr" + to);
+      }
+    }
+  });
+}
+
 TEST(LvglScreens, TheClocksFieldsComeUpInTheirSize) {
   with("clock fields", [] {
     auto fonts = [] {

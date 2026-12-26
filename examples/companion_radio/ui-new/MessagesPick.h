@@ -477,7 +477,9 @@ inline bool MessagesScreen::inputChannelPick(char c) {
       } else if (sel == 6) {              // Edit
         ChannelDetails ch;
         if (the_mesh.getChannel(ch_idx, ch)) _ch_view.openEdit(ch_idx, ch.name);
-      } else if (sel == 7) {              // Delete -- asks what
+      } else if (sel == 7) {              // QR code
+        if (linkqr::channel(ch_idx)) _qr_ch = (int8_t)ch_idx;
+      } else if (sel == 8) {              // Delete -- asks what
         openDeletePick(nullptr);
         return true;   // list rebuild below would close the submenu
       }
@@ -556,6 +558,7 @@ inline bool MessagesScreen::inputChannelPick(char c) {
     _ctx_menu.addItem(_ctx_scope_item);
     _ctx_menu.addItem(_ctx_pin_item);
     _ctx_menu.addItem(TR("Edit"));
+    _ctx_menu.addItem(TR("QR code"));
     _ctx_menu.addItem(TR("Delete"));
     _ctx_dirty = false;
     return true;

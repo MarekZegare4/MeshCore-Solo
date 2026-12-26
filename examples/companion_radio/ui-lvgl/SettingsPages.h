@@ -537,15 +537,16 @@ static lv_obj_t* siteQr(lv_obj_t* parent) {
   return img;
 }
 
-// Your own contact's QR code (ui-core/ContactQr.h), made each time it is
-// shown (the name can change), 3 px a module; null when it doesn't fit.
-static lv_obj_t* contactQr(lv_obj_t* parent) {
-  static const int S = 3, PX = (contactqr::MAX_VERSION * 4 + 17 + 2 * siteqr::QUIET) * S;
+// The link made last (ui-core/LinkQr.h) as a picture, made anew each time it
+// is shown: 3 px a module, or as many as `fit` px a side hold.
+static lv_obj_t* linkQr(lv_obj_t* parent, int fit = 0) {
+  static const int S = 3, SIDE = linkqr::MAX_VERSION * 4 + 17 + 2 * siteqr::QUIET, PX = SIDE * S;
   static PSRAM_BSS uint8_t data[8 + (PX + 7) / 8 * PX];
   static lv_image_dsc_t dsc;
-  static PSRAM_BSS contactqr::Code code;
-  if (!contactqr::make(code)) return nullptr;
-  qrImage(dsc, data, sizeof(data), code.n, S, [](int x, int y) { return code.dark(x, y); });
+  const linkqr::Code& code = linkqr::s_code;
+  const int side = code.n + 2 * siteqr::QUIET;
+  const int s = fit ? LV_CLAMP(1, (fit < PX ? fit : PX) / side, 4) : S;
+  qrImage(dsc, data, sizeof(data), code.n, s, [](int x, int y) { return linkqr::s_code.dark(x, y); });
   lv_obj_t* img = lv_image_create(parent);
   lv_image_set_src(img, &dsc);
   return img;
@@ -562,7 +563,7 @@ void UITask::buildAboutPage(lv_obj_t* body) {
   lv_obj_set_flex_align(me, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_ver(me, theme::PAD, 0);
   lv_obj_set_style_pad_row(me, 6, 0);
-  contactQr(me);
+  if (linkqr::contact()) linkQr(me);
   label(me, TR("Scan with the MeshCore app to add this node"), THEME_FONT_SMALL, theme::TEXT_MUTED);
   sectionTitle(body, TR("MANUAL"));
   lv_obj_t* man = infoCard(body);

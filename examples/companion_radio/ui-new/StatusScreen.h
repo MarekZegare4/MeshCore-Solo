@@ -12,7 +12,7 @@
 #include "../MyMesh.h"
 #include "../ui-core/SiteQr.h"
 #include "../ui-core/BattLog.h"
-#include "../ui-core/ContactQr.h"
+#include "QrView.h"
 #include "../ui-core/Diagnostics.h"
 #include "../ui-core/Battery.h"
 #if ENV_INCLUDE_GPS == 1 && defined(GPS_SKYVIEW)
@@ -55,7 +55,6 @@ private:
   // System: a QR code full screen -- your contact, then (Enter) the manual.
   enum : uint8_t { QR_NONE, QR_CONTACT, QR_MANUAL };
   uint8_t _qr = QR_NONE;
-  contactqr::Code _contact_qr;
   PopupMenu _reset_menu;           // Mesh, Hold Enter -> confirm
   CayenneLPP _lpp;
   unsigned long _lpp_at = 0;
@@ -355,52 +354,14 @@ private:
       if (f.place(d.lineStep())) d.drawTextEllipsized(1, f.at, d.width() - rsv - 3, lines[i]);
   }
 
-  // A QR code as large as the screen allows, dark modules on light (LIGHT is
-  // the ink on e-ink, the lit pixel elsewhere), with its caption beside it or
-  // under it: your contact, or the site's manual.
+  // Your contact, or the site's manual.
   void renderQr(DisplayDriver& d) {
     const char* const MANUAL[] = { TR("Solo manual"), siteqr::URL, nullptr };
     const char* const MANUAL_NARROW[] = { TR("Scan for"), TR("the Solo"), TR("manual") };
-    if (_qr == QR_CONTACT && _contact_qr.n) {
-      const char* const you[] = { TR("Scan to add"), the_mesh.getNodeName(), nullptr };
-      renderQr(d, _contact_qr.n, [&](int x, int y) { return _contact_qr.dark(x, y); }, you, you);
+    if (_qr == QR_CONTACT) {
+      qrview::renderLink(d, TR("Scan to add"), the_mesh.getNodeName());
     } else {
-      renderQr(d, siteqr::N, siteqr::dark, MANUAL, MANUAL_NARROW);
-    }
-  }
-  // Caption: up to three lines, `wide` when every line fits beside / under
-  // the code, else `narrow` (lines cut to fit). A square panel has room for
-  // it only under the code, and for as many lines as are left there.
-  template <class Dark>
-  void renderQr(DisplayDriver& d, int n, Dark dark, const char* const* wide, const char* const* narrow) {
-    const int W = d.width(), H = d.height(), lh = d.getLineHeight();
-    const bool tall = H >= W;
-    const int side = n + 2 * siteqr::QUIET;
-    const int s = (tall ? W : H) / side > 0 ? (tall ? W : H) / side : 1;
-    const int px = side * s;
-    const int tx = tall ? 0 : px + 2, tw = W - tx;
-    const char* const* cap = wide;
-    for (int i = 0; i < 3 && wide[i]; i++) if (d.getTextWidth(wide[i]) > tw) cap = narrow;
-    int lines = 0;
-    while (lines < 3 && cap[lines]) lines++;
-    if (tall && lines > (H - px) / lh) lines = (H - px) / lh;
-    const int gap = tall && H - px - lines * lh >= lh / 2 ? lh / 2 : 0;
-    // Portrait: the code and the text under it, centred together.
-    const int x0 = tall ? (W - px) / 2 : 0;
-    const int y0 = tall ? (H - px - gap - lines * lh) / 2 : (H - px) / 2;
-    const bool eink = d.isEink();
-    if (!eink) { d.setColor(UIColor::primary_txt); d.fillRect(x0, y0, px, px); }
-    d.setColor(eink ? UIColor::primary_txt : UIColor::window_bkg);
-    const int q = x0 + siteqr::QUIET * s, r = y0 + siteqr::QUIET * s;
-    for (int y = 0; y < n; y++)
-      for (int x = 0; x < n; x++)
-        if (dark(x, y)) d.fillRect(q + x * s, r + y * s, s, s);
-    d.setColor(UIColor::primary_txt);
-    int ty = tall ? y0 + px + gap : (H - lines * lh) / 2;
-    for (int i = 0; i < lines; i++) {
-      int w = d.getTextWidth(cap[i]);
-      d.drawTextEllipsized(w < tw ? tx + (tw - w) / 2 : tx, ty, tw, cap[i]);
-      ty += lh;
+      qrview::render(d, siteqr::N, siteqr::dark, MANUAL, MANUAL_NARROW);
     }
   }
 
@@ -569,7 +530,7 @@ public:
 #endif
     if (c == KEY_ENTER && tab() == TAB_SKY) { _signal = !_signal; return true; }
     if (c == KEY_ENTER && tab() == TAB_SYSTEM) {
-      _qr = contactqr::make(_contact_qr) ? QR_CONTACT : QR_MANUAL;
+      _qr = linkqr::contact() ? QR_CONTACT : QR_MANUAL;
       return true;
     }
     if (c == KEY_CONTEXT_MENU && tab() == TAB_MESH) {

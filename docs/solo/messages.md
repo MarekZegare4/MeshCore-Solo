@@ -168,6 +168,7 @@ correctly whatever the keyboard is set to.
 | Scope | The region its messages are tagged with: **Default** follows the list's default, `*` sends none; the list is in Settings › Radio › Scope |
 | Pin to dial | Puts it on the Favourites page |
 | Edit | Renames it or changes its secret |
+| QR code | The channel as a code the phone app scans, so someone beside you can join it. It holds the channel's key: whoever scans it can read the channel |
 | Delete | Asks what goes, see [Deleting a conversation](#deleting-a-conversation) |
 
 The order of the list is in Settings › Contacts › **Channel order**: as the

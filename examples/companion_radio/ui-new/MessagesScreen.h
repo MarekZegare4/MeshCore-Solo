@@ -78,6 +78,7 @@ class MessagesScreen : public UIScreen {
   char      _ctx_fav_item[20]; // "Fav: ON" / "Fav: OFF" — shared by the channel,
                                // contact and room menus (never open at once)
   char      _ctx_save_item[20]; // "Save: ON" / "Save: OFF"
+  int8_t    _qr_ch = -1;        // this channel's QR code full screen (QrView.h), -1: none
   int       _ctx_save_idx = -1; // its row in the channel menu, -1 with nothing to save
   int       _ctx_fav_idx = -1; // row the Fav toggle sits on, frozen at menu open
   int       _ctx_pin_idx = -1; // ...and the Pin row, in the room menu (it sits after Fav,
@@ -1481,6 +1482,7 @@ public:
 
   void reset() {
     dropOlder();
+    _qr_ch = -1;
     _phase = MODE_SELECT;
     _mode_sel = 0;
     _contact_sel = _contact_scroll = 0;
@@ -1708,6 +1710,12 @@ public:
       buildChannelList();
     }
 
+    if (_qr_ch >= 0) {
+      ChannelDetails ch;
+      if (the_mesh.getChannel(_qr_ch, ch) && ch.name[0]) { qrview::renderLink(display, TR("Scan to join"), ch.name); return 5000; }
+      _qr_ch = -1;   // removed meanwhile
+    }
+
     // Navigate-to-location view sits over everything else while active.
     if (_nav_active) { renderNav(display); return 1000; }
     if (_task->core().hop_route.active()) { renderRoute(display); return 5000; }
@@ -1741,6 +1749,7 @@ public:
   bool handleInput(char c) override {
     // Channel Add/Edit form consumes all input while active.
     if (_ch_view.active()) return _ch_view.handleInput(c);
+    if (_qr_ch >= 0) { _qr_ch = -1; return true; }
 
     // Navigate view: Back returns to the message it was opened from.
     if (_nav_active) {

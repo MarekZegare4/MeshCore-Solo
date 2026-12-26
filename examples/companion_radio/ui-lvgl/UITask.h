@@ -354,6 +354,7 @@ public:
   void channelMenu(int idx);
   void channelSet(uint8_t which, int v);
   void channelAction(uint8_t act);
+  void channelQrPopup(int idx);
   void showChannelEdit(int idx);
   void channelEditType(int type);
   void channelEditHex(bool hex);

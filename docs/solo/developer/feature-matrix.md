@@ -114,6 +114,7 @@ build flag it needs.
 | Battery curve | Settings | same | same | same | Settings › Power, draggable chart |
 | QR code of the manual | Status › System, Enter | same | same | same | Settings › About |
 | QR code of your contact | Status › System, Enter | same | same | same | Settings › About |
+| QR code of a channel | the channel's options | same | same | same | the channel's options |
 
 ### Device
 

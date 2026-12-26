@@ -2,7 +2,7 @@
 // QR Code generator by Project Nayuki (MIT licence, notice below), as LVGL
 // bundles it (lvgl/src/libs/qrcode), made header-only and free of LVGL: every
 // function static inline, so a frontend includes it once and the linker keeps
-// only what it calls. Used for your own contact's QR (ui-core/ContactQr.h).
+// only what it calls. Used for the links' QR codes (ui-core/LinkQr.h).
 /*
  * QR Code generator library (C)
  *
