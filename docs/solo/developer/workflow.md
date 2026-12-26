@@ -37,7 +37,7 @@ an old file nobody thought of. These steps are there to think of them.
   it is empty, too long or out of range. The configurator's backup relies on it.
 - **The app:** the same codes and replies as upstream; Bluetooth and USB at
   once.
-- **Long work:** the watchdog, the loop's stack (4 KB on nRF52), "Please wait".
+- **Long work:** the watchdog, the loop's stack (6 KB on nRF52), "Please wait".
 - **Something removed** (a contact, a channel): who else keeps its number?
 - **Words:** texts marked for translation, `docs/solo/` updated, the comments
   around the change still true.

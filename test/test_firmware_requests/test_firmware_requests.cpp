@@ -2,6 +2,7 @@
 #include "../firmware/Routes.h"
 
 #include "SimSerialInterface.h"
+#include "MyMesh.h"
 
 // Requests on the air, both ways: what the device tells a contact that asks
 // for its telemetry (Settings › Privacy says who gets what), and what the
@@ -209,6 +210,42 @@ TEST_F(Requests, TheAppsOwn) {
   hill.remove();
   for (const Frame& head : { Frame{ 27 }, Frame{ 39, 0, 0, 0 }, Frame{ 50 }, Frame{ 52, 0 } })
     EXPECT_EQ(to(head, { 1 })[0], (Frame{ RESP_ERR, ERR_NOT_FOUND })) << (int)head[0];
+}
+
+// The device's own question of a node the app is asking, or logging in to, at
+// the same time: each gets its own answer.
+TEST_F(Requests, TheDevicesOwnIsNotTheApps) {
+  FakeNode hill(208, "Hill");
+  ASSERT_EQ(hill.add(ADV_CHAT), RESP_OK);
+  hill.answer = false;
+  hill.asked = [](const Bytes&) { return Bytes{ 1, 0x74, 1, 0x91 }; };
+  static Bytes got;
+  got.clear();
+  auto to = [&](uint8_t cmd, const char* tail = "") {
+    Frame f{ cmd };
+    f.insert(f.end(), hill.key(), hill.key() + 32);
+    f.insert(f.end(), tail, tail + strlen(tail));
+    pushed();
+    EXPECT_EQ(ask(f)[0], SENT);
+    hill.serve(500);
+  };
+  for (uint8_t cmd : { 27, 26 }) {   // its status, a login
+    to(cmd, cmd == 26 ? "pw" : "");
+    got.clear();
+    hill.answer = true;
+    ASSERT_TRUE(the_mesh.sendUiRequest(hill.key(), REQ_TELEMETRY, [](const uint8_t* d, uint8_t n) { got.assign(d, d + n); }, nullptr));
+    hill.serve();
+    ASSERT_GE(got.size(), 4u) << (int)cmd;
+    EXPECT_EQ(Bytes(got.begin(), got.begin() + 4), (Bytes{ 1, 0x74, 1, 0x91 }));
+    for (const Frame& f : pushed()) EXPECT_LT(f[0], PUSH_LOGIN_OK) << "nothing of it to the app";
+    hill.answer = false;
+    hill.respond(deviceTime() + 99, { 1, 0, 0, 0, 5 });   // now the app's
+    bool told = false;
+    for (const Frame& f : pushed()) told |= f[0] == (cmd == 27 ? PUSH_STATUS : PUSH_LOGIN_FAIL);
+    EXPECT_TRUE(told) << (int)cmd;
+  }
+  hill.remove();
+  EXPECT_FALSE(the_mesh.sendUiRequest(hill.key(), REQ_TELEMETRY, nullptr, nullptr)) << "not a contact";
 }
 
 TEST_F(Requests, AboutItself) {

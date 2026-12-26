@@ -121,6 +121,9 @@ public:
   void homeSensorsPopup();
   void showChats();
   void showContacts();
+  void nameFind();             // the search on this list: asked for, or ended (NameFind.h)
+  void nameFindDone(bool ok);
+  bool nameFindOn() const;
   void showSettings();
   void showSchemaSettings(int page);
   // Home > Admin: the repeaters / room servers to log in to (AdminScreen.h)

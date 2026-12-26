@@ -71,6 +71,26 @@ static void altText(float m, bool imperial, const Style& st, char* v, int n) {
   snprintf(v, n, "%.0f%s%s", imperial ? m * 3.28084f : m, st.spaced ? " " : "", imperial ? "ft" : "m");
 }
 
+// A reading's name, translated where it is shown; nullptr for one lppText()
+// doesn't write.
+static const char* typeName(uint8_t type) {
+  switch (type) {
+    case LPP_GPS:                 return TRN("Position");
+    case LPP_VOLTAGE:             return TRN("Voltage");
+    case LPP_TEMPERATURE:         return TRN("Temperature");
+    case LPP_RELATIVE_HUMIDITY:   return TRN("Humidity");
+    case LPP_BAROMETRIC_PRESSURE: return TRN("Pressure");
+    case LPP_ALTITUDE:            return TRN("Altitude");
+    case LPP_CURRENT:             return TRN("Current");
+    case LPP_POWER:               return TRN("Power");
+    case LPP_LUMINOSITY:          return TRN("Light");
+    case LPP_PERCENTAGE:          return TRN("Moisture");
+    case LPP_DISTANCE:            return TRN("Distance");
+    case LPP_CONCENTRATION:       return "CO2";
+  }
+  return nullptr;
+}
+
 // The reading `r` is at (its header read) as text; false, and the data
 // skipped, for a type that isn't shown.
 static bool lppText(LPPReader& r, uint8_t type, bool imperial, const Style& st, char* v, int n) {

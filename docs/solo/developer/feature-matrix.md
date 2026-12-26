@@ -68,6 +68,8 @@ build flag it needs.
 | Nearby nodes | list | list, direction arrows | list, direction arrows | list + detail pane | Nodes app |
 | Map of nodes | yes (Nodes › Map) | yes | yes | yes | yes, on the tile map |
 | Contact details | yes | + compass rose, path hops | + compass rose, path hops | + compass rose, path hops | card with actions |
+| Asking a node for its status (battery, uptime, sensors, position) | Nodes › options | same | same | same | Node card |
+| Finding a node or contact by a part of its name | Nodes, contact list › options | same | same | same | Magnifier on Nodes and New message |
 | Contact expiry / prune | yes | yes | yes | yes | yes |
 | Remote admin | yes | yes | yes | yes | yes |
 | Adding contacts (auto-add by type, hops, replace oldest) | Settings › Contacts | same | same | same | Messages & contacts |

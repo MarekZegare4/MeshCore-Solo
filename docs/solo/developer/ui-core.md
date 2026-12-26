@@ -66,7 +66,7 @@ sets of functions over the settings that both frontends call.
 | --- | --- |
 | Messages | `MessageHistory.h` (in RAM: delivery, resends, unread), `HistoryLog.h` (on flash, `HIST_FLASH`), `DmUnreadTable.h`, `MessageText.h` (placeholders, quick messages) |
 | Channels, contacts, rooms | `ChannelControl.h`, `ContactControl.h`, `Favourites.h`, `RoomSessions.h`, `AdminSession.h` (remote admin) |
-| Nodes and paths | `NearbyModel.h` (the Nodes list), `PathEditor.h` (a route to a node, traced), `PingEngine.h`, `HopRoute.h`, `PacketFlow.h`, `SignalMeter.h` |
+| Nodes and paths | `NearbyModel.h` (the Nodes list), `NameSearch.h` (a node by a part of its name), `PathEditor.h` (a route to a node, traced), `PingEngine.h`, `NodeStatus.h` (its battery, uptime and sensors, asked for), `HopRoute.h`, `PacketFlow.h`, `SignalMeter.h` |
 | Position and course | `CourseEngine.h`, `Compass.h` with `MagCal.h`, `CompassView.h`, `GpsAverager.h`, `EtaTracker.h` |
 | Navigation | `LocatorEngine.h` (the target, arrival alerts), `LiveShareEngine.h`, `WaypointModel.h`, `TrailEngine.h`, `TrackBack.h`, `RouteGuide.h` (a planned route), `GpxImport.h`, `MapFrame.h` |
 | Clock and SOS | `ClockEngine.h`, `CalendarMath.h`, `SosEngine.h` |

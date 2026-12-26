@@ -1576,7 +1576,11 @@ void UITask::back() {
   _nav_back = true;   // the screen shown from here slides back
   switch (_screen) {
     case SCR_THREAD:   if (_nav_overlay) navClosePopup(); else showChats(); break;
-    case SCR_CONTACTS: showChats(); break;
+    case SCR_CONTACTS:
+      if (_nav_overlay) navClosePopup();
+      else if (nameFindOn()) nameFind();   // the whole list again
+      else showChats();
+      break;
     case SCR_CHANNEL_EDIT: showChats(); break;
     case SCR_BOT:      if (_nav_overlay) navClosePopup(); else showHome(); break;
     case SCR_SOS:      if (_nav_overlay) navClosePopup(); else showHome(); break;
@@ -1641,6 +1645,7 @@ void UITask::back() {
     case SCR_NEARBY:
       if (_nav_overlay) navClosePopup();   // the advert popup
       else if (_scan_overlay) closeScanPopup();
+      else if (nameFindOn()) nameFind();   // the whole list again
       else showHome();
       break;
     case SCR_NODE:     // back to where the node was picked: map, the list, or the scan popup over it
@@ -1655,7 +1660,7 @@ void UITask::back() {
       if (_route_show) { routeShowDone(); break; }
       if (areaSelecting()) areaSelectEnd();
       else if (_dl_overlay) mapDownloadClose();
-      else if (_map_nodes) showNearby();   // opened from Nodes
+      else if (_map_nodes) { _screen = SCR_NEARBY; buildNearby(); }   // opened from Nodes
       else showHome();
       break;
     case SCR_WIFI:     showSettings(); break;
@@ -1694,6 +1699,7 @@ static void onFactoryReset(lv_event_t* e) { s_ui->factoryResetStep((int)(uintptr
 
 #include "VirtualList.h"
 
+#include "NameFind.h"
 #include "ChatList.h"
 
 #include "NodesView.h"

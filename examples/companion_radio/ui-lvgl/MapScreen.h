@@ -1235,6 +1235,7 @@ void UITask::rebuildNodeMarkers() {
     const double lat = atan(sinh(M_PI * (1.0 - 2.0 * _map_cy / n))) * 180.0 / M_PI;
     _nearby->setRankOrigin((int32_t)lround(lat * 1e6), (int32_t)lround(lon * 1e6));
   }
+  _nearby->setSearch(nullptr);   // the list's
   _nearby->refreshStored();
   for (int i = 0; i < _nearby->count() && mapview::s_mark_count < mapview::MAX_MARKS; i++) {
     const NearbyModel::Entry& e = _nearby->at(i);

@@ -6,6 +6,8 @@
 #include "../TextFit.h"   // names cut to a row on a whole character
 #include "NavView.h"
 #include "TabBar.h"
+#include "NodeStatusView.h"
+#include "NameFind.h"
 
 // ── Path (Nodes > a contact > Path) ───────────────────────────────────────────
 // The repeaters between this node and a contact as a list: edit it, trace it
@@ -321,7 +323,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   // ── action-menu actions (matched by id, not by row index) ────────────────────
   enum Action : uint8_t { ACT_NAV, ACT_PING, ACT_WAYPOINT, ACT_LOCATOR,
                           ACT_ADD, ACT_DELETE, ACT_FAV, ACT_PIN, ACT_ADMIN, ACT_SORT, ACT_SCAN, ACT_MAP,
-                          ACT_TELEM, ACT_RESET_PATH, ACT_SHARE, ACT_ROUTE, ACT_FLOW };
+                          ACT_TELEM, ACT_RESET_PATH, ACT_SHARE, ACT_ROUTE, ACT_FLOW, ACT_STATUS, ACT_FIND };
 
   // Set by UITask::pickAdminTarget() (Tools > Admin, which is remote-only):
   // while true, ENTER on an eligible row (a stored repeater/room contact) hands
@@ -338,6 +340,13 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   bool    _route_pick = false;
   uint8_t _route_filter = F_ALL;   // the filter to restore after the pick
   uint8_t _route_key[PUB_KEY_SIZE];
+  NodeStatusView _status;   // Ask status, over the detail
+  // Find: the list by a part of the name, of every type (the tabs give way to
+  // it); Back ends it. A repeater pick starts with none of its own and gives
+  // the one it was started under back.
+  NameFind _find;
+  uint8_t  _find_filter = F_ALL;   // the filter to restore after it
+  char     _route_find[sizeof(NameFind::text)] = "";
 
   int     _sel;
   int     _scroll;
@@ -372,7 +381,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   uint8_t   _delete_key[PUB_KEY_SIZE];   // ...about this one: the list may move meanwhile
   bool      _delete_msgs = false;        // ...which can have messages: asked what goes
 
-  Action  _menu_actions[16];  // parallel to _menu rows — stable action ids
+  Action  _menu_actions[18];  // parallel to _menu rows — stable action ids
   int     _menu_action_count;
   char    _sort_label[16];    // dynamic label for the Sort row
 
@@ -680,6 +689,8 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     }
     if (has_gps) add(TR("Navigate"),      ACT_NAV);
     if (has_key) add(TR("Ping"),          ACT_PING);
+    ContactInfo* ci = (is_contact && has_key) ? the_mesh.lookupContactByPubKey(e->pub_key, PUB_KEY_SIZE) : nullptr;
+    if (ci) add(TR("Ask its status"), ACT_STATUS);
     if (has_gps) add(TR("Save waypoint"), ACT_WAYPOINT);
     // Only a position is needed: with an identity prefix this becomes a person
     // target that follows them, without one a place target pinned where they were.
@@ -697,7 +708,6 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     }
     // A saved contact (not a scan row): its telemetry permissions -- only where
     // Privacy says "Allowed" do they count -- its path and its advert.
-    ContactInfo* ci = (is_contact && has_key) ? the_mesh.lookupContactByPubKey(e->pub_key, PUB_KEY_SIZE) : nullptr;
     if (ci && contactctl::telemetryPerContact(_task->getNodePrefs())) {
       buildTelemLabel(contactctl::telemetry(*ci));
       addValue(_telem_label, ACT_TELEM);
@@ -708,6 +718,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     if (is_admin_target)       add(TR("Admin"), ACT_ADMIN);
     if (is_contact && has_key) add(TR("Delete contact"), ACT_DELETE);
     if (stored) addValue(_sort_label, ACT_SORT);   // sort is meaningless for live-scan rows
+    if (stored && !_map && !_detail) add(TR("Find..."), ACT_FIND);
     add(stored ? TR("Discover scan") : TR("Rescan"), ACT_SCAN);
   }
 
@@ -769,6 +780,13 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
         if (e && e->has_key) startPingForKey(e->pub_key);
         break;
       }
+      case ACT_STATUS: {
+        const Entry* e = selected();
+        if (!e || !e->has_key) break;
+        _status.open(_task, e->pub_key, e->name);
+        if (_source == SRC_STORED) _detail = true;   // Back from it lands on the node
+        break;
+      }
       case ACT_WAYPOINT: saveSelectedWaypoint(); break;
       case ACT_LOCATOR: {
         const Entry* e = selected();
@@ -827,6 +845,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       case ACT_SORT:     break;  // value rows -- see cycleMenuValue()
       case ACT_FLOW:     break;
       case ACT_SCAN:     enterScan();            break;
+      case ACT_FIND:     _find.start(_task);     break;
       case ACT_MAP: {
         _map = true; _map_scale = -1;
         _detail_refresh_ms = millis();
@@ -841,6 +860,8 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   void startRoutePick() {
     _route_pick = true;
     _route_filter = _filter;
+    memcpy(_route_find, _find.text, sizeof(_route_find));
+    _find.clear();
     _filter = F_RPT;
     _detail = false;
     _sel = _scroll = 0;
@@ -849,11 +870,22 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   void endRoutePick() {
     _route_pick = false;
     _filter = _route_filter;
+    memcpy(_find.text, _route_find, sizeof(_route_find));
     refresh();
     int i = findContact(_route_key);   // the node whose path it is, selected again
     if (i >= 0) _sel = i;
     _detail = true;
     _route.show();
+  }
+
+  // The text of Find changed (or was cleared): the list by it, from its top.
+  void applyFind(bool was_on) {
+    if (!_route_pick) {
+      if (_find.on() && !was_on)      { _find_filter = _filter; _filter = F_ALL; }
+      else if (!_find.on() && was_on) _filter = _find_filter;
+    }
+    _sel = _scroll = 0;
+    refresh();
   }
 
   // ── detail rendering ──────────────────────────────────────────────────────────
@@ -1347,6 +1379,7 @@ public:
       _detail_refresh_ms(0), _scanning(false), _scan_started_ms(0),
       _menu_action_count(0), _pinging(false), _ping_started_ms(0) {
     bindModel(&task->core(), task->getNodePrefs());
+    setSearch(_find.text);
     resetPingLines();
     _sort_label[0] = '\0';
   }
@@ -1370,7 +1403,11 @@ public:
     _pinging = false;
     _pick_admin_target = false;   // stale pick-mode from a previous visit shouldn't linger
     _route.close();
+    _status.close();
+    if (_route_pick) { _filter = _route_filter; memcpy(_find.text, _route_find, sizeof(_route_find)); }   // left in the middle of it
     _route_pick = false;
+    if (_find.on()) _filter = _find_filter;
+    _find.clear();
     resetPingLines();
     _task->clearPing();
     refreshStored();
@@ -1397,8 +1434,11 @@ public:
       _detail_refresh_ms = millis();
     }
 
+    if (_find.typing) return _task->keyboard().render(display);
+
     // ── path view (over the detail) ──────────────────────────────────────────
     if (_route.active()) return _route.render(display);
+    if (_status.active()) return _status.render(display);
 
     // ── navigate-to-node view ────────────────────────────────────────────────
     if (_nav && _sel < _count) {
@@ -1460,6 +1500,10 @@ public:
       else if (_count == 0)            textfit::copy(title, sizeof(title), TR("Scan: none"));
       else                             textfit::fmt(title, sizeof(title), TR("Scan (%d)"), _count);
       drawScreenHeader(display, title, -1, 0, true, ctxMenuOpen());
+    } else if (_find.on()) {
+      char title[40];
+      _find.title(title, sizeof(title), _count);
+      drawScreenHeader(display, title, -1, 0, true, ctxMenuOpen());
     } else {
       // Stored list: the filter is a visible tab strip (LEFT/RIGHT switches tabs).
       drawFilterTabs(display);
@@ -1478,6 +1522,8 @@ public:
         else if (flt)  { textfit::fmt(empty, sizeof(empty), TR("No %s nodes"), flt); msg = empty; }
         else             msg = TR("No nodes found");
         if (msg) display.drawTextCentered(display.width() / 2, display.height() / 2, msg);
+      } else if (_find.on()) {
+        display.drawTextCentered(display.width() / 2, display.height() / 2, TR("No such name"));
       } else {
         const char* hint;
         if (_pick_admin_target && !flt) { textfit::copy(empty, sizeof(empty), TR("Nothing to admin")); hint = TR("Repeaters & rooms"); }
@@ -1587,25 +1633,33 @@ public:
   // One button: a click walks the list, then on to the next filter; on the map
   // it goes from node to node.
   char stepKey() override {
-    if (_confirm.active || _ping_menu.active || _menu.active || _detail) return KEY_DOWN;
+    if (_confirm.active || _ping_menu.active || _menu.active || _detail || _status.active()) return KEY_DOWN;
     if (_map) return KEY_RIGHT;
     if (_route_pick || _pick_admin_target) return KEY_DOWN;
-    return _sel + 1 < _count ? KEY_DOWN : KEY_RIGHT;
+    return _sel + 1 < _count || _find.on() ? KEY_DOWN : KEY_RIGHT;
   }
   char stepBackKey() override {
-    if (_confirm.active || _ping_menu.active || _menu.active || _detail) return KEY_UP;
+    if (_confirm.active || _ping_menu.active || _menu.active || _detail || _status.active()) return KEY_UP;
     if (_map) return KEY_LEFT;
     if (_route_pick || _pick_admin_target) return KEY_UP;
-    return _sel > 0 ? KEY_UP : KEY_LEFT;
+    return _sel > 0 || _find.on() ? KEY_UP : KEY_LEFT;
   }
 
   bool handleInput(char c) override {
+    if (_find.typing) {
+      const bool was = _find.on();
+      if (_find.input(_task, c)) applyFind(was);
+      return true;
+    }
+
     // ── path view: modal; Add hands the Nodes list over for one repeater ──────
     if (_route.active()) {
       _route.handleInput(c);
       if (_route.takePick()) startRoutePick();
       return true;
     }
+
+    if (_status.active()) return _status.handleInput(c);
 
     // ── navigate-to-node view — any nav key returns to detail ─────────────────
     if (_nav) {
@@ -1669,13 +1723,15 @@ public:
 
     // ── list view ───────────────────────────────────────────────────────────
     if (c == KEY_CANCEL) {
+      if (_find.on() && _source == SRC_STORED) { _find.clear(); applyFind(true); return true; }
       if (_route_pick) { endRoutePick(); return true; }
       if (_pick_admin_target) { _pick_admin_target = false; _task->leaveTool(); return true; }
       if (_source == SRC_SCAN) leaveScan();
       else                     _task->leaveTool();
       return true;
     }
-    if (c == KEY_CONTEXT_MENU) { if (!_route_pick) openActionMenu(); return true; }
+    if (c == KEY_CONTEXT_MENU) { if (_route_pick) _find.start(_task); else openActionMenu(); return true; }
+    if (_source == SRC_STORED && NameFind::typed(c)) { _find.start(_task, c); return true; }
     // drawList() reclamps _scroll from _sel every render.
     if (c == KEY_UP   && _count > 0) { _sel = (_sel > 0) ? _sel - 1 : _count - 1; return true; }
     if (c == KEY_DOWN && _count > 0) { _sel = (_sel < _count - 1) ? _sel + 1 : 0; return true; }
@@ -1699,12 +1755,12 @@ public:
         // else: row isn't an eligible admin target -- ignore, stay on the picker.
         return true;
       }
-      if (_count == 0) { if (_source == SRC_STORED) enterScan(); return true; }
+      if (_count == 0) { if (_source == SRC_STORED && !_find.on()) enterScan(); return true; }
       _detail = true;
       _detail_refresh_ms = millis();
       return true;
     }
-    if (_route_pick) return true;   // the filter stays on repeaters
+    if (_route_pick || (_find.on() && _source == SRC_STORED)) return true;   // the filter stays: on repeaters, or all of them
     if (keyIsPrev(c)) { tabbar::turn(_task->getDisplay(), filterLabels(), _filter, -1); _filter = (_filter + F_COUNT - 1) % F_COUNT; refresh(); return true; }
     if (keyIsNext(c)) { tabbar::turn(_task->getDisplay(), filterLabels(), _filter, +1); _filter = (_filter + 1) % F_COUNT;          refresh(); if (_task->oneButtonUi()) _sel = _scroll = 0; return true; }   // one button walks a filter from its top
     return false;

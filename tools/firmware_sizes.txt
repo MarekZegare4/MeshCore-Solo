@@ -1,18 +1,18 @@
 # Flash and RAM of the firmwares, in bytes, that check.py --build compares with
 # (--update-sizes writes them: with a release, or a change meant to cost that much).
-GAT562_30S_Mesh_Kit_solo_dual 608172 129716
-GAT562_Mesh_Tracker_Pro_solo_dual 582036 130372
-GAT562_Mesh_Watch13_solo_dual 590504 128920
-Heltec_t1_companion_solo_dual 610868 130612
-LilyGo_T-Echo-Lite_keyshield_companion_solo_dual 569416 133588
-LilyGo_T-Echo_companion_solo_dual 616528 135344
-Muzi_Base_Duo_superIO_solo_dual 605112 132584
-Muzi_Base_Uno_superIO_solo_dual 609616 132672
-ProMicro_companion_solo_dual 572360 129876
-Simpson_companion_solo_dual 567620 130716
-WioTrackerL1Eink213c_solo_dual 643672 139760
-WioTrackerL1Eink426_solo_dual 649288 147240
-WioTrackerL1Eink42_solo_dual 647256 146736
-WioTrackerL1Eink_landscape_solo_dual 642424 135736
-WioTrackerL1Eink_portrait_solo_dual 627480 135736
-WioTrackerL1_companion_solo_dual 619028 132168
+GAT562_30S_Mesh_Kit_solo_dual 613084 129732
+GAT562_Mesh_Tracker_Pro_solo_dual 586948 130388
+GAT562_Mesh_Watch13_solo_dual 595256 128928
+Heltec_t1_companion_solo_dual 615620 130628
+LilyGo_T-Echo-Lite_keyshield_companion_solo_dual 574280 133604
+LilyGo_T-Echo_companion_solo_dual 621280 135360
+Muzi_Base_Duo_superIO_solo_dual 609848 132600
+Muzi_Base_Uno_superIO_solo_dual 614384 132688
+ProMicro_companion_solo_dual 577224 129884
+Simpson_companion_solo_dual 572500 130732
+WioTrackerL1Eink213c_solo_dual 648440 139776
+WioTrackerL1Eink426_solo_dual 653912 147256
+WioTrackerL1Eink42_solo_dual 652008 146752
+WioTrackerL1Eink_landscape_solo_dual 647160 135744
+WioTrackerL1Eink_portrait_solo_dual 632200 135744
+WioTrackerL1_companion_solo_dual 623764 132184

@@ -1094,6 +1094,13 @@ uint8_t MyMesh::onContactRequest(const ContactInfo &contact, uint32_t sender_tim
 void MyMesh::onContactResponse(const ContactInfo &contact, const uint8_t *data, uint8_t len) {
   uint32_t tag;
   memcpy(&tag, data, 4);
+  // This device's own (sendUiRequest()). First: the app's login and status
+  // are known only by whose answer it is, and would take this one.
+  if (_ui_request && len > 4 && tag == _ui_request && memcmp(_ui_request_key, contact.id.pub_key, sizeof(_ui_request_key)) == 0) {
+    _ui_request = 0;
+    if (_answer_cb) _answer_cb(&data[4], len - 4);
+    return;
+  }
   // One the app's frame has no room for (8 bytes go before it): it could not
   // be passed on whole.
   if (8 + len - 4 > MAX_FRAME_SIZE) return;
@@ -1236,6 +1243,18 @@ int MyMesh::sendDiscoveryReq(ContactInfo& recipient, uint32_t& tag, uint32_t& es
   int result = sendRequest(recipient, req_data, sizeof(req_data), tag, est_timeout);
   recipient.out_path_len = save;
   return result;
+}
+
+bool MyMesh::sendUiRequest(const uint8_t* pub_key, uint8_t req_type, AnswerCallback cb, uint32_t* est_timeout) {
+  ContactInfo* recipient = lookupContactByPubKey(pub_key, PUB_KEY_SIZE);
+  if (!recipient) return false;
+  uint32_t tag, est;
+  if (sendRequest(*recipient, req_type, tag, est) == MSG_SEND_FAILED) return false;
+  _ui_request = tag;
+  memcpy(_ui_request_key, pub_key, sizeof(_ui_request_key));
+  _answer_cb = cb;
+  if (est_timeout) *est_timeout = est;
+  return true;
 }
 
 uint32_t MyMesh::sendPathDiscovery(const uint8_t* pub_key, DiscoverCallback cb, uint32_t* est_timeout) {

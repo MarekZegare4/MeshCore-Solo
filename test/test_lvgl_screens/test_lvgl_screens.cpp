@@ -222,6 +222,140 @@ TEST(LvglScreens, SoundOffAndItsVolume) {
   });
 }
 
+// ── Ask status ────────────────────────────────────────────────────────────────
+
+TEST(LvglScreens, ANodeAskedForItsStatus) {
+  with("askstatus", [] {
+    FakeNode hill(441, "Hill");
+    ASSERT_EQ(hill.add(), RESP_OK);
+    std::vector<uint8_t> stats(56), lpp{ 1, 0x67, 0x00, 0xD7, 1, 0x88, 0x07, 0x85, 0xC8, 0x03, 0x09, 0x58, 0, 0, 0 };   // 21.5 C at 49.3, 19.9
+    const uint16_t mv = 3912;
+    const uint32_t up = 7260;
+    memcpy(&stats[0], &mv, 2);
+    memcpy(&stats[20], &up, 4);
+    hill.asked = [&](const std::vector<uint8_t>& d) { return d[0] == 1 ? stats : lpp; };
+    openScreen("nearby");
+    shot("nodes");
+    open(hill, "Hill");
+    hill.answer = false;
+    tap("Ask now");
+    EXPECT_TRUE(there("Asking..."));
+    for (int i = 0; i < 6; i++) { pass(10000, 50); cli("screen on"); }
+    pass(500, 20);
+    EXPECT_TRUE(there("Ask now"));
+    EXPECT_TRUE(there("aren't logged in to it"));
+    whole();
+    shot("ask-no-reply");
+    hill.answer = true;
+    tap("Ask now");
+    hill.serve(6000);
+    shot("ask-told");
+    EXPECT_TRUE(there("3.91 V"));
+    EXPECT_TRUE(there("2h 1m"));
+    whole();
+    sim_scroll(200);
+    pass(300, 20);
+    EXPECT_TRUE(there("21.5 "));
+    shot("ask-told-end");
+    whole();
+    hill.remove();
+  });
+}
+
+// ── Find ──────────────────────────────────────────────────────────────────────
+
+namespace {
+lv_obj_t* shownOf(const lv_obj_class_t* cls) {
+  struct Look { const lv_obj_class_t* cls; lv_obj_t* found; } look{ cls, nullptr };
+  lv_obj_tree_walk(lv_screen_active(), [](lv_obj_t* o, void* p) -> lv_obj_tree_walk_res_t {
+    Look& l = *(Look*)p;
+    if (lv_obj_check_type(o, l.cls) && lv_obj_is_visible(o)) { l.found = o; return LV_OBJ_TREE_WALK_END; }
+    return LV_OBJ_TREE_WALK_NEXT;
+  }, &look);
+  return look.found;
+}
+// The magnifier: the one 40 x 30 button with nothing written on it.
+void tapFind() {
+  lv_obj_t* found = nullptr;
+  lv_obj_tree_walk(lv_screen_active(), [](lv_obj_t* o, void* p) -> lv_obj_tree_walk_res_t {
+    if (lv_obj_check_type(o, &lv_button_class) && lv_obj_get_width(o) == 40 && lv_obj_get_height(o) == 30 && !lv_obj_get_child_count(o)) {
+      *(lv_obj_t**)p = o;
+      return LV_OBJ_TREE_WALK_END;
+    }
+    return LV_OBJ_TREE_WALK_NEXT;
+  }, &found);
+  ASSERT_NE(found, nullptr);
+  lv_area_t a;
+  lv_obj_get_coords(found, &a);
+  tapAt((a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2);
+}
+void findFor(const char* text) {
+  tapFind();
+  lv_obj_t* ta = shownOf(&lv_textarea_class);
+  lv_obj_t* kb = shownOf(&lv_keyboard_class);
+  ASSERT_TRUE(ta && kb);
+  lv_textarea_add_text(ta, text);
+  pass(100, 20);
+  shot("find-typed");
+  lv_obj_send_event(kb, LV_EVENT_READY, nullptr);
+  pass(600, 20);
+}
+}  // namespace
+
+TEST(LvglScreens, NodesFoundByName) {
+  with("find", [] {
+    FakeNode ann(451, "Ann"), joanna(452, "Joanna"), hill(453, "Hill");
+    ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+    ASSERT_EQ(joanna.add(ADV_CHAT), RESP_OK);
+    ASSERT_EQ(hill.add(), RESP_OK);
+    openScreen("nearby");
+    shot("find-nodes");
+    whole();
+    tap("Nearest"); tap("Last heard");
+    tap("All"); tap("Repeaters");
+    EXPECT_FALSE(there("Ann"));
+    shot("find-widest");
+    findFor("ANN ");               // of every type
+    EXPECT_TRUE(there("\"ANN\": 2"));
+    EXPECT_FALSE(there("Hill"));
+    shot("find-found");
+    whole();
+    // A node opened and left: still searched; Back ends the search, then goes home.
+    tap("Joanna");
+    ASSERT_EQ(screen(), "node");
+    tapAt(23, 19);
+    EXPECT_EQ(screen(), "nearby");
+    EXPECT_FALSE(there("Hill"));
+    tapAt(23, 19);
+    EXPECT_EQ(screen(), "nearby");
+    EXPECT_TRUE(there("Hill"));
+    EXPECT_FALSE(there("Ann")) << "the repeaters again";
+    findFor("zz");
+    EXPECT_TRUE(there("No such name"));
+    tap(LV_SYMBOL_CLOSE);
+    EXPECT_TRUE(there("Hill"));
+    tapAt(23, 19);
+    EXPECT_EQ(screen(), "home");
+
+    // Who to write to: past the favourites, no repeaters.
+    cli("set contacts.favourite Ann");
+    ASSERT_EQ(cli("set chats.dm Favourites"), "OK");
+    openScreen("contacts");
+    shot("find-contacts");
+    EXPECT_FALSE(there("Joanna"));
+    findFor("n");
+    EXPECT_TRUE(there("Joanna"));
+    EXPECT_TRUE(there("\"n\": 2"));
+    EXPECT_FALSE(there("Hill"));
+    shot("find-contacts-found");
+    whole();
+    tapAt(23, 19);
+    EXPECT_FALSE(there("Joanna"));
+    EXPECT_TRUE(there("Ann"));
+    for (FakeNode* n : { &ann, &joanna, &hill }) n->remove();
+  });
+}
+
 // ── Remote admin ──────────────────────────────────────────────────────────────
 
 TEST(LvglScreens, ARepeaterAdministered) {

@@ -17,8 +17,9 @@ position too; the **Path** under it is the route your messages take.
 
 > [!NOTE]
 > **Wio Tracker L2:** the line over the list holds the count and two choices,
-> which nodes to show and in what order; **Scan** and the map are in the
-> title bar.
+> which nodes to show and in what order, and the magnifier, which finds nodes
+> by a part of the name (a tap on **×** or Back ends it); **Scan** and the map
+> are in the title bar.
 
 **Enter** shows a node's details. **Hold Enter**, in the list or the details,
 for what you can do with it:
@@ -28,6 +29,7 @@ for what you can do with it:
 | Map | Every node with a position on a map (below) |
 | Navigate | Distance and bearing to the node; follows it if it shares its position live |
 | Ping | Sends a ping and shows the round trip time and SNR |
+| Ask its status | Asks a contact for its battery, sensors and position (below) |
 | Save waypoint, Set as target | Its position as a waypoint, or as the [Locator](./navigation.md#locator) target |
 | Fav, Pin to dial | Favourite, or a place on the Favourites page |
 | Telem | What this contact may ask for: None, Status, Stat+loc, Stat+sens, All. Shown when a [Privacy](./settings.md#privacy) setting is **Allowed** |
@@ -35,7 +37,14 @@ for what you can do with it:
 | Reset path | Forgets the learned route; the next message floods and finds a new one. Shown when there is a route |
 | Share nearby | Sends the contact's last advert to the nodes in direct range, so they can add it |
 | Admin | Remote admin, for a repeater or room (below) |
+| Find… | The nodes with a part of a name, of every type (below) |
 | Discover scan | Asks the repeaters, rooms and sensors in direct range to answer, with their signal |
+
+**Find…** asks for a part of a name and lists only the nodes with it, of every
+type, in any case and with or without accents ("zolw" finds "Żółw"). It looks
+through all your contacts, also those a long list leaves out. **Back** ends
+it. On a physical keyboard, a letter typed on the list starts it. Picking a
+repeater for a [path](#path-and-trace), **Hold Enter** is Find.
 
 **Map** shows the nodes of the current filter that have a position, with you
 and the target, fitted to the screen, north up, with a scale. **Flow** in its
@@ -78,6 +87,28 @@ dash and dot.
 > isn't a contact yet and **Delete** ([with or without its
 > messages](./messages.md#deleting-a-conversation)). The telemetry permissions are three
 > switches under **Can ask for**.
+
+## Ask its status
+
+**Ask its status** in a contact's options asks the node about itself, the way the
+phone app does, and shows what it answers:
+
+- a **companion** or a **sensor**: battery, position, and its sensors
+  (temperature, humidity, pressure and the rest);
+- a **repeater** or a **room**: battery, uptime, noise floor, how it heard the
+  last packet, packets in and out, how much of the time it was sending, then
+  its sensors.
+
+**Up / Down** scrolls, **Enter** asks again. A position it gives counts as
+shared live for 20 minutes: the list, the map and Navigate use it.
+
+The node decides who gets an answer. A companion tells what its Settings ›
+Privacy allows; a repeater or a room only answers when you are logged in to it
+(a guest login is enough: **Admin**, or opening the room). When it won't tell,
+it says nothing, so **No reply** can mean that, or that it is out of reach.
+
+> [!NOTE]
+> **Wio Tracker L2:** **Ask now** in the node's card, under **Its status**.
 
 ## Path and trace
 

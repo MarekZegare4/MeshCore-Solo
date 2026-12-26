@@ -310,6 +310,12 @@ public:
                                    const uint8_t* in_path, uint8_t in_path_len);
   uint32_t sendPathDiscovery(const uint8_t* pub_key, DiscoverCallback cb, uint32_t* est_timeout = nullptr);
   void cancelPathDiscovery() { _ui_discovery = 0; }
+  // A request from this device's UI (NodeStatus): REQ_TYPE_GET_STATUS or
+  // _GET_TELEMETRY_DATA, whose answer goes to the callback without its tag,
+  // however late, until the next one is sent. The app's own requests are
+  // answered to the app as before. False when not sent.
+  typedef void (*AnswerCallback)(const uint8_t* data, uint8_t len);
+  bool sendUiRequest(const uint8_t* pub_key, uint8_t req_type, AnswerCallback cb, uint32_t* est_timeout);
   void clearPingResult(uint32_t tag);
   PingResult* getPingResult(uint32_t tag);
 
@@ -831,6 +837,9 @@ private:
   uint32_t _ui_disc_sent[UI_DISC_KEEP] = {};        // the last ones sent: a late reply is dropped, not taken as the route
   uint8_t  _ui_disc_next = 0;
   DiscoverCallback _discover_cb = nullptr;
+  uint32_t _ui_request = 0;                         // sendUiRequest()'s tag, and whose key it begins with
+  uint8_t  _ui_request_key[4] = {};
+  AnswerCallback _answer_cb = nullptr;
   int sendDiscoveryReq(ContactInfo& recipient, uint32_t& tag, uint32_t& est_timeout);
   uint32_t pending_req;   // pending _BINARY_REQ
   BaseSerialInterface *_serial;

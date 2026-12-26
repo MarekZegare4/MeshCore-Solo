@@ -25,6 +25,7 @@
 #include "UiEvents.h"
 #include "UiCoreHost.h"
 #include "ClockEngine.h"
+#include "NodeStatus.h"
 #include "PingEngine.h"
 #include "PathEditor.h"
 #include "CourseEngine.h"
@@ -67,6 +68,7 @@ public:
     course.setCompass(&compass);
     flow.begin(prefs, &course, sensors);
     live_share.begin(prefs, &course, &events);
+    node_status.begin(&live_share.track());
     locator.begin(prefs, &course, &live_share, &events);
     trail.begin(prefs, &course);
     sos.begin(prefs);
@@ -95,6 +97,7 @@ public:
     compass.loop(millis());
     course.loop();
     live_share.loop();
+    node_status.loop();
     locator.loop();
     trail.loop();
 #if FEAT_ROUTES
@@ -174,6 +177,7 @@ public:
 
   // ── Engines ───────────────────────────────────────────────────────────────
   ClockEngine clock;        // alarm / countdown / ring
+  NodeStatus  node_status;  // another node's battery, uptime, sensors, asked for
   PingEngine  ping;         // single in-flight ping / trace + last result
   PathEditor  route;        // route to a node: edit, trace out and back, save
   Compass     compass;      // which way the device faces, on a board with a magnetometer

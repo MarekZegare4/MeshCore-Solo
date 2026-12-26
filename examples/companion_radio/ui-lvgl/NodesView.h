@@ -13,7 +13,11 @@ static NearbyModel::Entry s_node;   // the node open in SCR_NODE (a copy: the li
 // Its info card's values (UITask::_node_info is the card).
 static lv_obj_t *s_nd_type, *s_nd_status, *s_nd_dist, *s_nd_pos, *s_nd_heard, *s_nd_signal, *s_nd_id;
 enum : uint8_t { NODE_MSG, NODE_PING, NODE_FAV, NODE_ADD, NODE_DELETE, NODE_NAV, NODE_ADMIN, NODE_WAYPOINT, NODE_PIN,
-                 NODE_RESET_PATH, NODE_SHARE, NODE_ROUTE };
+                 NODE_RESET_PATH, NODE_SHARE, NODE_ROUTE, NODE_STATUS };
+// What it said about itself (Ask status): the row that asks, the note and the
+// card under it, and the answer they show.
+static lv_obj_t *s_nd_ask, *s_nd_ask_note, *s_nd_told;
+static int s_nd_told_seq;
 
 static void onNearbyChip(lv_event_t* e) { s_ui->setNearbyFilter((uint8_t)choiceSelected((lv_obj_t*)lv_event_get_target(e))); }
 static void onNearbySort(lv_event_t* e) { s_ui->setNearbySort(choiceSelected((lv_obj_t*)lv_event_get_target(e)) == 1); }
@@ -47,6 +51,7 @@ static lv_obj_t* headerButton(lv_obj_t* hdr, const char* text, lv_event_cb_t cb,
 void UITask::showNearby() {
   _screen = SCR_NEARBY;
   _scanning = false;
+  namefind::endNodes(*_nearby);
   buildNearby();   // filter / sort persist
 }
 
@@ -58,13 +63,18 @@ void UITask::buildNearby() {
     headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Scan")), onNearbyScan, 0, NULL);
   }
 
-  // One line over the list: how many, then which and in what order.
+  // One line over the list: how many, then which and in what order -- or, by a
+  // part of the name (NameFind.h), what is searched for and its end.
   _nearby_status = toolbarRow(body);
   lv_obj_t* bar = lv_obj_get_parent(_nearby_status);
-  lv_obj_add_event_cb(toolbarChoice(bar, TR("All\nFavourites\nCompanions\nRepeaters\nRooms\nSensors"), _nearby->filter(), TR("Show")),
-                      onNearbyChip, LV_EVENT_VALUE_CHANGED, NULL);
-  lv_obj_add_event_cb(toolbarChoice(bar, TR("Nearest\nLast heard"), _nearby->sortMode() == NearbyModel::SORT_TIME ? 1 : 0, TR("Order")),
-                      onNearbySort, LV_EVENT_VALUE_CHANGED, NULL);
+  lv_obj_set_height(_nearby_status, lv_font_get_line_height(THEME_FONT_SMALL));   // between wide choices: cut, not wrapped
+  namefind::button(bar, namefind::s_nodes[0]);
+  if (!namefind::s_nodes[0]) {
+    lv_obj_add_event_cb(toolbarChoice(bar, TR("All\nFavourites\nCompanions\nRepeaters\nRooms\nSensors"), _nearby->filter(), TR("Show")),
+                        onNearbyChip, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_add_event_cb(toolbarChoice(bar, TR("Nearest\nLast heard"), _nearby->sortMode() == NearbyModel::SORT_TIME ? 1 : 0, TR("Order")),
+                        onNearbySort, LV_EVENT_VALUE_CHANGED, NULL);
+  }
 
   _nearby_list = scrollList(body);
   vlist::attach(_nearby_list);
@@ -233,13 +243,15 @@ static void onRowArrowDraw(lv_event_t* e) {
 void UITask::refreshNearbyList() {
   if (!_nearby_list || vlist::pressed(_nearby_list)) return;   // held: once it's let go (refreshScanPopup)
   _nearby->clearRankOrigin();   // the map's, if it was the last to look
+  _nearby->setSearch(namefind::s_nodes);
   _nearby->refreshModel();
   uint32_t sig = nearbySignature();
   int n = _nearby->count();
 
   int32_t lat, lon;
   bool have_pos = _nearby->ownPosition(lat, lon);
-  setTextFmt(_nearby_status, TRP("%d node%s", "%d nodes%s", n), n, have_pos ? "" : TR(", no GPS"));
+  if (namefind::s_nodes[0]) setTextFmt(_nearby_status, "\"%s\": %d", namefind::s_nodes, n);
+  else setTextFmt(_nearby_status, TRP("%d node%s", "%d nodes%s", n), n, have_pos ? "" : TR(", no GPS"));
   if (sig == _nearby_sig) return;
   _nearby_sig = sig;
 
@@ -273,12 +285,42 @@ void UITask::refreshNearbyList() {
   vlist::begin(_nearby_list);
   for (int i = 0; i < n; i++) vlist::add(_nearby_list, &ROW, i);
   if (n == 0) {
-    lv_obj_t* l = label(_nearby_list, TR("Nobody here yet. Tap Scan to look around."),
+    lv_obj_t* l = label(_nearby_list, namefind::s_nodes[0] ? TR("No such name") : TR("Nobody here yet. Tap Scan to look around."),
                         THEME_FONT_BODY, theme::TEXT_MUTED);
     lv_obj_set_style_pad_top(l, 12, 0);
     vlist::own(_nearby_list, l);
   }
   vlist::end(_nearby_list);
+}
+
+// The rows of its answer, written again when it changes; its age as it goes.
+static void nodeStatusShow(UiCore& core, bool imperial) {
+  if (!s_nd_ask) return;
+  const NodeStatus& st = core.node_status;
+  const bool about = st.about(s_node.pub_key), waiting = about && st.state() == NodeStatus::WAITING;
+  char note[96] = "";
+  if (!about) textfit::copy(note, sizeof(note), TR("Its battery, sensors and position, if it lets you"));
+  else if (st.state() == NodeStatus::SEND_FAILED) textfit::copy(note, sizeof(note), TR("Send failed"));
+  else if (st.hasAnswer() && !waiting) {
+    char age[8];
+    geo::fmtAgeShort(age, sizeof(age), st.ageSecs() + 1, 1);
+    textfit::fmt(note, sizeof(note), TR("Answered %s ago"), age);
+  } else if (!waiting) {
+    textfit::copy(note, sizeof(note), st.server() ? TR("No reply: out of reach, or you aren't logged in to it")
+                                                  : TR("No reply: out of reach, or it doesn't let you ask"));
+  }
+  setText(s_nd_ask, waiting ? i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Asking...")) : i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Ask now")));
+  setText(s_nd_ask_note, note);
+  lv_obj_set_hidden(s_nd_ask_note, !note[0]);
+  const int seq = about ? st.seq() : 256;
+  if (seq == s_nd_told_seq) return;
+  s_nd_told_seq = seq;
+  lv_obj_clean(s_nd_told);
+  static const telemetry::Style STYLE = { "\xC2\xB0", true, false, 4 };
+  char label[40], value[32];
+  int n = 0;
+  if (about) while (st.row(n, STYLE, imperial, label, sizeof(label), value, sizeof(value))) { infoRow(s_nd_told, label, value); n++; }
+  lv_obj_set_hidden(s_nd_told, !n);
 }
 
 // ── Node detail ───────────────────────────────────────────────────────────────
@@ -341,6 +383,14 @@ void UITask::buildNode() {
   s_nd_heard = infoRow(_node_info, TR("Heard"), "");
   s_nd_signal = infoRow(_node_info, TR("Signal"), "");
   s_nd_id = infoRow(_node_info, TR("ID"), "");
+
+  s_nd_ask = nullptr;
+  if (contact && e.has_key) {
+    s_nd_ask = actionRow(group(info, TR("ITS STATUS")), "", onNodeAction, (void*)(uintptr_t)NODE_STATUS);
+    s_nd_ask_note = noteLabel(info, "");
+    s_nd_told = infoCard(info);
+    s_nd_told_seq = -1;
+  }
 
   if (pos || contact) {
     lv_obj_t* g = group(info, TR("MORE"));
@@ -435,6 +485,9 @@ void UITask::refreshNode() {
     hops = ci.out_path_len == 0xFF ? 0xFF : (ci.out_path_len & 63);
   nodeVizSet(bearing, hops);
 
+  nodeStatusShow(*_core, _prefs && _prefs->units_imperial);
+  if (_core->node_status.state() == NodeStatus::WAITING) _next_nearby.in(250);
+
   // Ping result (PingEngine releases its slot on reply; the view owns the timeout)
   if (_pinging) {
     int16_t out = 0, back = 0; uint32_t rtt = 0;
@@ -473,6 +526,15 @@ void UITask::nodeAction(uint8_t action) {
       }
       break;
     }
+    case NODE_STATUS:
+      _core->node_status.ask(e.pub_key);
+      refreshNode();
+      if (s_nd_ask) {   // the row to the top: the answer comes under it
+        lv_obj_t* card = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(s_nd_ask)));   // label < text box < row < card
+        lv_obj_update_layout(card);
+        lv_obj_scroll_to_y(lv_obj_get_parent(card), lv_obj_get_y(card), LV_ANIM_ON);
+      }
+      break;
     case NODE_FAV:
       if (contactctl::setFavourite(e.pub_key, !e.fav)) {   // in place: the list stays where it was scrolled
         e.fav = !e.fav;

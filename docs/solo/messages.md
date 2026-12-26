@@ -189,17 +189,23 @@ or by name. Favourites stay on top while **Favourites first** is on.
 ## Direct messages
 
 **Hold Enter** on a contact: Mark as read, Notif, Melody, Fav, Pin to dial,
-Delete.
+Delete, Find….
 **Fav** is the star shared with the app and sorts favourites to the top;
 **Pin to dial** only puts the contact on the Favourites page.
+**Find…** lists only the contacts with a part of a name, favourites or not, as
+[in Nodes](./contacts.md#nearby-nodes); **Back** ends it. With nothing on the list,
+**Hold Enter** opens it at once.
+
+> [!NOTE]
+> **Wio Tracker L2:** the magnifier over the list of **New message**.
 
 ## Rooms
 
 Opening a room logs in first. You type the password once (empty if the room
 has none); it's saved on the device, including passwords set from the app,
 so the next time it logs in without asking. A wrong password is forgotten and
-you're asked again. **Hold Enter** on a room offers **Login…**, **Logout** and
-**Delete**.
+you're asked again. **Hold Enter** on a room offers **Login…**, **Logout**,
+**Delete** and **Find…**.
 
 ## Deleting a conversation
 

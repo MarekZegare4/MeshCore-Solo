@@ -14,6 +14,7 @@
 
 #include "../TextFit.h"
 #include "../GeoUtils.h"
+#include "NameSearch.h"
 
 class NearbyModel {
 public:
@@ -86,6 +87,9 @@ public:
   void setSource(Source s)            { _source = s; }
   void setFilter(uint8_t f)           { _filter = f < F_COUNT ? f : uint8_t(F_ALL); }
   void setSortMode(uint8_t s)         { _sort = s; }
+  // Only the names with this in them (NameSearch.h; the caller's own buffer,
+  // read at each refresh), nullptr or "": all. Not for a scan's answers.
+  void setSearch(const char* text)    { _search = text; }
   // A full list keeps the rows nearest this point instead (the L2's map: the
   // middle of the view, wherever it was moved to); cleared, it's the list's order.
   void setRankOrigin(int32_t lat_e6, int32_t lon_e6) { _rank_set = true; _rank_lat = lat_e6; _rank_lon = lon_e6; }
@@ -124,7 +128,7 @@ public:
       // (blank, type=ADV_TYPE_NONE) slots into the list as bogus "Unknown"
       // rows, and silently dropped the same number of real contacts off the end.
       if (!the_mesh.getContactByIdx(i + MAX_ANON_CONTACTS, ci)) continue;
-      if (!typeMatchesFilter(ci.type, ci.flags, true)) continue;
+      if (!typeMatchesFilter(ci.type, ci.flags, true) || !namesearch::matches(ci.name, _search)) continue;
 
       Entry c;
       c.fav = (ci.flags & 0x01) != 0;
@@ -225,6 +229,7 @@ protected:
   Source  _source = SRC_STORED;
   uint8_t _filter = F_ALL;
   uint8_t _sort = SORT_DIST;
+  const char* _search = nullptr;
   bool    _rank_set = false;
   int32_t _rank_lat = 0, _rank_lon = 0;
 
@@ -268,6 +273,7 @@ protected:
       // its last row that isn't live.
       ContactInfo ci;
       const int idx = contactOf(s, ci);
+      if (!namesearch::matches(s.name, _search)) continue;
       if (typeMatchesFilter(idx >= 0 ? ci.type : ADV_TYPE_CHAT, idx >= 0 ? ci.flags : 0, idx >= 0)) {
         Entry* slot = slotFor(Entry(), true);
         if (!slot) continue;
@@ -328,7 +334,7 @@ protected:
     for (int i = 0; i < n; i++) {
       const AdvertPath& a = heard[i];
       if (a.name[0] == 0 || the_mesh.lookupContactByPubKey(a.pub_key, PUB_KEY_SIZE)) continue;
-      if (!typeMatchesFilter(a.type, 0, false)) continue;
+      if (!typeMatchesFilter(a.type, 0, false) || !namesearch::matches(a.name, _search)) continue;
       int m = -1;
       for (int j = 0; j < _count; j++) {
         const Entry& x = _entries[j];

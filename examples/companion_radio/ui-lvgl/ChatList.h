@@ -169,13 +169,14 @@ static void chatSection(lv_obj_t* parent, const char* text, int fold, int unread
 }
 
 // Section title with the All / Favourites choice on the right.
-static void sectionWithFilter(lv_obj_t* parent, const char* text, bool fav_only, uint8_t which) {
+static lv_obj_t* sectionWithFilter(lv_obj_t* parent, const char* text, bool fav_only, uint8_t which) {
   lv_obj_t* row = lv_obj_create(parent);
   styleSurface(row, theme::BG);
   lv_obj_set_scrollable(row, false);
   lv_obj_set_size(row, LV_PCT(100), 30);
   lv_obj_align(label(row, text, THEME_FONT_SMALL, theme::TEXT_MUTED), LV_ALIGN_LEFT_MID, 0, 0);
   chatFilterChoice(row, which, fav_only);
+  return row;
 }
 
 void UITask::showChats() {
@@ -362,6 +363,7 @@ void UITask::chatFold(int which) {
 
 void UITask::showContacts() {
   _screen = SCR_CONTACTS;
+  namefind::s_contacts[0] = '\0';
   buildContacts();
 }
 
@@ -370,8 +372,14 @@ void UITask::buildContacts() {
   bool fav_only = _prefs && !_prefs->dm_show_all;   // ui-new's default: favourites only
   vlist::attach(body);
   vlist::begin(body);
-  sectionWithFilter(body, TR("CONTACTS"), fav_only, CF_CONTACTS);
-  vlist::own(body, lv_obj_get_child(body, -1));
+  const char* find = namefind::s_contacts;
+  lv_obj_t* top = sectionWithFilter(body, TR("CONTACTS"), fav_only, CF_CONTACTS);
+  vlist::own(body, top);
+  lv_obj_t* shown = lv_obj_get_child(top, -1);   // All / Favourites
+  if (find[0]) lv_obj_delete(shown);             // a search looks through all of them
+  lv_obj_t* fb = namefind::button(top, find[0]);
+  if (find[0]) lv_obj_align(fb, LV_ALIGN_RIGHT_MID, 0, 0);
+  else { layoutNow(top); lv_obj_align_to(fb, shown, LV_ALIGN_OUT_LEFT_MID, -theme::GAP, 0); }
   int total = the_mesh.getNumContacts();
   int rows = 0;
   // +MAX_ANON_CONTACTS: getContactByIdx() takes the raw table index (see
@@ -380,7 +388,7 @@ void UITask::buildContacts() {
     ContactInfo c;
     if (!the_mesh.getContactByIdx(MAX_ANON_CONTACTS + i, c)) continue;
     if (c.type != ADV_TYPE_CHAT) continue;
-    if (fav_only && !contactctl::favourite(c)) continue;
+    if (find[0] ? !namesearch::matches(c.name, find) : (fav_only && !contactctl::favourite(c))) continue;
     memcpy(s_contact_rows[rows], c.id.pub_key, PUB_KEY_SIZE);
     s_contact_raw[rows] = (uint16_t)(MAX_ANON_CONTACTS + i);
     rows++;
@@ -401,6 +409,7 @@ void UITask::buildContacts() {
     },
   };
   for (int i = 0; i < rows; i++) vlist::add(body, &ROW, i);
-  if (rows == 0) vlist::own(body, label(body, fav_only ? TR("No favourites - tap All") : TR("No contacts yet"), THEME_FONT_BODY, theme::TEXT_MUTED));
+  if (find[0]) setTextFmt(lv_obj_get_child(top, 0), "\"%s\": %d", find, rows);
+  if (rows == 0) vlist::own(body, label(body, find[0] ? TR("No such name") : fav_only ? TR("No favourites - tap All") : TR("No contacts yet"), THEME_FONT_BODY, theme::TEXT_MUTED));
   vlist::end(body);
 }

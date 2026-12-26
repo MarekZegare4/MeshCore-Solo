@@ -274,18 +274,11 @@ private:
       { CardKBBusLock bus_lock; queryLocalSensors(sensors, board.getMCUTemperature(), _lpp); }   // shares the CardKB's bus
       _lpp_at = (millis() - 1) | 1;   // never 0, never ahead of millis()
     }
-    static const struct { uint8_t type; const char* name; } NAMES[] = {
-      { LPP_TEMPERATURE, TRN("Temperature") }, { LPP_RELATIVE_HUMIDITY, TRN("Humidity") },
-      { LPP_BAROMETRIC_PRESSURE, TRN("Pressure") }, { LPP_ALTITUDE, TRN("Altitude") },
-      { LPP_CURRENT, TRN("Current") }, { LPP_POWER, TRN("Power") }, { LPP_LUMINOSITY, TRN("Light") },
-      { LPP_PERCENTAGE, TRN("Moisture") }, { LPP_DISTANCE, TRN("Distance") }, { LPP_CONCENTRATION, "CO2" },
-    };
     bool titled = false;
     LPPReader r(_lpp.getBuffer(), _lpp.getSize());
     uint8_t ch, type;
     while (r.readHeader(ch, type)) {
-      const char* name = nullptr;
-      for (auto& n : NAMES) if (n.type == type) { name = n.name; break; }
+      const char* name = type == LPP_VOLTAGE || type == LPP_GPS ? nullptr : telemetry::typeName(type);
       if (!name) { r.skipData(type); continue; }
       telemetry::lppText(r, type, imperial(), L1_INFO, a, sizeof(a));
       if (!titled) { section(d, f, rsv, TR("Sensors")); titled = true; }

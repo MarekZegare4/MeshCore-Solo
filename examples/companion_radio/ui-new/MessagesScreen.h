@@ -5,6 +5,7 @@
 #include "NavView.h"   // navigate to a location shared inside a message
 #include "icons.h"     // scalable mini-icons (delivery markers)
 #include "ChannelsView.h"  // on-device channel add/edit form (Channels tab)
+#include "NameFind.h"      // Find in the contact lists
 #include "../ui-core/BotConfig.h"   // which channel bot a channel pick is for
 #include "../TextFit.h"   // names and replies cut on a whole character
 
@@ -28,6 +29,7 @@ class MessagesScreen : public UIScreen {
   int _contact_sel, _contact_scroll;
   int _num_contacts;
   uint16_t _sorted[MAX_CONTACTS];
+  NameFind _find;           // the list by a part of the name; Back ends it
   ContactInfo _sel_contact;
   bool _room_mode;  // true = picking a room server, false = picking a DM contact
   bool _login_mode; // true while KEYBOARD is collecting a room-login password
@@ -957,7 +959,8 @@ class MessagesScreen : public UIScreen {
       if (!the_mesh.getContactByIdx(MAX_ANON_CONTACTS + i, c)) continue;
       if (c.type != (rooms ? ADV_TYPE_ROOM : ADV_TYPE_CHAT)) continue;
       bool fav = contactctl::favourite(c);
-      if (fav_only && !fav) continue;
+      // A search looks through all of them, favourites only or not.
+      if (_find.on() ? !namesearch::matches(c.name, _find.text) : (fav_only && !fav)) continue;
       uint8_t k = rooms ? 0 : _history.dmHistCountForContact(c.id.pub_key);
       if (k > 127) k = 127;
       if (fav && (!p || p->fav_sort)) k += 128;
@@ -1489,6 +1492,7 @@ public:
     _login_mode = false;
     _reply_mode = _edit_mode = false;
     _dm_fs.active = _fs.active = false;
+    _find.clear();
     buildContactList();
     buildChannelList();
 

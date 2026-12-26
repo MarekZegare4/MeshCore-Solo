@@ -2844,6 +2844,7 @@ bool UITask::remoteInput(const char* cmd, char* reply, int n) {
 //   screen on|off  the display on, or off as its timeout does
 //   open <screen>  a screen, as its menu entry opens it (its goto); the names
 //       are ui's. Only the ones that change nothing by being opened.
+//   type [text]  typed on a physical keyboard; none: its submit key
 bool UITask::testCli(const char* cmd, char* reply, int n) {
   if (!strncmp(cmd, "open ", 5)) {
     static const struct { const char* name; void (UITask::*go)(); } OPEN[] = {
@@ -2877,6 +2878,12 @@ bool UITask::testCli(const char* cmd, char* reply, int n) {
       return true;
     }
     snprintf(reply, n, "Error, open <screen>");
+    return true;
+  }
+  if (!strncmp(cmd, "type", 4) && (!cmd[4] || cmd[4] == ' ')) {
+    if (!cmd[4]) enqueueKey(checkDisplayOn(KEY_KB_ENTER));
+    else for (const char* p = cmd + 5; *p; p++) enqueueKey(checkDisplayOn(*p));
+    snprintf(reply, n, "OK");
     return true;
   }
   // "chat <slot>": a channel's history, as the Favourites dial opens it;

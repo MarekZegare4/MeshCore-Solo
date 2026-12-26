@@ -39,10 +39,19 @@ inline int MessagesScreen::renderModeSelect(DisplayDriver& display) {
 
 inline int MessagesScreen::renderContactPick(DisplayDriver& display) {
   int mq_delay = 0;   // >0 while a selected row's text is marquee-scrolling
-  drawScreenHeader(display, _room_mode ? TR("Rooms") : TR("Contacts"), -1, 0, true, _ctx_menu.active);
+  if (_find.typing) return _task->keyboard().render(display);
+  char hdr[40];
+  if (_find.on()) _find.title(hdr, sizeof(hdr), _num_contacts);
+  else            textfit::copy(hdr, sizeof(hdr), _room_mode ? TR("Rooms") : TR("Contacts"));
+  drawScreenHeader(display, hdr, -1, 0, true, _ctx_menu.active);
 
   if (_num_contacts == 0) {
-    display.drawTextCentered(display.width()/2, display.height()/2, _room_mode ? TR("No room servers") : TR("No favourites"));
+    const int mid = display.height() / 2, half = display.lineStep() / 2;
+    if (_find.on()) display.drawTextCentered(display.width()/2, mid, TR("No such name"));
+    else {   // the menu with Find in it needs a row: Hold Enter is Find itself
+      display.drawTextCentered(display.width()/2, mid - half, _room_mode ? TR("No room servers") : TR("No favourites"));
+      display.drawTextCentered(display.width()/2, mid + half, _task->oneButtonUi() ? TR("2 s: find") : TR("Hold Enter: find"));
+    }
     return 5000;
   }
 
@@ -163,6 +172,7 @@ inline bool MessagesScreen::inputModeSelect(char c) {
     } else {
       _room_mode = (_mode_sel == 2);
       if (_room_mode) _task->clearRoomUnread();
+      _find.clear();
       buildContactList();
       _contact_sel = _contact_scroll = 0;
       _phase = CONTACT_PICK;
@@ -173,6 +183,10 @@ inline bool MessagesScreen::inputModeSelect(char c) {
 }
 
 inline bool MessagesScreen::inputContactPick(char c) {
+  if (_find.typing) {
+    if (_find.input(_task, c)) { buildContactList(); _contact_sel = _contact_scroll = 0; }
+    return true;
+  }
   // Context menu consumes all input while open
   if (_ctx_menu.active) {
     if (_pin_picker_active) {
@@ -225,6 +239,9 @@ inline bool MessagesScreen::inputContactPick(char c) {
           } else if (sel == _ctx_pin_idx + 1) {
             openDeletePick(_sel_contact.id.pub_key);
             return true;
+          } else if (sel == _ctx_pin_idx + 2) {
+            _find.start(_task);
+            return true;
           } else if (sel != _ctx_fav_idx) {
             // Logout: only reachable when isRoomLoggedIn() added this item.
             _task->core().rooms.logout(_sel_contact.id.pub_key);
@@ -263,6 +280,10 @@ inline bool MessagesScreen::inputContactPick(char c) {
         } else if (sel == 5) {
           openDeletePick(ci.id.pub_key);
           return true;
+        } else if (sel == 6) {
+          _task->savePrefsIfDirty(_ctx_dirty);
+          _find.start(_task);
+          return true;
         }
         // sel 1 (Notif), 2 (Melody), 3 (Fav) are value rows -- Enter never
         // selects them (see cycleContactCtxValue).
@@ -279,12 +300,15 @@ inline bool MessagesScreen::inputContactPick(char c) {
     return true;
   }
   if (c == KEY_CANCEL) {
+    if (_find.on()) { _find.clear(); buildContactList(); _contact_sel = _contact_scroll = 0; return true; }
     if (_pick_bot_room) { _pick_bot_room = false; _room_mode = false; _task->gotoBotScreen(); return true; }
     if (_pick_sos_slot >= 0) { _pick_sos_slot = -1; _task->gotoSosScreen(); return true; }
     _room_mode = false;
     _phase = MODE_SELECT;
     return true;
   }
+  if (NameFind::typed(c)) { _find.start(_task, c); return true; }
+  if (c == KEY_CONTEXT_MENU && _num_contacts == 0) { _find.start(_task); return true; }
   // drawList() reclamps _contact_scroll from _contact_sel every render.
   if (c == KEY_UP   && _num_contacts > 0) { _contact_sel = (_contact_sel > 0) ? _contact_sel - 1 : _num_contacts - 1; return true; }
   if (c == KEY_DOWN && _num_contacts > 0) { _contact_sel = (_contact_sel < _num_contacts - 1) ? _contact_sel + 1 : 0; return true; }
@@ -340,6 +364,7 @@ inline bool MessagesScreen::inputContactPick(char c) {
     _ctx_pin_idx = _ctx_fav_idx + 1;
     _ctx_menu.addItem(_ctx_pin_item);
     _ctx_menu.addItem(TR("Delete"));
+    _ctx_menu.addItem(TR("Find..."));
     return true;
   }
   if (c == KEY_CONTEXT_MENU && _num_contacts > 0 && !_room_mode) {
@@ -362,6 +387,7 @@ inline bool MessagesScreen::inputContactPick(char c) {
     _ctx_menu.addValueItem(_ctx_fav_item);
     _ctx_menu.addItem(_ctx_pin_item);
     _ctx_menu.addItem(TR("Delete"));
+    _ctx_menu.addItem(TR("Find..."));
     _ctx_dirty = false;
     return true;
   }
