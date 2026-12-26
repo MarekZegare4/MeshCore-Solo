@@ -99,6 +99,14 @@ went out sends `MECP/3/B03` (cancel beacon: the sender is OK) to the same
 places; a receiver then takes that SOS off its map. Otherwise a receiver keeps
 an SOS on its map for 24 hours.
 
+A trial (**Test SOS**) goes to the same places as a routine message with "This
+is a test" (D02), and says so in words for apps that don't read MECP. It isn't an
+SOS to a receiver; with a position it's a position share:
+
+```
+MECP/3/D02 P05 <lat>,<lon> SOS test <the sender's text>
+```
+
 Read too: Solo's earlier `[SOS] <text>`, the first coordinate pair after the
 tag being the position.
 

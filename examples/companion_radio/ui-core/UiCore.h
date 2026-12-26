@@ -335,17 +335,19 @@ public:
   // SOS: the GPS on for the fix (back off afterwards if it was off), the repeater
   // at rest (maybe on a profile of its own, and the message goes to the user's own
   // network), then SosEngine's countdown. All of it ends with stopSos().
-  void startSos() {
+  // trial: see SosEngine.h. A real one doesn't wait for a trial to end.
+  void startSos(bool trial = false) {
+    if (sos.trial() && !trial) sos.stop();
     if (!sos.idle()) return;
     holdGps(GPS_FOR_SOS, true);
     rptctl::rest(_prefs, true);
     the_mesh.holdAutoAdvert(true);   // the beacon is the advert now, at full precision
-    sos.start(millis());
+    sos.start(millis(), trial);
     _host->onSosRunning(true);
   }
   void stopSos() {
     if (sos.idle()) return;
-    if (sos.sent()) {   // they were told: now that it's over (MECP B03)
+    if (sos.sent() && !sos.trial()) {   // they were told: now that it's over (MECP B03)
       char text[16];
       SosEngine::endText(text, sizeof(text));
       sosSendAll(text);
@@ -806,6 +808,11 @@ private:
 
   Every _next_reconcile;   // loop(): dm_unread against the ring, once a second
   void sosLoop() {
+    if (sos.trialOver(millis())) {
+      if (!sos.acked()) events.push(UiEventType::SosTrialOver);
+      stopSos();
+      return;
+    }
     int32_t lat, lon;
     if (sos.loop(millis(), course.currentLocation(lat, lon))) sendSos();
     else if (sos.beaconDue(millis())) {
@@ -817,12 +824,13 @@ private:
 
   // Someone else's: it rings, or only says so -- one not to ring for (MyMesh::
   // noteSos()), a repeat already answered, or while our own runs (the answers
-  // to it have the sound).
+  // to it have the sound). A trial of ours gives way to it.
   void sosHeard(const char* name, bool ring) {
-    if (!ring || !sos.idle() || !sos_alarm.shouldRing(name, millis())) {
+    if (!ring || (!sos.idle() && !sos.trial()) || !sos_alarm.shouldRing(name, millis())) {
       events.push(UiEventType::SosHeard, name);
       return;
     }
+    if (sos.trial()) stopSos();
     if (clock.takeSosAnswered()) sos_alarm.answered(millis());   // the ring before, not this one
     sos_alarm.rang(name);
     char label[sizeof(UiEvent::text)];
@@ -887,7 +895,7 @@ private:
     if (localTm(now, tzMinAt(_prefs, now), ti)) snprintf(hhmm, sizeof(hhmm), "%02d:%02d", ti.tm_hour, ti.tm_min);
     char text[MAX_TEXT_LEN + 1];
     SosEngine::compose(text, sizeof(text), _prefs->sos_msg, where, lat, lon, has_alt ? &alt : nullptr,
-                       age_min, hhmm, _host->battPercent());
+                       age_min, hhmm, _host->battPercent(), sos.trial());
 
     const bool ok = sosSendAll(text);
     const bool first = ok && sos.sent() == 0;

@@ -47,6 +47,7 @@ static const char* RECEIVES[NodePrefs::SOS_RX_COUNT + 1] = { TRN("Off"), TRN("Kn
 static void onOpenSos(lv_event_t* e) { (void)e; s_ui->showSos(); }
 static void onSosButton(lv_event_t* e) { (void)e; s_ui->sosButton(); }
 static void onSosSend(lv_event_t* e) { (void)e; s_ui->sosSheet(); }
+static void onSosTest(lv_event_t* e) { (void)e; s_ui->sosTest(); }
 static void onSosRow(lv_event_t* e) { s_ui->sosRow((int)(uintptr_t)lv_event_get_user_data(e)); }
 static void onSosSeg(lv_event_t* e) {
   s_ui->sosSet((int)(uintptr_t)lv_event_get_user_data(e),
@@ -116,7 +117,7 @@ static void sosFootButton(lv_obj_t* v, const char* text) {
 // The sheet: what will happen, and the slide that starts it.
 void UITask::sosSheet() {
   using namespace sosview;
-  if (!_prefs || !_core->sos.idle()) { sosOpen(); return; }
+  if (!_prefs || (!_core->sos.idle() && !_core->sos.trial())) { sosOpen(); return; }
   if (!SosEngine::hasTargets(_prefs)) { showToast(TR("SOS: no targets")); return; }
   flashlightClose();
   quickPanelClose(false);
@@ -135,6 +136,16 @@ void UITask::sosSheet() {
   flexFill(s_view);
   s_slider = slideBar(s_view, TR("slide for SOS"), theme::FAIL);
   sosFootButton(s_view, TR("Cancel"));
+}
+
+// A trial (SosEngine.h): no slider, as it alarms nobody.
+void UITask::sosTest() {
+  using namespace sosview;
+  if (!_prefs || !_core->sos.idle()) { sosOpen(); return; }
+  if (!SosEngine::hasTargets(_prefs)) { showToast(TR("SOS: no targets")); return; }
+  _core->startSos(true);
+  s_left = 0;
+  sosLive();
 }
 
 // The countdown, or how it's going.
@@ -172,7 +183,7 @@ void UITask::sosRefresh() {
   const uint32_t now = millis();
   char buf[48];
   if (s_counting) {
-    setText(s_title, TR("SOS in"));
+    setText(s_title, s.trial() ? TR("SOS test in") : TR("SOS in"));
     const int left = s.secsLeft(now);
     snprintf(buf, sizeof(buf), "%d", left);
     setText(s_digits, buf);
@@ -189,8 +200,8 @@ void UITask::sosRefresh() {
     }
     return;
   }
-  setText(s_title, s.acked() ? TR("Answered") : TR("SOS"));
-  setTextColor(s_title, s.acked() ? theme::OK : theme::FAIL);
+  setText(s_title, s.acked() ? TR("Answered") : s.trial() ? TR("SOS test") : TR("SOS"));
+  setTextColor(s_title, s.acked() ? theme::OK : s.trial() ? theme::ACCENT : theme::FAIL);
   if (s.acked()) {
     for (int i = 0; i < 2; i++) {
       const bool on = i < s.responders();
@@ -225,8 +236,9 @@ void UITask::sosOpen() {
 
 // The top button held.
 void UITask::sosButtonHeld() {
-  if (!_core->sos.idle()) { sosOpen(); return; }
-  if (!_prefs || !_prefs->sos_enabled || sosViewOpen()) return;
+  const bool enabled = _prefs && _prefs->sos_enabled;
+  if (!_core->sos.idle() && !(enabled && _core->sos.trial())) { sosOpen(); return; }   // a real one takes a trial's place
+  if (!enabled || sosview::s_mode == sosview::SHEET) return;
   if (_asleep) wake();
   lv_display_trigger_activity(NULL);
   playMelody(soundctl::MEL_TICK);   // felt in a pocket: the hold got through
@@ -236,13 +248,14 @@ void UITask::sosButtonHeld() {
 // Cancel / Hide, or either physical button: anything ends the sheet and the
 // countdown; after that it only hides the view.
 void UITask::sosButton() {
+  const bool trial = _core->sos.trial();
   const bool hide = sosview::s_mode == sosview::LIVE && !_core->sos.counting() && !_core->sos.idle();
   if (_core->sos.counting()) {
     _core->stopSos();
-    showToast(TR("SOS cancelled"));
+    showToast(trial ? TR("SOS test ended") : TR("SOS cancelled"));
   }
   sosViewClose();
-  if (hide) showToast(TR("SOS goes on. Hold the top button to come back"));   // the way back, which was not obvious
+  if (hide) showToast(trial ? TR("SOS test goes on") : TR("SOS goes on. Hold the top button to come back"));   // the way back, which was not obvious
 }
 
 // The sliders. Driven from the loop like the lock screen's.
@@ -254,9 +267,10 @@ void UITask::sosPoll() {
     s_left = 0;
     sosLive();
   } else {
+    const bool trial = _core->sos.trial();
     _core->stopSos();
     sosViewClose();
-    showToast(TR("SOS stopped"));
+    showToast(trial ? TR("SOS test ended") : TR("SOS stopped"));
   }
 }
 
@@ -273,6 +287,7 @@ void UITask::sosTick() {
       playMelody(soundctl::MEL_SOS_TICK);
     }
   }
+  if (s_mode == LIVE && s.idle()) sosViewClose();   // a trial over, or given way to someone's SOS
   if (s_mode == LIVE && s_counting != s.counting()) sosLive();   // the countdown ended
   if (s_mode == LIVE && (int32_t)(now - s_next) >= 0) {
     s_next = now + (s_counting ? 50 : 200);   // the countdown's blink
@@ -289,11 +304,11 @@ int UITask::battPercent() {
 }
 
 // The battery goes to the SOS: WiFi rests until it ends. Its switch is saved, so
-// a restart mid-SOS leaves it off.
+// a restart mid-SOS leaves it off. Not for a trial.
 void UITask::onSosRunning(bool running) {
   using namespace sosview;
   if (running) {
-    s_wifi_was = lvport::wifiAllowed();
+    s_wifi_was = !_core->sos.trial() && lvport::wifiAllowed();
     if (s_wifi_was) wifiSetAllowed(false);
   } else if (s_wifi_was) {
     wifiSetAllowed(true);
@@ -342,17 +357,17 @@ void UITask::buildSos() {
   g = group(list, TR("WHILE IT RUNS"));   // until someone answers, and after
   seg = segmented(settingRow(g, TR("Repeat"), nullptr), REPEATS, p->sos_repeat_idx, 200, 32);
   lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_REPEAT);
-  seg = segmented(settingRow(g, TR("Advert"), TR("With each send, and each Repeat gap (5 min with it off)")),
-                  ADVERTS, p->sos_advert, 170, 32);
+  seg = choiceRow(g, TR("Advert"), TR("With each send, and each Repeat gap (5 min with it off)"), ADVERTS, p->sos_advert);
   lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_ADVERT);
   seg = segmented(settingRow(g, TR("Beep"), TR("To be found by")), BEEPS, p->sos_beep_idx, 170, 32);
   lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_BEEP);
   sosValueRow(g, TR("ACK word"), TR("The reply that means received"), p->sos_ack[0] ? p->sos_ack : "-", R_ACK);
 
   g = group(list, TR("OTHERS' SOS"));
-  seg = segmented(settingRow(g, TR("Receive"), TR("Known: contacts, rooms, private channels")), RECEIVES, p->sos_receive, 200, 32);
+  seg = choiceRow(g, TR("Receive"), TR("Known: contacts, rooms, private channels"), RECEIVES, p->sos_receive);
   lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_RECEIVE);
 
+  sosWideButton(list, TR("Test SOS"), LV_PCT(100), 44, theme::SURFACE_2, theme::TEXT, onSosTest);
   sosWideButton(list, TR("Send SOS"), LV_PCT(100), 44, theme::FAIL, 0xFFFFFF, onSosSend);
 }
 

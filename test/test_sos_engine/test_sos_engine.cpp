@@ -695,6 +695,67 @@ TEST_F(Sos, TheScreenGoesOffSoonerOnlyWhileOneRuns) {
   EXPECT_EQ(sos.screenMs(5000), 5000u);
 }
 
+// A trial: the same way out, once, alarming nobody, and over by itself.
+TEST_F(Sos, ATrialGoesOnceWithoutBeaconOrBeep) {
+  prefs.sos_countdown_idx = 3;   // 30 s: for a real one
+  prefs.sos_beep_idx = 1;
+  sos.start(now, true);
+  EXPECT_TRUE(sos.trial());
+  EXPECT_EQ(sos.secsLeft(now), 5);
+  now += 5000;
+  ASSERT_TRUE(sos.loop(now, false));
+  sos.markSent(now, false, true);
+  char b[32];
+  sos.nextLine(b, sizeof(b), now);
+  EXPECT_STREQ(b, "Waiting for answer");
+  now += 60000;
+  ASSERT_TRUE(sos.loop(now, true)) << "the first fix";
+  sos.markSent(now, true, true);
+  for (int i = 0; i < 8 * 60; i++) {
+    now += 1000;
+    ASSERT_FALSE(sos.loop(now, true));
+    ASSERT_FALSE(sos.beaconDue(now));
+    ASSERT_FALSE(sos.beepDue(now));
+  }
+  EXPECT_FALSE(sos.trialOver(now));
+  EXPECT_TRUE(sos.onReply("Ann", "ack", now));
+  now += 60000;
+  EXPECT_TRUE(sos.trialOver(now));
+  sos.stop();
+  EXPECT_FALSE(sos.trial());
+  sos.start(now);
+  EXPECT_EQ(sos.secsLeft(now), 30);
+  now += 30000;
+  ASSERT_TRUE(sos.loop(now, true));
+  sos.markSent(now, true, true);
+  EXPECT_FALSE(sos.trialOver(now + 3600000UL)) << "a real one never ends by itself";
+}
+
+TEST_F(Sos, ATrialThatDidNotGoOutIsTriedAgain) {
+  sos.start(now, true);
+  now += 5000;
+  ASSERT_TRUE(sos.loop(now, true));
+  sos.markSent(now, true, false);
+  EXPECT_FALSE(sos.loop(now + 1, true));
+  EXPECT_TRUE(sos.loop(now + (uint32_t)SosEngine::RETRY_MS, true));
+}
+
+TEST(SosText, ATrialIsNoSosButKeepsItsPosition) {
+  char t[128];
+  int16_t alt = 212;
+  SosEngine::compose(t, sizeof(t), "Leg broken {alt} {time}", SosEngine::FIX, 50061430, 19936580, &alt, -1, "14:32", -1, true);
+  EXPECT_STREQ(t, "MECP/3/D02 P05 50.06143,19.93658 SOS test Leg broken 212m @1432");
+  int32_t lat = 0, lon = 0;
+  EXPECT_FALSE(geo::isSos(t));
+  EXPECT_FALSE(geo::parseSos(t, lat, lon));
+  EXPECT_EQ(geo::mecpBeacon(t), mecp::Beacon::None);
+  ASSERT_TRUE(geo::parseLocShare(t, lat, lon));
+  EXPECT_EQ(lat, 50061430);
+  SosEngine::compose(t, sizeof(t), "{time}", SosEngine::NOWHERE, 0, 0, nullptr, -1, "14:32", -1, true);
+  EXPECT_STREQ(t, "MECP/3/D02 SOS test no GPS @1432");
+  EXPECT_FALSE(geo::isSos(t));
+}
+
 TEST(SosTargets, Counts) {
   NodePrefs p;
   EXPECT_FALSE(SosEngine::hasTargets(&p));

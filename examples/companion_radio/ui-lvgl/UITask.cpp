@@ -695,6 +695,9 @@ void UITask::drainCoreEvents() {
       if (!_buzzer.isQuiet()) playMelody(ev.flag ? soundctl::MEL_ARRIVE : soundctl::MEL_LEAVE);
 #endif
       break;
+    case UiEventType::SosTrialOver:
+      showToast(TR("SOS test: no answer"), 5000);
+      break;
     case UiEventType::SosHeard: {
       char text[48];
       textfit::fmt(text, sizeof(text), TR("SOS: %s"), ev.text);
@@ -1081,13 +1084,14 @@ void UITask::refreshStatusBar() {
   const SignalMeter::Reading sr = _core->signalNow();
   if (_prefs && _prefs->signal_show)
     icons[n++] = { SIG_SYM[sr.level], sr.age == SignalMeter::FRESH ? theme::TEXT_MUTED : theme::SURFACE_2 };
-  static const char SOS_SYM[] = "SOS";   // text, not in the icon font
-  const bool sos = !_core->sos.idle();
-  const uint32_t sos_col = _core->sos.acked() ? theme::OK : theme::FAIL;   // green: someone has answered
+  static const char SOS_SYM[] = "SOS", TEST_SYM[] = "TEST";   // text, not in the icon font
+  const bool trial = _core->sos.trial(), sos = !_core->sos.idle() && !trial;   // red is for a real one
+  const uint32_t sos_col = _core->sos.acked() ? theme::OK : trial ? theme::ACCENT : theme::FAIL;   // green: someone has answered
   if (sos) icons[n++] = { SOS_SYM, sos_col };
+  else if (trial) icons[n++] = { TEST_SYM, sos_col };
   if (_hdr_time) {   // a screen with a title bar has no status bar: its clock takes the colour
-    setBgColor(lv_obj_get_parent(_hdr_time), sos ? sos_col : theme::SURFACE);
-    setTextColor(_hdr_time, sos ? 0xFFFFFF : theme::TEXT);
+    setBgColor(lv_obj_get_parent(_hdr_time), sos || trial ? sos_col : theme::SURFACE);
+    setTextColor(_hdr_time, sos || (trial && _core->sos.acked()) ? 0xFFFFFF : trial ? theme::ON_ACCENT : theme::TEXT);
   }
   if (isBluetoothEnabled()) icons[n++] = { LV_SYMBOL_BLUETOOTH, hasConnection() ? theme::ACCENT : theme::TEXT_MUTED };
   if (lvport::wifiAllowed())   // WiFi switched on: accent while connected (map tiles, update)
@@ -1115,7 +1119,7 @@ void UITask::refreshStatusBar() {
     lv_obj_clean(_status_icons);
     for (int i = n - 1; i >= 0; i--) {   // the icon font gives each the same size and cell
       if (!strncmp(icons[i].sym, "#s", 2)) { signalBars(_status_icons, icons[i].sym[2] - '0', icons[i].col != theme::TEXT_MUTED); continue; }
-      label(_status_icons, icons[i].sym, icons[i].sym == SOS_SYM ? THEME_FONT_BODY : THEME_FONT_ICONS, icons[i].col);
+      label(_status_icons, icons[i].sym, icons[i].sym == SOS_SYM || icons[i].sym == TEST_SYM ? THEME_FONT_BODY : THEME_FONT_ICONS, icons[i].col);
     }
   }
   placeLeftOf(_status_icons, left_of, -5);

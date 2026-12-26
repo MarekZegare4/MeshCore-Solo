@@ -523,8 +523,45 @@ TEST(LvglScreens, AnSosSetSentAnsweredAndEnded) {
     type("ok");
     EXPECT_EQ(get("sos.ack"), "ok");
     shot("sos-page");
+    for (const bool pl : { false, true }) {
+      inPolish(pl);
+      openScreen("sos");
+      for (int i = 0; i < 9; i++) {
+        whole();
+        shot(std::string(pl ? "sos-pl" : "sos-en") + std::to_string(i));
+        if (sim_scroll(120) <= 0) break;
+        pass(60, 20);
+      }
+    }
+    inPolish(false);
+    openScreen("sos");
     tap("Everyone");
     EXPECT_EQ(get("sos.receive"), "Everyone");
+
+    // A trial: at once, marked as one, and over without a word.
+    sent();
+    tap("Test SOS");
+    ASSERT_TRUE(there("SOS test in"));
+    for (int i = 0; i < 100 && ann.texts.empty(); i++) ann.serve(200);
+    ASSERT_FALSE(ann.texts.empty());
+    EXPECT_EQ(ann.texts[0].find("MECP/3/D02 "), 0u) << ann.texts[0];
+    cli("screen on");
+    pass(500, 20);
+    EXPECT_TRUE(there("Waiting for answer"));
+    whole();
+    shot("sos-trial");
+    tap("Hide");
+    EXPECT_TRUE(there("SOS test goes on"));
+    pass(4000, 20);
+    shot("sos-trial-hidden");
+    tap("Test SOS");
+    slide("slide to stop");
+    EXPECT_TRUE(there("SOS test ended"));
+    ann.serve(20000);
+    EXPECT_EQ(ann.texts.size(), 1u);
+    ann.texts.clear();
+    cli("screen on");   // gone off meanwhile
+    pass(500, 20);
 
     // Called off in the countdown: nothing goes out.
     sent();

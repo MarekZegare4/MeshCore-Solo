@@ -25,9 +25,9 @@ class SosScreen : public UIScreen {
   int     _ch_sel = 0, _ch_scroll = 0, _ch_count = 0;
   uint8_t _ch_idx[MAX_GROUP_CHANNELS];
 
-  enum Kind : uint8_t { K_HOLD, K_COUNTDOWN, K_REPEAT, K_ADVERT, K_BEEP, K_CHANNELS, K_DM1, K_DM2, K_DM3, K_ACK, K_MSG, K_RECEIVE, K_START };
+  enum Kind : uint8_t { K_HOLD, K_COUNTDOWN, K_REPEAT, K_ADVERT, K_BEEP, K_CHANNELS, K_DM1, K_DM2, K_DM3, K_ACK, K_MSG, K_RECEIVE, K_TEST, K_START };
   struct Row { Kind kind; const char* label; };
-  static const int ROW_COUNT = 13;
+  static const int ROW_COUNT = 14;
   // The L2's order: how it starts, who it goes to and what it says, then
   // what happens while it runs, and last other people's.
   static Row rows(int i) {
@@ -44,6 +44,7 @@ class SosScreen : public UIScreen {
       { K_BEEP,      TRN("Beep") },
       { K_ACK,       TRN("ACK word") },
       { K_RECEIVE,   TRN("Receive") },
+      { K_TEST,      TRN("Test SOS") },
       { K_START,     TRN("Send SOS") },
     };
     return R[i];
@@ -82,7 +83,11 @@ class SosScreen : public UIScreen {
       }
       case K_ACK:  snprintf(buf, n, "%s", _prefs->sos_ack[0] ? _prefs->sos_ack : "-"); break;
       case K_MSG: snprintf(buf, n, "%s", _prefs->sos_msg[0] ? _prefs->sos_msg : "-"); break;
-      case K_START: textfit::copy(buf, n, _task->core().sos.idle() ? "" : TR("Running")); break;
+      case K_TEST: case K_START: {
+        const SosEngine& s = _task->core().sos;
+        textfit::copy(buf, n, s.idle() || s.trial() != (k == K_TEST) ? "" : TR("Running"));
+        break;
+      }
     }
   }
 
@@ -166,8 +171,8 @@ class SosScreen : public UIScreen {
           if (!ack) for (int i = 0; i < SosEngine::PLACEHOLDER_COUNT; i++) _kb->addPlaceholder(SosEngine::placeholder(i));
         }
         break;
-      case K_START:
-        if (enter) { _task->savePrefsIfDirty(_dirty); _task->startSos(); }
+      case K_TEST: case K_START:
+        if (enter) { _task->savePrefsIfDirty(_dirty); _task->startSos(k == K_TEST); }
         break;
     }
   }
@@ -241,6 +246,8 @@ public:
     const int status_ms = eink ? 15000 : 1000;
     const int cx = d.width() / 2;
     const int foot = d.height() - d.getLineHeight() - 1;
+    const char* const title = s.counting() ? (s.trial() ? TR("SOS test in") : TR("SOS in"))
+                                           : s.trial() ? TR("SOS test") : TR("SOS");
     char buf[40];
     d.setTextSize(1);
     d.setColor(UIColor::primary_txt);
@@ -259,9 +266,9 @@ public:
       if (lit && !d.invertFrame()) {
         d.fillRect(0, 0, d.width(), d.height());
         d.setColor(UIColor::window_bkg);
-        d.drawTextCentered(cx, 0, TR("SOS in"));
+        d.drawTextCentered(cx, 0, title);
       } else {
-        drawScreenHeader(d, TR("SOS in"));
+        drawScreenHeader(d, title);
       }
       snprintf(buf, sizeof(buf), "%d", left);
       d.setTextSize(2);
@@ -271,7 +278,7 @@ public:
       d.setColor(UIColor::primary_txt);
       return (int)(half - now % half);
     }
-    drawScreenHeader(d, s.acked() ? TR("Answered") : TR("SOS"));
+    drawScreenHeader(d, s.acked() ? TR("Answered") : title);
 
     int y = d.listStart();
     if (s.acked()) {

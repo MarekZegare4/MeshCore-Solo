@@ -7,6 +7,11 @@
 // keep going until it's stopped, and stopping one that went out says so to
 // the same targets (MECP B03: endText). Only the timing and the matching live here: no radio, no clock, so it's tested on the host
 // (test/test_sos_engine). Not kept across a restart.
+//
+// A trial (start(now, true)) goes the same way to the same targets, marked as a
+// test (MECP D02) and no alarm at the other end: a short countdown, one send
+// (and one more with the first fix), no beacon, no beep, nothing said at its
+// end, which comes by itself after TRIAL_MS. A real one replaces it at once.
 
 #include "../TextFit.h"
 #include <ctype.h>
@@ -30,11 +35,14 @@ public:
   static const uint32_t LAST_MAX_SECS = 3600; // an older fix isn't sent: you could be anywhere by then
   static const uint32_t SCREEN_MS = 30000UL;  // while one runs the screen goes off by this, whatever auto-off says
   static const uint32_t BEEP_FIRST_MS = 3000UL;   // after the first send's own sound
+  static const uint32_t TRIAL_COUNTDOWN_MS = 5000UL;
+  static const uint32_t TRIAL_MS = 10UL * 60000UL;   // for an answer to a trial, then it's over
   static const uint32_t BEACON_MS = 5UL * 60000UL; // the beacon's gap with Repeat off
 
   void begin(const NodePrefs* prefs) { _prefs = prefs; }
 
   bool  idle() const        { return _state == IDLE; }
+  bool  trial() const       { return _trial; }     // the one that runs is a trial
   bool  counting() const    { return _state == COUNTDOWN; }
   bool  acked() const       { return _acked; }
   int   responders() const  { return _responders; }
@@ -49,17 +57,21 @@ public:
     return ms;
   }
 
-  void start(uint32_t now) {
+  void start(uint32_t now, bool trial = false) {
     if (_state != IDLE) return;
     stop();
+    _trial = trial;
     _state = COUNTDOWN;
     _t0 = now;
   }
   void stop() {
     _state = IDLE;
     _attempts = _sent = _responders = 0;
-    _acked = _with_fix = _failed = _beeped = false;
+    _acked = _with_fix = _failed = _beeped = _trial = false;
   }
+
+  // A trial's time is up: the caller stops it.
+  bool trialOver(uint32_t now) const { return _trial && _state == ACTIVE && now - _active_at >= TRIAL_MS; }
 
   // Whole seconds left of the countdown, rounded up: 0 when not counting.
   int secsLeft(uint32_t now) const {
@@ -82,7 +94,8 @@ public:
   // `minutes` for a slow panel, where a line ticking every second is a refresh a second.
   void nextLine(char* out, int n, uint32_t now, bool minutes = false) const {
     const int next = nextSecs(now);
-    if (next < 0 && !advertMode()) textfit::copy(out, n, TR("No more sends"));
+    if (next < 0 && _trial) textfit::copy(out, n, TR("Waiting for answer"));
+    else if (next < 0 && !advertMode()) textfit::copy(out, n, TR("No more sends"));
     else if (next < 0)  textfit::fmt(out, n, TR("Advert every %u min"), (unsigned)(beaconMs() / 60000UL));
     else if (next < 60) textfit::fmt(out, n, minutes ? TR("Next in <1 min") : TR("Next in %d s"), next);
     else                textfit::fmt(out, n, TR("Next in %d min"), (next + 59) / 60);
@@ -106,7 +119,7 @@ public:
   // The gaps here are the settings' now: one changed while it runs counts at once.
   bool beepDue(uint32_t now) {
     const uint32_t gap = _prefs ? (uint32_t)NodePrefs::sosBeepSecs(_prefs->sos_beep_idx) * 1000UL : 0;
-    if (_state != ACTIVE || gap == 0) return false;
+    if (_state != ACTIVE || gap == 0 || _trial) return false;
     if (_beeped ? now - _beep_at < gap : now - _active_at < BEEP_FIRST_MS) return false;
     _beep_at = now;
     _beeped = true;
@@ -119,7 +132,8 @@ public:
     return advertMode() && _state == ACTIVE && _attempts && now - _beacon_at >= beaconMs();
   }
   // NodePrefs::sos_advert: off, zero-hop (whoever is in range) or flood (the mesh).
-  uint8_t advertMode() const { return _prefs ? _prefs->sos_advert : uint8_t(NodePrefs::SOS_ADVERT_ZERO_HOP); }
+  // None for a trial.
+  uint8_t advertMode() const { return _trial ? uint8_t(NodePrefs::SOS_ADVERT_OFF) : _prefs ? _prefs->sos_advert : uint8_t(NodePrefs::SOS_ADVERT_ZERO_HOP); }
   void markBeacon(uint32_t now) { _beacon_at = now; }
   void markSent(uint32_t now, bool with_fix, bool ok) {
     _attempts++;
@@ -198,19 +212,22 @@ public:
   // LAST_KNOWN is, -1 not given, time: "14:32", "" when the clock isn't set,
   // batt_pct: -1 unknown. An unknown {x} stays as written. ("[SOS] ...", Solo's
   // own tag before, is still read: geo::isSos.)
+  // A trial is routine and says it's a test (D02) instead, in words too, as not
+  // every app reads the code, and first, before a text that calls for help:
+  //   "MECP/3/D02 P05 50.06143,19.93658 SOS test 212m @1432"
   static void compose(char* out, int n, const char* tmpl, Where where, int32_t lat, int32_t lon,
-                      const int16_t* alt, int age_min, const char* time, int batt_pct) {
+                      const int16_t* alt, int age_min, const char* time, int batt_pct, bool trial = false) {
     if (n <= 0) return;
     mecp::Message m;
-    m.severity = mecp::Severity::Mayday;
-    m.codes[m.code_count++] = { 'B', 1 };
+    m.severity = trial ? mecp::Severity::Routine : mecp::Severity::Mayday;
+    m.codes[m.code_count++] = trial ? mecp::Code{ 'D', 2 } : mecp::Code{ 'B', 1 };
     if (where != NOWHERE) {
       m.codes[m.code_count++] = { 'P', 5 };
       m.gps.lat = lat / 1e6;
       m.gps.lon = lon / 1e6;
     }
     char head[48];
-    if (!m.encode(head, sizeof(head))) snprintf(head, sizeof(head), "MECP/0/B01");   // a position out of range
+    if (!m.encode(head, sizeof(head))) snprintf(head, sizeof(head), trial ? "MECP/3/D02" : "MECP/0/B01");   // a position out of range
     char loc[32] = "";
     if (where == NOWHERE) snprintf(loc, sizeof(loc), "no GPS");
     else if (where == LAST_KNOWN && age_min >= 0) snprintf(loc, sizeof(loc), "last fix %dmin ago", age_min);
@@ -228,6 +245,7 @@ public:
     };
     put(head, (int)strlen(head));
     put(" ", 1);
+    if (trial) put("SOS test ", 9);
     if (!strstr(tmpl, "{loc}") && loc[0]) { put(loc, (int)strlen(loc)); put(" ", 1); }
     for (const char* p = tmpl; *p; ) {
       const char* val = nullptr;
@@ -286,13 +304,14 @@ private:
   enum State : uint8_t { IDLE, COUNTDOWN, ACTIVE };
   static bool isWordByte(char c) { return isalnum((uint8_t)c) || (uint8_t)c >= 0x80; }
   uint32_t countdownMs() const {
+    if (_trial) return TRIAL_COUNTDOWN_MS;
     return (uint32_t)NodePrefs::sosCountdownSecs(_prefs ? _prefs->sos_countdown_idx : 1) * 1000UL;
   }
   uint32_t repeatMs() const {
     return _prefs ? (uint32_t)NodePrefs::sosRepeatMins(_prefs->sos_repeat_idx) * 60000UL : 0;
   }
   // A send that didn't go out is tried again soon; otherwise Repeat's gap (Off: none).
-  bool repeating() const { return !_acked && _attempts && _attempts < MAX_SENDS && (_failed || repeatMs()); }
+  bool repeating() const { return !_acked && _attempts && _attempts < MAX_SENDS && (_failed || (repeatMs() && !_trial)); }
   uint32_t nextGap() const { return _failed ? RETRY_MS : repeatMs(); }
   uint32_t beaconMs() const {
     const uint32_t gap = repeatMs();
@@ -303,7 +322,7 @@ private:
   State    _state = IDLE;
   uint32_t _t0 = 0, _active_at = 0, _sent_at = 0, _beep_at = 0, _beacon_at = 0;   // millis() of each last
   uint8_t  _attempts = 0, _sent = 0;
-  bool     _acked = false, _with_fix = false, _failed = false, _beeped = false;
+  bool     _acked = false, _with_fix = false, _failed = false, _beeped = false, _trial = false;
   Responder _resp[RESPONDERS_MAX];
   uint8_t  _responders = 0;
 };

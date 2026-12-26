@@ -60,6 +60,7 @@ and without opening a menu. Set it up before you need it:
 | **Beep** | Off, or every 30 seconds, 1 or 5 minutes: `... --- ...` on the buzzer at full volume, so someone nearby can find you if you can't answer |
 | **ACK word** | The word that means "received", `ACK` by default |
 | **Receive** | Whose SOS makes this device ring: **Known** by default (**Receiving one** below) |
+| **Test SOS** | A trial that alarms nobody (**Trying it out** below) |
 | **Send SOS** | Starts it from here, on devices without a Back button too |
 
 A change made while an SOS runs counts at once: a shorter **Repeat** or
@@ -159,11 +160,21 @@ too, with a short sound, and so does anyone else who answers (the L2 shows the
 latest two). On the L2 the top bar turns green, and the screen comes back to
 this each time it wakes.
 
+**Trying it out:** **Test SOS** sends the same message the same way to the same
+channels and contacts, but marked as a test: `MECP/3/D02 P05 50.06143,19.93658
+SOS test 212m @1432`. At the other end it's an ordinary message and nobody's
+device rings. It counts down 5 seconds, goes out once (and once more with the
+first GPS fix), and sends no beacon and no call-off. **Answered** shows when
+someone replies with the ACK word; with no answer in 10 minutes it ends and says
+so. Meanwhile the top line shows `TEST`, and **Test SOS** brings the view back.
+A real SOS doesn't have to wait: holding **Back** (or **Send SOS**) starts one in
+its place, and someone else's SOS ends the trial and rings.
+
 > [!WARNING]
 > This is not a rescue service. A message only reaches people whose devices are
 > in range of you or of a repeater, and nothing guarantees that anyone is there
-> or awake. Agree with the people you pick that they'll answer, and test it
-> together, on a private channel, before you rely on it.
+> or awake. Agree with the people you pick that they'll answer, and try it with
+> **Test SOS** together, before you rely on it.
 
 > [!NOTE]
 > Other devices without a Back button start it from **Send SOS**.

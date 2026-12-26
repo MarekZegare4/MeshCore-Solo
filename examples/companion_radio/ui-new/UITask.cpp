@@ -378,8 +378,9 @@ void UITask::openSosView(uint32_t ms) {
   _next_refresh = 0;
 }
 
-void UITask::startSos() {
-  if (!_core->sos.idle()) { openSosView(SOS_VIEW_MS); return; }
+void UITask::startSos(bool trial) {
+  const bool replace = _core->sos.trial() && !trial;   // a real one doesn't wait for a trial
+  if (!_core->sos.idle() && !replace) { openSosView(SOS_VIEW_MS); return; }
   if (!SosEngine::hasTargets(_node_prefs)) {
     if (_display) _display->turnOn();
     if (_locked) _lock_wake_until = millis() + 2000;
@@ -387,26 +388,30 @@ void UITask::startSos() {
     _next_refresh = 0;
     return;
   }
-  _core->startSos();
+  _core->startSos(trial);
   _sos_left = 0;
   openSosView(SOS_VIEW_MS);
 }
 
 void UITask::onBackHeld() {
-  if (!_core->sos.idle() || (_node_prefs && _node_prefs->sos_enabled)) startSos();
+  if (_node_prefs && _node_prefs->sos_enabled) startSos();
+  else if (!_core->sos.idle()) openSosView(SOS_VIEW_MS);
 }
 
 // Countdown: any key cancels it. After it, Back only hides the status: stopping
 // takes a hold, so a pocket can't end a call for help.
 void UITask::sosKey(char c) {
+  const bool trial = _core->sos.trial();
   if (_core->sos.counting() || c == KEY_CONTEXT_MENU) {
-    showAlert(_core->sos.counting() ? TR("SOS cancelled") : TR("SOS stopped"), 2000);
+    if (trial) showAlert(TR("SOS test ended"), 2000);
+    else showAlert(_core->sos.counting() ? TR("SOS cancelled") : TR("SOS stopped"), 2000);
     if (_locked) _lock_wake_until = millis() + 2000;
     _core->stopSos();
     closeSosView();
   } else if (c == KEY_CANCEL) {
     closeSosView();
-    showAlert(oneButtonUi() ? TR("Hold 5 s: SOS view") : TR("Hold Back: SOS view"), 2500);   // the way back, which was not obvious
+    if (trial) showAlert(TR("SOS test goes on"), 2500);   // Test SOS brings it back; Back held is a real one
+    else showAlert(oneButtonUi() ? TR("Hold 5 s: SOS view") : TR("Hold Back: SOS view"), 2500);   // the way back, which was not obvious
   } else {
     openSosView(SOS_VIEW_MS);
   }
@@ -455,7 +460,7 @@ void UITask::sosSounds() {
 
 void UITask::tickSos() {
   sosSounds();
-  if (!_core->sos.counting() && sosViewOpen() && (int32_t)(millis() - _sos_view_until) >= 0) closeSosView();
+  if (!_core->sos.counting() && sosViewOpen() && (_core->sos.idle() || (int32_t)(millis() - _sos_view_until) >= 0)) closeSosView();
 }
 
 void UITask::busyPump() {
@@ -558,6 +563,10 @@ void UITask::drainCoreEvents() {
     case UiEventType::RouteAlert:   // following a planned route: off it, back on, at the end
       showAlert(ev.text, 3000);
       if (!isBuzzerQuiet()) playMelody(ev.flag ? soundctl::MEL_ARRIVE : soundctl::MEL_LEAVE);
+      _next_refresh = 0;
+      break;
+    case UiEventType::SosTrialOver:
+      showAlert(TR("SOS test: no answer"), 5000);
       _next_refresh = 0;
       break;
     case UiEventType::SosHeard: {
@@ -1035,13 +1044,14 @@ void UITask::renderMsgBadge() {
 void UITask::renderSosBadge() {
   DisplayDriver& d = *_display;
   d.setTextSize(1);
-  const int pad = d.pixelScale(), w = d.getTextWidth(TR("SOS")) + 2 * pad, h = d.getLineHeight();   // Home has its page icons under the bar
+  const char* const text = _core->sos.trial() ? TR("TEST") : TR("SOS");
+  const int pad = d.pixelScale(), w = d.getTextWidth(text) + 2 * pad, h = d.getLineHeight();   // Home has its page icons under the bar
   const int x = (curr == home || _locked) ? (d.width() - w) / 2 : 0;
   d.setColor(UIColor::primary_txt);
   d.fillRect(x, 0, w, h);
   d.setColor(UIColor::window_bkg);
   d.setCursor(x + pad, 0);
-  d.print(TR("SOS"));
+  d.print(text);
   d.setColor(UIColor::primary_txt);
 }
 

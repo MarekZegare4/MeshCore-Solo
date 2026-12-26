@@ -21,6 +21,7 @@ enum class UiEventType : uint8_t {
   AdvertHeard,    // an advert was heard; flag = flood (else zero-hop)
   SosSent,        // a round of an SOS was tried; flag = the first that went out
   SosAcked,       // someone answered: text = who; flag = the first of this SOS
+  SosTrialOver,   // a trial of our own SOS ended with no answer
   SosHeard,       // someone else's SOS: text = who
   SosEnded,       // someone else's SOS called off by them (MECP B03): text = who
   RouteAlert,     // following a planned route: off it, back on, finished, removed; flag = good news

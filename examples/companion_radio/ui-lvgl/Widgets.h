@@ -1126,6 +1126,20 @@ static lv_obj_t* segmented(lv_obj_t* parent, const char** map, int sel, int w, i
   return m;
 }
 
+// A setting of a group with choices too wide to sit beside its hint: the title
+// and the hint across the card, the choices under them. Returns the choices.
+static lv_obj_t* choiceRow(lv_obj_t* card, const char* text, const char* hint, const char** map, int sel) {
+  lv_obj_t* row = groupLine(card, false);
+  lv_obj_set_flex_flow(row, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+  lv_obj_set_style_pad_row(row, 1, 0);
+  lv_obj_set_user_data(row, noteLabel(row, text, THEME_FONT_BODY, theme::TEXT));   // rowTitle()
+  if (hint) noteLabel(row, hint);
+  lv_obj_t* seg = segmented(row, map, sel, LV_PCT(100), 32);
+  lv_obj_set_style_margin_top(seg, 5, 0);
+  return seg;
+}
+
 // A one-line text field, full width. The theme's padding leaves less than one
 // line inside 34 px, which makes the field scroll vertically (text jumps as
 // it's typed), so it's padded to fit exactly one body line: 34 = 2*1 border +

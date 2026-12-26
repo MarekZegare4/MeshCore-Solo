@@ -74,7 +74,8 @@ inline void tap(const std::string& what, int ms = 80) {
   for (int i = 0; i < 30 && !where(what, x, y) && sim_scroll(80) > 0; i++) pass(60, 20);
   for (int i = 0; i < 30 && !where(what, x, y) && sim_scroll(-80) > 0; i++) pass(60, 20);
   ASSERT_TRUE(where(what, x, y)) << "no '" << what << "' on " << screen();
-  // Clear of the edges, where a tap would land on what is over the list.
+  // Clear of the bottom edge, where its middle can be past the end of the list.
+  if (y > 230 && sim_scroll(80) > 0) { pass(60, 20); ASSERT_TRUE(where(what, x, y)) << what; }
   tapAt(x, y, ms);
 }
 inline void swipe(int x0, int y0, int x1, int y1, int ms = 300) {

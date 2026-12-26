@@ -374,6 +374,7 @@ public:
   void botGap(int idx);
   void showSos();                        // SosScreen.h
   void sosSheet();                       // the slider that starts one
+  void sosTest();                        // a trial, or its view
   void sosOpen();                        // the running one's view
   void sosButton();                      // Cancel / Hide, or a physical button
   void sosRow(int row);

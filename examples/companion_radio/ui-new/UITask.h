@@ -495,7 +495,7 @@ public:
   void pickSosContact(int slot);           // open the Direct list for an SOS slot
   // SOS: the full-screen status over everything, also on a locked device. Back
   // held starts the SOS, or brings the status back while one is running.
-  void startSos();
+  void startSos(bool trial = false);
   void onBackHeld();
   // Wake the display for an alarm/timer ring (force an immediate refresh).
   void wakeForAlarm();

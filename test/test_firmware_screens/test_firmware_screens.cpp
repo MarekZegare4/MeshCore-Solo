@@ -538,6 +538,107 @@ TEST_F(AskStatus, ABadAnswerDoesNoHarm) {
 }
 
 // Down the battery: a warning at 15 % and at 5 %, said once.
+// Tools > SOS > Test SOS: to the same people, marked as a test.
+class SosTrial : public Screens {
+protected:
+  UiCore& core = ui_task.core();
+  FakeNode ann{ 241, "Ann" };
+  void SetUp() override {
+    Screens::SetUp();
+    ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+    ann.acks = true;
+    ASSERT_EQ(cli("set sos.contact1 Ann"), "OK");
+    ann.serve(1000);   // what the test before left in the air
+    ann.texts.clear();
+  }
+  void TearDown() override {
+    core.stopSos();
+    if (core.clock.isRinging()) ui_task.dismissRing();
+    cli("set sos off");
+    cli("set sos.contact1 none");
+    ann.remove();
+    core.live_share.track().clear();
+    pass(31 * 60000, 5000);
+    Screens::TearDown();
+  }
+  void begin() {
+    ASSERT_EQ(cli("screen on"), "OK");
+    cli("open sos");
+    key("cancel");   // the row it was left on forgotten
+    ASSERT_EQ(cli("open sos"), "OK");
+    pass(200);
+    key("up", 2);   // past Send SOS, the last
+    ASSERT_TRUE(shows("Test SOS"));
+    key("enter");
+    ASSERT_TRUE(core.sos.trial());
+    EXPECT_TRUE(shows("SOS test in"));
+  }
+  void goesOut() {
+    for (int i = 0; i < 60 && ann.texts.empty(); i++) ann.serve(200);
+    ASSERT_FALSE(ann.texts.empty());
+    ASSERT_FALSE(core.sos.counting());
+    pass(300);
+  }
+};
+
+TEST_F(SosTrial, GoesOutAsATestAndIsAnswered) {
+  begin();
+  goesOut();
+  EXPECT_EQ(ann.texts[0].find("MECP/3/D02 "), 0u) << ann.texts[0];
+  EXPECT_NE(ann.texts[0].find("SOS test"), std::string::npos) << ann.texts[0];
+  EXPECT_TRUE(shows("Waiting for answer"));
+  ann.dm("ACK");
+  pass(500);
+  EXPECT_TRUE(shows("Answered"));
+  EXPECT_TRUE(shows("Ann"));
+  key("menu");
+  EXPECT_TRUE(core.sos.idle());
+  EXPECT_TRUE(shows("SOS test ended"));
+  ann.serve(20000);
+  EXPECT_EQ(ann.texts.size(), 1u) << "nothing said at its end";
+}
+
+TEST_F(SosTrial, EndsByItselfAndSaysNobodyAnswered) {
+  begin();
+  goesOut();
+  key("cancel");
+  EXPECT_TRUE(shows("SOS test goes on"));
+  pass(4000);
+  EXPECT_TRUE(shows("TEST"));
+  bool told = false;
+  for (int i = 0; i < 610 && !told; i++) { pass(1000); cli("screen on"); told = (bool)shows("SOS test: no answer"); }
+  EXPECT_TRUE(told);
+  EXPECT_TRUE(core.sos.idle());
+}
+
+// Back held is a real one, a trial running or not; with Hold Back off it only shows the trial.
+TEST_F(SosTrial, ARealOneTakesItsPlace) {
+  begin();
+  goesOut();
+  ui_task.onBackHeld();
+  EXPECT_TRUE(core.sos.trial());
+  ASSERT_EQ(cli("set sos on"), "OK");
+  ui_task.onBackHeld();
+  EXPECT_FALSE(core.sos.trial());
+  EXPECT_TRUE(core.sos.counting());
+  pass(300);
+  EXPECT_TRUE(shows("SOS in"));
+  ann.texts.clear();
+  for (int i = 0; i < 200 && ann.texts.empty(); i++) ann.serve(200);
+  ASSERT_FALSE(ann.texts.empty());
+  EXPECT_EQ(ann.texts[0].find("MECP/0/B01"), 0u) << ann.texts[0];
+}
+
+TEST_F(SosTrial, GivesWayToSomeoneElsesSos) {
+  begin();
+  goesOut();
+  ann.dm("MECP/0/B01 no GPS");
+  pass(500);
+  EXPECT_TRUE(core.clock.isRinging());
+  EXPECT_TRUE(core.sos.idle());
+  EXPECT_TRUE(shows("SOS: Ann"));
+}
+
 TEST_F(Screens, ALowBatteryIsToldInTime) {
   auto at = [](int mv) { SimMainBoard::setBattMilliVolts((uint16_t)mv); pass(1000, 50); };
   at(4000);
