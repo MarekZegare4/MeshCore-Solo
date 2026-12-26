@@ -119,6 +119,7 @@ public:
 
   void onShow() override {
     _view = V_SUMMARY;
+    _map_scale = -1;
     _summary_scroll = 0;
     _list_scroll    = 0;
     _cfg_dirty      = false;

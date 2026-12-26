@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <ed_25519.h>
 
+#include <random>
 #include <string>
 #include <vector>
 
@@ -21,6 +22,17 @@ static std::string hex(const uint8_t* p, size_t n) {
   std::string s;
   for (size_t i = 0; i < n; i++) { s += d[p[i] >> 4]; s += d[p[i] & 15]; }
   return s;
+}
+
+// small_ed25519.c: the library built with ED25519_SMALL
+extern "C" {
+void sc_reduce(unsigned char* s);
+void sc_muladd(unsigned char* s, const unsigned char* a, const unsigned char* b, const unsigned char* c);
+void small_sc_reduce(unsigned char* s);
+void small_sc_muladd(unsigned char* s, const unsigned char* a, const unsigned char* b, const unsigned char* c);
+void small_ed25519_create_keypair(unsigned char* pub, unsigned char* priv, const unsigned char* seed);
+void small_ed25519_derive_pub(unsigned char* pub, const unsigned char* priv);
+void small_ed25519_sign(unsigned char* sig, const unsigned char* msg, size_t len, const unsigned char* pub, const unsigned char* priv);
 }
 
 struct Vector { const char *seed, *msg, *pub, *sig; };
@@ -81,6 +93,61 @@ TEST(Ed25519, KeyExchangeBothWays) {
   ed25519_key_exchange(ba, pa, kb);
   EXPECT_EQ(hex(ab, 32), "5166f24a6918368e2af831a4affadd97af0ac326bdf143596c045967cc00230e");
   EXPECT_EQ(hex(ba, 32), hex(ab, 32));
+}
+
+// The small build gives the very same keys, signatures and sums.
+TEST(Ed25519Small, Rfc8032) {
+  for (const Vector& v : RFC8032) {
+    uint8_t pub[32], priv[64], sig[64];
+    small_ed25519_create_keypair(pub, priv, unhex(v.seed).data());
+    EXPECT_EQ(hex(pub, 32), v.pub);
+    const std::vector<uint8_t> msg = unhex(v.msg);
+    small_ed25519_sign(sig, msg.data(), msg.size(), pub, priv);
+    EXPECT_EQ(hex(sig, 64), v.sig);
+  }
+}
+
+TEST(Ed25519Small, SameAsTheFullOne) {
+  std::mt19937 rnd(25519);
+  for (int n = 0; n < 400; n++) {
+    uint8_t seed[32], pub[32], priv[64], spub[32], spriv[64], sig[64], ssig[64];
+    for (uint8_t& b : seed) b = (uint8_t)rnd();
+    std::vector<uint8_t> msg(rnd() % 300);   // over one and two blocks of SHA-512
+    for (uint8_t& b : msg) b = (uint8_t)rnd();
+    ed25519_create_keypair(pub, priv, seed);
+    small_ed25519_create_keypair(spub, spriv, seed);
+    ASSERT_EQ(hex(pub, 32), hex(spub, 32)) << n;
+    ASSERT_EQ(hex(priv, 64), hex(spriv, 64)) << n;
+    ed25519_sign(sig, msg.data(), msg.size(), pub, priv);
+    small_ed25519_sign(ssig, msg.data(), msg.size(), pub, priv);
+    ASSERT_EQ(hex(sig, 64), hex(ssig, 64)) << n;
+  }
+}
+
+// Digits at their limits: all ones, all zeros, the group's order and the numbers beside it.
+TEST(Ed25519Small, ScalarsAtTheirLimits) {
+  std::vector<std::vector<uint8_t>> v = { std::vector<uint8_t>(32, 0xff), std::vector<uint8_t>(32, 0) };
+  std::vector<uint8_t> l = unhex("edd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010");
+  for (int d = -1; d <= 1; d++) { v.push_back(l); v.back()[0] += d; }
+  std::vector<uint8_t> clamped(32, 0xff); clamped[0] = 0xf8; clamped[31] = 0x7f; v.push_back(clamped);
+  std::mt19937 rnd(1);
+  for (int n = 0; n < 40; n++) { v.emplace_back(32); for (uint8_t& b : v.back()) b = (uint8_t)rnd(); }
+  for (const auto& a : v) for (const auto& b : v) {
+    std::vector<uint8_t> x(a), y;
+    x.insert(x.end(), b.begin(), b.end());
+    y = x;
+    sc_reduce(x.data()); small_sc_reduce(y.data());
+    ASSERT_EQ(hex(x.data(), 32), hex(y.data(), 32));
+    for (const auto& c : v) {
+      uint8_t s[32], t[32];
+      sc_muladd(s, a.data(), b.data(), c.data()); small_sc_muladd(t, a.data(), b.data(), c.data());
+      ASSERT_EQ(hex(s, 32), hex(t, 32));
+    }
+    std::vector<uint8_t> key(a); key[31] &= 127;   // ge_scalarmult_base's condition
+    uint8_t p[32], q[32];
+    ed25519_derive_pub(p, key.data()); small_ed25519_derive_pub(q, key.data());
+    ASSERT_EQ(hex(p, 32), hex(q, 32));
+  }
 }
 
 int main(int argc, char** argv) {

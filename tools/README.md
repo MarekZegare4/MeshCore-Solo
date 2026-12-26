@@ -275,6 +275,8 @@ failed, so it can stand in a script.
 | `melodies` | A melody written, read back, through RTTTL, put back. |
 | `fs-tree` | (nRF52) A folder tree made and removed by rmdir_r on both filesystems: refused by rmdir, gone, no blocks left behind. |
 | `fs-move` | `--reboot`: (nRF52, 4 KB internal area) The internal filesystem's files put in the legacy area and its own erased: on the restart they come over again, the key and a setting with them; the next restart mounts it as it is, and a setting changed in between is kept. Whatever happens, the key is put back. |
+| `signing` | Ten messages signed with the node's own key, each checked by the code (or the chip) that checks other nodes' adverts, and refused once a bit is changed; how long a signature takes. |
+| `pairing-keys` | (nRF52) The key exchange of pairing over Bluetooth, both its ends on the device's crypto chip: they come to the same secret. Not a phone: that, by hand. |
 | `lfs-bench` | (nRF52) A 128-byte-block filesystem, as ExtraFS boards have, on the free flash past the app: a page rewrite timed on this chip, a contacts save and advert updates, read back. |
 | `contacts-bench` | (nRF52) The contacts' files of 25 on a 128-byte-block filesystem past the app: a /contacts3 of an older firmware, more than one file of it and its copy fit, moved, one contact changed, loaded. |
 | `contacts-move` | `--reboot`: (nRF52) An update from before 2.5.1: the contacts put back into the one /contacts3 it kept, a restart moves them to the files of 25 as it loads them (the restart timed, against one with nothing to move), and the restart after that loads the same contacts from the files. |

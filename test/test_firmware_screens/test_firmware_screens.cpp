@@ -333,6 +333,23 @@ TEST_F(TrailScreens, AnotherWaypointDeletedMeanwhile) {
   EXPECT_TRUE(shows("Waypoints 0/")) << "gone itself: the list again";
 }
 
+// The map's Manual scale is for this visit, whichever way the screen is left.
+TEST_F(TrailScreens, TheMapsScaleIsForgottenOnLeaving) {
+  const std::string was = cli("get map.view");
+  for (const char* way : { "home", "cancel" }) {
+    ASSERT_EQ(cli("open trail"), "OK");
+    key("right");
+    ASSERT_TRUE(shows("Trail map"));
+    key("up");
+    key("menu"); ASSERT_TRUE(shows("Manual")) << way; key("cancel");
+    key(way);
+    ASSERT_EQ(cli("open trail"), "OK");
+    key("right");
+    key("menu"); EXPECT_FALSE(shows("Manual")) << way; key("cancel");
+  }
+  EXPECT_EQ(cli("get map.view"), was);
+}
+
 // Two letters of a waypoint's name on the map: whole ones.
 TEST_F(TrailScreens, TheMapsLabelsAreWholeLetters) {
   ASSERT_EQ(cli("set wpt.1 49.26,19.96 Aśka"), "OK");

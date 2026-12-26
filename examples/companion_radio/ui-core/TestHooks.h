@@ -132,12 +132,16 @@
   #include <CustomLFS2.h>
   #include "../RecordFiles.h"
   #include <flash/flash_nrf5x.h>
+  #ifdef USE_CC310_HW_CRYPTO
+    #include <Adafruit_nRFCrypto.h>
+  #endif
 #endif
 #include <helpers/ArduinoSerialInterface.h>   // g_serial_tx
 #ifdef ESP32
   #include <esp_heap_caps.h>
 #endif
 
+#include <memory>
 #include <new>
 #include "NearbyModel.h"
 #include "CompassView.h"
@@ -1196,6 +1200,54 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     snprintf(reply, n, "> %d,%lu", k, (unsigned long)(millis() - t0));
     return true;
   }
+  // "signbench": this node's own signature on ten messages, each checked by Identity::verify()
+  // (the CC310 on an nRF52, not the code that signed) and refused once changed:
+  // "> <sign, us>,<verify, us>,<key exchange, us>,<as it should be, of 10>"
+  if (!strcmp(cmd, "signbench")) {
+    uint32_t sign = 0, verify = 0, swap = 0;
+    int good = 0;
+    for (int i = 0; i < 10; i++) {
+      uint8_t msg[150], sig[SIGNATURE_SIZE], secret[PUB_KEY_SIZE];
+      const int len = 1 + i * 16;
+      for (int j = 0; j < len; j++) msg[j] = (uint8_t)random(256);
+      const uint32_t t0 = micros();
+      the_mesh.self_id.sign(sig, msg, len);
+      const uint32_t t1 = micros();
+      const bool ok = the_mesh.self_id.verify(sig, msg, len);
+      const uint32_t t2 = micros();
+      the_mesh.self_id.calcSharedSecret(secret, the_mesh.self_id);
+      const uint32_t t3 = micros();
+      sign += t1 - t0; verify += t2 - t1; swap += t3 - t2;
+      msg[0] ^= 1;
+      if (ok && !the_mesh.self_id.verify(sig, msg, len)) good++;
+      watchdog::feed();
+    }
+    snprintf(reply, n, "> %lu,%lu,%lu,%d", (unsigned long)sign / 10, (unsigned long)verify / 10, (unsigned long)swap / 10, good);
+    return true;
+  }
+#if defined(NRF52_PLATFORM) && defined(USE_CC310_HW_CRYPTO)
+  // "pairkeys": what pairing over Bluetooth computes (Bluefruit's BLESecurity: P-256 on the
+  // CC310, its curve from Cc310Curves.cpp), both ends of it here: "> 1" they agree on a secret
+  if (!strcmp(cmd, "pairkeys")) {
+    struct End { nRFCrypto_ECC_PrivateKey prv; nRFCrypto_ECC_PublicKey pub, peer; uint8_t raw[65], secret[32]; };
+    std::unique_ptr<End[]> e(new (std::nothrow) End[2]);
+    if (!e) { snprintf(reply, n, "Error, no heap"); return true; }
+    bool ok = true;
+    for (int i = 0; i < 2; i++) {
+      memset(e[i].secret, i, sizeof(e[i].secret));
+      ok = ok && e[i].prv.begin(CRYS_ECPKI_DomainID_secp256r1) && e[i].pub.begin(CRYS_ECPKI_DomainID_secp256r1)
+              && e[i].peer.begin(CRYS_ECPKI_DomainID_secp256r1) && nRFCrypto_ECC::genKeyPair(e[i].prv, e[i].pub)
+              && e[i].pub.toRaw(e[i].raw, sizeof(e[i].raw)) == sizeof(e[i].raw);
+    }
+    for (int i = 0; i < 2; i++)
+      ok = ok && e[i].peer.fromRaw(e[1 - i].raw, sizeof(e[i].raw))
+              && nRFCrypto_ECC::SVDP_DH(e[i].prv, e[i].peer, e[i].secret, sizeof(e[i].secret)) == sizeof(e[i].secret);
+    ok = ok && !memcmp(e[0].secret, e[1].secret, sizeof(e[0].secret)) && memcmp(e[0].raw, e[1].raw, sizeof(e[0].raw));
+    for (int i = 0; i < 2; i++) { e[i].prv.end(); e[i].pub.end(); e[i].peer.end(); }
+    snprintf(reply, n, "> %d", (int)ok);
+    return true;
+  }
+#endif
   if (!strcmp(cmd, "mem")) {
     uint32_t fr = 0, total = 0;
 #ifdef ESP32

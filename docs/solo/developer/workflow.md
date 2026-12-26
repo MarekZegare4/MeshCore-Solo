@@ -15,7 +15,8 @@ an old file nobody thought of. These steps are there to think of them.
 3. **Fix the cause,** in the shared code (`ui-core/`) when both interfaces
    have it.
 4. **`python3 tools/check.py`** passes: about half a minute. Add
-   `--build <env>` for a firmware of a board the change is for.
+   `--build <env>` for a firmware of a board the change is for: its size is
+   shown next to the known one (`tools/firmware_sizes.txt`).
 5. **Read your own diff** against the list once more. Passing tests only
    cover what somebody thought of testing.
 6. **On hardware,** when you have it: `tools/hwtest.py --only <test>`.
@@ -46,7 +47,7 @@ an old file nobody thought of. These steps are there to think of them.
 | When | What |
 | --- | --- |
 | Before a commit | `tools/check.py`: translations, board descriptions, the simulator's sources, the docs' links and flags, compiler warnings, the native tests, the host tools (`config.py`, `hwtest.py` and the others) against the whole firmware running as a program |
-| Push to `dev`, pull request | The same, the tests again under the sanitizers, random keys on every screen size (`test_firmware_walk`) and a random finger on the Wio Tracker L2's (`test_lvgl_walk`), its screens used as a person does (`test_lvgl_screens`), every Solo firmware and the simulators |
+| Push to `dev`, pull request | The same, the tests again under the sanitizers, random keys on every screen size (`test_firmware_walk`) and a random finger on the Wio Tracker L2's (`test_lvgl_walk`), its screens used as a person does (`test_lvgl_screens`), every Solo firmware, with a warning when one grew by 4 KB or is 95 % full, and the simulators |
 | A `v*` tag | All of it; the draft release is made only if everything passed |
 | Before a tag, by hand | See [Releasing](../../../RELEASE.md) |
 

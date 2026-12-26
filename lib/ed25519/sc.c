@@ -1,6 +1,70 @@
 #include "fixedint.h"
 #include "sc.h"
 
+#ifdef ED25519_SMALL
+
+/* The same two functions as the unrolled ones below, as loops over bytes: 10 KB
+   less code. Slower, but next to the point multiplication of a signature it
+   doesn't show. The reduction is TweetNaCl's modL (public domain); like the ones
+   below it takes the same time whatever the numbers. */
+
+static const unsigned char L[32] = {
+    0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 0x58, 0xd6, 0x9c, 0xf7, 0xa2, 0xde, 0xf9, 0xde, 0x14,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x10
+};
+
+/* r = x mod l, x given as 64 digits of 256 that may be larger than a byte */
+static void mod_l(unsigned char *r, int64_t *x) {
+    int64_t carry;
+    int i, j;
+
+    for (i = 63; i >= 32; --i) {
+        carry = 0;
+        for (j = i - 32; j < i - 12; ++j) {
+            x[j] += carry - 16 * x[i] * L[j - (i - 32)];
+            carry = (x[j] + 128) >> 8;
+            x[j] -= carry * 256;
+        }
+        x[j] += carry;
+        x[i] = 0;
+    }
+
+    carry = 0;
+    for (j = 0; j < 32; ++j) {
+        x[j] += carry - (x[31] >> 4) * L[j];
+        carry = x[j] >> 8;
+        x[j] &= 255;
+    }
+    for (j = 0; j < 32; ++j) {
+        x[j] -= carry * L[j];
+    }
+    for (i = 0; i < 32; ++i) {
+        x[i + 1] += x[i] >> 8;
+        r[i] = (unsigned char) (x[i] & 255);
+    }
+}
+
+void sc_reduce(unsigned char *s) {
+    int64_t x[64];
+    int i;
+
+    for (i = 0; i < 64; ++i) x[i] = s[i];
+    mod_l(s, x);
+}
+
+void sc_muladd(unsigned char *s, const unsigned char *a, const unsigned char *b, const unsigned char *c) {
+    int64_t x[64];
+    int i, j;
+
+    for (i = 0; i < 64; ++i) x[i] = i < 32 ? c[i] : 0;
+    for (i = 0; i < 32; ++i) {
+        for (j = 0; j < 32; ++j) x[i + j] += (int32_t) a[i] * b[j];
+    }
+    mod_l(s, x);
+}
+
+#else
+
 static uint64_t load_3(const unsigned char *in) {
     uint64_t result;
 
@@ -807,3 +871,5 @@ void sc_muladd(unsigned char *s, const unsigned char *a, const unsigned char *b,
     s[30] = (unsigned char) (s11 >> 9);
     s[31] = (unsigned char) (s11 >> 17);
 }
+
+#endif /* ED25519_SMALL */

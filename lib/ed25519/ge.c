@@ -411,6 +411,31 @@ void ge_scalarmult_base(ge_p3 *h, const unsigned char *a) {
     /* each e[i] is between -8 and 8 */
     ge_p3_0(h);
 
+#ifdef ED25519_SMALL
+    /* base[] holds 256^0, 256^8, 256^16 and 256^24 only (3.8 KB, not 30 KB): the 64
+       digits are taken as four rows of 16, a doubling by 16 between two columns. As
+       many additions as below, 60 doublings in place of 4. */
+    for (i = 15; i >= 0; --i) {
+        int row;
+
+        if (i != 15) {
+            ge_p3_dbl(&r, h);
+            ge_p1p1_to_p2(&s, &r);
+            ge_p2_dbl(&r, &s);
+            ge_p1p1_to_p2(&s, &r);
+            ge_p2_dbl(&r, &s);
+            ge_p1p1_to_p2(&s, &r);
+            ge_p2_dbl(&r, &s);
+            ge_p1p1_to_p3(h, &r);
+        }
+
+        for (row = 0; row < ED25519_BASE_ROWS; ++row) {
+            select(&t, row, e[16 * row + i]);
+            ge_madd(&r, h, &t);
+            ge_p1p1_to_p3(h, &r);
+        }
+    }
+#else
     for (i = 1; i < 64; i += 2) {
         select(&t, i / 2, e[i]);
         ge_madd(&r, h, &t);
@@ -431,6 +456,7 @@ void ge_scalarmult_base(ge_p3 *h, const unsigned char *a) {
         ge_madd(&r, h, &t);
         ge_p1p1_to_p3(h, &r);
     }
+#endif
 }
 
 

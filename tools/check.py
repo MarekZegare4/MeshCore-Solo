@@ -8,6 +8,7 @@
   python3 tools/check.py --only warnings,docs
   python3 tools/check.py --update-warnings    # the warnings as they are now become the known ones
   python3 tools/check.py --update-docs        # the generated tables in the docs written again
+  python3 tools/check.py --build ENV ... --update-sizes   # their sizes now become the known ones
 
 CI runs the same checks (run-unit-tests.yml, build-solo-sim.yml). The way a
 change goes, and what to think of before it: docs/solo/developer/workflow.md.
@@ -26,6 +27,9 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KNOWN = "tools/known_warnings.txt"
+SIZES = "tools/firmware_sizes.txt"
+SIZE_JUMP = 4096      # more flash than the known size by this is pointed out
+SIZE_FULL = 95.0      # as is a firmware this full, in percent
 EMXX = "variants/sim/tools/emsdk/upstream/emscripten/em++"
 LVGL = ".pio/libdeps/Wio_Tracker_L2_companion_solo_lvgl/lvgl"
 
@@ -229,9 +233,71 @@ def tools():
         return [out[-6000:] for code, out in runs if code]
 
 
-def build(env):
+def size_from(out):
+    """What PlatformIO said of the firmware it built: flash and RAM, (used, of) each; or None."""
+    found = {k.lower(): (int(u), int(o)) for k, u, o in re.findall(r"^(RAM|Flash):.*used (\d+) bytes from (\d+) bytes", out, re.M)}
+    return found if len(found) == 2 else None
+
+
+def build(env, sizes=None):
+    """Builds it; `sizes`, when given, gets its size (the sim has none)."""
     code, out = run(pio(), "run", "-e", env)
-    return [] if code == 0 else ["\n".join([l for l in out.splitlines() if "error" in l.lower()][-20:]) or out[-2000:]]
+    if code:
+        return ["\n".join([l for l in out.splitlines() if "error" in l.lower()][-20:]) or out[-2000:]]
+    if sizes is None:
+        return []
+    sizes[env] = size_from(out)
+    return [] if sizes[env] else ["built, but PlatformIO didn't say its size"]
+
+
+def known_sizes():
+    try:
+        rows = [l.split() for l in read(SIZES).splitlines() if l and not l.startswith("#")]
+    except FileNotFoundError:
+        return {}
+    return {env: (int(flash), int(ram)) for env, flash, ram in rows}
+
+
+def size_lines(sizes, known):
+    """(a table's row, a warning or None) for each firmware built."""
+    for env, s in sizes.items():
+        (flash, room), (ram, _) = s["flash"], s["ram"]
+        full = 100 * flash / room
+        was = known.get(env)
+        d_flash, d_ram = (flash - was[0], ram - was[1]) if was else (None, None)
+        diff = lambda d: "new" if d is None else f"{d:+d}"
+        warn = []
+        if d_flash is not None and d_flash >= SIZE_JUMP:
+            warn.append(f"{d_flash} bytes of flash more than in {SIZES}")
+        if full >= SIZE_FULL:
+            warn.append(f"flash {full:.1f} % full, {room - flash} bytes left")
+        yield ((env, str(flash), f"{full:.1f} %", diff(d_flash), str(ram), diff(d_ram)),
+               f"{env}: {'; '.join(warn)}" if warn else None)
+
+
+def show_sizes(sizes):
+    head = ("firmware", "flash", "full", "change", "RAM", "change")
+    rows = list(size_lines(sizes, known_sizes()))
+    table = [head] + [r for r, _ in rows]
+    width = [max(len(r[i]) for r in table) for i in range(len(head))]
+    print()
+    for r in table:
+        print("  ".join(c.ljust(w) if i == 0 else c.rjust(w) for i, (c, w) in enumerate(zip(r, width))))
+    for _, w in rows:
+        if w:   # GitHub shows "::warning::" lines on the pull request
+            print(("::warning::" if os.environ.get("GITHUB_ACTIONS") else "warning  ") + w)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as f:
+            f.write("| " + " | ".join(head) + " |\n|---|" + "---:|" * (len(head) - 1) + "\n")
+            f.writelines("| " + " | ".join(r) + " |\n" for r, _ in rows)
+
+
+def update_sizes(sizes):
+    every = {**known_sizes(), **{e: (s["flash"][0], s["ram"][0]) for e, s in sizes.items()}}
+    with open(os.path.join(ROOT, SIZES), "w", encoding="utf8") as f:
+        f.write("# Flash and RAM of the firmwares, in bytes, that check.py --build compares with\n"
+                "# (--update-sizes writes them: with a release, or a change meant to cost that much).\n")
+        f.writelines(f"{e} {fl} {ra}\n" for e, (fl, ra) in sorted(every.items()))
 
 
 QUICK = {"i18n": c_i18n, "boards": c_boards, "sources": c_sources, "docs": c_docs}
@@ -264,8 +330,17 @@ def main():
     ap.add_argument("--build", nargs="+", action="extend", metavar="ENV", default=[], help="firmwares to build too, one after another")
     ap.add_argument("--strict", action="store_true", help="a skipped check fails too (CI)")
     ap.add_argument("--update-warnings", action="store_true", help=f"write {KNOWN}")
+    ap.add_argument("--size", nargs=2, metavar=("ENV", "LOG"), help="nothing but the size of a firmware, from the log of its build (CI)")
+    ap.add_argument("--update-sizes", action="store_true", help=f"with --build: write {SIZES}")
     ap.add_argument("--update-docs", action="store_true", help="write the docs' generated tables")
     a = ap.parse_args()
+    if a.size:
+        size = size_from(read(a.size[1]))
+        if not size:
+            print(f"no size in {a.size[1]}")
+            return 1
+        show_sizes({a.size[0]: size})
+        return 0
     if a.update_docs:
         subprocess.check_call([sys.executable, "tools/boardspec/boardspec.py", "table", "--write", "docs/solo/hardware.md"], cwd=ROOT)
         text = with_hwtests(read("tools/README.md"))
@@ -285,6 +360,7 @@ def main():
         checks = {**QUICK, **({} if a.quick else USUAL), **(FULL if a.full else {})}
 
     failed = skipped = 0
+    sizes = {}
 
     def show(name, result):
         nonlocal failed, skipped
@@ -300,7 +376,12 @@ def main():
         for j in concurrent.futures.as_completed(jobs):
             show(jobs[j], j.result())
     for env in a.build:   # one at a time: they share PlatformIO's packages
-        show(env, timed(lambda: build(env)))
+        show(env, timed(lambda: build(env, sizes)))
+    sizes = {e: v for e, v in sizes.items() if v}
+    if sizes:
+        show_sizes(sizes)
+        if a.update_sizes:
+            update_sizes(sizes)
     print(f"\n{failed} failed, {skipped} skipped" if failed or skipped else "\nAll good")
     return 1 if failed or (a.strict and skipped) else 0
 

@@ -611,6 +611,28 @@ def t_fs_move(d, out):
     return f"moved ({moved[2:]}), then mounted ({r[2:]}) with a setting kept, key {k0[:8]}"
 
 
+@test("signing")
+def t_signing(d, out):
+    """Ten messages signed with the node's own key, each checked by the code (or the chip) that
+    checks other nodes' adverts, and refused once a bit is changed; how long a signature takes."""
+    need_hooks(d)
+    sign, verify, swap, good = (int(x) for x in d.cli.get("signbench").split(","))
+    check(good == 10, f"{good} of 10 signatures checked as they should")
+    check(sign < 150000, f"a signature takes {sign / 1000:.0f} ms")
+    return f"signature {sign / 1000:.1f} ms, check {verify / 1000:.1f} ms, key exchange {swap / 1000:.1f} ms"
+
+
+@test("pairing-keys")
+def t_pairing_keys(d, out):
+    """(nRF52) The key exchange of pairing over Bluetooth, both its ends on the device's crypto
+    chip: they come to the same secret. Not a phone: that, by hand."""
+    need_hooks(d)
+    r = d.cli.run("pairkeys")
+    if re.match(r"(?i)unknown", r):
+        raise Skip("not an nRF52 with the CC310")
+    check(r == "> 1", f"pairkeys: {r!r}")
+
+
 @test("lfs-bench")
 def t_lfs_bench(d, out):
     """(nRF52) A 128-byte-block filesystem, as ExtraFS boards have, on the free flash past the

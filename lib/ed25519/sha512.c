@@ -115,6 +115,16 @@ static int sha512_compress(sha512_context *md, unsigned char *buf)
     d += t0; \
     h  = t0 + t1;
 
+#ifdef ED25519_SMALL
+    /* one round, the state moved along by one after it */
+    for (i = 0; i < 80; i++) {
+        int j;
+        RND(S[0],S[1],S[2],S[3],S[4],S[5],S[6],S[7],i);
+        t0 = S[7];
+        for (j = 7; j > 0; j--) S[j] = S[j - 1];
+        S[0] = t0;
+    }
+#else
     for (i = 0; i < 80; i += 8) {
        RND(S[0],S[1],S[2],S[3],S[4],S[5],S[6],S[7],i+0);
        RND(S[7],S[0],S[1],S[2],S[3],S[4],S[5],S[6],i+1);
@@ -125,6 +135,7 @@ static int sha512_compress(sha512_context *md, unsigned char *buf)
        RND(S[2],S[3],S[4],S[5],S[6],S[7],S[0],S[1],i+6);
        RND(S[1],S[2],S[3],S[4],S[5],S[6],S[7],S[0],i+7);
    }
+#endif
 
    #undef RND
 

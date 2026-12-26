@@ -1,0 +1,18 @@
+# Flash and RAM of the firmwares, in bytes, that check.py --build compares with
+# (--update-sizes writes them: with a release, or a change meant to cost that much).
+GAT562_30S_Mesh_Kit_solo_dual 608028 139492
+GAT562_Mesh_Tracker_Pro_solo_dual 581876 140148
+GAT562_Mesh_Watch13_solo_dual 590328 138696
+Heltec_t1_companion_solo_dual 610708 140396
+LilyGo_T-Echo-Lite_keyshield_companion_solo_dual 569256 143372
+LilyGo_T-Echo_companion_solo_dual 616368 145128
+Muzi_Base_Duo_superIO_solo_dual 604952 142368
+Muzi_Base_Uno_superIO_solo_dual 609456 142456
+ProMicro_companion_solo_dual 572184 139660
+Simpson_companion_solo_dual 567460 140500
+WioTrackerL1Eink213c_solo_dual 643544 149544
+WioTrackerL1Eink426_solo_dual 648680 153824
+WioTrackerL1Eink42_solo_dual 647112 156520
+WioTrackerL1Eink_landscape_solo_dual 642280 145520
+WioTrackerL1Eink_portrait_solo_dual 627336 145520
+WioTrackerL1_companion_solo_dual 618884 141944

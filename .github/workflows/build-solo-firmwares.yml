@@ -26,6 +26,7 @@ on:
       - 'variants/**'
       - 'tools/check.py'
       - 'tools/known_warnings.txt'
+      - 'tools/firmware_sizes.txt'
       - 'platformio.ini'
       - '*.py'
       - 'build.sh'
@@ -104,7 +105,12 @@ jobs:
       - name: Build Firmware
         env:
           FIRMWARE_VERSION: ${{ env.BUILD_VERSION }}
-        run: /usr/bin/env bash build.sh build-firmware ${{ matrix.env }}
+        shell: bash   # with pipefail: a failed build isn't hidden by tee
+        run: bash build.sh build-firmware ${{ matrix.env }} | tee build.log
+
+      # A line in the run's summary, a warning at a jump or a nearly full flash.
+      - name: Size against tools/firmware_sizes.txt
+        run: python3 tools/check.py --size ${{ matrix.env }} build.log
 
       # Under the names the site and the release use. Without the files a board
       # is flashed with, the step fails: the release would go out without it.
