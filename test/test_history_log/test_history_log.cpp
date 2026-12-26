@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -171,6 +172,15 @@ protected:
     std::vector<std::string> out;
     for (int i = log->pageCount() - 1; i >= 0; i--) out.push_back(hist->older[i].ch.text);
     return out;
+  }
+  // Whether any segment on the flash holds this text.
+  bool onFlash(const std::string& text) {
+    for (const char* kind : {"c", "d"})
+      for (int s = 1; s < 60; s++)
+        for (const char* file : {"/l", "/t"})
+          if (const auto* f = fs.file(std::string("/h/") + kind + std::to_string(s) + file))
+            if (std::search(f->begin(), f->end(), text.begin(), text.end()) != f->end()) return true;
+    return false;
   }
   static std::string n(const char* p, int i) { return p + std::to_string(i); }
   static std::vector<std::string> range(const char* p, int from, int to) {
@@ -486,6 +496,98 @@ TEST_F(Log, DeleteHistoryClearsTheLogAndTheRings) {
   EXPECT_EQ(0, hist->dmHistCount());
   start();
   EXPECT_EQ(0, hist->dmHistCount());
+}
+
+// ── One conversation deleted ────────────────────────────────────────────────
+
+TEST_F(Log, ADeletedConversationLeavesTheFlashAndTheOthersStay) {
+  std::vector<std::string> b, pub;
+  for (int i = 0; i < 90; i++) {   // several segments, both kinds mixed
+    dmIn(i % 3 ? KEY_A : KEY_B, n(i % 3 ? "secret" : "b", i).c_str());
+    if (i % 3 == 0) b.push_back(n("b", i));
+  }
+  for (int i = 0; i < 20; i++) ch(0, n("pub", i).c_str());
+  dmIn(KEY_A, "secret, not saved yet");
+  restart();
+  ASSERT_TRUE(onFlash("secret"));
+  ASSERT_TRUE(hist->deleteDms(KEY_A));
+  EXPECT_FALSE(onFlash("secret"));
+  EXPECT_EQ(0, hist->dmHistCountForContact(KEY_A));
+  EXPECT_EQ(0, log->olderCountDm(KEY_A));
+  EXPECT_EQ((int)b.size(), hist->dmHistCountForContact(KEY_B) + log->olderCountDm(KEY_B));
+  restart();
+  EXPECT_EQ(0, hist->dmHistCountForContact(KEY_A));
+  const int ring = std::min((int)b.size(), DM_RING);
+  EXPECT_EQ(std::vector<std::string>(b.end() - ring, b.end()), dmTexts(KEY_B));
+  EXPECT_EQ(20, hist->histCountForChannel(0));
+  dmIn(KEY_A, "again");   // and it goes on from there
+  restart();
+  EXPECT_EQ((std::vector<std::string>{"again"}), dmTexts(KEY_A));
+}
+
+TEST_F(Log, AnUnsavedMessageOfADeletedConversationIsNotWritten) {
+  dmIn(KEY_A, "secret");
+  dmIn(KEY_B, "kept");
+  ASSERT_TRUE(hist->deleteDms(KEY_A));
+  restart();
+  EXPECT_FALSE(onFlash("secret"));
+  EXPECT_EQ((std::vector<std::string>{"kept"}), dmTexts(KEY_B));
+}
+
+TEST_F(Log, ADeletedChannelsConversationGoesByItsKey) {
+  for (int i = 0; i < 60; i++) ch(i % 2, n(i % 2 ? "hike" : "pub", i).c_str());
+  restart();
+  ASSERT_TRUE(hist->deleteChannelMsgs(1));
+  EXPECT_FALSE(onFlash("hike"));
+  EXPECT_EQ(0, hist->histCountForChannel(1));
+  EXPECT_EQ(30, hist->histCountForChannel(0) + log->olderCountCh(0));
+}
+
+TEST_F(Log, TheOnlyConversationDeletedTheLogGoesOn) {
+  for (int i = 0; i < 50; i++) dmIn(KEY_A, n("secret", i).c_str());
+  restart();
+  ASSERT_TRUE(hist->deleteDms(KEY_A));
+  EXPECT_FALSE(onFlash("secret"));
+  dmIn(KEY_B, "after");
+  restart();
+  EXPECT_EQ((std::vector<std::string>{"after"}), dmTexts(KEY_B));
+  EXPECT_EQ(0, hist->dmHistCountForContact(KEY_A));
+}
+
+TEST_F(Log, NoRoomForTheRewriteSaysSoAndLosesNothing) {
+  for (int i = 0; i < 10; i++) { dmIn(KEY_A, n("a", i).c_str()); dmIn(KEY_B, n("b", i).c_str()); }
+  restart();
+  fs.failWritesAfter(40);
+  EXPECT_FALSE(hist->deleteDms(KEY_A));
+  fs.failWritesAfter(-1);
+  start();
+  EXPECT_EQ(10, hist->dmHistCountForContact(KEY_B));
+  EXPECT_TRUE(hist->deleteDms(KEY_A));   // room again: tried again, done
+  EXPECT_EQ(0, log->olderCountDm(KEY_A));
+  start();
+  EXPECT_EQ(range("b", 0, 9), dmTexts(KEY_B));
+  EXPECT_EQ(0, hist->dmHistCountForContact(KEY_A));
+}
+
+TEST_F(Log, ARewriteCutShortIsPutRightAtTheStart) {
+  dmIn(KEY_A, "a");
+  dmIn(KEY_B, "b");
+  restart();
+  const std::vector<uint8_t> seg = *fs.file("/h/d1/l");
+  // The copy half made, the segment still there: the copy goes.
+  { File f = fs.open("/h/d1/t", FILE_O_WRITE); f.write(seg.data(), 10); f.close(); }
+  start();
+  EXPECT_FALSE(fs.exists("/h/d1/t"));
+  EXPECT_EQ((std::vector<std::string>{"b"}), dmTexts(KEY_B));
+  // SPIFFS, between the segment removed and the copy given its name.
+  fs.remove("/h/d1/l");
+  { File f = fs.open("/h/d1/t", FILE_O_WRITE); f.write(seg.data(), seg.size()); f.close(); }
+  start();
+  EXPECT_FALSE(fs.exists("/h/d1/t"));
+  EXPECT_EQ((std::vector<std::string>{"b"}), dmTexts(KEY_B));
+  dmIn(KEY_B, "b2");
+  restart();
+  EXPECT_EQ((std::vector<std::string>{"b", "b2"}), dmTexts(KEY_B));
 }
 
 TEST_F(Log, KeepTurnedOffDeletesTheLogAtTheNextStart) {

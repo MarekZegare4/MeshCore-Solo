@@ -18,7 +18,6 @@ enum : uint8_t { C_NOTIF, C_SCOPE, C_MELODY };
 static int s_idx = -1;           // channel the popup / form is about (-1: adding)
 static uint8_t s_type = T_HASHTAG;
 static bool s_hex = false;
-static lv_obj_t* s_del_lbl = nullptr;
 static lv_obj_t* s_fav_btn = nullptr;
 // Add / Edit form
 static lv_obj_t* s_types = nullptr;
@@ -71,7 +70,7 @@ void UITask::channelMenu(int idx) {
   ChannelDetails ch;
   if (!chanctl::exists(idx) || !the_mesh.getChannel(idx, ch)) return;
   s_idx = idx;
-  s_del_lbl = s_fav_btn = nullptr;
+  s_fav_btn = nullptr;
   char title[40];
   textfit::copy(title, sizeof(title), ch.name);   // as named: "#" marks a hashtag channel
   lv_obj_t* panel = navPopupPanel(title, false);
@@ -102,7 +101,6 @@ void UITask::channelMenu(int idx) {
   for (auto& b : btns) {
     if (b.act == A_READ && !unread) continue;
     lv_obj_t* bt = barButton(acts, i18n::Join(b.sym, b.text), onChanAction, b.act);
-    if (b.act == A_DELETE) s_del_lbl = lv_obj_get_child(bt, 0);
     if (b.act == A_FAV) { s_fav_btn = bt; styleSelected(bt, chanctl::favourite(_prefs, idx)); }
   }
 }
@@ -146,10 +144,7 @@ void UITask::channelAction(uint8_t act) {
       pinPopup(true, (uint8_t)idx, nullptr);   // DeviceScreen.h
       break;
     case A_DELETE:
-      if (!tapConfirmed(s_del_lbl, TR("Delete?"))) break;
-      chanctl::remove(idx);
-      navClosePopup();
-      showChats();
+      deletePopup(idx, nullptr);   // ConversationScreen.h
       break;
   }
 }

@@ -386,6 +386,8 @@ public:
   void roomLoginDone(bool ok);
   void conversationMenu(const uint8_t* pub_key);   // nullptr: the open thread's
   void conversationAction(uint8_t act);
+  void deletePopup(int ch, const uint8_t* pub_key);   // a channel (ch >= 0) or a contact / room
+  void deletePicked(uint8_t what);                     // UiCore::DeleteWhat
   void conversationNotif(int v);
   void messageMenu(int idx);
   void messagePopupTick();

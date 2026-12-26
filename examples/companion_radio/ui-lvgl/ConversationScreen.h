@@ -17,13 +17,15 @@
 
 namespace convview {
 
-enum : uint8_t { A_FAV, A_READ, A_LOGIN, A_LOGOUT, A_PIN };
+enum : uint8_t { A_FAV, A_READ, A_LOGIN, A_LOGOUT, A_PIN, A_DELETE };
 enum : uint8_t { M_REPLY, M_TARGET, M_ROUTE, M_RESEND, M_EDIT };
 
 static uint8_t s_key[PUB_KEY_SIZE];     // the conversation the popup is about
 static uint8_t s_login_key[PUB_KEY_SIZE];
 static bool s_login_wait = false;       // open the room once this login answers
 static lv_obj_t* s_fav_btn = nullptr;
+static int s_del_ch = -1;               // the Delete popup's channel, -1: the contact s_del_key
+static uint8_t s_del_key[PUB_KEY_SIZE];
 static int s_msg = -1;                  // s_msg_meta index the message popup is about
 static uint32_t s_msg_key = 0;          // ...and its key: a message coming in moves the rows under an open popup
 // The message popup kept up to date (messagePopupTick): its overlay while
@@ -196,6 +198,49 @@ void UITask::conversationMenu(const uint8_t* pub_key) {
     barButton(acts, i18n::Join(LV_SYMBOL_EDIT " ", TR("Login")), onConvAction, A_LOGIN, false);
     if (_core->rooms.isLoggedIn(ci.id.pub_key)) barButton(acts, i18n::Join(LV_SYMBOL_CLOSE " ", TR("Logout")), onConvAction, A_LOGOUT, false);
   }
+  barButton(acts, LV_SYMBOL_TRASH, onConvAction, A_DELETE);
+}
+
+// Delete on a channel (ch >= 0), a contact or a room: which goes, itself or
+// its messages (UiCore::DeleteWhat, a button each).
+static void onDeleteWhat(lv_event_t* e) { s_ui->deletePicked((uint8_t)(uintptr_t)lv_event_get_user_data(e)); }
+void UITask::deletePopup(int ch, const uint8_t* pub_key) {
+  using namespace convview;
+  char title[48], name[33] = "";
+  if (ch >= 0) {
+    ChannelDetails cd;
+    if (!the_mesh.getChannel(ch, cd)) return;
+    textfit::copy(name, sizeof(name), cd.name);
+  } else {
+    memcpy(s_del_key, pub_key, PUB_KEY_SIZE);
+    contactName(s_del_key, name, sizeof(name));
+  }
+  s_del_ch = ch;
+  textfit::fmt(title, sizeof(title), TR("Delete: %s"), name);
+  lv_obj_t* panel = navPopupPanel(title, false);
+  confirmBody(panel, TR("Deleted messages can't be brought back."), TR("Messages only"), onDeleteWhat, UiCore::DEL_MESSAGES);
+  dangerButton(panel, ch >= 0 ? TR("Channel only") : TR("Contact only"), onDeleteWhat, UiCore::DEL_ONLY);
+  dangerButton(panel, TR("Both"), onDeleteWhat, UiCore::DEL_BOTH);
+}
+void UITask::deletePicked(uint8_t what) {
+  using namespace convview;
+  const bool ok = s_del_ch >= 0 ? _core->deleteChannel(s_del_ch, what) : _core->deleteContact(s_del_key, what);
+  navClosePopup();
+  if (!ok) {
+    showToast(TR("Not deleted"), 3000);
+  } else if (what == UiCore::DEL_MESSAGES) {
+    showToast(TR("Messages deleted"), 1500);
+    if (_screen == SCR_CHATS) refreshChats();
+    else if (_screen == SCR_THREAD) {   // empty now
+      if (_thread_is_channel) openChannel(_thread_channel);
+      else { uint8_t key[PUB_KEY_SIZE]; memcpy(key, _thread_key, sizeof(key)); openDM(key); }
+    }
+  } else if (_screen == SCR_NODE) {
+    _screen = SCR_NEARBY;
+    buildNearby();
+  } else {
+    showChats();
+  }
 }
 
 void UITask::conversationNotif(int v) {
@@ -230,6 +275,9 @@ void UITask::conversationAction(uint8_t act) {
       break;
     case A_PIN:
       pinPopup(false, 0, ci.id.pub_key);   // DeviceScreen.h
+      break;
+    case A_DELETE:
+      deletePopup(-1, ci.id.pub_key);
       break;
     case A_LOGOUT:
       _core->rooms.logout(ci.id.pub_key);

@@ -211,6 +211,18 @@ public:
     if (batt_learn.state() != battlearn::RUNNING) { if (was) battLearnForget(); return; }
     if (batt_learn.saveDue() && battLearning()) battLearnSave(now);
   }
+#endif
+  // The battery reading, every few seconds from the frontend's check of it:
+  // once on the way down past each of battery::LowWarn's levels.
+  void batteryTick(int mv, bool external) {
+    if (mv < battery::CURVE_MIN_MV) return;   // no cell on it
+    const int pct = battery::percent(mv, _prefs ? _prefs->low_batt_mv : 0);
+    if (!_low_warn.tick(pct, external)) return;
+    char text[24];
+    textfit::fmt(text, sizeof(text), TR("Battery low: %d%%"), pct);
+    events.push(UiEventType::BatteryLow, text);
+  }
+#if BATT_LEARN
   // At the low-battery shutdown, before the prefs are saved: the run's curve
   // into them, when the run counts.
   bool battLearnOnShutdown() {
@@ -262,6 +274,22 @@ public:
   void    clearAllDMUnread()                      { dm_unread.clearAll(); }
   // Every conversation read: direct, channels, rooms.
   void    markAllRead() { _room_unread = 0; dm_unread.clearAll(); history.clearAllChannelUnread(); }
+  // One conversation deleted, kept copies too. False: not all of it could be
+  // (MessageHistory::deleteDms).
+  bool    deleteMessages(const uint8_t* pub_key) { clearDMUnread(pub_key); return history.deleteDms(pub_key); }
+  // What "Delete" on a contact, a room or a channel takes: the rows of the
+  // frontends' question, in this order.
+  enum DeleteWhat : uint8_t { DEL_MESSAGES, DEL_ONLY, DEL_BOTH, DEL_WHAT_COUNT };
+  // False: the messages couldn't all go (the flash full), and the contact or
+  // channel is still there, so that they can be tried again.
+  bool    deleteContact(const uint8_t* pub_key, uint8_t what) {
+    if (what != DEL_ONLY && !deleteMessages(pub_key)) return false;
+    return what == DEL_MESSAGES || the_mesh.deleteContactByKey(pub_key);
+  }
+  bool    deleteChannel(int ch, uint8_t what) {
+    if (what != DEL_ONLY && !history.deleteChannelMsgs(ch)) return false;
+    return what == DEL_MESSAGES || chanctl::remove(ch);
+  }
 #ifdef HIST_FLASH
   void    deleteHistory() { history_log.erase(); markAllRead(); }   // Settings > Messages > Delete history
 #endif
@@ -710,6 +738,7 @@ public:
   bool botGetGPIOAnalog(int idx, int& millivolts) override { return _host->botGetGPIOAnalog(idx, millivolts); }
 
 private:
+  battery::LowWarn _low_warn;
 #if BATT_LEARN
   static constexpr const char* BATT_LEARN_FILE = "/battlearn";
   static constexpr const char* BATT_LEARN_TMP  = "/battlearn.tmp";

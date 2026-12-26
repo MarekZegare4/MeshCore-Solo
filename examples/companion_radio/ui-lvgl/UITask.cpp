@@ -610,7 +610,7 @@ void UITask::checkLowBattery() {
     showToast(note, 3000);
   }
 #endif
-  if (!lowBatteryShutdownDue(_batt_mv, _prefs)) return;
+  if (!lowBatteryShutdownDue(_batt_mv, _prefs)) { _core->batteryTick(_batt_mv, _board->isExternalPowered()); return; }
 #if BATT_LEARN
   _core->battLearnOnShutdown();   // saved with the prefs by shutdown()
 #endif
@@ -678,6 +678,12 @@ void UITask::drainCoreEvents() {
     case UiEventType::SosAcked:
       sosOpen();
       playMelody(ev.flag ? soundctl::MEL_ALARM : soundctl::MEL_ARRIVE);
+      break;
+    case UiEventType::BatteryLow:
+      showToast(ev.text, 5000);
+#ifdef PIN_BUZZER
+      if (!_buzzer.isQuiet()) playMelody(soundctl::MEL_LOW);
+#endif
       break;
     case UiEventType::SaveFailed:
       showToast(TR("Not saved: storage full"), 5000);

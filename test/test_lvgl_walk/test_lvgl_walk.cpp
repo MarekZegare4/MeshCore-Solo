@@ -7,6 +7,7 @@
 #include "../firmware/Walks.h"
 
 #include "SimDisplayDriver.h"
+#include "SimMainBoard.h"
 #include <lvgl.h>
 #include <src/widgets/buttonmatrix/lv_buttonmatrix_private.h>
 #include <src/misc/lv_text_private.h>   // lv_text_encoded_next
@@ -298,6 +299,85 @@ TEST(LvglWalk, ScreenLeftWithAPopupOpen) {
     ASSERT_EQ(cli("tap 23 19"), "OK");
     pass(600, 20);
     EXPECT_EQ(screen(), "home");
+  });
+}
+
+// Delete on a conversation: a tap on the trash in its options asks what goes.
+TEST(LvglWalk, AConversationDeleted) {
+  std::filesystem::remove_all(DATA);
+  std::filesystem::remove_all(SD_ROOT);
+  sim_hold_clock(HELD_FROM);
+  device("deleting", [&] {
+    pass(9000);
+    FakeNode ann(431, "Ann");
+    ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+    FakeChannel hike(3, "#hike", 0x33);
+    hike.setUp();
+    ann.dm("a secret");
+    hike.say("Bob", "a secret too");
+    pass(6000, 50);
+    auto tap = [&](const std::string& what) {
+      const auto at = split(hook("find " + what), ',');
+      ASSERT_EQ(at.size(), 2u) << what;
+      ASSERT_EQ(cli("tap " + at[0] + " " + at[1]), "OK");
+      pass(800, 20);
+    };
+    auto there = [&](const std::string& what) { return hook("find " + what) != "none"; };
+    const auto files = [] {
+      int n = 0;
+      std::error_code ec;
+      for (const auto& e : std::filesystem::directory_iterator(SD_ROOT "/meshcore/history", ec)) { (void)e; n++; }
+      return n;
+    };
+    const int kept = files();
+    auto open = [&](const std::string& name) {
+      sim_open("chats");
+      pass(600, 20);
+      for (int i = 0; i < 10 && !there(name); i++) { sim_scroll(60); pass(100, 20); }
+      tap(name);
+      ASSERT_TRUE(there("a secret"));
+      tap(LV_SYMBOL_SETTINGS);
+      tap(LV_SYMBOL_TRASH);
+      ASSERT_TRUE(there("Messages only"));
+      if (const char* d = getenv("WALK_SHOTS")) picture(std::string(d) + "/delete-" + name.substr(name[0] == '#') + ".ppm");
+    };
+    open("Ann");
+    tap("Messages only");
+    EXPECT_FALSE(there("a secret"));
+    EXPECT_TRUE(there("Messages deleted"));
+    EXPECT_TRUE(contact(ann.key()).found);
+    EXPECT_EQ(files(), kept - 1);
+    open("#hike");
+    tap("Both");
+    EXPECT_EQ(files(), kept - 2);
+    EXPECT_FALSE(there("#hike"));
+    ann.remove();
+  });
+}
+
+// The battery on its way down: said once at 15 % and once at 5 %, before the
+// shutdown.
+TEST(LvglWalk, ALowBatteryIsToldInTime) {
+  sim_hold_clock(HELD_FROM);
+  device("battery", [&] {
+    pass(9000);
+    auto told = [](int mv) {   // how many times the toast comes up in two minutes at mv
+      SimMainBoard::setBattMilliVolts((uint16_t)mv);
+      int n = 0;
+      bool was = false;
+      for (int t = 0; t < 120000; t += 500) {
+        cli("screen on");
+        pass(500, 50);
+        const bool is = hook("find Battery low") != "none";
+        n += is && !was;
+        was = is;
+      }
+      return n;
+    };
+    EXPECT_EQ(told(3900), 0);
+    EXPECT_EQ(told(3560), 1);
+    EXPECT_EQ(told(3560), 0);
+    EXPECT_EQ(told(3425), 1);
   });
 }
 

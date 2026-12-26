@@ -7,6 +7,7 @@
 // reading.
 #define BATT_LEARN_TEST
 #include "../../examples/companion_radio/ui-core/BattLearn.h"
+#include "../../examples/companion_radio/ui-core/Battery.h"
 
 namespace {
 
@@ -264,6 +265,37 @@ TEST(BattLearn, SourceAndMarks) {
 }
 
 }  // namespace
+
+// ── The low battery warnings (battery::LowWarn) ─────────────────────────────
+
+TEST(LowWarn, OnceAtEachLevelOnTheWayDown) {
+  battery::LowWarn w;
+  int told = 0;
+  for (int pct = 100; pct >= 0; pct--) {
+    const bool t = w.tick(pct, false);
+    EXPECT_EQ(pct == 15 || pct == 5, t) << pct;
+    told += t;
+    EXPECT_FALSE(w.tick(pct + 3, false)) << "a reading that sways";
+    EXPECT_FALSE(w.tick(pct, false));
+  }
+  EXPECT_EQ(2, told);
+}
+
+TEST(LowWarn, StartedLowItIsToldOnceNotForEachLevel) {
+  battery::LowWarn w;
+  EXPECT_TRUE(w.tick(3, false));
+  EXPECT_FALSE(w.tick(2, false));
+}
+
+TEST(LowWarn, NotWhileChargingAndAnewAfterIt) {
+  battery::LowWarn w;
+  EXPECT_FALSE(w.tick(10, true));
+  EXPECT_TRUE(w.tick(10, false));
+  EXPECT_FALSE(w.tick(12, true));
+  EXPECT_TRUE(w.tick(12, false));
+  EXPECT_FALSE(w.tick(60, false));   // charged where the board can't tell
+  EXPECT_TRUE(w.tick(15, false));
+}
 
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);

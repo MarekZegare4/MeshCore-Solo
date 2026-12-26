@@ -49,6 +49,7 @@ build flag it needs.
 | Opens on the first unread, "New" line | yes | yes | yes | yes | yes |
 | Bubbles | 2-line boxes | whole text | whole text | whole text | whole text |
 | History kept | 48 ch / 32 DM in memory; up to 2500 on flash (`HIST_FLASH`) on [some boards](../hardware.md#features-only-some-boards-have) | same | same | same | 256 / 128 in memory, all on SD (`HIST_ARCHIVE`) |
+| One conversation deleted (messages, contact or channel, both) | yes | yes | yes | yes | yes |
 | Path of a message | Path list | same | same | same | path diagram on the card |
 | Quick messages, placeholders | yes | yes | yes | yes | yes |
 | Bytes left while typing | yes | yes | yes | yes | yes |
@@ -104,6 +105,7 @@ build flag it needs.
 | Status: Radio, GPS, Power, Mesh | yes, 32 min history | yes, 8 h charts | yes, 8 h charts | tiles with charts | Diagnostics app (+ noise chart) |
 | Sky view (`GPS_SKYVIEW`) | Status › Sky, [some boards](../hardware.md#features-only-some-boards-have) | — (not tried on e-ink) | — | — | GPS app: Sky, Signal, Details |
 | Advanced radio (hash size, double ACK, CAD, interference, RX boost, RX delay, airtime) | end of Settings › Radio | same | same | same | Radio › Advanced |
+| Low battery warning at 15 % and 5 % | yes | yes | yes | yes | yes |
 | Battery curve | Settings | same | same | same | Settings › Power, draggable chart |
 | QR code of the manual | Status › System, Enter | same | same | same | Settings › About |
 | QR code of your contact | Status › System, Enter | same | same | same | Settings › About |

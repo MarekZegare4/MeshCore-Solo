@@ -41,10 +41,16 @@
 // keeps the messages on screen (keep), so the list moves on one at a time;
 // olderCount*() is how many there are past the ring, for its scrollbar.
 //
+// One conversation deleted (forgetKey()): each segment holding any of it is
+// written anew without it, beside itself (ROOT/<kind><n>/t), and that copy put
+// in its place once read back whole. A cut before that is settled at the next
+// start (settleRewrite()).
+//
 // Settings > Messages > Delete after hides what's older at once; the flash is
 // freed a whole segment at a time, once the newest record in it is that old.
 
 #include "Every.h"
+#include "../LongTask.h"
 
 class HistoryLog : public HistArchive {
 public:
@@ -93,6 +99,16 @@ public:
   void chUpdate(const ChHistEntry& e) override { if (e.arc_id != NOT_SAVED) touch(); }
   void dmAppend(DmHistEntry& e) override { e.arc_id = ++_seq; appended(); }
   void dmUpdate(const DmHistEntry&) override { touch(); }
+
+  bool chForget(int ch_idx) override {
+    uint32_t key;
+    return !chKey(ch_idx, key) || forgetKey(_ch, key);
+  }
+  bool dmForget(const uint8_t* prefix) override {
+    uint32_t key;
+    memcpy(&key, prefix, 4);
+    return forgetKey(_dm, key);
+  }
 
   void loop() {
     bool on = _fs && _prefs && _prefs->msg_keep;
@@ -275,6 +291,9 @@ private:
   }
   static void filePath(const Log& l, uint32_t seg, char* out, size_t n) {
     snprintf(out, n, "%s/%c%lu/l", ROOT, l.kind, (unsigned long)seg);
+  }
+  static void tempPath(const Log& l, uint32_t seg, char* out, size_t n) {
+    snprintf(out, n, "%s/%c%lu/t", ROOT, l.kind, (unsigned long)seg);
   }
   uint16_t segRecords(const Log& l) const {
     uint32_t total = NodePrefs::msgKeepTotal(_prefs->msg_keep);
@@ -480,6 +499,107 @@ private:
     }
   }
 
+  // One conversation's records out of the log. False when a segment couldn't
+  // be written anew (the flash full): that one stays as it was. What the ring
+  // held unsaved is the ring's to drop.
+  bool forgetKey(Log& l, uint32_t key) {
+    if (!_fs || !l.last) return true;
+    pageEnd();
+    _counted.l = nullptr;
+    longtask::Job job(l.last - l.first + 1);
+    bool ok = true;
+    for (uint32_t seg = l.first; seg <= l.last; seg++) {
+      if (!rewriteWithout(l, seg, key)) ok = false;
+      longtask::progress(seg - l.first + 1, l.last - l.first + 1);
+    }
+    while (l.first < l.last && !haveSegment(l, l.first)) l.first++;   // those that held nothing else
+    freed();
+    return ok;
+  }
+
+  bool haveSegment(const Log& l, uint32_t seg) {
+    char p[24];
+    filePath(l, seg, p, sizeof(p));
+    return _fs->exists(p);
+  }
+
+  bool rewriteWithout(Log& l, uint32_t seg, uint32_t key) {
+    char p[24], t[24];
+    filePath(l, seg, p, sizeof(p));
+    tempPath(l, seg, t, sizeof(t));
+    File f = openRead(p);
+    if (!f) return true;
+    const uint32_t size = logEnd(f);
+    int keep = 0, gone = 0;
+    uint32_t keep_bytes = 0, len;
+    Rec r;
+    uint32_t at = 0;
+    for (; at < size && recordAt(f, at, r, len); at += len) {
+      if (r.key == key) gone++;
+      else { keep++; keep_bytes += len; }
+    }
+    if (at != size) { f.close(); return false; }   // damaged inside: what's past that can't be told apart
+    if (!gone) { f.close(); return true; }
+    if (!keep) {
+      f.close();
+      if (seg != l.last) { dropSegment(l, seg); return true; }
+      if (!_fs->remove(p)) return false;   // the newest: its directory stays, for the next batch
+      l.in_last = 0;
+      return true;
+    }
+    // Copied through the heap: the loop's stack is 4 KB on the nRF52.
+    static const uint32_t CHUNK = 1024;
+    uint8_t* buf = (uint8_t*)malloc(CHUNK);
+    if (!buf) { f.close(); return false; }
+    _fs->remove(t);
+    bool ok = false;
+    {
+      File o = openAppend(t);
+      ok = (bool)o;
+      uint32_t n = 0;
+      for (uint32_t pos = 0; ok && pos < size && recordAt(f, pos, r, len); pos += len) {
+        if (r.key == key) continue;
+        if (n + len > CHUNK) { ok = o.write(buf, n) == n; n = 0; }
+        if (ok) ok = f.seek(pos) && f.read(buf + n, len) == (int)len;
+        n += len;
+      }
+      if (ok && n) ok = o.write(buf, n) == n;
+      if (o) o.close();
+    }
+    f.close();
+    free(buf);
+    if (ok) {   // what reached the flash, not what was written
+      f = openRead(t);
+      int n = 0;
+      ok = f && f.size() == keep_bytes && wholeRecords(f, 0, keep_bytes, &n) == keep_bytes && n == keep;
+      if (f) f.close();
+    }
+    if (ok) ok = putInPlace(t, p);
+    if (!ok) { _fs->remove(t); return false; }
+    if (seg == l.last) l.in_last = (uint16_t)keep;
+    return true;
+  }
+
+  // The record at pos: read, and its length; false when there's no whole one.
+  static bool recordAt(File& f, uint32_t pos, Rec& r, uint32_t& len) {
+    if (!f.seek(pos) || f.read((uint8_t*)&r, sizeof(r)) != (int)sizeof(r) || r.text_len >= MSG_TEXT_BUF) return false;
+    len = sizeof(r) + pathBytes(r.path_len) + r.text_len + 1;
+    return true;
+  }
+
+  // A rewrite the power went in the middle of: the copy dropped, or, with the
+  // segment already removed for it (SPIFFS), put in its place.
+  void settleRewrite(const Log& l) {
+    char p[24], t[24];
+    for (uint32_t seg = l.first; seg && seg <= l.last; seg++) {
+      tempPath(l, seg, t, sizeof(t));
+      if (!_fs->exists(t)) continue;
+      filePath(l, seg, p, sizeof(p));
+      if (_fs->exists(p)) _fs->remove(t);
+      else _fs->rename(t, p);
+    }
+  }
+
   void forget() {
     dropAll();
     _dirty = false;
@@ -510,15 +630,23 @@ private:
     if (f) f.close();
   }
   void makeSegment(const Log&, uint32_t) {}
+#ifdef ESP32_LITTLEFS
+  bool putInPlace(const char* t, const char* p) { return _fs->rename(t, p); }
+#else
+  bool putInPlace(const char* t, const char* p) { return _fs->remove(p) && _fs->rename(t, p); }   // SPIFFS doesn't replace
+#endif
   void dropSegment(const Log& l, uint32_t seg) {
     char p[24];
+    tempPath(l, seg, p, sizeof(p));
+    if (_fs->exists(p)) _fs->remove(p);
     filePath(l, seg, p, sizeof(p));
     _fs->remove(p);
     dirPath(l, seg, p, sizeof(p));
     rmdir(p);
     freed();
   }
-  // fn(kind, seg) for each segment file, by its full path: SPIFFS lists every
+  // fn(kind, seg) for each segment file (or a rewrite's copy of one, so a
+  // segment may come twice), by its full path: SPIFFS lists every
   // file under "/" flat, LittleFS a level at a time.
   template <class F> void eachSegment(F fn) {
     File dir = _fs->open("/");
@@ -533,7 +661,7 @@ private:
         const char* s = path + (path[0] == '/') + strlen(ROOT);   // "c12/l"
         char* end = nullptr;
         uint32_t seg = strtoul(s + 1, &end, 10);
-        if (seg && end && strcmp(end, "/l") == 0) fn(s[0], seg);
+        if (seg && end && (strcmp(end, "/l") == 0 || strcmp(end, "/t") == 0)) fn(s[0], seg);
       }
       e.close();
     }
@@ -569,6 +697,7 @@ private:
     File f = _fs->open(OFF_MARK, FILE_O_WRITE);
     if (f) f.close();
   }
+  bool putInPlace(const char* t, const char* p) { return _fs->rename(t, p); }
   void makeSegment(const Log& l, uint32_t seg) {
     char p[24];
     _fs->mkdir(ROOT);
@@ -605,6 +734,8 @@ private:
       if (!l->first || seg < l->first) l->first = seg;
       if (seg > l->last) l->last = seg;
     });
+    settleRewrite(_ch);
+    settleRewrite(_dm);
     _ch.in_last = countLast(_ch);
     _dm.in_last = countLast(_dm);
   }

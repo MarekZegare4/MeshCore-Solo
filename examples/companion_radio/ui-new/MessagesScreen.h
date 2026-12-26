@@ -85,7 +85,8 @@ class MessagesScreen : public UIScreen {
   int       _pick_fav_slot = -1; // >=0 = browsing to fill that Favourites dial slot
   int       _pick_sos_slot = -1; // >=0 = choosing the contact for that SOS slot
   int       _pin_slot_ch_idx = -1; // >=0 = that submenu is pinning this channel, not a contact
-  bool      _ch_delete_confirm_active = false; // true while the Delete/Cancel submenu is open
+  bool      _delete_pick_active = false; // true while the Delete? submenu is open (PopupMenu::beginDelete)
+  uint8_t   _delete_key[PUB_KEY_SIZE];   // ...about this contact or room, the list may move meanwhile
   bool      _direct_entry;      // entered a history view straight from the Favourites dial;
                                 // CANCEL returns home instead of to the picker
   char      _reply_prefix[36];   // "@[nick] " built when reply is triggered
@@ -884,6 +885,18 @@ class MessagesScreen : public UIScreen {
     _pin_picker_active = true;
   }
 
+  // The menus' last row: a contact or room by its key, a channel (nullptr) as
+  // _ctx_ch_idx.
+  void openDeletePick(const uint8_t* pub_key) {
+    if (pub_key) memcpy(_delete_key, pub_key, PUB_KEY_SIZE);
+    _ctx_menu.beginDelete(!pub_key);
+    _delete_pick_active = true;
+  }
+  void deletedAlert(bool ok, uint8_t what) {
+    if (!ok) _task->showAlert(TR("Not deleted: storage full"), 3000);
+    else if (what == UiCore::DEL_MESSAGES) _task->showAlert(TR("Messages deleted"), 1200);
+  }
+
   void pinChannelToSlot(uint8_t ch_idx, int slot) {
     if (slot < 0 || slot >= NodePrefs::FAVOURITES_COUNT) return;
     favslots::pinChannel(_task->getNodePrefs(), slot, ch_idx);
@@ -1490,7 +1503,7 @@ public:
     _pin_picker_active = false;
     _pin_slot_ch_idx = -1;
     _scope_pick_active = false;
-    _ch_delete_confirm_active = false;
+    _delete_pick_active = false;
     _pick_fav_slot = -1;
     _pick_sos_slot = -1;
     _direct_entry = false;

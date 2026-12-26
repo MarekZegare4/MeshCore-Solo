@@ -112,6 +112,17 @@ public:
     update(p, e);
   }
 
+  bool chForget(int ch_idx) override {
+    char p[64];
+    return !ready() || !chPath(ch_idx, p, sizeof(p)) || drop(p);
+  }
+  bool dmForget(const uint8_t* prefix) override {
+    char p[64];
+    if (!ready()) return true;
+    dmPath(prefix, p, sizeof(p));
+    return drop(p);
+  }
+
   // ── Reading ──────────────────────────────────────────────────────────────
   // How many records `path` holds (0 when missing or unreadable).
   template <typename E>
@@ -175,15 +186,19 @@ public:
   }
   void clearAll() {
     if (!ready()) return;
-    forEachFile([](const char* path, char) {
-      remove(path);
-      char bad[72];   // a set-aside copy (see append()) goes with it: append() always recreates the .bin
-      snprintf(bad, sizeof(bad), "%s.bad", path);
-      remove(bad);
-    });
+    forEachFile([](const char* path, char) { drop(path); });
   }
 
 private:
+  // A conversation's file, and a set-aside copy of it (see append()). False
+  // when it's still there.
+  static bool drop(const char* path) {
+    char bad[72];
+    snprintf(bad, sizeof(bad), "%s.bad", path);
+    remove(bad);
+    struct stat st;
+    return remove(path) == 0 || stat(path, &st) != 0;
+  }
   // Files named by the old name+secret key move to the secret-only name, once
   // (a file already there under the new name wins).
   void migrateKeys() {

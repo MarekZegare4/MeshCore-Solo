@@ -189,6 +189,19 @@ inline bool MessagesScreen::inputContactPick(char c) {
       }
       return true;
     }
+    if (_delete_pick_active) {
+      auto res = _ctx_menu.handleInput(c);
+      const int what = _ctx_menu.selectedIndex();
+      if (res == PopupMenu::SELECTED && what < UiCore::DEL_WHAT_COUNT)
+        deletedAlert(_task->core().deleteContact(_delete_key, (uint8_t)what), (uint8_t)what);
+      if (res != PopupMenu::NONE) {
+        _delete_pick_active = false;
+        _task->savePrefsIfDirty(_ctx_dirty);
+        buildContactList();
+        if (_contact_sel >= _num_contacts) _contact_sel = _num_contacts > 0 ? _num_contacts - 1 : 0;
+      }
+      return true;
+    }
     if (_room_mode) {
       // LEFT/RIGHT -- and Enter, via VALUE_NEXT -- toggle Fav in place; the
       // menu stays open and only Back closes it.
@@ -209,6 +222,9 @@ inline bool MessagesScreen::inputContactPick(char c) {
           } else if (sel == _ctx_pin_idx) {
             pinContactAction(_sel_contact);
             if (_pin_picker_active) return true;   // rebuild below would close the submenu
+          } else if (sel == _ctx_pin_idx + 1) {
+            openDeletePick(_sel_contact.id.pub_key);
+            return true;
           } else if (sel != _ctx_fav_idx) {
             // Logout: only reachable when isRoomLoggedIn() added this item.
             _task->core().rooms.logout(_sel_contact.id.pub_key);
@@ -244,6 +260,9 @@ inline bool MessagesScreen::inputContactPick(char c) {
           markReadAlert(cleared);
         } else if (sel == 4) {
           pinContactAction(ci);
+        } else if (sel == 5) {
+          openDeletePick(ci.id.pub_key);
+          return true;
         }
         // sel 1 (Notif), 2 (Melody), 3 (Fav) are value rows -- Enter never
         // selects them (see cycleContactCtxValue).
@@ -320,6 +339,7 @@ inline bool MessagesScreen::inputContactPick(char c) {
     _ctx_menu.addValueItem(_ctx_fav_item);
     _ctx_pin_idx = _ctx_fav_idx + 1;
     _ctx_menu.addItem(_ctx_pin_item);
+    _ctx_menu.addItem(TR("Delete"));
     return true;
   }
   if (c == KEY_CONTEXT_MENU && _num_contacts > 0 && !_room_mode) {
@@ -341,6 +361,7 @@ inline bool MessagesScreen::inputContactPick(char c) {
     _ctx_fav_idx = 3;
     _ctx_menu.addValueItem(_ctx_fav_item);
     _ctx_menu.addItem(_ctx_pin_item);
+    _ctx_menu.addItem(TR("Delete"));
     _ctx_dirty = false;
     return true;
   }
@@ -352,7 +373,7 @@ inline bool MessagesScreen::inputChannelPick(char c) {
   if (_ctx_menu.active) {
     // LEFT/RIGHT -- and Enter, via VALUE_NEXT below -- cycle Notif/Melody/Fav
     // in place; the menu stays open and only Back closes it.
-    if (!_pin_picker_active && !_ch_delete_confirm_active && !_scope_pick_active && (keyIsPrev(c) || keyIsNext(c))) {
+    if (!_pin_picker_active && !_delete_pick_active && !_scope_pick_active && (keyIsPrev(c) || keyIsNext(c))) {
       cycleChannelCtxValue(_ctx_menu.selectedIndex(), keyIsNext(c) ? 1 : -1);
       return true;
     }
@@ -378,13 +399,12 @@ inline bool MessagesScreen::inputChannelPick(char c) {
       }
       return true;
     }
-    if (_ch_delete_confirm_active) {
-      // Delete/Cancel sub-menu, defaults to Cancel (see where it's opened).
-      if (res == PopupMenu::SELECTED && _ctx_menu.selectedIndex() == 0) {   // "Delete"
-        chanctl::remove(_ctx_ch_idx);
-      }
+    if (_delete_pick_active) {
+      const int what = _ctx_menu.selectedIndex();
+      if (res == PopupMenu::SELECTED && what < UiCore::DEL_WHAT_COUNT)
+        deletedAlert(_task->core().deleteChannel(_ctx_ch_idx, (uint8_t)what), (uint8_t)what);
       if (res != PopupMenu::NONE) {
-        _ch_delete_confirm_active = false;
+        _delete_pick_active = false;
         _task->savePrefsIfDirty(_ctx_dirty);
         buildChannelList();
         if (_channel_sel >= _num_channels) _channel_sel = _num_channels > 0 ? _num_channels - 1 : 0;
@@ -431,9 +451,8 @@ inline bool MessagesScreen::inputChannelPick(char c) {
       } else if (sel == 6) {              // Edit
         ChannelDetails ch;
         if (the_mesh.getChannel(ch_idx, ch)) _ch_view.openEdit(ch_idx, ch.name);
-      } else if (sel == 7) {              // Delete -- confirm first (destructive)
-        _ctx_menu.beginConfirm(TR("Delete channel?"), TR("Delete"));
-        _ch_delete_confirm_active = true;
+      } else if (sel == 7) {              // Delete -- asks what
+        openDeletePick(nullptr);
         return true;   // list rebuild below would close the submenu
       }
       // sel 1/2/3 are value rows -- Enter never selects them

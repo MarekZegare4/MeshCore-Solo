@@ -75,7 +75,8 @@ dash and dot.
 > **Wio Tracker L2:** the **Nodes** app. Filter chips at the top, the sort in
 > the header, and a map button that shows every node with a position. A
 > node's card has buttons for the same actions, plus **Add** for a node that
-> isn't a contact yet and **Delete**. The telemetry permissions are three
+> isn't a contact yet and **Delete** ([with or without its
+> messages](./messages.md#deleting-a-conversation)). The telemetry permissions are three
 > switches under **Can ask for**.
 
 ## Path and trace

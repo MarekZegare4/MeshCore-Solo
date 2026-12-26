@@ -431,6 +431,18 @@ TEST_F(History, ForgettingAChannelAcrossTheRingsWrap) {
   EXPECT_EQ(HIST_CH_MAX, h.chHistCount());
 }
 
+TEST_F(History, ADeletedDmConversationLeavesTheRing) {
+  const uint8_t a[PUB_KEY_SIZE] = {1, 2, 3, 4}, b[PUB_KEY_SIZE] = {1, 2, 3, 5};
+  for (int i = 0; i < HIST_DM_MAX + 3; i++)   // wrapped
+    h.addDMMsg(i % 2 ? a : b, false, ("m" + std::to_string(i)).c_str(), 1000 + i);
+  const int kept = h.dmHistCountForContact(b);
+  EXPECT_TRUE(h.deleteDms(a));
+  EXPECT_EQ(0, h.dmHistCountForContact(a));
+  ASSERT_EQ(kept, h.dmHistCount());
+  EXPECT_EQ("m" + std::to_string(HIST_DM_MAX + 2), h.dmAtPos(h.dmHistPosNewest(0)).text);
+  EXPECT_EQ("m" + std::to_string(HIST_DM_MAX), h.dmAtPos(h.dmHistPosNewest(1)).text);
+}
+
 // ── Unread direct messages (ui-core/DmUnreadTable.h) ────────────────────────
 
 class Unread : public History {

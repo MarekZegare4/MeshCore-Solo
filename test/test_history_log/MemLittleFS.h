@@ -92,6 +92,15 @@ public:
     return _dirs.count(p) || _files.count(p);
   }
   bool remove(const char* path) { return _files.erase(norm(path)) > 0; }
+  bool rename(const char* from, const char* to) {   // over what is there, at one go
+    if (_fail_renames) return false;
+    auto it = _files.find(norm(from));
+    if (it == _files.end() || !_dirs.count(parent(norm(to)))) return false;
+    std::vector<uint8_t> data = it->second;
+    _files.erase(it);
+    _files[norm(to)] = data;
+    return true;
+  }
   bool rmdir_r(const char* path) {
     const std::string p = norm(path);
     if (!_dirs.count(p) || p == "/") return false;
@@ -102,6 +111,7 @@ public:
 
   // ── For the tests ──
   void crash() { _open_writes.clear(); }   // a power cut: nothing still open reaches the flash
+  void failRenames(bool on) { _fail_renames = on; }
   void failWritesAfter(long bytes) { _write_budget = bytes; }
   void keepCutWrites(bool on) { _keep_cut = on; }
   bool isDir(const std::string& p) const { return _dirs.count(p) > 0; }
@@ -146,6 +156,7 @@ private:
     if (_dirs.count(parent(h.path))) _files[h.path] = h.data;
   }
 
+  bool _fail_renames = false;
   std::set<std::string> _dirs = {"/"};
   std::map<std::string, std::vector<uint8_t>> _files;
   std::set<File::Handle*> _open_writes;

@@ -528,6 +528,7 @@ void UITask::nodeAction(uint8_t action) {
       showToast(contactctl::share(e.pub_key) ? TR("Sent to nodes in range") : TR("No advert saved to send"));
       break;
     case NODE_DELETE:
+      if (e.type == ADV_TYPE_CHAT || e.type == ADV_TYPE_ROOM) { deletePopup(-1, e.pub_key); break; }   // its messages too?
       if (!tapConfirmed(_node_delete_lbl, TR("Tap again to delete"))) break;
       if (the_mesh.deleteContactByKey(e.pub_key)) {
         _screen = SCR_NEARBY;

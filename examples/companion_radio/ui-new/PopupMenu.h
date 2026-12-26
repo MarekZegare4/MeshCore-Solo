@@ -89,6 +89,18 @@ struct PopupMenu {
     setSelected(1);
   }
 
+  // "Delete" on a contact, a room or a channel: which of the two goes, itself
+  // or its messages. The rows are UiCore::DeleteWhat's, then Cancel, which is
+  // where it stands.
+  void beginDelete(bool channel) {
+    begin(TR("Delete?"), 4);
+    addItem(TR("Messages only"));
+    addItem(channel ? TR("Channel only") : TR("Contact only"));
+    addItem(TR("Both"));
+    addItem(TR("Cancel"));
+    setSelected(3);
+  }
+
   // A value row reads "Label: value": split it so the value can stand at the
   // right edge (a switch for ON / OFF), like a settings row.
   bool splitValue(int i, char* lab, int n, const char*& val) const {

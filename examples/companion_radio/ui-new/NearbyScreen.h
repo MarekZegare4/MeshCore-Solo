@@ -369,6 +369,8 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   PopupMenu _menu;            // unified action menu (Hold Enter), list + detail
   PopupMenu _ping_menu;       // ping (special: read-only result rows)
   PopupMenu _confirm;         // delete-contact confirmation (destructive → 2-step)
+  uint8_t   _delete_key[PUB_KEY_SIZE];   // ...about this one: the list may move meanwhile
+  bool      _delete_msgs = false;        // ...which can have messages: asked what goes
 
   Action  _menu_actions[16];  // parallel to _menu rows — stable action ids
   int     _menu_action_count;
@@ -505,15 +507,22 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   void startDeleteConfirm() {
     const Entry* e = selected();
     if (!e || !e->has_key || !entryIsContact(e)) return;
-    _confirm.beginConfirm(TR("Delete contact?"), TR("Delete"));
+    memcpy(_delete_key, e->pub_key, PUB_KEY_SIZE);
+    _delete_msgs = e->type == ADV_TYPE_CHAT || e->type == ADV_TYPE_ROOM;
+    if (_delete_msgs) _confirm.beginDelete(false);
+    else _confirm.beginConfirm(TR("Delete contact?"), TR("Delete"));
   }
 
-  void doDeleteSelected() {
-    const Entry* e = selected();
-    if (!e || !e->has_key || !entryIsContact(e)) return;
-    uint8_t key[PUB_KEY_SIZE];
-    memcpy(key, e->pub_key, PUB_KEY_SIZE);
-    if (the_mesh.deleteContactByKey(key)) {
+  // `row` of the question: UiCore::DeleteWhat where it has messages, else
+  // Delete / Cancel.
+  void doDelete(int row) {
+    if (row >= (_delete_msgs ? (int)UiCore::DEL_WHAT_COUNT : 1)) return;   // Cancel
+    const uint8_t what = _delete_msgs ? (uint8_t)row : (uint8_t)UiCore::DEL_ONLY;
+    if (!_task->core().deleteContact(_delete_key, what)) {
+      if (what != UiCore::DEL_ONLY) _task->showAlert(TR("Not deleted: storage full"), 3000);
+    } else if (what == UiCore::DEL_MESSAGES) {
+      _task->showAlert(TR("Messages deleted"), 1200);
+    } else {
       _detail = false;   // the node this detail/nav view showed is gone
       _nav    = false;
       refresh();
@@ -1608,7 +1617,7 @@ public:
     if (_confirm.active) {
       auto res = _confirm.handleInput(c);
       if (res == PopupMenu::SELECTED) {
-        if (_confirm.selectedIndex() == 0) doDeleteSelected();
+        doDelete(_confirm.selectedIndex());
         _confirm.active = false;
       } else if (res == PopupMenu::CANCELLED) {
         _confirm.active = false;

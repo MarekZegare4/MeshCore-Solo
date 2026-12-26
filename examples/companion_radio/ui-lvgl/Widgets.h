@@ -1259,9 +1259,9 @@ static lv_obj_t* barButton(lv_obj_t* bar, const char* text, lv_event_cb_t cb, ui
 }
 
 // Asking before something that can't be undone: under navPopupPanel("...?"),
-// what happens in a sentence and the red button that does it.
-static lv_obj_t* confirmBody(lv_obj_t* panel, const char* text, const char* button, lv_event_cb_t cb, uintptr_t user) {
-  noteLabel(panel, text);
+// what happens in a sentence and the red button that does it (or a few, each
+// more with dangerButton()).
+static lv_obj_t* dangerButton(lv_obj_t* panel, const char* button, lv_event_cb_t cb, uintptr_t user) {
   lv_obj_t* b = lv_button_create(panel);
   lv_obj_set_size(b, LV_PCT(100), 40);
   lv_obj_set_style_shadow_width(b, 0, 0);
@@ -1270,6 +1270,10 @@ static lv_obj_t* confirmBody(lv_obj_t* panel, const char* text, const char* butt
   lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, (void*)user);
   lv_obj_center(label(b, button, THEME_FONT_BODY, theme::TEXT));
   return b;
+}
+static lv_obj_t* confirmBody(lv_obj_t* panel, const char* text, const char* button, lv_event_cb_t cb, uintptr_t user) {
+  noteLabel(panel, text);
+  return dangerButton(panel, button, cb, user);
 }
 
 // A button that asks by itself before it destroys: the first tap puts `ask`

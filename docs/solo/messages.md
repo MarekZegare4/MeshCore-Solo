@@ -165,7 +165,8 @@ correctly whatever the keyboard is set to.
 | Save | With Keep messages on (the boards that have it): whether its new messages go on the flash. Off for a busy channel you only read live, so it leaves the room to the others; what's already saved stays until the limit or Delete after removes it |
 | Scope | The region its messages are tagged with: **Default** follows the list's default, `*` sends none; the list is in Settings › Radio › Scope |
 | Pin to dial | Puts it on the Favourites page |
-| Edit, Delete | Renames it or changes its secret; removes it |
+| Edit | Renames it or changes its secret |
+| Delete | Asks what goes, see [Deleting a conversation](#deleting-a-conversation) |
 
 The order of the list is in Settings › Contacts › **Channel order**: as the
 channels were added (Slots), the one with the newest message first (Newest),
@@ -185,7 +186,8 @@ or by name. Favourites stay on top while **Favourites first** is on.
 
 ## Direct messages
 
-**Hold Enter** on a contact: Mark as read, Notif, Melody, Fav, Pin to dial.
+**Hold Enter** on a contact: Mark as read, Notif, Melody, Fav, Pin to dial,
+Delete.
 **Fav** is the star shared with the app and sorts favourites to the top;
 **Pin to dial** only puts the contact on the Favourites page.
 
@@ -194,4 +196,29 @@ or by name. Favourites stay on top while **Favourites first** is on.
 Opening a room logs in first. You type the password once (empty if the room
 has none); it's saved on the device, including passwords set from the app,
 so the next time it logs in without asking. A wrong password is forgotten and
-you're asked again. **Hold Enter** on a room offers **Login…** and **Logout**.
+you're asked again. **Hold Enter** on a room offers **Login…**, **Logout** and
+**Delete**.
+
+## Deleting a conversation
+
+**Delete** in the options of a contact, a room or a channel asks what goes:
+
+| Choice | Does |
+| ------ | ---- |
+| Messages only | Empties the conversation; the contact, room or channel stays |
+| Contact only / Channel only | Removes it; its messages stay saved, and come back when you add it again |
+| Both | Removes it and its messages |
+
+Deleted messages are gone from memory and from the flash or the SD card, and
+can't be brought back. What the phone app has already fetched stays in the
+app, and a contact or channel deleted from the app leaves its messages on the
+device.
+
+On a flash that is full, **Not deleted: storage full** means that the contact
+or channel is still there, and some of its saved messages may be too: they are
+written anew without that conversation, which needs a little room. Try again
+after deleting a route or the saved trail.
+
+> [!NOTE]
+> **Wio Tracker L2:** the bin in the options of a chat (hold it in the list,
+> or ⚙ in the open one), or **Delete contact** on a node's card.

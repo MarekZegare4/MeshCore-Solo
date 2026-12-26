@@ -546,6 +546,11 @@ void UITask::drainCoreEvents() {
       if (ev.flag) { openSosView(SOS_VIEW_MS); playMelody(soundctl::MEL_ARRIVE); }
       _next_refresh = 0;
       break;
+    case UiEventType::BatteryLow:
+      showAlert(ev.text, 5000);
+      if (!isBuzzerQuiet()) playMelody(soundctl::MEL_LOW);
+      _next_refresh = 0;
+      break;
     case UiEventType::SaveFailed:
       showAlert(TR("Not saved: storage full"), 5000);
       _next_refresh = 0;
@@ -2106,6 +2111,7 @@ void UITask::loop() {
       }
       shutdown();
     }
+    _core->batteryTick(_batt_mv, board.isExternalPowered());
 #ifdef SIM_PLATFORM
     // A real ADC read has a real cost, worth spacing out 8s apart; the sim's
     // "read" is just returning a JS-set integer, so there's no reason to sit

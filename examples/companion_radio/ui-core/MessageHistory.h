@@ -111,6 +111,10 @@ public:
   virtual void chUpdate(const ChHistEntry& e) = 0;
   virtual void dmAppend(DmHistEntry& e) = 0;
   virtual void dmUpdate(const DmHistEntry& e) = 0;
+  // A conversation deleted: everything the copy holds of it goes. False when
+  // some of it couldn't (the flash full: the rest is written anew there).
+  virtual bool chForget(int ch_idx) = 0;
+  virtual bool dmForget(const uint8_t* prefix) = 0;
 };
 #endif
 
@@ -607,16 +611,30 @@ public:
   // channel's key and keep them.
   void forgetChannel(int ch) {
     if (ch < 0 || ch >= MAX_GROUP_CHANNELS) return;
-    int kept = 0;
-    for (int i = 0; i < _hist_count; i++) {
-      const int from = (_hist_head + i) % CH_HIST_MAX;
-      if (_hist[from].ch_idx == (uint8_t)ch) continue;
-      const int to = (_hist_head + kept) % CH_HIST_MAX;
-      if (to != from) _hist[to] = _hist[from];
-      kept++;
-    }
-    _hist_count = kept;
+    _hist_count = closeUp(_hist, CH_HIST_MAX, _hist_head, _hist_count,
+                          [ch](const ChHistEntry& e) { return e.ch_idx == (uint8_t)ch; });
     setChUnread(ch, 0);
+  }
+
+  // One conversation's messages deleted, here and in the archive. False when
+  // the archive kept some (HistArchive); the ring's are gone either way. The
+  // DM unread counts are the caller's (UiCore::deleteMessages).
+  bool deleteChannelMsgs(int ch) {
+    bool ok = true;
+#ifdef HIST_ARCHIVE
+    if (_arc) ok = _arc->chForget(ch);
+#endif
+    forgetChannel(ch);
+    return ok;
+  }
+  bool deleteDms(const uint8_t* prefix) {
+    bool ok = true;
+#ifdef HIST_ARCHIVE
+    if (_arc) ok = _arc->dmForget(prefix);
+#endif
+    _dm_hist_count = closeUp(_dm_hist, DM_HIST_MAX, _dm_hist_head, _dm_hist_count,
+                             [prefix](const DmHistEntry& e) { return memcmp(e.prefix, prefix, 4) == 0; });
+    return ok;
   }
 
   // Forget every message (L2: Settings > Storage > Delete message history).
@@ -626,6 +644,20 @@ public:
   }
 
 private:
+  // The entries `gone` says yes to leave a ring, the rest close up, oldest
+  // first as before; returns how many stay.
+  template <class E, class F> static int closeUp(E* ring, int size, int head, int count, F gone) {
+    int kept = 0;
+    for (int i = 0; i < count; i++) {
+      const int from = (head + i) % size;
+      if (gone(ring[from])) continue;
+      const int to = (head + kept) % size;
+      if (to != from) ring[to] = ring[from];
+      kept++;
+    }
+    return kept;
+  }
+
   void failDm(DmHistEntry& e) {
     e.ack_status = ACK_FAIL;
 #ifdef HIST_ARCHIVE

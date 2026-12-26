@@ -51,7 +51,8 @@ A few notes:
   a wrong time (spoofing), or to keep a clock set by hand; the position is
   still used.
 - **Low battery** shuts the device down at the voltage you choose, which is
-  also 0 % on the battery indicator.
+  also 0 % on the battery indicator. Before that **Battery low** shows, with a
+  short sound unless the device is muted: once at 15 % and once at 5 %.
 - **Batt curve** sets the cell voltage at 0, 10 … 100 % for a battery that
   doesn't follow the usual LiPo curve: **Left / Right** move a point by
   10 mV, **Reset** goes back to the built-in curve (LiPo, or the board's own

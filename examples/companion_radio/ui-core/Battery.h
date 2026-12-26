@@ -108,6 +108,27 @@ inline int percent(int mv, int low_mv) {
   return pct;
 }
 
+// The warnings before the low-battery shutdown: one at each level passed on
+// the way down. Told again only after charging, or once the reading is back
+// well above it (a load gone, the curve changed), so one that sways doesn't
+// repeat it.
+class LowWarn {
+public:
+  static const int LEVELS = 2;
+  static int level(int i) { return i == 0 ? 15 : 5; }   // %, from the top
+  // True when it's time to say it.
+  bool tick(int pct, bool external) {
+    if (external) { _told = 0; return false; }
+    int passed = 0;
+    while (passed < LEVELS && pct <= level(passed)) passed++;
+    if (passed > _told) { _told = (uint8_t)passed; return true; }
+    while (_told > passed && pct >= level(_told - 1) + 10) _told--;
+    return false;
+  }
+private:
+  uint8_t _told = 0;   // levels already said
+};
+
 inline Mode mode(uint8_t pref) { return pref < MODE_COUNT ? (Mode)pref : ICON; }
 
 }  // namespace battery
