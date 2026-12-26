@@ -16,7 +16,7 @@ class MessagesScreen : public UIScreen {
   // context menus alike -- so the wording only needs to agree in one place.
   // Defined at file scope below (see NearbyScreen::FILTER_LABELS for the same
   // pattern).
-  static const char* const NOTIF_LABELS[3];
+  static const char* const NOTIF_LABELS[chanctl::NOTIF_COUNT];
   static const char* const MELODY_LABELS[3];
 
   enum Phase { MODE_SELECT, CONTACT_PICK, DM_HIST, MSG_PICK, CHANNEL_PICK, CHANNEL_HIST, KEYBOARD };
@@ -1005,7 +1005,7 @@ class MessagesScreen : public UIScreen {
     if (_num_contacts <= 0 || !the_mesh.getContactByIdx(_sorted[_contact_sel], ci)) return;
     if (sel == 1) {
       uint8_t v = dmNotifState(ci.id.pub_key);
-      v = (dir > 0) ? (v + 1) % 3 : (v + 2) % 3;
+      v = (v + (dir > 0 ? 1 : chanctl::NOTIF_COUNT - 1)) % chanctl::NOTIF_COUNT;
       setDmNotifState(ci.id.pub_key, v);
       textfit::fmt(_ctx_notif_item, sizeof(_ctx_notif_item), TR("Notif: %s"), i18n::tr(NOTIF_LABELS[v]));
       _ctx_dirty = true;
@@ -1035,7 +1035,7 @@ class MessagesScreen : public UIScreen {
     uint8_t ch_idx = _ctx_ch_idx;   // frozen at menu open -- see declaration
     if (sel == 1) {
       uint8_t v = chNotifState(ch_idx);
-      v = (dir > 0) ? (v + 1) % 3 : (v + 2) % 3;
+      v = (v + (dir > 0 ? 1 : chanctl::NOTIF_COUNT - 1)) % chanctl::NOTIF_COUNT;
       setChNotifState(ch_idx, v);
       textfit::fmt(_ctx_notif_item, sizeof(_ctx_notif_item), TR("Notif: %s"), i18n::tr(NOTIF_LABELS[v]));
       _ctx_dirty = true;
@@ -1066,7 +1066,7 @@ class MessagesScreen : public UIScreen {
     return p && (p->ch_fav_bitmask & (1ULL << ch_idx)) != 0;
   }
 
-  // Channel notif (ui-core/ChannelControl.h): 0 = default, 1 = muted, 2 = force-on.
+  // Channel notif (ui-core/ChannelControl.h): chanctl::Notif.
   uint8_t chNotifState(uint8_t ch_idx) const { return chanctl::notif(_task->getNodePrefs(), ch_idx); }
   void setChNotifState(uint8_t ch_idx, uint8_t state) { chanctl::setNotif(_task->getNodePrefs(), ch_idx, state); }
 
@@ -1918,7 +1918,7 @@ public:
 
 };
 
-const char* const MessagesScreen::NOTIF_LABELS[3]  = { TRN("Default"), TRN("Off"), TRN("On") };   // three states: text, not a switch
+const char* const MessagesScreen::NOTIF_LABELS[chanctl::NOTIF_COUNT] = { TRN("Default"), TRN("Off"), TRN("On"), TRN("Until read") };   // not two states: text, not a switch
 const char* const MessagesScreen::MELODY_LABELS[3] = { TRN("Global"), "M1", "M2" };
 
 #include "MessagesPick.h"

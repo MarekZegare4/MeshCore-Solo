@@ -558,6 +558,9 @@ void UITask::drainCoreEvents() {
     case UiEventType::MessageArrived:
       onMessageArrived(ev);
       break;
+    case UiEventType::MessageStillUnread:
+      notifyMessage(ev);
+      break;
     case UiEventType::AdvertHeard:
       notify(ev.flag ? UIEventType::advertReceivedFlood : UIEventType::advertReceivedZeroHop);
       break;
@@ -941,12 +944,6 @@ if (soundctl::buzzing(buzzer)) {   // a bot !buzz plays on: this one's overrides
 // Incoming message (UiEventType::MessageArrived, filed by the Core already):
 // alert overlay, wake the display, and the per-contact / per-channel sound.
 void UITask::onMessageArrived(const UiEvent& ev) {
-  if (ev.kind == UIEventType::contactMessage && ev.flag) {
-    memcpy(_last_notif_dm_prefix, ev.key, 4);
-    _last_notif_dm_valid = true;
-  }
-  if (ev.kind == UIEventType::channelMessage) _last_notif_ch_idx = ev.idx;
-
   // No toast when the message lands in the thread that is open on screen:
   // it already shows up there, and the box would only cover it.
   bool in_view = curr == messages_screen && _display && _display->isOn() && !_locked &&
@@ -977,6 +974,16 @@ void UITask::onMessageArrived(const UiEvent& ev) {
       _next_refresh = 0;
     }
   }
+  notifyMessage(ev);
+}
+
+// The sound of the message's own conversation.
+void UITask::notifyMessage(const UiEvent& ev) {
+  if (ev.kind == UIEventType::contactMessage && ev.flag) {
+    memcpy(_last_notif_dm_prefix, ev.key, 4);
+    _last_notif_dm_valid = true;
+  }
+  if (ev.kind == UIEventType::channelMessage) _last_notif_ch_idx = ev.idx;
   notify(ev.kind);
 }
 
@@ -2253,6 +2260,7 @@ bool UITask::addWaypoint(int32_t lat, int32_t lon, const char* label) {
 
 char UITask::checkDisplayOn(char c) {
   the_mesh.noteUserInput();
+  if (_core->userInput()) stopMelody();
   if (_display != NULL) {
     _display->noteInput();
     if (!_display->isOn()) {

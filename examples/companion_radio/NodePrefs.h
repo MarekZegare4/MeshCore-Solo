@@ -469,6 +469,7 @@ struct NodePrefsFields {
   uint8_t  notif_melody_ad;
   uint64_t ch_notif_override;  // bitmask: bit i = channel i has explicit notification setting [del→onChannelRemoved]
   uint64_t ch_notif_muted;     // bitmask: bit i = channel i muted (only if override bit set) [del→onChannelRemoved]
+  uint64_t ch_notif_until_read; // bit i = channel i's sound repeats until read (only with override set, muted clear) [del→onChannelRemoved]
   // Per-channel melody override (2 bitmasks, 1 bit per channel)
   uint64_t ch_notif_melody_set;  // bit i = channel i has explicit melody [del→onChannelRemoved]
   uint64_t ch_notif_melody_2;    // bit i = use melody 2 (else melody 1, when set bit is set)
@@ -479,7 +480,7 @@ struct NodePrefsFields {
   static const uint8_t MAX_SCOPED_CHANNELS = 64;
   static const uint8_t CH_SCOPE_DEFAULT = 0xFF;
   uint8_t  ch_scope_idx[MAX_SCOPED_CHANNELS]; // [del→onChannelRemoved]
-  struct DmNotifEntry { uint8_t prefix[4]; uint8_t state; }; // state: 0=default,1=muted,2=force-on
+  struct DmNotifEntry { uint8_t prefix[4]; uint8_t state; }; // state: 0=default,1=muted,2=force-on,3=that, until read
   static const int DM_NOTIF_TABLE_MAX = 16;
   DmNotifEntry dm_notif[DM_NOTIF_TABLE_MAX]; // 16*5 = 80 bytes [del→onContactRemoved]
   // Per-DM melody table
@@ -1087,6 +1088,7 @@ class NodePrefs : public NodePrefsFields, public ConfigSerializer {
     s.def("mel_dm", notif_melody_dm); s.def("mel_ch", notif_melody_ch); s.def("mel_ad", notif_melody_ad);
     s.def("adv_scope", advert_sound_scope);
     s.hex("ch_over", ch_notif_override); s.hex("ch_muted", ch_notif_muted);
+    s.hex("ch_until", ch_notif_until_read);
     s.hex("ch_mel_set", ch_notif_melody_set); s.hex("ch_mel_2", ch_notif_melody_2);
     s.hex("dm", dm_notif); s.hex("dm_mel", dm_melody);
   }

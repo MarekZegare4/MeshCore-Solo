@@ -700,6 +700,8 @@ private:
   void showRing(const char* text);
   void hideRing();
   void drainCoreEvents();
+  void userInput();   // a key or a touch, the screen on or off
+  void notifyMessage(const UiEvent& ev);
   void onMessageArrived(const UiEvent& ev);
   void wake();
   void sleep();

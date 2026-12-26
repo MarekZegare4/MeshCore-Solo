@@ -180,7 +180,7 @@ void UITask::conversationMenu(const uint8_t* pub_key) {
 
   if (!room) {
     lv_obj_t* g = group(panel, nullptr);
-    choiceRow(g, TR("Alerts"), nullptr, TR("Default\nMuted\nAlways"), contactctl::notif(_prefs, ci.id.pub_key), onConvNotif);
+    choiceRow(g, TR("Alerts"), nullptr, TR("Default\nMuted\nAlways\nUntil read"), contactctl::notif(_prefs, ci.id.pub_key), onConvNotif);
     choiceRow(g, TR("Sound"), nullptr, TR("Default\nMelody 1\nMelody 2"), contactctl::melody(_prefs, ci.id.pub_key), onConvMelody);
   } else {
     bool in = _core->rooms.isLoggedIn(ci.id.pub_key);

@@ -165,18 +165,21 @@ static bool remove(int idx) {
 
 // ── Per-channel prefs ───────────────────────────────────────────────────────
 
-// Notifications: 0 = follow the global setting, 1 = muted, 2 = always.
-enum Notif : uint8_t { NOTIF_DEFAULT, NOTIF_MUTED, NOTIF_ALWAYS };
+// Notifications: 0 = follow the global setting, 1 = muted, 2 = always, 3 =
+// always and again until read (ui-core/UntilRead.h).
+enum Notif : uint8_t { NOTIF_DEFAULT, NOTIF_MUTED, NOTIF_ALWAYS, NOTIF_UNTIL_READ, NOTIF_COUNT };
 
 static uint8_t notif(const NodePrefs* p, uint8_t idx) {
   uint64_t m = 1ULL << idx;
   if (!p || !(p->ch_notif_override & m)) return NOTIF_DEFAULT;
-  return (p->ch_notif_muted & m) ? NOTIF_MUTED : NOTIF_ALWAYS;
+  if (p->ch_notif_muted & m) return NOTIF_MUTED;
+  return (p->ch_notif_until_read & m) ? NOTIF_UNTIL_READ : NOTIF_ALWAYS;
 }
 
 static void setNotif(NodePrefs* p, uint8_t idx, uint8_t state) {
   if (!p) return;
   uint64_t m = 1ULL << idx;
+  if (state == NOTIF_UNTIL_READ) p->ch_notif_until_read |= m; else p->ch_notif_until_read &= ~m;
   if (state == NOTIF_DEFAULT) { p->ch_notif_override &= ~m; p->ch_notif_muted &= ~m; return; }
   p->ch_notif_override |= m;
   if (state == NOTIF_MUTED) p->ch_notif_muted |= m; else p->ch_notif_muted &= ~m;
@@ -282,7 +285,7 @@ static uint8_t scopeFromRow(int row) {
 // here, so a channel re-added at a freed slot can't inherit the old one's
 // settings. Adding such a field: clear it below (and mark it in NodePrefs.h).
 // Covers bot_channel_idx / bot_ch2_idx, loc_share_channel_idx, ch_notif_melody_*,
-// ch_notif_override / ch_notif_muted, ch_fav_bitmask, ch_no_save, sos_ch_mask, favourite dial
+// ch_notif_override / ch_notif_muted / ch_notif_until_read, ch_fav_bitmask, ch_no_save, sos_ch_mask, favourite dial
 // slots, ch_scope_idx. True when something changed (caller saves).
 static bool onRemoved(NodePrefs* p, uint8_t idx) {
   if (!p) return false;
@@ -299,7 +302,7 @@ static bool onRemoved(NodePrefs* p, uint8_t idx) {
   }
   uint64_t m = 1ULL << idx;
   if (p->ch_notif_melody_set & m) { p->ch_notif_melody_set &= ~m; p->ch_notif_melody_2 &= ~m; changed = true; }
-  if (p->ch_notif_override & m)   { p->ch_notif_override &= ~m; p->ch_notif_muted &= ~m; changed = true; }
+  if (p->ch_notif_override & m)   { setNotif(p, idx, NOTIF_DEFAULT); changed = true; }
   if (p->ch_fav_bitmask & m)      { p->ch_fav_bitmask &= ~m; changed = true; }
   if (p->ch_no_save & m)          { p->ch_no_save &= ~m; changed = true; }
   if (p->sos_ch_mask & m)         { p->sos_ch_mask &= ~m; changed = true; }

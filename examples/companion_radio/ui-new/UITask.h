@@ -184,6 +184,7 @@ class UITask : public UITaskBase, public UiCoreHost {
   // display wake). Driven from loop() regardless of the current screen.
   void     tickCore();
   void     drainCoreEvents();
+  void     notifyMessage(const UiEvent& ev);
   void     onMessageArrived(const UiEvent& ev);   // alert + wake + sound for an incoming message
   void     openSosView(uint32_t ms);
   void     closeSosView() { _sos_view_until = 0; _next_refresh = 0; }

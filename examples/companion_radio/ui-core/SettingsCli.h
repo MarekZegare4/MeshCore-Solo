@@ -51,9 +51,11 @@ enum XKind : uint8_t { XK_TEXT, XK_LIST, XK_PICK };
   X(XL_TO, SEC_LIVE_SHARE, "Share to", XK_PICK)       X(XL_SCOPE, SEC_LIVE_SHARE, "Scope", XK_PICK) \
   X(XN_FAV, SEC_CHATS, "Favourite channels", XK_LIST) X(XN_UNSAVED, SEC_MESSAGES, "Channels not kept", XK_LIST) \
   X(XN_MUTED, SEC_SOUND_FOR, "Muted channels", XK_LIST) X(XN_ALWAYS, SEC_SOUND_FOR, "Channels always heard", XK_LIST) \
+  X(XN_UNTIL, SEC_SOUND_FOR, "Channels heard until read", XK_LIST) \
   X(XN_MEL1, SEC_SOUND_FOR, "Channels with melody 1", XK_LIST) X(XN_MEL2, SEC_SOUND_FOR, "Channels with melody 2", XK_LIST) \
   X(XP_FAV, SEC_CHATS, "Favourite contacts", XK_LIST) \
   X(XP_MUTED, SEC_SOUND_FOR, "Muted contacts", XK_LIST) X(XP_ALWAYS, SEC_SOUND_FOR, "Contacts always heard", XK_LIST) \
+  X(XP_UNTIL, SEC_SOUND_FOR, "Contacts heard until read", XK_LIST) \
   X(XP_MEL1, SEC_SOUND_FOR, "Contacts with melody 1", XK_LIST) X(XP_MEL2, SEC_SOUND_FOR, "Contacts with melody 2", XK_LIST) \
   X(XH_FAV1, SEC_HOME, "Favourite 1", XK_PICK) X(XH_FAV2, SEC_HOME, "Favourite 2", XK_PICK) \
   X(XH_FAV3, SEC_HOME, "Favourite 3", XK_PICK) X(XH_FAV4, SEC_HOME, "Favourite 4", XK_PICK) \
@@ -178,7 +180,7 @@ static const Key KEYS[] = {
   KX("channels.unsaved", XN_UNSAVED),
 #endif
 #ifdef PIN_BUZZER
-  KX("channels.muted", XN_MUTED), KX("channels.always", XN_ALWAYS),
+  KX("channels.muted", XN_MUTED), KX("channels.always", XN_ALWAYS), KX("channels.untilread", XN_UNTIL),
   KX("channels.melody1", XN_MEL1), KX("channels.melody2", XN_MEL2),
 #endif
   K("home.field1", dashboard_fields[0]), K("home.field2", dashboard_fields[1]), K("home.field3", dashboard_fields[2]),
@@ -188,7 +190,7 @@ static const Key KEYS[] = {
   KX("radio.preset4", XR_PRE1 + 3), KX("lock.pin", XK_PIN),
   KX("contacts.favourite", XP_FAV),
 #ifdef PIN_BUZZER
-  KX("contacts.muted", XP_MUTED), KX("contacts.always", XP_ALWAYS),
+  KX("contacts.muted", XP_MUTED), KX("contacts.always", XP_ALWAYS), KX("contacts.untilread", XP_UNTIL),
   KX("contacts.melody1", XP_MEL1), KX("contacts.melody2", XP_MEL2),
 #endif
 };
@@ -267,7 +269,8 @@ static uint64_t xListGet(const NodePrefs* p, uint8_t id) {
   if (id == XW_NETS) return xListCount(id) ? ((uint64_t)1 << xListCount(id)) - 1 : 0;   // every one saved
   if (id == XN_UNSAVED) return p->ch_no_save;
   if (id == XN_MUTED) return p->ch_notif_override & p->ch_notif_muted;
-  if (id == XN_ALWAYS) return p->ch_notif_override & ~p->ch_notif_muted;
+  if (id == XN_ALWAYS) return p->ch_notif_override & ~p->ch_notif_muted & ~p->ch_notif_until_read;
+  if (id == XN_UNTIL) return p->ch_notif_override & ~p->ch_notif_muted & p->ch_notif_until_read;
   if (id == XN_MEL1) return p->ch_notif_melody_set & ~p->ch_notif_melody_2;
   if (id == XN_MEL2) return p->ch_notif_melody_set & p->ch_notif_melody_2;
   return (uint16_t)~*xCmdOff((NodePrefs*)p, id) & (botcmd::flag(botcmd::COUNT) - 1);
@@ -281,8 +284,8 @@ static void xListSet(NodePrefs* p, uint8_t id, uint64_t on) {
     for (int i = xListCount(id) - 1; i >= 0; i--) if (!(on >> i & 1)) s_host->forgetSavedWifi(i);
   }
   else if (id == XN_UNSAVED) p->ch_no_save = on;
-  else if (id == XN_MUTED || id == XN_ALWAYS) {   // one state per channel: listed in one, out of the other
-    const uint8_t st = id == XN_MUTED ? chanctl::NOTIF_MUTED : chanctl::NOTIF_ALWAYS;
+  else if (id == XN_MUTED || id == XN_ALWAYS || id == XN_UNTIL) {   // one state per channel: listed in one, out of the other
+    const uint8_t st = id == XN_MUTED ? chanctl::NOTIF_MUTED : id == XN_ALWAYS ? chanctl::NOTIF_ALWAYS : chanctl::NOTIF_UNTIL_READ;
     for (uint8_t i = 0; i < 64; i++)
       if (on >> i & 1) chanctl::setNotif(p, i, st);
       else if (chanctl::notif(p, i) == st) chanctl::setNotif(p, i, chanctl::NOTIF_DEFAULT);
@@ -487,6 +490,7 @@ static bool inContactList(const NodePrefs* p, uint8_t id, const ContactInfo& c) 
     case XP_FAV:    return contactctl::favourite(c);
     case XP_MUTED:  return contactctl::notif(p, c.id.pub_key) == contactctl::NOTIF_MUTED;
     case XP_ALWAYS: return contactctl::notif(p, c.id.pub_key) == contactctl::NOTIF_ALWAYS;
+    case XP_UNTIL:  return contactctl::notif(p, c.id.pub_key) == contactctl::NOTIF_UNTIL_READ;
     case XP_MEL1:   return contactctl::melody(p, c.id.pub_key) == 1;
     case XP_MEL2:   return contactctl::melody(p, c.id.pub_key) == 2;
   }
@@ -495,8 +499,8 @@ static bool inContactList(const NodePrefs* p, uint8_t id, const ContactInfo& c) 
 static void setInContactList(NodePrefs* p, uint8_t id, const ContactInfo& c, bool on) {
   switch (id) {
     case XP_FAV: contactctl::setFavourite(c.id.pub_key, on); break;
-    case XP_MUTED: case XP_ALWAYS: {
-      const uint8_t st = id == XP_MUTED ? contactctl::NOTIF_MUTED : contactctl::NOTIF_ALWAYS;
+    case XP_MUTED: case XP_ALWAYS: case XP_UNTIL: {
+      const uint8_t st = id == XP_MUTED ? contactctl::NOTIF_MUTED : id == XP_ALWAYS ? contactctl::NOTIF_ALWAYS : contactctl::NOTIF_UNTIL_READ;
       if (on) contactctl::setNotif(p, c.id.pub_key, st);
       else if (contactctl::notif(p, c.id.pub_key) == st) contactctl::setNotif(p, c.id.pub_key, contactctl::NOTIF_DEFAULT);
       break;
@@ -1101,6 +1105,7 @@ static bool chatHistory(UiCore& core, const char* cmd, char* reply, int n) {
     } else {
       h.setChUnread(ch, 0);
     }
+    core.until_read.stop();   // whoever reads it there is there
     snprintf(reply, n, "OK");
     return true;
   }

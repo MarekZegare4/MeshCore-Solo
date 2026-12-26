@@ -18,6 +18,7 @@ enum class UiEventType : uint8_t {
   MessageArrived, // incoming text: text = sender / channel name; `kind` = contact /
                   // room / channel message; `key` (flag = valid) = DM sender prefix
                   // for per-contact sounds; `idx` = channel slot (-1 = unknown)
+  MessageStillUnread,  // Alerts > Until read: its sound again; `kind`, `key`, `idx` as MessageArrived's
   AdvertHeard,    // an advert was heard; flag = flood (else zero-hop)
   SosSent,        // a round of an SOS was tried; flag = the first that went out
   SosAcked,       // someone answered: text = who; flag = the first of this SOS

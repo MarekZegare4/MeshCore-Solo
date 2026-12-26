@@ -73,6 +73,7 @@ std::string other(const std::string& key, const std::vector<std::string>& f) {
   if (startsWith(key, "radio.preset")) return "Net" + key.substr(12) + ",869.4625,62.5,8,8";
   if (startsWith(key, "home.fav")) return "Fav " + key.substr(8);   // one can't be in two places
   if (endsWith(key, "s.always") || endsWith(key, "s.melody2")) return key[1] == 'h' ? "#two" : "Fav 1";   // nor muted too
+  if (endsWith(key, "s.untilread")) return key[1] == 'h' ? "Public" : "Fav 2";
   if (startsWith(key, "sos.contact")) return "Doe, Jane";
   if (startsWith(key, "channels.") || key == "sos.channels") return "#góry";
   if (startsWith(key, "contacts.")) return "Doe\\, Jane";   // a list

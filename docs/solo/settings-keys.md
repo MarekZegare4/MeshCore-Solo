@@ -72,10 +72,12 @@ take language packs](./hardware.md#features-only-some-boards-have).
 | `advert.sound` | Advert sound for | `All`, `Direct` | with a buzzer or speaker |
 | `channels.muted` | Muted channels | channel names, or `none` | with a buzzer or speaker |
 | `channels.always` | Channels always heard | channel names, or `none` | with a buzzer or speaker |
+| `channels.untilread` | Channels heard until read | channel names, or `none` | with a buzzer or speaker |
 | `channels.melody1` | Channels with melody 1 | channel names, or `none` | with a buzzer or speaker |
 | `channels.melody2` | Channels with melody 2 | channel names, or `none` | with a buzzer or speaker |
 | `contacts.muted` | Muted contacts | contact names, or `none` | with a buzzer or speaker |
 | `contacts.always` | Contacts always heard | contact names, or `none` | with a buzzer or speaker |
+| `contacts.untilread` | Contacts heard until read | contact names, or `none` | with a buzzer or speaker |
 | `contacts.melody1` | Contacts with melody 1 | contact names, or `none` | with a buzzer or speaker |
 | `contacts.melody2` | Contacts with melody 2 | contact names, or `none` | with a buzzer or speaker |
 

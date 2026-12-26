@@ -256,4 +256,29 @@ TEST(Walk, TheAlarmsFitTheScreen) {
   }
 }
 
+// A channel's options, with the longest of its Notif choices.
+TEST(Walk, TheChannelsOptionsFitTheScreen) {
+  std::filesystem::remove_all(DATA);
+  for (bool polish : { false, true }) {
+    device(polish ? "options pl" : "options", [&] {
+      pass(9000);
+      inPolish(polish);
+      cli("chadd 1 #bots");
+      ASSERT_EQ(cli("set channels.untilread #bots,Public"), "OK");
+      cli("screen on");
+      ASSERT_EQ(cli("open messages"), "OK");
+      for (const char* k : { "down", "enter", "menu" }) { ASSERT_EQ(cli(std::string("key ") + k), "OK"); pass(1500, 50); }
+      shot(std::string("options") + (polish ? "-pl" : ""));
+      bool shown = false;
+      for (const SimText& t : sim_texts_shown()) {
+        if (t.s.find(polish ? "Do odczytu" : "Until read") == std::string::npos) continue;
+        shown = true;
+        EXPECT_EQ(wrong(t), "") << t.s;
+      }
+      EXPECT_TRUE(shown);
+    });
+    if (HasFatalFailure()) return;
+  }
+}
+
 FIRMWARE_TEST_MAIN_NO_DEVICE()

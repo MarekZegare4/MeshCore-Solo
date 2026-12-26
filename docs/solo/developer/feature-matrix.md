@@ -56,6 +56,7 @@ build flag it needs.
 | Keyboard | letter grid or T9 | same | same, taller keys | same, taller keys | phone-style touch |
 | Cursor mode | yes | yes | yes | yes | — (touch places the cursor) |
 | Accents | Hold Enter on the letter | same | same | same | hold the key |
+| Sound for one conversation, Until read | yes | yes | yes | yes | yes, Alerts |
 | Message alert setting (banner / corner / off) | yes, no blink on e-ink | yes, no blink | yes, no blink | yes, no blink | banner on / off, tap to open |
 
 ### Contacts and home

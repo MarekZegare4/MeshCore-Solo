@@ -423,6 +423,9 @@ void UITask::pollButtons() {
   sos_hold = s_sim_wake_hold;
   s_sim_wake_hold = false;
 #endif
+  // Someone is there: no more of a sound that repeats until read.
+  lv_indev_t* touch = lv_indev_get_next(NULL);
+  if (btn_click || btn_hold || wake_press || (touch && lv_indev_get_state(touch) == LV_INDEV_STATE_PRESSED)) userInput();
   if (sos_hold) { wake_used = true; sosButtonHeld(); }
   if (wake_press && _core->clock.isRinging()) wake_used = true;
   const bool wake_now = wake_press && _asleep && !wake_used;
@@ -448,13 +451,15 @@ void UITask::pollButtons() {
   }
 }
 
+void UITask::userInput() { if (_core->userInput()) stopMelody(); }
+
 // The screen off after the auto-off time (sooner when locked); asleep, a tap
 // wakes it if Tap to wake is on.
 void UITask::autoSleep() {
   if (_asleep) {
     // Tap to wake (off: the top button only). An I2C read on the touch panel.
     if (_tap_wake && _next_touch_poll.due(50)) {
-      if (lvport::touched()) { lvport::swallowTouch(); wake(); }
+      if (lvport::touched()) { lvport::swallowTouch(); userInput(); wake(); }
     }
   } else {
     if (lv_display_get_inactive_time(NULL) < 1000) the_mesh.noteUserInput();
@@ -730,6 +735,9 @@ void UITask::drainCoreEvents() {
     case UiEventType::LocatorBeep:   // Settings > Map > Proximity beeper
       playMelody(soundctl::MEL_TICK);
       break;
+    case UiEventType::MessageStillUnread:
+      notifyMessage(ev);
+      break;
     case UiEventType::AdvertHeard:
       notify(ev.flag ? UIEventType::advertReceivedFlood : UIEventType::advertReceivedZeroHop);
       break;
@@ -848,13 +856,18 @@ void UITask::bannerOpen() {
   else showChats();   // a room post: the list
 }
 
-void UITask::onMessageArrived(const UiEvent& ev) {
+// The sound of the message's own conversation.
+void UITask::notifyMessage(const UiEvent& ev) {
   if (ev.kind == UIEventType::contactMessage && ev.flag) {   // the sender's alert / melody overrides
     memcpy(_notif_dm_prefix, ev.key, 4);
     _notif_dm_valid = true;
   }
   if (ev.kind == UIEventType::channelMessage) _notif_ch_idx = ev.idx;
   notify(ev.kind);
+}
+
+void UITask::onMessageArrived(const UiEvent& ev) {
+  notifyMessage(ev);
   // The banner: the name from the event, the text from the newest history entry.
   const char* text = "";
   const char* icon = LV_SYMBOL_ENVELOPE;

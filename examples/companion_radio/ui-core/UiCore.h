@@ -22,6 +22,7 @@
 #include "HistoryLog.h"
 #endif
 #include "DmUnreadTable.h"
+#include "UntilRead.h"
 #include "UiEvents.h"
 #include "UiCoreHost.h"
 #include "ClockEngine.h"
@@ -94,6 +95,7 @@ public:
 #endif
     clock.loop();
     if (clock.takeSosAnswered()) sos_alarm.answered(millis());
+    if (!clock.isRinging() && until_read.due(millis())) soundUnread();
     compass.loop(millis());
     course.loop();
     live_share.loop();
@@ -262,6 +264,7 @@ public:
   HistoryLog     history_log; // the same messages on flash, across a power-off
 #endif
   DmUnreadTable  dm_unread; // per-contact DM unread counters
+  UntilRead      until_read;   // Alerts > Until read
   WaypointModel  waypoints; // saved places, persisted to /waypoints
 
   // ── Unread ────────────────────────────────────────────────────────────────
@@ -277,7 +280,10 @@ public:
   void    clearDMUnread(const uint8_t* pub_key)   { dm_unread.clear(pub_key); }
   void    clearAllDMUnread()                      { dm_unread.clearAll(); }
   // Every conversation read: direct, channels, rooms.
-  void    markAllRead() { _room_unread = 0; dm_unread.clearAll(); history.clearAllChannelUnread(); }
+  // A key or a touch: someone is there. True when a sound that repeats until
+  // read was on: what plays of it is the frontend's to stop.
+  bool    userInput() { return until_read.input(millis()); }
+  void    markAllRead() { until_read.stop(); _room_unread = 0; dm_unread.clearAll(); history.clearAllChannelUnread(); }
   // One conversation deleted, kept copies too. False: not all of it could be
   // (MessageHistory::deleteDms).
   bool    deleteMessages(const uint8_t* pub_key) { clearDMUnread(pub_key); return history.deleteDms(pub_key); }
@@ -512,7 +518,11 @@ public:
     if (from.type == ADV_TYPE_CHAT) dm_unread.onIncoming(from.id.pub_key);   // before the ring insert below
     UiEvent& ev = pushMessageArrived(from.type == ADV_TYPE_ROOM ? UIEventType::roomMessage : UIEventType::contactMessage,
                                      from.name, -1);
-    if (from.type == ADV_TYPE_CHAT) { memcpy(ev.key, from.id.pub_key, 4); ev.flag = true; }
+    if (from.type == ADV_TYPE_CHAT) {
+      memcpy(ev.key, from.id.pub_key, 4); ev.flag = true;
+      if (contactctl::notif(_prefs, from.id.pub_key) == contactctl::NOTIF_UNTIL_READ)
+        until_read.arrived(millis(), _host->isViewingDM(from.id.pub_key), from.id.pub_key, -1);
+    }
     // Into the on-device history, room posts too (see fileIncomingDM).
     fileIncomingDM(pkt, from, sender_timestamp, extra, extra_len, text);
     if (from.type == ADV_TYPE_CHAT) sosReply(from.name, text);
@@ -533,6 +543,8 @@ public:
     if (strncmp(text, "Me: ", 4) == 0) { textfit::fmt(quoted, sizeof(quoted), "\"Me\"%s", text + 2); text = quoted; }
     addChannelMsg(channel_idx, text, timestamp, pkt->path, (uint8_t)pkt->path_len);
     pushMessageArrived(UIEventType::channelMessage, channel_details.name, channel_idx);
+    if (chanctl::notif(_prefs, channel_idx) == chanctl::NOTIF_UNTIL_READ)
+      until_read.arrived(millis(), _host->isViewingChannel(channel_idx), nullptr, channel_idx);
     if (_prefs && (_prefs->sos_ch_mask & (1ULL << channel_idx))) {   // only where the SOS went
       char from[32];
       const char* body = contactctl::splitRoomPost(text, from, sizeof(from));   // the same "Name: text"
@@ -909,6 +921,19 @@ private:
     ev.kind = kind;
     ev.idx  = (int16_t)channel_idx;
     return ev;
+  }
+
+  // The conversation set to Until read sounds again, while it's so set (a
+  // channel or contact gone isn't).
+  void soundUnread() {
+    const int ch = until_read.channel();
+    const bool on = ch >= 0 ? chanctl::notif(_prefs, (uint8_t)ch) == chanctl::NOTIF_UNTIL_READ
+                            : contactctl::notif(_prefs, until_read.key()) == contactctl::NOTIF_UNTIL_READ;
+    if (!on) { until_read.stop(); return; }
+    UiEvent& ev = events.push(UiEventType::MessageStillUnread, nullptr, ch < 0);
+    ev.kind = ch >= 0 ? UIEventType::channelMessage : UIEventType::contactMessage;
+    ev.idx = (int16_t)ch;
+    memcpy(ev.key, until_read.key(), sizeof(ev.key));
   }
 
   int gpsSettingIndex() const {

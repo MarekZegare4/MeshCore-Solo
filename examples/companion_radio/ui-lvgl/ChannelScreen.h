@@ -76,7 +76,7 @@ void UITask::channelMenu(int idx) {
   lv_obj_t* panel = navPopupPanel(title, false);
 
   lv_obj_t* g = group(panel, nullptr);
-  choiceRow(g, TR("Alerts"), nullptr, TR("Default\nMuted\nAlways"), chanctl::notif(_prefs, idx), onChanDropdown,
+  choiceRow(g, TR("Alerts"), nullptr, TR("Default\nMuted\nAlways\nUntil read"), chanctl::notif(_prefs, idx), onChanDropdown,
             (void*)(uintptr_t)C_NOTIF);
   choiceRow(g, TR("Sound"), nullptr, TR("Default\nMelody 1\nMelody 2"), chanctl::melody(_prefs, idx), onChanDropdown,
             (void*)(uintptr_t)C_MELODY);

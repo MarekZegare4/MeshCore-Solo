@@ -7,6 +7,10 @@
 #include "../firmware/Walks.h"
 
 #include "SimNet.h"
+#include "MyMesh.h"
+#include "UITask.h"
+
+extern UITask ui_task;
 
 // The ui-lvgl screens (the Wio Tracker L2) used as a person does, by touch, on
 // the whole firmware: a route built, traced and found, a melody written, a
@@ -650,6 +654,50 @@ TEST(LvglScreens, AlarmsAndSnooze) {
       EXPECT_TRUE(there(pl ? "Budzik wyłączony" : "Alarm stopped"));
       EXPECT_FALSE(there(pl ? "Zadzwoni znowu" : "Rings again"));
     }
+  });
+}
+
+// Alerts > Until read: chosen in the conversation's options, sounding again
+// till a touch, on a dark screen too.
+TEST(LvglScreens, SoundsUntilRead) {
+  with("until read", [] {
+    FakeNode ann(431, "Ann");
+    ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+    auto sounds = [](uint32_t ms) {
+      int n = 0;
+      bool was = false;
+      for (uint32_t t = 0; t < ms; t += 50) {
+        pass(50, 50);
+        const bool now = ui_task.melodyPlaying();
+        n += now && !was;
+        was = now;
+      }
+      return n;
+    };
+    for (const bool pl : { false, true }) {
+      inPolish(pl);
+      cli("set contacts.untilread Ann");
+      ann.dm("hello");
+      openScreen("chats");
+      tap("Ann");
+      tapAt(213, 20);   // the options
+      whole();
+      const char* now = pl ? "Do odczytu" : "Until read";
+      EXPECT_TRUE(there(now));
+      shot(std::string("until-read") + (pl ? "-pl" : ""));
+      tap(now);
+      shot(std::string("until-read-list") + (pl ? "-pl" : ""));
+      openScreen("home");
+      ann.dm("are you there?");
+      EXPECT_EQ(sounds(11000), 3);
+      tapAt(160, 5);
+      EXPECT_EQ(sounds(11000), 0) << "a touch";
+      ann.dm("in the dark");
+      cli("screen off");
+      EXPECT_GE(sounds(11000), 2);
+      cli("screen on");
+    }
+    ann.remove();
   });
 }
 

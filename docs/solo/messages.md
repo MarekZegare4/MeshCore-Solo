@@ -162,7 +162,7 @@ correctly whatever the keyboard is set to.
 | Option | Does |
 | ------ | ---- |
 | Mark all read | Clears its unread count |
-| Notif, Melody | Its own notification and sound, instead of the global ones |
+| Notif, Melody | Its own notification and sound, instead of the global ones, see [Sound for one conversation](#sound-for-one-conversation) |
 | Fav | Marks it as a favourite (shared with the app) |
 | Save | With Keep messages on (the boards that have it): whether its new messages go on the flash. Off for a busy channel you only read live, so it leaves the room to the others; what's already saved stays until the limit or Delete after removes it |
 | Scope | The region its messages are tagged with: **Default** follows the list's default, `*` sends none; the list is in Settings › Radio › Scope |
@@ -185,6 +185,20 @@ or by name. Favourites stay on top while **Favourites first** is on.
 > [!NOTE]
 > **Wio Tracker L2:** hold a channel, or tap ⚙ in an open channel, for its
 > options.
+
+## Sound for one conversation
+
+**Notif** in a contact's or a channel's options (**Alerts** on the L2):
+
+| Choice | Sounds |
+| ------ | ------ |
+| Default | As Settings › Sound says |
+| Off (Muted) | Never |
+| On (Always) | Over a mute and the quiet hours too |
+| Until read | As On, and again every 5 seconds until someone presses a key or touches the screen, or an app reads the message. After 5 minutes once a minute. For a device left by a window, for messages that mustn't be missed |
+
+The key does what it always does, and the message stays unread until you open
+it. A restart ends the repeating. Rooms have no choice of their own.
 
 ## Direct messages
 

@@ -9,7 +9,7 @@ namespace contactctl {
 
 // Per-contact overrides live in small {prefix[4], value} tables in NodePrefs:
 // value 0 = no override = free slot. Full table: slot 0 is overwritten.
-enum : uint8_t { NOTIF_DEFAULT = 0, NOTIF_MUTED = 1, NOTIF_ALWAYS = 2 };
+enum : uint8_t { NOTIF_DEFAULT = 0, NOTIF_MUTED = 1, NOTIF_ALWAYS = 2, NOTIF_UNTIL_READ = 3 };   // chanctl::Notif's
 
 template <class Entry>
 inline uint8_t tableGet(const Entry* tbl, int n, const uint8_t* pub_key, uint8_t Entry::* val) {
