@@ -65,6 +65,45 @@ int main() {
   return 0;
 }
 
+#elif defined(SIM_SERIAL)
+// ---------------------------------------------------------------------
+// A device on a serial line (env:sim_device): stdin and stdout are its USB
+// port, spoken to by the same framing code as a board's
+// (ArduinoSerialInterface). What it prints as a program goes to stderr. Its
+// files are in ./sim_data. test/tools/ and the site's tests start it.
+#include <fcntl.h>
+#include <signal.h>
+#include <unistd.h>
+#include <helpers/ArduinoSerialInterface.h>
+
+extern "C" int sim_frame_send(const uint8_t* f, int len);
+extern "C" int sim_frame_recv(uint8_t* out, int cap);
+
+int main() {
+  signal(SIGPIPE, SIG_IGN);
+  Serial.wire(dup(STDIN_FILENO), dup(STDOUT_FILENO));
+  dup2(open("/dev/null", O_RDONLY), STDIN_FILENO);   // UITask reads keys there
+  dup2(STDERR_FILENO, STDOUT_FILENO);
+  static ArduinoSerialInterface usb;
+  usb.begin(Serial);
+  usb.enable();
+
+  setup();
+  for (;;) {
+    static uint8_t in[MAX_FRAME_SIZE], out[65536];   // out: SimSerialInterface's
+    const size_t len = usb.checkRecvFrame(in);
+    if (len) sim_frame_send(in, (int)len);
+    loop();
+    const int n = sim_frame_recv(out, sizeof(out));
+    for (int at = 0; at + 2 <= n;) {
+      const int k = out[at] | out[at + 1] << 8;
+      usb.writeFrame(out + at + 2, k);
+      at += 2 + k;
+    }
+    if (!len && !n) usleep(500);
+  }
+}
+
 #else
 // ---------------------------------------------------------------------
 // Native (host process) entry point. Puts the terminal into raw/

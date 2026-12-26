@@ -45,10 +45,16 @@ an old file nobody thought of. These steps are there to think of them.
 
 | When | What |
 | --- | --- |
-| Before a commit | `tools/check.py`: translations, board descriptions, the simulator's sources, the docs' links and flags, compiler warnings, the native tests |
+| Before a commit | `tools/check.py`: translations, board descriptions, the simulator's sources, the docs' links and flags, compiler warnings, the native tests, the host tools (`config.py`, `hwtest.py` and the others) against the whole firmware running as a program |
 | Push to `dev`, pull request | The same, the tests again under the sanitizers, random keys on every screen size (`test_firmware_walk`) and a random finger on the Wio Tracker L2's (`test_lvgl_walk`), every Solo firmware and the simulators |
 | A `v*` tag | All of it; the draft release is made only if everything passed |
 | Before a tag, by hand | See [Releasing](../../../RELEASE.md) |
+
+The [configurator's](https://solo.marekzegarek.com/configure.html) own tests
+are in its repository (meshcore-solo-site, `tests/`), some of them against this
+firmware's `dev`: they run there on every push and once a week. After changing a
+frame, a CLI reply or the backup's format, run them with the program built here:
+`pio run -e sim_device`, then `node tests/run.mjs dev-` there.
 
 ### Tables in the docs
 

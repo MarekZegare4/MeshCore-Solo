@@ -137,6 +137,8 @@ uint32_t DataStore::getStorageUsedKb() const {
   int usedBlockCount = _getLfsUsedBlockCount(_getContactsChannelsFS());
   int usedBytes = config->block_size * usedBlockCount;
   return usedBytes / 1024;
+#elif defined(SIM_PLATFORM)
+  return _getContactsChannelsFS()->usedBytes() / 1024;
 #else
   return 0;
 #endif
@@ -154,6 +156,8 @@ uint32_t DataStore::getStorageTotalKb() const {
   const lfs_config* config = _getContactsChannelsFS()->_getFS()->cfg;
   int totalBytes = config->block_size * config->block_count;
   return totalBytes / 1024;
+#elif defined(SIM_PLATFORM)
+  return _getContactsChannelsFS()->totalBytes() / 1024;
 #else
   return 0;
 #endif

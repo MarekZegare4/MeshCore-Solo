@@ -209,6 +209,26 @@ def tests(*args):
     return ["\n".join(lines[-40:] or [out[-3000:]]) + f"\nall of it: {log}"]
 
 
+def tools():
+    """tools/*.py against the whole firmware on a pseudo-terminal (test/tools), its test classes at the same time."""
+    if os.name == "nt":
+        raise Skip("no pseudo-terminals on Windows")
+    py = [sys.executable]
+    if run(*py, "-c", "import cryptography, PIL, serial")[0]:
+        if not shutil.which("uv"):
+            raise Skip("needs pyserial, cryptography and pillow (pip), or uv")
+        py = ["uv", "run", "python"]
+    with PIO:
+        bad = build("sim_device")
+    if bad:
+        return bad
+    names = re.findall(r"^class (\w+)\((?:ToolsTest|unittest\.TestCase)\):", read("test/tools/test_tools.py"), re.M)
+    with concurrent.futures.ThreadPoolExecutor() as ex:
+        runs = ex.map(lambda n: run(*py, "-W", "ignore", "-m", "unittest", f"test_tools.{n}", env={"PYTHONPATH": "test/tools"}),
+                      [n for n in names if n != "ToolsTest"])
+        return [out[-6000:] for code, out in runs if code]
+
+
 def build(env):
     code, out = run(pio(), "run", "-e", env)
     return [] if code == 0 else ["\n".join([l for l in out.splitlines() if "error" in l.lower()][-20:]) or out[-2000:]]
@@ -217,7 +237,8 @@ def build(env):
 QUICK = {"i18n": c_i18n, "boards": c_boards, "sources": c_sources, "docs": c_docs}
 USUAL = {"warnings": c_warnings,
          "native": lambda: tests("-e", "native", "-e", "native_kiss_modem"),
-         "firmware": lambda: tests("-e", "native_firmware", "-a", "--gtest_shuffle")}
+         "firmware": lambda: tests("-e", "native_firmware", "-a", "--gtest_shuffle"),
+         "tools": tools}
 SCREENS = ["screen_square", "screen_eink", "screen_eink_portrait", "screen_eink_wide", "screen_one_button", "lvgl"]   # variants/sim/platformio.ini
 FULL = {"sanitize": lambda: tests("-e", "native_firmware_sanitize", "-e", "native_sanitize"),
         "screens": lambda: tests(*[a for s in SCREENS for a in ("-e", "native_" + s)])}

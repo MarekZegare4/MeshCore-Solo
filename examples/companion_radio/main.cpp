@@ -94,7 +94,12 @@ static void feedWatchdogDuringDisplayBusyWait(void*) { watchdog::feed(); }
     #define SIM_FS_DIR "./sim_data"   // the native tests: their own (variants/sim/platformio.ini)
   #endif
   SimFS sim_fs(SIM_FS_DIR);
+  #ifdef HIST_FLASH   // the second flash, as the L1's (env:sim_device)
+  SimFS sim_ext(SIM_FS_DIR "/ext");
+  DataStore store(sim_fs, sim_ext, rtc_clock);
+  #else
   DataStore store(sim_fs, rtc_clock);
+  #endif
 #endif
 
 // The companion app's links (upstream's interface manager): Bluetooth, USB,

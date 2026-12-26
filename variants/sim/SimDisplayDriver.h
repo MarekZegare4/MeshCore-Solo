@@ -49,6 +49,7 @@ class SimDisplayDriver : public DisplayDriver {
   ColorVal _color = UIColor::primary_txt;
   bool _filled[ROWS][COLS];
   char _text[ROWS][COLS];     // 0 = no character placed
+  uint8_t _px[128 * SIM_OLED_H / 8];   // the picture itself, in an SH1106's pages (screenshots)
   int _text_sz = 1;
   int _frame_no = 0;
 
@@ -64,7 +65,17 @@ public:
   void clearBuffers() {
     memset(_filled, 0, sizeof(_filled));
     memset(_text, 0, sizeof(_text));
+    memset(_px, 0, sizeof(_px));
   }
+  void pixel(int x, int y, bool lit) {
+    if (x < 0 || y < 0 || x >= 128 || y >= SIM_OLED_H) return;
+    uint8_t& b = _px[y / 8 * 128 + x];
+    b = lit ? b | 1 << (y & 7) : b & ~(1 << (y & 7));
+  }
+#ifdef ENABLE_SCREENSHOT
+  const uint8_t* getBuffer() override { return _px; }
+  uint16_t getBufferSize() override { return sizeof(_px); }
+#endif
 
   bool isOn() override { return _on; }
   void turnOn() override { _on = true; }
@@ -93,6 +104,7 @@ public:
   void print(const char* str) override {
     if (!str) return;
     sim_texts().push_back({ _cursor_x, _cursor_y, getTextWidth(str), getLineHeight(), str });
+    printPixels(str);
     int cx, cy;
     cellOf(_cursor_x, _cursor_y, cx, cy);
     int col = cx;
@@ -115,7 +127,10 @@ public:
     markRect(x + w - 1, y, 1, h);
   }
   void drawXbm(int x, int y, const uint8_t* bits, int w, int h) override {
-    markRect(x, y, w, h);   // icon placeholder: solid block (see class comment)
+    markCells(x, y, w, h);   // icon placeholder: solid block (see class comment)
+    for (int r = 0; r < h; r++)
+      for (int c = 0; c < w; c++)
+        if (bits[r * ((w + 7) / 8) + c / 8] & (0x80 >> (c & 7))) pixel(x + c, y + r, _color != UIColor::window_bkg);
   }
 
   uint16_t getTextWidth(const char* str) override;       // target.cpp, as SimDisplayDriverCanvas's
@@ -147,7 +162,13 @@ public:
   }
 
 private:
+  void printPixels(const char* str);   // target.cpp: the real font
   void markRect(int x, int y, int w, int h) {
+    markCells(x, y, w, h);
+    for (int r = y; r < y + h; r++)
+      for (int c = x; c < x + w; c++) pixel(c, r, _color != UIColor::window_bkg);
+  }
+  void markCells(int x, int y, int w, int h) {
     bool lit = (_color != UIColor::window_bkg);
     int cx0, cy0, cx1, cy1;
     cellOf(x, y, cx0, cy0);

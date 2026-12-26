@@ -21,6 +21,11 @@
 #include <dirent.h>
 #include <unistd.h>
 
+// Adafruit's littlefs names (ui-core/HistoryLog.h): to write is at the end of
+// the file as it is.
+#define FILE_O_READ  "r"
+#define FILE_O_WRITE "a"
+
 // What a test makes the flash do (each as before once reset()).
 struct SimFault {
   // No free block, as littlefs shows it: what still fits the file's cache
@@ -45,6 +50,7 @@ struct SimFault {
   static void reset() { full() = false; room() = -1; powerFor() = -1; }
 };
 
+class SimFS;
 class SimFile : public Stream {
   friend class SimFS;
   FILE* _fp = nullptr;
@@ -64,6 +70,7 @@ class SimFile : public Stream {
 
 public:
   SimFile() { }
+  explicit SimFile(SimFS&) { }   // littlefs's "no file"
 
   operator bool() const { return _fp != nullptr || _dir != nullptr || _phantom; }
 
@@ -71,8 +78,8 @@ public:
   const char* name() { return _name.c_str(); }
   size_t size() { return _size; }
 
-  // directory iteration (MyMesh.cpp's CLI-rescue "ls" debug command)
-  SimFile openNextFile() {
+  // directory iteration; each entry is closed by who asked
+  SimFile openNextFile(const char* mode = FILE_O_READ) {
     if (!_dir) return SimFile();
     struct dirent* ent;
     while ((ent = readdir(_dir)) != nullptr) {
@@ -81,11 +88,8 @@ public:
       std::string full = _dirpath + "/" + nm;
       struct stat st;
       if (stat(full.c_str(), &st) != 0) continue;
-      SimFile f;
-      f._name = nm;
-      f._is_dir = S_ISDIR(st.st_mode);
-      f._size = (size_t)st.st_size;
-      return f;
+      if (S_ISDIR(st.st_mode)) return SimFile(opendir(full.c_str()), full, nm);
+      return SimFile(fopen(full.c_str(), "rb"), nm, (size_t)st.st_size);   // open, so it reads as true
     }
     return SimFile();
   }
@@ -123,6 +127,7 @@ public:
     if (!SimFault::change()) return len;   // the power is gone: nobody sees the answer
     const size_t n = fwrite(buf, 1, len, _fp);
     _written += n;
+    if (position() > _size) _size = position();
     return n;
   }
   size_t position() { return _fp ? (size_t)ftell(_fp) : 0; }
@@ -264,6 +269,8 @@ public:
     return ::rename(fullPath(oldPath).c_str(), fullPath(newPath).c_str()) == 0;
   }
 
+  bool rmdir_r(const char* path) { return !SimFault::change() || rmrf(fullPath(path)); }
+
   bool format() {
     // Wipe the sim device's whole data directory and recreate it empty --
     // mirrors a real LittleFS/SPIFFS format().
@@ -291,6 +298,16 @@ public:
       DIR* d = opendir(full.c_str());
       if (!d) return SimFile();
       return SimFile(d, full, basenameOf(path));
+    }
+
+    if (mode && mode[0] == 'a') {
+      ensureParentDir(full);
+      FILE* fp = fopen(SimFault::change() ? full.c_str() : "/dev/null", "ab+");
+      if (!fp) return SimFile();
+      fseek(fp, 0, SEEK_END);   // position() is there, as littlefs's
+      SimFile f(fp, basenameOf(path), file_exists ? (size_t)st.st_size : 0);
+      f._writes = true;
+      return f;
     }
 
     bool want_write = (mode && mode[0] == 'w');

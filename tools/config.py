@@ -266,7 +266,9 @@ def capabilities(cli):
     try:
         cli.get("get scopes")
         return {"parts": True, "scopes": True}
-    except DeviceError:
+    except DeviceError as e:
+        if e.code is None:
+            raise   # no answer, which says nothing about the firmware: the step is tried again
         return {"parts": False, "scopes": False}
 
 

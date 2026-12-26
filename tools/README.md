@@ -234,6 +234,11 @@ uv run tools/hwtest.py --flash <env> --release                    # the plain fi
 uv run tools/hwtest.py --flash <env> --switch                     # another env than hwtest last put on this device
 ```
 
+No device at hand? `python3 test/tools/sim_device.py` runs the whole firmware
+as a program (`pio run -e sim_device` first) and prints a port; every tool here
+takes it as `--port`. The tools' own tests (`test/tools`, part of
+`tools/check.py`) work so.
+
 hwtest notes the env it flashed on each device (by its public key, in
 `.pio/hwtest/flashed.json`) and won't flash another one there without
 `--switch`: the L1's OLED and e-ink builds answer as the same board, and the

@@ -35,6 +35,13 @@ jobs:
       - name: Run Firmware Tests
         run: pio test -e native_firmware -a "--gtest_shuffle" -vv
 
+      # The host tools (tools/*.py, hwtest.py too) against that firmware as a
+      # device on a pseudo-terminal (test/tools).
+      - name: Run Tools Tests
+        run: |
+          pip install pyserial cryptography pillow
+          python3 tools/check.py --only tools --strict
+
       # The same under ASan + UBSan, and LeakSanitizer (Linux only): a bad
       # read or write, undefined behaviour or a leak fails it.
       - name: Run Tests (sanitizers)

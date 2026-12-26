@@ -199,27 +199,36 @@ public:
 #endif
 
 // --- Serial -------------------------------------------------------------
-// Only ever used for Serial.begin() (main.cpp, ignored) and MyMesh.cpp's
-// CLI-rescue debug command handler (Serial.print/println/printf as output,
-// Serial.available()/read() as input). Output goes to real stdout; input
-// always reports "nothing available" -- CLI-rescue isn't reachable through
-// the sim's input, but every call still needs to compile.
+// Output only, to stdout (the GPX export, the CLI rescue's prints), unless
+// the program is a device on a serial line (sim_main.cpp, env:sim_device):
+// wire() then names the line's two ends, read and written as a USB port is.
+#ifdef SIM_SERIAL
+  #include <poll.h>
+  #include <unistd.h>
+#endif
 class SimSerialClass : public Stream {
+  int _in = -1, _out = -1;
 public:
   void begin(unsigned long baud) { }
-  // Real HardwareSerial's operator bool() reports "is a USB/BLE host
-  // actually connected" (some real boards genuinely gate on this, e.g.
-  // TrailScreen.h's GPX-export-over-serial feature). stdout is always
-  // "there" for a native process, so just always report ready.
+  void wire(int in, int out) { _in = in; _out = out; }
+  // "A host holds the port open": always, here.
   explicit operator bool() const { return true; }
+  int peek() override { return -1; }
+#ifdef SIM_SERIAL
+  int available() override {
+    struct pollfd p = { _in, POLLIN, 0 };
+    return poll(&p, 1, 0) > 0 && (p.revents & (POLLIN | POLLHUP)) ? 1 : 0;
+  }
+  // The other end gone: the device unplugged.
+  int read() override { uint8_t b; if (::read(_in, &b, 1) != 1) exit(0); return b; }
+  size_t write(const uint8_t *buffer, size_t size) override { const ssize_t n = ::write(_out, buffer, size); return n < 0 ? 0 : (size_t)n; }
+#else
   int available() override { return 0; }
   int read() override { return -1; }
-  int peek() override { return -1; }
-  size_t write(uint8_t b) override { putchar(b); return 1; }
-  size_t write(const uint8_t *buffer, size_t size) override {
-    fwrite(buffer, 1, size, stdout);
-    return size;
-  }
+  size_t write(const uint8_t *buffer, size_t size) override { return fwrite(buffer, 1, size, stdout); }
+#endif
+  size_t write(uint8_t b) override { return write(&b, 1); }
+  int availableForWrite() override { return 1024; }
   void flush() override { fflush(stdout); }
 };
 

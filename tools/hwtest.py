@@ -112,8 +112,8 @@ def probe(port):
 
 def wait_port(timeout, gone_first=None, board=None, prefer=None):
     """The port of a Solo device once it answers (`board`: that board only,
-    with others plugged in; `prefer`: tried first); first waiting for
-    `gone_first` to vanish."""
+    with others plugged in; `prefer`: tried first, listed or not: a simulated
+    device's isn't); first waiting for `gone_first` to vanish."""
     end = time.time() + timeout
     if gone_first:   # an nRF52's port goes away as it restarts; an ESP32-S3's USB/JTAG port stays
         gone_by = time.time() + 3
@@ -121,9 +121,8 @@ def wait_port(timeout, gone_first=None, board=None, prefer=None):
             time.sleep(0.3)
     while time.time() < end:
         ports = candidate_ports()
-        if prefer in ports:
-            ports.remove(prefer)
-            ports.insert(0, prefer)
+        if prefer and os.path.exists(prefer):
+            ports = [prefer] + [p for p in ports if p != prefer]
         for p in ports:
             i = probe(p)
             if i and (board is None or i[0] == board):
@@ -2335,7 +2334,7 @@ def t_history_scroll(d, out):
     to the newest past the oldest, and down again. In a test channel (a free slot, put back after);
     its messages stay in the log until they age out. Keep messages off: on for the test, then off."""
     need_hooks(d)
-    if not d.knows("histview") or not has_keys(d):
+    if not d.knows("histview") or not has_keys(d) or not d.cli.run("get messages.keep").startswith("> "):
         raise Skip("no histview / keys (a board without the flash log)")
     keep = d.cli.get("get messages.keep")
     slot, was = free_channel(d)
@@ -2946,16 +2945,16 @@ def show(r, prefix=""):
     print(f"  {prefix}{r['status']:5} {r['test']:18} {r['seconds']:5.1f} s  {r['note']}")
 
 
-def out_dir(d):
+def out_dir(d, under=None):
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    o = ROOT / ".pio" / "hwtest" / f"{re.sub(r'[^A-Za-z0-9]+', '-', d.board).strip('-')}-{stamp}"
+    o = Path(under or ROOT / ".pio" / "hwtest") / f"{re.sub(r'[^A-Za-z0-9]+', '-', d.board).strip('-')}-{stamp}"
     o.mkdir(parents=True, exist_ok=True)
     return o
 
 
 def suite(d, args, want):
     """Every test wanted on one device, --repeat times over; its results."""
-    out = out_dir(d)
+    out = out_dir(d, args.out)
     print(f"\n{d.board}, {d.firmware} (protocol {d.proto})" + (", test build" if d.hooks else "") + f", {d.port}")
     results, marks = [], []
     settle(d)
@@ -3013,7 +3012,7 @@ def suite(d, args, want):
                 d.cli.put(f"set display.language {lang}")
             except (DeviceError, serial.SerialException, OSError) as e:
                 print(f"  display.language not put back to {lang}: {e}")
-    if m0 and marks:   # free heap: the first round's end against the last's (or the start against the end)
+    if m0 and m0[0] and marks:   # free heap (0: a simulated device doesn't tell): the first round's end against the last's (or the start against the end)
         base, last = (marks[0], marks[-1]) if len(marks) > 1 else (m0[0], marks[-1])
         drop = base - last
         r = {"test": "memory", "seconds": 0, "round": args.repeat,
@@ -3057,6 +3056,7 @@ def main():
     ap.add_argument("--all", action="store_true", help="every device plugged in, one after another")
     ap.add_argument("--pair", action="store_true", help="two devices: also a message each way over the air")
     ap.add_argument("--repeat", type=int, default=1, metavar="N", help="the tests N times over (a soak; the heap compared)")
+    ap.add_argument("--out", metavar="DIR", help="where the reports and screenshots go (default: .pio/hwtest)")
     ap.add_argument("--list", action="store_true")
     args = ap.parse_args()
     if args.list:
@@ -3119,7 +3119,7 @@ def main():
         for d in duts:
             d.close()
     print(f"\n{total - bad - skipped}/{total} passed" + (f", {skipped} skipped" if skipped else "")
-          + (f", {bad} failed" if bad else "") + ". Reports in .pio/hwtest/")
+          + (f", {bad} failed" if bad else "") + f". Reports in {args.out or '.pio/hwtest/'}")
     sys.exit(1 if bad else 0)
 
 

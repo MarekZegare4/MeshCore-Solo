@@ -3,7 +3,7 @@
 #include "target.h"
 #include "SimRNG.h"
 
-// Global stdout-backed Serial object, declared extern in Arduino.h.
+// The Serial object, declared extern in Arduino.h.
 SimSerialClass Serial;
 
 SimMainBoard board;
@@ -32,7 +32,7 @@ ColorVal UIColor::corp_blue = 1;
 
 // SimSensorManager's methods (see that header's comment on why they're
 // defined here rather than inline).
-#ifdef SOLO_TEST_HOOKS
+#if defined(SOLO_TEST_HOOKS) && !defined(SIM_SERIAL)   // there ArduinoSerialInterface.cpp has it
 #include <helpers/ArduinoSerialInterface.h>
 SerialTxStats g_serial_tx;   // SimSerialInterface's frames, for the "usb" hook
 #endif
@@ -88,6 +88,15 @@ mesh::LocalIdentity radio_new_identity() {
 #ifndef __EMSCRIPTEN__
 uint16_t SimDisplayDriver::getTextWidth(const char* str) { return str ? miscFixedTextWidth(str, _text_sz) : 0; }
 uint16_t SimDisplayDriver::getCodepointWidth(uint32_t cp) { return miscFixedXAdvance(cp, _text_sz); }
+void SimDisplayDriver::printPixels(const char* str) {
+  struct Gfx : public Adafruit_GFX {
+    SimDisplayDriver& to;
+    Gfx(SimDisplayDriver& d) : Adafruit_GFX(128, SIM_OLED_H), to(d) { }
+    void drawPixel(int16_t x, int16_t y, uint16_t color) override { to.pixel(x, y, color); }
+  } gfx(*this);
+  gfx.setCursor(_cursor_x, _cursor_y);
+  miscFixedPrint(gfx, str, _text_sz, _color != UIColor::window_bkg);
+}
 #else
 // Adafruit_GFX subclass that plots into a plain 128 x SIM_OLED_H byte buffer (one
 // pixel per byte, 0/1) instead of real display hardware -- drawPixel() is
