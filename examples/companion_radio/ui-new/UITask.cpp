@@ -118,7 +118,8 @@ static const telemetry::Style L1_INFO      = { "\xc2\xb0", true,  false, 5 };
 #include "HwTestScreen.h"         // -D SOLO_HWTEST only: Tools > Hardware test
 #include "ToolsScreen.h"
 #include "CalendarView.h"       // the month under a tall clock, Clock tools › Calendar
-#include "ClockToolsScreen.h"   // Alarm / Timer / Stopwatch / Calendar (Clock page › Enter)
+#include "SunView.h"            // the sun's day, Clock tools › Daylight
+#include "ClockToolsScreen.h"   // Alarm / Timer / Stopwatch / Calendar / Daylight (Clock page › Enter)
 
 #include "../ui-core/Battery.h"
 

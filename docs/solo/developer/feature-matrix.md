@@ -102,6 +102,7 @@ build flag it needs.
 | --- | --- | --- | --- | --- | --- |
 | Clock set by hand, Time from GPS | Settings › Display, field by field | same | same | same | Time & units, on wheels |
 | Clock tools (3 alarms with snooze, timer, stopwatch) | yes, tenths on the stopwatch | no tenths | no tenths | wide layout | Clock app |
+| Daylight (sunrise, sunset, twilight) | Clock tools: the sky, the times a page further; clock fields | as OLED | the sky and the times together | the sky and the times together | tab of the Clock app; clock fields |
 | Calendar | Clock tools (tight grid) | Clock tools (tight grid) | + under the clock, on the lock screen | + under the clock | in the Clock app |
 | Remote bot, repeater, auto-advert | yes | yes | yes | yes | yes |
 | SOS (experimental) | Tools › SOS, hold Back | same | same | same | SOS app, hold the top button, then a slider |

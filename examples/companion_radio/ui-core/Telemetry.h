@@ -17,19 +17,21 @@ namespace telemetry {
 
 // Stored in NodePrefs::dashboard_fields: append only.
 enum Field : uint8_t { NONE, BATT_V, TEMP, HUM, PRES, GPS, ALT, LUX, CO2, NODES, MSGS,
-                       BATT_PCT, SATS, ALT_GPS, COUNT };
+                       BATT_PCT, SATS, ALT_GPS, SUNRISE, SUNSET, COUNT };
 static const char* const NAME[COUNT] = {
   TRN("None"), TRN("Battery (V)"), TRN("Temperature"), TRN("Humidity"), TRN("Pressure"), TRN("Position"), TRN("Altitude (sensor)"),
   TRN("Light"), TRN("CO2"), TRN("Contacts"), TRN("Unread"), TRN("Battery (%)"), TRN("Satellites"), TRN("Altitude (GPS)"),
+  TRN("Sunrise"), TRN("Sunset"),
 };
 // The same, for a narrow menu column (L1).
 static const char* const COMPACT[COUNT] = {
   TRN("None"), TRN("Batt V"), TRN("Temp"), TRN("Humidity"), TRN("Pressure"), TRN("GPS"), TRN("Altitude (Baro)"), TRN("Lux"), TRN("CO2"), TRN("Contacts"),
-  TRN("Messages"), TRN("Batt %"), TRN("Sats"), TRN("Altitude (GPS)"),
+  TRN("Messages"), TRN("Batt %"), TRN("Sats"), TRN("Altitude (GPS)"), TRN("Sunrise"), TRN("Sunset"),
 };
 // A label beside the value, where room is short.
 static const char* const LABEL[COUNT] = {
   "", TRN("Batt"), TRN("Temp"), TRN("Hum"), TRN("Pres"), TRN("GPS"), TRN("Alt"), TRN("Lux"), TRN("CO2"), TRN("Nodes"), TRN("Msgs"), TRN("Batt"), TRN("Sats"), TRN("AltG"),
+  TRN("Sunrise"), TRN("Sunset"),
 };
 
 struct Style {
@@ -121,7 +123,8 @@ static bool lppText(LPPReader& r, uint8_t type, bool imperial, const Style& st, 
   return false;
 }
 
-// Field `f` as text; "--" when there's nothing to show.
+// Field `f` as text; "--" when there's nothing to show. The sun's times come
+// from the Core instead (UiCore::sunField()).
 static void text(uint8_t f, const Inputs& in, const Style& st, char* v, int n) {
   const char* sp = st.spaced ? " " : "";
   snprintf(v, n, "--");

@@ -1,6 +1,6 @@
 #pragma once
-// Clock tools — Alarm, Countdown timer (minutnik), Stopwatch (stoper) and
-// Calendar. Entered with Enter on the home CLOCK page. A small top menu picks
+// Clock tools — Alarm, Countdown timer (minutnik), Stopwatch (stoper),
+// Calendar and Daylight (sunrise, sunset). Entered with Enter on the home CLOCK page. A small top menu picks
 // one of the tools; Cancel backs out a level (tool → menu → home).
 //
 // This screen is pure UI. The time-critical machinery lives in the UI Core's
@@ -40,13 +40,15 @@ class ClockToolsScreen : public UIScreen {
   UITask*    _task;
   NodePrefs* _prefs;
 
-  enum View : uint8_t { V_MENU, V_ALARMS, V_ALARM, V_TIMER, V_STOPWATCH, V_CALENDAR };
-  static const int MENU_N = 4;
+  enum View : uint8_t { V_MENU, V_ALARMS, V_ALARM, V_TIMER, V_STOPWATCH, V_CALENDAR, V_SUN };
+  static const int MENU_N = 5;
   uint8_t _view = V_MENU;
   int     _sel = 0, _scroll = 0;       // shared list cursor
   bool    _alarm_dirty = false;        // unsaved edits to the alarms (persist on exit)
   uint8_t _alarm = 0;                  // the one V_ALARM edits
   int     _cal_month = 0;              // Calendar: months from the current one
+  int     _sun_day = 0;                // Daylight: days from today
+  bool    _sun_list = false;           // ... its times, on a screen too small for both
 
   // Countdown config (the duration to start; the running countdown lives in UITask).
   uint8_t _timer_h = 0, _timer_m = 5, _timer_s = 0;
@@ -141,7 +143,7 @@ class ClockToolsScreen : public UIScreen {
   // ── Sub-renders ───────────────────────────────────────────────────────────
   int renderMenu(DisplayDriver& d) {
     drawScreenHeader(d, TR("Clock tools"));
-    static const char* items[MENU_N] = { TRN("Alarm"), TRN("Timer"), TRN("Stopwatch"), TRN("Calendar") };
+    static const char* items[MENU_N] = { TRN("Alarm"), TRN("Timer"), TRN("Stopwatch"), TRN("Calendar"), TRN("Daylight") };
     if (_sel > MENU_N - 1) _sel = MENU_N - 1;
     drawList(d, MENU_N, _sel, _scroll, [&](int i, int y, bool sel, int reserve) {
       drawRowSelection(d, y, sel, reserve);
@@ -327,15 +329,46 @@ class ClockToolsScreen : public UIScreen {
     return 60000;
   }
 
+  // Daylight: the sun's way over the day and its times, both where they fit,
+  // else a page each.
+  int renderSun(DisplayDriver& d) {
+    sunmath::Day s, before;
+    struct tm t, t2;
+    const UiCore::SunState st = _task->core().sunDay(_sun_day, s, t);
+    if (st != UiCore::SUN_OK) {
+      drawScreenHeader(d, TR("Daylight"));
+      const int y = d.height() / 2 - d.getLineHeight() / 2;
+      d.drawTextCentered(d.width() / 2, y, st == UiCore::SUN_NO_TIME ? TR("Clock not set") : TR("Position unknown"));
+      return 60000;
+    }
+    _task->core().sunDay(_sun_day - 1, before, t2);
+    char title[24];
+    snprintf(title, sizeof(title), "%s %d %s", calmath::wdayAbbr(t.tm_wday), t.tm_mday, calmath::monthAbbr(t.tm_mon));
+    drawScreenHeader(d, title);
+    float now = -1;
+    if (_sun_day == 0 && localTm(rtc_clock.getCurrentTime(), tzMinAt(_prefs, rtc_clock.getCurrentTime()), t2))
+      now = t2.tm_hour * 60 + t2.tm_min;
+    const bool h12 = _prefs && _prefs->clock_12h;
+    const int top = d.listStart(), H = d.height() - top;
+    if (sunview::roomForBoth(d, H)) {
+      const int gap = d.getLineHeight() / 2, room = H - sunview::rowsH(d) - gap, wide = d.width() * 3 / 4;
+      const int sky = room < wide ? room : wide;   // no taller than it's wide: a portrait screen
+      sunview::sky(d, 0, top, d.width(), sky, s, now, h12, false);
+      sunview::rows(d, top + sky + gap, s, before, h12, true);
+    } else if (_sun_list) sunview::rows(d, top, s, before, h12, false);
+    else sunview::sky(d, 0, top, d.width(), H, s, now, h12, true);
+    return 60000;
+  }
+
   // ── Input per view ────────────────────────────────────────────────────────
   bool inputMenu(char c) {
     if (c == KEY_CANCEL) { _task->gotoHomeScreen(); return true; }
     if (c == KEY_UP)   { _sel = (_sel > 0) ? _sel - 1 : MENU_N - 1; return true; }
     if (c == KEY_DOWN) { _sel = (_sel < MENU_N - 1) ? _sel + 1 : 0; return true; }
     if (c == KEY_ENTER) {
-      static const View V[MENU_N] = { V_ALARMS, V_TIMER, V_STOPWATCH, V_CALENDAR };
+      static const View V[MENU_N] = { V_ALARMS, V_TIMER, V_STOPWATCH, V_CALENDAR, V_SUN };
       _view = V[_sel];
-      _sel = 0; _scroll = 0; _cal_month = 0;
+      _sel = 0; _scroll = 0; _cal_month = 0; _sun_day = 0; _sun_list = false;
       return true;
     }
     return true;
@@ -461,6 +494,17 @@ class ClockToolsScreen : public UIScreen {
     return true;
   }
 
+  // Daylight: Left / Right a day; Up / Down the times; Enter back to today,
+  // and from today the times as well (one button has no Up).
+  bool inputSun(char c) {
+    if (c == KEY_CANCEL) { _view = V_MENU; _sel = 4; return true; }
+    if (keyIsPrev(c)) { if (_sun_day > -366) _sun_day--; return true; }
+    if (keyIsNext(c)) { if (_sun_day < 366) _sun_day++; return true; }
+    if (c == KEY_ENTER && _sun_day) { _sun_day = 0; return true; }
+    if (c == KEY_ENTER || c == KEY_UP || c == KEY_DOWN) { _sun_list = !_sun_list; return true; }
+    return true;
+  }
+
 public:
   // One button: the alarm's time and the timer's duration are digit editors.
   EditMode editMode() override {
@@ -486,6 +530,7 @@ public:
       case V_TIMER:     return renderTimer(display);
       case V_STOPWATCH: return renderStopwatch(display);
       case V_CALENDAR:  return renderCalendar(display);
+      case V_SUN:       return renderSun(display);
       default:          return renderMenu(display);
     }
   }
@@ -497,6 +542,7 @@ public:
       case V_TIMER:     return inputTimer(c);
       case V_STOPWATCH: return inputStopwatch(c);
       case V_CALENDAR:  return inputCalendar(c);
+      case V_SUN:       return inputSun(c);
       default:          return inputMenu(c);
     }
   }

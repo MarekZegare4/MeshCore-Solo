@@ -43,6 +43,19 @@ goes off again); the time zone and summer time are in Settings.
 - **Calendar**: the month with today marked and the alarms' days
   underlined; **Left / Right** pages through the months, **Enter** comes
   back to this one.
+- **Daylight**: when the sun rises and sets, first and last light (civil
+  twilight: enough to walk without a torch), the length of the day and what it
+  gained since yesterday, and the sun's way over the sky with where it stands
+  now. **Left / Right** goes a day back or on, **Enter** back to today;
+  **Up / Down** (on today **Enter** too) turns to the times on a small screen.
+  On the L2 it's a tab of the Clock app: the arrows step a day, a tap between
+  them comes back to today. It is worked out on the device, to about a minute
+  over a flat horizon -- in the mountains the sun comes later and goes earlier.
+  It needs the clock set and a position: from the GPS, else its last fix, else
+  the saved position.
+
+Sunrise and sunset can also stand on the Clock page, as two of its fields
+(Settings › Home).
 
 Without Snooze any key silences the ringing; it stops by itself after a minute.
 

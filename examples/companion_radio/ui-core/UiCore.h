@@ -26,6 +26,8 @@
 #include "UiEvents.h"
 #include "UiCoreHost.h"
 #include "ClockEngine.h"
+#include "SunMath.h"
+#include "Telemetry.h"
 #include "NodeStatus.h"
 #include "PingEngine.h"
 #include "PathEditor.h"
@@ -411,6 +413,37 @@ public:
     _sensors->node_lat = lat / 1e6;
     _sensors->node_lon = lon / 1e6;
     the_mesh.savePrefs();
+  }
+
+  // The sun `off` days from today where the device is: by the GPS, else the last
+  // fix, else the position saved (a hundred km off is a few minutes). `date`:
+  // that day, local, at noon.
+  enum SunState : uint8_t { SUN_OK, SUN_NO_TIME, SUN_NO_PLACE };
+  SunState sunDay(int off, sunmath::Day& out, struct tm& date) const {
+    const uint32_t now = rtc_clock.getCurrentTime();
+    int16_t tz = tzMinAt(_prefs, now);
+    if (!localTm(now, tz, date) || date.tm_year < 120) return SUN_NO_TIME;
+    uint32_t noon = now + 43200 - (date.tm_hour * 3600UL + date.tm_min * 60UL + date.tm_sec) + off * 86400L;
+    const int16_t then = tzMinAt(_prefs, noon);   // summer time may begin or end in between
+    noon -= (then - tz) * 60L;
+    if (!localTm(noon, then, date)) return SUN_NO_TIME;
+    int32_t lat, lon;
+    uint32_t age;
+    if (!course.currentLocation(lat, lon) && !course.lastFix(lat, lon, age) && !fixedPosition(lat, lon)) return SUN_NO_PLACE;
+    out = sunmath::day(noon, lat, lon, then);
+    return SUN_OK;
+  }
+  // The clock page's Sunrise and Sunset; false for another field.
+  bool sunField(uint8_t f, char* v, size_t n) const {
+    if (f != telemetry::SUNRISE && f != telemetry::SUNSET) return false;
+    sunmath::Day d;
+    struct tm t;
+    const SunState st = sunDay(0, d, t);
+    if (st == SUN_NO_PLACE) textfit::copy(v, n, TR("no fix"));
+    else if (st == SUN_OK && d.kind == sunmath::Day::NORMAL)
+      sunmath::clock(v, n, f == telemetry::SUNRISE ? d.rise : d.set, _prefs && _prefs->clock_12h);
+    else snprintf(v, n, "--");
+    return true;
   }
 
   // The Bluetooth PIN (L2: a tap on Settings > Bluetooth): NodePrefs::ble_pin,

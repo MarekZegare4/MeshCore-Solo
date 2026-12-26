@@ -620,9 +620,9 @@ void UITask::buildHomeClock(lv_obj_t* box) {
   lv_obj_set_width(row, LV_PCT(100));
   lv_obj_set_style_pad_column(row, theme::GAP, 0);
   lv_obj_set_style_pad_top(row, 12, 0);
-  char opts[200];
+  char opts[320];
   int o = 0;
-  for (int k = 0; k < telemetry::COUNT && o < (int)sizeof(opts) - 24; k++)   // 137 bytes today; the list only grows
+  for (int k = 0; k < telemetry::COUNT && o < (int)sizeof(opts) - 24; k++)
     o += textfit::fmt(opts + o, sizeof(opts) - o, "%s%s", k ? "\n" : "", i18n::tr(telemetry::NAME[k]));
   for (int i = 0; i < FIELDS; i++) {
     uint8_t f = _prefs ? _prefs->dashboard_fields[i] : uint8_t(telemetry::NONE);
@@ -670,6 +670,7 @@ void UITask::homeFieldOpen(int slot) {
     case telemetry::BATT_V: case telemetry::BATT_PCT: showDiagTab(1); return;   // Diagnostics > History
     case telemetry::GPS: case telemetry::SATS: case telemetry::ALT_GPS: showGps(false); return;
     case telemetry::NODES: showNearby(); return;
+    case telemetry::SUNRISE: case telemetry::SUNSET: showSun(); return;
     case telemetry::MSGS: showChats(); return;   // unread at the top, with their counts
     default: if (telemetry::isSensor(_prefs->dashboard_fields[slot])) homeSensorsPopup(); return;
   }
@@ -694,6 +695,7 @@ void UITask::homeSensorsPopup() {
 // One field's value, as short as fits its card.
 void UITask::homeFieldText(uint8_t f, char* v, int n) {
   using namespace home;
+  if (_core->sunField(f, v, n)) return;
   static const telemetry::Style STYLE = { "\xC2\xB0", true, false, 3 };   // UTF-8 degree
   telemetry::Inputs in;
   in.batt_mv = _batt_mv ? _batt_mv : getBattMilliVolts();

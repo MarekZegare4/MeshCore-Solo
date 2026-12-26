@@ -260,7 +260,7 @@ take language packs](./hardware.md#features-only-some-boards-have).
 | `wifi` | WiFi | on / off | Wio Tracker L2 |
 | `wifi.networks` | Saved networks | names; one left out is forgotten | Wio Tracker L2 |
 | `wifi.add` | Add a network | `Home,password` | Wio Tracker L2 |
-| `home.field1` | Field 1 | `None`, `Battery (V)`, `Battery (%)`, `Temperature`, `Humidity`, `Pressure`, `Position`, `Altitude (sensor)`, `Altitude (GPS)`, `Light`, `CO2`, `Contacts`, `Unread`, `Satellites` |  |
+| `home.field1` | Field 1 | `None`, `Battery (V)`, `Battery (%)`, `Temperature`, `Humidity`, `Pressure`, `Position`, `Altitude (sensor)`, `Altitude (GPS)`, `Sunrise`, `Sunset`, `Light`, `CO2`, `Contacts`, `Unread`, `Satellites` |  |
 | `home.field2` | Field 2 | as `home.field1` |  |
 | `home.field3` | Field 3 | as `home.field1` |  |
 | `home.fav1` | Favourite 1 | a channel's or a contact's name, or `none` |  |

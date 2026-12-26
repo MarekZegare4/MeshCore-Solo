@@ -751,6 +751,67 @@ TEST(LvglScreens, TheClocksFieldsComeUpInTheirSize) {
   });
 }
 
+// Clock > Daylight: the times, a day on and back to today, no position, the far
+// north; the clock page's fields open it.
+TEST(LvglScreens, TheDaylight) {
+  for (bool polish : { false, true }) {
+    with(polish ? "sun pl" : "sun", [&] {
+      inPolish(polish);
+      const std::string lang = polish ? "-pl" : "";
+      cli("set tz.offset 1");
+      cli("set clock.gps off");
+      cli("time 1798282800");   // 2026-12-26 11:00 UTC
+      cli("fakegps off");
+      openScreen("clock");
+      tap(polish ? "Słońce" : "Daylight");
+      const char* unknown = polish ? "Pozycja nieznana" : "Position unknown";
+      if (there(unknown)) shot("summary-sun-nowhere" + lang);
+      cli("fakegps 50.061430,19.936580,219");
+      pass(3000, 50);
+      EXPECT_FALSE(there(unknown)) << "comes up by itself";
+      for (const char* want : { "07:38", "15:43", "8h05m", "26" }) EXPECT_TRUE(there(want)) << want;
+      whole();
+      shot("summary-sun-winter" + lang);
+      tap(LV_SYMBOL_RIGHT);
+      tap(LV_SYMBOL_RIGHT);
+      EXPECT_TRUE(there("28"));
+      whole();
+      shot("summary-sun-later" + lang);
+      tap("28");   // the date: today
+      EXPECT_TRUE(there("26"));
+      cli("time 1782030600");   // 2026-06-21 08:30 UTC
+      pass(3000, 50);
+      EXPECT_TRUE(there("21"));
+      shot("summary-sun-summer" + lang);
+      cli("time 1782075600");
+      pass(3000, 50);
+      shot("summary-sun-night" + lang);
+      cli("fakegps 78.220000,15.650000,20");
+      openScreen("clock");
+      EXPECT_TRUE(there(polish ? "Słońce nie zachodzi" : "The sun doesn't set"));
+      whole();
+      shot("summary-sun-north" + lang);
+      cli("fakegps 50.061430,19.936580,219");
+      cli("set home.field1 Sunrise");
+      cli("set home.field2 Sunset");
+      openScreen("home");
+      pass(1500, 50);
+      shot("summary-sun-fields" + lang);
+      tap(polish ? "Wschód" : "Sunrise");
+      EXPECT_EQ(screen(), "clock");
+      ASSERT_EQ(cli("set clock.12h on"), "OK");
+      openScreen("home");
+      pass(1500, 50);
+      EXPECT_TRUE(there("7:54"));
+      EXPECT_FALSE(there("19:54"));
+      tap(polish ? "Zachód" : "Sunset");
+      EXPECT_TRUE(there("7:54"));
+      EXPECT_FALSE(there("19:54"));
+    });
+    if (HasFatalFailure()) return;
+  }
+}
+
 // ── Map areas ─────────────────────────────────────────────────────────────────
 
 namespace {

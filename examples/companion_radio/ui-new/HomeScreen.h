@@ -1087,6 +1087,7 @@ public:
   }
   // One field's value without its noun (the label beside it names it); "-" when there is none.
   void clockFieldValue(uint8_t f, char* val, int n) {
+    if (_task->core().sunField(f, val, n)) return;
     formatDashVal(f, val, n, _task->getBattMilliVolts(), _node_prefs->low_batt_mv,
                   _task->getDMUnreadTotal() + _task->getChannelUnreadCount() + _task->getRoomUnreadCount(),
                   _task->getAnyUnreadOverflow(), _node_prefs->units_imperial, &sensors_lpp, false);

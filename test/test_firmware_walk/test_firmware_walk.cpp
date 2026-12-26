@@ -330,4 +330,78 @@ TEST(Walk, TheTrailsSummaryFitsTheScreen) {
   }
 }
 
+// Clock tools > Daylight, a winter's day and a summer one, the far north, and
+// with nothing to work it out from; the clock page's Sunrise and Sunset.
+TEST(Walk, TheDaylightFitsTheScreen) {
+  std::filesystem::remove_all(DATA);
+  for (bool polish : { false, true }) {
+    device(polish ? "sun pl" : "sun", [&] {
+      pass(9000);
+      inPolish(polish);
+      const std::string lang = polish ? "-pl" : "";
+      auto shown = [] {
+        std::string all;
+        for (const SimText& t : sim_texts_shown()) all += t.s + "|";
+        return all;
+      };
+      auto press = [](const char* k) { cli("screen on"); ASSERT_EQ(cli(std::string("key ") + k), "OK"); pass(1500, 50); };
+      cli("set tz.offset 1");
+      cli("set clock.gps off");
+      cli("time 1798282800");   // 2026-12-26 11:00 UTC
+      cli("set home.field1 Sunrise");
+      cli("set home.field2 Sunset");
+      cli("screen on");
+      ASSERT_EQ(cli("open clock"), "OK");
+      pass(1500, 50);
+      for (int i = 0; i < 4; i++) press("down");
+      press("enter");
+      fits("sun-nowhere" + lang);
+      EXPECT_NE(shown().find(polish ? "Pozycja nieznana" : "Position unknown"), std::string::npos) << shown();
+      cli("fakegps 50.061430,19.936580,219");
+      pass(3000, 50);
+      std::string all;
+      auto both = [&](const std::string& name) {   // the sky, the times (one page on a tall screen)
+        press("up");
+        press("up");
+        fits(name + lang);
+        all = shown();
+        press("down");
+        fits(name + "-times" + lang);
+        all += shown();
+        press("down");
+      };
+      both("sun-winter");
+      for (const char* want : { "07:38", "15:43", "8h05m" }) EXPECT_NE(all.find(want), std::string::npos) << want << " in " << all;
+      ASSERT_EQ(cli("set clock.12h on"), "OK");
+      both("sun-12h");
+      for (const char* want : { "7:38", "3:43", "4:22" }) EXPECT_NE(all.find(want), std::string::npos) << want << " in " << all;
+      EXPECT_EQ(all.find("15:43"), std::string::npos) << all;
+      cli("set clock.12h off");
+      for (int i = 0; i < 3; i++) press("right");
+      fits("sun-later" + lang);
+      EXPECT_NE(shown().find("29"), std::string::npos) << shown();
+      press("enter");   // today
+      cli("fakegps 78.220000,15.650000,20");
+      pass(3000, 50);
+      both("sun-north");
+      EXPECT_NE(all.find("--"), std::string::npos) << all;
+      cli("time 1782030600");   // 2026-06-21 08:30 UTC
+      pass(3000, 50);
+      both("sun-north-summer");
+      cli("fakegps 50.061430,19.936580,219");
+      pass(3000, 50);
+      both("sun-summer");
+      cli("time 1782075600");   // and by night
+      pass(3000, 50);
+      both("sun-night");
+      press("cancel");
+      press("cancel");
+      cli("open home");
+      pass(1500, 50);
+      shot("sun-fields" + lang);
+    });
+    if (HasFatalFailure()) return;
+  }
+}
+
 FIRMWARE_TEST_MAIN_NO_DEVICE()

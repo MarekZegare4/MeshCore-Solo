@@ -1,7 +1,7 @@
 #pragma once
 #include "../TextFit.h"
-// Clock tools (Home > Clock): alarm, countdown timer, stopwatch and this
-// month's calendar -- ui-new's Tools > Clock on a touch screen (the calendar
+// Clock tools (Home > Clock): alarm, countdown timer, stopwatch, this month's
+// calendar and the day's sunrise and sunset -- ui-new's Tools > Clock on a touch screen (the calendar
 // as ui-new's e-ink has it under the clock). The alarm (NodePrefs alarm_*) and the
 // countdown run in the Core's ClockEngine, so they fire on any screen and while
 // the display sleeps; the stopwatch is view state here, as in ui-new. Whatever
@@ -11,7 +11,7 @@
 
 namespace clockview {
 
-enum : uint8_t { TAB_ALARM, TAB_TIMER, TAB_STOPWATCH, TAB_CALENDAR, TAB_COUNT };
+enum : uint8_t { TAB_ALARM, TAB_TIMER, TAB_STOPWATCH, TAB_CALENDAR, TAB_SUN, TAB_COUNT };
 enum : uint8_t { ACT_START_STOP, ACT_RESET };
 
 static uint8_t   s_tab = TAB_ALARM;
@@ -83,6 +83,81 @@ static void onCalendarDraw(lv_event_t* e) {
       lv_draw_rect(layer, &md, &ma);
     }
   }
+}
+
+// ── Daylight ──
+static lv_obj_t* s_sky = nullptr;
+static int       s_sun_off = 0;      // days from today
+static sunmath::Day s_sun;
+static int       s_sun_now = -1;     // the minute the sun is drawn at; -1 on another day
+static int       s_sun_mday = 0;     // the day the tab was built on
+static UiCore::SunState s_sun_state = UiCore::SUN_OK;
+
+static int nowMin(const struct tm& t) { return t.tm_hour * 60 + t.tm_min; }
+
+// The sun's way over the 24 hours: the day under it filled (what has been of
+// it stronger), the night dimmer under the horizon, the sun where it is now.
+static void onSkyDraw(lv_event_t* e) {
+  lv_layer_t* layer = lv_event_get_layer(e);
+  lv_area_t a;
+  lv_obj_get_coords(lv_event_get_target_obj(e), &a);
+  const int lh = lv_font_get_line_height(THEME_FONT_SMALL);
+  const int W = a.x2 - a.x1 + 1, H = a.y2 - a.y1 + 1 - lh - 2;   // the hours under it
+  const sunmath::Curve c(s_sun);
+  const int hy = a.y1 + (int)(c.horizon * (H - 1));
+  auto yAt = [&](int x) { return a.y1 + (int32_t)lroundf(c.y((x + 0.5f) * 1440 / W) * (H - 1)); };
+  const int now_x = s_sun_now < 0 ? W : (s_sun_now * W + 720) / 1440;
+  lv_draw_rect_dsc_t rd;
+  lv_draw_rect_dsc_init(&rd);
+  static const int COL = 2;   // px a column
+  for (int x = 0; x < W; x += COL) {
+    const int y = yAt(x);
+    if (y == hy) continue;
+    const bool up = y < hy;
+    rd.bg_color = lv_color_hex(up ? theme::mix(theme::ACCENT, theme::SURFACE, x <= now_x ? 45 : 18)
+                                  : theme::mix(theme::TEXT_MUTED, theme::SURFACE, 14));
+    const lv_area_t r = { a.x1 + x, up ? y : hy, a.x1 + x + COL - 1, up ? hy : y };
+    lv_draw_rect(layer, &rd, &r);
+  }
+  lv_draw_line_dsc_t ld;
+  lv_draw_line_dsc_init(&ld);
+  ld.width = 2;
+  ld.round_start = ld.round_end = true;
+  static const int STEP = 5;
+  for (int x = 0; x + STEP < W; x += STEP) {
+    const int y0 = yAt(x), y1 = yAt(x + STEP);
+    ld.color = lv_color_hex(y0 + y1 < 2 * hy ? theme::ACCENT : theme::mix(theme::TEXT_MUTED, theme::SURFACE, 55));
+    ld.p1.x = a.x1 + x; ld.p1.y = y0; ld.p2.x = a.x1 + x + STEP; ld.p2.y = y1;
+    lv_draw_line(layer, &ld);
+  }
+  rd.bg_color = lv_color_hex(theme::TEXT_MUTED);
+  const lv_area_t line = { a.x1, hy, a.x2, hy };
+  lv_draw_rect(layer, &rd, &line);
+  lv_draw_label_dsc_t td;
+  lv_draw_label_dsc_init(&td);
+  td.font = THEME_FONT_SMALL;
+  td.color = lv_color_hex(theme::TEXT_MUTED);
+  td.align = LV_TEXT_ALIGN_CENTER;
+  static const char* const HOURS[] = { "6", nullptr, "18" };   // the day's length stands at 12
+  for (int k = 0; k < 3; k++) {
+    const int x = a.x1 + (k + 1) * W / 4;
+    const lv_area_t tick = { x, hy - 2, x, hy + 2 };
+    lv_draw_rect(layer, &rd, &tick);
+    if (!HOURS[k]) continue;
+    td.text = HOURS[k];
+    const lv_area_t la = { x - 15, a.y2 - lh + 1, x + 15, a.y2 };
+    lv_draw_label(layer, &td, &la);
+  }
+  if (s_sun_now < 0) return;
+  const int sx = a.x1 + (now_x < 7 ? 7 : now_x > W - 8 ? W - 8 : now_x), sy = yAt(now_x < W ? now_x : W - 1);
+  const bool up = sy < hy;
+  rd.radius = LV_RADIUS_CIRCLE;
+  rd.bg_color = lv_color_hex(theme::SURFACE);   // clear of the line
+  const lv_area_t halo = { sx - 8, sy - 8, sx + 8, sy + 8 };
+  lv_draw_rect(layer, &rd, &halo);
+  rd.bg_color = lv_color_hex(up ? theme::ACCENT : theme::TEXT_MUTED);
+  const lv_area_t sun = { sx - 6, sy - 6, sx + 6, sy + 6 };
+  lv_draw_rect(layer, &rd, &sun);
 }
 
 static uint32_t swElapsed() { return s_sw_accum + (s_sw_running ? millis() - s_sw_start : 0); }
@@ -257,6 +332,7 @@ static lv_obj_t* colon(lv_obj_t* parent) { return label(parent, ":", THEME_FONT_
 }  // namespace clockview
 
 static void onOpenClock(lv_event_t* e)   { (void)e; s_ui->showClock(); }
+static void onSunStep(lv_event_t* e) { s_ui->sunStep((int)(intptr_t)lv_event_get_user_data(e)); }
 static void onClockTab(lv_event_t* e)    { s_ui->clockTab((int)lv_buttonmatrix_get_selected_button((lv_obj_t*)lv_event_get_target(e))); }
 static void onClockAct(lv_event_t* e)    { s_ui->clockAction((uint8_t)(uintptr_t)lv_event_get_user_data(e)); }
 static void onRingDismiss(lv_event_t* e) { (void)e; s_ui->dismissRing(); }
@@ -307,6 +383,7 @@ void UITask::showClock() {
 void UITask::clockTab(int tab) {
   if (tab < 0 || tab >= clockview::TAB_COUNT) return;
   clockview::s_tab = (uint8_t)tab;
+  clockview::s_sun_off = 0;
   buildClock();
 }
 
@@ -315,11 +392,16 @@ void UITask::buildClock() {
   lv_obj_t* body = newScreen(TR("Clock"), true);
   lv_obj_set_style_pad_row(body, 6, 0);
   lv_obj_set_scrollable(body, false);
-  s_big = s_go_lbl = s_alarm_sw = s_alarm_pick = s_cal = nullptr;
+  s_big = s_go_lbl = s_alarm_sw = s_alarm_pick = s_cal = s_sky = nullptr;
 
   // Tabs
-  static const char* TABS[TAB_COUNT + 1] = { TRN("Alarm"), TRN("Timer"), TRN("Stopwatch"), TRN("Calendar"), "" };
+  static const char* TABS[TAB_COUNT + 1] = { TRN("Alarm"), TRN("Timer"), TRN("Stopwatch"), TRN("Calendar"), TRN("Daylight"), "" };
   lv_obj_t* tabs = segmented(body, TABS, s_tab, LV_PCT(100), theme::TAB_H, theme::SURFACE);
+  for (int i = 0; i < TAB_COUNT; i++) {   // five in the width: each as wide as its word
+    lv_point_t sz;
+    lv_text_get_size(&sz, i18n::tr(TABS[i]), THEME_FONT_SMALL, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    lv_buttonmatrix_set_button_width(tabs, i, 1 + (sz.x + 12) / 10);
+  }
   lv_obj_add_event_cb(tabs, onClockTab, LV_EVENT_VALUE_CHANGED, NULL);
 
   if (s_tab == TAB_ALARM) {
@@ -417,6 +499,8 @@ void UITask::buildClock() {
     return;
   }
 
+  if (s_tab == TAB_SUN) { buildSun(body); return; }
+
   if (s_tab == TAB_TIMER) {
     s_shown_running = _core->clock.isTimerRunning();
     if (s_shown_running) {
@@ -460,6 +544,96 @@ void UITask::buildClock() {
   refreshClock();
 }
 
+// Daylight: the day on the header's right, the sky with an arrow either side
+// (a day back, a day on; a tap between them: today), then the times.
+void UITask::buildSun(lv_obj_t* body) {
+  using namespace clockview;
+  struct tm day, t;
+  s_sun_state = _core->sunDay(s_sun_off, s_sun, day);
+  s_sun_now = -1;
+  if (localTime(_prefs, t)) {
+    s_sun_mday = t.tm_mday;
+    if (!s_sun_off) s_sun_now = nowMin(t);
+  }
+  if (s_sun_state != UiCore::SUN_OK) {
+    label(body, s_sun_state == UiCore::SUN_NO_TIME ? TR("The clock isn't set yet: no date to show.")
+                                                   : TR("Position unknown: turn the GPS on, or set a fixed position in GPS > Options."),
+          THEME_FONT_BODY, theme::TEXT_MUTED);
+    lv_obj_t* l = lv_obj_get_child(body, -1);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(l, LV_PCT(100));
+    return;
+  }
+  sunmath::Day before;
+  struct tm yday;
+  _core->sunDay(s_sun_off - 1, before, yday);
+
+  lv_obj_t* card = lv_obj_create(body);
+  styleSurface(card, theme::SURFACE);
+  lv_obj_set_scrollable(card, false);
+  fillWidth(card);
+  lv_obj_set_flex_grow(card, 1);
+  lv_obj_set_style_radius(card, theme::RADIUS, 0);
+  lv_obj_set_style_pad_all(card, 6, 0);
+  for (int dir = -1; dir <= 1; dir += 2) {
+    lv_obj_t* b = lv_button_create(card);
+    lv_obj_set_size(b, 44, 30);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_radius(b, theme::RADIUS_SM, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(theme::SURFACE_2), 0);
+    lv_obj_align(b, dir < 0 ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT, 0, 0);
+    lv_obj_add_event_cb(b, onSunStep, LV_EVENT_CLICKED, (void*)(intptr_t)dir);
+    lv_obj_center(label(b, dir < 0 ? LV_SYMBOL_LEFT : LV_SYMBOL_RIGHT, THEME_FONT_BODY, theme::TEXT));
+  }
+  char b[64], len[16];
+  snprintf(b, sizeof(b), "%s %d %s", calmath::wdayAbbr(day.tm_wday), day.tm_mday, calmath::monthAbbr(day.tm_mon));
+  if (_header) {   // as the calendar's month
+    lv_obj_t* l = label(_header, b, THEME_FONT_TITLE, s_sun_off ? theme::ACCENT : theme::TEXT_MUTED);
+    lv_obj_align(l, LV_ALIGN_RIGHT_MID, -theme::PAD, 0);
+    lv_obj_set_clickable(l, true);
+    lv_obj_add_event_cb(l, onSunStep, LV_EVENT_CLICKED, (void*)(intptr_t)0);
+  }
+  if (s_sun.kind == sunmath::Day::NORMAL) {
+    const int m = s_sun.length();
+    textfit::fmt(len, sizeof(len), TR("%dh%02dm"), m / 60, m % 60);
+    textfit::fmt(b, sizeof(b), TR("%s (%+d min)"), len, m - before.length());
+  } else textfit::copy(b, sizeof(b), s_sun.kind == sunmath::Day::ALWAYS_UP ? TR("The sun doesn't set") : TR("The sun doesn't rise"));
+  lv_obj_align(label(card, b, THEME_FONT_SMALL, theme::TEXT), LV_ALIGN_BOTTOM_MID, 0, 0);
+
+  s_sky = lv_obj_create(card);
+  lv_obj_remove_style_all(s_sky);
+  lv_obj_set_size(s_sky, LV_PCT(100), LV_PCT(100));
+  lv_obj_add_event_cb(s_sky, onSunStep, LV_EVENT_CLICKED, (void*)(intptr_t)0);
+  lv_obj_add_event_cb(s_sky, onSkyDraw, LV_EVENT_DRAW_MAIN_END, NULL);
+  lv_obj_move_to_index(s_sky, 0);   // under the arrows
+
+  lv_obj_t* nums = numbersCard(body);
+  const bool h12 = _prefs && _prefs->clock_12h, n = s_sun.kind == sunmath::Day::NORMAL;
+  auto cell = [&](const char* name, bool there, float at, uint32_t col) {
+    char v[12] = "--";
+    if (there) sunmath::clock(v, sizeof(v), at, h12);
+    numberCell(nums, name, v, col);
+  };
+  cell(TR("First light"), s_sun.twilight, s_sun.dawn, theme::TEXT);
+  cell(TR("Sunrise"), n, s_sun.rise, theme::VALUE);
+  cell(TR("Sunset"), n, s_sun.set, theme::VALUE);
+  cell(TR("Last light"), s_sun.twilight, s_sun.dusk, theme::TEXT);
+}
+
+void UITask::sunStep(int dir) {
+  using namespace clockview;
+  if (!dir && !s_sun_off) return;
+  s_sun_off = dir ? s_sun_off + dir : 0;
+  if (s_sun_off > 366) s_sun_off = 366;
+  if (s_sun_off < -366) s_sun_off = -366;
+  buildClock();
+}
+
+void UITask::showSun() {
+  _screen = SCR_CLOCK;
+  clockTab(clockview::TAB_SUN);
+}
+
 // From loop() while SCR_CLOCK is shown: the running readouts.
 void UITask::refreshClock() {
   using namespace clockview;
@@ -478,6 +652,17 @@ void UITask::refreshClock() {
         && (t.tm_mday != s_cal_tm.tm_mday || t.tm_mon != s_cal_tm.tm_mon
             || _core->clock.alarmDays(t) != s_cal_marks))
       buildClock();
+    return;
+  }
+  if (s_tab == TAB_SUN) {   // the sun moves on; another day; the clock or a position at last
+    struct tm t, day;
+    if (s_sun_state != UiCore::SUN_OK) {
+      sunmath::Day d;
+      if (_core->sunDay(s_sun_off, d, day) != s_sun_state) buildClock();
+    } else if (localTime(_prefs, t)) {
+      if (t.tm_mday != s_sun_mday) { buildClock(); return; }
+      if (s_sky && !s_sun_off && nowMin(t) != s_sun_now) { s_sun_now = nowMin(t); lv_obj_invalidate(s_sky); }
+    }
     return;
   }
   if (s_tab == TAB_TIMER) {

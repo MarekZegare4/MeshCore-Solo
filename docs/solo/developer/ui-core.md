@@ -69,7 +69,7 @@ sets of functions over the settings that both frontends call.
 | Nodes and paths | `NearbyModel.h` (the Nodes list), `NameSearch.h` (a node by a part of its name), `PathEditor.h` (a route to a node, traced), `PingEngine.h`, `NodeStatus.h` (its battery, uptime and sensors, asked for), `HopRoute.h`, `PacketFlow.h`, `SignalMeter.h` |
 | Position and course | `CourseEngine.h`, `Compass.h` with `MagCal.h`, `CompassView.h`, `GpsAverager.h`, `EtaTracker.h` |
 | Navigation | `LocatorEngine.h` (the target, arrival alerts), `LiveShareEngine.h`, `WaypointModel.h`, `TrailEngine.h`, `TrackBack.h`, `RouteGuide.h` (a planned route), `GpxImport.h`, `MapFrame.h` |
-| Clock and SOS | `ClockEngine.h`, `CalendarMath.h`, `SosEngine.h` |
+| Clock and SOS | `ClockEngine.h`, `CalendarMath.h`, `SunMath.h`, `SosEngine.h` |
 | Radio, repeater, bot | `RadioControl.h`, `RepeaterControl.h`, `BotConfig.h`, `BotCommands.h` (the bot itself: `MyMeshBot.h`) |
 | Settings | `SettingsSchema.h`, `SettingsCli.h`, `SoundControl.h`, `SoundNotifier.h`, `ScreenLock.h`, `KeyboardData.h` |
 | Battery and status | `Battery.h`, `BattLog.h`, `BattLearn.h`, `StatusHistory.h`, `Diagnostics.h`, `Telemetry.h` |

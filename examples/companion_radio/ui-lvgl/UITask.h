@@ -293,6 +293,9 @@ public:
   // Clock tools (ClockScreen.h)
   void showClock();
   void clockTab(int tab);
+  void showSun();         // Clock > Daylight
+  void buildSun(lv_obj_t* body);
+  void sunStep(int dir);  // a day on or back; 0: today
   void clockAction(uint8_t act);
   void setAlarm(int which, int v);
   void dismissRing();
