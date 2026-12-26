@@ -317,7 +317,7 @@ static void pathStop(lv_obj_t* parent, const char* name, const char* role, bool 
   lv_obj_set_size(dot, end ? 10 : 8, end ? 10 : 8);
   lv_obj_align(dot, LV_ALIGN_LEFT_MID, end ? 2 : 3, 0);
   lv_obj_t* t = label(row, name, end ? THEME_FONT_BODY : THEME_FONT_SMALL, theme::TEXT);
-  lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
+  oneLine(t);
   lv_obj_set_width(t, 190);
   lv_obj_align(t, LV_ALIGN_LEFT_MID, 22, 0);
   if (role && role[0]) lv_obj_align(label(row, role, THEME_FONT_SMALL, theme::TEXT_MUTED), LV_ALIGN_RIGHT_MID, 0, 0);

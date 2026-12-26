@@ -279,6 +279,7 @@ public:
   void closeScanPopup();
   void openScanNode(int row);
   void openNode(int row);
+  void neighboursPopup(const uint8_t* pub_key, const char* name);   // whom a repeater hears
   void nodeAction(uint8_t action);
   void setKeyboardAlphabets(int main_idx, int alt_sel);
   void openChannel(uint8_t channel_idx);

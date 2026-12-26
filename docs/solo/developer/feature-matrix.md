@@ -73,6 +73,7 @@ build flag it needs.
 | Finding a node or contact by a part of its name | Nodes, contact list › options | same | same | same | Magnifier on Nodes and New message |
 | Contact expiry / prune | yes | yes | yes | yes | yes |
 | Remote admin | yes | yes | yes | yes | yes |
+| A repeater's neighbours | yes, dB or age | yes, dB or age | yes, dB or age | dB and age | in the node's card and Admin, coloured bars |
 | Adding contacts (auto-add by type, hops, replace oldest) | Settings › Contacts | same | same | same | Messages & contacts |
 | Privacy (position in adverts, telemetry requests) | Settings › Privacy | same | same | same | Settings › Privacy |
 | Per-contact actions (telemetry permissions, reset path, share nearby) | Nodes › options | same | same | same | Node card |

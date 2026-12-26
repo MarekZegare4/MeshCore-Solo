@@ -13,7 +13,7 @@ static NearbyModel::Entry s_node;   // the node open in SCR_NODE (a copy: the li
 // Its info card's values (UITask::_node_info is the card).
 static lv_obj_t *s_nd_type, *s_nd_status, *s_nd_dist, *s_nd_pos, *s_nd_heard, *s_nd_signal, *s_nd_id;
 enum : uint8_t { NODE_MSG, NODE_PING, NODE_FAV, NODE_ADD, NODE_DELETE, NODE_NAV, NODE_ADMIN, NODE_WAYPOINT, NODE_PIN,
-                 NODE_RESET_PATH, NODE_SHARE, NODE_ROUTE, NODE_STATUS };
+                 NODE_RESET_PATH, NODE_SHARE, NODE_ROUTE, NODE_STATUS, NODE_NEIGHBOURS };
 // What it said about itself (Ask status): the row that asks, the note and the
 // card under it, and the answer they show.
 static lv_obj_t *s_nd_ask, *s_nd_ask_note, *s_nd_told;
@@ -386,7 +386,10 @@ void UITask::buildNode() {
 
   s_nd_ask = nullptr;
   if (contact && e.has_key) {
-    s_nd_ask = actionRow(group(info, TR("ITS STATUS")), "", onNodeAction, (void*)(uintptr_t)NODE_STATUS);
+    lv_obj_t* g = group(info, TR("ITS STATUS"));
+    if (e.type == ADV_TYPE_REPEATER)
+      actionRow(g, i18n::Join(LV_SYMBOL_LIST "  ", TR("Its neighbours")), onNodeAction, (void*)(uintptr_t)NODE_NEIGHBOURS);
+    s_nd_ask = actionRow(g, "", onNodeAction, (void*)(uintptr_t)NODE_STATUS);
     s_nd_ask_note = noteLabel(info, "");
     s_nd_told = infoCard(info);
     s_nd_told_seq = -1;
@@ -535,6 +538,7 @@ void UITask::nodeAction(uint8_t action) {
         lv_obj_scroll_to_y(lv_obj_get_parent(card), lv_obj_get_y(card), LV_ANIM_ON);
       }
       break;
+    case NODE_NEIGHBOURS: neighboursPopup(e.pub_key, e.name); break;
     case NODE_FAV:
       if (contactctl::setFavourite(e.pub_key, !e.fav)) {   // in place: the list stays where it was scrolled
         e.fav = !e.fav;

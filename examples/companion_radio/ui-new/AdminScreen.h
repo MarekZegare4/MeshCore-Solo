@@ -24,6 +24,7 @@
 #include "../TextFit.h"
 #include "FullscreenMsgView.h"
 #include "TabBar.h"
+#include "NeighboursView.h"
 #include "PopupMenu.h"           // "Start OTA" / "Reboot" confirmation
 #include "RadioParamsEditor.h"   // DigitEditor + stepSF/stepBW/stepCR -- same widgets Settings/Repeater use locally
 
@@ -53,6 +54,7 @@ class AdminScreen : public UIScreen {
   DigitEditor _freq_ed;         // K_RADIO_FREQ's digit-cursor editor
 
   FullscreenMsgView _reply_view;
+  NeighboursView    _neighbours;   // Routing > Neighbours, over the tabs
 
   // Reboot / Start OTA confirmation (admin::confirmPrompt()).
   PopupMenu _confirm;
@@ -91,6 +93,7 @@ class AdminScreen : public UIScreen {
   }
 
   void activateField(const admin::Field& f) {
+    if (f.kind == admin::K_NEIGHBOURS) { _neighbours.open(_task, S().target().id.pub_key); return; }
     const char* prompt = admin::confirmPrompt(f);
     if (prompt) {
       _pending_confirm_field = &f;
@@ -122,6 +125,7 @@ public:
     _tab = 0;
     _row_sel = _row_scroll = 0;
     _login_kb = _kb_active = _value_editing = _showing_reply = false;
+    _neighbours.close();
     _confirm.active = false;
     _pending_confirm_field = nullptr;
   }
@@ -182,6 +186,7 @@ public:
       if (st != AdminSession::LOGGING_IN) return 500;
       return waiting(display, TR("Logging in"));
     }
+    if (_neighbours.active()) return _neighbours.render(display);
     if (_showing_reply) return _reply_view.render(display, S().target().name, S().reply(), false, false);
     if (_kb_active) return kb().render(display);
     if (st == AdminSession::WAITING) {
@@ -192,7 +197,7 @@ public:
     }
 
     tabbar::draw(display, admin::TAB_LABELS, admin::TAB_COUNT, _tab);
-    int n = admin::rowCount(_tab);
+    int n = admin::rowCount(_tab, S().target().type);
     int mq_delay = 0;
     drawList(display, n, _row_sel, _row_scroll, [&](int i, int y, bool sel, int reserve) {
       drawRowSelection(display, y, sel, reserve);
@@ -225,10 +230,12 @@ public:
                               S().state() != AdminSession::IDLE && S().state() != AdminSession::NEED_PASSWORD &&
                               S().state() != AdminSession::LOGGING_IN && S().state() != AdminSession::WAITING; }
   char stepKey() override {
+    if (_neighbours.active()) return _neighbours.stepKey();
     if (!listInFront()) return KEY_DOWN;
-    return _row_sel + 1 < admin::rowCount(_tab) ? KEY_DOWN : KEY_RIGHT;
+    return _row_sel + 1 < admin::rowCount(_tab, S().target().type) ? KEY_DOWN : KEY_RIGHT;
   }
   char stepBackKey() override {
+    if (_neighbours.active()) return _neighbours.stepBackKey();
     if (!listInFront()) return KEY_UP;
     return _row_sel > 0 ? KEY_UP : KEY_LEFT;
   }
@@ -258,6 +265,7 @@ public:
     }
     if (st == AdminSession::IDLE || st == AdminSession::NEED_PASSWORD) return true;   // poll() leaves shortly
 
+    if (_neighbours.active()) return _neighbours.handleInput(c);
     if (_showing_reply) {
       if (_reply_view.handleInput(c) != FullscreenMsgView::NONE) _showing_reply = false;   // any close returns here
       return true;
@@ -313,7 +321,7 @@ public:
     if (c == KEY_CANCEL) { returnToOrigin(); return true; }
     if (keyIsPrev(c)) { tabbar::turn(_task->getDisplay(), admin::TAB_LABELS, _tab, -1); _tab = (_tab + admin::TAB_COUNT - 1) % admin::TAB_COUNT; _row_sel = _row_scroll = 0; return true; }
     if (keyIsNext(c)) { tabbar::turn(_task->getDisplay(), admin::TAB_LABELS, _tab, +1); _tab = (_tab + 1) % admin::TAB_COUNT;                    _row_sel = _row_scroll = 0; return true; }
-    int n = admin::rowCount(_tab);
+    int n = admin::rowCount(_tab, S().target().type);
     if (c == KEY_UP)   { _row_sel = (_row_sel > 0) ? _row_sel - 1 : n - 1; return true; }
     if (c == KEY_DOWN) { _row_sel = (_row_sel < n - 1) ? _row_sel + 1 : 0; return true; }
     if (c == KEY_ENTER) { activateField(admin::field(_tab, _row_sel)); return true; }

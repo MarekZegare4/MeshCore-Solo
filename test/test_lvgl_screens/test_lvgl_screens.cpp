@@ -45,14 +45,19 @@ void open(FakeNode& n, const std::string& name) {
   ASSERT_EQ(screen(), "node") << name;
 }
 
-// Every text in view as tall as its letters: none cut at the bottom.
+// Every text in view as tall as its letters, and no taller than what holds it:
+// none cut at the top or the bottom.
 void whole() {
   auto walk = [](lv_obj_t* o, void*) -> lv_obj_tree_walk_res_t {
     if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
     if (lv_obj_check_type(o, &lv_label_class) && lv_obj_is_visible(o) && *lv_label_get_text(o))
       EXPECT_GE(lv_obj_get_content_height(o), lv_font_get_line_height(lv_obj_get_style_text_font(o, LV_PART_MAIN))) << lv_label_get_text(o);
+    lv_obj_t* in = lv_obj_get_parent(o);
+    if (lv_obj_check_type(o, &lv_label_class) && lv_obj_is_visible(o) && *lv_label_get_text(o) && !lv_obj_has_flag(in, LV_OBJ_FLAG_SCROLLABLE))
+      EXPECT_LE(lv_obj_get_height(o), lv_obj_get_height(in)) << lv_label_get_text(o);
     return LV_OBJ_TREE_WALK_NEXT;
   };
+  lv_obj_tree_walk(lv_screen_active(), walk, nullptr);
   lv_obj_tree_walk(lv_layer_top(), walk, nullptr);
 }
 
@@ -466,6 +471,66 @@ TEST(LvglScreens, ARepeaterAdministered) {
     tapAt(23, 19);
     EXPECT_EQ(screen(), "admin-pick");
   });
+}
+
+// A repeater's neighbours, from its node page and from Admin: the order, the
+// next page, nothing told.
+TEST(LvglScreens, WhomARepeaterHears) {
+  for (bool polish : { false, true }) {
+    with(polish ? "neighbours pl" : "neighbours", [&] {
+      inPolish(polish);
+      const std::string lang = polish ? "-pl" : "";
+      FakeNode hill(410, "ZS-Warszewo-Północna"), far(411, "Świętosława Ćwierćnuta z Gór"), near(412, "Turbacz");
+      ASSERT_EQ(hill.add(), RESP_OK);
+      hill.advert(ADV_REPEATER, 49.55, 20.33);
+      far.advert(ADV_REPEATER, 49.30, 19.95);
+      near.advert(ADV_REPEATER, 49.54, 20.11);
+      pass(1000);
+      ASSERT_EQ(far.add(), RESP_OK);
+      ASSERT_EQ(near.add(), RESP_OK);
+      hill.asked = neighbourhood({ { far.key(), 45 * 60, -51 }, { near.key(), 90, 50 } }, 40);
+      openScreen("nearby");
+      tap("ZS-Warszewo-Północna");
+      ASSERT_EQ(screen(), "node");
+      sim_scroll(120);
+      pass(400, 20);
+      tap(polish ? "Jego sąsiedzi" : "Its neighbours");
+      hill.serve(3000);
+      pass(500, 20);
+      EXPECT_TRUE(there("Turbacz"));
+      EXPECT_TRUE(there("12.5 dB"));
+      EXPECT_TRUE(there(polish ? "1m temu" : "1m ago"));
+      whole();
+      shot("summary-neighbours" + lang);
+      ASSERT_EQ(ui_task.core().neighbours.count(), 14);
+      for (int i = 0; i < 12; i++) sim_scroll(80);
+      pass(500, 20);
+      shot("summary-neighbours-more" + lang);
+      tap(polish ? "Jeszcze 26" : "26 more");
+      hill.serve(3000);
+      EXPECT_EQ(ui_task.core().neighbours.count(), 28);
+      tap(polish ? "Słyszany" : "Heard");
+      hill.serve(3000);
+      pass(500, 20);
+      whole();
+      shot("summary-neighbours-latest" + lang);
+      hill.answer = false;
+      tap(polish ? "Sygnał" : "Signal");
+      for (int i = 0; i < 6; i++) { pass(10000, 50); cli("screen on"); }
+      pass(500, 20);
+      EXPECT_TRUE(there(polish ? "Zapytaj ponownie" : "Ask again"));
+      whole();
+      shot("summary-neighbours-no-reply" + lang);
+      hill.answer = true;
+      hill.asked = neighbourhood({}, 0);
+      tap(polish ? "Zapytaj ponownie" : "Ask again");
+      hill.serve(3000);
+      pass(500, 20);
+      whole();
+      shot("summary-neighbours-none" + lang);
+    });
+    if (HasFatalFailure()) return;
+  }
 }
 
 TEST(LvglScreens, AdminTurnedAway) {

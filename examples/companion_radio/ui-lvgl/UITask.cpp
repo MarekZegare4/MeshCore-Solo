@@ -316,6 +316,7 @@ static constexpr uint32_t SOS_HOLD_MS = 5000;    // the top button held: the SOS
 #include "PerfTest.h"   // -D UI_PERF_TEST only: draw profiles and control timing
 
 
+static void neighboursPoll(UiCore& core, bool imperial);   // NeighboursView.h
 void UITask::loop() {
   if (lvport::s_mirror && millis() - lvport::s_mirror_ms > 60000) {   // the live view gone
     free(lvport::s_mirror);
@@ -543,6 +544,7 @@ void UITask::pollScreen() {
   if (_screen == SCR_WIFI) pollWifiScan();
   if (_screen == SCR_STORAGE) pollStorage();
   if (_screen == SCR_ADMIN) adminPoll();
+  neighboursPoll(*_core, _prefs && _prefs->units_imperial);
   if (_screen == SCR_ROUTE && _next_route.due(200)) {
     routePoll();
   }
@@ -819,7 +821,7 @@ static void bannerBuild() {
   lv_obj_set_flex_grow(col, 1);
   lv_obj_set_style_pad_row(col, 1, 0);
   s_banner_title = label(col, "", THEME_FONT_BODY, theme::TEXT);
-  lv_label_set_long_mode(s_banner_title, LV_LABEL_LONG_MODE_DOTS);
+  oneLine(s_banner_title);
   lv_obj_set_width(s_banner_title, LV_PCT(100));
   s_banner_text = label(col, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
   lv_label_set_long_mode(s_banner_text, LV_LABEL_LONG_MODE_DOTS);   // (LONG_DOT cuts at the max height)
@@ -1726,6 +1728,7 @@ static void onFactoryReset(lv_event_t* e) { s_ui->factoryResetStep((int)(uintptr
 #include "MapScreen.h"
 #include "Chart.h"
 #include "ProfileView.h"
+#include "NeighboursView.h"
 #include "NavMap.h"
 #include "RouteMap.h"
 #include "GalleryScreen.h"

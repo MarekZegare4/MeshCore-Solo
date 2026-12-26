@@ -826,7 +826,7 @@ lv_obj_t* UITask::navPopupPanel(const char* title, bool full, bool bottom) {
   lv_obj_set_scrollable(hdr, false);
   lv_obj_set_size(hdr, LV_PCT(100), 28);
   lv_obj_t* t = label(hdr, title, THEME_FONT_TITLE, theme::TEXT);
-  lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
+  oneLine(t);
   lv_obj_set_width(t, 230);
   lv_obj_align(t, LV_ALIGN_LEFT_MID, 0, 0);
   headerButton(hdr, LV_SYMBOL_CLOSE, onNavPopupClose, 0, NULL);

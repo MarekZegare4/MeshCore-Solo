@@ -316,6 +316,8 @@ public:
   // answered to the app as before. False when not sent.
   typedef void (*AnswerCallback)(const uint8_t* data, uint8_t len);
   bool sendUiRequest(const uint8_t* pub_key, uint8_t req_type, AnswerCallback cb, uint32_t* est_timeout);
+  // One with a body of its own (Neighbours), its type first.
+  bool sendUiRequest(const uint8_t* pub_key, const uint8_t* body, uint8_t len, AnswerCallback cb, uint32_t* est_timeout);
   void clearPingResult(uint32_t tag);
   PingResult* getPingResult(uint32_t tag);
 

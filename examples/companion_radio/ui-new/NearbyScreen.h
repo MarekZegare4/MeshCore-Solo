@@ -7,6 +7,7 @@
 #include "NavView.h"
 #include "TabBar.h"
 #include "NodeStatusView.h"
+#include "NeighboursView.h"
 #include "NameFind.h"
 
 // ── Path (Nodes > a contact > Path) ───────────────────────────────────────────
@@ -323,7 +324,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   // ── action-menu actions (matched by id, not by row index) ────────────────────
   enum Action : uint8_t { ACT_NAV, ACT_PING, ACT_WAYPOINT, ACT_LOCATOR,
                           ACT_ADD, ACT_DELETE, ACT_FAV, ACT_PIN, ACT_ADMIN, ACT_SORT, ACT_SCAN, ACT_MAP,
-                          ACT_TELEM, ACT_RESET_PATH, ACT_SHARE, ACT_ROUTE, ACT_FLOW, ACT_STATUS, ACT_FIND };
+                          ACT_TELEM, ACT_RESET_PATH, ACT_SHARE, ACT_ROUTE, ACT_FLOW, ACT_STATUS, ACT_NEIGHBOURS, ACT_FIND };
 
   // Set by UITask::pickAdminTarget() (Tools > Admin, which is remote-only):
   // while true, ENTER on an eligible row (a stored repeater/room contact) hands
@@ -341,6 +342,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   uint8_t _route_filter = F_ALL;   // the filter to restore after the pick
   uint8_t _route_key[PUB_KEY_SIZE];
   NodeStatusView _status;   // Ask status, over the detail
+  NeighboursView _neighbours;   // a repeater's, the same
   // Find: the list by a part of the name, of every type (the tabs give way to
   // it); Back ends it. A repeater pick starts with none of its own and gives
   // the one it was started under back.
@@ -381,7 +383,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   uint8_t   _delete_key[PUB_KEY_SIZE];   // ...about this one: the list may move meanwhile
   bool      _delete_msgs = false;        // ...which can have messages: asked what goes
 
-  Action  _menu_actions[18];  // parallel to _menu rows — stable action ids
+  Action  _menu_actions[20];  // parallel to _menu rows — stable action ids
   int     _menu_action_count;
   char    _sort_label[16];    // dynamic label for the Sort row
 
@@ -691,6 +693,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     if (has_key) add(TR("Ping"),          ACT_PING);
     ContactInfo* ci = (is_contact && has_key) ? the_mesh.lookupContactByPubKey(e->pub_key, PUB_KEY_SIZE) : nullptr;
     if (ci) add(TR("Ask its status"), ACT_STATUS);
+    if (ci && ci->type == ADV_TYPE_REPEATER) add(TR("Its neighbours"), ACT_NEIGHBOURS);
     if (has_gps) add(TR("Save waypoint"), ACT_WAYPOINT);
     // Only a position is needed: with an identity prefix this becomes a person
     // target that follows them, without one a place target pinned where they were.
@@ -785,6 +788,13 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
         if (!e || !e->has_key) break;
         _status.open(_task, e->pub_key, e->name);
         if (_source == SRC_STORED) _detail = true;   // Back from it lands on the node
+        break;
+      }
+      case ACT_NEIGHBOURS: {
+        const Entry* e = selected();
+        if (!e || !e->has_key) break;
+        _neighbours.open(_task, e->pub_key);
+        if (_source == SRC_STORED) _detail = true;
         break;
       }
       case ACT_WAYPOINT: saveSelectedWaypoint(); break;
@@ -1404,6 +1414,7 @@ public:
     _pick_admin_target = false;   // stale pick-mode from a previous visit shouldn't linger
     _route.close();
     _status.close();
+    _neighbours.close();
     if (_route_pick) { _filter = _route_filter; memcpy(_find.text, _route_find, sizeof(_route_find)); }   // left in the middle of it
     _route_pick = false;
     if (_find.on()) _filter = _find_filter;
@@ -1439,6 +1450,7 @@ public:
     // ── path view (over the detail) ──────────────────────────────────────────
     if (_route.active()) return _route.render(display);
     if (_status.active()) return _status.render(display);
+    if (_neighbours.active()) return _neighbours.render(display);
 
     // ── navigate-to-node view ────────────────────────────────────────────────
     if (_nav && _sel < _count) {
@@ -1633,12 +1645,14 @@ public:
   // One button: a click walks the list, then on to the next filter; on the map
   // it goes from node to node.
   char stepKey() override {
+    if (_neighbours.active()) return _neighbours.stepKey();
     if (_confirm.active || _ping_menu.active || _menu.active || _detail || _status.active()) return KEY_DOWN;
     if (_map) return KEY_RIGHT;
     if (_route_pick || _pick_admin_target) return KEY_DOWN;
     return _sel + 1 < _count || _find.on() ? KEY_DOWN : KEY_RIGHT;
   }
   char stepBackKey() override {
+    if (_neighbours.active()) return _neighbours.stepBackKey();
     if (_confirm.active || _ping_menu.active || _menu.active || _detail || _status.active()) return KEY_UP;
     if (_map) return KEY_LEFT;
     if (_route_pick || _pick_admin_target) return KEY_UP;
@@ -1660,6 +1674,7 @@ public:
     }
 
     if (_status.active()) return _status.handleInput(c);
+    if (_neighbours.active()) return _neighbours.handleInput(c);
 
     // ── navigate-to-node view — any nav key returns to detail ─────────────────
     if (_nav) {

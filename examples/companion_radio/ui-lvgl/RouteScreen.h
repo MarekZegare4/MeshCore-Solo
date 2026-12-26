@@ -104,7 +104,7 @@ static lv_obj_t* routeRow(lv_obj_t* list, int h, const char* num, const char* na
   lv_obj_t* n = label(r, num, THEME_FONT_BODY, theme::ACCENT);
   lv_obj_set_width(n, 14);
   lv_obj_t* nm = label(r, name, THEME_FONT_BODY, name_col);
-  lv_label_set_long_mode(nm, LV_LABEL_LONG_MODE_DOTS);
+  oneLine(nm);
   lv_obj_set_width(nm, 1);
   lv_obj_set_flex_grow(nm, 1);
   if (right && right[0]) label(r, right, THEME_FONT_SMALL, right_col);

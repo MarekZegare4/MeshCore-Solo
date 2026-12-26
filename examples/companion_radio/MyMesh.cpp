@@ -1246,10 +1246,16 @@ int MyMesh::sendDiscoveryReq(ContactInfo& recipient, uint32_t& tag, uint32_t& es
 }
 
 bool MyMesh::sendUiRequest(const uint8_t* pub_key, uint8_t req_type, AnswerCallback cb, uint32_t* est_timeout) {
+  uint8_t body[9] = { req_type };             // as BaseChatMesh::sendRequest(req_type)
+  getRNG()->random(&body[5], 4);              // random blob to help make packet-hash unique
+  return sendUiRequest(pub_key, body, sizeof(body), cb, est_timeout);
+}
+
+bool MyMesh::sendUiRequest(const uint8_t* pub_key, const uint8_t* body, uint8_t len, AnswerCallback cb, uint32_t* est_timeout) {
   ContactInfo* recipient = lookupContactByPubKey(pub_key, PUB_KEY_SIZE);
   if (!recipient) return false;
   uint32_t tag, est;
-  if (sendRequest(*recipient, req_type, tag, est) == MSG_SEND_FAILED) return false;
+  if (sendRequest(*recipient, body, len, tag, est) == MSG_SEND_FAILED) return false;
   _ui_request = tag;
   memcpy(_ui_request_key, pub_key, sizeof(_ui_request_key));
   _answer_cb = cb;

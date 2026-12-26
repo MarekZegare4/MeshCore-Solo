@@ -30,6 +30,7 @@ for what you can do with it:
 | Navigate | Distance and bearing to the node; follows it if it shares its position live |
 | Ping | Sends a ping and shows the round trip time and SNR |
 | Ask its status | Asks a contact for its battery, sensors and position (below) |
+| Its neighbours | The repeaters a repeater hears, and how well (below) |
 | Save waypoint, Set as target | Its position as a waypoint, or as the [Locator](./navigation.md#locator) target |
 | Fav, Pin to dial | Favourite, or a place on the Favourites page |
 | Telem | What this contact may ask for: None, Status, Stat+loc, Stat+sens, All. Shown when a [Privacy](./settings.md#privacy) setting is **Allowed** |
@@ -109,6 +110,26 @@ it says nothing, so **No reply** can mean that, or that it is out of reach.
 
 > [!NOTE]
 > **Wio Tracker L2:** **Ask now** in the node's card, under **Its status**.
+
+## Its neighbours
+
+**Its neighbours** in a repeater's options lists the repeaters it hears
+directly, with no other in between: each one's name, its signal at that
+repeater in dB, and how long ago it was heard. The same list is in **Admin ›
+Routing › Neighbours**.
+
+**Left / Right** puts the best **Signal** or the last **Heard** first.
+**Enter** on a neighbour shows it in full, with the distance and direction from
+the repeater when you know the position of both. One that isn't in your contacts
+shows as "?" and the start of its key. The list comes some 14 at a time; **more...**
+at its end asks for the next ones.
+
+As with the status, the repeater only answers when you are logged in to it (a
+guest login is enough). It only lists those whose advert it heard since it
+started.
+
+> [!NOTE]
+> **Wio Tracker L2:** **Its neighbours** in the node's card, under **Its status**.
 
 ## Path and trace
 
@@ -202,7 +223,8 @@ next time), then choose a field:
 
 - **System**: name, owner info, admin password.
 - **Radio**: frequency, bandwidth, spreading factor, coding rate, TX power.
-- **Routing**: repeat on/off, advert intervals, max hops.
+- **Routing**: repeat on/off, advert intervals, max hops, and a repeater's neighbours
+  (above).
 - **Actions**: send an advert, sync its clock, reboot, start OTA, or any
   [CLI command](../cli_commands.md).
 

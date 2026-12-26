@@ -21,7 +21,7 @@
 
 namespace admin {
 
-enum Kind : uint8_t { K_TEXT, K_ONOFF, K_NUMBER, K_RADIO_FREQ, K_RADIO_BW, K_RADIO_SF, K_RADIO_CR };
+enum Kind : uint8_t { K_TEXT, K_ONOFF, K_NUMBER, K_RADIO_FREQ, K_RADIO_BW, K_RADIO_SF, K_RADIO_CR, K_NEIGHBOURS };
 
 struct Field {
   const char* label;   // TRN(): i18n::tr() where it is drawn
@@ -35,7 +35,7 @@ struct Field {
   bool isCustom() const  { return !get_cmd && !set_prefix; }
   bool isAction() const  { return get_cmd && !set_prefix; }
   bool isSetOnly() const { return !get_cmd && set_prefix; }
-  bool isRadio() const   { return kind >= K_RADIO_FREQ; }
+  bool isRadio() const   { return kind >= K_RADIO_FREQ && kind <= K_RADIO_CR; }
 };
 
 enum Tab : uint8_t { TAB_SYSTEM, TAB_RADIO, TAB_ROUTING, TAB_ACTIONS, TAB_COUNT };
@@ -61,6 +61,7 @@ static const Field ROUTING_FIELDS[] = {
   { TRN("Advert interval (min)"),     "get advert.interval",       "set advert.interval",       K_NUMBER, 0, 240, 2 },
   { TRN("Flood advert interval (h)"), "get flood.advert.interval", "set flood.advert.interval", K_NUMBER, 0, 168, 1 },
   { TRN("Max hops"),                  "get flood.max",             "set flood.max",             K_NUMBER, 0, 64, 1 },
+  { TRN("Neighbours"),                "neighbors",                 nullptr,                     K_NEIGHBOURS },   // the frontend's own view (Neighbours.h); last: a room keeps none
 };
 static const Field ACTION_FIELDS[] = {
   { TRN("Send advert"),          "advert",         nullptr },
@@ -74,11 +75,11 @@ static const Field ACTION_FIELDS[] = {
   { TRN("Custom command..."),    nullptr,          nullptr },
 };
 
-static int rowCount(int tab) {
+static int rowCount(int tab, uint8_t node_type = ADV_TYPE_REPEATER) {
   switch (tab) {
     case TAB_SYSTEM:  return sizeof(SYSTEM_FIELDS) / sizeof(Field);
     case TAB_RADIO:   return sizeof(RADIO_FIELDS) / sizeof(Field);
-    case TAB_ROUTING: return sizeof(ROUTING_FIELDS) / sizeof(Field);
+    case TAB_ROUTING: return sizeof(ROUTING_FIELDS) / sizeof(Field) - (node_type == ADV_TYPE_REPEATER ? 0 : 1);
     default:          return sizeof(ACTION_FIELDS) / sizeof(Field);
   }
 }

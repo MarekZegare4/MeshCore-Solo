@@ -404,4 +404,76 @@ TEST(Walk, TheDaylightFitsTheScreen) {
   }
 }
 
+// Nodes > a repeater > Its neighbours: both orders, one in full, the last page.
+TEST(Walk, TheNeighboursFitTheScreen) {
+  std::filesystem::remove_all(DATA);
+  for (bool polish : { false, true }) {
+    device(polish ? "neighbours pl" : "neighbours", [&] {
+      pass(9000);
+      inPolish(polish);
+      const std::string lang = polish ? "-pl" : "";
+      auto press = [](const char* k) { cli("screen on"); ASSERT_EQ(cli(std::string("key ") + k), "OK"); pass(1500, 50); };
+      FakeNode hill(410, "Wzgórze Lubań"), far(411, "Świętosława Ćwierćnuta"), near(412, "Turbacz");
+      hill.advert(ADV_REPEATER, 49.55, 20.33);
+      far.advert(ADV_REPEATER, 49.30, 19.95);
+      near.advert(ADV_REPEATER, 49.54, 20.11);
+      pass(1000);
+      ASSERT_EQ(hill.add(), RESP_OK);
+      ASSERT_EQ(far.add(), RESP_OK);
+      ASSERT_EQ(near.add(), RESP_OK);
+      hill.asked = neighbourhood({ { far.key(), 45 * 60, -51 }, { near.key(), 90, 50 } }, 40);
+      cli("screen on");
+      ASSERT_EQ(cli("open admin " + hill.hex()), "OK");
+      ui_task.core().admin.login("password");
+      hill.serve(2000);
+      cli("screen on");
+      ASSERT_EQ(cli("open admin " + hill.hex()), "OK");   // logged in now: no keyboard
+      pass(1500, 50);
+      press("right"); press("right"); press("up");   // Routing, its last row
+      fits("neighbours-row" + lang);
+      press("enter");
+      shot("neighbours-asking" + lang);
+      hill.serve(3000);
+      cli("screen on");
+      pass(1500, 50);
+      fits("neighbours" + lang);
+      ASSERT_EQ(ui_task.core().neighbours.count(), 14);
+      press("up");
+      fits("neighbours-more" + lang);
+      press("down");
+      press("enter");
+      fits("neighbours-one" + lang);
+      press("cancel");
+      press("right");
+      hill.serve(3000);
+      cli("screen on");
+      pass(1500, 50);
+      fits("neighbours-latest" + lang);
+      hill.answer = false;
+      press("left");
+      for (int i = 0; i < 6; i++) { pass(10000); cli("screen on"); }
+      pass(1500, 50);
+      fits("neighbours-no-reply" + lang);
+      hill.answer = true;
+      hill.asked = neighbourhood({}, 0);
+      press("enter");
+      hill.serve(3000);
+      cli("screen on");
+      pass(1500, 50);
+      fits("neighbours-none" + lang);
+      // A weak one by a long name: the name cut, never the figure.
+      hill.asked = neighbourhood({ { far.key(), 45 * 60, -51 }, { near.key(), 90, 50 } }, 2);
+      press("enter");
+      hill.serve(3000);
+      cli("screen on");
+      pass(1500, 50);
+      fits("neighbours-weak" + lang);
+      bool whole = false;
+      for (const SimText& t : sim_texts_shown()) whole = whole || (t.s.find("-12.8") != std::string::npos && t.s.find("dB") != std::string::npos);
+      EXPECT_TRUE(whole);
+    });
+    if (HasFatalFailure()) return;
+  }
+}
+
 FIRMWARE_TEST_MAIN_NO_DEVICE()

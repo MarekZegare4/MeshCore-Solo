@@ -181,9 +181,9 @@ void UITask::buildAdmin() {
   lv_obj_set_hidden(s_status, true);
 
   s_list = scrollList(body);
-  for (int i = 0; i < admin::rowCount(s_tab); i++) {
+  for (int i = 0; i < admin::rowCount(s_tab, S.target().type); i++) {
     const admin::Field& f = admin::field(s_tab, i);
-    const char* hint = f.isCustom() ? TR("Any CLI command") : f.isAction() ? nullptr
+    const char* hint = f.kind == admin::K_NEIGHBOURS ? TR("Repeaters it hears") : f.isCustom() ? TR("Any CLI command") : f.isAction() ? nullptr
                      : f.isSetOnly() ? TR("Set a new one") : TR("Tap to read and change");
     lv_obj_t* row = listRow(s_list, i18n::tr(f.label), hint, onAdminRow, (void*)(uintptr_t)i);
     if (f.isAction() && admin::confirmPrompt(f))
@@ -229,8 +229,9 @@ void UITask::adminCancelWait() {
 void UITask::adminRow(int row) {
   using namespace adminview;
   AdminSession& S = _core->admin;
-  if (S.state() != AdminSession::READY || row < 0 || row >= admin::rowCount(s_tab)) return;
+  if (S.state() != AdminSession::READY || row < 0 || row >= admin::rowCount(s_tab, S.target().type)) return;
   const admin::Field& f = admin::field(s_tab, row);
+  if (f.kind == admin::K_NEIGHBOURS) { neighboursPopup(S.target().id.pub_key, S.target().name); return; }
   const char* prompt = admin::confirmPrompt(f);
   if (prompt) {   // takes the node out of service for a while: ask first
     s_confirm = &f;

@@ -1,4 +1,5 @@
 #pragma once
+#include "Favourites.h"
 #include "../TextFit.h"
 // Conversation-level helpers shared by the messages screens (ui-new's
 // Messages, ui-lvgl's Chats / thread): per-contact notification and melody

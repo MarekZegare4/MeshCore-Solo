@@ -78,6 +78,13 @@ static lv_obj_t* label(lv_obj_t* parent, const char* text, const lv_font_t* font
   lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
   return l;
 }
+
+// One line, "..." where it runs out: on its own LONG_MODE_DOTS goes on to more
+// lines while its height is the text's.
+static void oneLine(lv_obj_t* lbl) {
+  lv_label_set_long_mode(lbl, LV_LABEL_LONG_MODE_DOTS);
+  lv_obj_set_height(lbl, lv_font_get_line_height(lv_obj_get_style_text_font(lbl, LV_PART_MAIN)));
+}
 // Whether label `l` holds `text`. A LV_LABEL_LONG_MODE_DOTS one that's cut short
 // has the "..." written into its own copy of the text, the bytes they cover
 // kept aside (lv_label_set_dots): it's read back past them.

@@ -29,6 +29,7 @@
 #include "SunMath.h"
 #include "Telemetry.h"
 #include "NodeStatus.h"
+#include "Neighbours.h"
 #include "PingEngine.h"
 #include "PathEditor.h"
 #include "CourseEngine.h"
@@ -102,6 +103,7 @@ public:
     course.loop();
     live_share.loop();
     node_status.loop();
+    neighbours.loop();
     locator.loop();
     trail.loop();
 #if FEAT_ROUTES
@@ -182,6 +184,7 @@ public:
   // ── Engines ───────────────────────────────────────────────────────────────
   ClockEngine clock;        // alarm / countdown / ring
   NodeStatus  node_status;  // another node's battery, uptime, sensors, asked for
+  Neighbours  neighbours;   // whom a repeater hears, asked for
   PingEngine  ping;         // single in-flight ping / trace + last result
   PathEditor  route;        // route to a node: edit, trace out and back, save
   Compass     compass;      // which way the device faces, on a board with a magnetometer

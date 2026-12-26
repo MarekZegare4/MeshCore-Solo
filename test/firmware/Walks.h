@@ -1,7 +1,10 @@
 #pragma once
 // What the walks (test_firmware_walk, test_lvgl_walk) share: the device full
 // of long names, the Polish texts, and what is said to it meanwhile.
+#include <algorithm>
 #include <cstdlib>
+#include <functional>
+#include <vector>
 
 #include "FakeNode.h"
 #include "LangPacks.h"
@@ -12,6 +15,35 @@ namespace fw {
 inline uint32_t env(const char* name, uint32_t otherwise) { const char* v = getenv(name); return v ? (uint32_t)atol(v) : otherwise; }
 
 inline const uint32_t HELD_FROM = 1790000000;   // where a walk's clock starts (sim_hold_clock)
+
+// What a repeater tells of its neighbours (simple_repeater's
+// REQ_TYPE_GET_NEIGHBOURS), for FakeNode::asked: those, and others nobody
+// knows up to `total`, in the order asked for, as many as one answer holds.
+struct Heard { const uint8_t* key; uint32_t secs; int8_t snr_x4; };
+inline std::function<std::vector<uint8_t>(const std::vector<uint8_t>&)> neighbourhood(std::vector<Heard> of, int total) {
+  struct One { std::vector<uint8_t> key; uint32_t secs; int8_t snr; };
+  std::vector<One> all;
+  for (const Heard& h : of) all.push_back({ { h.key, h.key + 32 }, h.secs, h.snr_x4 });
+  for (int i = (int)all.size(); i < total; i++)
+    all.push_back({ std::vector<uint8_t>(32, (uint8_t)(0xC0 + i)), (uint32_t)(i * i * 700), (int8_t)(44 - 3 * i) });
+  return [all](const std::vector<uint8_t>& d) {
+    std::vector<uint8_t> r;
+    if (d.size() < 11 || d[0] != 6 || d[1] != 0) return r;
+    std::vector<One> v = all;
+    if (d[5] == 2) std::stable_sort(v.begin(), v.end(), [](const One& a, const One& b) { return a.snr > b.snr; });
+    else           std::stable_sort(v.begin(), v.end(), [](const One& a, const One& b) { return a.secs < b.secs; });
+    const size_t from = d[3] | d[4] << 8, prefix = d[6];
+    uint16_t n = 0;
+    for (size_t i = from; i < v.size() && n < d[2] && (n + 1) * (prefix + 5) <= 130; i++, n++) {
+      r.insert(r.end(), v[i].key.begin(), v[i].key.begin() + prefix);
+      for (int k = 0; k < 4; k++) r.push_back((uint8_t)(v[i].secs >> 8 * k));
+      r.push_back((uint8_t)v[i].snr);
+    }
+    const uint16_t have = (uint16_t)v.size();
+    r.insert(r.begin(), { (uint8_t)have, (uint8_t)(have >> 8), (uint8_t)n, (uint8_t)(n >> 8) });
+    return r;
+  };
+}
 
 // The Polish texts as the configurator would put them on (tools/i18n.py).
 inline void inPolish(bool on) {
