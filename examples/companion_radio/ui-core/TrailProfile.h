@@ -1,7 +1,8 @@
 #pragma once
-// A trail's height profile, shared by both UIs: the lowest and highest
-// altitude, the climb (rises past 3 m of GPS jitter), and a walk over the
-// points that carry an altitude with the distance covered to each. Duck-typed
+// What a trail comes to, shared by both UIs: its length, the time in motion,
+// how much of the way had signal (Totals), and its height profile -- the lowest
+// and highest altitude, the climb (rises past 3 m of GPS jitter), a walk over
+// the points that carry an altitude with the distance covered to each. Duck-typed
 // over any store with count() / at(i) whose points have lat_1e6, lon_1e6,
 // flags and alt_m (TrailStore, a saved trail).
 
@@ -25,11 +26,47 @@ private:
   int _last = TRAIL_ALT_NONE;
 };
 
-template <class Store>
-Stats stats(const Store& s) {
+// Fed point by point, in order.
+struct Totals {
+  Stats st;            // the heights
+  float total = 0;     // the trail's length, metres
+  float moving = 0;    // time in motion, seconds (TrailStore::movingSecs())
+  float signal = 0;    // metres on which a repeater had been heard lately...
+  float looked = 0;    // ...of those on which that was looked at
+
+  // The metres from the point before (0: a new segment, a gap in the recording).
+  float feed(const TrailPoint& p) {
+    float m = 0;
+    if (_have && !(p.flags & TRAIL_FLAG_SEG_START)) {
+      m = TrailStore::haversineMeters(_prev.lat_1e6, _prev.lon_1e6, p.lat_1e6, p.lon_1e6);
+      total += m;
+      moving += TrailStore::movingSecs(_prev, p, m);
+      if (p.flags & TRAIL_FLAG_SIGNAL_KNOWN) looked += m;
+      if (p.flags & TRAIL_FLAG_SIGNAL) signal += m;
+    }
+    _have = true; _prev = p;
+    if (p.alt_m != TRAIL_ALT_NONE) st.add(p.alt_m);
+    return m;
+  }
+  // km/h while in motion.
+  float speed() const { return moving >= 1 ? total / moving * 3.6f : 0; }
+  int signalPct() const { return looked > 0 ? (int)(signal * 100 / looked + 0.5f) : 0; }
+private:
+  bool _have = false;
+  TrailPoint _prev;
+};
+
+// The recorded trail's, up to where it is now.
+inline Totals totals(const TrailStore& s) {
+  Totals t;
+  for (int i = 0; i < (int)s.countNow(); i++) t.feed(s.pointNow(i));
+  return t;
+}
+
+// Its heights alone: no distances to work out.
+inline Stats heights(const TrailStore& s) {
   Stats st;
-  for (int i = 0; i < s.count(); i++)
-    if (s.at(i).alt_m != TRAIL_ALT_NONE) st.add(s.at(i).alt_m);
+  for (int i = 0; i < s.count(); i++) if (s.at(i).alt_m != TRAIL_ALT_NONE) st.add(s.at(i).alt_m);
   return st;
 }
 
@@ -50,20 +87,30 @@ void walk(const Store& s, Fn fn) {
 // most K samples, the stats of all of them. Fed point by point; when full,
 // every other sample goes and only every second one after is kept, so the
 // samples stay spread over the whole trail.
-struct Sampler {
+struct Sampler : Totals {
   static const int K = 128;
   float dist[K];      // metres from the start
   int16_t alt[K];
   int n = 0;
-  float total = 0;    // the trail's length, metres
-  Stats st;
+  int points = 0;     // all it was fed
+  static const int RUNS = 32;
+  float run[RUNS];    // where the signal came, went, came...: metres from the start
+  int runs = 0;
 
   void feed(const TrailPoint& p) {
-    if (_have && !(p.flags & TRAIL_FLAG_SEG_START))
-      total += TrailStore::haversineMeters(_prev_lat, _prev_lon, p.lat_1e6, p.lon_1e6);
-    _have = true; _prev_lat = p.lat_1e6; _prev_lon = p.lon_1e6;
+    const float m = Totals::feed(p);
+    points++;
+    const bool sig = p.flags & TRAIL_FLAG_SIGNAL;
+    if (m > 0 && sig != (bool)(runs & 1)) {
+      if (runs == RUNS) {   // full: the shortest stretch goes in with its neighbours
+        int k = 1;
+        for (int i = 2; i < runs; i++) if (run[i] - run[i - 1] < run[k] - run[k - 1]) k = i;
+        for (int i = k + 1; i < runs; i++) run[i - 2] = run[i];
+        runs -= 2;
+      }
+      run[runs++] = total - m;
+    }
     if (p.alt_m == TRAIL_ALT_NONE) return;
-    st.add(p.alt_m);
     if (_skip++ % _stride) return;
     if (n == K) {   // full: keep every other, take every second from now on
       for (int i = 0; i < K / 2; i++) { dist[i] = dist[2 * i]; alt[i] = alt[2 * i]; }
@@ -77,8 +124,6 @@ struct Sampler {
   void feedAll(const Store& s) { for (int i = 0; i < s.count(); i++) feed(s.at(i)); }
 
 private:
-  bool _have = false;
-  int32_t _prev_lat = 0, _prev_lon = 0;
   int _stride = 1, _skip = 0;
 };
 

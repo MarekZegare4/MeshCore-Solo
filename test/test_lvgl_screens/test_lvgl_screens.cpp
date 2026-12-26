@@ -9,6 +9,7 @@
 #include "SimNet.h"
 #include "MyMesh.h"
 #include "UITask.h"
+#include "../../examples/companion_radio/ui-core/UiCore.h"
 
 extern UITask ui_task;
 
@@ -22,6 +23,8 @@ extern UITask ui_task;
 // WALK_SHOTS=<folder> keeps pictures of the screens it goes through.
 
 using namespace fw;
+
+static const char* const MAP_ICON = "\xEF\x89\xB9";   // UI_SYMBOL_MAP (ui-lvgl/Theme.h)
 
 extern "C" int  sim_ui_show(const char* name);
 extern "C" void sim_wifi_save(const char* ssid, const char* pass);
@@ -948,6 +951,79 @@ TEST(LvglScreens, TheGallery) {
     EXPECT_TRUE(there("3 points"));
     shot("gallery-routes");
   });
+}
+
+// ── What a trail came to ──────────────────────────────────────────────────────
+
+// Stopped in Map tools: its numbers and its chart; saved from there; on the
+// map; the saved one's profile the same card. In Polish too.
+TEST(LvglScreens, TheTrailsSummaryAfterStop) {
+  for (bool polish : { false, true }) {
+    with(polish ? "summary pl" : "summary", [&] {
+      inPolish(polish);
+      const std::string lang = polish ? "-pl" : "";
+      auto facts = [&] {
+        EXPECT_TRUE(there("18.7 km"));
+        EXPECT_TRUE(there("3h10"));
+        EXPECT_TRUE(there("2h40"));
+        EXPECT_TRUE(there(polish ? "W ruchu" : "In motion"));
+        EXPECT_TRUE(there("669 m"));
+        EXPECT_TRUE(there("(6")) << "with signal, of the way";
+        whole();
+      };
+      hike();
+      cli("screen on");
+      openScreen("maptools");
+      shot("summary-tools" + lang);
+      tap(" Stop");
+      facts();
+      shot("summary" + lang);
+      tap(polish ? " Zapisz" : " Save");
+      EXPECT_EQ(filesIn("/trails"), 1);
+      facts();
+      pass(4000, 50);
+      int x, y;
+      ASSERT_TRUE(where(MAP_ICON, x, y));
+      tapAt(x, y);
+      EXPECT_FALSE(there("2h40"));
+      shot("summary-map" + lang);
+      openScreen("maptools");
+      sim_scroll(80);   // its row looks out from under the edge
+      pass(300, 20);
+      tap(polish ? "Podsumowanie" : "Summary");
+      facts();
+      openScreen("maptools");
+      sim_scroll(80);
+      pass(300, 20);
+      shot("summary-tools2" + lang);
+      openScreen("savedtrail0");
+      shot("summary-saved-map" + lang);
+      tap(polish ? " Profil" : " Profile");
+      facts();
+      shot("summary-saved" + lang);
+      ASSERT_TRUE(where(MAP_ICON, x, y));
+      tapAt(x, y);
+      EXPECT_TRUE(there(polish ? " Profil" : " Profile"));
+      tap(polish ? " Profil" : " Profile");
+      cli("trail clear");
+      tap(polish ? " Wczytaj" : " Load");
+      EXPECT_NE(hook("trail"), "0,0");
+
+      // No heights (loaded points without them): the average speed, the signal alone.
+      TrailStore& ts = ui_task.core().trail.store();
+      cli("fakegps off");
+      ts.clear();
+      ts.setActive(true);
+      for (int i = 0; i < 40; i++)
+        ts.addPoint(50000000 + i * 500, 19000000 + i % 2 * 300, 1790000000u + i * 40, 5, TRAIL_ALT_NONE, i < 25 ? TRAIL_FLAGS_SIGNAL : TRAIL_FLAG_SIGNAL_KNOWN);
+      openScreen("maptools");
+      tap(" Stop");
+      EXPECT_TRUE(there(polish ? "Średnio" : "Average"));
+      EXPECT_TRUE(there("(62%)"));
+      whole();
+      shot("summary-flat" + lang);
+    });
+  }
 }
 
 // ── Waypoints ─────────────────────────────────────────────────────────────────

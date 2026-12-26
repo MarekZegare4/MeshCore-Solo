@@ -578,7 +578,7 @@ bool MyMesh::bkWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep) {
       SavedTrails::forEach(sl, [&](const TrailPoint& p, uint32_t i) {
         char b[64];
         snprintf(b, sizeof(b), "[%ld,%ld,%lu,%d,%d]", (long)p.lat_1e6, (long)p.lon_1e6, (unsigned long)p.ts,
-                 (int)p.alt_m, p.flags & TRAIL_FLAG_SEG_START);
+                 (int)p.alt_m, p.flags & TRAIL_FLAGS);
         w.raw(b);
         if ((i & 255) == 255) watchdog::feed();
       });
@@ -870,7 +870,7 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
         memset(&p, 0, sizeof(p));
         p.lat_1e6 = (int32_t)v.at(0).i32(); p.lon_1e6 = (int32_t)v.at(1).i32(); p.ts = (uint32_t)v.at(2).num();
         p.alt_m = (int16_t)v.at(3).i32(TRAIL_ALT_NONE);
-        p.flags = (uint8_t)(v.at(4).i32(0) & TRAIL_FLAG_SEG_START);
+        p.flags = (uint8_t)(v.at(4).i32(0) & TRAIL_FLAGS);
         return p;
       };
       const TrailPoint first = point(pts.at(0));

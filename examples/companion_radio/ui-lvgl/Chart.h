@@ -30,6 +30,8 @@ struct Chart {
   void (*axis)(int v, int step, char* out, size_t n) = nullptr;   // a value up the left
   void (*value)(const Chart& c, int i, char* out, size_t n) = nullptr;   // the pill: the sample...
   void (*where)(const Chart& c, int i, char* out, size_t n) = nullptr;   // ...and where / when
+  int strip_h = 0;          // a strip along the plot's foot, in its scale of distance...
+  void (*strip)(lv_layer_t* layer, const lv_area_t& a) = nullptr;   // ...drawn by this
   const char* under[5] = {};   // along the bottom, first at the left, last at the right
   int16_t mark = -1;           // bars: one drawn in the accent, the rest in `bar`
   uint32_t bar = theme::ACCENT;
@@ -88,8 +90,8 @@ static int textW(const char* t) {
   return sz.x;
 }
 
-// The values up the left of y_top..y_bot and a grid line across to x2 at
-// each; returns where the plot starts. `fmt` writes a value.
+// The values up the left of y_top..y_bot (on a low chart every second or
+// third, so they don't touch) and a grid line across to x2 at each; returns where the plot starts. `fmt` writes a value.
 static int32_t axis(lv_layer_t* layer, int32_t x1, int32_t x2, int32_t y_top, int32_t y_bot, const Scale& s,
                     void (*fmt)(int v, int step, char* out, size_t n), uint32_t grid) {
   char t[16];
@@ -97,9 +99,12 @@ static int32_t axis(lv_layer_t* layer, int32_t x1, int32_t x2, int32_t y_top, in
   for (int v = s.lo; v <= s.hi; v += s.step) { fmt(v, s.step, t, sizeof(t)); const int tw = textW(t); if (tw > w) w = tw; }
   const int32_t px = x1 + w + 6;
   const int lh = lv_font_get_line_height(THEME_FONT_SMALL);
+  const int gap = (y_bot - y_top) * s.step / (s.hi - s.lo), every = gap > 0 ? (lh - 2 + gap - 1) / gap : 1;
+  int k = 0;
   for (int v = s.lo; v <= s.hi; v += s.step) {
     const int32_t y = y_bot - (int32_t)(v - s.lo) * (y_bot - y_top) / (s.hi - s.lo);
     hline(layer, px, x2, y, grid, 0);
+    if (k++ % every) continue;
     fmt(v, s.step, t, sizeof(t));
     text(layer, t, x1, y - lh / 2, px - 6, LV_TEXT_ALIGN_RIGHT, theme::TEXT_MUTED);
   }
@@ -111,7 +116,7 @@ struct Plot { int32_t x1, x2, y1, y2; };
 
 static Plot plotOf(const Chart& c, const lv_area_t& a, int32_t px) {
   const int lh = lv_font_get_line_height(THEME_FONT_SMALL);
-  return { px, a.x2 - 2, a.y1 + c.top + lh / 2, a.y2 - lh - 2 };
+  return { px, a.x2 - 2, a.y1 + c.top + lh / 2, a.y2 - lh - 2 - c.strip_h };
 }
 
 static int32_t xOf(const Chart& c, const Plot& p, int i) {
@@ -132,7 +137,7 @@ static void onDraw(lv_event_t* e) {
   int lo = c.n ? c.v[0] : 0, hi = lo;
   for (int i = 0; i < c.n; i++) { if (c.v[i] < lo) lo = c.v[i]; if (c.v[i] > hi) hi = c.v[i]; }
   const Scale s = scaleFor(lo, hi, c.min_span, c.unit, c.from_zero || c.bars, 3);
-  const int32_t y_top = a.y1 + c.top + lh / 2, y_bot = a.y2 - lh - 2;
+  const int32_t y_top = a.y1 + c.top + lh / 2, y_bot = a.y2 - lh - 2 - c.strip_h;
   const int32_t px = c.n ? axis(layer, a.x1, a.x2 - 2, y_top, y_bot, s, c.axis, grid) : a.x1 + 2;
   const Plot p = plotOf(c, a, px);
   c.axis_w = (int16_t)(px - a.x1);
@@ -144,9 +149,10 @@ static void onDraw(lv_event_t* e) {
     const int32_t x = nu > 1 ? p.x1 + (p.x2 - p.x1) * k / (nu - 1) : p.x1;
     const lv_text_align_t al = k == 0 ? LV_TEXT_ALIGN_LEFT : k == nu - 1 ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_CENTER;
     const int32_t x1 = k == 0 ? x : k == nu - 1 ? x - 60 : x - 30;
-    text(layer, c.under[k], x1, p.y2 + 2, x1 + 59, al, theme::TEXT_MUTED);
+    text(layer, c.under[k], x1, p.y2 + 2 + c.strip_h, x1 + 59, al, theme::TEXT_MUTED);
   }
 
+  if (c.strip) c.strip(layer, { p.x1, p.y2 + 3, p.x2, p.y2 + 3 + c.strip_h - 3 });
   if (c.n < (c.bars ? 1 : 2)) {   // nothing yet: a dotted baseline
     hline(layer, p.x1, p.x2, p.y2, theme::TEXT_MUTED, 2);
     return;

@@ -372,7 +372,15 @@ void UITask::quickPanelTile(int t, bool hold) {
         gpsAsked(t == T_TRAIL ? GA_TRAIL : GA_SHARE);
         return;
       }
-      if (t == T_TRAIL) _core->trail.setActive(!on);
+      if (t == T_TRAIL) {
+        _core->trail.setActive(!on);
+        if (on && _core->trail.store().count() >= 2) {   // what it came to, over the screen
+          quickPanelClose(false);
+          trailSummaryPopup();
+          refreshStatusBar();
+          return;
+        }
+      }
       else { _core->live_share.setEnabled(!on); prefsSave(); }
       break;
     }

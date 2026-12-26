@@ -1,6 +1,8 @@
 #pragma once
 // GPS trail viewer. Tools › Trail.
-// Three live views — Summary, Map, List — cyclable with LEFT/RIGHT.
+// Four views — Summary, Map, Height, List — cyclable with LEFT/RIGHT. Once
+// stopped (or loaded), the Summary is what the trail came to: its shape, the
+// time in motion, the climb, how much of the way had signal.
 // All settings and actions live in the Hold-Enter popup so a short Enter never
 // accidentally stops tracking.
 // Included by UITask.cpp after Trail store + ToolsScreen.
@@ -159,6 +161,7 @@ public:
     const char* title = (_view == V_MAP)     ? (_map_grid ? TR("Trail map+") : TR("Trail map"))
                       : (_view == V_PROFILE) ? TR("Trail height")
                       : (_view == V_LIST)    ? TR("Trail list")
+                      : finished()           ? TR("Trail summary")
                       :                         TR("Trail");
     drawScreenHeader(display, title, (int)_view, (int)V_COUNT);
 
@@ -351,6 +354,11 @@ private:
   void handleToggle() {
     bool was = _store->isActive();
     _store->setActive(!was);
+    if (was && finished()) {   // the summary says it
+      _view = V_SUMMARY;
+      _summary_scroll = 0;
+      return;
+    }
     _task->showAlert(was ? TR("Tracking stopped")
                          : (gpsHasFix() ? TR("Tracking started") : TR("Waiting for GPS fix")),
                       was ? 800 : 1000);
@@ -365,6 +373,7 @@ private:
   }
   void handleLoad(int slot) {
     SavedTrails::Result r = _task->core().trail.load(slot);
+    if (r == SavedTrails::OK) { _view = V_SUMMARY; _summary_scroll = 0; }
     _task->showAlert(r == SavedTrails::OK ? TR("Trail loaded") : r == SavedTrails::NO_FS ? TR("FS unavailable")
                      : r == SavedTrails::MISSING ? TR("No saved trail") : TR("Load failed"), 800);
   }
@@ -603,21 +612,20 @@ private:
   // One-shot manual share, as the home Map page's: UITask::quickShareMyLocation.
   void shareMyLocationNow() { _task->quickShareMyLocation(); }
 
-  // Render the average speed (or pace) in the globally-selected unit system.
-  void formatAvgPaceOrSpeed(char* buf, size_t n, NodePrefs* p) const {
+  // The average speed (or pace) while in motion, in the globally-selected units.
+  void formatAvgPaceOrSpeed(char* buf, size_t n, NodePrefs* p, const trailprofile::Totals& t) const {
     bool imperial = p && p->units_imperial;
     bool pace     = p && p->trail_show_pace;
-    uint16_t kmh  = _store->avgSpeedKmh();
+    const float kmh = t.speed();
     if (!pace) {
-      if (imperial) textfit::fmt(buf, n, TR("Avg: %u mph"), (unsigned)((float)kmh * 0.621371f + 0.5f));
-      else          textfit::fmt(buf, n, TR("Avg: %u km/h"), (unsigned)kmh);
+      if (imperial) textfit::fmt(buf, n, TR("Avg: %u mph"), (unsigned)(kmh * 0.621371f + 0.5f));
+      else          textfit::fmt(buf, n, TR("Avg: %u km/h"), (unsigned)(kmh + 0.5f));
       return;
     }
-    uint32_t d_m  = _store->totalDistanceMeters();
-    uint32_t es_s = _store->elapsedSeconds();
+    const float d_m = t.total, es_s = t.moving;
     const char* unit = imperial ? "/mi" : "/km";
     float dist_unit  = imperial ? (d_m / 1609.344f) : (d_m / 1000.0f);
-    if (d_m == 0 || es_s == 0 || dist_unit <= 0) {
+    if (es_s < 1 || dist_unit <= 0) {
       textfit::fmt(buf, n, TR("Pace: --:-- %s"), unit);
       return;
     }
@@ -631,18 +639,10 @@ private:
   // points stored as a meter, then the average speed (or pace).
   void summaryBlocks(DisplayDriver& d, info::Flow& f, int rsv) {
     const int lh = d.getLineHeight(), right = d.width() - rsv - 2;
-    char a[28], b[28];
+    char a[28];
     if (f.place(info::bigH(d) + 3)) {
-      geo::fmtDist(a, sizeof(a), _store->totalDistanceMeters() / 1000.0f, useImperial());
-      char* u = a;                                  // "2.4km" -> "2.4" + "km"
-      while (*u && (isdigit((unsigned char)*u) || *u == '.')) u++;
-      snprintf(b, sizeof(b), "%s", u);
-      *u = 0;
-      info::big(d, 1, f.at, a, b);
-      const uint32_t es = _store->elapsedSeconds();
-      // Unit-suffixed so "1h 05m" can't be misread as "1m 05s".
-      if (es < 3600) textfit::fmt(a, sizeof(a), TR("%lum %02lus"), (unsigned long)(es / 60), (unsigned long)(es % 60));
-      else           textfit::fmt(a, sizeof(a), TR("%luh %02lum"), (unsigned long)(es / 3600), (unsigned long)((es % 3600) / 60));
+      bigDistance(d, f.at);
+      fmtTime(a, _store->elapsedSeconds());
       d.drawTextRightAlign(right, f.at, a);
       const char* st = !_store->isActive() ? TR("stopped") : _store->isPaused() ? TR("paused")
                      : _store->empty() ? TR("waiting fix") : TR("tracking");
@@ -654,36 +654,178 @@ private:
       const int x0 = 1 + d.getTextWidth(TR("Points")) + 6, x1 = right - d.getTextWidth("000") - 6;
       if (x1 - x0 > 10) info::meter(d, x0, f.at, x1 - x0, lh - 1, (float)_store->count() / TrailStore::CAPACITY);
     }
-    if (f.place(d.lineStep())) {
-      formatAvgPaceOrSpeed(a, sizeof(a), _task->getNodePrefs());
-      char* c = strstr(a, ": ");                    // "Avg: 5 km/h" -> label + value
-      if (c) { *c = 0; info::valueRow(d, f.at, a, c + 2, false, rsv, 1); }
-      else   info::valueRow(d, f.at, a, nullptr, false, rsv, 1);
+    if (f.place(d.lineStep())) avgRow(d, f.at, rsv, trailprofile::totals(*_store));
+  }
+
+  // The trail's length at twice the text size; its width.
+  int bigDistance(DisplayDriver& d, int y) const {
+    char a[16], unit[4];
+    geo::fmtDist(a, sizeof(a), _store->totalDistanceMeters() / 1000.0f, useImperial());
+    char* u = a;                                    // "2.4km" -> "2.4" + "km"
+    while (*u && (isdigit((unsigned char)*u) || *u == '.')) u++;
+    snprintf(unit, sizeof(unit), "%s", u);
+    *u = 0;
+    return info::big(d, 1, y, a, unit);
+  }
+  // Unit-suffixed so "1h 05m" can't be misread as "1m 05s".
+  static void fmtTime(char (&a)[28], uint32_t s) {
+    if (s < 3600) textfit::fmt(a, sizeof(a), TR("%lum %02lus"), (unsigned long)(s / 60), (unsigned long)(s % 60));
+    else          textfit::fmt(a, sizeof(a), TR("%luh %02lum"), (unsigned long)(s / 3600), (unsigned long)((s % 3600) / 60));
+  }
+  void avgRow(DisplayDriver& d, int y, int rsv, const trailprofile::Totals& t) {
+    char a[28];
+    formatAvgPaceOrSpeed(a, sizeof(a), _task->getNodePrefs(), t);
+    char* c = strstr(a, ": ");                      // "Avg: 5 km/h" -> label + value
+    if (c) *c = 0;
+    info::valueRow(d, y, a, c ? c + 2 : nullptr, false, rsv, 1);
+  }
+
+  // Recorded and over (or loaded): the summary is what it came to.
+  bool finished() const { return !_store->isActive() && _store->count() >= 2 && _store->totalDistanceMeters() > 0; }
+
+  // What a finished trail came to. The length large, the time and the climb
+  // under it and the trail's shape beside them (`shape`; a tall screen has the
+  // map below instead: the two then go to the right of the length), the time
+  // in motion, the way with signal, the average speed; the height profile
+  // where the screen has no room of its own for it. On one too small for a row
+  // under the first of them (`view` high) each of the three is a page.
+  void finishedBlocks(DisplayDriver& d, info::Flow& f, int rsv, const trailprofile::Totals& t, bool shape, int view) {
+    const int lh = d.getLineHeight(), step = d.lineStep(), right = d.width() - rsv - 2;
+    const int s = miniIconScale(d);
+    char a[28], climb[16] = "";
+    if (t.st.any) { geo::fmtHeight(climb, sizeof(climb), t.st.gain, useImperial()); }
+    const int iw = ICON_ARROW_NE.w * s + 2, cw = d.getTextWidth(climb) + iw;
+    int hero = info::bigH(d) + 1 + (shape ? 2 * step : 0);
+    const bool pages = shape && hero + 3 + step > view;
+    if (pages) hero = view - 3;
+    if (f.place(hero + 3)) {
+      const int bw = bigDistance(d, f.at);
+      fmtTime(a, _store->elapsedSeconds());
+      int y = f.at + info::bigH(d) + 1, x = 1;
+      if (!shape) { y = f.at; x = right - d.getTextWidth(a); }
+      d.setCursor(x, y);
+      d.print(a);
+      y += shape ? step : lh + 1;
+      if (!shape) x = right - cw;
+      if (climb[0]) {
+        miniIconDraw(d, x, y + (lh - ICON_ARROW_NE.h * s) / 2, ICON_ARROW_NE);
+        d.setCursor(x + iw, y);
+        d.print(climb);
+      }
+      if (shape) {
+        int left = bw;
+        if ((int)d.getTextWidth(a) > left) left = d.getTextWidth(a);
+        if (climb[0] && cw > left) left = cw;
+        left += d.getCharWidth() + 1;
+        if (right - left >= 2 * lh) drawShape(d, left, f.at, right - left, hero);
+      }
+    }
+    int at = 0;
+    bool there = pages && f.place((t.looked > 0 ? 3 : 2) * step);   // the rows as one block
+    if (there) at = f.at;
+    auto row = [&]() {
+      if (!pages) { there = f.place(step); at = f.at; return there; }
+      at += step;
+      return there;
+    };
+    if (pages) at -= step;
+    if (row()) {
+      const uint32_t es = _store->elapsedSeconds();
+      fmtTime(a, t.moving < es ? (uint32_t)t.moving : es);   // a clock set on the way
+      info::valueRow(d, at, TR("In motion"), a, false, rsv, 1);
+    }
+    if (t.looked > 0 && row()) {
+      geo::fmtDist(a, sizeof(a), t.signal / 1000.0f, useImperial());
+      info::valueRow(d, at, TR("Signal"), a, false, rsv, 1);
+      const int x0 = 1 + d.getTextWidth(TR("Signal")) + d.getCharWidth(), x1 = right - d.getTextWidth("00.0km") - d.getCharWidth();
+      if (x1 - x0 > 2 * lh) signalStrip(d, x0, at, x1 - x0, lh - 1, t.total);
+    }
+    if (row()) avgRow(d, at, rsv, t);
+    if (shape && t.st.any) {
+      const int ph = 4 * lh + 2;
+      if (f.place(ph + 2)) renderProfile(d, 1, f.at + 2, right - 1, ph, true);
+    }
+  }
+
+  // The trail's shape in a box, north up: where it began a ring, where it
+  // ended a dot.
+  void drawShape(DisplayDriver& d, int x, int y, int w, int h) {
+    int32_t la0, lo0, la1, lo1;
+    if (!_store->boundingBox(la0, lo0, la1, lo1)) return;
+    const int in = 2 * miniIconScale(d) + 1;   // room for the marks
+    const int iw = w - 1 - 2 * in, ih = h - 1 - 2 * in;
+    float k = cosf((la0 + la1) / 2.0e6f * (float)M_PI / 180.0f);
+    if (k < 0.05f) k = 0.05f;
+    const float gw = (float)(lo1 - lo0) * k, gh = (float)(la1 - la0);
+    float sc = gw > 0 ? iw / gw : 1e9f;
+    if (gh > 0 && ih / gh < sc) sc = ih / gh;
+    const int ox = x + in + (iw - (int)(gw * sc)) / 2, oy = y + in + (ih - (int)(gh * sc)) / 2;
+    auto at = [&](int32_t la, int32_t lo, int& px, int& py) {
+      px = ox + (int)((float)(lo - lo0) * k * sc + 0.5f);
+      py = oy + (int)((float)(la1 - la) * sc + 0.5f);
+    };
+    gfx::drawTrail(d, *_store, at, [](int, int, int, int) {});
+    int px, py;
+    const int r = miniIconScale(d);
+    at(_store->first().lat_1e6, _store->first().lon_1e6, px, py);
+    d.setColor(UIColor::window_bkg);
+    d.fillRect(px - r, py - r, 2 * r + 1, 2 * r + 1);
+    d.setColor(UIColor::primary_txt);
+    info::circle(d, px, py, 2 * r);
+    at(_store->last().lat_1e6, _store->last().lon_1e6, px, py);
+    d.fillSoftRect(px - 2 * r, py - 2 * r, 4 * r + 1, 4 * r + 1);
+  }
+
+  // A meter of the way, start to end, filled where there was signal.
+  void signalStrip(DisplayDriver& d, int x, int y, int w, int h, float total) {
+    d.drawSoftRect(x, y, w, h);
+    const int in = d.sepH() + 1, iw = w - 2 * in;
+    float cum = 0;
+    for (int i = 1; i < _store->count(); i++) {
+      const TrailPoint& a = _store->at(i - 1), &b = _store->at(i);
+      if (b.flags & TRAIL_FLAG_SEG_START) continue;
+      const int x0 = (int)(cum / total * iw);
+      cum += TrailStore::haversineMeters(a.lat_1e6, a.lon_1e6, b.lat_1e6, b.lon_1e6);
+      int x1 = (int)(cum / total * iw + 0.5f);
+      if (x1 > iw) x1 = iw;
+      if ((b.flags & TRAIL_FLAG_SIGNAL) && x1 > x0) d.fillRect(x + in + x0, y + in, x1 - x0, h - 2 * in);
     }
   }
 
   void renderSummary(DisplayDriver& display) {
     const int top = display.listStart(), bottom = display.height();
-    info::Flow m = info::Flow::measure();
-    summaryBlocks(display, m, 0);
+    const bool done = finished();
+    const trailprofile::Totals t = done ? trailprofile::totals(*_store) : trailprofile::Totals();
     const long view = bottom - top;
+    bool shape = false;
+    auto blocks = [&](info::Flow& f, int rsv) {
+      if (done) finishedBlocks(display, f, rsv, t, shape, (int)view);
+      else      summaryBlocks(display, f, rsv);
+    };
+    info::Flow m = info::Flow::measure();
+    blocks(m, 0);
+    if (done && view - m.total_px < 6 * display.lineStep()) {   // no room for the map below
+      shape = true;
+      m = info::Flow::measure();
+      blocks(m, 0);
+    }
     const int rsv = m.total_px > view ? scrollIndicatorColWidth(display) : 0;
     info::Flow f(top, bottom, _summary_scroll);
-    summaryBlocks(display, f, rsv);
+    blocks(f, rsv);
     _summary_max_scroll = f.more ? _summary_scroll + 1 : _summary_scroll;
     if (rsv) drawScrollIndicatorPx(display, top, view, f.total_px, view, f.skipped_px);
     // A tall screen (portrait e-ink) has room left under the numbers: the map
     // goes there, below a dotted rule, and the height profile under it when
     // the points carry altitude.
-    else if (bottom - f.y >= 6 * display.lineStep()) {
+    else if (!shape && bottom - f.y >= 6 * display.lineStep()) {
       info::rule(display, 1, f.y + 2, display.width() - 2);
       const int ph = hasAltitude() ? 4 * display.getLineHeight() : 0;
       renderMap(display, f.y + 4, bottom - 2 - ph);
-      if (ph) renderProfile(display, 1, bottom - ph, display.width() - 2, ph);
+      if (ph) renderProfile(display, 1, bottom - ph, display.width() - 2, ph, done);
     }
   }
 
-  bool hasAltitude() const { return trailprofile::stats(*_store).any; }
+  bool hasAltitude() const { return trailprofile::heights(*_store).any; }
 
   // The profile as its own view, the whole space under the header.
   void renderProfileView(DisplayDriver& d) {
@@ -697,10 +839,11 @@ private:
 
   // The height over the distance walked, in x, y, w, h: a framed area, a
   // solid line over a dithered glow, then the climb so far and the highest
-  // point under it.
-  void renderProfile(DisplayDriver& d, int x, int y, int w, int h) {
+  // point under it -- or the lowest and the highest, where the climb is told
+  // already.
+  void renderProfile(DisplayDriver& d, int x, int y, int w, int h, bool climb_told = false) {
     const int lh = d.getLineHeight(), fh = h - lh - 2;   // the frame; the caption under it
-    const trailprofile::Stats st = trailprofile::stats(*_store);
+    const trailprofile::Stats st = trailprofile::heights(*_store);
     int lo = st.lo, hi = st.hi;
     if (hi - lo < 20) { const int mid = (hi + lo) / 2; lo = mid - 10; hi = mid + 10; }
     const float total = _store->totalDistanceMeters() > 0 ? (float)_store->totalDistanceMeters() : 1.0f;
@@ -720,18 +863,24 @@ private:
       }
       px = cx; py = cy;
     });
-    const int gain = st.gain;
-    char a[16], b[24];
+    char a[12], b[24];
     const bool imp = _task->useImperial();
-    a[0] = '+';
-    geo::fmtHeight(a + 1, sizeof(a) - 1, gain, imp);
+    geo::fmtHeight(a, sizeof(a), climb_told ? st.lo : st.gain, imp);
     char hi_t[12];
     geo::fmtHeight(hi_t, sizeof(hi_t), st.hi, imp);
-    textfit::fmt(b, sizeof(b), TR("max %s"), hi_t);
     const int cy = y + fh + 2;
-    miniIconDraw(d, x, cy, ICON_ARROW_NE);
-    d.setCursor(x + ICON_ARROW_NE.w * miniIconScale(d) + 2, cy);
+    const MiniIcon& ic = climb_told ? ICON_ARROW_S : ICON_ARROW_NE;
+    miniIconDraw(d, x, cy, ic);
+    d.setCursor(x + ic.w * miniIconScale(d) + 2, cy);
     d.print(a);
+    if (climb_told) {
+      const int hx = x + w - d.getTextWidth(hi_t);
+      miniIconDraw(d, hx - ICON_ARROW_N.w * miniIconScale(d) - 2, cy, ICON_ARROW_N);
+      d.setCursor(hx, cy);
+      d.print(hi_t);
+      return;
+    }
+    textfit::fmt(b, sizeof(b), TR("max %s"), hi_t);
     d.drawTextRightAlign(x + w, cy, b);
   }
 

@@ -316,7 +316,7 @@ static void mapObjsForget() {
   navmap::pv::s_line = nullptr;
   navmap::s_dial = nullptr;
   navmap::s_st_del_lbl = nullptr;
-  navmap::s_tools_list = navmap::s_tools_chart = nullptr;
+  navmap::s_tools_list = nullptr;
   routemap::s_line = nullptr;
   routemap::s_del_lbl = nullptr;
 }

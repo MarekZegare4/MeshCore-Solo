@@ -11,8 +11,16 @@ there: see the Compass below). Distances and speeds follow Settings › System �
 of the device (a pin in the status bar). Straight stretches are
 stored as their two ends, so the 512 points cover a long route. **Left / Right**
 switches between the **Summary** (distance, time, speed or pace), the **Map**
-(your route, waypoints, people sharing their position, the target) and the
-point **List**.
+(your route, waypoints, people sharing their position, the target), the
+**Height** profile and the point **List**.
+
+**Stop** it, and the Summary shows what the trail came to: its length and
+shape, the time, the climb, the time **In motion**, and the average speed or
+pace while moving. **Signal** is the way on which a repeater had been heard in
+the last ten minutes (when the status bar's bars are lit); its bar runs from
+the start to the end, filled where there was signal. **Down** goes on to the
+rest and the height profile where the screen is too small for all of it. A
+saved trail shows the same once loaded; one recorded before 2.6 has no Signal.
 
 The map fits itself to its **View** (in the trail menu on the map, kept
 through a reboot): **All** (the trail, waypoints, people sharing, the route
@@ -62,7 +70,10 @@ itself: the configurator opens it as it comes.
 > or a flat battery doesn't lose it: the trail comes back at power-on, still
 > recording if it was. It is drawn on the map and keeps up with your position.
 > Its controls (start / stop, save, load, track back, reset) are in the map's
-> **Map tools**, the settings in Settings › Map. **Load** lists the trails on
+> **Map tools**, the settings in Settings › Map. Stopping it, there or in the
+> quick panel, opens its summary: the numbers, then the height profile with the
+> signal along its foot; **Summary** in Map tools opens it again, and a saved
+> trail's **Profile** is the same card. **Load** lists the trails on
 > the card, and the device's own two. **GPX** writes the trail to
 > `trails/` on the SD card; take it off with the card as a USB drive
 > ([Hardware](./hardware.md)) and open it in the USB tools for a preview.

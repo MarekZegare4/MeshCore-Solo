@@ -71,7 +71,7 @@ public:
     live_share.begin(prefs, &course, &events);
     node_status.begin(&live_share.track());
     locator.begin(prefs, &course, &live_share, &events);
-    trail.begin(prefs, &course);
+    trail.begin(prefs, &course, &sig_meter);
     sos.begin(prefs);
 #if FEAT_ROUTES
     guide.begin(prefs, &course, &events);

@@ -39,6 +39,25 @@ inline void fill() {
   sendRoute({ { 0, 0 }, { 500, 300 }, { 900, 1200 }, { 1500, 1300 } }, "Szlak na Połoninę Wetlińską");
 }
 
+// A loop in the hills recorded: 19 km in three hours, with a rest at the top
+// and a repeater heard on two parts of it.
+inline void hike() {
+  Frame flood{ 0x15, 1, 0xAA };   // passed on by a repeater: signal for ten minutes
+  flood.resize(27, 0x5A);
+  cli("trail on");
+  const int N = 300;
+  for (int i = 0; i <= N; i++) {
+    const double a = i * 2 * M_PI / N, r = 1500 + 500 * sin(3 * a) + 160 * sin(11 * a);
+    char cmd[80];
+    double la, lo;
+    offset(r * sin(a), 1.4 * r * (1 - cos(a)), la, lo);
+    snprintf(cmd, sizeof(cmd), "fakegps %.6f,%.6f,%.0f", la, lo, 900 + 420 * sin(a / 2) + 60 * sin(5 * a));
+    cli(cmd);
+    if (i < 90 || (i > 170 && i < 230)) hear(flood);
+    pass(i == N / 2 ? 2400000 : 30000, 1000);
+  }
+}
+
 inline const std::string SAY[8] = {
     "Cześć!", std::string(150, 'W'), "długa wiadomość żółtą łódką po Śniardwach, a potem jeszcze kawałek dalej", "[SOS] help 50.1,19.9",
     "[LOC] 50.10000,19.90000", "@[Zażółć gęślą jaźń bardzo] hej", "[WAY] Schronisko Śnieżka 50.7,15.7", "🚀🚀🚀" };

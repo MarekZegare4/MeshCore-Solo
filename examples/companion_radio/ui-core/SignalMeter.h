@@ -53,6 +53,12 @@ public:
     _ever = true;
   }
 
+  // A repeater heard in the last ten minutes (read()'s FRESH).
+  bool fresh(uint32_t now) const {
+    for (const Slot& c : _s) if (c.len && (uint32_t)(now - c.ms) <= FRESH_MS) return true;
+    return false;
+  }
+
   // sf: the spreading factor the radio is on now.
   Reading read(uint32_t now, uint8_t sf) const {
     Reading r = {};

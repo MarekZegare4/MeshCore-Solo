@@ -56,11 +56,6 @@ static const int RING_D = 30;   // clear of a 12 px marker dot inside it
 static navview::EtaTracker s_eta;
 static GpsAverager s_avg;   // "mark here" with Settings > Map > Waypoint averaging
 
-static void fmtDuration(char* b, int n, uint32_t secs) {
-  if (secs >= 3600) snprintf(b, n, "%luh%02lu", (unsigned long)(secs / 3600), (unsigned long)(secs % 3600 / 60));
-  else snprintf(b, n, "%lum", (unsigned long)((secs + 59) / 60));
-}
-
 // Web-Mercator 0..1. double: at z18 one pixel is 1/67M of the world.
 static double normX(int32_t lon_e6) { return (lon_e6 / 1e6 + 180.0) / 360.0; }
 static double normY(int32_t lat_e6) {
@@ -844,7 +839,7 @@ void UITask::navClosePopup() {
   if (_nav_overlay) lvport::deleteLater(_nav_overlay);   // may be closing from its own button
   _nav_overlay = _nav_ta = _nav_kb = _nav_del_lbl = nullptr;
   _nav_trail_lbl = _nav_trail_btn = _nav_reset_lbl = _nav_share_lbl = _nav_share_btn = _nav_tb_btn = _nav_route_lbl = nullptr;
-  navmap::s_tools_list = navmap::s_tools_chart = nullptr;
+  navmap::s_tools_list = nullptr;
 }
 
 lv_obj_t* UITask::navTextEntry(const TextEntry& t) {
@@ -1050,7 +1045,7 @@ namespace navmap {
 enum : uint8_t { TL_TRAIL_TOGGLE, TL_TRAIL_SAVE, TL_TRAIL_LOAD, TL_TRAIL_RESET, TL_TRAIL_GPX, TL_TRACKBACK,
                  TL_SHARE_TOGGLE, TL_SHARE_ONCE, TL_AREAS, TL_REGIONS,
                  TL_WP_HERE, TL_WP_COORDS, TL_SPOT_ADD, TL_SPOT_GO,
-                 TL_ST_LOAD, TL_ST_GPX, TL_ST_DELETE, TL_ST_PROF,
+                 TL_ST_LOAD, TL_ST_GPX, TL_ST_DELETE, TL_ST_PROF, TL_ST_SUMMARY, TL_ST_LIVE_MAP,
                  TL_OPT_TRAIL, TL_OPT_SHARE, TL_OPT_ALERT };
 static const uint8_t TL_ROUTE_BASE = 100;   // RouteMap.h's actions from here: Routes, Stop
 static const uint8_t TL_VIEW_BASE = 90;     // Map tools > View: All, Trail, People, Waypoints (ui-core/MapFrame.h)
@@ -1098,33 +1093,32 @@ static inline int stSlot(int idx) { return -1 - idx; }
 static bool s_st_prof = false;        // its card with the profile (centred), not the map preview's
 static lv_obj_t* s_st_del_lbl = nullptr;
 
-// "trail-20260926-1405.trl" -> "26 Sep 2026  14:05" (else the name).
-static void trailTitle(const char* name, char* out, size_t n) {
+// "trail-20260926-1405.trl" -> "26 Sep 2026  14:05" (else the name); without
+// the year where buttons share the line.
+static void trailTitle(const char* name, char* out, size_t n, bool year = true) {
   int y, mo, d, h, mi;
   if (sscanf(name, "trail-%4d%2d%2d-%2d%2d", &y, &mo, &d, &h, &mi) == 5 && mo >= 1 && mo <= 12)
-    snprintf(out, n, "%d %s %d  %02d:%02d", d, calmath::monthAbbr(mo - 1), y, h, mi);
+    year ? snprintf(out, n, "%d %s %d  %02d:%02d", d, calmath::monthAbbr(mo - 1), y, h, mi)
+         : snprintf(out, n, "%d %s  %02d:%02d", d, calmath::monthAbbr(mo - 1), h, mi);
   else textfit::copy(out, n, name);
 }
 
-// Points, distance and recorded time of a saved trail, from its file.
+// A saved trail's recorded time from its file, all of its points into `prof`.
 template <typename F>
-static bool trailSummary(F& io, int& points, float& meters, uint32_t& secs, trailprofile::Sampler* prof = nullptr,
-                         bool preview = false) {
+static bool trailSummary(F& io, uint32_t& secs, trailprofile::Sampler& prof, bool preview) {
   uint16_t cnt = 0;
   uint32_t accum = 0;
-  if (!persist::readHeader(io, TrailStore::SAVE_MAGIC, TrailStore::SAVE_VERSION, cnt, 1)) return false;
+  uint8_t ver = 0;
+  if (!persist::readHeader(io, TrailStore::SAVE_MAGIC, TrailStore::SAVE_VERSION, cnt, 1, &ver)) return false;
   if (io.read((uint8_t*)&accum, sizeof(accum)) != (int)sizeof(accum)) return false;
-  points = 0; meters = 0; secs = accum / 1000;
+  secs = accum / 1000;
   const int every = cnt > pv::MAX ? (cnt + pv::MAX - 2) / (pv::MAX - 1) : 1;   // the preview's points: the last one too
-  TrailPoint prev, p;
+  TrailPoint p;
   for (uint16_t i = 0; i < cnt; i++) {
     if (io.read((uint8_t*)&p, sizeof(p)) != (int)sizeof(p)) break;
+    if (ver < 2) p.alt_m = TRAIL_ALT_NONE;   // was padding
     if (preview && (i % every == 0 || i == cnt - 1)) pv::add(p.lat_1e6, p.lon_1e6);
-    if (points > 0 && !(p.flags & TRAIL_FLAG_SEG_START))
-      meters += TrailStore::haversineMeters(prev.lat_1e6, prev.lon_1e6, p.lat_1e6, p.lon_1e6);
-    if (prof) prof->feed(p);
-    prev = p;
-    points++;
+    prof.feed(p);
   }
   return true;
 }
@@ -1206,9 +1200,6 @@ void UITask::navToolsPopup(bool back) {
 
   sectionTitle(list, TR("TRAIL"));
   _nav_trail_lbl = label(list, "", THEME_FONT_SMALL, theme::TEXT);
-  profileview::s_prof = trailprofile::Sampler();   // its height profile, as it is now
-  profileview::s_prof.feedAll(_core->trail.store());
-  navmap::s_tools_chart = profileChart(list, 120, _prefs && _prefs->units_imperial);
   lv_obj_t* r = buttonBar(list);
   _nav_trail_btn = toolButton(r, "", navmap::TL_TRAIL_TOGGLE, true);
   toolButton(r, i18n::Join(LV_SYMBOL_SAVE " ", TR("Save")), navmap::TL_TRAIL_SAVE, false);
@@ -1223,7 +1214,10 @@ void UITask::navToolsPopup(bool back) {
   textUnder(rb, theme::TEXT);
   lv_obj_set_style_bg_color(rb, lv_color_hex(theme::SURFACE), LV_STATE_DISABLED);   // grey: no trail to reset
   lv_obj_set_style_text_opa(rb, LV_OPA_40, LV_STATE_DISABLED);   // the label inherits it
-  listRow(group(list, nullptr), TR("Trail options"), TR("Point spacing, auto-pause, low battery"), onNavTool,
+  lv_obj_t* tg = group(list, nullptr);
+  if (_core->trail.store().count() >= 2)
+    listRow(tg, TR("Summary"), TR("Time in motion, climb, signal"), onNavTool, (void*)(uintptr_t)navmap::TL_ST_SUMMARY);
+  listRow(tg, TR("Trail options"), TR("Point spacing, auto-pause, low battery"), onNavTool,
           (void*)(uintptr_t)navmap::TL_OPT_TRAIL);
 
   sectionTitle(list, TR("ROUTE"));   // a planned route to follow (RouteMap.h)
@@ -1317,7 +1311,7 @@ void UITask::refreshNavTools() {
   TrailStore& ts = _core->trail.store();
   bool imperial = _prefs && _prefs->units_imperial;
   char dist[12], dur[12];
-  geo::fmtDist(dist, sizeof(dist), ts.totalDistanceMeters() / 1000.0f, imperial);
+  geo::fmtDist(dist, sizeof(dist), ts.totalDistanceMeters() / 1000.0f, imperial, true);
   navmap::fmtDuration(dur, sizeof(dur), ts.elapsedSeconds());
   const char* state = !ts.isActive() ? (ts.empty() ? TR("Not recording") : TR("Stopped"))
                     : ts.isPaused() ? TR("Paused (standing still)") : TR("Recording");
@@ -1493,46 +1487,77 @@ void UITask::savedTrailsPopup() {
   if (lv_obj_get_child_count(list) == 0) label(list, TR("No saved trails yet - Save one first."), THEME_FONT_BODY, theme::TEXT_MUTED);
 }
 
+// What the trail in profileview::s_prof came to, `secs` recorded, the whole
+// popup: its numbers and its chart, so its two actions are in the title --
+// `act` (Save, Load) and the trail on the map.
+void UITask::trailCard(const char* title, const char* act_text, uint8_t act, uint8_t map_act, uint32_t secs) {
+  lv_obj_t* panel = navPopupPanel(title, false);
+  lv_obj_t* hdr = lv_obj_get_child(panel, 0);
+  auto cb = [](lv_event_t* e) { s_ui->navToolAction((uint8_t)(uintptr_t)lv_obj_get_user_data(lv_event_get_current_target_obj(e))); };
+  lv_obj_t* map = headerButton(hdr, UI_SYMBOL_MAP, cb, 44, NULL);
+  lv_obj_set_user_data(map, (void*)(uintptr_t)map_act);
+  lv_obj_t* b = headerButton(hdr, act_text, cb, 88, NULL);
+  lv_obj_set_user_data(b, (void*)(uintptr_t)act);
+  stylePrimary(b);
+  layoutNow(hdr);
+  lv_obj_set_size(lv_obj_get_child(hdr, 0), lv_obj_get_width(hdr) - 88 - lv_obj_get_width(b) - theme::GAP,
+                  lv_font_get_line_height(THEME_FONT_TITLE));   // the title: what's left
+  trailFacts(panel, secs, _prefs && _prefs->units_imperial);
+}
+
+// The live trail's: after Stop, and Map tools > Summary.
+void UITask::trailSummaryPopup() {
+  const TrailStore& ts = _core->trail.store();
+  profileview::s_prof = trailprofile::Sampler();
+  profileview::s_prof.feedAll(ts);
+  trailCard(TR("Trail summary"), i18n::Join(LV_SYMBOL_SAVE " ", TR("Save")), navmap::TL_TRAIL_SAVE, navmap::TL_ST_LIVE_MAP, ts.elapsedSeconds());
+}
+
 // One saved trail: what it holds, Load / GPX / Delete.
 void UITask::savedTrailPopup(int idx) {
   if (idx >= navmap::s_st_n) return;
   navmap::s_st_sel = idx;
   char title[32];
-  if (idx < 0) textfit::copy(title, sizeof(title), TR("Saved on the device"));
-  else navmap::trailTitle(navmap::s_st_names[idx], title, sizeof(title));
-  // On the map, framed above a card at the bottom; the profile on a
-  // centred card of its own (too tall for the bottom one).
+  if (idx < 0) textfit::copy(title, sizeof(title), navmap::s_st_prof ? TR("Trail summary") : TR("Saved on the device"));
+  else navmap::trailTitle(navmap::s_st_names[idx], title, sizeof(title), !navmap::s_st_prof);
+  // On the map, framed above a card at the bottom; what it came to and its
+  // profile on a card of their own.
   const bool prof_on = navmap::s_st_prof;
-  lv_obj_t* panel = navPopupPanel(title, false, !prof_on);
 
-  int pts = 0; float m = 0; uint32_t secs = 0; bool ok = false;
+  uint32_t secs = 0; bool ok = false;
+  lv_obj_t* panel = prof_on ? nullptr : navPopupPanel(title, false, true);   // first: it ends an earlier one's preview
   navmap::pv::begin(mapstyle::TRAIL);
   trailprofile::Sampler& prof = profileview::s_prof;
   prof = trailprofile::Sampler();
   if (idx >= 0) {
     char path[64];
     snprintf(path, sizeof(path), "%s/%s", navmap::TRAILS_DIR, navmap::s_st_names[idx]);
-    if (FILE* f = fopen(path, "rb")) { navmap::FileRW io{ f }; ok = navmap::trailSummary(io, pts, m, secs, &prof, true); fclose(f); }
+    if (FILE* f = fopen(path, "rb")) { navmap::FileRW io{ f }; ok = navmap::trailSummary(io, secs, prof, !prof_on); fclose(f); }
   } else if (SavedTrails::fs()) {
     File f = SavedTrails::openRead(navmap::stSlot(idx));
-    if (f) { ok = navmap::trailSummary(f, pts, m, secs, &prof, true); f.close(); }
+    if (f) { ok = navmap::trailSummary(f, secs, prof, !prof_on); f.close(); }
   }
+  const bool imperial = _prefs && _prefs->units_imperial;
+  if (ok && prof_on) {
+    trailCard(title, i18n::Join(LV_SYMBOL_DIRECTORY " ", TR("Load")), navmap::TL_ST_LOAD, navmap::TL_ST_PROF, secs);
+    return;
+  }
+  if (!panel) panel = navPopupPanel(title, false, true);
   char dist[12], dur[12], info[64];
-  geo::fmtDist(dist, sizeof(dist), m / 1000.0f, _prefs && _prefs->units_imperial);
+  geo::fmtDist(dist, sizeof(dist), prof.total / 1000.0f, imperial, true);
   navmap::fmtDuration(dur, sizeof(dur), secs);
-  if (ok) textfit::fmt(info, sizeof(info), TR("%s  -  %s  -  %d points"), dist, dur, pts);
+  if (ok) textfit::fmt(info, sizeof(info), TR("%s  -  %s  -  %d points"), dist, dur, prof.points);
   else textfit::copy(info, sizeof(info), TR("Can't read this file"));
   label(panel, info, THEME_FONT_BODY, theme::TEXT);
-  if (ok && prof_on) profileChart(panel, 104, _prefs && _prefs->units_imperial);
   if (!_core->trail.store().empty())
     label(panel, TR("Loading replaces the trail on the map."), THEME_FONT_SMALL, theme::TEXT_MUTED);
   lv_obj_t* r = buttonBar(panel);
   lv_obj_t* lb = toolButton(r, i18n::Join(LV_SYMBOL_DIRECTORY " ", TR("Load")), navmap::TL_ST_LOAD, true);
   stylePrimary(lv_obj_get_parent(lb));
   if (idx >= 0) toolButton(r, i18n::Join(LV_SYMBOL_SD_CARD " ", TR("GPX")), navmap::TL_ST_GPX, false);
-  if (ok) toolButton(r, prof_on ? i18n::Join(LV_SYMBOL_GPS " ", TR("Map")) : i18n::Join(LV_SYMBOL_UP " ", TR("Profile")), navmap::TL_ST_PROF, false);
+  if (ok) toolButton(r, i18n::Join(LV_SYMBOL_UP " ", TR("Profile")), navmap::TL_ST_PROF, false);
   navmap::s_st_del_lbl = toolButton(r, i18n::Join(LV_SYMBOL_TRASH " ", TR("Delete")), navmap::TL_ST_DELETE, false);
-  if (ok && !prof_on) mapPreviewShow(panel);
+  if (ok) mapPreviewShow(panel);
 }
 
 void UITask::savedTrailAction(uint8_t act) {
@@ -1603,6 +1628,7 @@ void UITask::navToolAction(uint8_t act) {
         else ensureGps(GA_TRAIL);   // says it's waiting
       } else {
         tr.setActive(false);
+        if (tr.store().count() >= 2) { trailSummaryPopup(); refreshStatusBar(); return; }
         showToast(TR("Trail stopped"));
       }
       break;
@@ -1635,10 +1661,18 @@ void UITask::navToolAction(uint8_t act) {
       navmap::s_st_prof = !navmap::s_st_prof;
       savedTrailPopup(navmap::s_st_sel);
       return;
+    case navmap::TL_ST_SUMMARY:
+      if (tr.store().count() < 2) { showToast(TR("No trail yet")); break; }   // reset since the row was made
+      trailSummaryPopup();
+      return;
+    case navmap::TL_ST_LIVE_MAP:   // from its summary, which may be over another screen
+      navClosePopup();
+      if (_screen != SCR_MAP) openMap(true);
+      navFrameTrail();
+      return;
     case navmap::TL_TRAIL_RESET:
       if (!tapConfirmed(_nav_reset_lbl, TR("Reset?"))) return;
       tr.reset();
-      if (navmap::s_tools_chart) { lv_obj_delete(navmap::s_tools_chart); navmap::s_tools_chart = nullptr; }
       showToast(TR("Trail deleted"));
       rebuildMapMarkers();
       layoutMap();

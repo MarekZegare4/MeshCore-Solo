@@ -19,7 +19,8 @@
 //   6 ABORT                           -> OK
 //
 // A point: [lat_1e6:4] [lon_1e6:4] [utc:4] [alt_m:2] [flags]; alt -32768: not
-// known; flags bit 0: a new segment starts here.
+// known; flags bit 0: a new segment starts here; bit 1: bit 2 tells whether a
+// repeater was heard lately on the way here.
 //
 // The live trail moves while it's read: `at` counts from its very first point,
 // and GET's `first` is the oldest still held. A full one that drops points
@@ -42,14 +43,14 @@ namespace trail_cmd {
   inline void putPoint(uint8_t* p, const TrailPoint& t) {
     put32(p, (uint32_t)t.lat_1e6); put32(p + 4, (uint32_t)t.lon_1e6); put32(p + 8, t.ts);
     p[12] = (uint8_t)t.alt_m; p[13] = (uint8_t)((uint16_t)t.alt_m >> 8);
-    p[14] = t.flags & TRAIL_FLAG_SEG_START;
+    p[14] = t.flags & TRAIL_FLAGS;
   }
   inline TrailPoint getPoint(const uint8_t* p) {
     TrailPoint t;
     memset(&t, 0, sizeof(t));
     t.lat_1e6 = (int32_t)get32(p); t.lon_1e6 = (int32_t)get32(p + 4); t.ts = get32(p + 8);
     t.alt_m = (int16_t)(p[12] | (p[13] << 8));
-    t.flags = p[14] & TRAIL_FLAG_SEG_START;
+    t.flags = p[14] & TRAIL_FLAGS;
     return t;
   }
 }

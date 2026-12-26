@@ -413,6 +413,8 @@ public:
   // Saved trails on the SD card (NavMap.h)
   bool saveTrailToCard(char* name_out, size_t n);
   void savedTrailsPopup();
+  void trailSummaryPopup();           // the live trail's: after Stop
+  void trailCard(const char* title, const char* act_text, uint8_t act, uint8_t map_act, uint32_t secs);
   void savedTrailPopup(int idx);      // -1, -2: the device's own
   void savedTrailAction(uint8_t act);
   void navFrameTrail();

@@ -9,10 +9,13 @@
 #include "../SavedTrails.h"
 #include "../GeoUtils.h"
 #include "CourseEngine.h"
+#include "SignalMeter.h"
 
 class TrailEngine {
 public:
-  void begin(NodePrefs* prefs, const CourseEngine* course) { _prefs = prefs; _course = course; }
+  void begin(NodePrefs* prefs, const CourseEngine* course, const SignalMeter* signal) {
+    _prefs = prefs; _course = course; _signal = signal;
+  }
 
   // Skips silently if no GPS fix; the min-delta gate inside addPoint() avoids
   // near-stationary spam.
@@ -51,7 +54,8 @@ public:
     int16_t alt = TRAIL_ALT_NONE;
     _course->currentAltitude(alt);
     if (!_trail.isPaused())
-      _trail.addPoint(la, lo, (uint32_t)rtc_clock.getCurrentTime(), md, alt);
+      _trail.addPoint(la, lo, (uint32_t)rtc_clock.getCurrentTime(), md, alt,
+                      TRAIL_FLAG_SIGNAL_KNOWN | (_signal->fresh(millis()) ? TRAIL_FLAG_SIGNAL : 0));
   }
 
   // True while a trail is recording and not auto-paused (needs live GPS).
@@ -89,6 +93,7 @@ public:
 private:
   NodePrefs*          _prefs  = nullptr;
   const CourseEngine* _course = nullptr;
+  const SignalMeter*  _signal = nullptr;
   TrailStore _trail;
   Every _next_sample;
   // Auto-pause: _pause_ref is the last position the device was considered

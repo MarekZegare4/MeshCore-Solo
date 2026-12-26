@@ -86,6 +86,7 @@ build flag it needs.
 | --- | --- | --- | --- | --- | --- |
 | Trail | 512 points, simplified | same | same | same | 32 768 points, copy on SD |
 | Saved trails (`SavedTrails.h`) | the two newest | same | same | same | the two newest, any number on SD |
+| Trail summary (`TrailProfile.h`): length, time in motion, climb, way with signal | + shape, three pages | + shape | + map and elevation profile | + map and elevation profile | a card after Stop, elevation profile with the signal |
 | Saved trail view | yes | yes | + map and elevation profile | + map and elevation profile | on the map, profile view |
 | GPX | from the configurator over USB or Bluetooth (`MyMeshTrail.h`), sent over USB | same | same | same | also to `trails/` on SD |
 | Waypoints, averaging | yes, from a GPX over USB | same | same | same | yes, 64 |

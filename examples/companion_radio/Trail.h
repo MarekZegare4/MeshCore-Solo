@@ -40,11 +40,18 @@ struct TrailPoint {
   int32_t  lat_1e6;
   int32_t  lon_1e6;
   uint32_t ts;            // epoch seconds (RTC)
-  uint8_t  flags;         // bit 0 = SEG_START (don't draw a line from the previous point)
+  uint8_t  flags;         // TRAIL_FLAG_*
   int16_t  alt_m;         // GPS altitude, metres; TRAIL_ALT_NONE if unknown (in what was padding)
 };
 
-static const uint8_t TRAIL_FLAG_SEG_START = 0x01;
+static const uint8_t TRAIL_FLAG_SEG_START = 0x01;   // don't draw a line from the previous point
+// Of the way from the previous point: whether a repeater had been heard lately
+// (SignalMeter's FRESH, the status bar's bars), and that it was looked at at
+// all -- a trail from before 2.6 has neither.
+static const uint8_t TRAIL_FLAG_SIGNAL_KNOWN = 0x02;
+static const uint8_t TRAIL_FLAG_SIGNAL = 0x04;
+static const uint8_t TRAIL_FLAGS_SIGNAL = TRAIL_FLAG_SIGNAL_KNOWN | TRAIL_FLAG_SIGNAL;
+static const uint8_t TRAIL_FLAGS = TRAIL_FLAG_SEG_START | TRAIL_FLAGS_SIGNAL;   // all a file or a frame may carry
 static const int16_t TRAIL_ALT_NONE = -32768;
 
 class TrailStore {
@@ -194,14 +201,18 @@ public:
   // arbitrarily far. Anchoring the direction bounds the stored polyline to
   // ~CORRIDOR_FACTOR x min_delta_m of the real track, while a straight road
   // still costs just its two endpoints no matter how long it is.
+  // Two more things end a straight run, so that what's said of a stretch holds
+  // for all of it: the signal coming or going, and a rest (movingSecs()), which
+  // gets a stretch of its own.
   // How much tighter the simplification corridor is than the min-delta gate
   // (see addPoint() above). 1.0 would track the gate exactly; lowering this
   // commits more vertices per route (more fidelity, less reduction).
   static constexpr float CORRIDOR_FACTOR = 0.5f;
 
+  // `signal`: TRAIL_FLAGS_SIGNAL's bits, as it is now.
   bool addPoint(int32_t lat_1e6, int32_t lon_1e6, uint32_t ts, uint16_t min_delta_m,
-                int16_t alt_m = TRAIL_ALT_NONE) {
-    const TrailPoint sample{ lat_1e6, lon_1e6, ts, 0, alt_m };
+                int16_t alt_m = TRAIL_ALT_NONE, uint8_t signal = 0) {
+    const TrailPoint sample{ lat_1e6, lon_1e6, ts, (uint8_t)(signal & TRAIL_FLAGS_SIGNAL), alt_m };
     const TrailPoint* ref = _has_pending ? &_pending : (_count > 0 ? &last() : nullptr);
     if (ref && !_pending_seg_break) {
       float d = haversineMeters(ref->lat_1e6, ref->lon_1e6, lat_1e6, lon_1e6);
@@ -219,6 +230,12 @@ public:
     commitPoint(sample, 0);
     return true;
 #endif
+    if (restedBetween(*ref, sample)) {
+      flushPending();
+      commitPoint(sample, 0);
+      return true;
+    }
+    if (_has_pending && _pending.flags != sample.flags) flushPending();
     if (!_has_pending) {
       _pending     = sample;   // last in-corridor sample (the commit candidate)
       _dir         = sample;   // fixes the corridor direction: last() → _dir
@@ -260,11 +277,12 @@ public:
     return ms / 1000;
   }
 
-  // Average speed in km/h = total distance / cumulative active time.
-  uint16_t avgSpeedKmh() const {
-    uint32_t es = elapsedSeconds();
-    if (es == 0) return 0;
-    return (uint16_t)((float)totalDistanceMeters() / (float)es * 3.6f);
+  // Time in motion between two points `m` metres apart: all of it, but no more
+  // than a very slow walk (REST_MPS) would take -- what's over that was a rest.
+  static constexpr float REST_MPS = 0.3f;
+  static float movingSecs(const TrailPoint& a, const TrailPoint& b, float m) {
+    const float dt = b.ts > a.ts ? (float)(b.ts - a.ts) : 0, most = m / REST_MPS;
+    return dt < most ? dt : most;
   }
 
   // Compute bounding box across all points. Returns false if empty.
@@ -529,7 +547,7 @@ private:
     }
     _seq++;
     _buf[pos] = p;
-    _buf[pos].flags = flags;
+    _buf[pos].flags = flags | (p.flags & TRAIL_FLAGS_SIGNAL);
   }
 
   // Commit the pending candidate (if any) as a real vertex. Called before a
@@ -539,6 +557,12 @@ private:
     if (!_has_pending) return;
     commitPoint(_pending, 0);
     _has_pending = false;
+  }
+
+  // Half a minute or more spent standing between the two.
+  static bool restedBetween(const TrailPoint& a, const TrailPoint& b) {
+    if (b.ts < a.ts + 30) return false;
+    return (float)(b.ts - a.ts) - movingSecs(a, b, haversineMeters(a.lat_1e6, a.lon_1e6, b.lat_1e6, b.lon_1e6)) >= 30;
   }
 
   // Perpendicular ("cross-track") distance from q to the line through a→b, in

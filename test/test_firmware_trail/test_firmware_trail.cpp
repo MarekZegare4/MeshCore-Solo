@@ -3,6 +3,9 @@
 
 #include "MyMesh.h"
 #include "SavedTrails.h"
+#include "UITask.h"
+#include "ui-core/UiCore.h"
+#include "ui-core/TrailProfile.h"
 #include "ui-core/BackupFile.h"
 
 #include <cmath>
@@ -14,6 +17,7 @@
 using namespace fw;
 
 extern MyMesh the_mesh;
+extern UITask ui_task;
 
 namespace {
 
@@ -134,8 +138,8 @@ TEST_F(Trails, TheLiveOneReadWhileItGrows) {
   EXPECT_NEAR(h.meters, 24 * 85, 40);
   Pts p = read(0);
   ASSERT_EQ(p.size(), 25u);
-  EXPECT_EQ(p[0].flags, START);
-  EXPECT_EQ(p[1].flags, 0);
+  EXPECT_EQ(p[0].flags & START, START);
+  EXPECT_EQ(p[1].flags & START, 0);
   EXPECT_EQ(p[0].ts, h.t0);
   EXPECT_EQ(p[24].ts, h.t1);
   double la, lo;
@@ -279,6 +283,91 @@ TEST_F(Trails, InTheBackup) {
   EXPECT_EQ(read(1), a);
   EXPECT_EQ(read(2), b);
   EXPECT_EQ(head(1).secs, 300u);
+}
+
+// ── What a trail comes to (ui-core/TrailProfile.h's Totals) ──
+
+static trailprofile::Totals totals() { return trailprofile::totals(ui_task.core().trail.store()); }
+// `n` steps of 6 m, 4 s each, a straight way north from `from` metres on.
+static void stroll(int n, double from) {
+  for (int i = 1; i <= n; i++) { gpsAt(from + i * 6, 0); pass(4000); }
+}
+// A flood a repeater passed on: the bars in the status bar light up.
+static void repeaterHeard() {
+  Frame f{ 0x15, 1, 0xAA };   // GRP_TXT, flooded, one hop
+  for (int i = 0; i < 24; i++) f.push_back((uint8_t)(i * 7));
+  hear(f);
+}
+
+// A rest in the middle of a straight way isn't time in motion, and costs the
+// trail two points, not one a step.
+TEST_F(Trails, ARestIsNotTimeInMotion) {
+  gpsAt(0, 0);
+  cli("trail on");
+  stroll(40, 0);
+  pass(300000, 1000);
+  stroll(40, 240);
+  cli("trail off");
+  const trailprofile::Totals t = totals();
+  EXPECT_NEAR(t.total, 480, 12);
+  EXPECT_NEAR(t.moving, 320, 25);
+  EXPECT_NEAR(ui_task.core().trail.store().elapsedSeconds(), 620, 10);
+  EXPECT_NEAR(t.speed(), 5.4, 0.4);
+  EXPECT_LE(ui_task.core().trail.store().count(), 6);
+}
+
+// A clock set while walking (the GPS's first time) isn't hours in motion.
+TEST_F(Trails, AClockSetOnTheWay) {
+  TrailStore t;
+  uint32_t ts = 1000;
+  for (int i = 0; i < 20; i++) { if (i == 10) ts = 1790000000u; t.addPoint(49000000 + i * 60, 20000000 + i % 2 * 60, ts += 5, 5); }
+  t.settle();
+  EXPECT_LE(trailprofile::totals(t).moving, 130);
+}
+
+// With signal: the way on which a repeater had been heard in the last ten
+// minutes, the stretches cut where it came and went; kept in a saved one and
+// in a backup.
+TEST_F(Trails, TheWayWithSignal) {
+  pass(11 * 60000, 1000);   // whatever was heard before is old
+  gpsAt(0, 0);
+  cli("trail on");
+  stroll(50, 0);
+  EXPECT_EQ(totals().signal, 0);
+  EXPECT_NEAR(totals().looked, 300, 12);
+  repeaterHeard();
+  stroll(300, 300);         // 20 min: heard for the first ten
+  cli("trail off");
+  const trailprofile::Totals t = totals();
+  EXPECT_NEAR(t.total, 2100, 12);
+  EXPECT_NEAR(t.signal, 900, 20);
+  EXPECT_NEAR(t.looked, 2100, 12);
+  EXPECT_EQ(t.signalPct(), 43);
+  EXPECT_LE(ui_task.core().trail.store().count(), 6);
+
+  ASSERT_EQ(hook("trail save"), "0");
+  const Pts saved = read(1);
+  bkfile::Buf inner;
+  jsonw::Writer w(bkfile::Buf::put, &inner);
+  bkfile::Report rep;
+  ASSERT_TRUE(the_mesh.backupWrite(w, false, rep));
+  clearAll();
+  EXPECT_EQ(totals().total, 0);
+  the_mesh.backupRestore(jsonr::parse(inner.p, inner.n), bkfile::partBit(bkfile::P_TRAILS), rep);
+  EXPECT_EQ(read(1), saved);
+  ASSERT_EQ(hook("trail load"), "0");
+  EXPECT_NEAR(totals().signal, 900, 20);
+  EXPECT_NEAR(totals().moving, t.moving, 1);
+}
+
+// One from before the signal was noted: not "none", but not known.
+TEST_F(Trails, AnOlderOneSaysNothingOfTheSignal) {
+  Pts a;
+  for (int i = 0; i < 10; i++) a.push_back({ 49000000 + i * 500, 20000000, 1790000000u + i * 40, 700, (uint8_t)(i == 0) });
+  upload(a, 400);
+  ASSERT_EQ(hook("trail load"), "0");
+  EXPECT_GT(totals().total, 0);
+  EXPECT_EQ(totals().looked, 0);
 }
 
 FIRMWARE_TEST_MAIN()

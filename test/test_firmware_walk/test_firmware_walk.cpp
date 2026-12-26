@@ -291,4 +291,43 @@ TEST(Walk, TheChannelsOptionsFitTheScreen) {
   }
 }
 
+// Tools > Trail, recorded and stopped: what it came to, every block of it.
+TEST(Walk, TheTrailsSummaryFitsTheScreen) {
+  std::filesystem::remove_all(DATA);
+  for (bool polish : { false, true }) {
+    device(polish ? "summary pl" : "summary", [&] {
+      pass(9000);
+      inPolish(polish);
+      const std::string lang = polish ? "-pl" : "";
+      auto shows = [](const char* s) {
+        for (const SimText& t : sim_texts_shown()) if (t.s.find(s) != std::string::npos) return true;
+        return false;
+      };
+      auto press = [](const char* k) { cli("screen on"); ASSERT_EQ(cli(std::string("key ") + k), "OK"); pass(1500, 50); };
+      hike();
+      cli("screen on");
+      ASSERT_EQ(cli("open trail"), "OK");
+      pass(1500, 50);
+      fits("trail-live" + lang);
+      press("menu");
+      press("enter");                  // Stop tracking
+      EXPECT_EQ(hook("trail")[0], '0');
+      pass(3000, 50);
+      cli("screen on");
+      pass(1500, 50);
+      fits("trail-summary" + lang);
+      EXPECT_TRUE(shows(polish ? "Podsumowanie" : "Trail summary"));
+      std::string all;
+      for (int i = 0; i < 6; i++) {
+        for (const SimText& t : sim_texts_shown()) all += t.s + "|";
+        press("down");
+        if (i < 5) fits("trail-summary" + std::to_string(i + 1) + lang);
+      }
+      for (const char* want : { polish ? "W ruchu" : "In motion", polish ? "Sygn" : "Signal", "km", "669 m", "1375 m" })
+        EXPECT_NE(all.find(want), std::string::npos) << want << " in " << all;
+    });
+    if (HasFatalFailure()) return;
+  }
+}
+
 FIRMWARE_TEST_MAIN_NO_DEVICE()
