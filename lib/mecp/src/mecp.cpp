@@ -77,6 +77,41 @@ bool hasLineBreak(const char *s, size_t len) {
   return false;
 }
 
+// Byte length of the §6.6 whitespace code point at p, or 0 if there is none: MECP v1.6.0 §6.1.
+size_t whitespaceLen(const char *p) {
+  if (*p == '\0') return 0;
+  uint32_t cp = 0;
+  const size_t n = utf8Next(p, cp);
+  const bool whitespace = cp == '\t' || cp == ' ' || cp == 0x00A0 || cp == 0x1680 || (cp >= 0x2000 && cp <= 0x200A) ||
+                          cp == 0x202F || cp == 0x205F || cp == 0x3000;
+  return whitespace ? n : 0;
+}
+
+const char *skipWhitespace(const char *p, const char *end) {
+  while (p < end) {
+    const size_t n = whitespaceLen(p);
+    if (!n) break;
+    p += n;
+  }
+  return p;
+}
+
+// Decoders remove every trailing §6.6 whitespace character: MECP v1.6.0 §6.1, Decoder preprocessing.
+size_t trimmedLen(const char *s, size_t len) {
+  size_t trimmed = 0;
+  for (size_t i = 0; i < len;) {
+    const size_t n = whitespaceLen(s + i);
+    if (n) {
+      i += n;
+      continue;
+    }
+    uint32_t cp;
+    i += utf8Next(s + i, cp);
+    trimmed = i;
+  }
+  return trimmed;
+}
+
 // Byte length of the boundary at p, or 0 if there is none.
 size_t boundaryLen(const char *p) {
   if (*p == '\0') return 0;
@@ -173,7 +208,7 @@ bool Message::decode(const char *s, Message &out) {
   const size_t len = lineLen(s);
   if (len < kHeaderLen || strncmp(s, "MECP/", 5) != 0 || s[6] != '/')
     return false;
-  if (hasLineBreak(s, len) || s[len - 1] == ' ' || s[len - 1] == '\t')
+  if (hasLineBreak(s, len))
     return false;
 
   out = Message();
@@ -181,20 +216,22 @@ bool Message::decode(const char *s, Message &out) {
   if (out.severity > Severity::Routine)
     return false;
 
-  for (size_t i = 0; i < kMaxCodes; i++) {
-    const size_t code_start = kHeaderLen + i * (kCodeLen + 1);
-    if (code_start + kCodeLen > len) break;
-
-    out.codes[i] = Code(&s[code_start]);
-    if (out.codes[i].category == '\0')
-        break;
-    out.code_count++;
+  const char *const end = s + trimmedLen(s, len);
+  const char *p = s + kHeaderLen;
+  while (out.code_count < kMaxCodes && end - p >= static_cast<ptrdiff_t>(kCodeLen)) {
+    const char *token_end = p + kCodeLen;
+    if (token_end < end && !whitespaceLen(token_end)) break;
+    // Code() ends a code only at an ASCII space, so it reads a copy that ends where the token does.
+    const char token[] = { p[0], p[1], p[2], '\0' };
+    const Code code(token);
+    if (code.category == '\0') break;
+    out.codes[out.code_count++] = code;
+    p = skipWhitespace(token_end, end);
   }
   if (out.code_count == 0) return false;
 
-  // The freetext starts after the space that follows the last code.
-  const size_t freetext = kHeaderLen + out.code_count * (kCodeLen + 1);
-  if (freetext <= len) findGps(&s[freetext], out.gps);
+  out.freetext = p < end ? p - s : strlen(s);
+  findGps(p, out.gps);
   return true;
 }
 

@@ -1,7 +1,10 @@
+#include <ArduinoJson.h>
 #include <gtest/gtest.h>
 
+#include <fstream>
 #include <initializer_list>
 #include <string>
+#include <vector>
 
 #include <mecp.h>
 #include <mecp_text.h>
@@ -106,12 +109,12 @@ TEST(MecpDecode, RejectsLineBreaks) {
   EXPECT_FALSE(decode("MECP/1/T05 foo\xE2\x80\xA9" "bar", m));  // U+2029
 }
 
-TEST(MecpDecode, RejectsTrailingSpace) {
+TEST(MecpDecode, TrimsTrailingWhitespace) {
   Message m;
-  EXPECT_FALSE(decode("MECP/1/T05 ", m));
-  EXPECT_FALSE(decode("MECP/1/T05 damaged ", m));
-  EXPECT_FALSE(decode("MECP/1/T05 damaged\t", m));
-  EXPECT_FALSE(decode("MECP/1/T05 damaged \n", m));
+  EXPECT_TRUE(decode("MECP/1/T05 ", m));
+  EXPECT_TRUE(decode("MECP/1/T05 damaged ", m));
+  EXPECT_TRUE(decode("MECP/1/T05 damaged\t", m));
+  EXPECT_TRUE(decode("MECP/1/T05 damaged \n", m));
 }
 
 TEST(MecpDecode, ResetsCodesFromAPreviousDecode) {
@@ -166,8 +169,8 @@ TEST(MecpText, Shown) {
   EXPECT_STREQ("MAYDAY: Injury", mecp::shown("MECP/0/M01 "));
   EXPECT_STREQ("MAYDAY: Injury - help", mecp::shown("MECP/0/M01\nhelp"));
   mecp::Message m;
-  EXPECT_FALSE(mecp::Message::decode("MECP/0/M01 ", m));   // the decoder itself stays strict
-  EXPECT_TRUE(mecp::decodeTyped("MECP/0/M01 ", m));
+  EXPECT_FALSE(mecp::Message::decode("MECP/0/M01\nhelp", m));   // the decoder itself stays strict
+  EXPECT_TRUE(mecp::decodeTyped("MECP/0/M01\nhelp", m));
   EXPECT_FALSE(mecp::decodeTyped(nullptr, m));
   EXPECT_FALSE(mecp::decodeTyped("", m));
 }
@@ -179,6 +182,19 @@ TEST(MecpText, CodeTextAndFreeText) {
   EXPECT_STREQ("End of test", mecp::codeText({ 'D', 5 }));
   EXPECT_EQ(nullptr, mecp::codeText({ 'Q', 1 }));
   EXPECT_STREQ("hi", mecp::freeText("MECP/0/B01 M01 hi", [] { mecp::Message m; mecp::Message::decode("MECP/0/B01 M01 hi", m); return m; }()));
+}
+
+TEST(MecpText, FreeTextAfterAWhitespaceRun) {
+  for (const char* s : { "MECP/1/M01 \xC2\xA0T05 x", "MECP/1/M01\tT05\tx", "MECP/1/M01\xE3\x80\x80T05  x" }) {
+    SCOPED_TRACE(s);
+    Message m;
+    ASSERT_TRUE(decode(s, m));
+    EXPECT_STREQ("x", mecp::freeText(s, m));
+  }
+  Message m;
+  ASSERT_TRUE(decode("MECP/1/T05 \t", m));
+  EXPECT_STREQ("", mecp::freeText("MECP/1/T05 \t", m));
+  EXPECT_STREQ("MAYDAY: Injury - help", mecp::shown("MECP/0/M01\xC2\xA0help"));
 }
 
 // ---------- GPS coordinates convention ----------
@@ -236,6 +252,43 @@ TEST(MecpGps, ConformanceVectors) {
     if (!c.has_gps) continue;
     EXPECT_DOUBLE_EQ(c.lat, m.gps.lat);
     EXPECT_DOUBLE_EQ(c.lon, m.gps.lon);
+  }
+}
+
+// mecp-org/MECP v1.6.0 freetext/tests.json, unchanged. Only the fields this decoder reads are compared:
+// validity, severity, codes and GPS.
+TEST(MecpConformance, TestsJson) {
+  std::ifstream file("test/test_mecp/tests.json");
+  ASSERT_TRUE(file.is_open());
+  JsonDocument cases;
+  ASSERT_EQ(DeserializationError::Ok, deserializeJson(cases, file));
+  ASSERT_GT(cases.size(), 0u);
+  for (JsonObjectConst c : cases.as<JsonArrayConst>()) {
+    const char* input = c["input"];
+    SCOPED_TRACE(c["title"].as<const char*>());
+    Message m;
+    const bool decoded = decode(input, m);
+    JsonObjectConst message = c["message"];
+    if (message.isNull()) {
+      EXPECT_FALSE(decoded);
+      continue;
+    }
+    EXPECT_TRUE(decoded);
+    if (!decoded) continue;
+    EXPECT_EQ(message["severity"].as<int>(), static_cast<int>(m.severity));
+    std::vector<std::string> expected_codes, codes;
+    for (const char* code : message["codes"].as<JsonArrayConst>())
+      expected_codes.push_back(code);
+    for (size_t i = 0; i < m.code_count; i++)
+      codes.push_back(std::string(1, m.codes[i].category) + (m.codes[i].number < 10 ? "0" : "") +
+                      std::to_string(m.codes[i].number));
+    EXPECT_EQ(expected_codes, codes);
+    JsonObjectConst gps = c["expect"]["gps"];
+    EXPECT_EQ(!gps.isNull(), m.hasGPS());
+    if (gps.isNull() || !m.hasGPS()) continue;
+    // ArduinoJson keeps a decimal as short as 48.652 as a float, so positions match to float precision.
+    EXPECT_FLOAT_EQ(gps["lat"].as<float>(), static_cast<float>(m.gps.lat));
+    EXPECT_FLOAT_EQ(gps["lon"].as<float>(), static_cast<float>(m.gps.lon));
   }
 }
 

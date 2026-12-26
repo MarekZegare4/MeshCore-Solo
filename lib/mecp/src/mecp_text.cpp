@@ -157,19 +157,16 @@ const char* codeText(Code code) {
 bool decodeTyped(const char* s, Message& out) {
   if (!s) return false;
   char t[kMaxTextLen + 1];
-  size_t n = strlen(s);
+  const size_t n = strlen(s);
   if (n >= sizeof(t)) return Message::decode(s, out);   // longer than a message can be
   for (size_t i = 0; i < n; i++) t[i] = s[i] == '\n' || s[i] == '\r' ? ' ' : s[i];
-  while (n > 0 && (t[n - 1] == ' ' || t[n - 1] == '\t')) n--;
   t[n] = '\0';
   return Message::decode(t, out);
 }
 
 const char* freeText(const char* s, const Message& m) {
   if (!s || !m.code_count) return s;
-  const char* p = s + kHeaderLen + m.code_count * (kCodeLen + 1) - 1;   // past the last code
-  while (*p == ' ' || *p == '\n' || *p == '\r') p++;
-  return p;
+  return s + m.freetext;
 }
 
 size_t readable(const char* s, char* out, size_t n) {
