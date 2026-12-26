@@ -34,18 +34,18 @@ static const int VERSION = 2;
 // The parts, in config.py's order (BACKUP_PARTS): a bit each.
 enum Part : uint8_t {
   P_KEY, P_IDENTITY, P_RADIO, P_CHANNELS, P_CONTACTS, P_SCOPES, P_SETTINGS, P_HOME,
-  P_MESSAGES, P_MELODIES, P_WAYPOINTS, P_ROUTES, P_WIFI, P_BATTERY, P_ROOMS, P_COUNT
+  P_MESSAGES, P_MELODIES, P_WAYPOINTS, P_ROUTES, P_WIFI, P_BATTERY, P_ROOMS, P_TRAILS, P_COUNT
 };
 static const char* const PART_KEY[P_COUNT] = {
   "key", "identity", "radio", "channels", "contacts", "scopes", "settings", "home",
-  "messages", "melodies", "waypoints", "routes", "wifi", "battery", "rooms"
+  "messages", "melodies", "waypoints", "routes", "wifi", "battery", "rooms", "trails"
 };
 // What each part is called (TRN: translated where shown -- the restore popup, "Please wait").
 static const char* const PART_LABEL[P_COUNT] = {
   TRN("Identity key"), TRN("Name, PIN, time zone"), TRN("Radio"), TRN("Channels"),
   TRN("Contacts"), TRN("Scopes"), TRN("Settings"), TRN("Home pages"), TRN("Quick messages"),
   TRN("Melodies"), TRN("Waypoints"), TRN("Routes"), TRN("WiFi networks"), TRN("Battery curve"),
-  TRN("Room passwords")
+  TRN("Room passwords"), TRN("Saved trails")
 };
 inline uint32_t partBit(Part p) { return 1u << p; }
 // What a restore puts back unless asked otherwise: all but the identity key

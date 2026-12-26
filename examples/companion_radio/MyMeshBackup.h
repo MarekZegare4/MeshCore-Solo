@@ -272,9 +272,9 @@ bool MyMesh::backupWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep) {
 bool MyMesh::bkWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep) {
   char* list = _bk->list;
   char r[BK_REPLY + 1], cmd[64], num[24];
-  longtask::Job job(15);
+  longtask::Job job(16);
   uint32_t step = 0;
-  auto next = [&]() { watchdog::feed(); longtask::progress(++step, 15); };
+  auto next = [&]() { watchdog::feed(); longtask::progress(++step, 16); };
   auto say = [](bkfile::Part p) { longtask::say(bkfile::PART_LABEL[p]); };   // under "Please wait"
 
   w.obj();
@@ -562,6 +562,33 @@ bool MyMesh::bkWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep) {
   }
   next();
 
+  say(bkfile::P_TRAILS);
+  {
+    // A longer one than this would be megabytes of text beside the rest in memory.
+    static const uint32_t TRAIL_MOST = 8000;
+    bool any = false;
+    SavedTrails::Info in;
+    for (int sl = 0; sl < SavedTrails::SLOTS; sl++) {
+      if (!SavedTrails::info(sl, in)) continue;
+      if (in.count > TRAIL_MOST) { rep.note("a saved trail (%lu points: too long)", (unsigned long)in.count); continue; }
+      if (!any) { w.key("trails"); w.arr(); any = true; }
+      w.obj();
+      w.key("secs"); w.num(in.ms / 1000);
+      w.key("points"); w.arr();
+      SavedTrails::forEach(sl, [&](const TrailPoint& p, uint32_t i) {
+        char b[64];
+        snprintf(b, sizeof(b), "[%ld,%ld,%lu,%d,%d]", (long)p.lat_1e6, (long)p.lon_1e6, (unsigned long)p.ts,
+                 (int)p.alt_m, p.flags & TRAIL_FLAG_SEG_START);
+        w.raw(b);
+        if ((i & 255) == 255) watchdog::feed();
+      });
+      w.end();
+      w.end();
+    }
+    if (any) w.end();
+  }
+  next();
+
   w.key("skipped"); w.arr();
   for (int i = 0; i < rep.n_notes; i++) w.str(rep.notes[i]);
   w.end();
@@ -831,6 +858,45 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
     next();
   }
 #endif
+
+  if (want(P_TRAILS)) {
+    say(P_TRAILS);
+    for (jsonr::Iter it(d["trails"]); it.next(); ) {
+      jsonr::Value pts = it.value["points"];
+      const uint32_t n = (uint32_t)pts.size();
+      if (!n) continue;
+      auto point = [](const jsonr::Value& v) {
+        TrailPoint p;
+        memset(&p, 0, sizeof(p));
+        p.lat_1e6 = (int32_t)v.at(0).i32(); p.lon_1e6 = (int32_t)v.at(1).i32(); p.ts = (uint32_t)v.at(2).num();
+        p.alt_m = (int16_t)v.at(3).i32(TRAIL_ALT_NONE);
+        p.flags = (uint8_t)(v.at(4).i32(0) & TRAIL_FLAG_SEG_START);
+        return p;
+      };
+      const TrailPoint first = point(pts.at(0));
+      bool there = false;   // a restore before this one put it there
+      SavedTrails::Info in;
+      for (int sl = 0; sl < SavedTrails::SLOTS && !there; sl++)
+        there = SavedTrails::info(sl, in) && in.count == n && SavedTrails::same(in.first, first);
+      if (there) continue;
+      SavedTrails::Upload& up = SavedTrails::uploading();
+      const SavedTrails::Result res = up.begin(n, (uint32_t)it.value["secs"].num() * 1000UL);
+      if (res != SavedTrails::OK) {
+        rep.bad++;
+        rep.note(res == SavedTrails::FULL ? "a trail: the device holds two already" : "a trail: no room or too long");
+        continue;
+      }
+      bool ok = true;
+      uint32_t i = 0;
+      for (jsonr::Iter p(pts); ok && p.next(); i++) {
+        ok = up.add(point(p.value));
+        if ((i & 255) == 255) watchdog::feed();
+      }
+      if (ok && up.finish()) rep.ok++;
+      else { up.abort(); rep.bad++; rep.note("a trail: couldn't be written"); }
+    }
+    next();
+  }
 
   if (want(P_WIFI)) {
     say(P_WIFI);

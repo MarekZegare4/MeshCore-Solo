@@ -5,6 +5,8 @@
 
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
@@ -46,6 +48,8 @@ namespace lvport { static bool mountStorage() { return g_card; } }
 #include "../../examples/companion_radio/ui-lvgl/CardFile.h"
 #include "../../examples/companion_radio/ui-lvgl/HistoryStore.h"
 
+using histstore::SdArchive;
+
 namespace {
 const uint8_t KEY_A[PUB_KEY_SIZE] = { 0xA1, 0xA2, 0xA3, 0xA4 };
 const uint8_t KEY_B[PUB_KEY_SIZE] = { 0xB1, 0xB2, 0xB3, 0xB4 };
@@ -76,6 +80,32 @@ protected:
     h->setArchive(card.get());
   }
   void dm(const uint8_t* key, const char* text) { h->addDMMsg(key, false, text, ++rtc_clock.now); }
+  // The conversation as the card has it, oldest first.
+  std::vector<std::string> dms(const uint8_t* key) {
+    std::vector<DmHistEntry> e(200);
+    char path[64];
+    int total = 0;
+    SdArchive::dmPath(key, path, sizeof(path));
+    const int n = card->window(path, 0, 200, e.data(), &total);
+    std::vector<std::string> out;
+    for (int i = 0; i < n; i++) out.push_back(e[i].text);
+    return out;
+  }
+  // `ms` on, then passes of the loop: whether anything went from the card.
+  bool sweep(uint32_t days, uint32_t ms = SdArchive::SWEEP_EVERY_MS, int passes = 20) {
+    bool any = card->loop(*h, days);   // the setting seen
+    g_mock_millis += ms;
+    for (int i = 0; i < passes; i++) if (card->loop(*h, days)) any = true;
+    return any;
+  }
+  static bool holds(const std::string& text) {
+    for (const auto& e : std::filesystem::directory_iterator(DIR_OF)) {
+      std::ifstream f(e.path(), std::ios::binary);
+      const std::string all((std::istreambuf_iterator<char>(f)), {});
+      if (all.find(text) != std::string::npos) return true;
+    }
+    return false;
+  }
   static int files() {
     int n = 0;
     for (const auto& e : std::filesystem::directory_iterator(DIR_OF)) { (void)e; n++; }
@@ -105,6 +135,84 @@ TEST_F(CardHistory, ADeletedConversationTakesItsFile) {
   dm(KEY_A, "again");
   start();
   EXPECT_EQ(1, h->dmHistCountForContact(KEY_A));
+}
+
+// ── Delete after ───────────────────────────────────────────────────────────
+
+TEST_F(CardHistory, OldMessagesGoFromTheCardAndTheRing) {
+  dm(KEY_A, "old 1");
+  dm(KEY_A, "old 2");
+  dm(KEY_B, "all old");
+  h->addChannelMsg(0, "old post", true, rtc_clock.now);
+  rtc_clock.now += 8 * 86400;
+  dm(KEY_A, "new");
+  h->addChannelMsg(1, "new post", true, rtc_clock.now);
+  ASSERT_EQ(4, files());
+
+  EXPECT_FALSE(sweep(0));                       // Never
+  EXPECT_EQ(2 + 1, h->chHistCount() + h->dmHistCountForContact(KEY_B));
+  EXPECT_FALSE(sweep(7, SdArchive::SWEEP_DELAY_MS - 1));   // just set: not at once
+  EXPECT_EQ(3, h->dmHistCountForContact(KEY_A));
+  EXPECT_TRUE(sweep(7));
+  EXPECT_EQ(2, files());                        // a file goes with its last message
+  EXPECT_EQ((std::vector<std::string>{"new"}), dms(KEY_A));
+  EXPECT_EQ(1, h->dmHistCount());
+  EXPECT_EQ(1, h->chHistCount());
+  EXPECT_FALSE(holds("old"));                   // the text too, not only the count
+  EXPECT_TRUE(holds("new post"));
+
+  // Going on in the same file, and what comes back after a restart.
+  dm(KEY_A, "newer");
+  start();
+  EXPECT_EQ((std::vector<std::string>{"new", "newer"}), dms(KEY_A));
+  EXPECT_EQ(2, h->dmHistCount());
+  EXPECT_EQ(1, h->chHistCount());
+}
+
+TEST_F(CardHistory, AFullRingFileLosesItsOldestAcrossTheWrap) {
+  card->setKeep(100);
+  for (int i = 0; i < 130; i++) {
+    dm(KEY_A, ("m" + std::to_string(i)).c_str());
+    rtc_clock.now += 3600;
+  }
+  // 100 kept, m30..m129, an hour apart: the last 72 are within 3 days.
+  EXPECT_TRUE(sweep(3));
+  const auto left = dms(KEY_A);
+  ASSERT_EQ(71u, left.size());   // each came a second after the hour
+  EXPECT_EQ("m59", left.front());
+  EXPECT_EQ("m129", left.back());
+  // A delivery mark still finds its record.
+  uint8_t key[PUB_KEY_SIZE] = { 0xA1, 0xA2, 0xA3, 0xA4 };
+  h->storeDMMsg(key, true, "sent", 77, 60000, rtc_clock.now);
+  h->markDmDelivered(77);
+  std::vector<DmHistEntry> e(100);
+  int total = 0;
+  char path[64];
+  SdArchive::dmPath(KEY_A, path, sizeof(path));
+  ASSERT_EQ(1, card->window(path, 0, 1, e.data(), &total));
+  EXPECT_EQ(72, total);
+  EXPECT_EQ(ACK_OK, e[0].ack_status);
+}
+
+TEST_F(CardHistory, AWrongClockDeletesNothing) {
+  dm(KEY_A, "kept");
+  const uint32_t was = rtc_clock.now;
+  rtc_clock.now = 1000;   // not set
+  EXPECT_FALSE(sweep(7));
+  rtc_clock.now = was - 100;   // behind the newest message
+  EXPECT_FALSE(sweep(7));
+  EXPECT_EQ((std::vector<std::string>{"kept"}), dms(KEY_A));
+  EXPECT_EQ(1, h->dmHistCount());
+}
+
+TEST_F(CardHistory, ACardTakenOutOnTheWayIsLeftAlone) {
+  dm(KEY_A, "old");
+  dm(KEY_B, "old");
+  rtc_clock.now += 30 * 86400;
+  sweep(7, SdArchive::SWEEP_DELAY_MS, 2);   // the list made, one file done
+  std::filesystem::remove_all(DIR_OF);
+  EXPECT_FALSE(sweep(7, 0));
+  EXPECT_EQ(0, h->dmHistCount());
 }
 
 TEST_F(CardHistory, WithoutACardTheRingsAreAllThereIs) {

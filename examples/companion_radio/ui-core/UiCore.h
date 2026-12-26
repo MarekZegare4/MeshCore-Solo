@@ -713,6 +713,8 @@ public:
     if (_host) _host->languagePackChanged();
   }
 
+  const TrailStore* liveTrail() override { return &trail.store(); }
+
   void onSaveFailed() override { events.push(UiEventType::SaveFailed); }
 
   // A contact / channel went away (deleted here, from the app, or evicted):

@@ -46,13 +46,7 @@ reason = "the link LED stays off (DISABLE_BLE_LED): the screen's Bluetooth icon 
 [gps.module]
 status = "supported"
 part = "L76K GNSS, 9600 baud, enable P1.02, reset P1.05, PPS P1.04"
-flags = ["ENV_INCLUDE_GPS=1", "GPS_BAUD_RATE=9600", "PIN_GPS_RESET"]
-
-[gps.skyview]
-status = "skipped"
-part = "Home > Status > Sky"
-reason = "the sky view is laid out for the small OLED screens; not tried on e-ink yet"
-no_flags = ["GPS_SKYVIEW"]
+flags = ["ENV_INCLUDE_GPS=1", "GPS_BAUD_RATE=9600", "PIN_GPS_RESET", "GPS_SKYVIEW"]
 
 [sensors]
 status = "supported"

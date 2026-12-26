@@ -4,9 +4,10 @@
 //   Sky    -- a polar plot (the rim is the horizon, the centre straight up,
 //             north at the top): a filled dot is a satellite the fix uses, a
 //             hollow one is tracked but unused, a single pixel is in view with
-//             no signal. Beside it: fix, used / in view, HDOP, PDOP and the
-//             time to first fix (or how long it's been looking), and on a
-//             40-character screen a signal bar a satellite under them.
+//             no signal. Beside it (under it, on a tall or square screen):
+//             fix, used / in view, HDOP, PDOP and the time to first fix (or
+//             how long it's been looking), and with room left a signal bar a
+//             satellite under them.
 //   Signal -- a bar per satellite, its height the signal (C/N0, 50 dB-Hz =
 //             full), filled when used; a dotted line marks 30 dB-Hz (good).
 //             The top line counts used / in view per constellation.
@@ -55,10 +56,15 @@ namespace skyview {
   inline void renderSky(DisplayDriver& d, GpsSky& g, int top) {
     const int lh = d.getLineHeight();
     const int cw = d.getCharWidth();
-    // A wide screen sets the numbers beside the plot, a tall one (portrait
-    // e-ink) under it, the plot then as wide as the screen.
-    const bool stacked = d.height() - top > d.width();
-    const int r = stacked ? (d.width() - 1) / 2 - 1 : (d.height() - 1 - top) / 2 - 1;
+    const int step = lh + 1;
+    // The numbers beside the plot (a wide screen), under it a line each (a
+    // tall one), or under it two to a line (a square one): whichever leaves
+    // the plot largest.
+    auto least = [](int a, int b) { return a < b ? a : b; };
+    auto under = [&](int lines) { return least((d.width() - 1) / 2 - 1, (d.height() - top - lh - 2 - lines * step) / 2 - 1); };
+    const int beside = least((d.height() - 1 - top) / 2 - 1, (d.width() - 12 * cw - 6) / 2);   // "Satel. 10/15"
+    const bool stacked = under(3) > beside, pairs = stacked && under(5) < under(3);
+    const int r = !stacked ? beside : under(pairs ? 3 : 5);
     const int cx = stacked ? d.width() / 2 : r + 1;
     const int cy = top + (stacked ? lh / 2 : 0) + r + 1;
     // The marks grow with the plot, so a big one (the 4.2") doesn't lose them.
@@ -67,10 +73,11 @@ namespace skyview {
     info::circle(d, cx, cy, r);         // the horizon
     info::circle(d, cx, cy, r / 2, 2);  // 45 degrees up, dotted
     dot(d, cx, cy);                  // straight up
+    const int ny = cy - r - lh / 2 > top ? cy - r - lh / 2 : top;   // not up into the tab bar
     d.setColor(UIColor::window_bkg);   // north, on a gap in the rim
-    d.fillRect(cx - cw / 2 - 1, cy - r - lh / 2, cw + 2, lh);
+    d.fillRect(cx - cw / 2 - 1, ny, cw + 2, lh);
     d.setColor(UIColor::primary_txt);
-    d.setCursor(cx - cw / 2, cy - r - lh / 2);
+    d.setCursor(cx - cw / 2, ny);
     d.print("N");
 
     for (int pass = 0; pass < 2; pass++) {   // the used ones last, on top
@@ -97,23 +104,26 @@ namespace skyview {
     }
 
     // The numbers, right of the plot (or under it).
-    const int x0 = stacked ? 1 : 2 * r + 6, step = lh + 1;
+    const int x0 = stacked ? 1 : 2 * r + 6;
     int y = stacked ? cy + r + lh / 2 + 2 : top;
     char buf[24];
-    d.setCursor(x0, y);
-    d.print(g.fix_mode == 3 ? TR("3D fix") : g.hasFix() ? TR("2D fix") : TR("No fix"));
-    y += step;
-    textfit::fmt(buf, sizeof(buf), TR("Sats %d/%d"), usedCount(g), g.count);
-    d.setCursor(x0, y); d.print(buf);
-    y += step;
+    // The next one: on a line of its own, or a pair's second at the right edge.
+    auto put = [&](const char* s, bool second) {
+      if (second && pairs) y -= step;
+      d.setCursor(second && pairs ? d.width() - 1 - d.getTextWidth(s) : x0, y);
+      d.print(s);
+      y += step;
+    };
+    put(g.fix_mode == 3 ? TR("3D fix") : g.hasFix() ? TR("2D fix") : TR("No fix"), false);
+    if (pairs) snprintf(buf, sizeof(buf), "%d/%d", usedCount(g), g.count);   // the word doesn't fit too
+    else textfit::fmt(buf, sizeof(buf), TR("Sats %d/%d"), usedCount(g), g.count);
+    put(buf, true);
     if (g.hdop > 0 && g.hdop < 99) snprintf(buf, sizeof(buf), "HDOP %.1f", g.hdop);
     else snprintf(buf, sizeof(buf), "HDOP -");
-    d.setCursor(x0, y); d.print(buf);
-    y += step;
+    put(buf, false);
     if (g.pdop > 0 && g.pdop < 99) snprintf(buf, sizeof(buf), "PDOP %.1f", g.pdop);
     else snprintf(buf, sizeof(buf), "PDOP -");
-    d.setCursor(x0, y); d.print(buf);
-    y += step;
+    put(buf, true);
     if (g.ttff_ms) snprintf(buf, sizeof(buf), "TTFF %lus", (unsigned long)(g.ttff_ms / 1000));
     else if (g.start_ms) {
       const unsigned long secs = (millis() - g.start_ms) / 1000;
@@ -122,11 +132,11 @@ namespace skyview {
       else                textfit::fmt(buf, sizeof(buf), TR("Wait %lum"), secs / 60);
     }
     else buf[0] = 0;
-    d.setCursor(x0, y); d.print(buf);
-    // A screen 40 characters wide (the 4.2" e-ink) lists the strongest under
-    // the numbers as well, a bar each.
-    y += step + lh / 2;
-    if (!stacked && d.width() >= 40 * cw && d.height() - y >= 4 * lh)
+    put(buf, false);
+    // With room left (the portrait and the 4.2" e-ink) the strongest are
+    // listed under the numbers as well, a bar each.
+    y += lh / 2;
+    if ((stacked || d.width() >= 40 * cw) && d.height() - y >= 4 * lh)
       signalRows(d, g, x0, y, d.width() - 2);
   }
 

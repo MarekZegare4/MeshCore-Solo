@@ -637,6 +637,30 @@ public:
     return ok;
   }
 
+  // Settings > Messages > Delete after: the time before which a message is too
+  // old, 0 when nothing goes. Never with a clock not set, or behind the newest
+  // message held: a wrong clock must not cost messages.
+  uint32_t expiryCut(uint32_t days) const {
+    const uint32_t now = rtc_clock.getCurrentTime();
+    uint32_t newest = 0;
+    for (int i = 0; i < _hist_count; i++) {
+      const uint32_t t = _hist[(_hist_head + i) % CH_HIST_MAX].timestamp;
+      if (t > newest) newest = t;
+    }
+    for (int i = 0; i < _dm_hist_count; i++) {
+      const uint32_t t = _dm_hist[(_dm_hist_head + i) % DM_HIST_MAX].timestamp;
+      if (t > newest) newest = t;
+    }
+    return days && now >= 1000000000UL && now >= newest ? now - days * 86400UL : 0;
+  }
+  // Those messages out of the rings (the archives see to their own).
+  void expire(uint32_t cut) {
+    _hist_count = closeUp(_hist, CH_HIST_MAX, _hist_head, _hist_count,
+                          [cut](const ChHistEntry& e) { return e.timestamp < cut; });
+    _dm_hist_count = closeUp(_dm_hist, DM_HIST_MAX, _dm_hist_head, _dm_hist_count,
+                             [cut](const DmHistEntry& e) { return e.timestamp < cut; });
+  }
+
   // Forget every message (L2: Settings > Storage > Delete message history).
   void clearAll() {
     _hist_head = _hist_count = _dm_hist_head = _dm_hist_count = 0;

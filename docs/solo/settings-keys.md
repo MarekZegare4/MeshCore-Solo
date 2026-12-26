@@ -55,7 +55,7 @@ take language packs](./hardware.md#features-only-some-boards-have).
 | `contacts.channel.order` | Channel order | `Slots`, `Newest`, `Name` |  |
 | `dm.resend` | Resend direct messages | `Off`, `1 more`, `2 more`, `3 more`, `4 more`, `5 more` |  |
 | `messages.keep` | Keep messages | `Off`, `500`, `1000`, `2500` | keeping messages on flash |
-| `messages.expire` | Delete after | `Never`, `7 days`, `30 days`, `90 days` | keeping messages on flash |
+| `messages.expire` | Delete after | `Never`, `7 days`, `30 days`, `90 days` | keeping messages on flash, or on the card (L2) |
 | `channels.unsaved` | Channels not kept | channel names, or `none` | keeping messages on flash |
 
 ## Sound

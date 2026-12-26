@@ -415,8 +415,8 @@ struct NodePrefsFields {
   // Settings > Messages > Keep messages, boards with HIST_FLASH: how many
   // messages in all stay on flash (index into msgKeepTotal(); 0 = off, none).
   uint8_t  msg_keep;
-  // Settings > Messages > Delete after: messages older than this go, from the
-  // list at once (index into contactExpiryDays(); 0 = never).
+  // Settings > Messages > Delete after, boards with HIST_FLASH or HIST_ARCHIVE:
+  // messages older than this go (index into contactExpiryDays(); 0 = never).
   uint8_t  msg_expire;
   // Channel options > Save: bit i = channel i isn't kept on flash, for one too
   // busy to be worth the room [del→onChannelRemoved]

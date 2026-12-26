@@ -41,7 +41,8 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from companion import PORT_GONE, Cli, DeviceError, connect, cut_utf8
+from companion import (PORT_GONE, Cli, DeviceError, connect, cut_utf8, trail_head, trail_info, trail_put,
+                       trail_read)
 
 FORMAT = "meshcore-solo-config"
 WPT_LABEL = 11   # bytes a device waypoint's name holds
@@ -238,6 +239,7 @@ BACKUP_PARTS = [
     ("wifi", "WiFi networks", True),
     ("battery", "battery curve", True),
     ("rooms", "room and repeater passwords", True),
+    ("trails", "saved trails (into the empty places)", True),
 ]
 # The radio's console-only values: (the name in the file, the command's).
 RADIO_REST = [("txdelay", "txdelay"), ("direct_txdelay", "direct.txdelay"), ("agc_reset", "agc.reset.interval")]
@@ -617,6 +619,17 @@ def export_steps(dev, cli, info, out, password, args):
             routes.append(r)
         out["routes"] = routes
 
+    @add("saved trails")
+    def _():
+        info = trail_info(dev)
+        trails = []
+        for i in range(1, (info["slots"] if info else 0) + 1):
+            pts, h = trail_read(dev, i, lambda n, of: progress(f"saved trails {n}/{of}"))
+            if pts:
+                trails.append({"secs": h["secs"], "points": pts})
+        if trails:
+            out["trails"] = trails
+
     @add("WiFi networks")
     def _():
         names = out.get("settings", {}).get("wifi.networks")
@@ -929,6 +942,30 @@ def apply_steps(dev, cli, d, want, tally, args, board):
                         raise
                     refused("no room" if e.code == ERR_TABLE_FULL else e, f"route {r['name']}")
             s.append((f"route {r['name']}", put_route))
+
+    if "trails" in want:
+        for k, t in enumerate(d["trails"]):
+            def put_trail(t=t, name=f"saved trail {k + 1}"):
+                info = trail_info(dev)
+                if not info or not info["slots"]:
+                    refused("this firmware can't take one: Solo 2.6 or newer", name)
+                    return
+                for i in range(1, info["slots"] + 1):   # already there: left
+                    h = trail_head(dev, i)
+                    if h and (h["count"], h["from"], h["to"]) == (len(t["points"]), t["points"][0][2], t["points"][-1][2]):
+                        return
+                if len(t["points"]) > info["max_points"]:
+                    refused(f"{len(t['points'])} points, this device holds {info['max_points']}", name)
+                    return
+                try:
+                    trail_put(dev, t["secs"], t["points"])
+                    tally["ok"] += 1
+                except DeviceError as e:
+                    if e.code is None:
+                        raise
+                    refused("the device holds two already, or no room" if e.code == ERR_TABLE_FULL else e, name)
+            if t["points"]:
+                s.append((f"saved trail {k + 1}", put_trail))
 
     if "wifi" in want:
         @add("WiFi networks")

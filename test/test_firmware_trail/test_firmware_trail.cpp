@@ -1,0 +1,284 @@
+#include "../firmware/Harness.h"
+#include "../firmware/Routes.h"
+
+#include "MyMesh.h"
+#include "SavedTrails.h"
+#include "ui-core/BackupFile.h"
+
+#include <cmath>
+
+// The GPS trail read out over the companion protocol (MyMeshTrail.h: the
+// configurator, tools/trail_export.py), the two saved trails (SavedTrails.h),
+// and a saved one put back from a backup.
+
+using namespace fw;
+
+extern MyMesh the_mesh;
+
+namespace {
+
+const uint8_t CMD_TRAIL = 0x7B;
+enum : uint8_t { T_INFO, T_GET, T_READ, T_BEGIN, T_DATA, T_END, T_ABORT };
+const uint8_t NOT_FOUND = 2, TABLE_FULL = 3, BAD_STATE = 4, ILLEGAL = 6;
+const uint8_t START = 1;   // flags: a new segment
+
+uint32_t u32(const Frame& f, size_t at) { uint32_t v = 0; if (f.size() >= at + 4) memcpy(&v, &f[at], 4); return v; }
+void add32(Frame& f, uint32_t v) { for (int i = 0; i < 4; i++) f.push_back((uint8_t)(v >> (8 * i))); }
+
+struct Pt {
+  int32_t lat = 0, lon = 0; uint32_t ts = 0; int16_t alt = 0; uint8_t flags = 0;
+  bool operator==(const Pt& o) const { return lat == o.lat && lon == o.lon && ts == o.ts && alt == o.alt && flags == o.flags; }
+};
+std::ostream& operator<<(std::ostream& o, const Pt& p) { return o << p.lat << "," << p.lon << "@" << p.ts << " " << p.alt << "/" << (int)p.flags; }
+using Pts = std::vector<Pt>;
+
+struct Head { bool there = false; uint8_t gen = 0, flags = 0; uint32_t first = 0, count = 0, secs = 0, t0 = 0, t1 = 0, meters = 0; };
+Head head(uint8_t id) {
+  const Frame f = ask({ CMD_TRAIL, T_GET, id });
+  Head h;
+  if (f.size() == 2) { EXPECT_EQ(f, (Frame{ RESP_ERR, NOT_FOUND })); return h; }
+  EXPECT_EQ(f.size(), 29u);
+  EXPECT_EQ(f[2], id);
+  h.there = true; h.gen = f[3]; h.flags = f[4];
+  h.first = u32(f, 5); h.count = u32(f, 9); h.secs = u32(f, 13); h.t0 = u32(f, 17); h.t1 = u32(f, 21); h.meters = u32(f, 25);
+  return h;
+}
+Frame readAt(uint8_t id, uint32_t at) { Frame q{ CMD_TRAIL, T_READ, id }; add32(q, at); return ask(q); }
+Pts pointsIn(const Frame& f) {
+  Pts v;
+  if (f.size() < 9 || f[0] != CMD_TRAIL) { ADD_FAILURE() << "no points"; return v; }
+  EXPECT_EQ(f.size(), 9u + f[8] * 15u);
+  for (int k = 0; k < f[8]; k++) {
+    const uint8_t* p = &f[9 + 15 * k];
+    Pt t;
+    memcpy(&t.lat, p, 4); memcpy(&t.lon, p + 4, 4); memcpy(&t.ts, p + 8, 4); memcpy(&t.alt, p + 12, 2);
+    t.flags = p[14];
+    v.push_back(t);
+  }
+  return v;
+}
+Pts read(uint8_t id) {
+  Pts all;
+  const Head h = head(id);
+  for (uint32_t at = h.first; h.there;) {
+    const Pts some = pointsIn(readAt(id, at));
+    if (some.empty()) break;
+    all.insert(all.end(), some.begin(), some.end());
+    at += some.size();
+  }
+  return all;
+}
+Frame upload(const Pts& pts, uint32_t secs, uint32_t say = 0) {
+  Frame b{ CMD_TRAIL, T_BEGIN };
+  add32(b, say ? say : (uint32_t)pts.size());
+  add32(b, secs);
+  Frame r = ask(b);
+  if (r[0] != CMD_TRAIL) return r;
+  for (size_t i = 0; i < pts.size(); i += 11) {
+    const size_t n = std::min<size_t>(11, pts.size() - i);
+    Frame d{ CMD_TRAIL, T_DATA };
+    add32(d, (uint32_t)i);
+    d.push_back((uint8_t)n);
+    for (size_t k = i; k < i + n; k++) {
+      add32(d, (uint32_t)pts[k].lat); add32(d, (uint32_t)pts[k].lon); add32(d, pts[k].ts);
+      d.push_back((uint8_t)pts[k].alt); d.push_back((uint8_t)((uint16_t)pts[k].alt >> 8));
+      d.push_back(pts[k].flags);
+    }
+    r = ask(d);
+    if (r[0] != RESP_OK) return r;
+  }
+  return ask({ CMD_TRAIL, T_END });
+}
+
+void clearAll() {
+  hook("trail clear");
+  while (SavedTrails::exists(0)) SavedTrails::remove(0);
+}
+// n bends, 60 m each, from `north` metres on; the recording goes on or starts.
+void walk(int n, double north) {
+  cli("trail on");
+  for (int i = 0; i < n; i++) { gpsAt(north + i * 60, i % 2 * 60); pass(1100); }
+}
+
+class Trails : public ::testing::Test {
+protected:
+  void SetUp() override { clearAll(); }
+  void TearDown() override { clearAll(); cli("fakegps off"); }
+};
+
+}  // namespace
+
+TEST_F(Trails, NothingThereAndWhatTheCommandTakes) {
+  const Frame i = ask({ CMD_TRAIL, T_INFO });
+  ASSERT_EQ(i.size(), 9u);
+  EXPECT_EQ(i[2], 1);                       // the protocol's version
+  EXPECT_EQ(i[3], 2);                       // saved ones
+  EXPECT_EQ(u32(i, 4), (uint32_t)TrailStore::CAPACITY);
+  EXPECT_EQ(i[8], 11);                      // points a frame
+  for (uint8_t id : { 0, 1, 2, 3, 255 }) EXPECT_FALSE(head(id).there) << (int)id;
+  EXPECT_EQ(ask({ CMD_TRAIL }), (Frame{ RESP_ERR, ILLEGAL }));
+  EXPECT_EQ(ask({ CMD_TRAIL, T_GET }), (Frame{ RESP_ERR, ILLEGAL }));
+  EXPECT_EQ(ask({ CMD_TRAIL, T_READ, 0, 0 }), (Frame{ RESP_ERR, ILLEGAL }));
+  EXPECT_EQ(ask({ CMD_TRAIL, T_DATA, 0, 0, 0, 0, 1 }), (Frame{ RESP_ERR, BAD_STATE }));
+  EXPECT_EQ(ask({ CMD_TRAIL, T_END }), (Frame{ RESP_ERR, BAD_STATE }));
+  EXPECT_EQ(ask({ CMD_TRAIL, 99 })[0], RESP_ERR);
+}
+
+// The one being recorded: every point, the last fix too, then more of it.
+TEST_F(Trails, TheLiveOneReadWhileItGrows) {
+  walk(25, 0);
+  Head h = head(0);
+  ASSERT_TRUE(h.there);
+  EXPECT_EQ(h.flags, 1) << "recording";
+  EXPECT_EQ(h.count, 25u);
+  EXPECT_NEAR(h.meters, 24 * 85, 40);
+  Pts p = read(0);
+  ASSERT_EQ(p.size(), 25u);
+  EXPECT_EQ(p[0].flags, START);
+  EXPECT_EQ(p[1].flags, 0);
+  EXPECT_EQ(p[0].ts, h.t0);
+  EXPECT_EQ(p[24].ts, h.t1);
+  double la, lo;
+  offset(24 * 60, 0, la, lo);
+  EXPECT_NEAR(p[24].lat, la * 1e6, 1) << "where it is now, not only the last bend";
+  walk(3, 25 * 60);
+  const Pts more = read(0);
+  EXPECT_EQ(more.size(), 28u);
+  EXPECT_TRUE(std::equal(p.begin(), p.end() - 1, more.begin()));
+  EXPECT_EQ(head(0).gen, h.gen);
+  EXPECT_TRUE(pointsIn(readAt(0, 28)).empty()) << "past its end";
+  hook("trail clear");
+  EXPECT_FALSE(head(0).there);
+  walk(3, 0);
+  EXPECT_NE(head(0).gen, h.gen) << "another trail";
+}
+
+// A full ring lets its oldest go: the places stay the same points'.
+TEST_F(Trails, TheOldestDroppedWhileRead) {
+  walk(TrailStore::CAPACITY + 1, 0);        // one point held back as the candidate
+  const Pts early = pointsIn(readAt(0, 100));
+  walk(20, (TrailStore::CAPACITY + 1) * 60);
+  const Head h = head(0);
+  EXPECT_GT(h.first, 0u);
+  EXPECT_EQ(pointsIn(readAt(0, 100)), early);
+  const Frame gone = readAt(0, 0);
+  EXPECT_EQ(u32(gone, 4), h.first) << "answered from the oldest there is";
+  EXPECT_EQ(read(0).size(), h.count);
+}
+
+TEST_F(Trails, TwoSavedAndTheSameOneAgainInItsPlace) {
+  walk(5, 0);
+  ASSERT_EQ(hook("trail save"), "0");
+  EXPECT_EQ(head(1).count, 5u);
+  EXPECT_FALSE(head(2).there);
+  walk(3, 5 * 60);                          // gone on, saved again: still one
+  ASSERT_EQ(hook("trail save"), "0");
+  const Pts first = read(1);
+  EXPECT_EQ(first.size(), 8u);
+  EXPECT_FALSE(head(2).there);
+  EXPECT_EQ(read(0), first);
+
+  hook("trail clear");                      // a second recording
+  walk(4, 9000);
+  ASSERT_EQ(hook("trail save"), "0");
+  EXPECT_EQ(head(1).count, 4u);
+  EXPECT_EQ(read(2), first);
+  hook("trail clear");                      // a third: the oldest goes
+  walk(6, 19000);
+  ASSERT_EQ(hook("trail save"), "0");
+  EXPECT_EQ(head(1).count, 6u);
+  EXPECT_EQ(head(2).count, 4u);
+
+  // The older one loaded and carried on: the newest again, the other kept.
+  const Pts newest = read(1);
+  ASSERT_EQ(hook("trail load 1"), "0");
+  EXPECT_EQ(hook("trail"), "0,4");
+  walk(2, 9000 + 5 * 60);
+  ASSERT_EQ(hook("trail save"), "0");
+  EXPECT_EQ(head(1).count, 6u);
+  EXPECT_NE(read(1), newest);
+  EXPECT_EQ(read(2), newest);
+
+  EXPECT_TRUE(SavedTrails::remove(0));      // the older one moves up
+  EXPECT_EQ(read(1), newest);
+  EXPECT_FALSE(head(2).there);
+}
+
+// Power lost between the two renames: the new one is alone in its temp file.
+TEST_F(Trails, ASaveCutShortBetweenItsRenames) {
+  walk(4, 0);
+  hook("trail save");
+  const Pts was = read(1);
+  hook("trail clear");
+  walk(5, 9000);
+  hook("trail save");
+  const Pts now = read(1);
+  FILESYSTEM* fs = SavedTrails::fs();
+  ASSERT_TRUE(fs->rename("/trail", "/trail.tmp"));
+  EXPECT_EQ(read(1), now);
+  EXPECT_EQ(read(2), was);
+}
+
+TEST_F(Trails, PutBackPointByPoint) {
+  Pts a, b;
+  for (int i = 0; i < 40; i++) a.push_back({ 49000000 + i * 500, 20000000 - i * 300, 1790000000u + i * 10, (int16_t)(i % 7 ? 900 + i : -32768), (uint8_t)(i % 20 == 0) });
+  for (int i = 0; i < 3; i++) b.push_back({ -1000 * i, -179000000, 1780000000u + i, 5, 0 });
+  EXPECT_EQ(upload(a, 3600), (Frame{ CMD_TRAIL, T_END, 1 }));
+  EXPECT_EQ(upload(b, 60), (Frame{ CMD_TRAIL, T_END, 2 }));
+  EXPECT_EQ(read(1), a);
+  EXPECT_EQ(read(2), b);
+  const Head h = head(1);
+  EXPECT_EQ(h.secs, 3600u);
+  EXPECT_EQ(h.t0, 1790000000u);
+  EXPECT_EQ(upload(b, 60), (Frame{ RESP_ERR, TABLE_FULL })) << "what's saved stays";
+  EXPECT_EQ(hook("trail load"), "0");
+  EXPECT_EQ(read(0), a);
+
+  SavedTrails::remove(0);
+  SavedTrails::remove(0);
+  EXPECT_EQ(upload(a, 1, TrailStore::CAPACITY + 1), (Frame{ RESP_ERR, ILLEGAL })) << "more than it could load";
+  Pts bad = a;
+  bad[20].lat = 95000000;
+  EXPECT_EQ(upload(bad, 1)[0], RESP_ERR);
+  EXPECT_EQ(upload(a, 1, 41)[0], RESP_ERR) << "a point short";
+  EXPECT_FALSE(head(1).there);
+  EXPECT_FALSE(SavedTrails::fs()->exists("/trail.tmp"));
+
+  // One begun, and the device saves its own meanwhile.
+  Frame begin{ CMD_TRAIL, T_BEGIN };
+  add32(begin, 40); add32(begin, 1);
+  EXPECT_EQ(ask(begin), (Frame{ CMD_TRAIL, T_BEGIN, 1 }));
+  EXPECT_FALSE(head(1).there) << "half of one isn't there yet";
+  ASSERT_EQ(hook("trail save"), "0");
+  EXPECT_EQ(ask({ CMD_TRAIL, T_END }), (Frame{ RESP_ERR, BAD_STATE }));
+  EXPECT_EQ(read(1), a);
+}
+
+// Both in the device's own backup, put back on it once, not twice.
+TEST_F(Trails, InTheBackup) {
+  Pts a, b;
+  for (int i = 0; i < 30; i++) a.push_back({ 49000000 + i * 500, 20000000, 1790000000u + i, 700, (uint8_t)(i == 0) });
+  for (int i = 0; i < 12; i++) b.push_back({ 48000000 + i * 500, 21000000, 1780000000u + i, -32768, (uint8_t)(i == 0) });
+  upload(a, 300);
+  upload(b, 120);
+  bkfile::Buf inner;
+  jsonw::Writer w(bkfile::Buf::put, &inner);
+  bkfile::Report rep;
+  ASSERT_TRUE(the_mesh.backupWrite(w, false, rep));
+  auto restore = [&] {
+    bkfile::Report r;
+    the_mesh.backupRestore(jsonr::parse(inner.p, inner.n), bkfile::partBit(bkfile::P_TRAILS), r);
+    return r;
+  };
+  EXPECT_EQ(restore().bad, 0);
+  EXPECT_EQ(head(2).count, 12u);
+  clearAll();
+  const bkfile::Report r = restore();
+  EXPECT_EQ(r.bad, 0);
+  EXPECT_EQ(r.ok, 2);
+  EXPECT_EQ(read(1), a);
+  EXPECT_EQ(read(2), b);
+  EXPECT_EQ(head(1).secs, 300u);
+}
+
+FIRMWARE_TEST_MAIN()

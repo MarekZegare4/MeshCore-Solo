@@ -89,7 +89,7 @@ existing `solo/<board>/platformio.ini` for what's already claimed).
 | --- | --- |
 | `ENV_INCLUDE_GPS=1` | Compiles in GPS support (NMEA parsing, location provider) at all. |
 | `GPS_BAUD_RATE=<n>` | Baud rate for the GPS module's serial link (`Serial1`). Match your module's default. |
-| `GPS_SKYVIEW` | Keeps every satellite in view (constellation, elevation, azimuth, signal) for the Status screen's Sky tab and the L2's GPS app (~1.5 KB RAM). [Which boards](../hardware.md#features-only-some-boards-have); the e-ink ones leave it out, the plot not having been tried there. |
+| `GPS_SKYVIEW` | Keeps every satellite in view (constellation, elevation, azimuth, signal) for the Status screen's Sky tab and the L2's GPS app (~1.5 KB RAM). [Which boards](../hardware.md#features-only-some-boards-have) |
 
 ---
 

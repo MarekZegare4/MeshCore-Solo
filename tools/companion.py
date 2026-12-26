@@ -205,6 +205,80 @@ class Cli:
         return r
 
 
+# ── The GPS trail (Solo 2.6; firmware: MyMeshTrail.h) ────────────────────────
+CMD_TRAIL = 0x7B
+T_INFO, T_GET, T_READ, T_BEGIN, T_DATA, T_END, T_ABORT = range(7)
+TRAIL_POINT = "<iiIhB"   # lat 1e-6, lon 1e-6, UTC, altitude (TRAIL_NO_ALT: none), flags (1: a new segment)
+TRAIL_NO_ALT = -32768
+ERR_UNSUPPORTED, ERR_NOT_FOUND = 1, 2
+
+
+def trail_info(dev):
+    """{"slots", "max_points", "per_frame"}; None from a firmware that can't read trails out."""
+    try:
+        f = dev.ask(bytes([CMD_TRAIL, T_INFO]), CMD_TRAIL)
+    except DeviceError as e:
+        if e.code is None:
+            raise
+        return None
+    return {"slots": f[3], "max_points": struct.unpack_from("<I", f, 4)[0], "per_frame": f[8]}
+
+
+def trail_head(dev, tid):
+    """Trail 0 (being recorded) or 1.. (saved, the newest first); None: there is none."""
+    try:
+        f = dev.ask(bytes([CMD_TRAIL, T_GET, tid]), CMD_TRAIL)
+    except DeviceError as e:
+        if e.code != ERR_NOT_FOUND:
+            raise
+        return None
+    first, count, secs, t0, t1, meters = struct.unpack_from("<6I", f, 5)
+    return {"id": tid, "gen": f[3], "recording": bool(f[4] & 1), "first": first, "count": count,
+            "secs": secs, "from": t0, "to": t1, "meters": meters}
+
+
+def trail_read(dev, tid, progress=None):
+    """Its points as [lat, lon, utc, alt, flags], as they are on the device, and its head; None: no such trail."""
+    while True:
+        h = trail_head(dev, tid)
+        if h is None:
+            return None, None
+        pts, at = [], h["first"]
+        while True:
+            try:
+                f = dev.ask(bytes([CMD_TRAIL, T_READ, tid]) + struct.pack("<I", at), CMD_TRAIL)
+            except DeviceError as e:
+                if e.code != ERR_NOT_FOUND:
+                    raise
+                break   # gone since: from the start
+            if f[3] != h["gen"]:
+                break   # another trail there by now
+            at, n = struct.unpack_from("<IB", f, 4)
+            if not n:
+                return pts, h
+            pts += [list(struct.unpack_from(TRAIL_POINT, f, 9 + 15 * k)) for k in range(n)]
+            at += n
+            if progress:
+                progress(len(pts), h["count"])
+
+
+def trail_put(dev, secs, points):
+    """A trail into an empty place for a saved one. Raises DeviceError (code 3: none empty, or no room)."""
+    dev.ask(bytes([CMD_TRAIL, T_BEGIN]) + struct.pack("<II", len(points), secs), CMD_TRAIL)
+    try:
+        for i in range(0, len(points), 11):
+            chunk = points[i:i + 11]
+            dev.ask(bytes([CMD_TRAIL, T_DATA]) + struct.pack("<IB", i, len(chunk))
+                    + b"".join(struct.pack(TRAIL_POINT, *p) for p in chunk), 0)
+        dev.ask(bytes([CMD_TRAIL, T_END]), CMD_TRAIL)
+    except DeviceError:
+        try:
+            dev.ask(bytes([CMD_TRAIL, T_ABORT]), 0)
+        except DeviceError:
+            pass
+        raise
+
+
 def connect(port=None):
     """(device, device_info()) of a Solo with a console; exits with the reason when there's none."""
     # An ESP32-C3/C6's own USB port restarts the chip as it opens, and on macOS

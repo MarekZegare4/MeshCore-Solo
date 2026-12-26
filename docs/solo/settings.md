@@ -87,9 +87,10 @@ A few notes:
   2500 in total. When the limit is reached the oldest go, in batches. **Off**
   stops saving at once and deletes what was saved at the next start, so turn it
   back on before then to keep it. **Delete history** deletes right away.
-- **Delete after** (the same boards) removes saved messages older than 7, 30 or
-  90 days, or **Never**. They go in batches too, so some stay a little longer,
-  and nothing goes while the clock isn't set.
+- **Delete after** (the same boards, and the Wio Tracker L2 with a card)
+  removes messages older than 7, 30 or 90 days, or **Never**, within an hour of
+  their time. On the flash they go in batches, so some take up room a little
+  longer, and nothing goes while the clock isn't set.
 - **Delete history** (the same boards) deletes every message, saved and in
   memory, after asking.
 - **Factory reset** erases contacts, channels, messages, settings and the

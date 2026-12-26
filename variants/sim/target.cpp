@@ -199,6 +199,10 @@ Adafruit_GFX& SimEinkDisplay::canvas() {
   return c;
 }
 
+#ifndef __EMSCRIPTEN__
+bool SimEinkDisplay::lit(int x, int y) const { return ((const SimEinkCanvas&)canvas()).getPixel(x, y); }
+#endif
+
 SimEinkDisplay::SimEinkDisplay()
     : EinkGfxDisplay((DISPLAY_ROTATION & 1) ? PANEL_H : PANEL_W,
                      (DISPLAY_ROTATION & 1) ? PANEL_W : PANEL_H, canvas()) {

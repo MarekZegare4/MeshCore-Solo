@@ -1086,13 +1086,15 @@ struct FileRW {
 };
 
 // Saved trails on the card (L2): /sdcard/trails/trail-YYYYMMDD-HHMM.trl, the
-// same format as the one internal slot (TrailEngine's /trail), which the
+// same format as the device's own two (SavedTrails.h), which the
 // list also offers -- the low-battery auto-save still goes there.
 static const char* const TRAILS_DIR = SD_ROOT "/trails";
 static const int ST_MAX = 40;
 static PSRAM_BSS char s_st_names[ST_MAX][28];   // newest first
 static int  s_st_n = 0;
-static int  s_st_sel = -2;            // the one the popup is about; -1 = the internal slot
+static const int ST_NONE = -100;
+static int  s_st_sel = ST_NONE;       // the one the popup is about; -1, -2: the device's own (SavedTrails slot 0, 1)
+static inline int stSlot(int idx) { return -1 - idx; }
 static bool s_st_prof = false;        // its card with the profile (centred), not the map preview's
 static lv_obj_t* s_st_del_lbl = nullptr;
 
@@ -1145,6 +1147,24 @@ static void scanTrails() {
 }
 
 }  // namespace navmap
+
+// The device's own saved trails as rows, `cb` given -1, -2.
+namespace navmap {
+static void deviceTrailRows(lv_obj_t* list, const NodePrefs* p, lv_event_cb_t cb) {
+  SavedTrails::Info in;
+  for (int k = 0; k < SavedTrails::SLOTS; k++) {
+    if (!SavedTrails::info(k, in)) continue;
+    char sub[48], pts[24];
+    struct tm ti;
+    textfit::fmt(pts, sizeof(pts), TR("%ld points"), (long)in.count);
+    if (localTime(p, ti, in.first.ts))
+      textfit::fmt(sub, sizeof(sub), "%d %s %d  %02d:%02d  -  %s", ti.tm_mday, calmath::monthAbbr(ti.tm_mon), ti.tm_year + 1900,
+                   ti.tm_hour, ti.tm_min, pts);
+    else textfit::copy(sub, sizeof(sub), pts);
+    listRow(list, TR("Saved on the device"), sub, cb, (void*)(intptr_t)(-1 - k));
+  }
+}
+}
 
 static void onSavedTrail(lv_event_t* e) {
   navmap::s_st_prof = false;   // on the map first
@@ -1453,8 +1473,8 @@ void UITask::trailJournalRestore() {
   s_j_gen = ts.gen(); s_j_seq = ts.seq(); s_j_n = ts.count(); s_j_rec = rec & 1;
 }
 
-// Map tools > Load, with a card: the saved trails, newest first, and the
-// device's own slot (manual saves without a card, the low-battery auto-save).
+// Map tools > Load, with a card or two trails on the device: the saved ones,
+// newest first, and the device's own (saves without a card, the low-battery auto-save).
 void UITask::savedTrailsPopup() {
   lv_obj_t* panel = navPopupPanel(TR("Saved trails"), true);
   lv_obj_t* list = scrollList(panel);
@@ -1468,7 +1488,7 @@ void UITask::savedTrailsPopup() {
     textfit::fmt(sub, sizeof(sub), TR("%ld points"), pts > 0 ? pts : 0);
     listRow(list, title, sub, onSavedTrail, (void*)(intptr_t)i);
   }
-  if (TrailEngine::savedExists()) listRow(list, TR("Saved on the device"), TR("Without a card, or on low battery"), onSavedTrail, (void*)(intptr_t)-1);
+  navmap::deviceTrailRows(list, _prefs, onSavedTrail);
   if (navmap::s_st_n == navmap::ST_MAX) noteLabel(list, TR("The newest trails: older ones are on the card, in trails"));
   if (lv_obj_get_child_count(list) == 0) label(list, TR("No saved trails yet - Save one first."), THEME_FONT_BODY, theme::TEXT_MUTED);
 }
@@ -1493,8 +1513,8 @@ void UITask::savedTrailPopup(int idx) {
     char path[64];
     snprintf(path, sizeof(path), "%s/%s", navmap::TRAILS_DIR, navmap::s_st_names[idx]);
     if (FILE* f = fopen(path, "rb")) { navmap::FileRW io{ f }; ok = navmap::trailSummary(io, pts, m, secs, &prof, true); fclose(f); }
-  } else if (the_mesh.getDataStore()) {
-    File f = TrailEngine::openSaved();
+  } else if (SavedTrails::fs()) {
+    File f = SavedTrails::openRead(navmap::stSlot(idx));
     if (f) { ok = navmap::trailSummary(f, pts, m, secs, &prof, true); f.close(); }
   }
   char dist[12], dur[12], info[64];
@@ -1517,13 +1537,13 @@ void UITask::savedTrailPopup(int idx) {
 
 void UITask::savedTrailAction(uint8_t act) {
   int idx = navmap::s_st_sel;
-  if (idx >= navmap::s_st_n || idx < -1) return;
+  if (idx >= navmap::s_st_n || idx < -SavedTrails::SLOTS) return;
   char path[64] = "";
   if (idx >= 0) snprintf(path, sizeof(path), "%s/%s", navmap::TRAILS_DIR, navmap::s_st_names[idx]);
   if (act == navmap::TL_ST_DELETE) {
     if (!tapConfirmed(navmap::s_st_del_lbl, TR("Delete?"))) return;
     bool ok = idx >= 0 ? remove(path) == 0
-                       : TrailEngine::removeSaved();
+                       : SavedTrails::remove(navmap::stSlot(idx));
     showToast(ok ? TR("Trail deleted") : TR("Delete failed"));
     savedTrailsPopup();
     return;
@@ -1551,7 +1571,7 @@ void UITask::savedTrailAction(uint8_t act) {
   if (idx >= 0) {
     if (FILE* f = fopen(path, "rb")) { navmap::FileRW io{ f }; ok = _core->trail.store().readFrom(io); fclose(f); }
   } else {
-    ok = _core->trail.load() == TrailEngine::FILE_OK;
+    ok = _core->trail.load(navmap::stSlot(idx)) == SavedTrails::OK;
   }
   navClosePopup();
   showToast(ok ? TR("Trail loaded") : TR("Load failed"));
@@ -1594,14 +1614,14 @@ void UITask::navToolAction(uint8_t act) {
         else showToast(TR("Can't write to the SD card"));
         break;
       }
-      TrailEngine::FileResult r = tr.save();
-      showToast(r == TrailEngine::FILE_OK ? TR("Trail saved") : r == TrailEngine::FILE_NO_ROOM ? TR("No room on flash") : TR("Save failed"));
+      SavedTrails::Result r = tr.save();
+      showToast(r == SavedTrails::OK ? TR("Trail saved") : r == SavedTrails::NO_ROOM ? TR("No room on flash") : TR("Save failed"));
       break;
     }
     case navmap::TL_TRAIL_LOAD: {
-      if (lvport::mountStorage()) { savedTrailsPopup(); return; }
-      TrailEngine::FileResult r = tr.load();
-      showToast(r == TrailEngine::FILE_OK ? TR("Trail loaded") : r == TrailEngine::FILE_MISSING ? TR("No saved trail") : TR("Load failed"));
+      if (lvport::mountStorage() || SavedTrails::exists(1)) { savedTrailsPopup(); return; }
+      SavedTrails::Result r = tr.load();
+      showToast(r == SavedTrails::OK ? TR("Trail loaded") : r == SavedTrails::MISSING ? TR("No saved trail") : TR("Load failed"));
       rebuildMapMarkers();
       layoutMap();
       break;

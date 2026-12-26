@@ -132,4 +132,61 @@ TEST(Walk, EveryScreenUnderRandomKeys) {
   EXPECT_EQ(readFile(AT_FAULT), "");
 }
 
+// The screen as a picture (PBM), three pixels a pixel, in WALK_SHOTS=<folder>.
+static void shot(const std::string& name) {
+  const char* d = getenv("WALK_SHOTS");
+  if (!d) return;
+  const int k = 3, w = display.width() * k, h = display.height() * k;
+  std::ofstream f(std::string(d) + "/" + name + ".pbm");
+  f << "P1 " << w << " " << h << "\n";
+  for (int y = 0; y < h; y++) {
+    for (int x = 0; x < w; x++) f << (display.lit(x / k, y / k) ? '1' : '0');
+    f << "\n";
+  }
+}
+
+// Status > Sky, its plot and its bars, laid out for every shape of screen: no
+// text past an edge or over another one.
+TEST(Walk, TheSkyFitsTheScreen) {
+  std::filesystem::remove_all(DATA);
+  for (bool polish : { false, true }) {
+    device(polish ? "sky pl" : "sky", [&] {
+      pass(9000);
+      inPolish(polish);
+      const std::string lang = polish ? "-pl" : "";
+      cli("screen on");
+      ASSERT_EQ(cli("open status"), "OK");
+      auto look = [&](const std::string& what) {
+        shot("sky-" + what + lang);
+        const auto t = sim_texts_shown();
+        for (size_t i = 0; i < t.size(); i++) {
+          if (t[i].s.find_first_not_of(' ') == std::string::npos) continue;
+          EXPECT_EQ(wrong(t[i]), "") << what << ": '" << t[i].s << "'";
+          for (size_t j = 0; j < i; j++) {
+            const bool apart = t[i].x >= t[j].x + t[j].w || t[j].x >= t[i].x + t[i].w || t[i].y >= t[j].y + t[j].h || t[j].y >= t[i].y + t[i].h;
+            EXPECT_TRUE(apart) << what << ": '" << t[i].s << "' over '" << t[j].s << "'";
+          }
+        }
+      };
+      auto shows = [](const char* s) {
+        for (const SimText& t : sim_texts_shown()) if (t.s.find(s) != std::string::npos) return true;
+        return false;
+      };
+      for (int i = 0; i < 6 && !shows("PDOP"); i++) { ASSERT_EQ(cli("key right"), "OK"); pass(1500, 50); }
+      ASSERT_TRUE(shows("PDOP")) << "no Sky tab";
+      look("plot-nofix");
+      for (int i = 0; i < 4; i++) { pass(10000, 100); cli("screen on"); }   // not asleep: a key would only wake it
+      pass(16000, 100);
+      cli("screen on");
+      EXPECT_TRUE(shows("TTFF"));
+      look("plot");
+      ASSERT_EQ(cli("key enter"), "OK");
+      pass(1500, 50);
+      EXPECT_FALSE(shows("TTFF"));
+      look("bars");
+    });
+    if (HasFatalFailure()) return;
+  }
+}
+
 FIRMWARE_TEST_MAIN_NO_DEVICE()

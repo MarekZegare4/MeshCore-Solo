@@ -136,7 +136,7 @@ public:
   const TrailPoint& last()  const   { return at(_count - 1); }
 
   void clear() {
-    _head = 0; _count = 0;
+    _head = 0; _count = 0; _dropped = 0;
     _pending_seg_break = false;
     _accumulated_ms    = 0;
     _session_start_ms  = 0;
@@ -153,6 +153,14 @@ public:
   uint32_t gen() const { return _gen; }
   uint32_t seq() const { return _seq; }
   // The simplifier's uncommitted candidate: where the trail really ends now.
+  // The trail with that candidate as its last point: for reading it out while
+  // it's recorded (MyMeshTrail.h). dropped(): how many of its first points a
+  // full ring has let go.
+  uint32_t countNow() const { return (uint32_t)_count + (_has_pending ? 1 : 0); }
+  const TrailPoint& pointNow(int i) const { return i < _count ? at(i) : _pending; }
+  uint32_t dropped() const { return _dropped; }
+  // ... and made a point, before a save compares and writes them.
+  void settle() { flushPending(); }
   bool pendingPoint(TrailPoint& out) const { if (_has_pending) out = _pending; return _has_pending; }
 
   // Returns true if the sample was accepted (passed the min-delta gate) —
@@ -313,6 +321,7 @@ public:
     _has_pending = false;   // any candidate belonged to the session being replaced
     _head = 0;
     _count = 0;
+    _dropped = 0;
     for (int i = 0; i < cnt; i++) {
       TrailPoint p;
       int n = file.read((uint8_t*)&p, sizeof(TrailPoint));
@@ -492,6 +501,7 @@ private:
   float    _dist_m           = 0;       // totalDistanceMeters() without the pending candidate
   uint32_t _gen              = 0;       // see gen() / seq()
   uint32_t _seq              = 0;
+  uint32_t _dropped          = 0;       // points a full ring let go since clear() / readFrom()
 
   // Streaming simplification: a sample that passed the min-delta gate but
   // hasn't been committed as a real vertex yet — see addPoint(). _dir is the
@@ -515,6 +525,7 @@ private:
       if (_dist_m < 0) _dist_m = 0;
       pos = _head;
       _head = (_head + 1) % CAPACITY;
+      _dropped++;
     }
     _seq++;
     _buf[pos] = p;

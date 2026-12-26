@@ -12,6 +12,11 @@
 // an entry (a relay echo, a delivery) finds its record by the entry's arc_id.
 // Every change is written straight away (a message is a few hundred bytes).
 //
+// Settings > Messages > Delete after: once an hour the files are gone through,
+// one a pass of the loop, and the oldest records too old go -- up to the first
+// that isn't, in the order they came, so one that came late (a room's backlog)
+// waits for those before it.
+//
 // The RAM ring (MessageHistory) stays what everything else reads -- unread
 // counts, the Messages list, resends; this copy survives a reboot (restore()
 // puts the newest entries back) and holds far more than the ring, which the
@@ -21,6 +26,7 @@
 
 #include "SdRoot.h"
 #include "../TextFit.h"
+#include "../ui-core/Every.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -59,6 +65,11 @@ static uint32_t chKeyNamed(const ChannelDetails& ch) {
 
 class SdArchive : public HistArchive {
 public:
+  static const uint32_t SWEEP_DELAY_MS = 60000;     // after a start, or the setting changed (stepped past)
+  static const uint32_t SWEEP_EVERY_MS = 3600000;
+
+  ~SdArchive() { free(_sweep); }
+
   // SD mounted and the folder there. Checked again at most every 30 s while
   // it isn't (a card put in later is picked up).
   bool ready() {
@@ -157,6 +168,30 @@ public:
     return got;
   }
 
+  // ── Delete after ─────────────────────────────────────────────────────────
+  // Every pass of the loop; days: the setting (0: never). True when messages
+  // went from the card.
+  bool loop(MessageHistory& hist, uint32_t days) {
+    if (days != _days) {
+      _days = days;
+      sweepEnd();
+      _next_sweep.in(SWEEP_DELAY_MS);
+    }
+    if (_sweep) {
+      if (_sweep_at >= _sweep_n) { sweepEnd(); return false; }
+      const char* nm = _sweep[_sweep_at++];
+      char p[64];
+      snprintf(p, sizeof(p), "%s/%s", DIR_PATH, nm);
+      return nm[0] == 'c' ? expire<ChHistEntry>(p, _cut) : expire<DmHistEntry>(p, _cut);
+    }
+    if (!days || !_next_sweep.due(SWEEP_EVERY_MS)) return false;
+    _cut = hist.expiryCut(days);
+    if (!_cut) return false;
+    hist.expire(_cut);
+    if (ready()) { _sweep = listFiles(_sweep_n); _sweep_at = 0; }
+    return false;
+  }
+
   // ── After a reboot ───────────────────────────────────────────────────────
   // Puts the newest entries back in the RAM ring, as many as it holds, in
   // time order across all conversations. Channels that no longer exist are
@@ -212,6 +247,13 @@ private:
       if (stat(from, &st) == 0 && stat(to, &st) != 0) rename(from, to);
     }
   }
+
+  typedef char Name[20];
+  Name*    _sweep = nullptr;   // the files left to go through
+  int      _sweep_n = 0, _sweep_at = 0;
+  uint32_t _days = 0, _cut = 0;
+  Every    _next_sweep;
+  void sweepEnd() { free(_sweep); _sweep = nullptr; }
 
   bool     _ok = false, _tried = false;
   uint32_t _last_try = 0;
@@ -320,15 +362,49 @@ private:
     free(buf);
   }
 
-  template <typename F>
-  void forEachFile(F fn) {
+  // The oldest records before `cut` out of the file, which goes with its last.
+  // True when any did.
+  template <typename E>
+  bool expire(const char* path, uint32_t cut) {
+    FILE* f = fopen(path, "r+b");
+    if (!f) return false;
+    Hdr h;
+    uint32_t gone = 0;
+    bool all = false;
+    if (readHdr<E>(f, h)) {
+      const uint32_t head = h.head;
+      while (gone < h.count) {
+        uint32_t ts;
+        if (fseek(f, sizeof(Hdr) + (long)((head + gone) % h.cap) * sizeof(E) + offsetof(E, timestamp), SEEK_SET) != 0 ||
+            fread(&ts, 4, 1, f) != 1) { fclose(f); return false; }   // unreadable: as it is
+        if (ts >= cut) break;
+        gone++;
+      }
+      all = gone && gone == h.count;
+      if (gone && !all) {
+        h.head = (head + gone) % h.cap;
+        h.count -= gone;
+        if (writeHdr(f, h) && fflush(f) == 0) {   // then their text, off the card for good
+          const E none = {};
+          for (uint32_t i = 0; i < gone; i++)
+            if (fseek(f, sizeof(Hdr) + (long)((head + i) % h.cap) * sizeof(E), SEEK_SET) != 0 || fwrite(&none, sizeof(E), 1, f) != 1) break;
+        } else {
+          gone = 0;
+        }
+      }
+    }
+    fclose(f);
+    if (all) drop(path);
+    return gone > 0;
+  }
+
+  // The conversations' files, malloc()ed (nullptr: none, or no memory).
+  static Name* listFiles(int& n) {
+    n = 0;
     DIR* d = opendir(DIR_PATH);
-    if (!d) return;
-    // Collected first: removing / renaming while readdir() walks the folder
-    // isn't safe on FAT.
+    if (!d) return nullptr;
     static const int MAX_FILES = 512;
-    char (*names)[20] = (char(*)[20])malloc(MAX_FILES * 20);
-    int n = 0;
+    Name* names = (Name*)malloc(MAX_FILES * sizeof(Name));
     if (names) {
       while (struct dirent* de = readdir(d)) {
         const char* nm = de->d_name;
@@ -337,6 +413,14 @@ private:
       }
     }
     closedir(d);
+    return names;
+  }
+  template <typename F>
+  void forEachFile(F fn) {
+    // Collected first: removing / renaming while readdir() walks the folder
+    // isn't safe on FAT.
+    int n;
+    Name* names = listFiles(n);
     for (int i = 0; i < n; i++) {
       char p[64];
       snprintf(p, sizeof(p), "%s/%s", DIR_PATH, names[i]);

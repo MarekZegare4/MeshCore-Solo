@@ -86,7 +86,7 @@ class TrailScreen : public UIScreen {
   // (Start/Stop tracking, Reset). PopupMenu stores label pointers verbatim, so
   // the labels live in member buffers that get refreshed in openActionMenu()
   // and after every LEFT/RIGHT cycle.
-  enum ActionId { ACT_MIN_DIST, ACT_UNITS, ACT_GRID, ACT_AUTOPAUSE, ACT_MARK_AVG, ACT_AUTOSAVE, ACT_TOGGLE, ACT_SAVE, ACT_LOAD, ACT_RESET, ACT_EXPORT, ACT_EXPORT_SAVED, ACT_MARK, ACT_WAYPOINTS, ACT_FILE, ACT_SETTINGS,
+  enum ActionId { ACT_MIN_DIST, ACT_UNITS, ACT_GRID, ACT_AUTOPAUSE, ACT_MARK_AVG, ACT_AUTOSAVE, ACT_TOGGLE, ACT_SAVE, ACT_LOAD, ACT_LOAD_OLD, ACT_RESET, ACT_EXPORT, ACT_EXPORT_SAVED, ACT_MARK, ACT_WAYPOINTS, ACT_FILE, ACT_SETTINGS,
                  ACT_SHARE_NOW, ACT_TRACKBACK, ACT_ROUTES, ACT_ROUTE_GUIDE, ACT_VIEW, ACT_ZOOM_IN, ACT_ZOOM_OUT };
   // The action popup is multi-level: a short main menu, plus "Trail file…" and
   // "Settings…" submenus. _menu_level tracks which is open so input is routed
@@ -106,6 +106,7 @@ class TrailScreen : public UIScreen {
   char      _act_mark_avg_label[24];
   char      _act_autosave_label[24];
   char      _act_toggle_label[20];
+  char      _act_load_label[SavedTrails::SLOTS][28];
 
 
 public:
@@ -290,7 +291,8 @@ public:
           case ACT_ROUTE_GUIDE:   break;
 #endif
           case ACT_SAVE:          handleSave();        break;
-          case ACT_LOAD:          handleLoad();        break;
+          case ACT_LOAD:          handleLoad(0);       break;
+          case ACT_LOAD_OLD:      handleLoad(1);       break;
           case ACT_RESET:         buildResetConfirmMenu(); return true;
           case ACT_EXPORT:        handleExport();      break;
           case ACT_EXPORT_SAVED:  handleExportSaved(); break;
@@ -356,26 +358,26 @@ private:
     _task->core().trail.reset();
   }
   void handleSave() {
-    TrailEngine::FileResult r = _task->core().trail.save();
-    _task->showAlert(r == TrailEngine::FILE_OK ? TR("Trail saved") : r == TrailEngine::FILE_NO_FS ? TR("FS unavailable")
-                     : r == TrailEngine::FILE_NO_ROOM ? TR("No room on flash") : TR("Save failed"), 800);
+    SavedTrails::Result r = _task->core().trail.save();
+    _task->showAlert(r == SavedTrails::OK ? TR("Trail saved") : r == SavedTrails::NO_FS ? TR("FS unavailable")
+                     : r == SavedTrails::NO_ROOM ? TR("No room on flash") : TR("Save failed"), 800);
   }
-  void handleLoad() {
-    TrailEngine::FileResult r = _task->core().trail.load();
-    _task->showAlert(r == TrailEngine::FILE_OK ? TR("Trail loaded") : r == TrailEngine::FILE_NO_FS ? TR("FS unavailable")
-                     : r == TrailEngine::FILE_MISSING ? TR("No saved trail") : TR("Load failed"), 800);
+  void handleLoad(int slot) {
+    SavedTrails::Result r = _task->core().trail.load(slot);
+    _task->showAlert(r == SavedTrails::OK ? TR("Trail loaded") : r == SavedTrails::NO_FS ? TR("FS unavailable")
+                     : r == SavedTrails::MISSING ? TR("No saved trail") : TR("Load failed"), 800);
   }
   void handleExport() {
-    if (!Serial) { _task->showAlert(TR("Connect USB first"), 1200); return; }
+    if (!Serial) { _task->showAlert(TR("No USB. The configurator gets it over Bluetooth too"), 3000); return; }
     BoundedSerialPrint out{300};
     size_t n = _store->exportGpx(out, _task->waypoints());
     showExportAlert(n);
   }
 
   void handleExportSaved() {
-    if (!Serial) { _task->showAlert(TR("Connect USB first"), 1200); return; }
-    if (!the_mesh.getDataStore()) { _task->showAlert(TR("FS unavailable"), 800); return; }
-    File f = TrailEngine::openSaved();
+    if (!Serial) { _task->showAlert(TR("No USB. The configurator gets it over Bluetooth too"), 3000); return; }
+    if (!SavedTrails::fs()) { _task->showAlert(TR("FS unavailable"), 800); return; }
+    File f = SavedTrails::openRead(0);
     if (!f) { _task->showAlert(TR("No saved trail"), 800); return; }
     BoundedSerialPrint out{300};
     size_t n = TrailStore::exportGpxFromFile(f, out, _task->waypoints());
@@ -436,7 +438,7 @@ private:
     _action_menu.addValueItem(label);
   }
 
-  bool fileMenuHasItems() const { return !_store->empty() || savedTrailExists(); }
+  bool fileMenuHasItems() const { return !_store->empty() || SavedTrails::exists(0); }
 
   // Hold-Enter entry point — always opens the short main menu.
   void openActionMenu() { buildMainMenu(); }
@@ -499,9 +501,11 @@ private:
     _menu_level = ML_FILE;
     _act_count  = 0;
     _action_menu.begin(TR("Trail file"), 4);
-    bool saved = savedTrailExists();
+    const bool saved = SavedTrails::exists(0), older = SavedTrails::exists(1);
+    if (older) for (int k = 0; k < SavedTrails::SLOTS; k++) loadLabel(_act_load_label[k], k);
     if (!_store->empty()) pushAction(ACT_SAVE,         TR("Save trail"));
-    if (saved)            pushAction(ACT_LOAD,         TR("Load trail"));
+    if (saved)            pushAction(ACT_LOAD,         older ? _act_load_label[0] : TR("Load trail"));
+    if (older)            pushAction(ACT_LOAD_OLD,     _act_load_label[1]);
     if (!_store->empty()) pushAction(ACT_EXPORT,       TR("Export (live)"));
     if (saved)            pushAction(ACT_EXPORT_SAVED, TR("Export (saved)"));
     if (!_store->empty()) pushAction(ACT_RESET,        TR("Reset trail"));
@@ -540,7 +544,19 @@ private:
     return false;
   }
 
-  static bool savedTrailExists() { return TrailEngine::savedExists(); }
+  // "Load 26 Dec 14:05": when that saved trail began.
+  void loadLabel(char (&out)[28], int slot) const {
+    SavedTrails::Info in;
+    struct tm t;
+    const uint32_t ts = SavedTrails::info(slot, in) ? in.first.ts : 0;
+    if (ts < 1000000000UL || !localTm(ts, tzMinAt(_task->getNodePrefs(), ts), t)) {   // the clock wasn't set
+      textfit::fmt(out, sizeof(out), TR("Load trail %d"), slot + 1);
+      return;
+    }
+    char when[20];
+    snprintf(when, sizeof(when), "%d %s %02d:%02d", t.tm_mday, calmath::monthAbbr(t.tm_mon), t.tm_hour, t.tm_min);
+    textfit::fmt(out, sizeof(out), TR("Load %s"), when);
+  }
 
   // Up / Down on the map (or Zoom in / out): the next Manual scale, starting
   // from the one nearest the fitted map; Down past the widest fits it again.

@@ -39,16 +39,21 @@ your position, the trail file, and the trail settings:
   low-battery shutdown.
 
 The trail lives in memory: save it (Trail file › Save) or turn on Auto-save
-to keep it through a reboot.
+to keep it through a reboot. The two newest saved trails are kept: saving a
+new one lets the older go, while a trail you saved and went on recording
+replaces its own copy. **Trail file › Load** brings either back.
 
 ### GPX export
 
-Connect USB, open the [configurator](./configurator.md) on the Solo site in
-Chrome or Edge and press **USB**, then on the device choose
-**Trail file › Export**: the trail opens on its **Routes & trail** tab, to
-save as a GPX (your waypoints included), trim, or send back as a route.
-Without a browser, `uv run tools/trail_export.py` does the same. Disconnect
-the phone app first if it's connected over USB.
+Open the [configurator](./configurator.md) on the Solo site in Chrome or Edge
+and connect the device, over **USB** or **Bluetooth**. Its **Routes & trail**
+tab lists the trail being recorded and the saved ones: open one, to trim it or
+send it back as a route, or save it as a GPX, your waypoints included. Without
+a browser, `uv run tools/trail_export.py` saves a GPX over USB. Disconnect the
+phone app first if it's connected the same way.
+
+With USB connected, **Trail file › Export** on the device sends the trail by
+itself: the configurator opens it as it comes.
 
 > [!NOTE]
 > **Wio Tracker L2:** the trail holds 32,768 points, every GPS fix 5 m or
@@ -57,7 +62,8 @@ the phone app first if it's connected over USB.
 > or a flat battery doesn't lose it: the trail comes back at power-on, still
 > recording if it was. It is drawn on the map and keeps up with your position.
 > Its controls (start / stop, save, load, track back, reset) are in the map's
-> **Map tools**, the settings in Settings › Map. **GPX** writes the trail to
+> **Map tools**, the settings in Settings › Map. **Load** lists the trails on
+> the card, and the device's own two. **GPX** writes the trail to
 > `trails/` on the SD card; take it off with the card as a USB drive
 > ([Hardware](./hardware.md)) and open it in the USB tools for a preview.
 

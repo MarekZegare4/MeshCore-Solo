@@ -46,8 +46,9 @@
 // in its place once read back whole. A cut before that is settled at the next
 // start (settleRewrite()).
 //
-// Settings > Messages > Delete after hides what's older at once; the flash is
-// freed a whole segment at a time, once the newest record in it is that old.
+// Settings > Messages > Delete after hides what's older in the log at once;
+// the ring's go within the hour, and the flash is freed a whole segment at a
+// time, once the newest record in it is that old.
 
 #include "Every.h"
 #include "../LongTask.h"
@@ -122,6 +123,7 @@ public:
     }
     if (_dirty && (int32_t)(millis() - _due) >= 0) flush(false);
     if (_on && _next_prune.due(PRUNE_EVERY_MS)) {
+      if (const uint32_t cut = cutoff()) _history->expire(cut);   // the ring's too: they'd be gone after a restart
       prune(_ch);
       prune(_dm);
     }

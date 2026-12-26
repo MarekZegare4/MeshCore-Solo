@@ -118,6 +118,8 @@ struct DiscoverResult {
 
 #define EXPECTED_ACK_TABLE_SIZE 8
 
+class TrailStore;
+
 class MyMesh : public BaseChatMesh, public DataStoreHost {
 public:
   // Everything MyMesh tells the on-device UI goes through this one interface
@@ -188,6 +190,8 @@ public:
       virtual void onContactRemoved(const uint8_t* pub_key) { }
       virtual void onLanguagePack() { }   // a pack came or went (MyMeshLang.h); ui_lang set
       virtual void onChannelRemoved(uint8_t channel_idx) { }
+      // The trail being recorded, or loaded (MyMeshTrail.h reads it out).
+      virtual const TrailStore* liveTrail() { return nullptr; }
       // A save the flash didn't take (full): kept in RAM only, tried again.
       virtual void onSaveFailed() { }
       // Remote bot device actions (!gps/!buzz/!gpioN), gated by bot_actions_* prefs.
@@ -785,6 +789,7 @@ private:
   void handleRouteCommand(const uint8_t* frame, size_t len);   // MyMeshRoutes.h
 #endif
   void handleLangCommand(const uint8_t* frame, size_t len);    // MyMeshLang.h
+  void handleTrailCommand(const uint8_t* frame, size_t len);   // MyMeshTrail.h
 #ifdef ENABLE_SCREENSHOT
   void handleScreenshotRequest(bool rle, bool may_skip);
   void shotPump();   // the frame going out, as much as the link takes a pass (MyMeshScreenshot.h)

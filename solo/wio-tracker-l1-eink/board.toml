@@ -76,13 +76,7 @@ reason = "the Bluetooth link's blinking is off (LED_BLUE -1): the screen shows t
 [gps.module]
 status = "supported"
 part = "L76K GNSS, 9600 baud, standby P0.00"
-flags = ["ENV_INCLUDE_GPS=1", "GPS_BAUD_RATE=9600", "PIN_GPS_STANDBY"]
-
-[gps.skyview]
-status = "skipped"
-part = "Home > Status > Sky"
-reason = "the sky view is laid out for the small OLED screens; not tried on e-ink yet"
-no_flags = ["GPS_SKYVIEW"]
+flags = ["ENV_INCLUDE_GPS=1", "GPS_BAUD_RATE=9600", "PIN_GPS_STANDBY", "GPS_SKYVIEW"]
 
 [sensors]
 status = "supported"

@@ -57,6 +57,11 @@ def write_gpx(path, pts, name="Szlak", wpts=()):
 ROUTE = [(50.0 + i * 1e-3, 20.0 + (i % 7) * 1e-3, 200 + i) for i in range(41)]
 
 
+TRAILS = [{"secs": 3700, "points": [[50000000 + i * 700, 20000000 - i % 5 * 900, 1_790_000_000 + i * 20,
+                                     companion.TRAIL_NO_ALT if i == 7 else 200 + i, int(i in (0, 30))] for i in range(47)]},
+          {"secs": 60, "points": [[-33900000, -70500000, 1_780_000_000, 5, 1], [-33901000, -70500000, 1_780_000_060, 6, 0]]}]
+
+
 def fill(dev):
     """Something in every part of a backup."""
     cli = companion.Cli(dev)
@@ -77,6 +82,8 @@ def fill(dev):
         dev.ask(bytes([config.CMD_ADD_UPDATE_CONTACT]) + contact(i + 1, f"Kontakt {i} ł", 1 + i % 3, i % 2,
                                                                 50_000_000 + i, -19_000_000 - i), config.RESP_OK)
     cli.put("set room.pw 03414243,ha,sło 1")
+    for t in TRAILS:
+        companion.trail_put(dev, t["secs"], t["points"])
 
 
 class ToolsTest(unittest.TestCase):
@@ -184,6 +191,7 @@ class Backup(ToolsTest):
         self.assertEqual(plain["melodies"]["2"], {"bpm": 150, "notes": "212223"})
         self.assertEqual([w["name"] for w in plain["waypoints"]], ["Dom", "Obóz"])
         self.assertEqual(plain["routes"][0]["points"], [[round(x * 1e6), round(y * 1e6), e] for x, y, e in ROUTE])
+        self.assertEqual(plain["trails"], TRAILS)
         self.assertEqual(plain["settings"]["units.imperial"].lower(), "on")
 
         sealed, f, said = self.backup(a, "-e", "--password-env", env=env)
@@ -399,9 +407,37 @@ class Small(ToolsTest):
         lit = sum(p > 128 for p in img.tobytes()) / (256 * 128)
         self.assertTrue(0.01 < lit < 0.9, lit)
 
-    # The trail started from the device's own menu, as a person does it.
+    # The live trail and the saved ones, read point by point.
     def test_trail_export(self):
         d = self.device()
+        self.refused("No trails on the device", "trail_export", port=d.port)
+        with companion.Companion(d.port) as dev:
+            cli = companion.Cli(dev)
+            for t in TRAILS:
+                companion.trail_put(dev, t["secs"], t["points"])
+            with self.assertRaises(companion.DeviceError) as full:   # both places taken
+                companion.trail_put(dev, 1, TRAILS[0]["points"])
+            self.assertEqual(full.exception.code, 3)
+        saved = self.tmp / "s.gpx"   # none being recorded: the newest saved one
+        self.assertIn("47 points", self.ok("trail_export", "-o", str(saved), port=d.port))
+        text = saved.read_text()
+        self.assertEqual(text.count("<trkseg>"), 2)
+        self.assertEqual((text.count("<trkpt"), text.count("<ele>")), (47, 46))
+        self.assertIn("<time>2026-09-21T14:13:20Z</time>", text)
+        pts, _ = route.read_gpx(saved)
+        self.assertEqual([(round(a * 1e6), round(b * 1e6)) for a, b, *_ in pts], [tuple(p[:2]) for p in TRAILS[0]["points"]])
+
+        trail = self.walk(d)
+        out = self.tmp / "t.gpx"
+        self.ok("trail_export", "-o", str(out), port=d.port)
+        self.check_walk(out, trail)
+        said = self.ok("trail_export", "list", port=d.port)
+        self.assertRegex(said, r"(?s)^live .* 4 points.*\nsaved .* 1:01 h  47 points\nsaved2 .* 111 m  0:01 h  2 points")
+        self.ok("trail_export", "saved2", "-o", str(out), port=d.port)
+        self.assertEqual(out.read_text().count("<trkpt"), 2)
+
+    def walk(self, d):
+        """A short trail recorded, a waypoint beside it; its points."""
         with companion.Companion(d.port) as dev:
             cli = companion.Cli(dev)
             cli.put("trail on")
@@ -413,8 +449,22 @@ class Small(ToolsTest):
             self.assertEqual(n, 4)
             trail = [tuple(map(float, cli.get(f"trail at {i}").split(",")[:2])) for i in range(n)]
             cli.put("set wpt.1 50.100000,19.900000 A & B")
+        return trail
+
+    def check_walk(self, gpx, trail):
+        pts, _ = route.read_gpx(gpx)
+        self.assertEqual([p[:2] for p in pts], trail)
+        self.assertEqual([(w["name"], w["lat"]) for w in config.gpx_waypoints(gpx)], [("A & B", 50.1)])
+
+    # The GPX the device sends on its own, from its menu as a person does it:
+    # what the script waits for with older firmware.
+    def test_trail_sent_by_the_device(self):
+        d = self.device()
+        trail = self.walk(d)
         out = self.tmp / "t.gpx"
-        cap = subprocess.Popen([sys.executable, str(ROOT / "tools/trail_export.py"), "--port", d.port, "--out", str(out), "-t", "20"],
+        code = ("import argparse, sys; sys.path.insert(0, sys.argv[1]); import trail_export; "
+                "trail_export.capture(sys.argv[2], argparse.Namespace(timeout=20, out=sys.argv[3]))")
+        cap = subprocess.Popen([sys.executable, "-c", code, str(ROOT / "tools"), d.port, str(out)],
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         time.sleep(1.5)
         # Trail > hold Enter > Trail file... (above Settings..., the last) > Export (live) (after Save trail)
@@ -423,9 +473,7 @@ class Small(ToolsTest):
             wire(c)
         said = cap.communicate(timeout=30)[0]
         self.assertEqual(cap.returncode, 0, said)
-        pts, _ = route.read_gpx(out)
-        self.assertEqual([p[:2] for p in pts], trail)
-        self.assertEqual([(w["name"], w["lat"]) for w in config.gpx_waypoints(out)], [("A & B", 50.1)])
+        self.check_walk(out, trail)
 
 
 # The pictures of the panels the sim isn't: a known picture packed as each

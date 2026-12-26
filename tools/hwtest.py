@@ -47,7 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import serial
 import serial.tools.list_ports
 from companion import (CLI_MIN_VER, CMD_RUN_CLI, PORT_GONE, RESP_CLI_REPLY, Cli, Companion, DeviceError,
-                       device_info, read_screen)
+                       device_info, read_screen, trail_head, trail_info, trail_read)
 import config
 import langpack
 import route
@@ -1811,6 +1811,52 @@ def t_trackback(d, out):
             d.cli.run("trail off")
             d.cli.run("trail clear")
     return f"{n} trail points, back at the start"
+
+
+@test("trail-read")
+def t_trail_read(d, out):
+    """A trail read out (CMD_TRAIL, what the configurator and trail_export.py use) while it's recorded and
+    once saved: the points the device has, the same in both. The trails saved before stay."""
+    need_hooks(d)
+    need_gps(d)
+    info = trail_info(d.dev)
+    if not info or not d.knows("trail"):
+        raise Skip("no trails to read here")
+    if d.cli.get("trail") != "0,0":
+        raise Skip("a trail is on the device: not wiping it")
+    heads = lambda: [trail_head(d.dev, i) for i in range(1, info["slots"] + 1)]
+    before = [h and (h["count"], h["from"], h["to"]) for h in heads()]
+    if not info["slots"] or all(before):
+        raise Skip("no empty place to save a trail in")
+    saved = False
+    try:
+        d.cli.put("trail on")
+        for i in range(25):
+            lat, lon = offset(LAT0, LON0, 40 * i, 60 * (i % 2))
+            d.cli.put(f"fakegps {lat:.6f},{lon:.6f},{900 + i}")
+            time.sleep(1.2)
+        live, h = trail_read(d.dev, 0)
+        check(h["recording"] and len(live) >= 20, f"{len(live)} points read of the trail being recorded: {h}")
+        d.cli.put("trail off")
+        live, h = trail_read(d.dev, 0)
+        n = int(d.cli.get("trail").split(",")[1])
+        check(len(live) == n == h["count"], f"{len(live)} points read, {n} on the device")
+        for i in (0, n // 2, n - 1):
+            lat, lon, _ = d.cli.get(f"trail at {i}").split(",")
+            check((round(float(lat) * 1e6), round(float(lon) * 1e6)) == tuple(live[i][:2]), f"point {i}: {live[i]}, {lat},{lon} on the device")
+        saved = d.cli.get("trail save") == "0"
+        check(saved, "not saved")
+        kept, _ = trail_read(d.dev, 1)
+        check(kept == live, f"the saved one differs: {len(kept)} points of {n}")
+    finally:
+        d.cli.run("trail off")
+        d.cli.run("trail clear")
+        d.cli.run("fakegps off")
+        if saved:
+            d.cli.put("trail drop")
+    after = [h and (h["count"], h["from"], h["to"]) for h in heads()]
+    check(after == before, f"the saved trails were {before}, are {after}")
+    return f"{n} points, live and saved"
 
 
 @test("trail-restart", needs_reboot=True)

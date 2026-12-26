@@ -28,7 +28,7 @@ a change goes to the device straight away.
 | **Home screen** | The pages Home turns through: drag them into order, untick the ones to hide. Not on the Wio Tracker L2, which arranges its home screen itself |
 | **Quick messages** | The ten messages a conversation offers to send with one press; `{loc}`, `{time}` and `{batt}` fill in when sent |
 | **Melodies** | The two melodies of the Ringtone editor, on a piano roll; play them, or start from a ringtone in RTTTL |
-| **Routes & trail** | A GPX to follow on the device, its waypoints, and the trail exported from it ([Navigation](./navigation.md#planned-routes)) |
+| **Routes & trail** | A GPX to follow on the device, its waypoints, and the trails recorded on it ([Navigation](./navigation.md#planned-routes)) |
 | **Screenshots** | What's on the screen, as a PNG; and the **Live view** button at the top (below) |
 | **Console** | The same text commands as the phone app's console ([Settings](./settings.md)) |
 | **Backup** | Everything above to a `.json` file, and back onto this device or another one |
@@ -77,8 +77,11 @@ and its octaves to 4–6.
 
 ### Routes & trail
 
-Open a `.gpx` (or drop it on the map); a trail exported on the device opens
-here by itself. Then:
+Open a `.gpx` (or drop it on the map), or a trail from the device: **Trails on
+the device** lists the one being recorded and the saved ones (Solo 2.6, over
+USB and Bluetooth), each with a button to open it here and one to save it as a
+GPX. A long trail takes a while over Bluetooth. With older firmware, export it
+on the device, over USB: it opens here by itself. Then:
 
 - **Click** a point to pick it, **drag** it to move it, **double-click** the
   line to add one. **Start here** and **End here** cut the route at the
@@ -111,9 +114,10 @@ the radio, the settings, Home's pages, the quick messages, the melodies, the
 waypoints, and since Solo 2.5.1 also the contacts, the channels, the scope
 list, the routes, the saved WiFi networks (L2) and the battery curve. Since
 Solo 2.6 also the advanced radio settings, the Bluetooth name, the fixed
-position, the battery calibration, the Locator's target and the passwords of
-rooms and repeaters. Not in it: the messages, the recorded trail, coverage
-files and the language pack.
+position, the battery calibration, the Locator's target, the passwords of
+rooms and repeaters and the saved trails. Saved trails go only into the
+device's empty places for them, so none there is lost. Not in it: the messages,
+the trail being recorded, coverage files and the language pack.
 
 **The password.** Without one the file is plain JSON and leaves out the
 secrets. With one the whole file is encrypted (AES-GCM) and also holds:
@@ -169,7 +173,7 @@ firmware's repository:
 | ------ | ---- |
 | `tools/config.py` | The same backup to a `.json` and back, encrypted too (`export -e`), a melody from RTTTL, Home's pages, waypoints from a GPX |
 | `tools/route.py` | Send, list and delete routes |
-| `tools/trail_export.py` | Receive the trail as GPX |
+| `tools/trail_export.py` | Save the trail being recorded, or a saved one, as GPX |
 | `tools/screenshot.py` | Screenshots |
 | `tools/console.py` | The console |
 

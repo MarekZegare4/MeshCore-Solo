@@ -5,7 +5,7 @@ Helper scripts that run on your computer, not on the device.
 | Tool | Purpose |
 | ---- | ------- |
 | `screenshot.py` | capture the device display over USB serial and save it as a PNG |
-| `trail_export.py` | capture a GPX track from the device over USB serial |
+| `trail_export.py` | save a GPS trail from the device as GPX, over USB serial |
 | `console.py` | the device's console (get / set settings, the radio, the name) over USB serial |
 | `route.py` | put a planned GPX route on the device to follow; list and delete routes |
 | `langpack.py` | put a language pack on the device (made from `po/<code>.po`), see which one it has, take it off |
@@ -80,20 +80,20 @@ PLATFORMIO_BUILD_FLAGS="-D ENABLE_SCREENSHOT" pio run -e <env> -t upload
 
 ## GPX trail export
 
-1. Connect the device over USB, with no companion app attached
-2. Start the listener:
+Connect the device over USB, with no companion app attached:
 
-   ```sh
-   uv run tools/trail_export.py
-   ```
+```sh
+uv run tools/trail_export.py          # the trail being recorded, or without one the newest saved
+uv run tools/trail_export.py list     # what trails there are
+uv run tools/trail_export.py saved    # the newest saved one; saved2: the one before it
+```
 
-   Options:
-   - `--port PORT` — serial port to use (default: auto-detect)
-   - `--out OUT` — output file (default: a timestamped file in `tools/gpx/`)
+- `--port PORT` — serial port to use (default: auto-detect)
+- `--out OUT` — output file (default: a timestamped file in `tools/gpx/`)
 
-3. On the device: **Tools › Trail › Hold Enter › Export (live)** or
-   **Export (saved)**
-4. The script captures the GPX 1.1 XML stream and writes it to disk
+Before Solo 2.6 the device has to send it: the script says so and waits. There,
+choose **Tools › Trail › Hold Enter › Trail file › Export (live)** or
+**Export (saved)**.
 
 ---
 
@@ -308,6 +308,7 @@ failed, so it can stand in a script.
 | `coverage-crash` | `--reboot`: Rows recorded, then a hang and the watchdog's restart: the rows are in the file after it (synced to the card, not only flushed -- a file left at 0 B in its directory entry was deleted as empty). A test build's files only. |
 | `compass` | Walked north-east with a fake fix, a target 1.2 km off at 84 degrees: the compass shows 044 NE and the target 40 degrees to the right (ui-core/ CompassView.h, the same on every screen), with a screenshot of it. A board with no GPS to fake but a calibrated magnetometer (the C6): the screen's heading is the magnetometer's, as its own `compass` command gives it. |
 | `trackback` | A trail recorded on an L (400 m north, 200 m east), then Track back: "to start", walked back to "Back at the start". |
+| `trail-read` | A trail read out (CMD_TRAIL, what the configurator and trail_export.py use) while it's recorded and once saved: the points the device has, the same in both. The trails saved before stay. |
 | `trail-restart` | `--reboot`: (L2) The live trail's copy on the card: a trail there and recording after a restart; more of it recorded, then a hang: after the watchdog's restart all but the last minute's is there (the copy is written once a minute); cleared, then a hang at once: it stays away. |
 | `guide-switch` | Track back started while a route is followed takes its place, and a route followed during Track back takes Track back's: one guide at a time. |
 | `coverage` | MatterMap recording (opt-in): with a fake fix, turned on, a "nothing heard" row; turned off, the file finished and waiting. The test's file is deleted after, auto upload held off meanwhile: nothing is sent. |

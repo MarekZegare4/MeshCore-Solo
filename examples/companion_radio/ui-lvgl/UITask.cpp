@@ -346,6 +346,7 @@ void UITask::loop() {
   wifiClockTick();
   otaTick();           // so does a firmware update
   coverageTick();      // and a coverage upload
+  if (_prefs && s_archive.loop(_core->history, NodePrefs::contactExpiryDays(_prefs->msg_expire))) _thread_dirty = true;
   trailJournalTick();   // the live trail's copy on the card, once a minute
   routeImportTick();   // a GPX read in the background goes to its slot
   themeRestartTick();  // a theme set from the console, asleep or not

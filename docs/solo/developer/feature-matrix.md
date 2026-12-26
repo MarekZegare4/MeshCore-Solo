@@ -82,8 +82,9 @@ build flag it needs.
 | Feature | Small | E-ink L | E-ink P | E-ink 4.2" | L2 |
 | --- | --- | --- | --- | --- | --- |
 | Trail | 512 points, simplified | same | same | same | 32 768 points, copy on SD |
+| Saved trails (`SavedTrails.h`) | the two newest | same | same | same | the two newest, any number on SD |
 | Saved trail view | yes | yes | + map and elevation profile | + map and elevation profile | on the map, profile view |
-| GPX | over USB (USB tools) | same | same | same | to `trails/` on SD |
+| GPX | from the configurator over USB or Bluetooth (`MyMeshTrail.h`), sent over USB | same | same | same | also to `trails/` on SD |
 | Waypoints, averaging | yes, from a GPX over USB | same | same | same | yes, 64 |
 | Planned routes (`FEAT_ROUTES`) | 8, over USB; boards with `HIST_FLASH` | same | same | same | 8, over USB or from SD |
 | Track back | as a route; without routes, breadcrumbs | same | same | same | as a route |
@@ -103,7 +104,7 @@ build flag it needs.
 | Others' SOS: rings as an alarm, Receive Off / Known / Everyone | Tools › SOS | same | same | same | SOS app |
 | Melodies (`PIN_BUZZER`) | Ringtones tool | same | same | wide editor | Settings › Sound |
 | Status: Radio, GPS, Power, Mesh | yes, 32 min history | yes, 8 h charts | yes, 8 h charts | tiles with charts | Diagnostics app (+ noise chart) |
-| Sky view (`GPS_SKYVIEW`) | Status › Sky, [some boards](../hardware.md#features-only-some-boards-have) | — (not tried on e-ink) | — | — | GPS app: Sky, Signal, Details |
+| Sky view (`GPS_SKYVIEW`) | Status › Sky, [some boards](../hardware.md#features-only-some-boards-have) | same | + signal bars under the plot | + signal bars beside the plot | GPS app: Sky, Signal, Details |
 | Advanced radio (hash size, double ACK, CAD, interference, RX boost, RX delay, airtime) | end of Settings › Radio | same | same | same | Radio › Advanced |
 | Low battery warning at 15 % and 5 % | yes | yes | yes | yes | yes |
 | Battery curve | Settings | same | same | same | Settings › Power, draggable chart |

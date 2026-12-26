@@ -9,7 +9,7 @@
 //   Each has a most it can take (Limits: MAX_CONTACTS and the like), and that
 //   much, plus the largest temp copy one save makes, is held for them.
 // - Bulk ones: the kept messages (ui-core/HistoryLog.h), the planned routes
-//   (PlannedRoute.h) and the saved trail (ui-core/TrailEngine.h), on
+//   (PlannedRoute.h) and the saved trails (SavedTrails.h), on
 //   DataStore::getBulkFS(). They take what is left (DataStore::bulkRoom()): a
 //   message log drops its oldest segment for a new one, a route or a trail
 //   that doesn't fit is refused. (The trail was kept on the primary

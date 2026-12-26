@@ -60,7 +60,9 @@ haven't read, its unread count gets a **+** (for example `48+`).
 > **Wio Tracker L2:** 256 channel and 128 direct messages in memory, and with
 > an SD card every conversation is also saved to the card (100 to 2000
 > messages each, Settings › Storage). The history survives a reboot and
-> scrolls back through everything on the card.
+> scrolls back through everything on the card. **Delete after** (Settings ›
+> Messages, off by default) takes messages older than 7, 30 or 90 days off the
+> card.
 
 > [!NOTE]
 > **[Some boards](./hardware.md#features-only-some-boards-have)**, the Wio Tracker L1 among them: with

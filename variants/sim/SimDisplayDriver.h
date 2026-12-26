@@ -72,6 +72,7 @@ public:
     uint8_t& b = _px[y / 8 * 128 + x];
     b = lit ? b | 1 << (y & 7) : b & ~(1 << (y & 7));
   }
+  bool lit(int x, int y) const { return _px[y / 8 * 128 + x] >> (y & 7) & 1; }   // for the tests' pictures
 #ifdef ENABLE_SCREENSHOT
   const uint8_t* getBuffer() override { return _px; }
   uint16_t getBufferSize() override { return sizeof(_px); }
@@ -540,6 +541,7 @@ public:
     if (str) sim_texts().push_back({ _tx, _ty, getTextWidth(str), getLineHeight(), str });
     EinkGfxDisplay::print(str);
   }
+  bool lit(int x, int y) const;   // for the tests' pictures: ink there
 private:
   int _tx = 0, _ty = 0;
 #endif

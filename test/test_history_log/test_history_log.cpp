@@ -459,6 +459,19 @@ TEST_F(Log, DeleteAfterHidesOlderMessagesAtOnce) {
   EXPECT_EQ((std::vector<std::string>{"new"}), dmTexts(KEY_A));
 }
 
+TEST_F(Log, DeleteAfterTakesThemFromTheRingToo) {
+  dmIn(KEY_A, "old");
+  ch(0, "old post");
+  rtc_clock.now += 8 * 86400;
+  dmIn(KEY_A, "new");
+  prefs.msg_expire = 1;   // 7 days
+  tick(HistoryLog::PRUNE_EVERY_MS);
+  EXPECT_EQ((std::vector<std::string>{"new"}), dmTexts(KEY_A));   // without a restart
+  EXPECT_EQ(0, hist->chHistCount());
+  restart();
+  EXPECT_EQ((std::vector<std::string>{"new"}), dmTexts(KEY_A));
+}
+
 TEST_F(Log, PruneFreesOldSegmentsButNeverTheNewest) {
   const int per = 500 / 3 / SEGMENTS;
   for (int i = 0; i < per; i++) dmIn(KEY_A, "old");   // segment 1, full

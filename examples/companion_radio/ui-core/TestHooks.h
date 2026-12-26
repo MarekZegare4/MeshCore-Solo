@@ -20,7 +20,8 @@
 //   guidesave <ms>             the guide saves progress at most this often (2 min; till a restart)
 //   trackback                  Track back: the trail walked backwards, as Trail > Track back
 //   trail on|off|clear         record the trail, stop, empty it (as Trail's own actions)
-//   trail save|load            Trail > Save / Load: "> <TrailEngine::FileResult>"
+//   trail save|load [1]        Trail > Save / Load (1: the older): "> <SavedTrails::Result>"
+//   trail drop                 the newest saved one deleted, the older back in its place
 //   trail                      "> <recording 0/1>,<points>"
 //   hang                       the loop stuck from its next pass (the watchdog's test)
 //   boot                       "> <why the device last started>,-" (the L2's: with its last crash)
@@ -1081,6 +1082,8 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     else if (!strcmp(a, "clear")) core.trail.reset();
     else if (!strcmp(a, "save")) { snprintf(reply, n, "> %d", (int)core.trail.save()); return true; }
     else if (!strcmp(a, "load")) { snprintf(reply, n, "> %d", (int)core.trail.load()); return true; }
+    else if (!strcmp(a, "load 1")) { snprintf(reply, n, "> %d", (int)core.trail.load(1)); return true; }   // the older one
+    else if (!strcmp(a, "drop")) { snprintf(reply, n, SavedTrails::remove(0) ? "OK" : "Error, none saved"); return true; }
     else if (!strncmp(a, "at ", 3)) {   // point i: "> <lat>,<lon>,<UTC>"
       const TrailStore& t = core.trail.store();
       const int i = atoi(a + 3);
@@ -1088,7 +1091,7 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
       snprintf(reply, n, "> %.6f,%.6f,%lu", t.at(i).lat_1e6 / 1e6, t.at(i).lon_1e6 / 1e6, (unsigned long)t.at(i).ts);
       return true;
     }
-    else { snprintf(reply, n, "Error, trail on/off/clear/save/load/at <i>"); return true; }
+    else { snprintf(reply, n, "Error, trail on/off/clear/save/load/drop/at <i>"); return true; }
     snprintf(reply, n, "OK");
     return true;
   }

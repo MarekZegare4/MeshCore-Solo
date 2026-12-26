@@ -193,6 +193,8 @@ static void optResend(uint8_t v, char* b, int n, const NodePrefs&) {
 static void optMsgKeep(uint8_t v, char* b, int n, const NodePrefs&) {
   if (v == 0) textfit::copy(b, n, TR("Off")); else snprintf(b, n, "%u", (unsigned)NodePrefs::msgKeepTotal(v));
 }
+#endif
+#ifdef HIST_ARCHIVE
 static void optMsgExpire(uint8_t v, char* b, int n, const NodePrefs&) {
   if (v == 0) textfit::copy(b, n, TR("Never"));
   else { unsigned d = NodePrefs::contactExpiryDays(v); textfit::fmt(b, n, TRP("%u day", "%u days", d), d); }
@@ -499,6 +501,8 @@ static const Setting ALL[] = {
 #ifdef HIST_FLASH
   IDX("Keep messages", "On flash, after a power-off too", SEC_MESSAGES, msg_keep, NodePrefs::MSG_KEEP_COUNT,
       optMsgKeep, nullptr),
+#endif
+#ifdef HIST_ARCHIVE   // the flash log, the L2's card
   IDX("Delete after", "Messages older than this", SEC_MESSAGES, msg_expire, NodePrefs::CONTACT_EXPIRY_COUNT,
       optMsgExpire, nullptr),
 #endif

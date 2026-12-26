@@ -328,8 +328,7 @@ void UITask::buildGallery() {
         listRow(list, title, sub, onGalleryTrail, (void*)(intptr_t)i);
       }
     }
-    if (TrailEngine::savedExists())
-      listRow(list, TR("Saved on the device"), TR("Without a card, or on low battery"), onGalleryTrail, (void*)(intptr_t)-1);
+    navmap::deviceTrailRows(list, _prefs, onGalleryTrail);
     if (lv_obj_get_child_count(list) == 0)
       noteLabel(list, TR("No saved trails yet - Map tools > Save keeps the one on the map."), THEME_FONT_BODY);
     return;

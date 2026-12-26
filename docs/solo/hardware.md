@@ -15,15 +15,15 @@ against the build ([adding a board](./developer/new-board.md)).
 | Heltec Mesh Node T1 | ✓ | ✓¹ | ✓¹ | — | ✓¹ | ✓¹ | ✗ | ✓¹ | ✓¹ |
 | Heltec V3 | ✓¹ | ✓¹ | — | — | ✓¹ | part¹ | ✓¹ | ✓¹ | ✓¹ |
 | Heltec V4 | ✓ | ✓¹ | — | — | ✓¹ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
-| LilyGO T-Echo | ✓¹ | part¹ | — | — | ✗ | part¹ | ✓¹ | ✓¹ | ✓¹ |
-| LilyGO T-Echo Lite + KeyShield | ✓¹ | ✓¹ | ✗ | ✗ | part¹ | part¹ | ✗ | ✓¹ | ✗ |
+| LilyGO T-Echo | ✓¹ | part¹ | — | — | ✗ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
+| LilyGO T-Echo Lite + KeyShield | ✓¹ | ✓¹ | ✗ | ✗ | part¹ | ✓¹ | ✗ | ✓¹ | ✗ |
 | M5Stack Cardputer ADV | ✓¹ | ✓¹ | part¹ | — | ✗ | ✓¹ | part¹ | ✓¹ | part¹ |
 | MuziWorks Base + Super IO | ✓¹ | ✓¹ | ✓¹ | — | ✓¹ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
 | ProMicro (DIY) | ✓¹ | ✓¹ | — | — | ✗ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
 | Sharp devboard (ESP32, ESP-NOW) | ✓ | ✓ | — | — | — | ✗ | — | — | ✓¹ |
 | Simpson | ✓¹ | ✓¹ | ✓¹ | ✓¹ | ✗ | ✓¹ | — | ✓¹ | ✓¹ |
 | Wio Tracker L1 (OLED) | ✓ | ✓ | ✓ | — | ✗ | ✓ | ✓ | ✓ | ✓ |
-| Wio Tracker L1 (e-ink) | ✓¹ | ✓ | ✓¹ | — | ✗ | part¹ | ✓¹ | ✓¹ | ✓ |
+| Wio Tracker L1 (e-ink) | ✓¹ | ✓ | ✓¹ | — | ✗ | ✓¹ | ✓¹ | ✓¹ | ✓ |
 | Wio Tracker L2 | ✓ | ✓ | ✓ | — | ✗ | ✓ | ✗ | ✓ | ✓ |
 
 ✓ supported, part: some of it, ✗ on the board but not supported (yet), — not on the board; ¹ not tested on the hardware. Each board's details: `solo/<board>/board.toml`.
@@ -43,15 +43,15 @@ Generated the same way. The other pages say "some boards" and link here.
 | Heltec Mesh Node T1 | ✓ | ✓ | ✓ | — |
 | Heltec V3 | ✓ | ✓ | ✓² | ✓ |
 | Heltec V4 | ✓ | ✓ | ✓ | ✓ |
-| LilyGO T-Echo | ✓ | ✓ | — | ✓ |
-| LilyGO T-Echo Lite + KeyShield | — | — | — | — |
+| LilyGO T-Echo | ✓ | ✓ | ✓ | ✓ |
+| LilyGO T-Echo Lite + KeyShield | — | — | ✓ | — |
 | M5Stack Cardputer ADV | ✓ | ✓ | ✓ | ✓ |
 | MuziWorks Base + Super IO | ✓ | ✓ | ✓ | ✓ |
 | ProMicro (DIY) | — | — | ✓ | — |
 | Sharp devboard (ESP32, ESP-NOW) | ✓ | ✓ | — | ✓ |
 | Simpson | — | — | ✓ | — |
 | Wio Tracker L1 (OLED) | ✓ | ✓ | ✓ | ✓ |
-| Wio Tracker L1 (e-ink) | ✓ | ✓ | — | ✓ |
+| Wio Tracker L1 (e-ink) | ✓ | ✓ | ✓ | ✓ |
 | Wio Tracker L2 | on the SD card | ✓ | GPS app | ✓ |
 
 ✓² not in every build of the board: the Heltec V3's joystick build has no GPS (its pins are the joystick's).

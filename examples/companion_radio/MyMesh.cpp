@@ -85,6 +85,7 @@
 #define CMD_ROUTE                      0x7D   // planned routes: list, upload, delete (Solo; MyMeshRoutes.h)
 #endif
 #define CMD_LANG                       0x7C   // language packs: info, upload, delete (Solo; MyMeshLang.h)
+#define CMD_TRAIL                      0x7B   // the GPS trail: read, and put back from a backup (Solo; MyMeshTrail.h)
 #ifdef ENABLE_SCREENSHOT
 #define CMD_GET_SCREENSHOT             0x7E   // Request screenshot from display (Solo; 66 is upstream's CLI)
 #endif
@@ -2959,6 +2960,8 @@ void MyMesh::handleCmdFrame(size_t len) {
 #endif
   } else if (cmd_frame[0] == CMD_LANG) {
     handleLangCommand(cmd_frame, len);
+  } else if (cmd_frame[0] == CMD_TRAIL) {
+    handleTrailCommand(cmd_frame, len);
 #ifdef ENABLE_SCREENSHOT
   } else if (cmd_frame[0] == CMD_GET_SCREENSHOT) {
     // bit 0: the host takes RLE; bit 1: "unchanged" too (it has a frame)
@@ -3429,6 +3432,7 @@ bool MyMesh::anyListing() const {
 }
 #include "MyMeshRoutes.h"
 #include "MyMeshLang.h"
+#include "MyMeshTrail.h"
 #include "MyMeshBot.h"
 #include "MyMeshCli.h"
 #include "MyMeshBackup.h"
