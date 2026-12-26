@@ -49,7 +49,7 @@ enum Section : uint8_t { SEC_TRAIL, SEC_LIVE_SHARE, SEC_LOCATOR, SEC_MAP_VIEW, S
                          SEC_PRIVACY, SEC_TELEMETRY, SEC_RADIO_ADV,
                          SEC_RPT, SEC_RPT_RELAYS,
                          SEC_BOT_CH1, SEC_BOT_CH2, SEC_BOT_ROOM, SEC_BOT_DM, SEC_BOT_OTHER,
-                         SEC_SOS_START, SEC_SOS_TO, SEC_SOS_RUN,
+                         SEC_SOS_START, SEC_SOS_TO, SEC_SOS_RUN, SEC_SOS_RX,
                          SEC_ALARM, SEC_COVERAGE, SEC_GPIO,
                          SEC_SCREEN, SEC_KEYBOARD, SEC_CHATS, SEC_RX, SEC_FEATURES, SEC_HOME, SEC_WIFI, SEC_COUNT };
 
@@ -67,7 +67,7 @@ static const char* sectionTitle(uint8_t s) {
                                       TRN("ADVERTS"), TRN("WHO CAN ASK FOR"), TRN("ADVANCED"),
                                       TRN("REPEATER"), TRN("WHAT IT RELAYS"),
                                       TRN("CHANNEL BOT 1"), TRN("CHANNEL BOT 2"), TRN("ROOM"), TRN("DIRECT MESSAGES"), TRN("OTHER"),
-                                      TRN("START"), TRN("SENT TO"), TRN("WHILE IT RUNS"),
+                                      TRN("START"), TRN("SENT TO"), TRN("WHILE IT RUNS"), TRN("OTHERS' SOS"),
                                       TRN("ALARM"), TRN("COVERAGE"), TRN("GPIO"),
                                       TRN("SCREEN"), TRN("KEYBOARD"), TRN("IN THE CHAT LIST"), TRN("RADIO"), TRN("ON / OFF"), TRN("HOME"), TRN("WIFI") };
   return s < SEC_COUNT ? i18n::tr(T[s]) : "";
@@ -80,7 +80,7 @@ static uint8_t sectionPage(uint8_t s) {
                                         PG_PRIVACY, PG_PRIVACY, PG_RADIO,
                                         PG_REPEATER, PG_REPEATER,
                                         PG_BOT, PG_BOT, PG_BOT, PG_BOT, PG_BOT,
-                                        PG_SOS, PG_SOS, PG_SOS,
+                                        PG_SOS, PG_SOS, PG_SOS, PG_SOS,
                                         PG_TOOLS, PG_TOOLS, PG_TOOLS,
                                         PG_MORE, PG_MORE, PG_MORE, PG_MORE, PG_MORE, PG_MORE, PG_MORE };
   return s < SEC_COUNT ? P[s] : PG_DEVICE;
@@ -299,6 +299,7 @@ static void optSosCountdown(uint8_t v, char* b, int n, const NodePrefs&) { fmtSe
 static void optSosRepeat(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::sosRepeatMins(v) * 60, TRN("Off")); }
 static void optSosBeep(uint8_t v, char* b, int n, const NodePrefs&) { fmtSecs(b, n, NodePrefs::sosBeepSecs(v), TRN("Off")); }
 static void optSosAdvert(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, i18n::tr(NodePrefs::sosAdvertLabel(v))); }
+static void optSosReceive(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, i18n::tr(NodePrefs::sosReceiveLabel(v))); }
 
 // The tools': coverage's home radius, the GPIO pins' modes.
 static void optCovHome(uint8_t v, char* b, int n, const NodePrefs& p) {
@@ -383,6 +384,7 @@ static void applyShare(UiCore& c)        { if (c.prefs()) c.live_share.setEnable
 #if FEAT_RX_POWERSAVE
 static void applyPowerSave(UiCore& c)    { if (c.prefs()) rptctl::applyPowerSave(c.prefs()); }   // stays off while repeating
 #endif
+static void applyAutoPower(UiCore& c)    { radioctl::applyApc(); }
 static void applyRxGain(UiCore& c)       { if (c.prefs()) radio_driver.setRxBoostedGainMode(c.prefs()->rx_boosted_gain); }
 // The repeater's switch and network: the radio, RX power save and auto power follow.
 static void applyRepeater(UiCore& c)     { if (c.prefs()) rptctl::setEnabled(c.prefs(), c.prefs()->client_repeat); }
@@ -584,6 +586,7 @@ static const Setting ALL[] = {
   IDX("Repeat", nullptr, SEC_SOS_RUN, sos_repeat_idx, NodePrefs::SOS_REPEAT_COUNT, optSosRepeat, nullptr),
   IDX("Advert", "With each send", SEC_SOS_RUN, sos_advert, NodePrefs::SOS_ADVERT_COUNT, optSosAdvert, nullptr),
   IDX("Beep", "To be found by", SEC_SOS_RUN, sos_beep_idx, NodePrefs::SOS_BEEP_COUNT, optSosBeep, nullptr),
+  IDX("Receive", "Known: contacts, rooms, private channels", SEC_SOS_RX, sos_receive, NodePrefs::SOS_RX_COUNT, optSosReceive, nullptr),
 
   SW("Alarm", "Rings at its time (alarm.time)", SEC_ALARM, alarm_on, applyAlarm),
 #if defined(ESP32) || defined(SIM_PLATFORM)   // only where a frontend begins the recorder (SettingsCli: coverageKey)
@@ -640,6 +643,7 @@ static const Setting ALL[] = {
   IDX("RX power save", "Off while repeating; Max misses nodes before v1.16", SEC_RX, rx_powersave, 3,
       optPowerSave, applyPowerSave),
 #endif
+  SW("Auto power", "Lowers power on good links", SEC_RX, tx_apc, applyAutoPower),
 };
 static const int COUNT = (int)(sizeof(ALL) / sizeof(ALL[0]));
 

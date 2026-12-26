@@ -34,12 +34,13 @@ static int s_left = 0;                   // the countdown second last beeped
 static int s_edit = -1;                  // the row a popup is editing
 
 enum Row : uint8_t { R_CHANNELS, R_DM1, R_DM2, R_DM3, R_ACK, R_MSG };
-enum Pref : uint8_t { P_COUNTDOWN, P_REPEAT, P_BEEP, P_ADVERT };
+enum Pref : uint8_t { P_COUNTDOWN, P_REPEAT, P_BEEP, P_ADVERT, P_RECEIVE };
 
 static const char* COUNTDOWNS[NodePrefs::SOS_COUNTDOWN_COUNT + 1] = { "5s", "10s", "15s", "30s", "" };
 static const char* REPEATS[NodePrefs::SOS_REPEAT_COUNT + 1] = { TRN("Off"), "1m", "2m", "5m", "10m", "" };
 static const char* BEEPS[NodePrefs::SOS_BEEP_COUNT + 1] = { TRN("Off"), "30s", "1m", "5m", "" };
 static const char* ADVERTS[NodePrefs::SOS_ADVERT_COUNT + 1] = { TRN("Off"), TRN("0-hop"), TRN("Flood"), "" };
+static const char* RECEIVES[NodePrefs::SOS_RX_COUNT + 1] = { TRN("Off"), TRN("Known"), TRN("Everyone"), "" };
 
 }  // namespace sosview
 
@@ -346,6 +347,10 @@ void UITask::buildSos() {
   lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_BEEP);
   sosValueRow(g, TR("ACK word"), TR("The reply that means received"), p->sos_ack[0] ? p->sos_ack : "-", R_ACK);
 
+  g = group(list, TR("OTHERS' SOS"));
+  seg = segmented(settingRow(g, TR("Receive"), TR("Known: contacts, rooms, private channels")), RECEIVES, p->sos_receive, 200, 32);
+  lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_RECEIVE);
+
   sosWideButton(list, TR("Send SOS"), LV_PCT(100), 44, theme::FAIL, 0xFFFFFF, onSosSend);
 }
 
@@ -356,6 +361,7 @@ void UITask::sosSet(int what, int val) {
   else if (what == P_REPEAT && val >= 0 && val < NodePrefs::SOS_REPEAT_COUNT) _prefs->sos_repeat_idx = (uint8_t)val;
   else if (what == P_BEEP && val >= 0 && val < NodePrefs::SOS_BEEP_COUNT) _prefs->sos_beep_idx = (uint8_t)val;
   else if (what == P_ADVERT && val >= 0 && val < NodePrefs::SOS_ADVERT_COUNT) _prefs->sos_advert = (uint8_t)val;
+  else if (what == P_RECEIVE && val >= 0 && val < NodePrefs::SOS_RX_COUNT) _prefs->sos_receive = (uint8_t)val;
   prefsSave();
 }
 

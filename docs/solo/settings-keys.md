@@ -99,6 +99,13 @@ take language packs](./hardware.md#features-only-some-boards-have).
 
 | Key | Setting | Takes | Boards |
 | --- | --- | --- | --- |
+| `radio.hash.size` | Path hash size | `1 byte`, `2 bytes`, `3 bytes` |  |
+| `radio.double.ack` | Double ACK | on / off |  |
+| `radio.lbt` | Listen before talk | on / off |  |
+| `radio.interference` | Interference | `Off`, `8 dB`, `10 dB`, `12 dB`, `14 dB`, `16 dB`, `20 dB` |  |
+| `radio.rx.boost` | Boosted RX gain | on / off | with an SX126x radio |
+| `radio.rx.delay` | RX delay | `Off`, `2`, `5`, `10`, `20` |  |
+| `radio.airtime` | Airtime factor | `0.0 x`, `0.5 x`, `1.0 x`, `2.0 x`, `3.0 x`, `5.0 x`, `9.0 x` |  |
 | `radio.preset1` | Preset 1 | `Alps,869.4625,62.5,8,8` (name, then as `radio`), empty to delete |  |
 | `radio.preset2` | Preset 2 | `Alps,869.4625,62.5,8,8` (name, then as `radio`), empty to delete |  |
 | `radio.preset3` | Preset 3 | `Alps,869.4625,62.5,8,8` (name, then as `radio`), empty to delete |  |
@@ -194,6 +201,7 @@ take language packs](./hardware.md#features-only-some-boards-have).
 | `sos.advert` | Advert | `Off`, `0-hop`, `Flood` |  |
 | `sos.beep` | Beep | `Off`, `30 s`, `1 min`, `5 min` |  |
 | `sos.ack` | ACK word | a word, up to 15 bytes |  |
+| `sos.receive` | Receive | `Off`, `Known`, `Everyone` |  |
 
 ## Tools
 
@@ -234,6 +242,7 @@ take language packs](./hardware.md#features-only-some-boards-have).
 | `channels.favourite` | Favourite channels | channel names, or `none` |  |
 | `contacts.favourite` | Favourite contacts | contact names, or `none` |  |
 | `radio.powersave` | RX power save | `Off`, `On`, `Max` |  |
+| `radio.auto.power` | Auto power | on / off |  |
 | `gps` | GPS | on / off | with a GPS |
 | `share` | Live share | on / off |  |
 | `bluetooth` | Bluetooth | on / off | with Bluetooth |

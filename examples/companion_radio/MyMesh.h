@@ -176,9 +176,10 @@ public:
       virtual void onSharedLocation(const uint8_t* pub_key, const char* name,
                                     int32_t lat_1e6, int32_t lon_1e6, uint32_t ts, bool verified) { }
       // An SOS with a position: unlike a share, always kept (name as above).
+      // ring: SOS > Receive wants a sound for it (noteSos()).
       virtual void onSosPosition(const uint8_t* pub_key, const char* name,
-                                 int32_t lat_1e6, int32_t lon_1e6, bool verified) {}
-      virtual void onSosNoPosition(const char* name) {}
+                                 int32_t lat_1e6, int32_t lon_1e6, bool verified, bool ring) {}
+      virtual void onSosNoPosition(const char* name, bool ring) {}
       // Someone's SOS called off by them (MECP B03): its pin goes (name as above).
       virtual void onSosEnded(const uint8_t* pub_key, const char* name, bool verified) {}
       // A fresh advert that carries a position (an SOS beacon among them).
@@ -716,7 +717,8 @@ private:
   // the body only. `*msg_out` points into `text` (no copy); `sender_name`
   // defaults to "someone" if there's no ": " separator.
   void botChannelSenderSplit(const char* text, char* sender_name, int sender_name_len, const char** msg_out);
-  void noteSos(const uint8_t* pub_key, const char* name, const char* body, bool verified);
+  void noteSos(const uint8_t* pub_key, const char* name, const char* body, bool verified, bool known, bool fresh = true);
+  bool isOpenChannel(const ChannelDetails& ch) const;
 
   void writeOKFrame();
   void writeErrFrame(uint8_t err_code);

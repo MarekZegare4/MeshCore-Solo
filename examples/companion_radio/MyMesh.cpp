@@ -802,12 +802,22 @@ void MyMesh::sendFloodScoped(const mesh::GroupChannel& channel, mesh::Packet* pk
 }
 
 
+// A channel anyone can be on: the public one, or a hashtag (its name is its key).
+bool MyMesh::isOpenChannel(const ChannelDetails& ch) const {
+  static const uint8_t PUBLIC_KEY[16] = { 0x8b, 0x33, 0x87, 0xe9, 0xc5, 0xcd, 0xea, 0x6a, 0xc9, 0xe5, 0xed, 0xba, 0xa1, 0x15, 0xcd, 0x72 };   // PUBLIC_GROUP_PSK
+  return ch.name[0] == '#' || memcmp(ch.channel.secret, PUBLIC_KEY, sizeof(PUBLIC_KEY)) == 0;
+}
+
 // Someone's SOS (SosEngine::compose()), `body` without the name in front.
-void MyMesh::noteSos(const uint8_t* pub_key, const char* name, const char* body, bool verified) {
+// `known`: from a contact, a room or a channel not open to anyone; `fresh`:
+// sent now, not a post a room had kept. Whether it rings is SOS > Receive's;
+// Off, it's a message like any other.
+void MyMesh::noteSos(const uint8_t* pub_key, const char* name, const char* body, bool verified, bool known, bool fresh) {
   int32_t lat, lon;
-  if (!_listener) return;
-  if (geo::parseSos(body, lat, lon)) _listener->onSosPosition(pub_key, name, lat, lon, verified);
-  else if (geo::isSos(body)) _listener->onSosNoPosition(name);
+  if (!_listener || _prefs.sos_receive == NodePrefs::SOS_RX_OFF) return;
+  const bool ring = fresh && (known || _prefs.sos_receive == NodePrefs::SOS_RX_ALL);
+  if (geo::parseSos(body, lat, lon)) _listener->onSosPosition(pub_key, name, lat, lon, verified, ring);
+  else if (geo::isSos(body)) _listener->onSosNoPosition(name, ring);
   else if (geo::mecpBeacon(body) == mecp::Beacon::Cancel) _listener->onSosEnded(pub_key, name, verified);
 }
 
@@ -821,7 +831,7 @@ void MyMesh::onMessageRecv(const ContactInfo &from, mesh::Packet *pkt, uint32_t 
   if (_listener && geo::parseLocShare(text, loc_lat, loc_lon)) {
     _listener->onSharedLocation(from.id.pub_key, from.name, loc_lat, loc_lon, sender_timestamp, true);
   } else {
-    noteSos(from.id.pub_key, from.name, text, true);
+    noteSos(from.id.pub_key, from.name, text, true, true);
   }
 
   // hop count of the received message. getPathHashCount() (low 6 bits of path_len)
@@ -884,7 +894,9 @@ void MyMesh::onSignedMessageRecv(const ContactInfo &from, mesh::Packet *pkt, uin
     _listener->onSharedLocation(nullptr, who, loc_lat, loc_lon, sender_timestamp, false);
   } else {
     ContactInfo* sc = sender_prefix ? lookupContactByPubKey(sender_prefix, 4) : nullptr;
-    noteSos(nullptr, (sc && sc->name[0]) ? sc->name : from.name, text, false);
+    // A login brings the posts missed, however old: those don't ring.
+    const bool fresh = sender_timestamp + 3600 >= getRTCClock()->getCurrentTime();
+    noteSos(nullptr, (sc && sc->name[0]) ? sc->name : from.name, text, false, true, fresh);
   }
 
   // Room-server auto-reply bot — only ever fires for the room server contact
@@ -968,7 +980,8 @@ void MyMesh::onChannelMessageRecv(const mesh::GroupChannel &channel, mesh::Packe
     char sender[32];
     const char* msg;
     botChannelSenderSplit(text, sender, sizeof(sender), &msg);
-    noteSos(nullptr, sender, msg, false);
+    ChannelDetails cd;
+    noteSos(nullptr, sender, msg, false, getChannel(channel_idx, cd) && !isOpenChannel(cd));
   }
 
   // hop count for !hops (see onMessageRecv); not the wire path_len above.
@@ -1643,6 +1656,7 @@ MyMesh::MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMe
   _prefs.sos_countdown_idx = 3;   // 30 s: time to stop one started in a pocket
   _prefs.sos_advert = NodePrefs::SOS_ADVERT_ZERO_HOP;
   _prefs.sos_repeat_idx = 3;      // every 5 minutes
+  _prefs.sos_receive = NodePrefs::SOS_RX_KNOWN;
   strcpy(_prefs.sos_ack, "ACK");
   _prefs.cov_home_r = 2;   // 500 m
   _prefs.cov_auto = 1;

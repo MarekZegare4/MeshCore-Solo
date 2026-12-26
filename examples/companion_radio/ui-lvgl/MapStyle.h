@@ -36,22 +36,6 @@ static lv_opa_t caseOpa(uint32_t casing, lv_opa_t opa) {
   return (lv_opa_t)(opa * (casing == LIGHT_CASE ? LIGHT_CASE_OPA : DARK_CASE_OPA) / 255);
 }
 
-// A polyline (LV_DRAW_LINE_POINT_NONE breaks it) over its casing: all of the
-// casing first, then the line, so the joints stay clean.
-static void polyline(lv_layer_t* layer, const lv_point_precise_t* p, int n, uint32_t col, int w,
-                     uint32_t casing, lv_opa_t opa = LV_OPA_COVER) {
-  if (n < 2) return;
-  lv_draw_line_dsc_t d;
-  lineDsc(d, casing, w + CASE_W, caseOpa(casing, opa));
-  d.points = const_cast<lv_point_precise_t*>(p);   // only read
-  d.point_cnt = n;
-  lv_draw_line(layer, &d);
-  d.color = lv_color_hex(col);
-  d.width = w;
-  d.opa = opa;
-  lv_draw_line(layer, &d);
-}
-
 // Where a -> a + d (each component; `len` px in all) is inside lo..hi, the
 // span from s0 to s1 cut down to it; false when nothing is left.
 static bool cutSpan(double a, double d, double lo, double hi, double len, double& s0, double& s1) {
@@ -62,6 +46,60 @@ static bool cutSpan(double a, double d, double lo, double hi, double len, double
   if (out < s1) s1 = out;
   return s0 <= s1;
 }
+// The lines of a polyline (LV_DRAW_LINE_POINT_NONE breaks it), each cut down to
+// the screen and a margin: LVGL's arithmetic runs out on one some 8000 px long
+// (a track zoomed in on), and draws it elsewhere. To the screen, not to the
+// layer's clip: a line cut otherwise for each strip wouldn't meet between them.
+static void lines(lv_layer_t* layer, const lv_point_precise_t* p, int n, const lv_draw_line_dsc_t& proto) {
+  static const int MARGIN = 64, MAX = 128;
+  const int32_t lo = -MARGIN, hi_x = lv_display_get_horizontal_resolution(nullptr) + MARGIN,
+                hi_y = lv_display_get_vertical_resolution(nullptr) + MARGIN;
+  lv_point_precise_t out[MAX];   // LVGL keeps a copy
+  int k = 0;
+  lv_draw_line_dsc_t d = proto;
+  d.points = out;
+  auto flush = [&]() {
+    d.point_cnt = k;
+    if (k > 1) lv_draw_line(layer, &d);
+    k = 0;
+  };
+  bool joined = false;   // the last point out is where the next line starts
+  for (int i = 1; i < n; i++) {
+    lv_point_precise_t a = p[i - 1], b = p[i];
+    if (a.x == LV_DRAW_LINE_POINT_NONE || b.x == LV_DRAW_LINE_POINT_NONE) { joined = false; continue; }
+    auto in = [&](const lv_point_precise_t& q) { return q.x >= lo && q.x <= hi_x && q.y >= lo && q.y <= hi_y; };
+    const bool a_in = in(a), b_in = in(b);
+    if (!a_in || !b_in) {
+      const double dx = (double)b.x - a.x, dy = (double)b.y - a.y, len = sqrt(dx * dx + dy * dy);
+      double s0 = 0, s1 = len;
+      if (!cutSpan(a.x, dx, lo, hi_x, len, s0, s1) || !cutSpan(a.y, dy, lo, hi_y, len, s0, s1)) { joined = false; continue; }
+      const lv_point_precise_t from = a;
+      if (!a_in) a = { (lv_value_precise_t)lround(from.x + dx * s0 / len), (lv_value_precise_t)lround(from.y + dy * s0 / len) };
+      if (!b_in) b = { (lv_value_precise_t)lround(from.x + dx * s1 / len), (lv_value_precise_t)lround(from.y + dy * s1 / len) };
+    }
+    if (k + 3 > MAX) { flush(); joined = false; }
+    if (!joined) {
+      if (k) out[k++] = { LV_DRAW_LINE_POINT_NONE, LV_DRAW_LINE_POINT_NONE };
+      out[k++] = a;
+    }
+    out[k++] = b;
+    joined = b_in;
+  }
+  flush();
+}
+
+// A polyline over its casing: all of the casing first, then the line, so the
+// joints stay clean.
+static void polyline(lv_layer_t* layer, const lv_point_precise_t* p, int n, uint32_t col, int w,
+                     uint32_t casing, lv_opa_t opa = LV_OPA_COVER) {
+  if (n < 2) return;
+  lv_draw_line_dsc_t d;
+  lineDsc(d, casing, w + CASE_W, caseOpa(casing, opa));
+  lines(layer, p, n, d);
+  lineDsc(d, col, w, opa);
+  lines(layer, p, n, d);
+}
+
 // The dashes of a polyline, the pattern carried on across its bends; only
 // those in the layer's clip. Counted from the start of each line, not stepped
 // along it: a step can come out smaller than a float resolves, and never end;

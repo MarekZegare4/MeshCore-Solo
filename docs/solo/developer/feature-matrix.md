@@ -99,6 +99,7 @@ build flag it needs.
 | Calendar | Clock tools (tight grid) | Clock tools (tight grid) | + under the clock, on the lock screen | + under the clock | in the Clock app |
 | Remote bot, repeater, auto-advert | yes | yes | yes | yes | yes |
 | SOS (experimental) | Tools › SOS, hold Back | same | same | same | SOS app, hold the top button, then a slider |
+| Others' SOS: rings as an alarm, Receive Off / Known / Everyone | Tools › SOS | same | same | same | SOS app |
 | Melodies (`PIN_BUZZER`) | Ringtones tool | same | same | wide editor | Settings › Sound |
 | Status: Radio, GPS, Power, Mesh | yes, 32 min history | yes, 8 h charts | yes, 8 h charts | tiles with charts | Diagnostics app (+ noise chart) |
 | Sky view (`GPS_SKYVIEW`) | Status › Sky, [some boards](../hardware.md#features-only-some-boards-have) | — (not tried on e-ink) | — | — | GPS app: Sky, Signal, Details |

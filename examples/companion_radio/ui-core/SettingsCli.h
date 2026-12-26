@@ -141,6 +141,7 @@ static const Key KEYS[] = {
   K("sos", sos_enabled), K("sos.countdown", sos_countdown_idx),
   KX("sos.channels", XS_CHANNELS), KX("sos.contact1", XS_DM1), KX("sos.contact2", XS_DM2), KX("sos.contact3", XS_DM3),
   KX("sos.msg", XS_MSG), K("sos.repeat", sos_repeat_idx), K("sos.advert", sos_advert), K("sos.beep", sos_beep_idx),
+  K("sos.receive", sos_receive),
   KX("sos.ack", XS_ACK),
   K("alarm", alarm_on), KX("alarm.time", XA_TIME), KX("alarm.days", XA_DAYS),
 #if defined(ESP32) || defined(SIM_PLATFORM)
@@ -155,7 +156,12 @@ static const Key KEYS[] = {
   K("keyboard.additional", keyboard_alt_alphabet), K("keyboard.cardkb", keyboard_cardkb_compact),
   K("keyboard.alt", keyboard_alt_letters),
   K("chats.dm", dm_show_all), K("chats.channels", ch_fav_only), K("chats.rooms", room_fav_only),
-  K("radio.powersave", rx_powersave),
+  K("radio.powersave", rx_powersave), K("radio.auto.power", tx_apc),
+  // Upstream's path.hash.mode, multi.acks, cad, int.thresh, radio.rxgain,
+  // rxdelay and af are these too, answering in upstream's own way (MyMeshCli.h).
+  K("radio.hash.size", path_hash_mode), K("radio.double.ack", multi_acks), K("radio.lbt", cad_enabled),
+  K("radio.interference", interference_threshold), K("radio.rx.boost", rx_boosted_gain),
+  K("radio.rx.delay", rx_delay_base), K("radio.airtime", airtime_factor),
   K("gps", gps_enabled), K("share", loc_share_enabled), K("trail.pace", trail_show_pace),
   KX("bluetooth", XF_BLUETOOTH), KX("sound", XF_SOUND),
   KX("display.tap.wake", XF_TAP_WAKE), KX("display.theme", XF_THEME),
@@ -782,8 +788,10 @@ static bool offMenu(const NodePrefs& p, const settings::Setting& st, const char*
   int32_t lo = st.values[0], hi = lo;
   for (int i = 1; i < st.count; i++) { if (st.values[i] < lo) lo = st.values[i]; if (st.values[i] > hi) hi = st.values[i]; }
   if (st.offset == offsetof(NodePrefsFields, gps_interval)) hi = 86400;
+  if (st.offset == offsetof(NodePrefsFields, interference_threshold)) hi = 30;   // what DataStore keeps
   const double d = strtod(v, nullptr);
-  for (const int32_t unit : { 1, 60, 3600, 1000 }) {   // as it is; min, h; V in mV
+  for (const int32_t unit : { 1, 60, 3600, 1000, 100 }) {   // as it is; min, h; V in mV; a float in hundredths
+    if ((unit == 100) != (st.size == settings::FLOAT_X100)) continue;
     const double r = d * unit;
     if (r < lo || r > hi) continue;
     raw = (int32_t)(r + (r < 0 ? -0.5 : 0.5));

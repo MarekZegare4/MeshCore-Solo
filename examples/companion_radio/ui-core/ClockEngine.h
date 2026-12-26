@@ -11,7 +11,8 @@
 //
 // Output: UiEventType::ClockAlert when something fires, ClockRingEnded when the
 // ring window lapses undismissed. While isRinging() the frontend keeps the
-// melody going (it owns the buzzer).
+// melody going (it owns the buzzer). Someone else's SOS rings the same way
+// (ringSos()): the screen on, over a mute and the quiet hours, until a key.
 
 #include "../TextFit.h"
 #include "UiEvents.h"
@@ -28,10 +29,7 @@ public:
     uint32_t now_ms = millis();
     // Ring window. Signed-difference compares (like the trail/loc-share timers)
     // so deadlines landing past the millis() rollover don't read as elapsed.
-    if (_ringing && (int32_t)(now_ms - _ring_until_ms) >= 0) {
-      _ringing = false;
-      _events->push(UiEventType::ClockRingEnded);
-    }
+    if (_ringing && (int32_t)(now_ms - _ring_until_ms) >= 0) endRing();
     // Countdown timer (millis -- sync-immune).
     if (_timer_running && (int32_t)(now_ms - _timer_deadline_ms) >= 0) {
       _timer_running = false;
@@ -57,11 +55,25 @@ public:
 
   // ── Ring ───────────────────────────────────────────────────────────────────
   bool isRinging() const { return _ringing; }
-  void dismissRing() { _ringing = false; }
+  void dismissRing() {
+    if (_ringing && _ring_sos) _sos_answered = true;
+    _ringing = false;
+  }
+  void ringSos(const char* label) { fire(label, true); }
+  bool isSosRinging() const { return _ringing && _ring_sos; }
+  // An SOS's ring was dismissed with a key (told once), not run out.
+  bool takeSosAnswered() { const bool a = _sos_answered; _sos_answered = false; return a; }
+  // Nothing to ring for any more.
+  void endRing() {
+    if (!_ringing) return;
+    _ringing = false;
+    _events->push(UiEventType::ClockRingEnded);
+  }
 
 private:
-  void fire(const char* label) {
+  void fire(const char* label, bool sos = false) {
     _ringing = true;
+    _ring_sos = sos;
     _ring_until_ms = millis() + RING_MS;
     _events->push(UiEventType::ClockAlert, label);
   }
@@ -146,5 +158,7 @@ private:
   bool     _timer_running = false;
   uint32_t _timer_deadline_ms = 0;
   bool     _ringing = false;
+  bool     _ring_sos = false;       // the ring is someone's SOS, not the alarm or the timer
+  bool     _sos_answered = false;
   uint32_t _ring_until_ms = 0;
 };

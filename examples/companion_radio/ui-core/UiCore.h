@@ -42,6 +42,7 @@
 #include "RadioControl.h"
 #include "RepeaterControl.h"
 #include "SosEngine.h"
+#include "SosAlarm.h"
 #include "CoverageRecorder.h"
 #include "BattLearn.h"
 #if FEAT_ROUTES
@@ -90,6 +91,7 @@ public:
     history_log.loop();
 #endif
     clock.loop();
+    if (clock.takeSosAnswered()) sos_alarm.answered(millis());
     compass.loop(millis());
     course.loop();
     live_share.loop();
@@ -185,6 +187,7 @@ public:
   AdminSession admin;       // remote repeater / room admin: login + CLI round trips
   RoomSessions rooms;       // room server logins for posting (messages screens)
   SosEngine    sos;         // countdown, repeats, the ACK word
+  SosAlarm     sos_alarm;   // someone else's: who has been answered with a key
   CoverageRecorder coverage; // MatterMap recording, opt-in; begun only by a frontend that can upload (ui-lvgl)
 #if FEAT_ROUTES
   RouteGuide   guide;       // following a planned route (Tools > Trail > Routes)
@@ -555,13 +558,15 @@ public:
   }
 
   void onSosPosition(const uint8_t* pub_key, const char* name, int32_t lat_1e6, int32_t lon_1e6,
-                     bool verified) override {
+                     bool verified, bool ring) override {
     live_share.onSos(pub_key, name, lat_1e6, lon_1e6, verified);
-    events.push(UiEventType::SosHeard, name);
+    sosHeard(name, ring);
   }
-  void onSosNoPosition(const char* name) override { events.push(UiEventType::SosHeard, name); }
+  void onSosNoPosition(const char* name, bool ring) override { sosHeard(name, ring); }
   void onSosEnded(const uint8_t* pub_key, const char* name, bool verified) override {
     live_share.onSosEnded(pub_key, name, verified);
+    sos_alarm.ended(name);
+    if (clock.isSosRinging() && sos_alarm.isFor(name)) clock.endRing();
     events.push(UiEventType::SosEnded, name);
   }
 
@@ -775,6 +780,20 @@ private:
     }
   }
 
+  // Someone else's: it rings, or only says so -- one not to ring for (MyMesh::
+  // noteSos()), a repeat already answered, or while our own runs (the answers
+  // to it have the sound).
+  void sosHeard(const char* name, bool ring) {
+    if (!ring || !sos.idle() || !sos_alarm.shouldRing(name, millis())) {
+      events.push(UiEventType::SosHeard, name);
+      return;
+    }
+    if (clock.takeSosAnswered()) sos_alarm.answered(millis());   // the ring before, not this one
+    sos_alarm.rang(name);
+    char label[sizeof(UiEvent::text)];
+    textfit::fmt(label, sizeof(label), TR("SOS: %s"), name);
+    clock.ringSos(label);
+  }
   // After the message's own event, so the answer's sound is the one that plays.
   void sosReply(const char* from, const char* text) {
     const bool first = !sos.acked();

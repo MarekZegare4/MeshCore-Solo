@@ -25,11 +25,11 @@ class SosScreen : public UIScreen {
   int     _ch_sel = 0, _ch_scroll = 0, _ch_count = 0;
   uint8_t _ch_idx[MAX_GROUP_CHANNELS];
 
-  enum Kind : uint8_t { K_HOLD, K_COUNTDOWN, K_REPEAT, K_ADVERT, K_BEEP, K_CHANNELS, K_DM1, K_DM2, K_DM3, K_ACK, K_MSG, K_START };
+  enum Kind : uint8_t { K_HOLD, K_COUNTDOWN, K_REPEAT, K_ADVERT, K_BEEP, K_CHANNELS, K_DM1, K_DM2, K_DM3, K_ACK, K_MSG, K_RECEIVE, K_START };
   struct Row { Kind kind; const char* label; };
-  static const int ROW_COUNT = 12;
+  static const int ROW_COUNT = 13;
   // The L2's order: how it starts, who it goes to and what it says, then
-  // what happens while it runs.
+  // what happens while it runs, and last other people's.
   static Row rows(int i) {
     static const Row R[ROW_COUNT] = {
       { K_HOLD,      TRN("Hold Back") },
@@ -43,6 +43,7 @@ class SosScreen : public UIScreen {
       { K_ADVERT,    TRN("Advert") },
       { K_BEEP,      TRN("Beep") },
       { K_ACK,       TRN("ACK word") },
+      { K_RECEIVE,   TRN("Receive") },
       { K_START,     TRN("Send SOS") },
     };
     return R[i];
@@ -62,7 +63,8 @@ class SosScreen : public UIScreen {
         else   textfit::copy(buf, n, TR("Off"));
         break;
       }
-      case K_ADVERT: snprintf(buf, n, "%s", NodePrefs::sosAdvertLabel(_prefs->sos_advert)); break;
+      case K_ADVERT: textfit::copy(buf, n, i18n::tr(NodePrefs::sosAdvertLabel(_prefs->sos_advert))); break;
+      case K_RECEIVE: textfit::copy(buf, n, i18n::tr(NodePrefs::sosReceiveLabel(_prefs->sos_receive))); break;
       case K_BEEP: {
         unsigned s = NodePrefs::sosBeepSecs(_prefs->sos_beep_idx);
         if (!s)        textfit::copy(buf, n, TR("Off"));
@@ -141,6 +143,9 @@ class SosScreen : public UIScreen {
         _dirty = true; break;
       case K_BEEP:
         step(_prefs->sos_beep_idx, NodePrefs::SOS_BEEP_COUNT, dir);
+        _dirty = true; break;
+      case K_RECEIVE:
+        step(_prefs->sos_receive, NodePrefs::SOS_RX_COUNT, dir);
         _dirty = true; break;
       case K_CHANNELS:
         if (enter) openChannels();

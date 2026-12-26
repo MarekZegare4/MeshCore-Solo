@@ -59,6 +59,7 @@ and without opening a menu. Set it up before you need it:
 | **Advert** | The beacon, see below: **0-hop** (default), **Flood** or **Off** |
 | **Beep** | Off, or every 30 seconds, 1 or 5 minutes: `... --- ...` on the buzzer at full volume, so someone nearby can find you if you can't answer |
 | **ACK word** | The word that means "received", `ACK` by default |
+| **Receive** | Whose SOS makes this device ring: **Known** by default (**Receiving one** below) |
 | **Send SOS** | Starts it from here, on devices without a Back button too |
 
 A change made while an SOS runs counts at once: a shorter **Repeat** or
@@ -109,7 +110,21 @@ across the mesh (every repeater passes each one on, so it costs the network),
 or **Off** for none. While an SOS runs the automatic advert rests, as its
 position follows Privacy and would move you on others' maps.
 
-**Receiving one:** a banner names the sender, also when there's no position.
+**Receiving one:** the device rings for up to a minute, the screen on, even with the sound off, in
+quiet hours or on a muted channel; any key (on the L2 a tap on **Dismiss**)
+stops it. After that the repeats of the same person stay quiet for as long as
+they keep coming, until they call it off or 30 minutes pass without one; if
+nobody stopped it, the next repeat rings again. **Receive** picks whose:
+
+- **Known** (the default): a contact's, a room's, or one on a private channel. On
+  Public and on `#hashtag` channels anyone can write under any name, so an SOS
+  there only shows a banner.
+- **Everyone**: on those channels too.
+- **Off**: no ring, no banner, no pin on the map; an SOS is a message like any
+  other.
+
+It doesn't ring for old posts a room sends after you log in, nor while an SOS of
+your own runs. A banner names the sender, also when there's no position.
 A position shows on the map and in Nodes as `SOS name`, even with **Track loc**
 off; on the L2 as a red, pulsing dot, and the row in Nodes says `SOS`. Their beacon moves it as they move, while you're in its range. It stays for
 24 hours, or until a restart. **Hold Enter** on the message navigates to it. Other

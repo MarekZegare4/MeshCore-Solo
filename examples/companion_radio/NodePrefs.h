@@ -431,6 +431,7 @@ struct NodePrefsFields {
   uint8_t  sos_repeat_idx;       // index into sosRepeatMins()
   uint8_t  sos_beep_idx;         // index into sosBeepSecs(): a beep to be found by; 0 = off
   uint8_t  sos_advert;           // the beacon: SOS_ADVERT_OFF / _ZERO_HOP / _FLOOD
+  uint8_t  sos_receive;          // someone else's: SOS_RX_OFF / _KNOWN / _ALL (MyMesh::noteSos())
   uint64_t sos_ch_mask;
   uint8_t  sos_dm[SOS_DM_MAX][6];
   char     sos_ack[16];          // the word a reply must hold; "" = none is recognised
@@ -821,6 +822,13 @@ struct NodePrefsFields {
     static const char* L[SOS_ADVERT_COUNT] = { TRN("Off"), TRN("0-hop"), TRN("Flood") };
     return L[v < SOS_ADVERT_COUNT ? v : 1];
   }
+  // Whose SOS rings here: nobody's (an ordinary message), one from a contact, a
+  // room or a channel not open to anyone, or everybody's.
+  enum : uint8_t { SOS_RX_OFF, SOS_RX_KNOWN, SOS_RX_ALL, SOS_RX_COUNT };
+  static const char* sosReceiveLabel(uint8_t v) {
+    static const char* L[SOS_RX_COUNT] = { TRN("Off"), TRN("Known"), TRN("Everyone") };
+    return L[v < SOS_RX_COUNT ? v : 1];
+  }
   static const uint8_t SOS_REPEAT_COUNT = 5;
   static uint8_t sosRepeatMins(uint8_t idx) {   // 0 = send once
     static const uint8_t M[SOS_REPEAT_COUNT] = { 0, 1, 2, 5, 10 };
@@ -1123,7 +1131,7 @@ class NodePrefs : public NodePrefsFields, public ConfigSerializer {
     s.hex("ch_no_save", ch_no_save);
   }
   void sosSolo(Section& s) {
-    s.def("en", sos_enabled); s.def("count", sos_countdown_idx); s.def("repeat", sos_repeat_idx); s.def("beep", sos_beep_idx); s.def("advert", sos_advert);
+    s.def("en", sos_enabled); s.def("count", sos_countdown_idx); s.def("repeat", sos_repeat_idx); s.def("beep", sos_beep_idx); s.def("advert", sos_advert); s.def("rx", sos_receive);
     s.hex("ch", sos_ch_mask); s.hex("dm", sos_dm);
     s.def("ack", sos_ack, sizeof(sos_ack)); s.def("msg", sos_msg, sizeof(sos_msg));
   }

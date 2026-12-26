@@ -482,7 +482,8 @@ void UITask::showRing(const char* text) {
   lv_obj_set_flex_flow(s_ring, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(s_ring, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_row(s_ring, 14, 0);
-  label(s_ring, LV_SYMBOL_BELL, THEME_FONT_LARGE, theme::ACCENT);
+  const bool sos = _core->clock.isSosRinging();
+  label(s_ring, sos ? LV_SYMBOL_WARNING : LV_SYMBOL_BELL, THEME_FONT_LARGE, sos ? theme::FAIL : theme::ACCENT);
   s_ring_lbl = label(s_ring, "", THEME_FONT_LARGE, theme::TEXT);
   lv_obj_t* b = lv_button_create(s_ring);
   lv_obj_set_size(b, 200, 56);

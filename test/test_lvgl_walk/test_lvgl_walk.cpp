@@ -2,6 +2,7 @@
 #include <map>
 #include <random>   // before Arduino.h's macros
 #include <set>
+#include <vector>
 
 #include "../firmware/Walks.h"
 
@@ -333,6 +334,59 @@ TEST(LvglWalk, DashesOfAnyLengthEnd) {
       const int at = (x - 10) % 17;
       if (at >= 2 && at <= 8) EXPECT_NE(row[x], 0) << x;
       if (at >= 12 && at <= 15) EXPECT_EQ(row[x], 0) << x;
+    }
+    lv_obj_delete(c);
+  });
+}
+
+// A solid line reaching far off the screen (a track zoomed in on) goes where it
+// should: LVGL's own arithmetic runs out past some 8000 px.
+TEST(LvglWalk, LinesFromFarOff) {
+  sim_hold_clock(HELD_FROM);
+  device("lines", [&] {
+    pass(9000);
+    static uint8_t px[LV_CANVAS_BUF_SIZE(320, 240, 16, 4)];
+    lv_obj_t* c = lv_canvas_create(lv_layer_top());
+    lv_canvas_set_buffer(c, px, 320, 240, LV_COLOR_FORMAT_RGB565);
+    auto draw = [&](const lv_point_precise_t* p, int n) {
+      lv_canvas_fill_bg(c, lv_color_hex(0), LV_OPA_COVER);
+      lv_layer_t layer;
+      lv_canvas_init_layer(c, &layer);
+      mapstyle::polyline(&layer, p, n, 0xFFFFFF, 3, mapstyle::DARK_CASE);
+      lv_canvas_finish_layer(c, &layer);
+    };
+    auto lit = [&](int x, int y) {
+      return ((const uint16_t*)(px + y * lv_draw_buf_width_to_stride(320, LV_COLOR_FORMAT_RGB565)))[x] == 0xFFFF;
+    };
+    // Through the middle, a steeper one and a flatter one each time.
+    for (const int far : { 100, 1000, 20000, 1000000 })
+      for (const int part : { 1, 3, 12 }) {
+        const lv_point_precise_t flat[] = { { 160 - far, 120 - far / part }, { 160 + far, 120 + far / part } };
+        draw(flat, 2);
+        for (const int dx : { -84, 0, 84 }) EXPECT_TRUE(lit(160 + dx, 120 + dx / part)) << far << " 1/" << part << " " << dx;
+        EXPECT_FALSE(lit(160, 100)) << far << " 1/" << part;
+        const lv_point_precise_t steep[] = { { 160 + far / part, 120 - far }, { 160 - far / part, 120 + far } };
+        draw(steep, 2);
+        for (const int dy : { -84, 0, 84 }) EXPECT_TRUE(lit(160 - dy / part, 120 + dy)) << far << " " << part << "/1 " << dy;
+        EXPECT_FALSE(lit(130, 120)) << far << " " << part << "/1";
+      }
+    // More of them than one go takes, with a gap: every bend of it there.
+    std::vector<lv_point_precise_t> z;
+    for (int i = 0; i < 1500; i++) z.push_back({ 10 + i % 300, i % 2 ? 60 : 50 });
+    z.push_back({ LV_DRAW_LINE_POINT_NONE, LV_DRAW_LINE_POINT_NONE });
+    z.push_back({ 10, 200 });
+    z.push_back({ 5000, 200 });
+    draw(z.data(), (int)z.size());
+    for (int x = 12; x < 308; x++) EXPECT_TRUE(lit(x, 55)) << x;
+    for (int x = 12; x < 320; x++) EXPECT_TRUE(lit(x, 200)) << x;
+    for (int x = 0; x < 320; x++) EXPECT_FALSE(lit(x, 130)) << x;
+    // Any at all: nothing out of its range (the sanitizers).
+    std::mt19937 rng(7);
+    for (int i = 0; i < 300; i++) {
+      const int far = i % 3 == 0 ? 300 : i % 3 == 1 ? 5000 : 3000000;
+      lv_point_precise_t p[20];
+      for (auto& q : p) { q.x = (int)(rng() % (2 * far)) - far; q.y = (int)(rng() % (2 * far)) - far; }
+      draw(p, 20);
     }
     lv_obj_delete(c);
   });

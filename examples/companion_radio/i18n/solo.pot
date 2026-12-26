@@ -42,20 +42,21 @@ msgstr ""
 msgid "Some days"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:769
+#: examples/companion_radio/NodePrefs.h:770
 msgid "Arrive"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:769
+#: examples/companion_radio/NodePrefs.h:770
 msgid "Leave"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:769
+#: examples/companion_radio/NodePrefs.h:770
 msgid "Both"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:811
-#: examples/companion_radio/NodePrefs.h:821
+#: examples/companion_radio/NodePrefs.h:812
+#: examples/companion_radio/NodePrefs.h:822
+#: examples/companion_radio/NodePrefs.h:829
 #: examples/companion_radio/ui-core/RepeaterControl.h:84
 #: examples/companion_radio/ui-core/RepeaterControl.h:87
 #: examples/companion_radio/ui-core/RepeaterControl.h:90
@@ -75,12 +76,12 @@ msgstr ""
 #: examples/companion_radio/ui-core/SettingsSchema.h:298
 #: examples/companion_radio/ui-core/SettingsSchema.h:299
 #: examples/companion_radio/ui-core/SettingsSchema.h:300
-#: examples/companion_radio/ui-core/SettingsSchema.h:305
-#: examples/companion_radio/ui-core/SettingsSchema.h:308
-#: examples/companion_radio/ui-core/SettingsSchema.h:330
-#: examples/companion_radio/ui-core/SettingsSchema.h:345
-#: examples/companion_radio/ui-core/SettingsSchema.h:350
-#: examples/companion_radio/ui-core/SettingsSchema.h:800
+#: examples/companion_radio/ui-core/SettingsSchema.h:306
+#: examples/companion_radio/ui-core/SettingsSchema.h:309
+#: examples/companion_radio/ui-core/SettingsSchema.h:331
+#: examples/companion_radio/ui-core/SettingsSchema.h:346
+#: examples/companion_radio/ui-core/SettingsSchema.h:351
+#: examples/companion_radio/ui-core/SettingsSchema.h:804
 #: examples/companion_radio/ui-core/SoundControl.h:48
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:312
 #: examples/companion_radio/ui-lvgl/BotScreen.h:202
@@ -90,6 +91,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/SosScreen.h:40
 #: examples/companion_radio/ui-lvgl/SosScreen.h:41
 #: examples/companion_radio/ui-lvgl/SosScreen.h:42
+#: examples/companion_radio/ui-lvgl/SosScreen.h:43
 #: examples/companion_radio/ui-lvgl/SoundScreen.h:256
 #: examples/companion_radio/ui-lvgl/WifiScreen.h:40
 #: examples/companion_radio/ui-new/AdminScreen.h:107
@@ -113,32 +115,43 @@ msgstr ""
 #: examples/companion_radio/ui-new/SettingsScreen.h:483
 #: examples/companion_radio/ui-new/SettingsScreen.h:559
 #: examples/companion_radio/ui-new/SettingsScreen.h:1349
-#: examples/companion_radio/ui-new/SosScreen.h:62
-#: examples/companion_radio/ui-new/SosScreen.h:68
+#: examples/companion_radio/ui-new/SosScreen.h:63
+#: examples/companion_radio/ui-new/SosScreen.h:70
 msgid "Off"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:811
+#: examples/companion_radio/NodePrefs.h:812
 msgid "7d"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:811
+#: examples/companion_radio/NodePrefs.h:812
 msgid "30d"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:811
+#: examples/companion_radio/NodePrefs.h:812
 msgid "90d"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:821
+#: examples/companion_radio/NodePrefs.h:822
 #: examples/companion_radio/ui-lvgl/SosScreen.h:42
 msgid "0-hop"
 msgstr ""
 
-#: examples/companion_radio/NodePrefs.h:821
+#: examples/companion_radio/NodePrefs.h:822
 #: examples/companion_radio/ui-lvgl/QuickScreen.h:186
 #: examples/companion_radio/ui-lvgl/SosScreen.h:42
 msgid "Flood"
+msgstr ""
+
+#: examples/companion_radio/NodePrefs.h:829
+#: examples/companion_radio/ui-lvgl/SosScreen.h:43
+msgid "Known"
+msgstr ""
+
+#: examples/companion_radio/NodePrefs.h:829
+#: examples/companion_radio/ui-core/SettingsSchema.h:249
+#: examples/companion_radio/ui-lvgl/SosScreen.h:43
+msgid "Everyone"
 msgstr ""
 
 #: examples/companion_radio/ui-core/AdminSession.h:43
@@ -166,10 +179,10 @@ msgstr ""
 #: examples/companion_radio/ui-core/BotConfig.h:48
 #: examples/companion_radio/ui-core/BotConfig.h:57
 #: examples/companion_radio/ui-core/BotConfig.h:67
-#: examples/companion_radio/ui-core/SettingsSchema.h:565
-#: examples/companion_radio/ui-core/SettingsSchema.h:568
-#: examples/companion_radio/ui-core/SettingsSchema.h:571
-#: examples/companion_radio/ui-core/SettingsSchema.h:576
+#: examples/companion_radio/ui-core/SettingsSchema.h:567
+#: examples/companion_radio/ui-core/SettingsSchema.h:570
+#: examples/companion_radio/ui-core/SettingsSchema.h:573
+#: examples/companion_radio/ui-core/SettingsSchema.h:578
 msgid "Actions"
 msgstr ""
 
@@ -218,10 +231,10 @@ msgid "TX power (dBm)"
 msgstr ""
 
 #: examples/companion_radio/ui-core/AdminSession.h:60
-#: examples/companion_radio/ui-core/SettingsSchema.h:584
+#: examples/companion_radio/ui-core/SettingsSchema.h:586
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:323
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:331
-#: examples/companion_radio/ui-lvgl/SosScreen.h:340
+#: examples/companion_radio/ui-lvgl/SosScreen.h:341
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:159
 #: examples/companion_radio/ui-new/SosScreen.h:42
 msgid "Repeat"
@@ -236,7 +249,7 @@ msgid "Flood advert interval (h)"
 msgstr ""
 
 #: examples/companion_radio/ui-core/AdminSession.h:63
-#: examples/companion_radio/ui-core/SettingsSchema.h:557
+#: examples/companion_radio/ui-core/SettingsSchema.h:559
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:91
 #: examples/companion_radio/ui-new/RepeaterScreen.h:98
 msgid "Max hops"
@@ -294,9 +307,9 @@ msgid "Name, PIN, time zone"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BackupFile.h:45
-#: examples/companion_radio/ui-core/SettingsSchema.h:529
-#: examples/companion_radio/ui-core/SettingsSchema.h:630
-#: examples/companion_radio/ui-lvgl/SosScreen.h:329
+#: examples/companion_radio/ui-core/SettingsSchema.h:531
+#: examples/companion_radio/ui-core/SettingsSchema.h:633
+#: examples/companion_radio/ui-lvgl/SosScreen.h:330
 #: examples/companion_radio/ui-new/MessagesPick.h:18
 #: examples/companion_radio/ui-new/MessagesPick.h:81
 #: examples/companion_radio/ui-new/SettingsScreen.h:564
@@ -542,36 +555,36 @@ msgstr ""
 #: examples/companion_radio/ui-core/BotConfig.h:44
 #: examples/companion_radio/ui-core/BotConfig.h:53
 #: examples/companion_radio/ui-core/BotConfig.h:62
-#: examples/companion_radio/ui-core/SettingsSchema.h:562
-#: examples/companion_radio/ui-core/SettingsSchema.h:566
-#: examples/companion_radio/ui-core/SettingsSchema.h:569
-#: examples/companion_radio/ui-core/SettingsSchema.h:572
+#: examples/companion_radio/ui-core/SettingsSchema.h:564
+#: examples/companion_radio/ui-core/SettingsSchema.h:568
+#: examples/companion_radio/ui-core/SettingsSchema.h:571
+#: examples/companion_radio/ui-core/SettingsSchema.h:574
 msgid "Enable"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:44
-#: examples/companion_radio/ui-core/SettingsSchema.h:562
-#: examples/companion_radio/ui-core/SettingsSchema.h:566
+#: examples/companion_radio/ui-core/SettingsSchema.h:564
+#: examples/companion_radio/ui-core/SettingsSchema.h:568
 msgid "Answer on its channel"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:46
 #: examples/companion_radio/ui-core/BotConfig.h:55
 #: examples/companion_radio/ui-core/BotConfig.h:65
-#: examples/companion_radio/ui-core/SettingsSchema.h:564
-#: examples/companion_radio/ui-core/SettingsSchema.h:567
-#: examples/companion_radio/ui-core/SettingsSchema.h:570
-#: examples/companion_radio/ui-core/SettingsSchema.h:575
+#: examples/companion_radio/ui-core/SettingsSchema.h:566
+#: examples/companion_radio/ui-core/SettingsSchema.h:569
+#: examples/companion_radio/ui-core/SettingsSchema.h:572
+#: examples/companion_radio/ui-core/SettingsSchema.h:577
 msgid "Commands"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:46
 #: examples/companion_radio/ui-core/BotConfig.h:55
 #: examples/companion_radio/ui-core/BotConfig.h:65
-#: examples/companion_radio/ui-core/SettingsSchema.h:564
-#: examples/companion_radio/ui-core/SettingsSchema.h:567
-#: examples/companion_radio/ui-core/SettingsSchema.h:570
-#: examples/companion_radio/ui-core/SettingsSchema.h:575
+#: examples/companion_radio/ui-core/SettingsSchema.h:566
+#: examples/companion_radio/ui-core/SettingsSchema.h:569
+#: examples/companion_radio/ui-core/SettingsSchema.h:572
+#: examples/companion_radio/ui-core/SettingsSchema.h:577
 msgid "!ping, !help, ..."
 msgstr ""
 
@@ -591,10 +604,10 @@ msgstr ""
 #: examples/companion_radio/ui-core/BotConfig.h:48
 #: examples/companion_radio/ui-core/BotConfig.h:57
 #: examples/companion_radio/ui-core/BotConfig.h:67
-#: examples/companion_radio/ui-core/SettingsSchema.h:565
-#: examples/companion_radio/ui-core/SettingsSchema.h:568
-#: examples/companion_radio/ui-core/SettingsSchema.h:571
-#: examples/companion_radio/ui-core/SettingsSchema.h:576
+#: examples/companion_radio/ui-core/SettingsSchema.h:567
+#: examples/companion_radio/ui-core/SettingsSchema.h:570
+#: examples/companion_radio/ui-core/SettingsSchema.h:573
+#: examples/companion_radio/ui-core/SettingsSchema.h:578
 msgid "!gps, !gpio (this device)"
 msgstr ""
 
@@ -628,27 +641,27 @@ msgid "{name} {loc} {time} ..."
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:53
-#: examples/companion_radio/ui-core/SettingsSchema.h:569
+#: examples/companion_radio/ui-core/SettingsSchema.h:571
 msgid "Answer in one room server"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:62
-#: examples/companion_radio/ui-core/SettingsSchema.h:572
+#: examples/companion_radio/ui-core/SettingsSchema.h:574
 msgid "Answer direct messages"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:63
-#: examples/companion_radio/ui-core/SettingsSchema.h:573
+#: examples/companion_radio/ui-core/SettingsSchema.h:575
 msgid "DM allow"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:63
-#: examples/companion_radio/ui-core/SettingsSchema.h:573
+#: examples/companion_radio/ui-core/SettingsSchema.h:575
 msgid "Everyone, or favourites only"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:64
-#: examples/companion_radio/ui-core/SettingsSchema.h:574
+#: examples/companion_radio/ui-core/SettingsSchema.h:576
 #: examples/companion_radio/ui-core/Telemetry.h:22
 #: examples/companion_radio/ui-lvgl/NodesView.h:340
 #: examples/companion_radio/ui-new/SettingsScreen.h:519
@@ -663,27 +676,27 @@ msgid "Fav: only favourites get it"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:72
-#: examples/companion_radio/ui-core/SettingsSchema.h:577
+#: examples/companion_radio/ui-core/SettingsSchema.h:579
 msgid "Quiet from"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:72
-#: examples/companion_radio/ui-core/SettingsSchema.h:577
+#: examples/companion_radio/ui-core/SettingsSchema.h:579
 msgid "No replies in these hours"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:73
-#: examples/companion_radio/ui-core/SettingsSchema.h:578
+#: examples/companion_radio/ui-core/SettingsSchema.h:580
 msgid "Quiet to"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:73
-#: examples/companion_radio/ui-core/SettingsSchema.h:578
+#: examples/companion_radio/ui-core/SettingsSchema.h:580
 msgid "Same hour = always on"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:74
-#: examples/companion_radio/ui-core/SettingsSchema.h:579
+#: examples/companion_radio/ui-core/SettingsSchema.h:581
 msgid "Actions by"
 msgstr ""
 
@@ -692,17 +705,17 @@ msgid "Fav: favourites only (a channel name can be faked)"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:75
-#: examples/companion_radio/ui-core/SettingsSchema.h:580
+#: examples/companion_radio/ui-core/SettingsSchema.h:582
 msgid "Reply gap"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:75
-#: examples/companion_radio/ui-core/SettingsSchema.h:580
+#: examples/companion_radio/ui-core/SettingsSchema.h:582
 msgid "On the channel and in the room"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:172
-#: examples/companion_radio/ui-lvgl/SosScreen.h:403
+#: examples/companion_radio/ui-lvgl/SosScreen.h:409
 #: examples/companion_radio/ui-new/BotScreen.h:165
 #: examples/companion_radio/ui-new/ChannelsView.h:141
 #: examples/companion_radio/ui-new/ChannelsView.h:157
@@ -846,11 +859,11 @@ msgstr ""
 msgid "Channel already exists"
 msgstr ""
 
-#: examples/companion_radio/ui-core/ClockEngine.h:38
+#: examples/companion_radio/ui-core/ClockEngine.h:36
 msgid "Timer done"
 msgstr ""
 
-#: examples/companion_radio/ui-core/ClockEngine.h:125
+#: examples/companion_radio/ui-core/ClockEngine.h:137
 #, c-format
 msgid "Alarm %02d:%02d"
 msgstr ""
@@ -1020,7 +1033,7 @@ msgid "Companion"
 msgstr ""
 
 #: examples/companion_radio/ui-core/NearbyModel.h:71
-#: examples/companion_radio/ui-core/SettingsSchema.h:552
+#: examples/companion_radio/ui-core/SettingsSchema.h:554
 #: examples/companion_radio/ui-core/SettingsSchema.h:58
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:110
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:35
@@ -1041,7 +1054,7 @@ msgid "Unknown"
 msgstr ""
 
 #: examples/companion_radio/ui-core/PathEditor.h:316
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1610
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1606
 #: examples/companion_radio/ui-lvgl/NavMap.h:1777
 #: examples/companion_radio/ui-new/NearbyScreen.h:924
 msgid "direct"
@@ -1149,10 +1162,10 @@ msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:58
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:40
-#: examples/companion_radio/ui-lvgl/SosScreen.h:189
-#: examples/companion_radio/ui-lvgl/SosScreen.h:317
-#: examples/companion_radio/ui-new/SosScreen.h:185
-#: examples/companion_radio/ui-new/SosScreen.h:269
+#: examples/companion_radio/ui-lvgl/SosScreen.h:190
+#: examples/companion_radio/ui-lvgl/SosScreen.h:318
+#: examples/companion_radio/ui-new/SosScreen.h:190
+#: examples/companion_radio/ui-new/SosScreen.h:274
 #: examples/companion_radio/ui-new/UITask.cpp:1033
 #: examples/companion_radio/ui-new/UITask.cpp:1039
 msgid "SOS"
@@ -1274,18 +1287,23 @@ msgid "OTHER"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:70
-#: examples/companion_radio/ui-lvgl/SosScreen.h:321
+#: examples/companion_radio/ui-lvgl/SosScreen.h:322
 msgid "START"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:70
-#: examples/companion_radio/ui-lvgl/SosScreen.h:326
+#: examples/companion_radio/ui-lvgl/SosScreen.h:327
 msgid "SENT TO"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:70
-#: examples/companion_radio/ui-lvgl/SosScreen.h:339
+#: examples/companion_radio/ui-lvgl/SosScreen.h:340
 msgid "WHILE IT RUNS"
+msgstr ""
+
+#: examples/companion_radio/ui-core/SettingsSchema.h:70
+#: examples/companion_radio/ui-lvgl/SosScreen.h:350
+msgid "OTHERS' SOS"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:71
@@ -1337,8 +1355,8 @@ msgstr ""
 #: examples/companion_radio/ui-core/SettingsSchema.h:145
 #: examples/companion_radio/ui-new/LiveShareScreen.h:96
 #: examples/companion_radio/ui-new/LiveShareScreen.h:102
-#: examples/companion_radio/ui-new/SosScreen.h:61
-#: examples/companion_radio/ui-new/SosScreen.h:70
+#: examples/companion_radio/ui-new/SosScreen.h:62
+#: examples/companion_radio/ui-new/SosScreen.h:72
 #, c-format
 msgid "%u min"
 msgstr ""
@@ -1372,7 +1390,7 @@ msgid "High"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:155
-#: examples/companion_radio/ui-core/SettingsSchema.h:350
+#: examples/companion_radio/ui-core/SettingsSchema.h:351
 #: examples/companion_radio/ui-new/SettingsScreen.h:483
 msgid "Max"
 msgstr ""
@@ -1426,19 +1444,19 @@ msgid "Voltage"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:206
-#: examples/companion_radio/ui-core/SettingsSchema.h:322
+#: examples/companion_radio/ui-core/SettingsSchema.h:323
 msgid "Normal"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:206
 #: examples/companion_radio/ui-core/SettingsSchema.h:218
-#: examples/companion_radio/ui-core/SettingsSchema.h:340
+#: examples/companion_radio/ui-core/SettingsSchema.h:341
 #: examples/companion_radio/ui-new/SettingsScreen.h:537
 msgid "Compact"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:215
-#: examples/companion_radio/ui-core/SettingsSchema.h:345
+#: examples/companion_radio/ui-core/SettingsSchema.h:346
 #: examples/companion_radio/ui-core/SoundControl.h:48
 #: examples/companion_radio/ui-lvgl/QuickPanel.h:318
 #: examples/companion_radio/ui-lvgl/SoundScreen.h:256
@@ -1535,10 +1553,6 @@ msgstr ""
 msgid "Nobody"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:249
-msgid "Everyone"
-msgstr ""
-
 #: examples/companion_radio/ui-core/SettingsSchema.h:252
 msgid "By type"
 msgstr ""
@@ -1593,64 +1607,64 @@ msgctxt "people"
 msgid "All"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:308
+#: examples/companion_radio/ui-core/SettingsSchema.h:309
 #: examples/companion_radio/ui-new/GpioScreen.h:63
 #: examples/companion_radio/ui-new/GpioScreen.h:91
 msgid "Input"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:308
+#: examples/companion_radio/ui-core/SettingsSchema.h:309
 msgid "Output low"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:308
+#: examples/companion_radio/ui-core/SettingsSchema.h:309
 msgid "Output high"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:308
+#: examples/companion_radio/ui-core/SettingsSchema.h:309
 #: examples/companion_radio/ui-new/GpioScreen.h:71
 #: examples/companion_radio/ui-new/GpioScreen.h:91
 #: examples/companion_radio/ui-new/HwTestScreen.h:198
 msgid "Analog"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:318
-#: examples/companion_radio/ui-core/SettingsSchema.h:326
+#: examples/companion_radio/ui-core/SettingsSchema.h:319
+#: examples/companion_radio/ui-core/SettingsSchema.h:327
 #, c-format
 msgid "%u deg"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:322
+#: examples/companion_radio/ui-core/SettingsSchema.h:323
 msgid "Upside down"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:330
+#: examples/companion_radio/ui-core/SettingsSchema.h:331
 msgid "Every 5"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:330
+#: examples/companion_radio/ui-core/SettingsSchema.h:331
 msgid "Every 10"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:330
+#: examples/companion_radio/ui-core/SettingsSchema.h:331
 msgid "Every 20"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:330
+#: examples/companion_radio/ui-core/SettingsSchema.h:331
 msgid "Every 30"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:340
+#: examples/companion_radio/ui-core/SettingsSchema.h:341
 #: examples/companion_radio/ui-new/SettingsScreen.h:537
 msgid "Full"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:345
+#: examples/companion_radio/ui-core/SettingsSchema.h:346
 msgid "Accents"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:350
-#: examples/companion_radio/ui-core/SettingsSchema.h:800
+#: examples/companion_radio/ui-core/SettingsSchema.h:351
+#: examples/companion_radio/ui-core/SettingsSchema.h:804
 #: examples/companion_radio/ui-core/SoundControl.h:48
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:314
 #: examples/companion_radio/ui-lvgl/SoundScreen.h:256
@@ -1669,424 +1683,424 @@ msgstr ""
 msgid "On"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:416
+#: examples/companion_radio/ui-core/SettingsSchema.h:418
 msgid "Point spacing"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:416
+#: examples/companion_radio/ui-core/SettingsSchema.h:418
 msgid "Between trail points"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:419
+#: examples/companion_radio/ui-core/SettingsSchema.h:421
 msgid "Auto-pause"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:419
+#: examples/companion_radio/ui-core/SettingsSchema.h:421
 msgid "Pause when standing still"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:421
+#: examples/companion_radio/ui-core/SettingsSchema.h:423
 msgid "Save on low battery"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:421
+#: examples/companion_radio/ui-core/SettingsSchema.h:423
 msgid "The trail, before the battery runs out"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:422
+#: examples/companion_radio/ui-core/SettingsSchema.h:424
 msgid "Waypoint averaging"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:422
+#: examples/companion_radio/ui-core/SettingsSchema.h:424
 msgid "Average fixes when marking"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:424
+#: examples/companion_radio/ui-core/SettingsSchema.h:426
 msgid "Show others' positions"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:424
+#: examples/companion_radio/ui-core/SettingsSchema.h:426
 msgid "Shared positions on the map"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:426
+#: examples/companion_radio/ui-core/SettingsSchema.h:428
 msgid "Stop sharing after"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:428
+#: examples/companion_radio/ui-core/SettingsSchema.h:430
 msgid "Send after moving"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:430
+#: examples/companion_radio/ui-core/SettingsSchema.h:432
 msgid "At most every"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:432
+#: examples/companion_radio/ui-core/SettingsSchema.h:434
 #: examples/companion_radio/ui-new/LiveShareScreen.h:38
 msgid "Heartbeat"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:432
+#: examples/companion_radio/ui-core/SettingsSchema.h:434
 msgid "Resend while standing still"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:434
+#: examples/companion_radio/ui-core/SettingsSchema.h:436
 msgid "Arrival alert"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:434
+#: examples/companion_radio/ui-core/SettingsSchema.h:436
 msgid "When you reach the target"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:436
+#: examples/companion_radio/ui-core/SettingsSchema.h:438
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:432
 #: examples/companion_radio/ui-new/LocatorScreen.h:65
 msgid "Radius"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:438
+#: examples/companion_radio/ui-core/SettingsSchema.h:440
 msgid "Alert on"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:440
+#: examples/companion_radio/ui-core/SettingsSchema.h:442
 msgid "Proximity beeper"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:440
+#: examples/companion_radio/ui-core/SettingsSchema.h:442
 msgid "Ticks faster when closer"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:441
+#: examples/companion_radio/ui-core/SettingsSchema.h:443
 msgid "Map view"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:441
+#: examples/companion_radio/ui-core/SettingsSchema.h:443
 msgid "What the map fits in"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:443
+#: examples/companion_radio/ui-core/SettingsSchema.h:445
 msgid "Packet flow"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:443
+#: examples/companion_radio/ui-core/SettingsSchema.h:445
 msgid "What the radio hears, node to node"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:444
+#: examples/companion_radio/ui-core/SettingsSchema.h:446
 #: examples/companion_radio/ui-new/AutoAdvertScreen.h:35
 msgid "Auto-advert"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:444
+#: examples/companion_radio/ui-core/SettingsSchema.h:446
 msgid "Your advert, on a timer"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:454
+#: examples/companion_radio/ui-core/SettingsSchema.h:456
 #: examples/companion_radio/ui-new/HomeScreen.h:325
 #: examples/companion_radio/ui-new/HwTestScreen.h:291
 msgid "Brightness"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:457
+#: examples/companion_radio/ui-core/SettingsSchema.h:459
 msgid "Screen off after"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:457
+#: examples/companion_radio/ui-core/SettingsSchema.h:459
 msgid "Without a touch"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:459
+#: examples/companion_radio/ui-core/SettingsSchema.h:461
 msgid "Wake on message"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:459
+#: examples/companion_radio/ui-core/SettingsSchema.h:461
 msgid "Screen on for new messages"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:460
+#: examples/companion_radio/ui-core/SettingsSchema.h:462
 msgid "Message alert"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:460
+#: examples/companion_radio/ui-core/SettingsSchema.h:462
 msgid "Banner, corner envelope or none"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:461
+#: examples/companion_radio/ui-core/SettingsSchema.h:463
 #: examples/companion_radio/ui-new/HomeScreen.h:388
 msgid "Lock screen"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:461
+#: examples/companion_radio/ui-core/SettingsSchema.h:463
 msgid "Slide to unlock after sleep"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:463
+#: examples/companion_radio/ui-core/SettingsSchema.h:465
 msgid "Lock clock"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:463
+#: examples/companion_radio/ui-core/SettingsSchema.h:465
 msgid "Big, or compact with the clock fields"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:465
+#: examples/companion_radio/ui-core/SettingsSchema.h:467
 msgid "Battery display"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:465
+#: examples/companion_radio/ui-core/SettingsSchema.h:467
 msgid "In the status bar"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:466
+#: examples/companion_radio/ui-core/SettingsSchema.h:468
 msgid "Signal bars"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:466
+#: examples/companion_radio/ui-core/SettingsSchema.h:468
 msgid "How well repeaters were heard lately"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:470
+#: examples/companion_radio/ui-core/SettingsSchema.h:472
 msgid "Text size"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:470
+#: examples/companion_radio/ui-core/SettingsSchema.h:472
 msgid "Bigger letters on a big panel"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:473
+#: examples/companion_radio/ui-core/SettingsSchema.h:475
 msgid "Icon size"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:473
+#: examples/companion_radio/ui-core/SettingsSchema.h:475
 msgid "Home's status icons"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:476
+#: examples/companion_radio/ui-core/SettingsSchema.h:478
 msgid "Battery shutdown"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:476
+#: examples/companion_radio/ui-core/SettingsSchema.h:478
 msgid "Power off below this voltage"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:479
+#: examples/companion_radio/ui-core/SettingsSchema.h:481
 msgid "Learn battery"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:479
+#: examples/companion_radio/ui-core/SettingsSchema.h:481
 msgid "Curve from a run to shutdown"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:482
+#: examples/companion_radio/ui-core/SettingsSchema.h:484
 msgid "GPS power saving"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:482
+#: examples/companion_radio/ui-core/SettingsSchema.h:484
 msgid "Sleep between fixes"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:484
+#: examples/companion_radio/ui-core/SettingsSchema.h:486
 msgid "Time zone"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:484
+#: examples/companion_radio/ui-core/SettingsSchema.h:486
 msgid "Winter time: the clock and alarm"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:486
+#: examples/companion_radio/ui-core/SettingsSchema.h:488
 msgid "Summer time"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:486
+#: examples/companion_radio/ui-core/SettingsSchema.h:488
 msgid "An hour ahead, changed by itself"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:487
+#: examples/companion_radio/ui-core/SettingsSchema.h:489
 msgid "12-hour clock"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:487
+#: examples/companion_radio/ui-core/SettingsSchema.h:489
 msgid "AM / PM instead of 24 h"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:489
+#: examples/companion_radio/ui-core/SettingsSchema.h:491
 msgid "Clock seconds"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:489
+#: examples/companion_radio/ui-core/SettingsSchema.h:491
 msgid "On the home clock"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:491
+#: examples/companion_radio/ui-core/SettingsSchema.h:493
 msgid "Time from GPS"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:491
+#: examples/companion_radio/ui-core/SettingsSchema.h:493
 msgid "Off: a fix leaves the clock as it is"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:492
+#: examples/companion_radio/ui-core/SettingsSchema.h:494
 msgid "Imperial units"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:492
+#: examples/companion_radio/ui-core/SettingsSchema.h:494
 msgid "Miles and feet"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:494
+#: examples/companion_radio/ui-core/SettingsSchema.h:496
 msgid "Resend direct messages"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:494
+#: examples/companion_radio/ui-core/SettingsSchema.h:496
 msgid "Retries without a tick"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:498
+#: examples/companion_radio/ui-core/SettingsSchema.h:500
 msgid "Keep messages"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:498
+#: examples/companion_radio/ui-core/SettingsSchema.h:500
 msgid "On flash, after a power-off too"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:500
+#: examples/companion_radio/ui-core/SettingsSchema.h:502
 msgid "Delete after"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:500
+#: examples/companion_radio/ui-core/SettingsSchema.h:502
 msgid "Messages older than this"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:503
+#: examples/companion_radio/ui-core/SettingsSchema.h:505
 msgid "Contact expiry"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:503
+#: examples/companion_radio/ui-core/SettingsSchema.h:505
 msgid "Prune after inactivity"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:506
+#: examples/companion_radio/ui-core/SettingsSchema.h:508
 msgid "Favourites first"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:506
+#: examples/companion_radio/ui-core/SettingsSchema.h:508
 msgid "In contact and node lists"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:507
+#: examples/companion_radio/ui-core/SettingsSchema.h:509
 msgid "Channel order"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:507
+#: examples/companion_radio/ui-core/SettingsSchema.h:509
 msgid "Slots, newest message or name"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:511
+#: examples/companion_radio/ui-core/SettingsSchema.h:513
 msgid "Add heard nodes"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:511
+#: examples/companion_radio/ui-core/SettingsSchema.h:513
 msgid "Every node, or only these types"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:512
+#: examples/companion_radio/ui-core/SettingsSchema.h:514
 msgid "Companions"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:513
+#: examples/companion_radio/ui-core/SettingsSchema.h:515
 msgid "Repeaters"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:514
-#: examples/companion_radio/ui-core/SettingsSchema.h:631
+#: examples/companion_radio/ui-core/SettingsSchema.h:516
+#: examples/companion_radio/ui-core/SettingsSchema.h:634
 #: examples/companion_radio/ui-new/MessagesPick.h:42
 #: examples/companion_radio/ui-new/SettingsScreen.h:566
 msgid "Rooms"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:515
-#: examples/companion_radio/ui-core/SettingsSchema.h:540
+#: examples/companion_radio/ui-core/SettingsSchema.h:517
+#: examples/companion_radio/ui-core/SettingsSchema.h:542
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:680
 #: examples/companion_radio/ui-lvgl/NodesView.h:367
 #: examples/companion_radio/ui-new/StatusScreen.h:291
 msgid "Sensors"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:516
+#: examples/companion_radio/ui-core/SettingsSchema.h:518
 msgid "Up to"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:516
+#: examples/companion_radio/ui-core/SettingsSchema.h:518
 msgid "How far away a node may be"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:517
+#: examples/companion_radio/ui-core/SettingsSchema.h:519
 msgid "Replace oldest"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:517
+#: examples/companion_radio/ui-core/SettingsSchema.h:519
 msgid "When the list is full; not favourites"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:521
+#: examples/companion_radio/ui-core/SettingsSchema.h:523
 msgid "Volume"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:523
+#: examples/companion_radio/ui-core/SettingsSchema.h:525
 msgid "Quiet hours"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:523
+#: examples/companion_radio/ui-core/SettingsSchema.h:525
 msgid "Muted, screen dark; alarms ring"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:524
+#: examples/companion_radio/ui-core/SettingsSchema.h:526
 msgid "From"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:525
+#: examples/companion_radio/ui-core/SettingsSchema.h:527
 msgid "Until"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:528
-#: examples/companion_radio/ui-core/SettingsSchema.h:629
+#: examples/companion_radio/ui-core/SettingsSchema.h:530
+#: examples/companion_radio/ui-core/SettingsSchema.h:632
 msgid "Direct messages"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:530
+#: examples/companion_radio/ui-core/SettingsSchema.h:532
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:238
 #: examples/companion_radio/ui-new/StatusScreen.h:319
 msgid "Adverts"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:530
+#: examples/companion_radio/ui-core/SettingsSchema.h:532
 msgid "A node announcing itself"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:531
+#: examples/companion_radio/ui-core/SettingsSchema.h:533
 msgid "Advert sound for"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:531
+#: examples/companion_radio/ui-core/SettingsSchema.h:533
 msgid "Direct: no repeaters"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:533
+#: examples/companion_radio/ui-core/SettingsSchema.h:535
 msgid "Position in adverts"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:533
+#: examples/companion_radio/ui-core/SettingsSchema.h:535
 msgid "Your adverts carry your location"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:535
+#: examples/companion_radio/ui-core/SettingsSchema.h:537
 msgid "Precision"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:535
+#: examples/companion_radio/ui-core/SettingsSchema.h:537
 msgid "Rounded so it can't be pinpointed"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:538
+#: examples/companion_radio/ui-core/SettingsSchema.h:540
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:445
 #: examples/companion_radio/ui-lvgl/NodesView.h:338
 #: examples/companion_radio/ui-lvgl/NodesView.h:365
@@ -2094,197 +2108,208 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:538
+#: examples/companion_radio/ui-core/SettingsSchema.h:540
 #: examples/companion_radio/ui-lvgl/NodesView.h:365
 msgid "Battery; the two below need it"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:539
+#: examples/companion_radio/ui-core/SettingsSchema.h:541
 #: examples/companion_radio/ui-lvgl/NodesView.h:366
 #: examples/companion_radio/ui-new/ToolsScreen.h:161
 msgid "Location"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:541
+#: examples/companion_radio/ui-core/SettingsSchema.h:543
 msgid "Path hash size"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:541
+#: examples/companion_radio/ui-core/SettingsSchema.h:543
 msgid "Bytes per repeater in a path"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:543
-#: examples/companion_radio/ui-core/SettingsSchema.h:669
+#: examples/companion_radio/ui-core/SettingsSchema.h:545
+#: examples/companion_radio/ui-core/SettingsSchema.h:673
 msgid "Double ACK"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:543
+#: examples/companion_radio/ui-core/SettingsSchema.h:545
 msgid "Send each acknowledgement twice"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:544
+#: examples/companion_radio/ui-core/SettingsSchema.h:546
 msgid "Listen before talk"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:544
+#: examples/companion_radio/ui-core/SettingsSchema.h:546
 msgid "Wait for a quiet channel (CAD)"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:545
+#: examples/companion_radio/ui-core/SettingsSchema.h:547
 msgid "Interference"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:545
+#: examples/companion_radio/ui-core/SettingsSchema.h:547
 msgid "Busy above the noise floor by"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:548
+#: examples/companion_radio/ui-core/SettingsSchema.h:550
 msgid "Boosted RX gain"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:548
+#: examples/companion_radio/ui-core/SettingsSchema.h:550
 msgid "Hears more, uses a little more power"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:550
-#: examples/companion_radio/ui-core/SettingsSchema.h:671
+#: examples/companion_radio/ui-core/SettingsSchema.h:552
+#: examples/companion_radio/ui-core/SettingsSchema.h:675
 msgid "RX delay"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:550
+#: examples/companion_radio/ui-core/SettingsSchema.h:552
 msgid "Repeaters wait to pick the best path"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:551
+#: examples/companion_radio/ui-core/SettingsSchema.h:553
 msgid "Airtime factor"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:551
+#: examples/companion_radio/ui-core/SettingsSchema.h:553
 msgid "Pause after sending, times airtime"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:552
+#: examples/companion_radio/ui-core/SettingsSchema.h:554
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:58
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:128
 msgid "Relay others' messages"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:554
+#: examples/companion_radio/ui-core/SettingsSchema.h:556
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:69
 msgid "Relay on"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:554
+#: examples/companion_radio/ui-core/SettingsSchema.h:556
 msgid "Your chat frequency, or its own"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:556
+#: examples/companion_radio/ui-core/SettingsSchema.h:558
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:84
 msgid "Skip adverts"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:556
+#: examples/companion_radio/ui-core/SettingsSchema.h:558
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:84
 msgid "Relay messages, not adverts"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:557
+#: examples/companion_radio/ui-core/SettingsSchema.h:559
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:91
 msgid "Hop limit for floods"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:558
+#: examples/companion_radio/ui-core/SettingsSchema.h:560
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:97
 #: examples/companion_radio/ui-new/RepeaterScreen.h:99
 msgid "Yield"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:558
+#: examples/companion_radio/ui-core/SettingsSchema.h:560
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:97
 msgid "Let fixed repeaters go first"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:559
+#: examples/companion_radio/ui-core/SettingsSchema.h:561
 msgid "Min SNR (dB)"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:559
+#: examples/companion_radio/ui-core/SettingsSchema.h:561
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:104
 msgid "Ignore weaker packets"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:560
+#: examples/companion_radio/ui-core/SettingsSchema.h:562
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:106
 msgid "Skip duplicates"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:560
+#: examples/companion_radio/ui-core/SettingsSchema.h:562
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:106
 msgid "Skip if already relayed"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:561
+#: examples/companion_radio/ui-core/SettingsSchema.h:563
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:107
 #: examples/companion_radio/ui-new/RepeaterScreen.h:102
 msgid "Scope only"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:561
+#: examples/companion_radio/ui-core/SettingsSchema.h:563
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:107
 msgid "Only floods in your scopes"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:574
+#: examples/companion_radio/ui-core/SettingsSchema.h:576
 msgid "Favourites: only they get it"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:579
+#: examples/companion_radio/ui-core/SettingsSchema.h:581
 msgid "Favourites only: a channel name can be faked"
-msgstr ""
-
-#: examples/companion_radio/ui-core/SettingsSchema.h:581
-#: examples/companion_radio/ui-lvgl/SosScreen.h:322
-msgid "Top button"
-msgstr ""
-
-#: examples/companion_radio/ui-core/SettingsSchema.h:581
-#: examples/companion_radio/ui-lvgl/SosScreen.h:322
-msgid "Hold 5 s for the SOS slider"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:583
 #: examples/companion_radio/ui-lvgl/SosScreen.h:323
+msgid "Top button"
+msgstr ""
+
+#: examples/companion_radio/ui-core/SettingsSchema.h:583
+#: examples/companion_radio/ui-lvgl/SosScreen.h:323
+msgid "Hold 5 s for the SOS slider"
+msgstr ""
+
+#: examples/companion_radio/ui-core/SettingsSchema.h:585
+#: examples/companion_radio/ui-lvgl/SosScreen.h:324
 #: examples/companion_radio/ui-new/SosScreen.h:36
 msgid "Countdown"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:585
+#: examples/companion_radio/ui-core/SettingsSchema.h:587
 #: examples/companion_radio/ui-core/SettingsSchema.h:57
 #: examples/companion_radio/ui-lvgl/MapScreen.h:342
 #: examples/companion_radio/ui-lvgl/QuickPanel.h:322
 #: examples/companion_radio/ui-lvgl/QuickScreen.h:177
-#: examples/companion_radio/ui-lvgl/SosScreen.h:342
+#: examples/companion_radio/ui-lvgl/SosScreen.h:343
 #: examples/companion_radio/ui-new/NearbyScreen.h:1242
 #: examples/companion_radio/ui-new/SosScreen.h:43
 msgid "Advert"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:585
+#: examples/companion_radio/ui-core/SettingsSchema.h:587
 msgid "With each send"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:586
-#: examples/companion_radio/ui-lvgl/SosScreen.h:345
+#: examples/companion_radio/ui-core/SettingsSchema.h:588
+#: examples/companion_radio/ui-lvgl/SosScreen.h:346
 #: examples/companion_radio/ui-new/SosScreen.h:44
 msgid "Beep"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:586
-#: examples/companion_radio/ui-lvgl/SosScreen.h:345
+#: examples/companion_radio/ui-core/SettingsSchema.h:588
+#: examples/companion_radio/ui-lvgl/SosScreen.h:346
 msgid "To be found by"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:587
+#: examples/companion_radio/ui-core/SettingsSchema.h:589
+#: examples/companion_radio/ui-lvgl/SosScreen.h:351
+#: examples/companion_radio/ui-new/SosScreen.h:46
+msgid "Receive"
+msgstr ""
+
+#: examples/companion_radio/ui-core/SettingsSchema.h:589
+#: examples/companion_radio/ui-lvgl/SosScreen.h:351
+msgid "Known: contacts, rooms, private channels"
+msgstr ""
+
+#: examples/companion_radio/ui-core/SettingsSchema.h:590
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:299
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:141
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:157
@@ -2292,155 +2317,155 @@ msgstr ""
 msgid "Alarm"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:587
+#: examples/companion_radio/ui-core/SettingsSchema.h:590
 msgid "Rings at its time (alarm.time)"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:590
+#: examples/companion_radio/ui-core/SettingsSchema.h:593
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:409
 msgid "Record coverage"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:590
+#: examples/companion_radio/ui-core/SettingsSchema.h:593
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:409
 msgid "Off: nothing is recorded or sent"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:591
+#: examples/companion_radio/ui-core/SettingsSchema.h:594
 msgid "Home radius"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:591
+#: examples/companion_radio/ui-core/SettingsSchema.h:594
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:432
 msgid "Nothing recorded this close to home"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:593
+#: examples/companion_radio/ui-core/SettingsSchema.h:596
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:441
 msgid "Upload automatically"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:593
+#: examples/companion_radio/ui-core/SettingsSchema.h:596
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:441
 msgid "Over the saved WiFi, joined for it"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:596
+#: examples/companion_radio/ui-core/SettingsSchema.h:599
 msgid "GPIO 1"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:597
+#: examples/companion_radio/ui-core/SettingsSchema.h:600
 msgid "GPIO 2"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:598
+#: examples/companion_radio/ui-core/SettingsSchema.h:601
 msgid "GPIO 3"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:599
+#: examples/companion_radio/ui-core/SettingsSchema.h:602
 msgid "GPIO 4"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:604
+#: examples/companion_radio/ui-core/SettingsSchema.h:607
 #: examples/companion_radio/ui-new/SettingsScreen.h:547
 msgid "Rotation"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:604
+#: examples/companion_radio/ui-core/SettingsSchema.h:607
 msgid "The screen turned round"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:607
+#: examples/companion_radio/ui-core/SettingsSchema.h:610
 #: examples/companion_radio/ui-new/SettingsScreen.h:551
 msgid "Joystick"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:607
+#: examples/companion_radio/ui-core/SettingsSchema.h:610
 msgid "Its directions turned by"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:610
+#: examples/companion_radio/ui-core/SettingsSchema.h:613
 msgid "Pace on the trail"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:610
+#: examples/companion_radio/ui-core/SettingsSchema.h:613
 msgid "Min per km beside the speed"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:613
+#: examples/companion_radio/ui-core/SettingsSchema.h:616
 msgid "Full refresh"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:613
+#: examples/companion_radio/ui-core/SettingsSchema.h:616
 msgid "Clears the ghosting of partial ones"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:615
+#: examples/companion_radio/ui-core/SettingsSchema.h:618
 #: examples/companion_radio/ui-new/SettingsScreen.h:559
 msgid "Panel sleep"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:615
+#: examples/companion_radio/ui-core/SettingsSchema.h:618
 msgid "Panel off between refreshes"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:618
+#: examples/companion_radio/ui-core/SettingsSchema.h:621
 #: examples/companion_radio/ui-lvgl/NodesView.h:337
 #: examples/companion_radio/ui-new/SettingsScreen.h:530
 msgid "Type"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:618
+#: examples/companion_radio/ui-core/SettingsSchema.h:621
 msgid "Letters in a row, or T9"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:620
+#: examples/companion_radio/ui-core/SettingsSchema.h:623
 msgid "Alphabet"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:621
+#: examples/companion_radio/ui-core/SettingsSchema.h:624
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:499
 #: examples/companion_radio/ui-new/SettingsScreen.h:534
 msgid "Additional"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:621
+#: examples/companion_radio/ui-core/SettingsSchema.h:624
 msgid "The same as Alphabet: none"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:624
+#: examples/companion_radio/ui-core/SettingsSchema.h:627
 msgid "CardKB"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:624
+#: examples/companion_radio/ui-core/SettingsSchema.h:627
 msgid "The external keyboard's layout"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:627
+#: examples/companion_radio/ui-core/SettingsSchema.h:630
 #: examples/companion_radio/ui-new/SettingsScreen.h:543
 msgid "Alt letters"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:633
+#: examples/companion_radio/ui-core/SettingsSchema.h:636
 #: examples/companion_radio/ui-new/DashboardConfigScreen.h:36
 msgid "Field 1"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:633
+#: examples/companion_radio/ui-core/SettingsSchema.h:636
 msgid "Beside the clock"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:634
+#: examples/companion_radio/ui-core/SettingsSchema.h:637
 #: examples/companion_radio/ui-new/DashboardConfigScreen.h:36
 msgid "Field 2"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:635
+#: examples/companion_radio/ui-core/SettingsSchema.h:638
 #: examples/companion_radio/ui-new/DashboardConfigScreen.h:36
 msgid "Field 3"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:637
+#: examples/companion_radio/ui-core/SettingsSchema.h:640
 #: examples/companion_radio/ui-core/Telemetry.h:27
 #: examples/companion_radio/ui-core/Telemetry.h:32
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:236
@@ -2457,198 +2482,208 @@ msgstr ""
 msgid "GPS"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:637
+#: examples/companion_radio/ui-core/SettingsSchema.h:640
 msgid "Off: the fixed position in adverts"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:638
+#: examples/companion_radio/ui-core/SettingsSchema.h:641
 #: examples/companion_radio/ui-new/LiveShareScreen.h:112
 msgid "Live share"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:638
+#: examples/companion_radio/ui-core/SettingsSchema.h:641
 msgid "Your position, sent while you move"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:640
+#: examples/companion_radio/ui-core/SettingsSchema.h:643
 msgid "RX power save"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:640
+#: examples/companion_radio/ui-core/SettingsSchema.h:643
 msgid "Off while repeating; Max misses nodes before v1.16"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:649
+#: examples/companion_radio/ui-core/SettingsSchema.h:646
+#: examples/companion_radio/ui-lvgl/RadioScreen.h:114
+msgid "Auto power"
+msgstr ""
+
+#: examples/companion_radio/ui-core/SettingsSchema.h:646
+#: examples/companion_radio/ui-lvgl/RadioScreen.h:114
+msgid "Lowers power on good links"
+msgstr ""
+
+#: examples/companion_radio/ui-core/SettingsSchema.h:653
 msgid "Bright"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:649
+#: examples/companion_radio/ui-core/SettingsSchema.h:653
 msgid "Auto off"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:650
+#: examples/companion_radio/ui-core/SettingsSchema.h:654
 msgid "Msg wake"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:650
+#: examples/companion_radio/ui-core/SettingsSchema.h:654
 msgid "Auto lock"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:651
+#: examples/companion_radio/ui-core/SettingsSchema.h:655
 msgid "Msg alert"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:652
+#: examples/companion_radio/ui-core/SettingsSchema.h:656
 msgid "Batt disp"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:652
+#: examples/companion_radio/ui-core/SettingsSchema.h:656
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:318
 #: examples/companion_radio/ui-lvgl/NodesView.h:342
 msgid "Signal"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:652
+#: examples/companion_radio/ui-core/SettingsSchema.h:656
 msgid "Low batt"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:654
+#: examples/companion_radio/ui-core/SettingsSchema.h:658
 msgid "Learn batt"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:657
+#: examples/companion_radio/ui-core/SettingsSchema.h:661
 msgid "GPS pwr"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:657
+#: examples/companion_radio/ui-core/SettingsSchema.h:661
 msgid "12h clock"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:658
+#: examples/companion_radio/ui-core/SettingsSchema.h:662
 msgid "Seconds"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:658
+#: examples/companion_radio/ui-core/SettingsSchema.h:662
 msgid "GPS time"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:658
+#: examples/companion_radio/ui-core/SettingsSchema.h:662
 msgid "Imperial"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:659
+#: examples/companion_radio/ui-core/SettingsSchema.h:663
 msgid "Resend"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:659
+#: examples/companion_radio/ui-core/SettingsSchema.h:663
 msgid "Expire"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:660
+#: examples/companion_radio/ui-core/SettingsSchema.h:664
 msgid "Favs top"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:660
+#: examples/companion_radio/ui-core/SettingsSchema.h:664
 msgid "Ch order"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:661
+#: examples/companion_radio/ui-core/SettingsSchema.h:665
 msgid "Buzzer vol"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:662
+#: examples/companion_radio/ui-core/SettingsSchema.h:666
 msgid "Quiet hrs"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:662
+#: examples/companion_radio/ui-core/SettingsSchema.h:666
 msgid " from"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:663
+#: examples/companion_radio/ui-core/SettingsSchema.h:667
 msgid " until"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:663
+#: examples/companion_radio/ui-core/SettingsSchema.h:667
 msgid "DM sound"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:664
+#: examples/companion_radio/ui-core/SettingsSchema.h:668
 msgid "Ch sound"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:664
+#: examples/companion_radio/ui-core/SettingsSchema.h:668
 msgid "AD sound"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:665
+#: examples/companion_radio/ui-core/SettingsSchema.h:669
 msgid "AD scope"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:666
+#: examples/companion_radio/ui-core/SettingsSchema.h:670
 msgid "Auto-add"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:666
+#: examples/companion_radio/ui-core/SettingsSchema.h:670
 msgid " up to"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:667
+#: examples/companion_radio/ui-core/SettingsSchema.h:671
 msgid "Advert pos"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:667
+#: examples/companion_radio/ui-core/SettingsSchema.h:671
 msgid " precision"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:667
+#: examples/companion_radio/ui-core/SettingsSchema.h:671
 msgid "Ask status"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:668
+#: examples/companion_radio/ui-core/SettingsSchema.h:672
 msgid "Ask loc"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:668
+#: examples/companion_radio/ui-core/SettingsSchema.h:672
 msgid "Ask sens"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:669
+#: examples/companion_radio/ui-core/SettingsSchema.h:673
 msgid "Hash size"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:670
+#: examples/companion_radio/ui-core/SettingsSchema.h:674
 msgid "LBT (CAD)"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:670
+#: examples/companion_radio/ui-core/SettingsSchema.h:674
 msgid "Interf."
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:671
+#: examples/companion_radio/ui-core/SettingsSchema.h:675
 msgid "RX boost"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:672
+#: examples/companion_radio/ui-core/SettingsSchema.h:676
 msgid "Airtime"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:676
+#: examples/companion_radio/ui-core/SettingsSchema.h:680
 msgid "Replace old"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:676
+#: examples/companion_radio/ui-core/SettingsSchema.h:680
 msgid " companions"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:676
+#: examples/companion_radio/ui-core/SettingsSchema.h:680
 msgid " repeaters"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:676
+#: examples/companion_radio/ui-core/SettingsSchema.h:680
 msgid " rooms"
 msgstr ""
 
-#: examples/companion_radio/ui-core/SettingsSchema.h:676
+#: examples/companion_radio/ui-core/SettingsSchema.h:680
 msgid " sensors"
 msgstr ""
 
@@ -2873,46 +2908,53 @@ msgstr ""
 msgid "Back: %d pt"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:160
+#: examples/companion_radio/ui-core/UiCore.h:162
 msgid "none 30m"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:160
+#: examples/companion_radio/ui-core/UiCore.h:162
 msgid "none in 30 min"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:160
+#: examples/companion_radio/ui-core/UiCore.h:162
 msgid "none yet"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:167
+#: examples/companion_radio/ui-core/UiCore.h:169
 #, c-format
 msgid "%.1f dB %u min ago"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:168
+#: examples/companion_radio/ui-core/UiCore.h:170
 #, c-format
 msgid "%.1f dB just now"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:227
+#: examples/companion_radio/ui-core/UiCore.h:230
 msgid "Battery run under 6 h: not learned"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:227
+#: examples/companion_radio/ui-core/UiCore.h:230
 msgid "Battery curve learned"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:397
+#: examples/companion_radio/ui-core/UiCore.h:400
 #, c-format
 msgid "%lu day"
 msgid_plural "%lu days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: examples/companion_radio/ui-core/UiCore.h:403
+#: examples/companion_radio/ui-core/UiCore.h:406
 #, c-format
 msgid "Adverts, logins wait %s"
+msgstr ""
+
+#: examples/companion_radio/ui-core/UiCore.h:794
+#: examples/companion_radio/ui-lvgl/UITask.cpp:693
+#: examples/companion_radio/ui-new/UITask.cpp:560
+#, c-format
+msgid "SOS: %s"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:83
@@ -3188,8 +3230,8 @@ msgid "%d, added to those here"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/BackupScreen.h:445
-#: examples/companion_radio/ui-lvgl/SosScreen.h:136
-#: examples/companion_radio/ui-lvgl/SosScreen.h:162
+#: examples/companion_radio/ui-lvgl/SosScreen.h:137
+#: examples/companion_radio/ui-lvgl/SosScreen.h:163
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:451
 #: examples/companion_radio/ui-new/HomeScreen.h:1901
 #: examples/companion_radio/ui-new/LiveShareScreen.h:140
@@ -3327,7 +3369,7 @@ msgid "Answer in room"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/BotScreen.h:303
-#: examples/companion_radio/ui-lvgl/SosScreen.h:400
+#: examples/companion_radio/ui-lvgl/SosScreen.h:406
 msgid "No channels."
 msgstr ""
 
@@ -3341,7 +3383,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/BotScreen.h:319
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:537
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1695
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1691
 #: examples/companion_radio/ui-lvgl/map/TileDownloader.h:329
 msgid "Done"
 msgstr ""
@@ -3690,7 +3732,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:425
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:432
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1918
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1914
 #: examples/companion_radio/ui-lvgl/NavMap.h:1213
 #: examples/companion_radio/ui-lvgl/NavMap.h:1306
 #: examples/companion_radio/ui-lvgl/RouteMap.h:180
@@ -3715,7 +3757,7 @@ msgstr ""
 msgid "Set a time first"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ClockScreen.h:492
+#: examples/companion_radio/ui-lvgl/ClockScreen.h:493
 msgid "Dismiss"
 msgstr ""
 
@@ -3793,11 +3835,11 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:296
 #: examples/companion_radio/ui-lvgl/NodesView.h:325
-#: examples/companion_radio/ui-lvgl/SosScreen.h:337
-#: examples/companion_radio/ui-lvgl/SosScreen.h:379
+#: examples/companion_radio/ui-lvgl/SosScreen.h:338
+#: examples/companion_radio/ui-lvgl/SosScreen.h:385
 #: examples/companion_radio/ui-lvgl/ThreadView.h:187
 #: examples/companion_radio/ui-new/SosScreen.h:41
-#: examples/companion_radio/ui-new/SosScreen.h:159
+#: examples/companion_radio/ui-new/SosScreen.h:164
 msgid "Message"
 msgstr ""
 
@@ -3963,17 +4005,17 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:234
 #: examples/companion_radio/ui-lvgl/MapAreas.h:328
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1934
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1952
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2017
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1930
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1948
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2013
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:263
 msgid "WiFi is off - Settings > WiFi"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:235
 #: examples/companion_radio/ui-lvgl/MapAreas.h:329
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1953
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2018
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1949
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2014
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:264
 msgid "Pick a WiFi network first - Settings > WiFi"
 msgstr ""
@@ -4018,7 +4060,7 @@ msgid "Recording: %lu points, %lu KB."
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:308
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1903
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1899
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:220
 msgid "Connecting to WiFi..."
 msgstr ""
@@ -4061,7 +4103,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:356
 #: examples/companion_radio/ui-lvgl/MapAreas.h:330
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1954
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1950
 #: examples/companion_radio/ui-lvgl/UITask.cpp:1255
 msgid "No SD card"
 msgstr ""
@@ -5306,7 +5348,7 @@ msgid "No areas yet. Maps downloaded before this list are still on the card."
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/MapAreas.h:384
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1936
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1932
 msgid "New area"
 msgstr ""
 
@@ -5424,190 +5466,190 @@ msgid "Request"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/MapScreen.h:357
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1592
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1588
 msgid "Recent packets"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1124
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1120
 #, c-format
 msgid "z%d  (map z%d)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1129
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1125
 #, c-format
 msgid "z%d  vt %lu ms (r%lu a%lu l%lu)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1133
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1129
 msgid ""
 "Nothing of this map on the card -\n"
 "download an area or turn Live tiles on"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1134
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1130
 msgid ""
 "No map on the SD card.\n"
 "Put tiles in /maps (tools/maps)."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1137
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1133
 msgid ""
 "No map here at this zoom -\n"
 "zoom out or download the area"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1437
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1433
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:521
 msgid "Pick repeaters"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1595
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1591
 msgid "None heard yet."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1606
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1602
 msgid "to "
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1606
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1602
 msgid "via "
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1609
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1605
 #, c-format
 msgid "passing by, %u hop to go"
 msgid_plural "passing by, %u hops to go"
 msgstr[0] ""
 msgstr[1] ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1611
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1607
 #, c-format
 msgid "%u hop"
 msgid_plural "%u hops"
 msgstr[0] ""
 msgstr[1] ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1612
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1608
 #, c-format
 msgid ", heard %u times"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1627
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1623
 msgid "Play all"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1634
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1630
 msgid "Newer packets took its place"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1709
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1705
 msgid "Undo"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1772
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1768
 #, c-format
 msgid "%d hop: "
 msgid_plural "%d hops: "
 msgstr[0] ""
 msgstr[1] ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1775
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1771
 #, c-format
 msgid "Tap the repeaters in order, towards %.12s"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1833
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1829
 msgid "Map download"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1848
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1844
 msgid "Resume"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1905
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1901
 #, c-format
 msgid "Downloading %d%%"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1906
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1902
 #, c-format
 msgid ""
 "%lu new tiles from %s\n"
 "Carries on in the background"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1909
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1905
 #, c-format
 msgid "Trying %lu missing tiles again (%d of %d)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1912
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1908
 #, c-format
 msgid "%lu missing, tried again at the end (%s)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1924
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1920
 #, c-format
 msgid ""
 "Unfinished: z%d-%d,\n"
 "%lu tiles"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1931
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1927
 #, c-format
 msgid "Last download: %s, %lu new tiles"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1935
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1931
 msgid "No WiFi network - Settings > WiFi"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1988
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1984
 msgid "Trails load with the map over WiFi"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1989
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1985
 msgid "Download an area again to add its trails"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1994
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1990
 msgid "Wait for the download to finish"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2000
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1996
 msgid "Shows what is downloaded for this map - or turn Live tiles on"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2010
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2006
 msgid "Drawn where /vmap has data"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2033
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2029
 #, c-format
 msgid "Area deleted (%lu files)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2059
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2055
 #, c-format
 msgid "Map download: %s, %lu new tiles"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2072
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2083
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2068
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2079
 msgid "Connecting..."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2076
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2072
 #, c-format
 msgid "%lu missing"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2086
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2082
 #, c-format
 msgid "live %d"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2089
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2085
 msgid "Resume?"
 msgstr ""
 
@@ -5727,9 +5769,9 @@ msgid "Averaging GPS...  %d s  (%lu fixes)"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1026
-#: examples/companion_radio/ui-lvgl/SosScreen.h:212
+#: examples/companion_radio/ui-lvgl/SosScreen.h:213
 #: examples/companion_radio/ui-new/NavView.h:39
-#: examples/companion_radio/ui-new/SosScreen.h:296
+#: examples/companion_radio/ui-new/SosScreen.h:301
 #: examples/companion_radio/ui-new/UITask.cpp:2193
 #: examples/companion_radio/ui-new/WaypointsView.h:295
 #: examples/companion_radio/ui-new/WaypointsView.h:329
@@ -6786,18 +6828,10 @@ msgid "Ceiling for auto power"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/RadioScreen.h:114
-msgid "Auto power"
-msgstr ""
-
-#: examples/companion_radio/ui-lvgl/RadioScreen.h:114
 #: examples/companion_radio/ui-lvgl/RadioScreen.h:123
 #: examples/companion_radio/ui-new/SettingsScreen.h:1138
 #: examples/companion_radio/ui-new/SettingsScreen.h:1147
 msgid "Off while repeating"
-msgstr ""
-
-#: examples/companion_radio/ui-lvgl/RadioScreen.h:114
-msgid "Lowers power on good links"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/RadioScreen.h:119
@@ -7600,135 +7634,135 @@ msgstr ""
 msgid "Factory reset"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:119
+#: examples/companion_radio/ui-lvgl/SosScreen.h:120
 #: examples/companion_radio/ui-new/UITask.cpp:386
 msgid "SOS: no targets"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:126
+#: examples/companion_radio/ui-lvgl/SosScreen.h:127
 msgid "Emergency SOS"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:130
+#: examples/companion_radio/ui-lvgl/SosScreen.h:131
 #, c-format
 msgid "%d channel"
 msgid_plural "%d channels"
 msgstr[0] ""
 msgstr[1] ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:131
+#: examples/companion_radio/ui-lvgl/SosScreen.h:132
 #, c-format
 msgid "%d contact"
 msgid_plural "%d contacts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:132
+#: examples/companion_radio/ui-lvgl/SosScreen.h:133
 #, c-format
 msgid "Sends your position to %s and %s"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:135
+#: examples/companion_radio/ui-lvgl/SosScreen.h:136
 msgid "slide for SOS"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:161
+#: examples/companion_radio/ui-lvgl/SosScreen.h:162
 msgid "slide to end"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:161
+#: examples/companion_radio/ui-lvgl/SosScreen.h:162
 msgid "slide to stop"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:162
+#: examples/companion_radio/ui-lvgl/SosScreen.h:163
 msgid "Hide"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:172
-#: examples/companion_radio/ui-new/SosScreen.h:257
-#: examples/companion_radio/ui-new/SosScreen.h:259
+#: examples/companion_radio/ui-lvgl/SosScreen.h:173
+#: examples/companion_radio/ui-new/SosScreen.h:262
+#: examples/companion_radio/ui-new/SosScreen.h:264
 msgid "SOS in"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:189
-#: examples/companion_radio/ui-new/SosScreen.h:269
+#: examples/companion_radio/ui-lvgl/SosScreen.h:190
+#: examples/companion_radio/ui-new/SosScreen.h:274
 msgid "Answered"
-msgstr ""
-
-#: examples/companion_radio/ui-lvgl/SosScreen.h:198
-#, c-format
-msgid "%s, %u min ago"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/SosScreen.h:199
 #, c-format
+msgid "%s, %u min ago"
+msgstr ""
+
+#: examples/companion_radio/ui-lvgl/SosScreen.h:200
+#, c-format
 msgid "%s, now"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:239
+#: examples/companion_radio/ui-lvgl/SosScreen.h:240
 #: examples/companion_radio/ui-new/UITask.cpp:403
 msgid "SOS cancelled"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:242
+#: examples/companion_radio/ui-lvgl/SosScreen.h:243
 msgid "SOS goes on. Hold the top button to come back"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:256
+#: examples/companion_radio/ui-lvgl/SosScreen.h:257
 #: examples/companion_radio/ui-new/UITask.cpp:403
 msgid "SOS stopped"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:328
-#: examples/companion_radio/ui-lvgl/SosScreen.h:369
-#: examples/companion_radio/ui-new/SosScreen.h:73
+#: examples/companion_radio/ui-lvgl/SosScreen.h:329
+#: examples/companion_radio/ui-lvgl/SosScreen.h:375
+#: examples/companion_radio/ui-new/SosScreen.h:75
 #, c-format
 msgid "%d on"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:334
+#: examples/companion_radio/ui-lvgl/SosScreen.h:335
 #, c-format
 msgid "Contact %d"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:337
+#: examples/companion_radio/ui-lvgl/SosScreen.h:338
 msgid "After the position, which always goes"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:342
+#: examples/companion_radio/ui-lvgl/SosScreen.h:343
 msgid "With each send, and each Repeat gap (5 min with it off)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:347
-#: examples/companion_radio/ui-lvgl/SosScreen.h:379
+#: examples/companion_radio/ui-lvgl/SosScreen.h:348
+#: examples/companion_radio/ui-lvgl/SosScreen.h:385
 #: examples/companion_radio/ui-new/SosScreen.h:45
-#: examples/companion_radio/ui-new/SosScreen.h:159
+#: examples/companion_radio/ui-new/SosScreen.h:164
 msgid "ACK word"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:347
+#: examples/companion_radio/ui-lvgl/SosScreen.h:348
 msgid "The reply that means received"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:349
-#: examples/companion_radio/ui-new/SosScreen.h:46
+#: examples/companion_radio/ui-lvgl/SosScreen.h:354
+#: examples/companion_radio/ui-new/SosScreen.h:47
 msgid "Send SOS"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:382
+#: examples/companion_radio/ui-lvgl/SosScreen.h:388
 msgid "e.g. ACK"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:382
+#: examples/companion_radio/ui-lvgl/SosScreen.h:388
 msgid "{loc} {alt} {time} blood group 0+"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:390
-#: examples/companion_radio/ui-new/SosScreen.h:97
+#: examples/companion_radio/ui-lvgl/SosScreen.h:396
+#: examples/companion_radio/ui-new/SosScreen.h:99
 msgid "SOS channels"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:390
+#: examples/companion_radio/ui-lvgl/SosScreen.h:396
 msgid "SOS contact"
 msgstr ""
 
@@ -8061,12 +8095,6 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/UITask.cpp:683
 #: examples/companion_radio/ui-new/UITask.cpp:550
 msgid "Not saved: storage full"
-msgstr ""
-
-#: examples/companion_radio/ui-lvgl/UITask.cpp:693
-#: examples/companion_radio/ui-new/UITask.cpp:560
-#, c-format
-msgid "SOS: %s"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/UITask.cpp:699
@@ -10177,40 +10205,40 @@ msgstr ""
 msgid "Contact 3"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SosScreen.h:83
+#: examples/companion_radio/ui-new/SosScreen.h:85
 msgid "Running"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SosScreen.h:131
+#: examples/companion_radio/ui-new/SosScreen.h:133
 msgid "Choose who it goes to"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SosScreen.h:193
+#: examples/companion_radio/ui-new/SosScreen.h:198
 msgid "Hold 5 s"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SosScreen.h:265
+#: examples/companion_radio/ui-new/SosScreen.h:270
 msgid "Any key: cancel"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SosScreen.h:286
+#: examples/companion_radio/ui-new/SosScreen.h:291
 #, c-format
 msgid "%u min ago"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SosScreen.h:287
+#: examples/companion_radio/ui-new/SosScreen.h:292
 msgid "Hold 2 s: end"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SosScreen.h:287
+#: examples/companion_radio/ui-new/SosScreen.h:292
 msgid "Hold Enter: end"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SosScreen.h:297
+#: examples/companion_radio/ui-new/SosScreen.h:302
 msgid "Hold 2 s: stop"
 msgstr ""
 
-#: examples/companion_radio/ui-new/SosScreen.h:297
+#: examples/companion_radio/ui-new/SosScreen.h:302
 msgid "Hold Enter: stop"
 msgstr ""
 

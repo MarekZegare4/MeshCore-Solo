@@ -250,6 +250,8 @@ class Backup(ToolsTest):
         want = config.unseal(json.loads(f.read_text(encoding="utf-8"))["encrypted"], PASSWORD)
         self.assertEqual((want["identity"]["name"], len(want["contacts"]), len(want["routes"][0]["points"])), ("Żubr, L1", 30, 41))
         d = self.device()
+        # Settings newer than the file stay as the device had them.
+        want["settings"] = {**self.backup(d)[0]["settings"], **want["settings"]}
         out = self.ok("config", "import", str(f), "--identity", "--key", "--yes", "--password-env", port=d.port, env=env)
         self.assertRegex(out, r"Done: \d+ put back\.")
         self.same(config.unseal(self.backup(d, "-e", "--password-env", env=env)[0]["encrypted"], PASSWORD), want)

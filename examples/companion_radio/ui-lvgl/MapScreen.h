@@ -569,12 +569,8 @@ static void drawFlows(lv_layer_t* layer, const lv_area_t& a) {
       lv_point_precise_t pts[PacketFlow::MAX_PTS];
       pts[0] = { px[0], py[0] };
       for (int k = 1; k <= segs; k++) pts[k] = { ex_[k], ey_[k] };
-      for (int pass = 0; pass < 2; pass++) {
-        lv_draw_line_dsc_t& d = pass ? ln : halo;
-        d.points = pts;
-        d.point_cnt = segs + 1;
-        lv_draw_line(layer, &d);
-      }
+      mapstyle::lines(layer, pts, segs + 1, halo);
+      mapstyle::lines(layer, pts, segs + 1, ln);
     }
     if (age < FLOW_TRAVEL) {
       dot.bg_color = col;
