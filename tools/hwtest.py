@@ -2327,12 +2327,20 @@ def free_channel(d):
     raise Skip("no free channel slot")
 
 
+def drop_channel(d, slot, was):
+    """The test channel away, with its messages: the history kept on flash or the card would hold them."""
+    try:
+        d.cli.put(f"histforget {slot}")
+    finally:
+        d.dev.ask(bytes([CMD_SET_CHANNEL, slot]) + was[:32] + was[32:48], RESP_OK)
+
+
 @test("history-scroll")
 def t_history_scroll(d, out):
     """A long channel history is one list (Keep messages on): up from the newest past the ring into
     the flash log one message at a time, the place in the whole conversation for the scrollbar, round
-    to the newest past the oldest, and down again. In a test channel (a free slot, put back after);
-    its messages stay in the log until they age out. Keep messages off: on for the test, then off."""
+    to the newest past the oldest, and down again. In a test channel (a free slot, put back after,
+    its messages deleted). Keep messages off: on for the test, then off."""
     need_hooks(d)
     if not d.knows("histview") or not has_keys(d) or not d.cli.run("get messages.keep").startswith("> "):
         raise Skip("no histview / keys (a board without the flash log)")
@@ -2344,6 +2352,7 @@ def t_history_scroll(d, out):
         if keep.lower() == "off":
             d.cli.put("set messages.keep 500")   # put back after: off again deletes the log at the next start
         d.dev.ask(bytes([CMD_SET_CHANNEL, slot]) + b"#hwtest".ljust(32, b"\0") + secret, RESP_OK)
+        d.cli.put(f"histforget {slot}")   # what a run cut short left in the log
         for i in range(0, total, 12):
             d.cli.put(f"histfill {slot} {i} {min(12, total - i)}")
             time.sleep(0.6)   # the loop writes the burst before the ring lets any go
@@ -2407,7 +2416,7 @@ def t_history_scroll(d, out):
         return f"{total} messages, ring {ring}, page turns {turns} each way, one message a press"
     finally:
         d.cli.put("key cancel")
-        d.dev.ask(bytes([CMD_SET_CHANNEL, slot]) + was[:32] + was[32:48], RESP_OK)
+        drop_channel(d, slot, was)
         if keep.lower() == "off":
             d.cli.put("set messages.keep Off")
 
@@ -2488,7 +2497,7 @@ def t_thread_scroll(d, out):
                 f"down in {len(down_seen)} ({down_moves}x), the view never back; 3 in while at the oldest kept it")
     finally:
         d.cli.run("idle home")
-        d.dev.ask(bytes([CMD_SET_CHANNEL, slot]) + was[:32] + was[32:48], RESP_OK)
+        drop_channel(d, slot, was)
 
 
 @test("message-popup")
@@ -2532,7 +2541,7 @@ def t_message_popup(d, out):
         check(typed() == "f001", f"Edit's second tap: {typed()!r}")
     finally:
         d.cli.run("idle home")
-        d.dev.ask(bytes([CMD_SET_CHANNEL, slot]) + was[:32] + was[32:48], RESP_OK)
+        drop_channel(d, slot, was)
 
 
 @test("channels")

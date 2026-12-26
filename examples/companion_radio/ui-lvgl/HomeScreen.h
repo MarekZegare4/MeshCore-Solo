@@ -1004,6 +1004,7 @@ void UITask::refreshHome() {
   } else {
     setText(_home_date, TR("time not synced"));
   }
+  lv_obj_update_layout(s_page_box);   // a page just built has no widths yet
   for (int i = 0; i < FIELDS; i++) {
     if (!s_field_val[i] || !_prefs) continue;
     char v[24];

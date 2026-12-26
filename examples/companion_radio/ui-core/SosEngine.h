@@ -154,7 +154,11 @@ public:
     textfit::copy(_resp[0].name, sizeof(_resp[0].name), from);
     const bool bare = said && !mecp_ack && strlen(text) == strlen(_prefs->sos_ack);
     if (!bare || !known) {   // the word alone adds nothing to what they said before
-      textfit::copy(_resp[0].text, sizeof(_resp[0].text), bare ? "" : text);
+      char (&said_text)[sizeof(r.text)] = _resp[0].text;
+      const size_t len = bare ? 0 : strlen(text);
+      if (len < sizeof(said_text)) textfit::copy(said_text, sizeof(said_text), bare ? "" : text);
+      else   // half a sentence mustn't pass for all of it: the rest is in the conversation
+        textfit::fmt(said_text, sizeof(said_text), "%.*s...", (int)textfit::cutAt(text, len, sizeof(said_text) - 4), text);
     }
     _resp[0].at = now;
     return true;

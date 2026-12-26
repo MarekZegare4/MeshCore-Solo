@@ -1,4 +1,5 @@
 #include "../firmware/FakeNode.h"
+#include "../firmware/Routes.h"
 
 #include "SimDisplayDriver.h"
 #include "SimMainBoard.h"
@@ -84,9 +85,13 @@ TEST_F(Screens, LiveSharesTargetPickerGoesBackAndKeepsTheChange) {
   EXPECT_EQ(get("share.stop"), before);
 }
 
-static bool shows(const std::string& text) {
-  for (const SimText& t : sim_texts_shown()) if (t.s.find(text) != std::string::npos) return true;
-  return false;
+static ::testing::AssertionResult shows(const std::string& text) {
+  std::string all;
+  for (const SimText& t : sim_texts_shown()) {
+    if (t.s.find(text) != std::string::npos) return ::testing::AssertionSuccess();
+    all += " | " + t.s;
+  }
+  return ::testing::AssertionFailure() << "no '" << text << "' in" << all;
 }
 
 // Messages > Direct / Channels, the row with `name`, its options, Delete, and
@@ -209,6 +214,195 @@ TEST_F(Screens, ALowBatteryIsToldInTime) {
   EXPECT_TRUE(shows("Battery low"));
   at(4000);
   pass(6000);
+}
+
+// ── Trail and its waypoints ───────────────────────────────────────────────────
+
+class TrailScreens : public Screens {
+protected:
+  void SetUp() override {
+    Screens::SetUp();
+    cli("trail off");
+    cli("trail clear");
+    while (hook("wpts")[0] != '0') cli("set wpt.1");
+    gpsAt(0, 0);
+    pass(300);
+  }
+  void TearDown() override {
+    cli("trail off");
+    cli("trail clear");
+    while (hook("wpts")[0] != '0') cli("set wpt.1");
+    cli("target off");
+    cli("fakegps off");
+    Screens::TearDown();
+  }
+  // The Trail screen's menu, `down` rows down it (or up from its first).
+  static void menu(int down, const char* row) {
+    ASSERT_EQ(cli("open trail"), "OK");
+    pass(200);
+    key("menu");
+    key(down < 0 ? "up" : "down", abs(down));
+    ASSERT_TRUE(shows(row)) << row;
+    key("enter");
+  }
+  static void list() { menu(2, "Waypoints..."); ASSERT_TRUE(shows("Waypoints ")); }
+};
+
+TEST_F(TrailScreens, AWaypointMarkedTypedInRenamedAndDeleted) {
+  list();
+  EXPECT_TRUE(shows("+ Mark here"));
+  key("enter");                       // the keyboard for its name
+  key("down", 4); key("left"); key("enter");   // the submit key, the last of the bottom row
+  EXPECT_EQ(hook("wpts"), "1/16");
+  EXPECT_TRUE(startsWith(get("wpt.1"), "49.250000,19.950000 "));
+  ASSERT_TRUE(shows("Waypoints 1/16")) << "back to the list";
+
+  // By coordinates: 10 degrees N, W.
+  key("up");                          // + Add by coords, the last
+  key("enter");
+  ASSERT_TRUE(shows("Add waypoint"));
+  key("enter"); key("up"); key("enter");   // the first digit up
+  EXPECT_TRUE(shows("N 10.00000"));
+  key("down"); key("right");
+  EXPECT_TRUE(shows("W 0.00000"));
+  key("down", 2); key("enter");
+  EXPECT_EQ(hook("wpts"), "2/16");
+  EXPECT_EQ(get("wpt.2"), "10.000000,0.000000 WP2");
+
+  // Navigated to and back, set as the target, deleted.
+  list();
+  key("down"); key("enter");
+  EXPECT_TRUE(shows("WP2"));
+  key("cancel");
+  ASSERT_TRUE(shows("Waypoints 2/16"));
+  key("menu"); key("up"); key("enter");    // Set as target
+  EXPECT_EQ(split(hook("compass.view"), ',')[3], "1") << hook("compass.view");
+  key("menu"); key("down"); key("enter");
+  EXPECT_EQ(hook("wpts"), "1/16");
+  EXPECT_TRUE(startsWith(get("wpt.1"), "49.250000"));
+}
+
+// The first point of a trail recorded while the list is open puts "Trail
+// start" above the waypoints: what was picked stays picked.
+TEST_F(TrailScreens, TheTrailStartingMovesNothingUnderTheCursor) {
+  ASSERT_EQ(cli("set wpt.1 49.26,19.95 Car"), "OK");
+  ASSERT_EQ(cli("set wpt.2 49.27,19.95 Camp"), "OK");
+  list();
+  key("down");                        // Camp
+  key("menu");
+  ASSERT_TRUE(shows("Rename"));
+  cli("trail on");
+  pass(6000);
+  ASSERT_NE(hook("trail"), "1,0");
+  key("down"); key("enter");          // Delete
+  EXPECT_EQ(hook("wpts"), "1/16");
+  EXPECT_TRUE(get("wpt.1").find("Car") != std::string::npos) << get("wpt.1");
+
+  // And the one navigated to.
+  cli("trail off"); cli("trail clear");
+  list();
+  key("enter");
+  ASSERT_TRUE(shows("Car"));
+  cli("trail on");
+  pass(6000);
+  EXPECT_TRUE(shows("Car")) << "still the way to it, not to the trail's start";
+}
+
+// ... and one deleted from the configurator meanwhile.
+TEST_F(TrailScreens, AnotherWaypointDeletedMeanwhile) {
+  ASSERT_EQ(cli("set wpt.1 49.26,19.95 Car"), "OK");
+  ASSERT_EQ(cli("set wpt.2 49.27,19.95 Camp"), "OK");
+  ASSERT_EQ(cli("set wpt.3 49.28,19.95 Water"), "OK");
+  list();
+  key("down");
+  key("menu");
+  ASSERT_EQ(cli("set wpt.1"), "OK");
+  key("down"); key("enter");          // Delete, asked about Camp
+  EXPECT_EQ(hook("wpts"), "1/16");
+  EXPECT_TRUE(get("wpt.1").find("Water") != std::string::npos) << get("wpt.1");
+
+  ASSERT_EQ(cli("set wpt.2 49.29,19.95 Peak"), "OK");
+  list();
+  key("down"); key("enter");          // on the way to Peak
+  ASSERT_TRUE(shows("Peak"));
+  ASSERT_EQ(cli("set wpt.1"), "OK");
+  pass(1500);
+  EXPECT_TRUE(shows("Peak"));
+  ASSERT_EQ(cli("set wpt.1"), "OK");
+  pass(1500);
+  EXPECT_TRUE(shows("Waypoints 0/")) << "gone itself: the list again";
+}
+
+// Two letters of a waypoint's name on the map: whole ones.
+TEST_F(TrailScreens, TheMapsLabelsAreWholeLetters) {
+  ASSERT_EQ(cli("set wpt.1 49.26,19.96 Aśka"), "OK");
+  ASSERT_EQ(cli("set wpt.2 49.24,19.94 Żółw"), "OK");
+  ASSERT_EQ(cli("open trail"), "OK");
+  key("right");
+  ASSERT_TRUE(shows("Trail map"));
+  EXPECT_TRUE(shows("Aś"));
+  EXPECT_TRUE(shows("Żó"));
+  for (const SimText& t : sim_texts_shown()) EXPECT_EQ(textfit::wholeChars(t.s.c_str(), t.s.size()), t.s.size()) << t.s;
+}
+
+TEST_F(TrailScreens, RecordedLookedAtSavedAndReset) {
+  cli("fakegps off");
+  menu(0, "Start tracking");
+  if (shows("GPS is off")) key("enter");
+  EXPECT_TRUE(startsWith(hook("trail"), "1,"));
+  for (int i = 0; i < 15; i++) { gpsAt(i * 60, i % 2 * 60); pass(6000, 200); }   // a bend at each
+  EXPECT_GE(atoi(hook("trail").c_str() + 2), 12) << hook("trail");
+  cli("screen on");
+  ASSERT_EQ(cli("open trail"), "OK");
+  key("right"); key("left");
+  EXPECT_TRUE(shows("tracking"));
+  EXPECT_TRUE(shows("Points"));
+  menu(0, "Stop tracking");
+  EXPECT_TRUE(startsWith(hook("trail"), "0,"));
+  key("right");
+  EXPECT_TRUE(shows("Trail map"));
+  key("up");                          // a Manual scale, closer; and back out
+  key("menu");
+  EXPECT_TRUE(shows("Manual"));
+  key("cancel");
+  key("right", 2);
+  EXPECT_TRUE(shows("Trail list"));
+  EXPECT_TRUE(shows("+"));
+  key("down", 3);
+  const std::string whole = hook("trail");
+  key("menu"); key("up", 2); ASSERT_TRUE(shows("Trail file...")); key("enter");
+  ASSERT_TRUE(shows("Save trail"));
+  key("enter");
+  EXPECT_TRUE(shows("Trail saved"));
+  key("menu"); key("up", 2); key("enter");
+  key("up"); ASSERT_TRUE(shows("Reset trail")); key("enter");
+  ASSERT_TRUE(shows("Reset trail?"));
+  key("enter");                       // Cancel is where it stands
+  EXPECT_EQ(hook("trail"), whole);
+  key("menu"); key("up", 2); key("enter"); key("up"); key("enter"); key("up"); key("enter");
+  EXPECT_EQ(hook("trail"), "0,0");
+  key("menu"); key("up", 2); key("enter"); ASSERT_TRUE(shows("Load trail")); key("enter");
+  EXPECT_EQ(hook("trail"), whole);
+}
+
+TEST_F(TrailScreens, ItsSettingsTurnBothWays) {
+  menu(-1, "Settings...");
+  key("down", 3);
+  ASSERT_TRUE(shows("Auto-save"));
+  const std::string was = get("trail.lowbatt");
+  key("right");
+  key("cancel");                      // saved on leaving
+  EXPECT_NE(get("trail.lowbatt"), was);
+  key("cancel");
+  menu(-1, "Settings...");
+  key("down", 3);
+  key("enter");                       // Enter: on to the next value, round to the first
+  EXPECT_EQ(get("trail.lowbatt"), was);
+  key("up", 3);
+  const std::string before = get("trail.spacing");
+  key("right");
+  key("left");
+  EXPECT_EQ(get("trail.spacing"), before);
 }
 
 FIRMWARE_TEST_MAIN()

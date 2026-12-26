@@ -563,7 +563,8 @@ TEST_F(Sos, ALongAnswerIsCutOnACharacter) {
   while (msg.size() < 80) msg += "\xC5\x82";   // l-stroke: 2 bytes
   ASSERT_TRUE(sos.onReply("Bob", msg.c_str(), now));
   const char* t = sos.responder(0).text;
-  EXPECT_EQ((strlen(t) - 4) % 2, 0u);
+  EXPECT_EQ((strlen(t) - 4 - 3) % 2, 0u);   // "ack ", whole letters, "..."
+  EXPECT_STREQ(t + strlen(t) - 3, "...") << "cut, and says so";
 }
 
 // The messages stop at an answer, the beacon goes on at the Repeat gap.

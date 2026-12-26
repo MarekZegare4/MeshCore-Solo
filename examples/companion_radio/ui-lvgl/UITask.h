@@ -24,6 +24,7 @@
 
 #include "../UITaskBase.h"
 #include "../NodePrefs.h"
+#include "../Waypoint.h"
 #include "../ui-core/UiCoreHost.h"
 #include "../ui-core/ScreenLock.h"
 
@@ -871,7 +872,7 @@ private:
   lv_obj_t* _nav_ta = nullptr;
   lv_obj_t* _nav_kb = nullptr;
   lv_obj_t* _nav_del_lbl = nullptr;
-  int       _nav_wp = -1;             // waypoint the menu / rename is about
+  Waypoint  _nav_wp = {};             // waypoint the menu / rename is about
   lv_obj_t* _nav_rec = nullptr;       // "REC 1.2 km  LIVE 58m" pill
   lv_obj_t* _nav_avg_pill = nullptr;  // GPS averaging progress (tap: cancel)
   lv_obj_t* _nav_trail_lbl = nullptr; // tools panel

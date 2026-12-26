@@ -153,12 +153,14 @@ void UITask::sosLive() {
   }
   else for (int i = 0; i < 4; i++) {
     // Name and when, then what they said, for the latest two who answered.
-    s_line[i] = sosText(s_view, "", THEME_FONT_BODY, i % 2 ? theme::TEXT_MUTED : theme::TEXT);
+    const lv_font_t* font = i % 2 ? THEME_FONT_SMALL : THEME_FONT_BODY;
+    s_line[i] = sosText(s_view, "", font, i % 2 ? theme::TEXT_MUTED : theme::TEXT);
     lv_label_set_long_mode(s_line[i], LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_height(s_line[i], 18);
+    lv_obj_set_height(s_line[i], lv_font_get_line_height(font));
   }
   flexFill(s_view);
   lv_obj_set_style_pad_row(s_view, 2, 0);   // room for the lines
+  if (!s_counting) lv_obj_set_style_pad_top(s_view, 10, 0);
   if (!s_counting) s_slider = slideBar(s_view, _core->sos.acked() ? TR("slide to end") : TR("slide to stop"), theme::FAIL);
   sosFootButton(s_view, s_counting ? TR("Cancel") : TR("Hide"));
   sosRefresh();

@@ -1233,6 +1233,13 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     snprintf(reply, n, "OK");
     return true;
   }
+  // "histforget <slot>": a channel's messages deleted, the kept ones too.
+  if (!strncmp(cmd, "histforget ", 11)) {
+    const int slot = atoi(cmd + 11);
+    const bool ok = slot >= 0 && slot < MAX_GROUP_CHANNELS && core.deleteChannel(slot, UiCore::DEL_MESSAGES);
+    snprintf(reply, n, ok ? "OK" : "Error, not deleted");
+    return true;
+  }
   // "chadd <slot> <name>": a channel of that name in the slot, its secret
   // made up from the name (for screenshots of channels beside contacts).
   if (!strncmp(cmd, "chadd ", 6)) {

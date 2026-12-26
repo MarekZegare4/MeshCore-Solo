@@ -305,7 +305,7 @@ void UITask::adminValuePopup() {
     adminTextPopup(fs, true);
     return;
   }
-  lv_obj_t* panel = navPopupPanel(f->label, false);
+  lv_obj_t* panel = navPopupPanel(i18n::tr(f->label), false);
   s_val_lbl = s_choice = nullptr;
   if (f->kind == admin::K_ONOFF) {
     lv_obj_t* r = centerRow(panel);
@@ -338,7 +338,7 @@ void UITask::adminValuePopup() {
 void UITask::adminTextPopup(const char* text, bool digits) {
   AdminSession& S = _core->admin;
   const admin::Field* f = S.currentField();
-  TextEntry t = { f ? f->label : TR("Command"), onAdminTextKb };
+  TextEntry t = { f ? i18n::tr(f->label) : TR("Command"), onAdminTextKb };
   t.text = text;
   t.max_bytes = S.textRoom();   // the whole command must fit in one mesh text
   if (digits) { t.accepted = "0123456789."; t.symbols = true; }

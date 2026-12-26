@@ -1,4 +1,5 @@
 #include "../firmware/FakeNode.h"
+#include "../firmware/Traces.h"
 
 #include <cstring>
 
@@ -16,7 +17,7 @@
 using namespace fw;
 
 static const uint8_t DEST = 0xD1, R1 = 0x11, R2 = 0x22, R3 = 0x33;
-static const uint8_t PAYLOAD_TRACE = 0x09, ROUTE_FLOOD = 0x01, ROUTE_DIRECT = 0x02;
+static const uint8_t ROUTE_FLOOD = 0x01;
 static const uint8_t PINNED = 0x80;   // CONTACT_FLAG_ROUTE_PINNED
 enum { IDLE, RUNNING, DONE, TIMEOUT, FAILED, PROBED };   // PathEditor::State
 
@@ -200,33 +201,6 @@ TEST_F(Path, TooLongToSave) {
 }
 
 // ── trace ─────────────────────────────────────────────────────────────────────
-
-// The TRACE the radio sent next (the dispatcher's delays run through): its
-// hashes, and the packet.
-static bool traceSent(Frame& pkt, Frame& hashes, int& width) {
-  for (int t = 0; t < 100; t++) {
-    pass(50, 50);
-    for (const Frame& p : sent()) {
-      if (p.size() < 11 || (p[0] >> 2 & 0x0F) != PAYLOAD_TRACE) continue;
-      EXPECT_EQ(p[0] & 3, ROUTE_DIRECT);
-      EXPECT_EQ(p[1], 0) << "no SNRs yet";
-      pkt = p;
-      width = 1 << (p[10] & 3);   // payload: tag 4, auth 4, flags
-      hashes.assign(p.begin() + 11, p.end());
-      return true;
-    }
-  }
-  return false;
-}
-
-// The trace back here, as the last repeater sends it: the SNRs each node
-// heard it at in its path, and heard by us at `snr`.
-static void answer(const Frame& pkt, const std::vector<int8_t>& snrs_x4, float snr) {
-  Frame r{ pkt[0], (uint8_t)snrs_x4.size() };
-  for (int8_t s : snrs_x4) r.push_back((uint8_t)s);
-  r.insert(r.end(), pkt.begin() + 2, pkt.end());
-  hear(r, snr);
-}
 
 static std::pair<int, int> link(int k) {
   int out = -999, back = -999;

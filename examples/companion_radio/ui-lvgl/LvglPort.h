@@ -40,6 +40,8 @@ extern uint32_t g_loop_idle_us;   // main.cpp: tools/hwtest.py's "loops", the ti
 #elif defined(SIM_PLATFORM)
   #ifdef __EMSCRIPTEN__
   #include <emscripten/fetch.h>
+  #else
+  #include <SimNet.h>
   #endif
   #include <dirent.h>
   #include <sys/stat.h>
@@ -1242,9 +1244,16 @@ static int fetchStart(const char* url) {   // 1 started, 0 busy
   s_fstate = F_BUSY;
   emscripten_fetch(&a, url);
 #else
-  (void)url;   // the native tests have no network: every request fails
-  s_fcode = 0;
+  std::vector<uint8_t> body;   // the native tests: no network but the server one gives
+  s_fcode = sim_server() ? sim_server()(url, body) : 0;
   s_fstate = F_FAILED;
+  free(s_fbuf);
+  s_fbuf = nullptr;
+  s_flen = 0;
+  if (s_fcode == 200 && !body.empty() && (s_fbuf = (uint8_t*)malloc(body.size()))) {
+    memcpy(s_fbuf, body.data(), s_flen = body.size());
+    s_fstate = F_DONE;
+  }
 #endif
   return 1;
 }

@@ -23,6 +23,7 @@ public:
   int  count() const { return _store.count(); }
   bool full() const  { return _store.full(); }
   const Waypoint& at(int i) const { return _store.at(i); }
+  int  find(const Waypoint& w) const { return _store.find(w); }
 
   void save() {
     DataStore* ds = the_mesh.getDataStore();

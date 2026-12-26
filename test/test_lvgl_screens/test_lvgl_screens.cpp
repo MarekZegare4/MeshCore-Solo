@@ -1,0 +1,692 @@
+#include <cstdlib>
+#include <functional>
+#include <vector>
+
+#include "../firmware/Traces.h"
+#include "../firmware/Touch.h"
+#include "../firmware/Walks.h"
+
+#include "SimNet.h"
+
+// The ui-lvgl screens (the Wio Tracker L2) used as a person does, by touch, on
+// the whole firmware: a route built, traced and found, a melody written, a
+// repeater administered, an SOS sent and answered, a map area downloaded and
+// deleted, the Gallery. What should come of it is checked where it ends up:
+// the settings, the contact as the app reads it, the card, the air.
+//
+// Each test is a device of its own on an empty flash and card.
+// WALK_SHOTS=<folder> keeps pictures of the screens it goes through.
+
+using namespace fw;
+
+extern "C" int  sim_ui_show(const char* name);
+extern "C" void sim_wifi_save(const char* ssid, const char* pass);
+
+namespace {
+
+// Everything below on a device just started.
+void with(const char* what, const std::function<void()>& use) {
+  cleanDevice();
+  sim_hold_clock(HELD_FROM);
+  device(what, [&] { pass(9000); use(); });
+}
+
+void open(FakeNode& n, const std::string& name) {
+  (void)n;
+  openScreen("nearby");
+  tap(name);
+  ASSERT_EQ(screen(), "node") << name;
+}
+
+// Every text in view as tall as its letters: none cut at the bottom.
+void whole() {
+  auto walk = [](lv_obj_t* o, void*) -> lv_obj_tree_walk_res_t {
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
+    if (lv_obj_check_type(o, &lv_label_class) && lv_obj_is_visible(o) && *lv_label_get_text(o))
+      EXPECT_GE(lv_obj_get_content_height(o), lv_font_get_line_height(lv_obj_get_style_text_font(o, LV_PART_MAIN))) << lv_label_get_text(o);
+    return LV_OBJ_TREE_WALK_NEXT;
+  };
+  lv_obj_tree_walk(lv_layer_top(), walk, nullptr);
+}
+
+const uint8_t HILL = 0x11, TOWER = 0x22;
+void repeaters() {
+  cli("fakegps 50.061430,19.936580,219");
+  ASSERT_EQ(addContactFull(HILL, "Hill", ADV_REPEATER, 0, 50071430, 19936580, deviceTime()), RESP_OK);
+  ASSERT_EQ(addContactFull(TOWER, "Tower", ADV_REPEATER, 0, 50161430, 19936580, deviceTime()), RESP_OK);
+}
+
+}  // namespace
+
+// ── Route and trace ───────────────────────────────────────────────────────────
+
+TEST(LvglScreens, ARouteBuiltTracedAndSaved) {
+  with("route", [] {
+    repeaters();
+    FakeNode ann(431, "Ann");
+    ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+    open(ann, "Ann");
+    tap("Route and trace");
+    ASSERT_EQ(screen(), "route");
+    EXPECT_TRUE(there("No route stored"));
+    for (const char* r : { "Tower", "Hill" }) {
+      tap(" Add");
+      ASSERT_EQ(screen(), "route-pick");
+      int xh, yh, xt, yt;
+      ASSERT_TRUE(where("Hill", xh, yh) && where("Tower", xt, yt));
+      EXPECT_LT(yh, yt) << "the nearer first";
+      tap(r);
+      ASSERT_EQ(screen(), "route");
+    }
+    EXPECT_TRUE(there("2 repeaters, not saved yet"));
+    shot("route");
+    // Hill first: its move buttons.
+    tap("Hill");
+    tap(LV_SYMBOL_UP);
+    int xh, yh, xt, yt;
+    ASSERT_TRUE(where("Hill", xh, yh) && where("Tower", xt, yt));
+    EXPECT_LT(yh, yt);
+    tap("Hill");
+
+    sent();
+    tap(" Trace");
+    Frame pkt, hashes;
+    int width = 0;
+    ASSERT_TRUE(traceSent(pkt, hashes, width));
+    ASSERT_EQ(width, 1);
+    EXPECT_EQ(hashes, (Frame{ HILL, TOWER, HILL }));
+    answer(pkt, { 40, 20, -10 }, 6);
+    pass(600, 20);
+    EXPECT_TRUE(there("Heard back in"));
+    EXPECT_TRUE(there("10.0 / 6.0"));
+    EXPECT_TRUE(there("5.0 / -2.5"));
+    shot("route-traced");
+
+    tap(" Save");
+    EXPECT_TRUE(there("Route saved"));
+    EXPECT_EQ(contact(ann.key()).path, (Frame{ HILL, TOWER }));
+    tap(" Keep");
+    EXPECT_TRUE(there("Route kept"));
+    EXPECT_TRUE(contact(ann.key()).flags & 0x80);
+    // A hop taken out, and back to the node: not saved, not changed.
+    tap("Tower");
+    tap(LV_SYMBOL_CLOSE);
+    EXPECT_FALSE(there("Tower"));
+    tapAt(23, 19);
+    EXPECT_EQ(screen(), "node");
+    EXPECT_EQ(contact(ann.key()).path, (Frame{ HILL, TOWER }));
+  });
+}
+
+TEST(LvglScreens, WhereARouteStopsAndTheWayFound) {
+  with("discover", [] {
+    repeaters();
+    FakeNode ann(431, "Ann");
+    ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+    open(ann, "Ann");
+    tap("Route and trace");
+    tap(" Add"); tap("Hill");
+    tap(" Add"); tap("Tower");
+    sent();
+    tap(" Trace");
+    for (int i = 0; i < 120 && !there("No reply"); i++) pass(500, 50);
+    ASSERT_TRUE(there("No reply: one of them didn't answer"));
+    sent();
+    tap(" Find where");
+    Frame pkt, hashes;
+    int width = 0;
+    ASSERT_TRUE(traceSent(pkt, hashes, width));
+    EXPECT_EQ(hashes, (Frame{ HILL }));
+    answer(pkt, { 30 }, 7);
+    for (int i = 0; i < 120 && !there("Stops after"); i++) pass(500, 50);
+    EXPECT_TRUE(there("Stops after Hill: Tower didn't answer"));
+    shot("route-stops");
+
+    // Asked itself: it came by Tower alone, and back by Hill.
+    ann.route = { TOWER };
+    ann.back = { HILL };
+    for (int i = 0; i < 20 && sim_scroll(80) > 0; i++) pass(60, 20);
+    tap("1");
+    tap(" Discover");
+    ann.serve(4000);
+    pass(600, 20);
+    EXPECT_EQ(ann.discoveries, 1);
+    for (int i = 0; i < 20 && sim_scroll(80) > 0; i++) pass(60, 20);
+    shot("route-found");
+    tap("There");
+    shot("route-there");
+    tap(LV_SYMBOL_SAVE " Save");
+    EXPECT_EQ(contact(ann.key()).path, (Frame{ TOWER }));
+    for (int i = 0; i < 20 && sim_scroll(80) > 0; i++) pass(60, 20);
+    tap("Back");
+    tap(LV_SYMBOL_SAVE " Save");
+    EXPECT_EQ(contact(ann.key()).path, (Frame{ HILL }));
+  });
+}
+
+// ── Melodies ──────────────────────────────────────────────────────────────────
+
+TEST(LvglScreens, AMelodyWritten) {
+  with("melody", [] {
+    openScreen("settings");
+    tap("Sound");
+    tap("Melody 1");
+    ASSERT_EQ(screen(), "melody");
+    EXPECT_TRUE(there("Empty: tap + to add a note"));
+    tap(LV_SYMBOL_PLUS);
+    tap("E");
+    tap("1/4");
+    tap(LV_SYMBOL_PLUS);   // a copy after it
+    tap("Rest");
+    tap(LV_SYMBOL_PLUS);
+    tap("B");
+    tap("6");
+    EXPECT_TRUE(there("Melodies  3/32"));
+    EXPECT_TRUE(there("E5"));
+    EXPECT_TRUE(there("--"));
+    EXPECT_TRUE(there("B6"));
+    tap("120 BPM");
+    tap("180 BPM");
+    shot("melody");
+    tap("Play");
+    EXPECT_TRUE(there("Stop"));
+    pass(6000, 30);
+    EXPECT_TRUE(there("Play"));
+    // The third out, and to the other one: kept on the way.
+    tap(LV_SYMBOL_TRASH);
+    EXPECT_TRUE(there("Melodies  2/32"));
+    tap("Melody 2");
+    EXPECT_TRUE(there("Melody 1 saved"));
+    EXPECT_TRUE(there("Melodies  0/32"));
+    EXPECT_EQ(cli("get melody.1"), "> 180 0b08");
+    tap("Play");
+    EXPECT_TRUE(there("Add a note first"));
+    tap(LV_SYMBOL_PLUS);
+    tapAt(23, 19);
+    EXPECT_EQ(screen(), "settings-page");
+    EXPECT_EQ(cli("get melody.2"), "> 120 29");
+    EXPECT_EQ(cli("get melody.1"), "> 180 0b08");
+  });
+}
+
+TEST(LvglScreens, SoundOffAndItsVolume) {
+  with("sound", [] {
+    openScreen("settings");
+    tap("Sound");
+    tap("Off");
+    EXPECT_EQ(get("sound"), "Off");
+    tap("Auto");
+    EXPECT_EQ(get("sound"), "Auto");
+    tap("On");
+    EXPECT_EQ(get("sound"), "On");
+  });
+}
+
+// ── Remote admin ──────────────────────────────────────────────────────────────
+
+TEST(LvglScreens, ARepeaterAdministered) {
+  with("admin", [] {
+    FakeNode hill(101, "Hill");
+    ASSERT_EQ(hill.add(), RESP_OK);
+    hill.on("get name", "> Hill");
+    hill.on("get repeat", "> on");
+    hill.on("get tx", "> 20");
+    hill.on("get radio", "> 869.525,250.0,11,5");
+    hill.on("set name Barn", "OK");
+    hill.on("set repeat off", "OK");
+    hill.on("set tx 22", "OK");
+    hill.on("set radio 869.525,250.000,9,5", "OK - reboot to apply");
+    hill.on("set radio 868.125,250.000,11,5", "OK - reboot to apply");
+    hill.on("reboot", "OK");
+    hill.on("neighbors", std::string(120, 'n'));
+    auto served = [&](const std::string& until) {
+      for (int i = 0; i < 100 && !there(until); i++) hill.serve(200);
+      ASSERT_TRUE(there(until)) << until;
+      pass(600, 20);
+    };
+    openScreen("admin");
+    tap("Hill");
+    ASSERT_EQ(screen(), "admin");
+    type("password");
+    served("Tap to read and change");
+    EXPECT_EQ(hill.logins, std::vector<std::string>{ "password" });
+    shot("admin");
+
+    tap("Name");
+    served(LV_SYMBOL_BACKSPACE);
+    type("Barn");
+    served("Reply");
+    EXPECT_EQ(hill.commands.back(), "set name Barn");
+    tap("OK");
+
+    tap("Radio");
+    tap("Spreading factor");
+    served("A mismatch cuts the node off");
+    tap("9");
+    shot("admin-sf");
+    tap(" Save");
+    served("reboot to apply");
+    tap("OK");
+    tap("Frequency (MHz)");
+    served(LV_SYMBOL_BACKSPACE);
+    type("868.125");
+    served("reboot to apply");
+    tap("OK");
+    tap("Frequency (MHz)");
+    served(LV_SYMBOL_BACKSPACE);
+    type("99");
+    EXPECT_TRUE(there("Frequency out of range"));
+    tap(LV_SYMBOL_CLOSE);
+    tap("TX power (dBm)");
+    served(" Save");
+    tap(LV_SYMBOL_PLUS); tap(LV_SYMBOL_PLUS);
+    tap(" Save");
+    served("Reply");
+    EXPECT_EQ(hill.commands.back(), "set tx 22");
+    tap("OK");
+
+    tap("Routing");
+    tap("Repeat");
+    served(" Save");
+    int x, y;
+    ASSERT_TRUE(where("Off", x, y));
+    ASSERT_TRUE(where("On", x, y));
+    tapAt(x - 35, y);   // the switch between them
+    tap(" Save");
+    served("Reply");
+    EXPECT_EQ(hill.commands.back(), "set repeat off");
+    tap("OK");
+
+    // Asked first; a tap beside it changes nothing.
+    tap("Actions");
+    tap("Reboot");
+    ASSERT_TRUE(there("Reboot node?"));
+    const size_t before = hill.commands.size();
+    tap(LV_SYMBOL_CLOSE);
+    hill.serve(1000);
+    EXPECT_EQ(hill.commands.size(), before);
+    tap("Reboot");
+    ASSERT_TRUE(where("It's offline", x, y));
+    tap("Reboot");   // the popup's own
+    served("Reply");
+    EXPECT_EQ(hill.commands.back(), "reboot");
+    tap("OK");
+    tap("Custom command...");
+    type("neighbors");
+    served("nnnnnnnn");
+    shot("admin-reply");
+    tap("OK");
+    // No answer: a tap on the line stops waiting.
+    hill.answer = false;
+    tap("Sync clock");
+    ASSERT_TRUE(there("Waiting for reply"));
+    tap("Waiting for reply");
+    EXPECT_FALSE(there("Waiting for reply"));
+    tapAt(23, 19);
+    EXPECT_EQ(screen(), "admin-pick");
+  });
+}
+
+TEST(LvglScreens, AdminTurnedAway) {
+  with("no admin", [] {
+    FakeNode hill(101, "Hill");
+    ASSERT_EQ(hill.add(), RESP_OK);
+    hill.permissions = 1;
+    openScreen("admin");
+    tap("Hill");
+    type("password");
+    for (int i = 0; i < 100 && screen() == "admin"; i++) hill.serve(200);
+    EXPECT_EQ(screen(), "admin-pick");
+    EXPECT_TRUE(there("Not an admin on this node"));
+  });
+}
+
+// The value's own window named as its row is, in the device's language.
+TEST(LvglScreens, AdminSpeaksTheDevicesLanguage) {
+  with("admin in Polish", [] {
+    inPolish(true);
+    FakeNode hill(101, "Hill");
+    ASSERT_EQ(hill.add(), RESP_OK);
+    hill.on("get tx", "> 20");
+    openScreen("admin");
+    tap("Hill");
+    type("password");
+    for (int i = 0; i < 100 && !there("Radio"); i++) hill.serve(200);
+    tap("Radio");
+    ASSERT_FALSE(there("TX power"));
+    tap("dBm");
+    for (int i = 0; i < 100 && !there(LV_SYMBOL_OK); i++) hill.serve(200);
+    shot("admin-pl");
+    EXPECT_FALSE(there("TX power"));
+  });
+}
+
+// ── SOS ───────────────────────────────────────────────────────────────────────
+
+TEST(LvglScreens, AnSosSetSentAnsweredAndEnded) {
+  with("sos", [] {
+    cli("fakegps 50.061430,19.936580,219");
+    FakeNode ann(431, "Ann");
+    ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+    ann.acks = true;
+    FakeChannel hike(3, "#hike", 0x33);
+    hike.setUp();
+    openScreen("sos");
+    tap("Send SOS");
+    if (there("slide for SOS")) tap("Cancel");
+    tap("Channels");
+    int x, y;
+    ASSERT_TRUE(where("#hike", x, y));
+    tapAt(285, y);
+    tap(LV_SYMBOL_CLOSE);
+    tap("Contact 1");
+    tap("Ann");
+    EXPECT_EQ(get("sos.contact1"), "Ann");
+    tap("Message");
+    type("Leg");
+    EXPECT_EQ(get("sos.msg"), "Leg");
+    tap("ACK word");
+    type("ok");
+    EXPECT_EQ(get("sos.ack"), "ok");
+    shot("sos-page");
+    tap("Everyone");
+    EXPECT_EQ(get("sos.receive"), "Everyone");
+
+    // Called off in the countdown: nothing goes out.
+    sent();
+    tap("Send SOS");
+    ASSERT_TRUE(there("Sends your position to"));
+    shot("sos-sheet");
+    slide("slide for SOS");
+    ASSERT_TRUE(there("SOS in"));
+    shot("sos-countdown");
+    tap("Cancel");
+    EXPECT_TRUE(there("SOS cancelled"));
+    ann.serve(30000);
+    EXPECT_TRUE(ann.texts.empty());
+
+    tap("Send SOS");
+    slide("slide for SOS");
+    for (int i = 0; i < 400 && ann.texts.empty(); i++) ann.serve(200);
+    ASSERT_FALSE(ann.texts.empty());
+    EXPECT_NE(ann.texts[0].find("50.06143"), std::string::npos) << ann.texts[0];
+    EXPECT_NE(ann.texts[0].find("Leg"), std::string::npos) << ann.texts[0];
+    cli("screen on");
+    pass(500, 20);
+    ASSERT_TRUE(there("slide to stop"));
+    shot("sos-sent");
+    ann.dm("ok, coming");
+    pass(1000, 20);
+    EXPECT_TRUE(there("Answered"));
+    EXPECT_TRUE(there("Ann, now"));
+    EXPECT_TRUE(there("ok, coming"));
+    FakeNode bob(432, "Grzegorz Brzeczyszczykiewicz");
+    ASSERT_EQ(bob.add(ADV_CHAT), RESP_OK);
+    bob.dm("ok, going by the ridge, some twenty minutes from here");
+    pass(1000, 20);
+    EXPECT_TRUE(there("ok, going by the ridge, some twenty minutes"));
+    whole();
+    shot("sos-answered");
+    slide("slide to end");
+    EXPECT_TRUE(there("SOS stopped"));
+    EXPECT_FALSE(there("Answered"));
+  });
+}
+
+// ── Home ──────────────────────────────────────────────────────────────────────
+
+// The clock page as first drawn is the one that stays: the values beside the
+// clock came up in the small font and grew a second later.
+TEST(LvglScreens, TheClocksFieldsComeUpInTheirSize) {
+  with("clock fields", [] {
+    auto fonts = [] {
+      std::vector<const lv_font_t*> f;
+      auto walk = [](lv_obj_t* o, void* u) -> lv_obj_tree_walk_res_t {
+        if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
+        if (lv_obj_check_type(o, &lv_label_class))
+          ((std::vector<const lv_font_t*>*)u)->push_back(lv_obj_get_style_text_font(o, LV_PART_MAIN));
+        return LV_OBJ_TREE_WALK_NEXT;
+      };
+      lv_obj_tree_walk(lv_screen_active(), walk, &f);
+      return f;
+    };
+    for (int i = 0; i < 3; i++) sim_open(("field@" + std::to_string(i) + ":" + std::to_string(i + 1)).c_str());
+    openScreen("settings");
+    sim_open("home");
+    ASSERT_EQ(screen(), "home");
+    const auto first = fonts();
+    shot("clock-first");
+    pass(3000, 20);
+    shot("clock-later");
+    EXPECT_EQ(first, fonts());
+  });
+}
+
+// ── Map areas ─────────────────────────────────────────────────────────────────
+
+namespace {
+
+uint32_t crcOf(const std::vector<uint8_t>& d, size_t from) {
+  uint32_t c = 0xFFFFFFFF;
+  for (size_t i = from; i < d.size(); i++) { c ^= d[i]; for (int k = 0; k < 8; k++) c = c >> 1 ^ (c & 1 ? 0xEDB88320 : 0); }
+  return ~c;
+}
+// A 256x256 picture of one colour, as a tile server's (8-bit palette), stored not packed.
+std::vector<uint8_t> tilePng(uint8_t r, uint8_t g, uint8_t b) {
+  std::vector<uint8_t> p{ 0x89, 'P', 'N', 'G', 13, 10, 26, 10 };
+  auto be32 = [](std::vector<uint8_t>& o, uint32_t v) { for (int s = 24; s >= 0; s -= 8) o.push_back((uint8_t)(v >> s)); };
+  auto chunk = [&](const char* type, const std::vector<uint8_t>& d) {
+    be32(p, (uint32_t)d.size());
+    const size_t from = p.size();
+    p.insert(p.end(), type, type + 4);
+    p.insert(p.end(), d.begin(), d.end());
+    be32(p, crcOf(p, from));
+  };
+  std::vector<uint8_t> h;
+  be32(h, 256); be32(h, 256);
+  h.insert(h.end(), { 8, 3, 0, 0, 0 });
+  chunk("IHDR", h);
+  chunk("PLTE", { r, g, b });
+  std::vector<uint8_t> z{ 0x78, 0x01 };
+  uint32_t s1 = 1, s2 = 0;
+  size_t left = 257 * 256;
+  while (left) {
+    const uint16_t n = (uint16_t)std::min<size_t>(left, 65535);
+    left -= n;
+    z.push_back(left == 0);
+    z.insert(z.end(), { (uint8_t)n, (uint8_t)(n >> 8), (uint8_t)~n, (uint8_t)(~n >> 8) });
+    z.insert(z.end(), n, 0);
+    s2 = (s2 + (uint32_t)(n % 65521) * s1) % 65521;
+  }
+  be32(z, s2 << 16 | s1);
+  chunk("IDAT", z);
+  chunk("IEND", {});
+  return p;
+}
+
+}  // namespace
+
+TEST(LvglScreens, AMapAreaFetchedNamedShownAndDeleted) {
+  with("areas", [] {
+    cli("fakegps 50.061430,19.936580,219");
+    int asked = 0;
+    bool up = true;
+    sim_server() = [&](const char* url, std::vector<uint8_t>& body) {
+      asked++;
+      if (!up) return 0;
+      unsigned h = 0;
+      for (const char* c = url; *c; c++) h = h * 31 + (uint8_t)*c;
+      body = tilePng((uint8_t)h, (uint8_t)(h >> 8), 200);
+      return 200;
+    };
+    openScreen("map@50.06143,19.93658,13");
+    openScreen("areasel");
+    shot("area-begin");
+    ASSERT_TRUE(there("z9-16"));
+    tap(LV_SYMBOL_DOWNLOAD " Get");
+    EXPECT_TRUE(there("Pick a WiFi network first"));
+    sim_wifi_save("home", "secret");
+    pass(4000, 50);
+    tap(LV_SYMBOL_MINUS);   // to z14: a few tiles
+    tap(LV_SYMBOL_MINUS);
+    ASSERT_TRUE(there("z9-14"));
+    shot("area-frame");
+    // A corner pulled in: fewer still.
+    swipe(70, 30, 120, 60);
+    tap(LV_SYMBOL_DOWNLOAD " Get");
+    EXPECT_TRUE(there("Downloading Area 1"));
+    pass(60000, 50);
+    ASSERT_GT(asked, 3);
+    const int tiles = asked;
+    openScreen("areas");
+    ASSERT_TRUE(there("Area 1"));
+    EXPECT_FALSE(there("unfinished"));
+    shot("areas");
+    tap("Area 1");
+    EXPECT_TRUE(there("Zoom "));
+    shot("area");
+    tap("Rename");
+    type("Dom");
+    ASSERT_TRUE(there("Dom"));
+    // What is there already isn't asked for again; a refresh asks for it all.
+    tap("Dom");
+    tap("Fill");
+    pass(20000, 50);
+    EXPECT_EQ(asked, tiles);
+    openScreen("areas");
+    tap("Dom");
+    tap("Refresh");
+    pass(60000, 50);
+    EXPECT_EQ(asked, 2 * tiles);
+    openScreen("areas");
+    tap("Dom");
+    tap("Delete");
+    ASSERT_TRUE(there("Delete?"));
+    tap("Delete?");
+    pass(10000, 50);
+    openScreen("areas");
+    EXPECT_TRUE(there("No areas yet"));
+    int left = 0;
+    for (const auto& e : std::filesystem::recursive_directory_iterator(SD_ROOT)) left += e.path().extension() == ".png";
+    EXPECT_EQ(left, 0);
+
+    // The network gone half way: unfinished, and Fill completes it.
+    openScreen("map@50.06143,19.93658,13");
+    openScreen("areasel");
+    tap(LV_SYMBOL_MINUS);
+    tap(LV_SYMBOL_MINUS);
+    up = false;
+    tap(LV_SYMBOL_DOWNLOAD " Get");
+    pass(30000, 50);
+    openScreen("areas");
+    EXPECT_TRUE(there("unfinished"));
+    up = true;
+    pass(400000, 100);
+    openScreen("areas");
+    EXPECT_FALSE(there("unfinished")) << "the tiles that didn't come were asked for again";
+    sim_server() = nullptr;
+  });
+}
+
+// ── Gallery ───────────────────────────────────────────────────────────────────
+
+TEST(LvglScreens, TheGallery) {
+  with("gallery", [] {
+    openScreen("gallery");
+    EXPECT_TRUE(there("No screenshots yet"));
+    tap("Trails");
+    EXPECT_TRUE(there("No saved trails yet"));
+    tap("Routes");
+    EXPECT_TRUE(there("No routes yet"));
+
+    for (const char* s : { "home", "clock", "chats" }) { openScreen(s); hook("shot"); pass(300, 20); }
+    ASSERT_EQ(filesIn("/screenshots"), 3);
+    std::ofstream(SD_ROOT "/screenshots/scr_0004.bmp") << "not a picture";
+    openScreen("gallery@0");
+    pass(6000, 20);
+    shot("gallery");
+    EXPECT_TRUE(there("?")) << "the damaged one";
+    tapAt(60, 120);
+    EXPECT_TRUE(there("Can't read this file"));
+    tapAt(160, 120);   // the newest whole one
+    tapAt(160, 200);   // the bar
+    ASSERT_TRUE(there("scr_0003  2 / 4"));
+    shot("gallery-view");
+    swipe(280, 150, 40, 150);
+    EXPECT_TRUE(there("scr_0002  3 / 4"));
+    swipe(40, 150, 280, 150);
+    EXPECT_TRUE(there("scr_0003  2 / 4"));
+    tap(" Delete");
+    swipe(280, 150, 40, 150);   // asked about the one before
+    EXPECT_FALSE(there("Delete?"));
+    tap(" Delete");
+    tap("Delete?");
+    EXPECT_EQ(filesIn("/screenshots"), 3);
+    EXPECT_FALSE(std::filesystem::exists(SD_ROOT "/screenshots/scr_0002.bmp"));
+    tap(LV_SYMBOL_CLOSE);
+    EXPECT_EQ(screen(), "gallery");
+
+    // A trail kept on the card, looked at, exported, deleted.
+    cli("trail on");
+    for (int i = 0; i < 12; i++) { gpsAt(i * 60, i * 30); pass(6000, 200); }
+    cli("trail off");
+    openScreen("map");
+    openScreen("trailsave");
+    ASSERT_EQ(filesIn("/trails"), 1);
+    openScreen("gallery@1");
+    tap("points");
+    ASSERT_EQ(screen(), "map");
+    EXPECT_TRUE(there("Loading replaces the trail on the map"));
+    shot("gallery-trail");
+    tap("GPX");
+    EXPECT_EQ(filesIn("/trails"), 2);
+    cli("trail clear");
+    tap("Load");
+    EXPECT_TRUE(there("Trail loaded"));
+    EXPECT_NE(hook("trail"), "0,0");
+    openScreen("gallery@1");
+    tap("points");
+    tap("Delete");
+    tap("Delete?");
+    EXPECT_EQ(filesIn("/trails"), 1) << "the GPX stays";
+
+    // A route off the card.
+    std::filesystem::create_directories(SD_ROOT "/routes");
+    std::ofstream(SD_ROOT "/routes/peak.gpx") << "<gpx><trk><name>Peak</name><trkseg>"
+        "<trkpt lat=\"49.25\" lon=\"19.95\"/><trkpt lat=\"49.26\" lon=\"19.96\"/><trkpt lat=\"49.27\" lon=\"19.95\"/></trkseg></trk></gpx>";
+    openScreen("gallery@2");
+    tap("peak.gpx");
+    EXPECT_EQ(screen(), "map");
+    openScreen("gallery@2");
+    ASSERT_TRUE(there("Peak"));
+    EXPECT_TRUE(there("3 points"));
+    shot("gallery-routes");
+  });
+}
+
+// ── Waypoints ─────────────────────────────────────────────────────────────────
+
+// A waypoint's window open while the configurator deletes another: what is
+// pressed there is still about the one it names.
+TEST(LvglScreens, AWaypointsWindowStaysWithIt) {
+  with("waypoints", [] {
+    ASSERT_EQ(cli("set wpt.1 50.01,19.91 Car"), "OK");
+    ASSERT_EQ(cli("set wpt.2 50.02,19.92 Camp"), "OK");
+    ASSERT_EQ(cli("set wpt.3 50.03,19.93 Water"), "OK");
+    ASSERT_EQ(sim_ui_show("places"), 1);
+    pass(700, 20);
+    int x, y, ex, ey;
+    ASSERT_TRUE(where("Camp", x, y));
+    ASSERT_TRUE(where(LV_SYMBOL_EDIT, ex, ey));
+    tapAt(ex, y + 8);
+    shot("waypoint");
+    ASSERT_TRUE(there(" Name"));
+    ASSERT_EQ(cli("set wpt.1"), "OK");   // Car goes, Camp is the first now
+    tap(LV_SYMBOL_TRASH);
+    tap("Delete?");
+    EXPECT_EQ(get("wpt.1"), "50.030000,19.930000 Water");
+    EXPECT_EQ(hook("wpts"), "1/64");
+  });
+}
+
+FIRMWARE_TEST_MAIN_NO_DEVICE()

@@ -28,6 +28,7 @@ class WaypointsView {
   uint8_t _mode   = OFF;
   int     _sel    = 0;
   int     _scroll = 0;
+  bool    _had_start = false;   // the list as last looked at began with "Trail start"
 
   // Track-back (Tools › Trail › Track back): retrace the recorded trail in
   // reverse using NavView (ui-core/TrackBack.h picks the breadcrumb).
@@ -40,8 +41,9 @@ class WaypointsView {
   GpsAverager _avg;
 
   PopupMenu      _ctx;               // Rename / Delete / Send on a selected waypoint
+  Waypoint  _ctx_wp = {};            // that one, or the one navigated to: the list may change under it (the configurator)
   bool      _kb_active = false;
-  int       _kb_rename_idx = -1;     // -1 = marking new, ≥0 = renaming that index
+  bool      _kb_rename = false;      // renaming _ctx_wp, not marking a new one
   int32_t   _mark_lat = 0, _mark_lon = 0;   // pending new-mark position
   uint32_t  _mark_ts  = 0;
   bool      _mark_from_list = false;   // back to the list after marking, not the trail
@@ -69,6 +71,16 @@ class WaypointsView {
   int  wpListCount() const { return (hasStart() ? 1 : 0) + _task->waypoints().count(); }
   bool selIsStart() const { return hasStart() && _sel == 0; }
   int  wpIndex() const { return _sel - (hasStart() ? 1 : 0); }  // index into WaypointStore
+
+  // The trail's first point puts its row above the waypoints, a reset takes it
+  // away: the cursor (and the way being shown) goes with the row it was on.
+  void followStart() {
+    if (hasStart() == _had_start) return;
+    _had_start = !_had_start;
+    if (_had_start) { _sel++; _scroll++; }
+    else if (_sel > 0) _sel--;
+    else if (_mode == NAV) _mode = LIST;   // the start itself was the goal
+  }
 
   // Add a waypoint by coordinates (no GPS fix needed). Opens the ADD form.
   void openAddForm() {
@@ -123,16 +135,18 @@ class WaypointsView {
   void beginLabel(int32_t lat, int32_t lon) {
     _mode = OFF;
     _mark_lat = lat; _mark_lon = lon; _mark_ts = (uint32_t)rtc_clock.getCurrentTime();
-    _kb_rename_idx = -1;
+    _kb_rename = false;
     openKb("", WAYPOINT_LABEL_LEN - 1);
   }
 
   // Commit a mark-here / rename label from the keyboard.
   void commitLabel(const char* buf) {
-    if (_kb_rename_idx >= 0) {
-      _task->waypoints().rename(_kb_rename_idx, buf);
+    if (_kb_rename) {
+      _kb_rename = false;
+      const int wi = _task->waypoints().find(_ctx_wp);
+      if (wi < 0) return;
+      _task->waypoints().rename(wi, buf);
       _task->saveWaypoints();
-      _kb_rename_idx = -1;
       return;
     }
     char auto_lbl[WAYPOINT_LABEL_LEN];
@@ -232,7 +246,19 @@ class WaypointsView {
     return mq_delay;
   }
 
+  // The way to the row under the cursor; it stays the way to that waypoint.
+  void openNav() {
+    if (!selIsStart()) _ctx_wp = _task->waypoints().at(wpIndex());
+    _mode = NAV;
+    _wp_eta.reset();
+  }
+
   void renderWpNav(DisplayDriver& display) {
+    if (!selIsStart()) {
+      const int wi = _task->waypoints().find(_ctx_wp);
+      if (wi < 0) { _mode = LIST; return; }   // deleted meanwhile
+      _sel = wi + (hasStart() ? 1 : 0);
+    }
     int32_t tlat, tlon; const char* label;
     if (!rowTarget(_sel, tlat, tlon, label)) { _mode = LIST; return; }
     int32_t mylat, mylon; bool have = ownPos(mylat, mylon);
@@ -287,8 +313,8 @@ public:
   bool needsLiveGps() const { return _mode == NAV || _mode == AVG || _mode == TRACKBACK; }
 
   // Entry points called from TrailScreen's action menu.
-  void openList() { _mode = LIST; _sel = 0; _scroll = 0; }
-  void simNav(int row) { _mode = NAV; _sel = row; _scroll = 0; _wp_eta.reset(); }   // sim tests: its navigate view
+  void openList() { _mode = LIST; _sel = 0; _scroll = 0; _had_start = hasStart(); }
+  void simNav(int row) { openList(); if (row < wpListCount()) { _sel = row; openNav(); } }   // sim tests: its navigate view
   void markHere() {
     _mark_from_list = false;   // from the Trail menu: back to the trail
     int32_t lat, lon;
@@ -316,6 +342,7 @@ public:
   // Driven from TrailScreen::poll() so the position-tracking sub-modes tick on
   // the main loop, not on the (slow on e-ink) render cadence.
   void poll() {
+    followStart();
     if (_mode == AVG)       pollAvg();
     else if (_mode == TRACKBACK) pollTrackBack();
   }
@@ -342,6 +369,7 @@ public:
 
   // Only called while active().
   int render(DisplayDriver& display) {
+    followStart();
     display.setTextSize(1);
     display.setColor(UIColor::primary_txt);
     if (_kb_active) return _task->keyboard().render(display);  // keyboard owns the screen
@@ -359,6 +387,7 @@ public:
   UIScreen::EditMode editMode() const { return _mode == ADD && _add_editor.active && !_kb_active ? UIScreen::EDIT_DIGITS : UIScreen::EDIT_NONE; }
 
   bool handleInput(char c) {
+    followStart();
     // Label keyboard (mark new / rename / ADD field) takes all input first.
     if (_kb_active) {
       KeyboardWidget& kb = _task->keyboard();
@@ -380,14 +409,14 @@ public:
       auto res = _ctx.handleInput(c);
       if (res == PopupMenu::SELECTED) {
         int sel = _ctx.selectedIndex();
-        int wi  = wpIndex();
+        const int wi = _task->waypoints().find(_ctx_wp);
         if (sel == 0) {                                  // Rename
-          if (wi >= 0 && wi < _task->waypoints().count()) {
-            _kb_rename_idx = wi;
+          if (wi >= 0) {
+            _kb_rename = true;
             openKb(_task->waypoints().at(wi).label, WAYPOINT_LABEL_LEN - 1);
           }
         } else if (sel == 1) {                            // Delete
-          if (wi >= 0 && wi < _task->waypoints().count()) {
+          if (wi >= 0) {
             const Waypoint& w = _task->waypoints().at(wi);
             _task->clearTargetIfWaypoint(w.lat_1e6, w.lon_1e6);   // don't leave the Locator pointed at a deleted spot
             _task->waypoints().remove(wi);
@@ -396,13 +425,13 @@ public:
             if (_sel < 0) _sel = 0;
           }
         } else if (sel == 2) {                            // Send (share in a message)
-          if (wi >= 0 && wi < _task->waypoints().count()) {
+          if (wi >= 0) {
             char text[80];
             _task->core().waypoints.shareText(wi, text, sizeof(text));
             _task->shareToMessage(text);   // hands off to the Messages screen
           }
         } else {                                          // Set as target
-          if (wi >= 0 && wi < _task->waypoints().count()) {
+          if (wi >= 0) {
             const Waypoint& w = _task->waypoints().at(wi);
             _task->setTargetNow(0, nullptr, w.lat_1e6, w.lon_1e6, w.label);
           }
@@ -471,12 +500,13 @@ public:
     if (c == KEY_ENTER) {
       if (_sel == n)          { markHere(); _mark_from_list = _mode != LIST || _kb_active; }
       else if (_sel == n + 1) openAddForm();
-      else                    { _mode = NAV; _wp_eta.reset(); }   // a waypoint / Trail-start row
+      else                    openNav();   // a waypoint / Trail-start row
       return true;
     }
     // Rename/Delete/Send/Locator apply to saved waypoints only — not Trail-start or Add.
     if (c == KEY_CONTEXT_MENU && !selIsStart() && _sel < n &&
         wpIndex() >= 0 && wpIndex() < _task->waypoints().count()) {
+      _ctx_wp = _task->waypoints().at(wpIndex());
       _ctx.begin(TR("Waypoint"), 4);
       _ctx.addItem(TR("Rename"));
       _ctx.addItem(TR("Delete"));

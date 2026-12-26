@@ -70,6 +70,7 @@ class TrailScreen : public UIScreen {
   // Map: a Manual scale (ui-core/MapFrame.h), Up / Down; -1 = fitted to the
   // view in NodePrefs::map_view. Forgotten on leaving the screen.
   int8_t  _map_scale      = -1;
+  int     _scale_w        = 0;      // its scale's width on screen, kept clear of labels
   float   _fit_width_m    = 0;      // the map's width last drawn, in metres
   static constexpr float M_PER_1E6 = 0.11132f;   // metres per 1e-6 deg lat
 
@@ -843,6 +844,12 @@ private:
     // Live-tracked contacts are labelled FIRST so a moving person's name wins a
     // slot over a nearby static waypoint (on a live map the person matters most).
     LblRect occ[40]; int nocc = 0;
+    const int lh = display.getLineHeight(), base = area_y + area_h - lh;
+    occ[nocc++] = { area_x, base, _scale_w, lh };                              // the scale, bottom left
+    if (const char* tag = viewTag()) {                                         // the view's name, bottom right
+      const int w = display.getTextWidth(tag);
+      occ[nocc++] = { area_x + area_w - w, base, w, lh };
+    }
     {
       LiveTrackStore& lt = _task->liveTrack();
       uint32_t now = rtc_clock.getCurrentTime();
@@ -853,8 +860,8 @@ private:
         if (cx < area_x) cx = area_x;  else if (cx > wp_x_max) cx = wp_x_max;
         if (cy < area_y) cy = area_y;  else if (cy > wp_y_max) cy = wp_y_max;
         drawContactMarker(display, cx, cy);
-        char s2[3] = { s.name[0], s.name[0] ? s.name[1] : (char)0, 0 };
-        drawLabelAvoiding(display, s2, cx, cy, area_x, area_y, area_w, area_h, occ, nocc, 40);
+        char s2[LABEL_BYTES];
+        drawLabelAvoiding(display, twoLetters(display, s2, s.name), cx, cy, area_x, area_y, area_w, area_h, occ, nocc, 40);
       }
     }
     for (int i = 0; i < wp.count(); i++) {
@@ -863,8 +870,8 @@ private:
       if (wx < area_x) wx = area_x;  else if (wx > wp_x_max) wx = wp_x_max;
       if (wy < area_y) wy = area_y;  else if (wy > wp_y_max) wy = wp_y_max;
       drawWaypointMarker(display, wx, wy);
-      char s[3] = { w.label[0], w.label[0] ? w.label[1] : (char)0, 0 };
-      drawLabelAvoiding(display, s, wx, wy, area_x, area_y, area_w, area_h, occ, nocc, 40);
+      char s[LABEL_BYTES];
+      drawLabelAvoiding(display, twoLetters(display, s, w.label), wx, wy, area_x, area_y, area_w, area_h, occ, nocc, 40);
     }
 
     if (have_gps) {
@@ -884,6 +891,12 @@ private:
       if (ty < area_y) ty = area_y;  else if (ty > wp_y_max) ty = wp_y_max;
       drawTargetMarker(display, tx, ty);
     }
+  }
+
+  // What the map is fitted to, when that's not All; null at a Manual scale.
+  const char* viewTag() const {
+    const NodePrefs* np = _task->getNodePrefs();
+    return _map_scale < 0 && np && np->map_view ? i18n::tr(mapframe::viewName(np->map_view)) : nullptr;
   }
 
   // The map between top and bottom (default: the whole view under the header).
@@ -994,9 +1007,7 @@ private:
 
     // Bottom right: the view, when fitted to one that's not All (the scale is
     // bottom left, renderGrid's).
-    const NodePrefs* np = _task->getNodePrefs();
-    if (_map_scale < 0 && np && np->map_view) {
-      const char* tag = i18n::tr(mapframe::viewName(np->map_view));
+    if (const char* tag = viewTag()) {
       display.setCursor(area_x + area_w - (int)display.getTextWidth(tag), area_y + area_h - display.getLineHeight());
       display.print(tag);
     }
@@ -1117,6 +1128,7 @@ private:
 
     display.setCursor(area_x, area_y + area_h - lh);
     display.print(lbl);
+    _scale_w = display.getTextWidth(lbl);
   }
 
   // Map label collision avoidance. Each placed label reserves a rectangle; a new
@@ -1125,6 +1137,19 @@ private:
   // fit on-frame without overlapping an already-placed one. On a dense map this
   // drops a few labels instead of smearing them into an unreadable blob.
   struct LblRect { int x, y, w, h; };
+  // A map label: the name's first two letters, as the display's font has them.
+  static const int LABEL_BYTES = 9;
+  static const char* twoLetters(DisplayDriver& d, char (&out)[LABEL_BYTES], const char* name) {
+    size_t n = 0;
+    for (int k = 0; k < 2 && name[n]; k++)
+      do n++; while (((uint8_t)name[n] & 0xC0) == 0x80);
+    char two[LABEL_BYTES];
+    if (n >= sizeof(two)) n = sizeof(two) - 1;
+    memcpy(two, name, n);
+    two[n] = '\0';
+    d.translateUTF8ToBlocks(out, two, sizeof(out));
+    return out;
+  }
   static bool rectsOverlap(int ax, int ay, int aw, int ah, int bx, int by, int bw, int bh) {
     return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
   }
@@ -1138,7 +1163,9 @@ private:
                              { wx + 4, wy + 3 }, { wx - 4 - tw, wy + 3 } };
     for (int c = 0; c < 4; c++) {
       int lx = cand[c][0], ly = cand[c][1];
-      if (lx < ax || lx + tw > ax + aw || ly < ay || ly + ch > ay + ah) continue;
+      if (ly + ch > ay + ah) ly = ay + ah - ch;   // a marker at the bottom edge: beside it
+      if (ly < ay) ly = ay;
+      if (lx < ax || lx + tw > ax + aw) continue;
       bool clash = false;
       for (int k = 0; k < nocc; k++)
         if (rectsOverlap(lx, ly, tw, ch, occ[k].x, occ[k].y, occ[k].w, occ[k].h)) { clash = true; break; }

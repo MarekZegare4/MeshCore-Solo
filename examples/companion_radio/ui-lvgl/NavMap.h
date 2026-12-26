@@ -899,8 +899,7 @@ void UITask::placeCard(lv_obj_t* parent, int32_t lat, int32_t lon) {
 
 void UITask::navWaypointMenu(int idx) {
   if (idx < 0 || idx >= _core->waypoints.count()) return;
-  _nav_wp = idx;
-  const Waypoint& w = _core->waypoints.at(idx);
+  const Waypoint& w = _nav_wp = _core->waypoints.at(idx);
   lv_obj_t* panel = navPopupPanel(w.label[0] ? w.label : TR("(unnamed)"), false);
   placeCard(panel, w.lat_1e6, w.lon_1e6);
 
@@ -918,8 +917,8 @@ void UITask::navWaypointMenu(int idx) {
 }
 
 void UITask::navWaypointAction(uint8_t act) {
-  int i = _nav_wp;
-  if (i < 0 || i >= _core->waypoints.count()) { navClosePopup(); return; }
+  const int i = _core->waypoints.find(_nav_wp);
+  if (i < 0) { navClosePopup(); return; }
   switch (act) {
     case navmap::WP_NAV:
       navPick(navmap::code(navmap::T_WAYPOINT, i));
@@ -946,7 +945,7 @@ void UITask::navWaypointAction(uint8_t act) {
 }
 
 void UITask::navRenamePopup(int idx) {
-  _nav_wp = idx;
+  _nav_wp = _core->waypoints.at(idx);
   TextEntry t = { TR("Waypoint name"), onNavRenameKb };
   t.text = _core->waypoints.at(idx).label;
   t.max_bytes = WAYPOINT_LABEL_LEN - 1;
@@ -954,13 +953,14 @@ void UITask::navRenamePopup(int idx) {
 }
 
 void UITask::navRenameDone(bool ok) {
-  if (ok && _nav_ta && _nav_wp >= 0 && _nav_wp < _core->waypoints.count()) {
-    const Waypoint& w = _core->waypoints.at(_nav_wp);
+  const int i = _core->waypoints.find(_nav_wp);
+  if (ok && _nav_ta && i >= 0) {
+    const Waypoint& w = _core->waypoints.at(i);
     bool was_target = _prefs && _prefs->locator_has_target && _prefs->locator_target_kind == 0 &&
                       _prefs->locator_lat_1e6 == w.lat_1e6 && _prefs->locator_lon_1e6 == w.lon_1e6;
-    _core->waypoints.rename(_nav_wp, lv_textarea_get_text(_nav_ta));
+    _core->waypoints.rename(i, lv_textarea_get_text(_nav_ta));
     if (was_target) {   // the bar shows the target's saved label
-      textfit::copy(_prefs->locator_label, sizeof(_prefs->locator_label), _core->waypoints.at(_nav_wp).label);
+      textfit::copy(_prefs->locator_label, sizeof(_prefs->locator_label), _core->waypoints.at(i).label);
       prefsSave();
     }
     rebuildMapMarkers();
@@ -1333,7 +1333,7 @@ void UITask::navSetShareTarget(int sel) {
 // (seconds since boot before the clock is set), with `ext`; a second save in
 // the same minute gets "-2", "-3"...
 static void trailFilePath(char* path, size_t n, const char* ext, const NodePrefs* p) {
-  char stem[40];
+  char stem[56];
   uint32_t now = rtc_clock.getCurrentTime();
   struct tm ti;
   if (localTime(p, ti, now)) {

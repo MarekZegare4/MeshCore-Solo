@@ -29,6 +29,14 @@ public:
   bool full()  const { return _count >= CAPACITY; }
   const Waypoint& at(int i) const { return _wp[i]; }
 
+  // Where `w` is now, -1 when it's gone: a screen's question about one stays
+  // about it while the configurator deletes another (the rest move up).
+  int find(const Waypoint& w) const {
+    for (int i = 0; i < _count; i++)
+      if (_wp[i].lat_1e6 == w.lat_1e6 && _wp[i].lon_1e6 == w.lon_1e6 && _wp[i].ts == w.ts && !strcmp(_wp[i].label, w.label)) return i;
+    return -1;
+  }
+
   // Add a waypoint; label may be empty (caller can auto-name). Returns false
   // if the table is full. Trims/copies the label safely.
   bool add(int32_t lat, int32_t lon, uint32_t ts, const char* label) {
