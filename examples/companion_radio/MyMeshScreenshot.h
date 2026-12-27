@@ -20,7 +20,7 @@
 //
 // A frame goes out over loop() passes (shotPump), a chunk whenever the link
 // has room for one (BaseSerialInterface::canWriteFrame()). Bluetooth queues
-// only a few frames (the ESP32 4, sent one every 60 ms; the nRF52 12): a
+// only a few frames (12, sent as the stack takes them): a
 // frame written whole at once had its writes refused there after the first
 // few chunks, and the host never got a picture. USB takes them as they come.
 

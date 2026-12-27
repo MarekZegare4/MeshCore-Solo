@@ -43,7 +43,8 @@ copy of the screen it keeps while the view is open, between its other work
 (a screen in motion may show a seam), codes them run-length, several times
 smaller than the 150 KB a frame is, and sends nothing while the screen stays
 the same. Since Solo 2.6 it sends only what changed since the last frame:
-over USB 12 or so a second while a list is dragged, 4 while a map is.
+over USB 12 or so a second while a list is dragged, 4 while a map is; over
+Bluetooth one or two, and 0 to 1 on a map.
 Anything else asked of the device goes first.
 
 Since Solo 2.4 the device can be used from it with a pad of arrows, OK,

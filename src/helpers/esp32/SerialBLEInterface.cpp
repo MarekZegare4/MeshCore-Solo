@@ -71,6 +71,7 @@ void SerialBLEInterface::begin(const char* prefix, char* name, uint32_t pin_code
   pTxCharacteristic = pService->createCharacteristic(CHARACTERISTIC_UUID_TX,
       BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY |
       BLECharacteristic::PROPERTY_READ_ENC | BLECharacteristic::PROPERTY_READ_AUTHEN);
+  pTxCharacteristic->setCallbacks(this);   // onStatus()
   BLECharacteristic * pRxCharacteristic = pService->createCharacteristic(CHARACTERISTIC_UUID_RX,
       BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_ENC | BLECharacteristic::PROPERTY_WRITE_AUTHEN);
 #else
@@ -240,7 +241,7 @@ size_t SerialBLEInterface::writeFrame(const uint8_t src[], size_t len) {
   }
 
   if (deviceConnected && len > 0) {
-    if (send_queue_len >= FRAME_QUEUE_SIZE) {
+    if (send_queue_len >= SEND_QUEUE_SIZE) {
       BLE_DEBUG_PRINTLN("writeFrame(), send_queue is full!");
       return 0;
     }
@@ -254,30 +255,54 @@ size_t SerialBLEInterface::writeFrame(const uint8_t src[], size_t len) {
   return 0;
 }
 
-#ifdef SOLO_TEST_HOOKS
-uint32_t g_ble_gap_ms = 60;   // "blegap <ms>" (TestHooks.h): other spacings tried on a real link
-#define  BLE_WRITE_MIN_INTERVAL   g_ble_gap_ms
+// Between two frames: the stack takes several a connection event, and says so
+// when it has no room (onStatus: kept and tried again). It was a fixed 60 ms,
+// the frames it refused lost. Measured on the L2 (NimBLE, a Mac): 178 settings
+// in 14.6 s then, 1.2 s now, none lost.
+#if defined(CONFIG_NIMBLE_ENABLED)
+  #define BLE_GAP_MS   0
 #else
-#define  BLE_WRITE_MIN_INTERVAL   60
+  #define BLE_GAP_MS   20
+#endif
+#define BLE_REFUSED_MS 20   // before a refused one is tried again
+#ifdef SOLO_TEST_HOOKS
+uint32_t g_ble_gap_ms = BLE_GAP_MS;   // "blegap <ms>" (TestHooks.h): other spacings tried on a real link
+#undef BLE_GAP_MS
+#define BLE_GAP_MS g_ble_gap_ms
 #endif
 
+bool SerialBLEInterface::roomToSend() const {
+  if (millis() - _last_write < (_refused ? BLE_REFUSED_MS : BLE_GAP_MS)) return false;
+#if defined(CONFIG_NIMBLE_ENABLED)
+  // Its buffers (12) are for what comes in too: a few left for that.
+  if (os_msys_num_free() < 4) return false;
+#endif
+  return true;
+}
+
+// In notify(), before it returns.
+void SerialBLEInterface::onStatus(BLECharacteristic* pCharacteristic, Status s, uint32_t code) {
+  if (s == Status::ERROR_GATT) _refused = true;
+}
+
 bool SerialBLEInterface::isWriteBusy() const {
-  return millis() < _last_write + BLE_WRITE_MIN_INTERVAL;   // still too soon to start another write?
+  return send_queue_len > 1 || !roomToSend();   // a run of frames (the contacts) waits, not the queue filled
 }
 
 size_t SerialBLEInterface::checkRecvFrame(uint8_t dest[]) {
-  if (send_queue_len > 0   // first, check send queue
-    && millis() >= _last_write + BLE_WRITE_MIN_INTERVAL    // space the writes apart
-  ) {
+  while (send_queue_len > 0 && roomToSend()) {   // first, the send queue: as much as the stack takes
     _last_write = millis();
+    _refused = false;
     pTxCharacteristic->setValue(send_queue[0].buf, send_queue[0].len);
     pTxCharacteristic->notify();
 
     BLE_DEBUG_PRINTLN("writeBytes: sz=%d, hdr=%d", (uint32_t)send_queue[0].len, (uint32_t) send_queue[0].buf[0]);
 
-    send_queue_len--;
-    for (int i = 0; i < send_queue_len; i++) {   // delete top item from queue
-      send_queue[i] = send_queue[i + 1];
+    if (!_refused) {
+      send_queue_len--;
+      for (int i = 0; i < send_queue_len; i++) {   // delete top item from queue
+        send_queue[i] = send_queue[i + 1];
+      }
     }
   }
 

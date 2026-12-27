@@ -1149,7 +1149,7 @@ def t_live_view(d, out):
     how = d.cli.run("input")
     moves = {"> touch": ["swipe 160 180 160 80 500", "swipe 160 80 160 180 500"],
              "> keys": ["key right", "key left"], "> button": ["btn click"]}.get(how, [])
-    frames, checked, end = 0, 0, time.time() + 12
+    frames, checked, wrong, end = 0, 0, 0, time.time() + 12
     k = 0
     while time.time() < end:
         if moves and k % 25 == 0:
@@ -1166,8 +1166,11 @@ def t_live_view(d, out):
             a = read_screen(d.dev)
             b = read_screen(d.dev)
             if a[4] == b[4]:
-                check(last[4] == a[4], f"after {frames} frames the live view is not the screen")
-                checked += 1
+                # A toast or the clock's minute can come between the two reads: once.
+                ok = last[4] == a[4]
+                checked += ok
+                wrong += not ok
+                check(wrong < 2, f"after {frames} frames the live view is not the screen, twice")
             last = read_screen(d.dev, live=True)
     if d.knows("idle"):
         d.cli.run("idle home")

@@ -18,6 +18,7 @@ class SerialBLEInterface : public BaseSerialInterface, BLESecurityCallbacks, BLE
   uint16_t last_conn_id;
   uint32_t _pin_code;
   unsigned long _last_write;
+  bool _refused = false;         // the stack had no room for the last frame: it stays queued
   unsigned long adv_restart_time;
   unsigned long adv_slow_time;   // when fast advertising drops to the slow interval (0 = not pending)
   unsigned long adv_check_time;  // next look at whether it's still findable
@@ -32,10 +33,14 @@ class SerialBLEInterface : public BaseSerialInterface, BLESecurityCallbacks, BLE
   StaticQueue_t recv_queue_state;
   uint8_t recv_queue_storage[FRAME_QUEUE_SIZE * sizeof(Frame)];
   QueueHandle_t recv_queue;
+  // What a pass of the loop can hand the stack: a pass takes the L2 60 ms
+  // while it draws a dragged list.
+  #define SEND_QUEUE_SIZE  12
   int send_queue_len;
-  Frame send_queue[FRAME_QUEUE_SIZE];
+  Frame send_queue[SEND_QUEUE_SIZE];
 
   void clearBuffers();
+  bool roomToSend() const;
   void startAdvertising(bool fast);
 
 protected:
@@ -67,6 +72,7 @@ protected:
 #else
   void onWrite(BLECharacteristic* pCharacteristic, esp_ble_gatts_cb_param_t* param) override;
 #endif
+  void onStatus(BLECharacteristic* pCharacteristic, Status s, uint32_t code) override;
   void authDone(bool ok);
 
 public:
@@ -105,7 +111,7 @@ public:
   bool hasPendingFrames() const override { return send_queue_len > 0 || uxQueueMessagesWaiting(recv_queue) > 0; }
   bool isWriteBusy() const override;
   // Not connected: true, so the write is tried and refused, not waited for.
-  bool canWriteFrame() const override { return !deviceConnected || send_queue_len < FRAME_QUEUE_SIZE; }
+  bool canWriteFrame() const override { return !deviceConnected || send_queue_len < SEND_QUEUE_SIZE; }
   size_t writeFrame(const uint8_t src[], size_t len) override;
   size_t checkRecvFrame(uint8_t dest[]) override;
 };
