@@ -43,7 +43,7 @@ void SerialBLEInterface::begin(const char* prefix, char* name, uint32_t pin_code
   // Create the BLE Device
   BLEDevice::init(dev_name);
   BLEDevice::setSecurityCallbacks(this);
-  BLEDevice::setMTU(MAX_FRAME_SIZE);
+  BLEDevice::setMTU(MAX_FRAME_SIZE + 3);   // a notification carries 3 bytes less: a full frame lost its last ones
 
 #if defined(CONFIG_NIMBLE_ENABLED)
   BLESecurity::setPassKey(true, pin_code);   // static PIN, shown by this device
