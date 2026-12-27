@@ -72,7 +72,7 @@ sets of functions over the settings that both frontends call.
 | Clock and SOS | `ClockEngine.h`, `CalendarMath.h`, `SunMath.h`, `SosEngine.h` |
 | Radio, repeater, bot | `RadioControl.h`, `RepeaterControl.h`, `BotConfig.h`, `BotCommands.h` (the bot itself: `MyMeshBot.h`) |
 | Settings | `SettingsSchema.h`, `SettingsCli.h`, `SoundControl.h`, `SoundNotifier.h`, `ScreenLock.h`, `KeyboardData.h`, `KeyLayouts.h` (Latin keycaps in Cyrillic and Greek) |
-| Battery and status | `Battery.h`, `BattLog.h`, `BattLearn.h`, `StatusHistory.h`, `Diagnostics.h`, `Telemetry.h` |
+| Battery and status | `Battery.h`, `BattLog.h`, `BattLearn.h`, `StatusHistory.h`, `SensorLog.h`, `Diagnostics.h`, `Telemetry.h` |
 | Backup | `BackupFile.h`, `BackupCrypt.h`, `JsonText.h` (written and put back by `MyMeshBackup.h`) |
 | Coverage map | `CoverageRecorder.h` (the L2 uploads it: `CoverageUpload.h`) |
 | Tests | `TestHooks.h`, `HwCheck.h` |

@@ -4,6 +4,7 @@
 
 #include "../firmware/Traces.h"
 #include "../firmware/Touch.h"
+#include "SimSensorManager.h"
 #include "../firmware/Walks.h"
 
 #include "SimNet.h"
@@ -846,6 +847,43 @@ TEST(LvglScreens, AHeldKeysFirstLetterIsUnderTheFinger) {
     empty("l");
     tapAt(x, y, 900);
     EXPECT_EQ(hook("compose"), other);
+  });
+}
+
+// Home > a sensor's field: every reading, and the way to their last day.
+TEST(LvglScreens, TheSensorsLastDay) {
+  with("sensors", [] {
+    pass(20000, 100);
+    for (int i = 0; i < 100; i++) {
+      const float day = sinf((i - 30) * 6.283f / 96);
+      SimSensorManager::setEnvTemperature(12 + 9 * day);
+      SimSensorManager::setWeather(60 - 20 * day, 1014 - (i > 80 ? (i - 80) * 0.25f : 0));
+      pass(900000, 30000);
+    }
+    cli("set home.field1 Temperature");
+    for (const bool pl : { false, true }) {
+      inPolish(pl);
+      const std::string to = pl ? "-pl" : "";
+      openScreen("home");
+      tap("\xC2\xB0""C");
+      whole();
+      EXPECT_TRUE(there(pl ? "spada" : "falling"));
+      shot("sensors-popup" + to);
+      tap(pl ? "Ostatnia doba" : "The last day");
+      pass(500, 20);
+      EXPECT_EQ(screen(), "diag");
+      whole();
+      shot("sensors-day1" + to);
+      sim_scroll(150); pass(300, 20);
+      whole();
+      EXPECT_TRUE(there(pl ? "spada" : "falling"));
+      shot("sensors-day2" + to);
+      sim_scroll(150); pass(300, 20);
+      shot("sensors-day3" + to);
+    }
+    SimSensorManager::setWeather(0, 0);
+    pass(2000000, 30000);
+    EXPECT_FALSE(there("hPa")) << "the sensor gone, its chart too";
   });
 }
 

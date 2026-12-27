@@ -315,6 +315,7 @@ inline void fadeColumn(DisplayDriver& d, int x, int y0, int y1) {
 // e-ink), prints the top, middle and bottom values in a column to the left
 // of the frame: it writes one sample value in the unit the reader knows.
 inline int chartH(DisplayDriver& d, int frame_h) { return frame_h + d.getLineHeight() + 3; }
+inline bool chartAxisFits(DisplayDriver& d, int w, int h) { return w >= 30 * d.getCharWidth() && h >= 2 * d.getLineHeight(); }
 typedef void (*ChartAxisFmt)(char* buf, int n, int v);
 template <int N>
 inline void chart(DisplayDriver& d, int x, int y, int w, int h, const History<N>& hs, int min_span,
@@ -328,14 +329,14 @@ inline void chart(DisplayDriver& d, int x, int y, int w, int h, const History<N>
     if (hi - lo < min_span) { if (bars) hi = lo + min_span; else { int mid = (hi + lo) / 2; lo = mid - min_span / 2; hi = lo + min_span; } }
   }
   const int lh = d.getLineHeight();
-  if (axis && !empty && w >= 30 * d.getCharWidth() && h >= 2 * lh) {
+  if (axis && !empty && chartAxisFits(d, w, h)) {
     char t[3][12];
     const int v[3] = { hi, (hi + lo) / 2, lo };
     int gw = 0;
     for (int k = 0; k < 3; k++) { axis(t[k], sizeof(t[k]), v[k]); int tw = d.getTextWidth(t[k]); if (tw > gw) gw = tw; }
-    d.drawTextRightAlign(x + gw, y + 1, t[0]);
+    d.drawTextRightAlign(x + gw, y, t[0]);
     if (h >= 3 * lh) d.drawTextRightAlign(x + gw, y + (h - lh) / 2, t[1]);
-    d.drawTextRightAlign(x + gw, y + h - lh - 1, t[2]);
+    d.drawTextRightAlign(x + gw, y + h - lh, t[2]);
     x += gw + 3; w -= gw + 3;
   }
   d.drawSoftRect(x, y, w, h);
@@ -375,6 +376,8 @@ inline void chart(DisplayDriver& d, int x, int y, int w, int h, const History<N>
 // Axis formats for chart(): the unit each History is kept in, as read.
 inline void axisPlain(char* b, int n, int v) { snprintf(b, n, "%d", v); }
 inline void axisVolts(char* b, int n, int v) { snprintf(b, n, "%.2f", v / 1000.0f); }        // mV
+inline void axisTenths(char* b, int n, int v) { snprintf(b, n, "%.1f", v / 10.0f); }         // x10, a decimal kept
+inline void axisTens(char* b, int n, int v) { snprintf(b, n, "%.0f", v / 10.0f); }           // x10, whole
 inline void axisQuarterDb(char* b, int n, int v) { snprintf(b, n, "%.0f", v / 4.0f); }    // dB x4
 
 // Text in the splash's slanted lettering (ui-core/Lettering.h: digits, ':',

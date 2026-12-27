@@ -121,6 +121,11 @@ static lv_obj_t* s_field_val[FIELDS];
 static lv_obj_t* s_field_pick[FIELDS];   // hidden choices: holding a field opens its picker
 static CayenneLPP s_lpp(160);
 static uint32_t s_lpp_ms = 0;
+static void readSensors(SensorManager& sm) {
+  s_lpp.reset();
+  queryLocalSensors(sm, board.getMCUTemperature(), s_lpp);
+  s_lpp_ms = (millis() - 1) | 1;   // never 0, never ahead of millis()
+}
 
 static void onFieldHold(lv_event_t* e) {
   lv_indev_wait_release(lv_indev_active());   // the hold isn't also a tap
@@ -676,22 +681,6 @@ void UITask::homeFieldOpen(int slot) {
   }
 }
 
-// Every sensor on the bus that reads something, label and value.
-void UITask::homeSensorsPopup() {
-  lv_obj_t* panel = navPopupPanel(TR("Sensors"), false);
-  lv_obj_t* card = infoCard(panel);
-  int rows = 0;
-  for (uint8_t f = 0; f < telemetry::COUNT; f++) {
-    if (!telemetry::isSensor(f)) continue;
-    char v[24];
-    homeFieldText(f, v, sizeof(v));
-    if (!strcmp(v, "--")) continue;
-    infoRow(card, i18n::tr(telemetry::NAME[f]), v);
-    rows++;
-  }
-  if (!rows) infoRow(card, TR("On the bus"), TR("none reading"), theme::TEXT_MUTED);
-}
-
 // One field's value, as short as fits its card.
 void UITask::homeFieldText(uint8_t f, char* v, int n) {
   using namespace home;
@@ -707,9 +696,7 @@ void UITask::homeFieldText(uint8_t f, char* v, int n) {
   in.gps_on = _core->gpsEnabled();
   if (telemetry::isSensor(f)) {   // the sensors on the bus: read every few seconds, not per field
     if (_sensors && (s_lpp_ms == 0 || millis() - s_lpp_ms > 5000)) {
-      s_lpp_ms = (millis() - 1) | 1;   // never 0, never ahead of millis()
-      s_lpp.reset();
-      queryLocalSensors(*_sensors, board.getMCUTemperature(), s_lpp);
+      readSensors(*_sensors);
     }
     in.lpp = s_lpp.getBuffer();
     in.lpp_len = s_lpp.getSize();

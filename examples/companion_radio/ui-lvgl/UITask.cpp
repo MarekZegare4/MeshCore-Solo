@@ -81,6 +81,7 @@ static bool s_chats_stale = false;   // Messages: a refresh waits for a held row
 #include "../ui-core/TrailProfile.h"
 #include "../ui-core/StatusHistory.h"
 #include "../ui-core/BattLog.h"
+#include "../ui-core/SensorLog.h"
 #include "../ui-core/CalendarMath.h"
 #include "../ui-core/RadioControl.h"
 #include "../ui-core/RepeaterControl.h"

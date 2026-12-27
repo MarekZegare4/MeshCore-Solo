@@ -10,6 +10,7 @@
 #include "MyMesh.h"
 #include "UITask.h"
 #include "../../examples/companion_radio/ui-core/UiCore.h"
+#include "SimSensorManager.h"
 
 // Every ui-new screen under random keys, on a device full of long names, with
 // things coming in meanwhile. The device must go on answering, nothing may be
@@ -191,6 +192,49 @@ TEST(Walk, TheSkyFitsTheScreen) {
       pass(1500, 50);
       EXPECT_FALSE(shows("TTFF"));
       look("bars");
+    });
+    if (HasFatalFailure()) return;
+  }
+}
+
+// Status > Sensors: the day's lines, its trend, every part scrolled into view.
+TEST(Walk, TheSensorsFitTheScreen) {
+  std::filesystem::remove_all(DATA);
+  for (bool polish : { false, true }) {
+    device(polish ? "sensors pl" : "sensors", [&] {
+      pass(9000);
+      inPolish(polish);
+      const std::string lang = polish ? "-pl" : "";
+      auto shows = [](const char* s) {
+        for (const SimText& t : sim_texts_shown()) if (t.s.find(s) != std::string::npos) return true;
+        return false;
+      };
+      auto look = [&](const std::string& what) {
+        cli("screen on");
+        ASSERT_EQ(cli("open status"), "OK");
+        const char* tab = polish ? "Temperatura" : "Temperature";
+        for (int i = 0; i < 6 && !shows(tab); i++) { ASSERT_EQ(cli("key right"), "OK"); pass(1500, 50); }
+        ASSERT_TRUE(shows(tab)) << "no Sensors tab";
+        bool trend = false;
+        for (int i = 0; i < 6; i++) {
+          fits("sensors-" + what + "-" + std::to_string(i) + lang);
+          trend |= shows(polish ? "spada" : "falling");
+          ASSERT_EQ(cli("key down"), "OK");
+          pass(1500, 50);
+        }
+        EXPECT_EQ(trend, what == "day") << what;
+      };
+      SimSensorManager::setEnvTemperature(21);
+      look("alone");
+      // A day of it: a warm afternoon, the glass falling at the end.
+      for (int i = 0; i < 100; i++) {
+        const float day = sinf((i - 30) * 6.283f / 96);
+        SimSensorManager::setEnvTemperature(12 + 9 * day);
+        SimSensorManager::setWeather(60 - 20 * day, 1014 - (i > 80 ? (i - 80) * 0.25f : 0));
+        pass(900000, 30000);
+      }
+      look("day");
+      SimSensorManager::setWeather(0, 0);
     });
     if (HasFatalFailure()) return;
   }

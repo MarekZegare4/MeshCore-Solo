@@ -114,6 +114,7 @@ build flag it needs.
 | Sky view (`GPS_SKYVIEW`) | Status › Sky, [some boards](../hardware.md#features-only-some-boards-have) | same | + signal bars under the plot | + signal bars beside the plot | GPS app: Sky, Signal, Details |
 | Advanced radio (hash size, double ACK, CAD, interference, RX boost, RX delay, airtime) | end of Settings › Radio | same | same | same | Radio › Advanced |
 | Low battery warning at 15 % and 5 % | yes | yes | yes | yes | yes |
+| Sensors' last day, pressure trend (`SensorLog.h`) | Status › Sensors, lines | same, charts | same, charts | same, charts | Diagnostics › History, Home › a sensor's field |
 | Battery curve | Settings | same | same | same | Settings › Power, draggable chart |
 | QR code of the manual | Status › System, Enter | same | same | same | Settings › About |
 | QR code of your contact | Status › System, Enter | same | same | same | Settings › About |

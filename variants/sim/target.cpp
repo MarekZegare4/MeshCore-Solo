@@ -49,6 +49,8 @@ bool SimSensorManager::querySensors(uint8_t requester_permissions, CayenneLPP& t
   }
   if (requester_permissions & TELEM_PERM_ENVIRONMENT) {
     telemetry.addTemperature(TELEM_CHANNEL_SELF + 1, envTemperatureRef());
+    if (envHumidityRef() > 0) telemetry.addRelativeHumidity(TELEM_CHANNEL_SELF + 1, envHumidityRef());
+    if (envPressureRef() > 0) telemetry.addBarometricPressure(TELEM_CHANNEL_SELF + 1, envPressureRef());
   }
   return true;
 }

@@ -12,6 +12,7 @@
 #include "../MyMesh.h"
 #include "../ui-core/SiteQr.h"
 #include "../ui-core/BattLog.h"
+#include "../ui-core/SensorLog.h"
 #include "QrView.h"
 #include "../ui-core/Diagnostics.h"
 #include "../ui-core/Battery.h"
@@ -32,7 +33,9 @@ extern MyMesh the_mesh;
 //   GPS    -- on / off (Enter toggles), fix, satellites, position, altitude,
 //             speed, precision, time to first fix.
 //   Sky    -- the sky plot or the signal bars (SkyView.h); Enter swaps them.
-//   Power  -- battery level, voltage, source, its trend, then any sensors.
+//   Power  -- battery level, voltage, source, its trend.
+//   Sensors -- the last day's temperature, pressure (and where it's going) and
+//             humidity as lines, then the other readings.
 //   Mesh   -- packet counts with a traffic line, nodes heard, contacts.
 //             Hold Enter resets the counters.
 //   System -- uptime, firmware, device, memory, queue, errors, a font card.
@@ -41,7 +44,7 @@ extern MyMesh the_mesh;
 // Drawn with InfoKit.h.
 class StatusScreen : public UIScreen {
 public:
-  enum Tab : uint8_t { TAB_RADIO, TAB_GPS, TAB_SKY, TAB_POWER, TAB_MESH, TAB_SYSTEM, TAB_COLORS, TAB_ALL };
+  enum Tab : uint8_t { TAB_RADIO, TAB_GPS, TAB_SKY, TAB_POWER, TAB_SENSORS, TAB_MESH, TAB_SYSTEM, TAB_COLORS, TAB_ALL };
 
 private:
   UITask* _task;
@@ -70,17 +73,18 @@ private:
   uicore::StatusHistory<HIST_N, Features::IS_EINK ? 300000UL : 60000UL> _hist;
   // The battery since boot, for Power's Trend and the time left (ui-core/BattLog.h).
   uicore::BattLog<64> _batt;
+  uicore::SensorLog _env;          // the Sensors tab's lines (ui-core/SensorLog.h)
 
   // A chart as a block (e-ink): `title` with the value now on its line, the
   // chart under it.
   template <int N>
   void chartBlock(DisplayDriver& d, info::Flow& f, int rsv, const char* title, const char* now,
                   const info::History<N>& hs, int min_span, bool bars, const char* span,
-                  info::ChartAxisFmt axis) {
+                  info::ChartAxisFmt axis, int slots = 0) {
     const int lh = d.getLineHeight(), ch = 3 * lh;
     if (!f.place(d.lineStep() + info::chartH(d, ch) + 2)) return;
     info::valueRow(d, f.at, title, now, false, rsv, 1);
-    info::chart(d, 1, f.at + d.lineStep(), d.width() - rsv - 3, ch, hs, min_span, bars, span, TR("now"), axis);
+    info::chart(d, 1, f.at + d.lineStep(), d.width() - rsv - 3, ch, hs, min_span, bars, span, TR("now"), axis, slots);
   }
 
   // `label` marked with TRN(): the bar translates it as it draws, so a language
@@ -266,23 +270,87 @@ private:
       const int x0 = 1 + d.getTextWidth(TR("Trend")) + 6;
       info::spark(d, x0, f.at, d.width() - rsv - 2 - x0, d.getLineHeight() - 1, _batt.mv, 20, slots);
     }
+  }
 
-    // Sensors: every reading but the battery (above) and the position (GPS).
-    if (!_lpp_at || millis() - _lpp_at > 5000) {   // both passes (measure, draw) read one query
-      _lpp.reset();
-      { CardKBBusLock bus_lock; queryLocalSensors(sensors, board.getMCUTemperature(), _lpp); }   // shares the CardKB's bus
-      _lpp_at = (millis() - 1) | 1;   // never 0, never ahead of millis()
+  void readSensors() {
+    _lpp.reset();
+    { CardKBBusLock bus_lock; queryLocalSensors(sensors, board.getMCUTemperature(), _lpp); }   // shares the CardKB's bus
+    _lpp_at = (millis() - 1) | 1;   // never 0, never ahead of millis()
+  }
+
+  // Every reading but the battery (Power) and the position (GPS): those with a
+  // line of the last day first.
+  void tabSensors(DisplayDriver& d, info::Flow& f, int rsv) {
+    using Log = uicore::SensorLog;
+    static const uint8_t TYPE[Log::SERIES] = { LPP_TEMPERATURE, LPP_BAROMETRIC_PRESSURE, LPP_RELATIVE_HUMIDITY };
+    if (!_lpp_at || millis() - _lpp_at > 5000) readSensors();   // both passes (measure, draw) read one query
+    char a[32];
+    int rows = 0;
+    for (int k = 0; k < Log::SERIES; k++) {
+      LPPReader r(_lpp.getBuffer(), _lpp.getSize());
+      uint8_t ch, type;
+      bool first = true;
+      while (r.readHeader(ch, type)) {
+        if (type != TYPE[k]) { r.skipData(type); continue; }
+        telemetry::lppText(r, type, imperial(), L1_INFO, a, sizeof(a));
+        if (first) sensorLine(d, f, rsv, k, a);
+        else row(d, f, rsv, i18n::tr(telemetry::typeName(type)), a);
+        first = false;
+        rows++;
+      }
     }
-    bool titled = false;
     LPPReader r(_lpp.getBuffer(), _lpp.getSize());
     uint8_t ch, type;
     while (r.readHeader(ch, type)) {
-      const char* name = type == LPP_VOLTAGE || type == LPP_GPS ? nullptr : telemetry::typeName(type);
+      const char* name = type == LPP_VOLTAGE || type == LPP_GPS || type == TYPE[0] || type == TYPE[1] || type == TYPE[2]
+                         ? nullptr : telemetry::typeName(type);
       if (!name) { r.skipData(type); continue; }
       telemetry::lppText(r, type, imperial(), L1_INFO, a, sizeof(a));
-      if (!titled) { section(d, f, rsv, TR("Sensors")); titled = true; }
       row(d, f, rsv, i18n::tr(name), a);
+      rows++;
     }
+    if (!rows) row(d, f, rsv, TR("Sensors"), TR("none"));
+  }
+
+  // One reading with its last day: on e-ink a chart, else its range and a line
+  // beside it; the pressure's trend under it.
+  void sensorLine(DisplayDriver& d, info::Flow& f, int rsv, int s, const char* now) {
+    using Log = uicore::SensorLog;
+    static const uint8_t FIELD[Log::SERIES] = { telemetry::TEMP, telemetry::PRES, telemetry::HUM };
+    static const info::ChartAxisFmt AXIS[Log::SERIES] = { info::axisTenths, info::axisTens, info::axisTens };
+    const char* name = i18n::tr(telemetry::NAME[FIELD[s]]);
+    const int n = _env.h[s].n;
+    if (n < 2) {   // nothing to draw for the first quarter of an hour
+      row(d, f, rsv, name, now);
+    } else {
+      uicore::History<Log::N> h;
+      _env.copy(s, imperial(), h);
+      int lo, hi;
+      char a[12], b[12], range[28];
+      _env.range(s, imperial(), lo, hi);
+      Log::valueText(s, lo, a, sizeof(a));
+      Log::valueText(s, hi, b, sizeof(b));
+      snprintf(range, sizeof(range), "%s..%s", a, b);
+      if (Features::IS_EINK) {
+        char t[16], span[24];
+        uicore::spanText(_env.spanMinutes(s), t, sizeof(t));
+        textfit::fmt(span, sizeof(span), TR("%s ago"), t);
+        chartBlock(d, f, rsv, name, now, h, Log::minSpan(s), false, span, AXIS[s], n);
+        if (!info::chartAxisFits(d, d.width() - rsv - 3, 3 * d.getLineHeight())) row(d, f, rsv, TR("Range"), range);
+      } else {
+        row(d, f, rsv, name, now);
+        if (f.place(d.lineStep())) {
+          d.setCursor(1, f.at);
+          d.print(range);
+          const int x0 = 1 + d.getTextWidth(range) + 6;
+          info::spark(d, x0, f.at, d.width() - rsv - 2 - x0, d.getLineHeight() - 1, h, Log::minSpan(s), n);
+        }
+      }
+    }
+    if (s != Log::PRES) return;
+    char t[40];
+    _env.trendText(t, sizeof(t));
+    row(d, f, rsv, TR("Trend"), t);
   }
 
   void tabMesh(DisplayDriver& d, info::Flow& f, int rsv) {
@@ -405,6 +473,7 @@ private:
       case TAB_GPS:    tabGps(d, f, rsv);    break;
 #endif
       case TAB_POWER:  tabPower(d, f, rsv);  break;
+      case TAB_SENSORS: tabSensors(d, f, rsv); break;
       case TAB_MESH:   tabMesh(d, f, rsv);   break;
       case TAB_SYSTEM: tabSystem(d, f, rsv); break;
       default: break;
@@ -421,6 +490,7 @@ public:
     addTab(TAB_SKY, TRN("Sky"));
 #endif
     addTab(TAB_POWER, TRN("Power"));
+    addTab(TAB_SENSORS, TRN("Sensors"));
     addTab(TAB_MESH, TRN("Mesh"));
     addTab(TAB_SYSTEM, TRN("System"));
 #if defined(EINK_COLORS) && EINK_COLORS == 4
@@ -445,6 +515,12 @@ public:
     const bool hist = _hist.due(now, rx), batt = _batt.due(now);
     if (hist) _hist.tick(now, (int)radio_driver.getNoiseFloor(), battMv(), rx, radio_driver.getLastSNR());
     if (batt) _batt.tick(now, battMv(), board.isExternalPowered());
+    if (_env.due(now)) {
+      float t, p, h;
+      readSensors();
+      weatherReadings(_lpp, t, p, h);
+      _env.tick(now, t, p, h);
+    }
   }
 
   const info::History<HIST_N>& battHistory() const { return _hist.batt; }

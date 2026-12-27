@@ -30,6 +30,8 @@
 // type turns out to matter for a demo.
 class SimSensorManager : public SensorManager {
   static float& envTemperatureRef() { static float t = 21.0f; return t; }
+  static float& envHumidityRef() { static float h = 0; return h; }   // %, 0: no such sensor
+  static float& envPressureRef() { static float p = 0; return p; }   // hPa, 0: no such sensor
   bool _gps = false;   // the "gps" setting, as a real board's GPS switch: the UI's toggle needs it
   LocationProvider* _front = nullptr;   // a test build's fake fix in front of the sim's (TestHooks.h)
 
@@ -48,6 +50,7 @@ public:
   }
 
   static void setEnvTemperature(float celsius) { envTemperatureRef() = celsius; }
+  static void setWeather(float hum_pct, float hpa) { envHumidityRef() = hum_pct; envPressureRef() = hpa; }
 };
 
 #ifdef __EMSCRIPTEN__

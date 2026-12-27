@@ -5,6 +5,7 @@
 // refreshes every second and its header button resets the counters (after a
 // confirm). History charts the last 8 hours (ui-core/StatusHistory.h, as on
 // e-ink): the battery, the noise floor, the SNR of the last packets, traffic;
+// the sensors' last day (ui-core/SensorLog.h: temperature, pressure, humidity);
 // and PSRAM since boot (what LVGL, the tiles and the big buffers live in:
 // a slow leak or fragmentation shows there long before "Out of memory").
 //
@@ -77,7 +78,15 @@ static uint32_t s_mem_shown = 0;
 static lv_obj_t* s_mem_note = nullptr;   // "Largest block 1980 KB, lowest free 2900 KB"
 static char s_mem_under[4][12];
 
-static const int CHARTS = 5;
+// The sensors' last day: a chart for each one there is.
+static PSRAM_BSS uicore::SensorLog s_env;
+static uint32_t s_env_shown = 0;
+static uint8_t  s_env_cards = 0;         // SensorLog::present() as the cards were built
+static bool     s_env_first = false;     // open History at them (the home page's Sensors popup)
+static lv_obj_t* s_env_trend = nullptr;  // "Trend over 3 h: falling, -2.4 hPa"
+static char s_env_under[uicore::SensorLog::SERIES][4][12];
+
+enum { CH_ENV = 5, CHARTS = CH_ENV + uicore::SensorLog::SERIES };
 static lv_obj_t* s_ch_obj[CHARTS];       // History's charts and their values now
 static lv_obj_t* s_ch_now[CHARTS];
 
@@ -98,17 +107,21 @@ static void chartOf(int k, const uicore::History<N>& h) {
   for (int i = 0; i < h.n; i++) c.v[i] = h.at(i);
 }
 
+// Under a chart as wide as it goes back: its span in quarters, then "now".
+static void spanUnder(chart::Chart& c, uint32_t span, char (*text)[12]) {
+  for (int j = 0; j < 4; j++) {
+    uicore::spanText(span * (4 - j) / 4, text[j], sizeof(text[j]));
+    c.under[j] = span ? text[j] : nullptr;
+  }
+  c.under[4] = TR("now");
+}
+
 // The battery log as the chart: as wide as it goes back (since boot).
 static void battChart() {
   chart::Chart& c = s_charts[0];
   c.n = s_batt.mv.n; c.cap = c.n > 1 ? c.n : 2;
   for (int i = 0; i < c.n; i++) c.v[i] = s_batt.mv.at(i);
-  const uint32_t span = s_batt.spanMinutes();
-  for (int j = 0; j < 4; j++) {
-    uicore::spanText(span * (4 - j) / 4, s_batt_under[j], sizeof(s_batt_under[j]));
-    c.under[j] = span ? s_batt_under[j] : nullptr;
-  }
-  c.under[4] = TR("now");
+  spanUnder(c, s_batt.spanMinutes(), s_batt_under);
 }
 
 // PSRAM free since boot, as wide as it goes back (battChart()'s way).
@@ -116,12 +129,21 @@ static void memChart() {
   chart::Chart& c = s_charts[4];
   c.n = s_mem.free_kb.n; c.cap = c.n > 1 ? c.n : 2;
   for (int i = 0; i < c.n; i++) c.v[i] = s_mem.free_kb.at(i);
-  const uint32_t span = s_mem.spanMinutes();
-  for (int j = 0; j < 4; j++) {
-    uicore::spanText(span * (4 - j) / 4, s_mem_under[j], sizeof(s_mem_under[j]));
-    c.under[j] = span ? s_mem_under[j] : nullptr;
-  }
-  c.under[4] = TR("now");
+  spanUnder(c, s_mem.spanMinutes(), s_mem_under);
+}
+
+// The last day of sensor series e, in the units shown.
+static bool imperial() { const NodePrefs* p = the_mesh.getNodePrefs(); return p && p->units_imperial; }
+static void envChart(int e) {
+  chart::Chart& c = s_charts[CH_ENV + e];
+  c.n = s_env.h[e].n; c.cap = c.n > 1 ? c.n : 2;
+  for (int i = 0; i < c.n; i++) c.v[i] = (int16_t)s_env.shown(e, i, imperial());
+  spanUnder(c, s_env.spanMinutes(e), s_env_under[e]);
+}
+static void envValue(int e, int v, char* o, size_t n) {
+  char t[12];
+  uicore::SensorLog::valueText(e, v, t, sizeof(t));
+  snprintf(o, n, e == uicore::SensorLog::HUM ? "%s%s" : "%s %s", t, uicore::SensorLog::unit(e, imperial()));
 }
 
 // A sample's age: the charts sample every 5 minutes, SNR every packet.
@@ -167,6 +189,14 @@ static void setupCharts() {
   m.where = [](const Chart& c, int i, char* o, size_t n) { (void)c; chart::ago(s_mem.agoMinutes(i), o, n); };
   m.axis = [](int v, int, char* o, size_t n) { snprintf(o, n, "%d", v); };
   m.value = [](const Chart& c, int i, char* o, size_t n) { textfit::fmt(o, n, TR("%d KB, block %d"), c.v[i], s_mem.big_kb.at(i)); };
+  for (int e = 0; e < uicore::SensorLog::SERIES; e++) {   // x10
+    Chart& w = s_charts[CH_ENV + e];
+    w.min_span = uicore::SensorLog::minSpan(e);
+    w.unit = e == uicore::SensorLog::TEMP ? 1 : 10;
+    w.axis = [](int v, int step, char* o, size_t n) { snprintf(o, n, "%.*f", step % 10 ? 1 : 0, v / 10.0f); };
+    w.value = [](const Chart& c, int i, char* o, size_t n) { envValue((int)(&c - s_charts) - CH_ENV, c.v[i], o, n); };
+    w.where = [](const Chart& c, int i, char* o, size_t n) { chart::ago((uint32_t)(c.n - 1 - i) * uicore::SensorLog::STEP_MIN, o, n); };
+  }
 }
 
 // A chart card: the title and the value now over the chart.
@@ -183,6 +213,7 @@ static void chartCard(lv_obj_t* parent, int k, const char* title) {
   lv_obj_align(s_ch_now[k], LV_ALIGN_RIGHT_MID, 0, 0);
   s_ch_obj[k] = chart::create(card, s_charts[k], 96);
   if (k == 0) s_batt_est = label(card, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
+  if (k == CH_ENV + uicore::SensorLog::PRES) s_env_trend = label(card, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
   if (k == 4) s_mem_note = label(card, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
 }
 
@@ -459,12 +490,27 @@ void UITask::buildDiag() {
   s_noise_status = nullptr;
   if (s_tab == TAB_HISTORY) {
     setupCharts();
+    for (int k = 0; k < CHARTS; k++) s_ch_obj[k] = s_ch_now[k] = nullptr;
     chartCard(s_list, 0, TR("Battery since boot"));
+    static const uint8_t FIELD[uicore::SensorLog::SERIES] = { telemetry::TEMP, telemetry::PRES, telemetry::HUM };
+    s_env_cards = s_env.present();
+    s_env_trend = nullptr;
+    lv_obj_t* first = nullptr;
+    for (int e = 0; e < uicore::SensorLog::SERIES; e++) {
+      if (!s_env.has(e)) continue;
+      chartCard(s_list, CH_ENV + e, i18n::tr(telemetry::NAME[FIELD[e]]));
+      if (!first) first = lv_obj_get_parent(s_ch_obj[CH_ENV + e]);
+    }
     chartCard(s_list, 1, TR("Noise floor (dBm)"));
     chartCard(s_list, 2, TR("SNR of the last packets (dB)"));
     chartCard(s_list, 3, TR("Packets heard, per 5 min"));
     chartCard(s_list, 4, TR("PSRAM free since boot (KB)"));
     fillHistory();
+    if (s_env_first && first) {
+      lv_obj_update_layout(s_list);
+      lv_obj_scroll_to_y(s_list, lv_obj_get_y(first), LV_ANIM_OFF);
+    }
+    s_env_first = false;
     return;
   }
   if (s_tab == TAB_NOISE) {
@@ -563,12 +609,25 @@ void UITask::fillHistory() {
   s_hist_shown = s_hist.version;
   s_batt_shown = s_batt.version;
   s_mem_shown = s_mem.version;
+  s_env_shown = s_env.version;
   battChart();
   memChart();
   chartOf(1, s_hist.noise);
   chartOf(2, s_hist.snr);
   chartOf(3, s_hist.traffic);
-  for (int k = 0; k < CHARTS; k++) lv_obj_invalidate(s_ch_obj[k]);
+  for (int e = 0; e < uicore::SensorLog::SERIES; e++) {
+    if (!s_ch_obj[CH_ENV + e] || !s_env.has(e)) continue;
+    envChart(e);
+    char v[20];
+    envValue(e, s_charts[CH_ENV + e].v[s_env.h[e].n - 1], v, sizeof(v));
+    setText(s_ch_now[CH_ENV + e], v);
+  }
+  if (s_env_trend) {
+    char t[40];
+    s_env.trendText(t, sizeof(t));
+    setTextFmt(s_env_trend, TR("Trend over 3 h: %s"), t);
+  }
+  for (int k = 0; k < CHARTS; k++) if (s_ch_obj[k]) lv_obj_invalidate(s_ch_obj[k]);
   setTextFmt(s_ch_now[0], "%.2f V", (_batt_mv ? _batt_mv : getBattMilliVolts()) / 1000.0f);
   const auto est = s_batt.estimate(_prefs ? _prefs->low_batt_mv : 0);
   char left[16];
@@ -598,6 +657,12 @@ void UITask::sampleHistory() {
   const unsigned long now = millis();
   const uint32_t rx = totalRecv();
   if (s_mem.due(now)) s_mem.tick(now);   // a heap walk, once a minute at first, then rarer
+  if (_sensors && s_env.due(now)) {
+    float t, p, h;
+    home::readSensors(*_sensors);
+    weatherReadings(home::s_lpp, t, p, h);
+    s_env.tick(now, t, p, h);
+  }
   const bool hist = s_hist.due(now, rx), batt = s_batt.due(now);
   if (!hist && !batt) return;
   const int mv = _batt_mv ? _batt_mv : getBattMilliVolts();
@@ -608,7 +673,8 @@ void UITask::sampleHistory() {
 // From loop(), once a second: the Live values in place.
 void UITask::refreshDiag() {
   using namespace diagview;
-  if (_screen == SCR_DIAG && s_tab == TAB_HISTORY && !_nav_overlay && (s_hist.version != s_hist_shown || s_batt.version != s_batt_shown || s_mem.version != s_mem_shown)) {
+  if (_screen == SCR_DIAG && s_tab == TAB_HISTORY && !_nav_overlay && (s_hist.version != s_hist_shown || s_batt.version != s_batt_shown || s_mem.version != s_mem_shown || s_env.version != s_env_shown)) {
+    if (s_env.present() != s_env_cards) { buildDiag(); return; }   // a sensor came or went
     fillHistory();   // a new sample: the charts in place, the list stays where it was scrolled
     return;
   }
@@ -629,4 +695,34 @@ void UITask::diagReset() {
   diagview::s_hist.countersReset();
   navClosePopup();
   refreshDiag();
+}
+
+static void onOpenLastDay(lv_event_t* e) {
+  (void)e;
+  diagview::s_env_first = true;
+  s_ui->navClosePopup();
+  s_ui->showDiagTab(diagview::TAB_HISTORY);
+}
+// Every sensor on the bus that reads something, label and value,
+// and the way to their last day (History's charts). Home's popup, here for those.
+void UITask::homeSensorsPopup() {
+  lv_obj_t* panel = navPopupPanel(TR("Sensors"), false);
+  lv_obj_t* card = infoCard(panel);
+  int rows = 0;
+  for (uint8_t f = 0; f < telemetry::COUNT; f++) {
+    if (!telemetry::isSensor(f)) continue;
+    char v[48];
+    homeFieldText(f, v, sizeof(v));
+    if (!strcmp(v, "--")) continue;
+    if (f == telemetry::PRES && diagview::s_env.trend() > uicore::SensorLog::MOVED) {   // "1009 hPa, falling"
+      const size_t k = strlen(v);
+      textfit::fmt(v + k, sizeof(v) - k, ", %s", uicore::SensorLog::trendName(diagview::s_env.trend()));
+    }
+    infoRow(card, i18n::tr(telemetry::NAME[f]), v);
+    rows++;
+  }
+  if (!rows) infoRow(card, TR("On the bus"), TR("none reading"), theme::TEXT_MUTED);
+  using namespace diagview;
+  if (!s_env.present()) return;
+  barButton(buttonBar(panel), i18n::Join(LV_SYMBOL_RIGHT " ", TR("The last day")), onOpenLastDay, 0, true);
 }

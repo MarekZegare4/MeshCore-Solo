@@ -351,7 +351,8 @@ Right** between them, **Up / Down** scrolls):
 | **Radio** | Frequency, SF / BW / CR, TX power, the noise floor over the last half hour, the last packet's signal |
 | **GPS** | On / off (**Enter** switches it), fix, satellites, position, altitude, speed, precision, time to first fix |
 | **Sky** | The satellites on a sky plot, or each one's signal as bars (**Enter** swaps them); [some boards](./hardware.md#features-only-some-boards-have) |
-| **Power** | Battery level, voltage, source, the time left and the trend since the device was switched on, then the readings of any sensors |
+| **Power** | Battery level, voltage, source, the time left and the trend since the device was switched on |
+| **Sensors** | Temperature, pressure and humidity with their last day as a line, the pressure's trend, then the other readings (below) |
 | **Mesh** | Packets received and sent with a traffic line, forwarded, nodes heard, contacts; **hold Enter** resets the counters |
 | **System** | Uptime, firmware, device, memory, the send queue, errors, and a sample of every script the font covers; **Enter** shows your contact as a QR code, which the phone app scans to add you, and **Enter** again a QR code that opens this manual; any other key closes it |
 
@@ -360,6 +361,16 @@ battery power, with your battery curve: over the last six hours and over
 all the time since the device was last unplugged, whichever goes faster,
 so a quiet night doesn't promise days the day's use won't keep. It shows
 after half an hour on battery; on USB it says **charging**.
+
+**Sensors** keeps a reading every 15 minutes for the last 24 hours, until
+the device is switched off or restarted: the lowest and highest value and a
+line (a chart on e-ink). A board with no sensor of its own shows its chip's
+temperature, usually a little above the air's. With a barometer, **Trend** says
+where the pressure went over the last 3 hours: steady (under 1 hPa), falling
+or rising, fast from 3.5 hPa. Falling pressure often brings worse weather,
+falling fast wind or a storm. Going up or down a hill changes the pressure
+too (1 hPa every 8 m); the trend then says **height changed** until you have
+stayed at one height for 3 hours.
 
 **GPS pwr** in Settings › System turns the GPS off between fixes to save
 battery; anything that needs your position (the trail, live share, the
@@ -375,7 +386,8 @@ the last one may be old. SOS doesn't ask: it turns the GPS on itself.
 > measures the noise floor over time and history charts you can touch for the
 > value at that moment (the battery's goes back to when the device was
 > switched on, with the time left under it; the memory's too, so a slow leak
-> shows), and the **GPS** app, on four tabs: **Sky** (a plot
+> shows; the sensors' last day, which a tap on a sensor's field on the home
+> page opens too), and the **GPS** app, on four tabs: **Sky** (a plot
 > of the satellites and the fix), **Signal** (a bar per satellite with its
 > strength, and the constellations), **Details** (position, precision,
 > time to first fix and what the receiver reports) and **Options** (GPS power

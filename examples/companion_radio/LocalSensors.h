@@ -20,3 +20,17 @@ inline void queryLocalSensors(SensorManager& sm, float mcu_temp, CayenneLPP& lpp
   }
   lpp.addTemperature(TELEM_CHANNEL_SELF, mcu_temp);
 }
+
+// The first reading of each of these in `lpp`, NaN for none (ui-core/SensorLog.h).
+inline void weatherReadings(CayenneLPP& lpp, float& temp_c, float& hpa, float& hum_pct) {
+  temp_c = hpa = hum_pct = NAN;
+  LPPReader r(lpp.getBuffer(), lpp.getSize());
+  uint8_t ch, type;
+  float v;
+  while (r.readHeader(ch, type)) {
+    if (type == LPP_TEMPERATURE && isnan(temp_c)) { r.readTemperature(v); temp_c = v; }
+    else if (type == LPP_BAROMETRIC_PRESSURE && isnan(hpa)) { r.readPressure(v); hpa = v; }
+    else if (type == LPP_RELATIVE_HUMIDITY && isnan(hum_pct)) { r.readRelativeHumidity(v); hum_pct = v; }
+    else r.skipData(type);
+  }
+}
