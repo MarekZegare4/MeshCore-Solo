@@ -6,7 +6,19 @@ key). Needs Solo 2.0 or newer.
 
 import sys
 
-from companion import Cli, DeviceError, connect
+from companion import PORT_GONE, Cli, DeviceError, connect
+
+RESTARTS = "The device is restarting."
+
+
+def run(cli, cmd):
+    """The command's reply; None for a restart, which gives none (and over USB takes the port away)."""
+    try:
+        return cli.run(cmd)
+    except (DeviceError,) + PORT_GONE as e:
+        if cmd.strip() == "reboot" and getattr(e, "code", None) is None:
+            return None
+        raise
 
 
 def cmd_console(args):
@@ -15,7 +27,8 @@ def cmd_console(args):
         cli = Cli(dev)
         if args.command:
             try:
-                print(cli.run(" ".join(args.command)))
+                r = run(cli, " ".join(args.command))
+                print(RESTARTS if r is None else r)
             except DeviceError as e:
                 sys.exit(str(e))
             return
@@ -32,6 +45,10 @@ def cmd_console(args):
             if not cmd:
                 continue
             try:
-                print(cli.run(cmd) or "(no reply)")
+                r = run(cli, cmd)
+                if r is None:
+                    print(RESTARTS)
+                    break
+                print(r or "(no reply)")
             except DeviceError as e:
                 print(f"! {e}")

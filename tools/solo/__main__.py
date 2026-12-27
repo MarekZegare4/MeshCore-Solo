@@ -169,6 +169,10 @@ def main():
             args.fn(args)
         except KeyboardInterrupt:
             sys.exit(130)
+        except companion.PORT_GONE as e:
+            if isinstance(e, BrokenPipeError) or getattr(e, "filename", None):
+                raise   # not the device: what reads this went, or a file
+            sys.exit(f"The connection to the device was lost: {e}")
         return
     if not (sys.stdin.isatty() and sys.stdout.isatty()) or os.environ.get("TERM") == "dumb":
         ap.print_help()

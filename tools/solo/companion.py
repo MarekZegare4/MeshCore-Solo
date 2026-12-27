@@ -133,7 +133,7 @@ class Companion:
     def close(self):
         try:
             self.ser.reset_output_buffer()   # what it never took: not waited for on closing
-        except (serial.SerialException, OSError):
+        except PORT_GONE:
             pass
         self.ser.close()
 

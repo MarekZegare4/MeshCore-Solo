@@ -182,6 +182,27 @@ class Console(ToolsTest):
             os.write(d._master, b"log > line\r\n>\x00\x00>\xff\xff>\x02\x00\x80\x01")
             self.assertEqual(companion.Cli(dev).run("get tx"), "> 20")
 
+    # Unplugged, or restarted (over USB the port goes): said in a line, no traceback.
+    def test_the_port_going_away(self):
+        a = self.device()
+        gone = "import sys, runpy, termios, serial\nsys.path.insert(0, %r)\nimport companion\n" % str(ROOT / "tools/solo") + (
+            "def go(*a, **k): raise serial.SerialException('read failed: [Errno 6] Device not configured')\n"
+            "def drop(*a): raise termios.error(6, 'Device not configured')\n"
+            "was = companion.Cli.dev_bytes\n"
+            "def ask(self, cmd):\n"
+            "    self.dev.ser.reset_output_buffer = drop\n"
+            "    go()\n"
+            "companion.Cli.dev_bytes = ask\n"
+            "sys.argv = ['solo'] + sys.argv[1:]\n"
+            "runpy.run_path(%r, run_name='__main__')\n") % str(ROOT / "tools/solo/__main__.py")
+        for cmd, code, says in (("reboot", 0, "^The device is restarting\\.$"),
+                                ("get tx", 1, "^The connection to the device was lost: read failed")):
+            r = subprocess.run([sys.executable, "-c", gone, "--port", a.port, "console", *cmd.split()],
+                               capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertRegex(r.stdout + r.stderr, says)
+
 
 class Backup(ToolsTest):
     def test_whole_device_and_back(self):
@@ -231,7 +252,7 @@ class Backup(ToolsTest):
 
         # Again: nothing added twice. And there after a restart.
         self.ok("restore", str(f), "--password-env", port=b.port, env=env)
-        tool("console", "reboot", port=b.port)
+        self.assertEqual(self.ok("console", "reboot", port=b.port).strip(), "The device is restarting.")
         end = time.time() + 10
         while not b.restarts and time.time() < end:
             time.sleep(0.1)
