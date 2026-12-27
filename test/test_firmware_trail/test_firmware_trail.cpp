@@ -11,7 +11,7 @@
 #include <cmath>
 
 // The GPS trail read out over the companion protocol (MyMeshTrail.h: the
-// configurator, tools/trail_export.py), the two saved trails (SavedTrails.h),
+// configurator, tools/solo/trail.py), the two saved trails (SavedTrails.h),
 // and a saved one put back from a backup.
 
 using namespace fw;
@@ -256,6 +256,30 @@ TEST_F(Trails, PutBackPointByPoint) {
   ASSERT_EQ(hook("trail save"), "0");
   EXPECT_EQ(ask({ CMD_TRAIL, T_END }), (Frame{ RESP_ERR, BAD_STATE }));
   EXPECT_EQ(read(1), a);
+}
+
+// ReadAhead.h keeps a block of the file between the frames: read whole across
+// its ends, from anywhere, and never a point of the trail that was in its
+// place before.
+TEST_F(Trails, ReadBackNeverTheOneBefore) {
+  Pts a, b;
+  for (int i = 0; i < 500; i++) {
+    a.push_back({ 49000000 + i * 500, 20000000, 1790000000u + i * 10, (int16_t)i, 0 });
+    b.push_back({ -1000 * i, -179000000, 1780000000u + i, 5, 0 });
+  }
+  ASSERT_EQ(upload(a, 3600), (Frame{ CMD_TRAIL, T_END, 1 }));
+  EXPECT_EQ(read(1), a);
+  EXPECT_EQ(pointsIn(readAt(1, 495)), Pts(a.begin() + 495, a.end()));
+  EXPECT_TRUE(pointsIn(readAt(1, 500)).empty());
+  ASSERT_EQ(upload(b, 60), (Frame{ CMD_TRAIL, T_END, 2 }));
+
+  EXPECT_EQ(pointsIn(readAt(1, 0))[0], a[0]);
+  EXPECT_EQ(pointsIn(readAt(2, 0))[0], b[0]) << "the two in turns";
+  EXPECT_EQ(pointsIn(readAt(1, 11))[0], a[11]);
+  SavedTrails::remove(0);                       // half read: the other moves into its place or it's gone
+  const Head h = head(1);
+  if (h.there) EXPECT_EQ(read(1), b);
+  else EXPECT_EQ(readAt(1, 22)[0], RESP_ERR);
 }
 
 // Both in the device's own backup, put back on it once, not twice.

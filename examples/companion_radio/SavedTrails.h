@@ -41,7 +41,7 @@ public:
 
   // Bumped on every change to the files: whoever reads one in parts
   // (MyMeshTrail.h) sees that it isn't the same any more.
-  static uint8_t& generation() { static uint8_t g = 0; return g; }
+  static uint16_t& generation() { static uint16_t g = 0; return g; }
 
   // A slot's file from its start, closed by the caller. Only with the
   // DataStore there (fs() checked first: a File can't be made without one).

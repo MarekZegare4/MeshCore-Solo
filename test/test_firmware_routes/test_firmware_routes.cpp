@@ -404,4 +404,49 @@ TEST(TrackBack, OneGuideAtATime) {
   EXPECT_NEAR(g.left, 500, 50) << g;
 }
 
+// A route read back (CMD_ROUTE READ, a backup's): in the order it went, from
+// anywhere, and never a point of the route that was in its place before
+// (ReadAhead.h keeps a block between the frames).
+static std::vector<int32_t> readBack(int slot, int from = 0) {
+  std::vector<int32_t> lats;
+  for (int at = from;;) {
+    const Frame f = ask({ CMD_ROUTE, R_READ, (uint8_t)slot, (uint8_t)at, (uint8_t)(at >> 8) });
+    if (f.size() < 6 || f[0] != CMD_ROUTE) { ADD_FAILURE() << "no answer at " << at; return lats; }
+    EXPECT_EQ(f[3] | f[4] << 8, at);
+    EXPECT_EQ(f.size(), 6u + f[5] * 10u);
+    if (!f[5]) return lats;
+    for (int k = 0; k < f[5]; k++) { int32_t v; memcpy(&v, &f[6 + 10 * k], 4); lats.push_back(v); }
+    at += f[5];
+  }
+}
+static std::vector<int32_t> latsOf(const std::vector<std::pair<double, double>>& legs) {
+  std::vector<int32_t> v;
+  for (auto& l : legs) { double la, lo; offset(l.first, l.second, la, lo); v.push_back((int32_t)lround(la * 1e6)); }
+  return v;
+}
+
+TEST(RouteReadBack, WholeAndNeverTheOneBefore) {
+  std::vector<std::pair<double, double>> a, b;
+  for (int i = 0; i < 1200; i++) { a.push_back({ i * 10.0, 0 }); b.push_back({ -i * 7.0, 50 }); }
+  const int slot = sendRoute(a, "a");
+  ASSERT_GE(slot, 0);
+  EXPECT_EQ(readBack(slot), latsOf(a));
+  const auto la = latsOf(a);
+  EXPECT_EQ(readBack(slot, 1190), std::vector<int32_t>(la.begin() + 1190, la.end()));
+  EXPECT_TRUE(readBack(slot, 1200).empty());
+  // Two read in turns, as two links would.
+  const int other = sendRoute({ { 0, 0 }, { 500, 0 } }, "c");
+  Frame f = ask({ CMD_ROUTE, R_READ, (uint8_t)slot, 0, 0 });
+  EXPECT_EQ(readBack(other), latsOf({ { 0, 0 }, { 500, 0 } }));
+  // Left half read, then another in its place.
+  f = ask({ CMD_ROUTE, R_READ, (uint8_t)slot, 0, 0 });
+  ASSERT_GT(f[5], 0);
+  ask({ CMD_ROUTE, R_DELETE, (uint8_t)slot });
+  EXPECT_EQ(ask({ CMD_ROUTE, R_READ, (uint8_t)slot, f[5], 0 }).size(), 2u);   // not there
+  ASSERT_EQ(sendRoute(b, "b"), slot);
+  EXPECT_EQ(readBack(slot), latsOf(b));
+  ask({ CMD_ROUTE, R_DELETE, (uint8_t)slot });
+  ask({ CMD_ROUTE, R_DELETE, (uint8_t)other });
+}
+
 FIRMWARE_TEST_MAIN()

@@ -5,7 +5,7 @@
 // a backup. Not part of upstream MyMesh.cpp: included at its bottom.
 //
 // The clients: the configurator's Routes & trail tab and its backup,
-// tools/trail_export.py, tools/config.py. All values little-endian; a reply is
+// tools/solo/trail.py, tools/solo/config.py. All values little-endian; a reply is
 // RESP_CODE_TRAIL with the sub-command echoed, or RESP_CODE_OK / RESP_CODE_ERR.
 //
 //   0 INFO               -> [sub] [ver] [saved slots] [max_points:4] [per_frame]
@@ -27,6 +27,7 @@
 // answers a READ of a dropped one from the oldest it has. A gen other than
 // GET's: the trail was cleared, loaded or saved over; start again.
 
+#include "ReadAhead.h"
 #include "SavedTrails.h"
 #include <helpers/Watchdog.h>
 
@@ -78,13 +79,28 @@ void MyMesh::handleTrailCommand(const uint8_t* frame, size_t len) {
     out_frame[i++] = id;
     uint32_t first = 0, count = 0, ms = 0;
     SavedTrails::Info in;
+    ReadAhead& ahead = ReadAhead::block();
+    const uint32_t key = ReadAhead::key(ReadAhead::TRAIL, id, SavedTrails::generation());
+    int held = PER_FRAME;
+    if (id && sub == READ) {   // of a block read before: the file not opened again
+      const uint32_t at = get32(&frame[3]);
+      if (const TrailPoint* p = ahead.get<TrailPoint>(key, at, held)) {
+        out_frame[i++] = (uint8_t)SavedTrails::generation();
+        put32(&out_frame[i], at); i += 4;
+        out_frame[i++] = (uint8_t)held;
+        for (int k = 0; k < held; k++, i += PT_BYTES) putPoint(&out_frame[i], p[k]);
+        ahead.sent(at + held);
+        _serial->writeFrame(out_frame, i);
+        return;
+      }
+    }
     if (id == 0) {
       if (live) { first = live->dropped(); count = live->countNow(); ms = live->currentAccumulatedMs(); }
     } else if (SavedTrails::info(id - 1, in)) {
       count = in.count; ms = in.ms;
     }
     if (!count) { writeErrFrame(ERR_CODE_NOT_FOUND); return; }
-    out_frame[i++] = id ? SavedTrails::generation() : (uint8_t)live->gen();
+    out_frame[i++] = id ? (uint8_t)SavedTrails::generation() : (uint8_t)live->gen();
 
     if (sub == GET) {
       uint32_t t0 = in.first.ts, t1 = in.last.ts, meters = 0;
@@ -112,18 +128,22 @@ void MyMesh::handleTrailCommand(const uint8_t* frame, size_t len) {
     if (at < first) at = first;
     const uint32_t k0 = at - first;
     int n = k0 >= count ? 0 : count - k0 < (uint32_t)PER_FRAME ? (int)(count - k0) : PER_FRAME;
-    TrailPoint pts[PER_FRAME];
+    TrailPoint now[PER_FRAME];
+    const TrailPoint* pts = now;
     if (id == 0) {
-      for (int k = 0; k < n; k++) pts[k] = live->pointNow((int)k0 + k);
+      for (int k = 0; k < n; k++) now[k] = live->pointNow((int)k0 + k);
     } else if (n) {
       File f = SavedTrails::openRead(id - 1);
-      const int got = f ? SavedTrails::readPoints(f, in.version, k0, n, pts) : 0;
+      const bool read = f && ahead.fill<TrailPoint>(key, k0, count, PER_FRAME,
+          [&](TrailPoint* out, int m) { return SavedTrails::readPoints(f, in.version, k0, m, out); });
       if (f) f.close();
-      if (got != n) { writeErrFrame(ERR_CODE_FILE_IO_ERROR); return; }
+      pts = read ? ahead.get<TrailPoint>(key, k0, n) : nullptr;
+      if (!pts) { writeErrFrame(ERR_CODE_FILE_IO_ERROR); return; }
     }
     put32(&out_frame[i], at); i += 4;
     out_frame[i++] = (uint8_t)n;
     for (int k = 0; k < n; k++, i += PT_BYTES) putPoint(&out_frame[i], pts[k]);
+    if (id) ahead.sent(k0 + n);
     _serial->writeFrame(out_frame, i);
 
   } else if (sub == BEGIN) {

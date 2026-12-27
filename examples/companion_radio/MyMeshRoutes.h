@@ -23,6 +23,7 @@
 
 #if FEAT_ROUTES
 #include "PlannedRoute.h"
+#include "ReadAhead.h"
 #include "TextFit.h"
 
 #define RESP_CODE_ROUTE  0x7D
@@ -125,20 +126,26 @@ void MyMesh::handleRouteCommand(const uint8_t* frame, size_t len) {
     writeOKFrame();
 
   } else if (sub == READ) {
-    RouteInfo ri;
-    if (len < 5 || frame[2] >= PlannedRoutes::SLOTS || !PlannedRoutes::info(frame[2], ri)) { writeErrFrame(ERR_CODE_NOT_FOUND); return; }
-    const uint16_t start = get16(&frame[3]);
-    const int want = start >= ri.count ? 0 : (ri.count - start < PER_FRAME ? ri.count - start : PER_FRAME);
+    if (len < 5 || frame[2] >= PlannedRoutes::SLOTS) { writeErrFrame(ERR_CODE_NOT_FOUND); return; }
     static_assert(6 + PER_FRAME * PT_BYTES <= MAX_FRAME_SIZE, "a READ reply is one frame");
-    RoutePoint pts[PER_FRAME];
-    int got = 0;
-    if (want) {
+    const uint16_t start = get16(&frame[3]);
+    ReadAhead& ahead = ReadAhead::block();
+    const uint32_t key = ReadAhead::key(ReadAhead::ROUTE, frame[2], PlannedRoutes::generation());
+    int got = PER_FRAME;
+    const RoutePoint* pts = ahead.get<RoutePoint>(key, start, got);
+    if (!pts) {
       char path[8]; PlannedRoutes::slotPath(frame[2], path, sizeof(path));
       File f = PlannedRoutes::openRead(path);
-      if (!f) { writeErrFrame(ERR_CODE_FILE_IO_ERROR); return; }
-      got = PlannedRoutes::readPoints(f, start, want, pts);
+      RouteInfo ri;
+      if (!f) { writeErrFrame(ERR_CODE_NOT_FOUND); return; }
+      if (!PlannedRoutes::readInfo(f, ri)) { f.close(); writeErrFrame(ERR_CODE_NOT_FOUND); return; }
+      const bool past = start >= ri.count;
+      const bool read = !past && ahead.fill<RoutePoint>(key, start, ri.count, PER_FRAME,
+          [&](RoutePoint* out, int n) { return PlannedRoutes::readPoints(f, start, n, out); });
       f.close();
-      if (got != want) { writeErrFrame(ERR_CODE_FILE_IO_ERROR); return; }
+      if (!past && !read) { writeErrFrame(ERR_CODE_FILE_IO_ERROR); return; }
+      if (!past) pts = ahead.get<RoutePoint>(key, start, got);
+      else got = 0;
     }
     out_frame[i++] = RESP_CODE_ROUTE;
     out_frame[i++] = READ;
@@ -149,6 +156,7 @@ void MyMesh::handleRouteCommand(const uint8_t* frame, size_t len) {
       put32(&out_frame[i], (uint32_t)pts[k].lat_1e6); put32(&out_frame[i + 4], (uint32_t)pts[k].lon_1e6);
       put16(&out_frame[i + 8], (uint16_t)pts[k].ele_m); i += PT_BYTES;
     }
+    ahead.sent(start + got);
     _serial->writeFrame(out_frame, i);
 
   } else {
