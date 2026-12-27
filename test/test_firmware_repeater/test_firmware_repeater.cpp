@@ -56,13 +56,19 @@ const uint8_t TXT = PAYLOAD_TYPE_TXT_MSG, GRP = PAYLOAD_TYPE_GRP_TXT;
 
 class Repeater : public ::testing::Test {
 protected:
-  void SetUp() override { ASSERT_EQ(cli("set repeater on"), "OK"); }
+  void SetUp() override {   // an empty flash has a radio of its own for it (repeater.network Custom)
+    plain();
+    ASSERT_EQ(cli("set repeater on"), "OK");
+  }
   void TearDown() override {
+    plain();
+    pass(3000);
+    sent();
+  }
+  static void plain() {
     for (const char* k : { "repeater off", "repeater.skip.adverts off", "repeater.max.hops Off", "repeater.yield Off", "repeater.min.snr Off",
                            "repeater.skip.dups off", "repeater.network Current" })
       EXPECT_EQ(cli(std::string("set ") + k), "OK") << k;
-    pass(3000);
-    sent();
   }
 };
 
