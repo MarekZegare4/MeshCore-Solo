@@ -7,6 +7,7 @@ and what the device has after. Also with answers lost on the way.
     pio run -e sim_device && uv run python -m unittest discover test/tools     # or tools/check.py --only tools
 """
 
+import base64
 import json
 import os
 import codecs
@@ -24,6 +25,7 @@ import types
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/solo")]
@@ -32,10 +34,12 @@ import chats
 import companion
 import config
 import draw
+import image
 import route
 import screenshot
 import sim
 import sound
+import term
 from sim import SimDevice
 
 SOLO = os.environ.get("SOLO_PROGRAM") or str(ROOT / "tools/solo")   # or the one file tools/onefile.py makes
@@ -1077,6 +1081,71 @@ class Drawn(unittest.TestCase):
 
 # The pictures of the panels the sim isn't: a known picture packed as each
 # panel's buffer is (MyMeshScreenshot.h), unpacked by the tool.
+class RealPictures(unittest.TestCase):
+    """image.py: which terminals show pictures, and when one goes out."""
+
+    PIC = (4, 2, bytes(range(24)))
+
+    def test_what_the_terminal_said(self):
+        self.assertEqual(image.told("\x1b_Gi=31;OK\x1b\\\x1b[6;18;9t\x1b[?62;4;22cq"), (True, True, (9, 18), "q"))   # and a key typed
+        self.assertEqual(image.told("\x1b[?64;14c"), (False, False, None, ""))
+        self.assertEqual(image.told("\x1b_Gi=31;ENOTSUP:no\x1b\\\x1b[?1c"), (False, False, None, ""))
+
+    def test_which_ones(self):
+        def how(answer="", **env):
+            r, w = os.pipe()
+            os.write(w, answer.encode())
+            out = open(os.devnull, "w")
+            try:
+                with mock.patch.dict(os.environ, {"TERM": "xterm-256color", **env}, clear=True), mock.patch.object(sys, "__stdout__", out):
+                    return image.find(r)[0].how
+            finally:
+                os.close(r), os.close(w), out.close()
+        self.assertEqual(how("\x1b_Gi=31;OK\x1b\\\x1b[?62c"), "kitty")
+        self.assertEqual(how("\x1b[?62;4c", TERM_PROGRAM="iTerm.app"), "iterm")
+        self.assertEqual(how("\x1b[?62;4c", TERM_PROGRAM="vscode"), "iterm")
+        self.assertIsNone(how("\x1b[?1;2c", TERM_PROGRAM="vscode"))   # its pictures switched off
+        self.assertIsNone(how("\x1b[?62;4c"))
+        self.assertIsNone(how(""))   # no answer
+        self.assertIsNone(how("\x1b_Gi=31;OK\x1b\\\x1b[?62c", TMUX="/tmp/x"))
+        self.assertIsNone(how("\x1b_Gi=31;OK\x1b\\\x1b[?62c", SOLO_PICTURES="off"))
+        self.assertEqual(how(SOLO_PICTURES="kitty"), "kitty")
+
+    def test_its_shape(self):
+        p = image.Pictures("kitty", (8, 16))
+        self.assertEqual(p.fit(320, 240, 118, 36), (96, 36))
+        self.assertEqual(p.fit(128, 64, 60, 40), (60, 15))
+
+    def test_when_it_goes_out(self):
+        for how, start in (("kitty", "\x1b_Ga=T"), ("iterm", "\x1b]1337;File=")):
+            t, out = term.Term(), []
+            t.pictures = image.Pictures(how)
+            t.write, t.size = out.append, lambda: (40, 10)
+            frame = lambda lines, pic: (out.clear(), t.frame(lines, picture=pic and (5, 2, 8, 2, pic)), out[0])[2]
+            self.assertIn("\x1b[3;6H" + start, frame(["a"], self.PIC))
+            self.assertNotIn(start, frame(["b"], self.PIC))                 # a line beside it
+            self.assertIn(start, frame(["b", "", "left"], self.PIC))        # one it stands on
+            self.assertIn(start, frame(["b", "", "left"], (4, 2, bytes(24))))   # another picture
+            off = frame(["b", "", "left"], None)
+            self.assertNotIn(start, off)
+            self.assertIn("\x1b[2J", off)
+            self.assertEqual("a=d" in off, how == "kitty")
+            self.assertNotIn("a=d", frame(["c"], None))
+
+    def test_a_late_answer_is_no_key(self):
+        t = term.Term()
+        t.raw = "\x1b_Gi=31;OK\x1b\\\x1b[6;18;9t\x1b[?62;4cq"
+        self.assertEqual(t._next(), "q")
+
+    def test_sent_whole(self):
+        s = image.Pictures("kitty").show((200, 100, os.urandom(60000)), 25, 6)
+        parts = re.findall(r"\x1b_G([^;]*);([^\x1b]*)\x1b\\", s)
+        self.assertGreater(len(parts), 3)
+        self.assertTrue(all(len(d) <= 4096 for _, d in parts))
+        self.assertEqual([h[-3:] for h, _ in parts], ["m=1"] * (len(parts) - 1) + ["m=0"])
+        self.assertEqual(base64.b64decode("".join(d for _, d in parts))[:8], b"\x89PNG\r\n\x1a\n")
+
+
 class Pictures(unittest.TestCase):
     def check(self, w, h, kind, rot, buf):
         self.look(screenshot.to_image((kind, rot, w, h, bytes(buf))).convert("L"), w, h, rot)

@@ -13,6 +13,7 @@ import sys
 import time
 
 import draw
+import image
 
 WINDOWS = os.name == "nt"
 if WINDOWS:
@@ -27,6 +28,7 @@ NAMES = {"A": "up", "B": "down", "C": "right", "D": "left", "H": "home", "F": "e
          "1~": "home", "4~": "end", "7~": "home", "8~": "end", "3~": "del", "5~": "pgup", "6~": "pgdn"}
 WIN = {"H": "up", "P": "down", "M": "right", "K": "left", "G": "home", "O": "end", "I": "pgup", "Q": "pgdn", "S": "del"}
 CHARS = {"\r": "enter", "\n": "enter", "\x7f": "back", "\x08": "back", "\t": "tab", "\x1b": "esc", "\x15": "ctrl-u"}
+LATE = re.compile(r"\x1b_[^\x1b]*\x1b\\|\x1b\[\?[\d;]*c|\x1b\[6;\d+;\d+t")   # the terminal's answers (image.py), too late to count
 CSI = re.compile(r"\x1b(?:\[(<?)([0-9;]*)([A-Za-z~])|O([A-Z]))")
 
 
@@ -38,6 +40,8 @@ class Term:
     def __init__(self):
         self.raw = ""
         self.shown = None   # the last frame's lines and size
+        self.pictures = image.Pictures()   # what it takes of them (image.py)
+        self.placed = None   # the picture on it: where, its size, itself
         self.on = False
 
     # ── On and off ──
@@ -58,6 +62,7 @@ class Term:
         self.on = True
         # The other screen, no cursor, pastes marked as such.
         self.write("\x1b[?1049h\x1b[?25l\x1b[?2004h\x1b[2J")
+        self.pictures, self.raw = image.find(None if WINDOWS else self.fd)
         return self
 
     def __exit__(self, *exc):
@@ -65,7 +70,7 @@ class Term:
             return
         self.on = False
         self.mouse(False)
-        self.write("\x1b[?2004l\x1b[?25h\x1b[0m\x1b[?1049l")
+        self.write((self.pictures.gone() if self.placed else "") + "\x1b[?2004l\x1b[?25h\x1b[0m\x1b[?1049l")
         if WINDOWS:
             for h, mode in self.modes:
                 ctypes.windll.kernel32.SetConsoleMode(h, mode)
@@ -85,16 +90,25 @@ class Term:
         """(columns, rows)"""
         return shutil.get_terminal_size((80, 24))
 
-    def frame(self, lines, cursor=None):
-        """The whole screen: only the lines that changed go out. cursor: (column, row) of a field's."""
+    def frame(self, lines, cursor=None, picture=None):
+        """The whole screen: only the lines that changed go out. cursor: (column, row) of a field's.
+        picture: (column, row, columns, rows, (w, h, rgb)), over spaces of the lines."""
         cols, rows = self.size()
         lines = [draw.clip(s, cols) for s in lines[:rows]]
         lines += [""] * (rows - len(lines))
         old = self.shown if self.shown and self.shown[1] == (cols, rows) else None
-        out = "" if old else "\x1b[0m\x1b[2J"
+        out = ""
+        if self.placed and (not old or not picture or picture[:4] != self.placed[:4]):
+            out, old, self.placed = self.pictures.gone(), None, None   # the characters under it all anew
+        out += "" if old else "\x1b[0m\x1b[2J"
+        over = False   # a line the picture stands on was written: that wipes it
         for i, s in enumerate(lines):
             if not old or old[0][i] != s:
+                over = over or bool(picture) and picture[1] <= i < picture[1] + picture[3]
                 out += f"\x1b[{i + 1};1H\x1b[0m{s}\x1b[0m\x1b[K" if draw.width(s) < cols else f"\x1b[{i + 1};1H\x1b[0m{s}\x1b[0m"
+        if picture and (not self.placed or picture[4] is not self.placed[4] or over):
+            out += f"\x1b[{picture[1] + 1};{picture[0] + 1}H" + self.pictures.show(picture[4], picture[2], picture[3])
+            self.placed = picture
         out += f"\x1b[{cursor[1] + 1};{cursor[0] + 1}H\x1b[?25h" if cursor else "\x1b[?25l"
         self.shown = (lines, (cols, rows))
         self.write("\x1b[?2026h" + out + "\x1b[?2026l")   # all at once, where the terminal can
@@ -172,6 +186,10 @@ class Term:
             self.raw = s[stop + 6:]
             return Paste(s[6:stop])
         if s[0] == "\x1b":
+            m = LATE.match(s)
+            if m:
+                self.raw = s[m.end():]
+                return self._next()
             m = CSI.match(s)
             if not m:
                 if len(s) > 1 and s[1] not in "[O":   # Alt with a key: the key

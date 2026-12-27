@@ -11,7 +11,6 @@ import sys
 import zlib
 from datetime import datetime
 
-import draw
 import place
 import say
 from companion import connect, read_screen
@@ -125,8 +124,8 @@ def to_rgb(shot):
     return w, h, oled_to_rgb(buf, w, h)
 
 
-def png(w, h, rgb, scale=1):
-    """The picture as a PNG file's bytes, each pixel `scale` x `scale`."""
+def png(w, h, rgb, scale=1, quick=False):
+    """The picture as a PNG file's bytes, each pixel `scale` x `scale`. quick: larger, sooner."""
     rows = []
     for y in range(h):
         row = rgb[3 * w * y:3 * w * (y + 1)]
@@ -135,7 +134,7 @@ def png(w, h, rgb, scale=1):
         rows.append((b"\0" + row) * scale)
     chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w * scale, h * scale, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))
+            + chunk(b"IDAT", zlib.compress(b"".join(rows), 1 if quick else 9)) + chunk(b"IEND", b""))
 
 
 def to_image(shot, scale=1):
@@ -182,8 +181,8 @@ def cmd_screenshot(args):
         finally:
             say.done()
     if args.show:
-        cols, rows = draw.shutil.get_terminal_size((80, 24))
-        print("\n".join(draw.screen(*to_rgb(shot), cols, rows - 1)))
+        import image   # which needs this module
+        image.put(to_rgb(shot))
         if not args.out:
             return
     path = save(shot, args.out, args.scale)

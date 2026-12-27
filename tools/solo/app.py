@@ -69,6 +69,7 @@ class App(Views):
         self.dev = self.info = None
         self.about = {}
         self.picture = None
+        self.beside = None   # a list's side's picture, in it (as draw()'s)
         self.job_title = ""
         self.job_out = None
         self.last_folder = None
@@ -79,8 +80,9 @@ class App(Views):
         cols, rows = self.t.size()
         return cols, max(1, rows - 4)
 
-    def draw(self, title, body, hints, cursor=None):
-        """title over the body (its lines), the keys below. cursor: (column, line) in the body."""
+    def draw(self, title, body, hints, cursor=None, picture=None):
+        """title over the body (its lines), the keys below. cursor: (column, line) in the body.
+        picture: (column, line, columns, lines, (w, h, rgb)) over spaces in it."""
         cols, rows = self.t.size()
         head = paint(" ▌SOLO▐ ", AMBER, bold=True) + (paint(clean(title), WHITE, bold=True) if title else "")
         on = clean(self.about.get("name", "")) if self.dev else "no device"
@@ -94,7 +96,8 @@ class App(Views):
         while len(hints) > 1 and sum(width(k) + width(what) + 4 for k, what in hints) > cols:
             del hints[-2]   # too narrow for all of them: the way back stays
         lines.append(" " + "   ".join(paint(k, AMBER) + " " + paint(what, DIM) for k, what in hints))
-        self.t.frame(lines, (cursor[0], cursor[1] + 2) if cursor else None)
+        self.t.frame(lines, (cursor[0], cursor[1] + 2) if cursor else None,
+                     (picture[0], picture[1] + 2, *picture[2:]) if picture else None)
 
     def columns(self, left, right, wide):
         """Two bodies side by side, the left one `wide` columns."""
@@ -122,10 +125,12 @@ class App(Views):
             out = list_lines(rows, at, top, room, wide, min(labels, wide - 10))
             if not can:
                 out = ["", "  " + paint(empty, DIM)]
+            self.beside = None
             if both:
                 out = self.columns(out, side(at, cols - wide - 2, room) if can else [], wide + 2)
             self.draw(title, list(head) + out,
-                      ([("↑↓", "choose"), ("Enter", enter)] if can and enter else []) + [h for h in hints if can or h[0] not in ("D", "E")] + ([("Esc", esc)] if esc else []))
+                      ([("↑↓", "choose"), ("Enter", enter)] if can and enter else []) + [h for h in hints if can or h[0] not in ("D", "E")] + ([("Esc", esc)] if esc else []),
+                      picture=(wide + 2 + self.beside[0], len(head) + self.beside[1], *self.beside[2:]) if self.beside else None)
             k = self.t.key(wait)
             if k is None:
                 if idle and idle():
@@ -457,8 +462,14 @@ class App(Views):
         if a["clock"]:
             row("Clock", clean(a["clock"].split(",")[0]))
         if self.picture and rows - len(out) > 8:
-            pic = draw.screen(*self.picture, min(cols - 4, 100), rows - len(out) - 3)
-            wide = max(map(width, pic))
+            wide, high = min(cols - 4, 100), rows - len(out) - 3
+            if self.t.pictures.how:
+                wide, high = self.t.pictures.fit(*self.picture[:2], wide, high)
+                pic = [""] * high
+                self.beside = 1, len(out) + 2, wide, high, self.picture
+            else:
+                pic = draw.screen(*self.picture, wide, high)
+                wide = max(map(width, pic))
             out += ["", paint("╭" + "─" * wide + "╮", FAINT)] + [paint("│", FAINT) + pad(p, wide) + paint("│", FAINT) for p in pic]
             out.append(paint("╰" + "─" * wide + "╯", FAINT))
         return out
@@ -991,13 +1002,18 @@ class App(Views):
                     pic = screenshot.to_rgb(new)
                 shot = new
                 cols, rows = self.body_size()
-                lines = draw.screen(*pic, cols - 2, rows - 2)
-                wide = max(map(width, lines))
-                small = draw.screen_size(*pic[:2], cols - 2, rows - 2)[2] == "quad" and wide * 2 < pic[0]
+                real = self.t.pictures.how
+                if real:
+                    wide, high = self.t.pictures.fit(*pic[:2], cols - 2, rows - 2)
+                    lines = [" " * wide] * high
+                else:
+                    lines = draw.screen(*pic, cols - 2, rows - 2)
+                    wide = max(map(width, lines))
+                small = not real and draw.screen_size(*pic[:2], cols - 2, rows - 2)[2] == "quad" and wide * 2 < pic[0]
                 tip = paint(clip("Smaller letters in this window (Ctrl or Cmd with -) show more of it.", cols - 2), DIM) if small else ""
                 left, top = (cols - wide) // 2, max(0, (rows - len(lines) - 1) // 2)
                 self.draw("Live screen", [""] * top + [" " * left + s for s in lines] + ["", " " * left + paint(said, AMBER) if said else " " + tip],
-                          keys.get(mode, []) + [("S", "save a PNG"), ("Q", "back")])
+                          keys.get(mode, []) + [("S", "save a PNG"), ("Q", "back")], picture=(left, top, wide, len(lines), pic) if real else None)
                 if said and time.time() - fresh > 4:
                     said = ""
                 wait = 0.03 if mode == "touch" else 0.1

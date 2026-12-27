@@ -83,6 +83,12 @@ for. It works in any terminal of today (macOS, Linux, Windows Terminal), 80
 columns wide or more; from about 90 the pictures stand beside the lists.
 `NO_COLOR=1` leaves the colours out.
 
+The device's screen is a real picture, every pixel of it, in iTerm2, kitty,
+Ghostty, WezTerm, Konsole and VS Code's terminal (with
+`terminal.integrated.enableImages` on); elsewhere, and in tmux, it is drawn in
+characters. `SOLO_PICTURES=off` keeps the characters, `kitty` or `iterm` says
+which pictures the terminal takes when it isn't recognised.
+
 With a command it does that one thing, for a script or a quick look
 (`uv run tools/solo --help`, or `--help` after a command):
 
@@ -104,7 +110,7 @@ OLED of the Wio Tracker L1, the one-button Heltecs, the Muzi Base's square
 OLED, the Heltec T1's LCD, the L1's e-ink panels (2.13", 4.2", 4.26"), the
 T-Echo's and the Wio Tracker L2's colour touch screen. Its screen opens live,
 driven by the arrow keys or, on a one-button one, by Space (click) and Enter
-(held); the L2's by the mouse, in a window as large as you can make it. Settings, melodies, backups, routes: the menus work on it as
+(held); the L2's by the mouse, best in a terminal that shows [real pictures](#solo-on-a-computer). Settings, melodies, backups, routes: the menus work on it as
 on a real one, so a backup can be looked into here before it goes on a device.
 The radio hears nobody. With its GPS on it walks round the main square of
 Kraków, for trails, the compass and the L2's map, whose tiles come over this
@@ -226,7 +232,7 @@ uv run tools/solo lang delete          # English again
 `tools/solo` is a folder Python runs as it is: `__main__.py` has the commands,
 `app.py` the menus, `views.py` their larger screens (a conversation, the melody
 and route editors), `term.py` the keys and the screen, `draw.py` the pictures
-in characters, `say.py` what a long job says meanwhile. The work is in
+in characters, `image.py` the real ones, `say.py` what a long job says meanwhile. The work is in
 `config.py` (backup, settings, melodies, waypoints), `route.py`, `trail.py`,
 `chats.py`, `langpack.py`, `screenshot.py`, `sound.py` (a melody played here) and
 `console.py`, over `companion.py` (and `ble.py`, the same over Bluetooth): the
