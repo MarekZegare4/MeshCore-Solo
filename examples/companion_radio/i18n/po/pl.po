@@ -3563,7 +3563,7 @@ msgstr "Ta sama godzina w obu = bez ciszy."
 #: examples/companion_radio/ui-lvgl/BotScreen.h:319
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:537
 #: examples/companion_radio/ui-lvgl/MapScreen.h:1691
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:329
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:332
 msgid "Done"
 msgstr "Gotowe"
 
@@ -4324,7 +4324,7 @@ msgstr "Brak pamięci (zadanie wysyłania)"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:276
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:283
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:237
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:240
 msgid "WiFi: can't connect"
 msgstr "WiFi: nie można połączyć"
 
@@ -6313,8 +6313,8 @@ msgstr "Zapisano trails/%s"
 #: examples/companion_radio/ui-lvgl/NavMap.h:1591
 #: examples/companion_radio/ui-lvgl/NavMap.h:1640
 #: examples/companion_radio/ui-lvgl/NavMap.h:1698
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:266
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:271
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:269
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:274
 msgid "Can't write to the SD card"
 msgstr "Nie można zapisać na karcie SD"
 
@@ -8700,84 +8700,84 @@ msgstr "Zegar ustawiony z sieci"
 msgid "Clock checked: on time"
 msgstr "Zegar sprawdzony: zgodny"
 
-#: examples/companion_radio/ui-lvgl/map/AreaStore.h:52
+#: examples/companion_radio/ui-lvgl/map/AreaStore.h:55
 #, c-format
 msgid "Area %d"
 msgstr "Obszar %d"
 
-#: examples/companion_radio/ui-lvgl/map/AreaStore.h:254
+#: examples/companion_radio/ui-lvgl/map/AreaStore.h:257
 msgid "Area"
 msgstr "Obszar"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:145
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:148
 msgid "The server has no finer zoom: zoom out"
 msgstr "Serwer nie ma dokładniejszej mapy: oddal widok"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:165
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:168
 msgid "Area too large: use the PC tool"
 msgstr "Za duży obszar: użyj programu na komputerze"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:188
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:191
 msgid "Cancelled"
 msgstr "Przerwane"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:248
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:251
 msgid "Request hung (60 s)"
 msgstr "Brak odpowiedzi (60 s)"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:256
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:259
 msgid "server didn't send a tile"
 msgstr "serwer nie przysłał kafelka"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:262
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:265
 msgid "Trails: a damaged tile"
 msgstr "Szlaki: uszkodzony kafelek"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:270
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:273
 msgid "Server sends a placeholder (blocked / key?)"
 msgstr "Serwer wysyła zaślepkę (blokada albo klucz?)"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:278
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:281
 msgid "server refused (403)"
 msgstr "serwer odmówił (403)"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:278
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:281
 msgid "download failed"
 msgstr "pobieranie nieudane"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:280
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:283
 #, c-format
 msgid "Trails: %s"
 msgstr "Szlaki: %s"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:283
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:286
 msgid "Server refused (403)"
 msgstr "Serwer odmówił (403)"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:304
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:307
 #, c-format
 msgid "%s - retrying"
 msgstr "%s - ponawiam"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:323
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:326
 #, c-format
 msgid "Retrying %u missing tiles (%d of %d)"
 msgstr "Ponawiam brakujące kafelki: %u (%d z %d)"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:328
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:331
 #, c-format
 msgid "Done, %lu missing - download again"
 msgstr "Gotowe, brakuje %lu - pobierz ponownie"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:343
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:346
 msgid "Out of memory (download task)"
 msgstr "Brak pamięci (pobieranie)"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:568
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:571
 msgid "Server not answering - resume later"
 msgstr "Serwer nie odpowiada - wznów później"
 
-#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:576
+#: examples/companion_radio/ui-lvgl/map/TileDownloader.h:579
 #, c-format
 msgid " - pause %lus"
 msgstr " - przerwa %lus"

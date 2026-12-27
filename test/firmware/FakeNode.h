@@ -16,6 +16,7 @@
 
 #include "Harness.h"
 
+#include <algorithm>
 #include <Identity.h>
 #include <Packet.h>
 #include <Utils.h>
@@ -158,7 +159,7 @@ public:
     mesh::Packet p;
     p.header = (PAYLOAD_TYPE_ADVERT << PH_TYPE_SHIFT) | ROUTE_TYPE_FLOOD;
     p.path_len = (uint8_t)by.size();
-    memcpy(p.path, by.data(), by.size());
+    std::copy(by.begin(), by.end(), p.path);
     int len = 0;
     memcpy(&p.payload[len], _id.pub_key, PUB_KEY_SIZE); len += PUB_KEY_SIZE;
     const uint32_t ts = deviceTime() + ++_sent;
@@ -326,7 +327,7 @@ private:
     p.path_len = 0;
     if (flood) {
       p.path_len = pathLen(*flood);
-      memcpy(p.path, flood->data(), flood->size());
+      std::copy(flood->begin(), flood->end(), p.path);
     }
     p.payload[0] = _dev_pub[0];
     p.payload[1] = _id.pub_key[0];
@@ -372,7 +373,7 @@ public:
     mesh::Packet p;
     p.header = (type << PH_TYPE_SHIFT) | ROUTE_TYPE_FLOOD;
     p.path_len = (uint8_t)path.size();
-    memcpy(p.path, path.data(), path.size());
+    std::copy(path.begin(), path.end(), p.path);
     p.payload[0] = _ch.hash[0];
     p.payload_len = 1 + mesh::Utils::encryptThenMAC(_ch.secret, &p.payload[1], d.data(), (int)d.size());
     uint8_t raw[MAX_TRANS_UNIT + 8];

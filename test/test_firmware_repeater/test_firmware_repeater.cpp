@@ -18,7 +18,7 @@ mesh::Packet packet(uint8_t type, uint8_t route, const Bytes& path = {}, int has
   mesh::Packet p;
   p.header = (type << PH_TYPE_SHIFT) | route;
   p.path_len = (uint8_t)(((hash_size - 1) << 6) | (path.size() / hash_size));
-  memcpy(p.path, path.data(), path.size());
+  std::copy(path.begin(), path.end(), p.path);
   memset(p.payload, 0x55, 40);
   p.payload[1] = ++others;
   p.payload_len = 40;

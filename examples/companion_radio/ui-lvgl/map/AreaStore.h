@@ -31,6 +31,9 @@ public:
   enum : uint8_t { F_TRAILS = 1, F_COMPLETE = 2 };
 
   explicit AreaStore(const char* root) : _root(root) {}
+  ~AreaStore() { free(_others); }
+  AreaStore(const AreaStore&) = delete;
+  AreaStore& operator=(const AreaStore&) = delete;
   void setRoot(const char* root) { if (_root != root) { _root = root; _loaded = false; } }   // another base layer
 
   int count() { load(); return _n; }

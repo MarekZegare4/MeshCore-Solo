@@ -92,6 +92,9 @@ public:
   static const int RETRY_ROUNDS = 3;         // goes at the tiles that failed, after the first pass
 
   explicit TileDownloader(const char* root) : _root(root) {}
+  ~TileDownloader() { free(_fl); }
+  TileDownloader(const TileDownloader&) = delete;
+  TileDownloader& operator=(const TileDownloader&) = delete;
   // Another base layer: its folder, its server. Not while a job runs (the caller checks).
   void setLayer(uint8_t layer) {
     if (active()) return;
