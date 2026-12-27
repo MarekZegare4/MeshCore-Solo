@@ -504,7 +504,7 @@ public:
 
   // Companion CLI (MyMeshCli.h): CMD_RUN_CLI_COMMAND's text in, the reply out.
   bool handleCliCommand(const char* command, char* reply, int n);
-  // "optsall" (MyMeshCli.h): every setting's opts, a frame each, straight out.
+  // "optsall" (MyMeshCli.h): every setting's opts, a frame each, as the link takes them.
   void cliStreamOpts(const char* tag);   // tag: "xx|" before each frame, or null
   // A command from a contact over the mesh (remote CLI) is being run: what
   // only the owner may do (read and send messages) is refused for it.
@@ -863,6 +863,19 @@ private:
   uint8_t _listing_turn = 0;   // the next to send a contact, in turn
   ContactListing* listingOf(int target);
   bool anyListing() const;
+  // "optsall" on its way (MyMeshCli.h), one for each link that asked.
+  struct OptsStream {
+    int target = -1;           // the link, as ContactListing's
+    int16_t next = 0;          // the next "optsat"
+    int16_t keys = 0;          // sent so far
+    char tag[4] = "";          // "xx|", or none
+    char value_of[32] = "";    // the key just sent, its value next
+    bool active = false;
+  };
+  static const int OPTS_FRAMES_PER_LOOP = 8;   // USB takes them as they come: the loop goes on between
+  OptsStream _opts_streams[CONTACT_LISTINGS];
+  void optsPump();
+  bool optsNextFrame(OptsStream& s);
   uint32_t _active_ble_pin;
   bool _cli_rescue;
   // The CLI batch (savePrefs above): open, inside a CLI command, a save held

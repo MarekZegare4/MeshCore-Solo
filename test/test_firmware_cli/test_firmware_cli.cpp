@@ -11,6 +11,7 @@
 #include "../../examples/companion_radio/ui-core/UiCore.h"
 #include "../../examples/companion_radio/ui-core/SoundControl.h"
 #include "../../examples/companion_radio/i18n/I18n.h"   // the screen's language beside the console's
+#include <helpers/MultiSerialInterface.h>
 
 // The settings console (ui-core/SettingsCli.h) on the whole firmware
 // (test/firmware/Harness.h): what the configurator and hwtest ask of it.
@@ -19,6 +20,7 @@ using namespace fw;
 
 extern MyMesh the_mesh;
 extern UITask ui_task;
+extern MultiSerialInterface interface_manager;
 
 static std::string prefsFile() { return readFile("/prefs.json"); }
 
@@ -141,6 +143,102 @@ TEST(SettingsCli, OptsAllStreamsEveryKey) {
     if (one == "No more keys") break;
     EXPECT_EQ(one, "-") << at;
   }
+}
+
+// A Bluetooth link as the ESP32's: 4 frames wait, one goes a pass, a write
+// with no room is refused. `held`: nothing goes at all.
+struct NarrowLink : BaseSerialInterface {
+  std::vector<Frame> waiting, sent;
+  Frame in;
+  int refused = 0;
+  bool held = false;
+  void enable() override { }
+  void disable() override { }
+  bool isEnabled() const override { return true; }
+  bool isConnected() const override { return true; }
+  bool isWriteBusy() const override { return !waiting.empty(); }
+  bool canWriteFrame() const override { return waiting.size() < 4; }
+  size_t writeFrame(const uint8_t src[], size_t len) override {
+    if (!canWriteFrame()) { refused++; return 0; }
+    waiting.emplace_back(src, src + len);
+    return len;
+  }
+  size_t checkRecvFrame(uint8_t dest[]) override {
+    if (!waiting.empty() && !held) { sent.push_back(waiting[0]); waiting.erase(waiting.begin()); }
+    const size_t n = in.size();
+    std::copy(in.begin(), in.end(), dest);
+    in.clear();
+    return n;
+  }
+};
+
+static std::vector<std::string> optsAllOf(const std::vector<Frame>& frames) {
+  std::vector<std::string> v;
+  for (const Frame& f : frames) if (!f.empty() && f[0] == RESP_CLI_REPLY) v.push_back(text(f));
+  return v;
+}
+
+// Bluetooth holds a few frames: "optsall" goes out as it takes them. Written
+// all at once it ended after the first 4 (nRF52: 12), with no "end".
+TEST(SettingsCli, OptsAllComesWholeOverBluetooth) {
+  auto done = [](const Frame& r) { return r[0] == RESP_CLI_REPLY && startsWith(text(r), "> end "); };
+  const auto usb = optsAllOf(roundTrip(cliFrame("optsall"), done));
+  ASSERT_GT(usb.size(), 100u);
+
+  NarrowLink ble;
+  ASSERT_TRUE(interface_manager.addInterface(InterfaceType::Bluetooth, &ble));
+  ble.in = cliFrame("optsall");
+  for (int i = 0; i < 3; i++) loop();
+  // USB asks for the same meanwhile: each link gets its own, whole.
+  const auto beside = optsAllOf(roundTrip(cliFrame("optsall"), done));
+  for (int i = 0; i < 1000 && (ble.sent.empty() || !done(ble.sent.back())); i++) loop();
+  EXPECT_EQ(ble.refused, 0);
+  EXPECT_EQ(optsAllOf(ble.sent), usb);
+  EXPECT_EQ(beside, usb);
+
+  // Asked with a tag: on every frame.
+  ble.sent.clear();
+  ble.in = cliFrame("k7|optsall");
+  for (int i = 0; i < 1000 && (ble.sent.empty() || !startsWith(text(ble.sent.back()), "k7|> end ")); i++) loop();
+  ASSERT_EQ(ble.sent.size(), usb.size());
+  for (size_t i = 0; i < usb.size(); i++) {
+    const std::string got = text(ble.sent[i]);
+    if (got.size() > 4 && got.compare(got.size() - 4, 4, "|...") == 0)   // the tag's room: a choice fewer may fit
+      EXPECT_EQ(got.substr(3, got.size() - 6), usb[i].substr(0, got.size() - 6));
+    else EXPECT_EQ(got, "k7|" + usb[i]);
+  }
+
+  // The link gone half-way: the rest doesn't go to another.
+  ble.sent.clear();
+  ble.in = cliFrame("optsall");
+  for (int i = 0; i < 5; i++) loop();
+  interface_manager.removeInterface(&ble);
+  static uint8_t out[65536];
+  sim_frame_recv(out, sizeof(out));
+  for (int i = 0; i < 50; i++) loop();
+  EXPECT_EQ(sim_frame_recv(out, sizeof(out)), 0);
+  EXPECT_FALSE(the_mesh.appFramesPending());
+}
+
+// Asked again before it ended (the page gave up and tried anew): from the
+// start, after what the link still held of the first.
+TEST(SettingsCli, OptsAllAskedAgainStartsOver) {
+  NarrowLink ble;
+  ASSERT_TRUE(interface_manager.addInterface(InterfaceType::Bluetooth, &ble));
+  ble.in = cliFrame("optsall");
+  for (int i = 0; i < 20; i++) loop();
+  ASSERT_FALSE(startsWith(text(ble.sent.back()), "> end "));
+  ble.sent.clear();
+  ble.in = cliFrame("optsall");
+  for (int i = 0; i < 1000 && (ble.sent.empty() || !startsWith(text(ble.sent.back()), "> end ")); i++) loop();
+  interface_manager.removeInterface(&ble);
+  const std::string first = cli("optsat 0");
+  size_t at = 0;
+  while (at < ble.sent.size() && text(ble.sent[at]) != first) at++;
+  EXPECT_LE(at, 5u) << "the first run went on";
+  int keys = 0;
+  for (; at < ble.sent.size(); at++) keys += text(ble.sent[at])[0] == '@';
+  EXPECT_EQ(text(ble.sent.back()), "> end " + std::to_string(keys));
 }
 
 // ── Schema keys ─────────────────────────────────────────────────────────────

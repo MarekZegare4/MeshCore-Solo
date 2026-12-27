@@ -520,47 +520,82 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
 // a frame each -- "@key > page/SECTION|label|value|choices" -- and after a
 // text's, list's or pick's ("#text", "#list", "#pick" as its value) its value
 // as "get" gives it: "=key value". Then "> end <keys>". The configurator's
-// whole Settings in one ask, not two hundred. A frame that doesn't go (the
-// host not reading) ends it with no "end": the host asks key by key. A tag
-// ("xx|optsall") comes back before each frame, as with any command.
+// whole Settings in one ask, not two hundred. The frames go out over loop()
+// passes, as the link has room (optsPump): Bluetooth queues only a few. One
+// that still doesn't go (the host not reading) ends it with no "end": the
+// host asks key by key. A tag ("xx|optsall") comes back before each frame, as
+// with any command.
 void MyMesh::cliStreamOpts(const char* tag) {
-  const int t = tag ? 3 : 0;
+  const int target = _serial->replyTarget();
+  OptsStream* s = nullptr;
+  for (OptsStream& o : _opts_streams)   // this link's own (asked again: from the start), else a free one
+    if (o.active && o.target == target) s = &o;
+  for (OptsStream& o : _opts_streams)
+    if (!s && !o.active) s = &o;
+  if (!s) return;   // one a link: can't be
+  *s = OptsStream();
+  s->active = true;
+  s->target = target;
+  if (tag) memcpy(s->tag, tag, 3);
+  optsPump();   // the first ones now
+}
+
+// From loop(): what the links take now of the settings asked for.
+void MyMesh::optsPump() {
+  const int prev_target = _serial->replyTarget();
+  for (OptsStream& s : _opts_streams) {
+    if (!s.active) continue;
+    if (s.target >= 0 && !_serial->isTargetUsable(s.target)) { s.active = false; continue; }   // its link turned off
+    _serial->setReplyTarget(s.target);
+    for (int n = 0; s.active && n < OPTS_FRAMES_PER_LOOP && _serial->canWriteFrame(); n++)
+      if (!optsNextFrame(s)) s.active = false;
+  }
+  _serial->setReplyTarget(prev_target);
+}
+
+// The stream's next frame, out. False: that was the last, or it didn't go.
+bool MyMesh::optsNextFrame(OptsStream& s) {
+  const int t = strlen(s.tag);
   char* reply = (char*)&out_frame[1];
   char* body = reply + t;   // after the tag
   const int n = MAX_FRAME_SIZE - 1;
   out_frame[0] = RESP_CODE_CLI_REPLY;
   auto send = [&]() { return _serial->writeFrame(out_frame, 1 + strlen(reply)) > 0; };
   char cmd[48];
-  int keys = 0;
-  for (int i = 0;; i++) {
-    snprintf(cmd, sizeof(cmd), "%.*soptsat %d", t, tag ? tag : "", i);
-    reply[0] = 0;
-    if (!handleCliCommand(cmd, reply, n)) {   // no settings keys here (no UI)
-      if (!i) { snprintf(body, n - t, "Unknown command"); send(); return; }
-      break;
-    }
-    if (body[0] == '-') continue;   // not on this board
-    if (body[0] != '@') break;      // "No more keys"
-    keys++;
-    // The key, and whether its value (the third field) is one "get" gives.
-    const char* sp = strchr(body, ' ');
-    if (!sp || sp - body - 1 >= 32) continue;
-    char key[32];
-    memcpy(key, body + 1, sp - body - 1);
-    key[sp - body - 1] = 0;
-    const char* v = strchr(sp, '|');
-    if (v) v = strchr(v + 1, '|');
-    const bool more = v && v[1] == '#';
-    if (!send()) return;
-    if (!more) continue;
-    snprintf(cmd, sizeof(cmd), "get %s", key);
-    int o = snprintf(body, n - t, "=%s ", key);
+  if (s.value_of[0]) {   // the value of the key just sent
+    snprintf(cmd, sizeof(cmd), "get %s", s.value_of);
+    memcpy(reply, s.tag, t);
+    const int o = snprintf(body, n - t, "=%s ", s.value_of);
+    s.value_of[0] = 0;
     char* at = body + o;
     at[0] = 0;
     handleCliCommand(cmd, at, n - t - o);
     if (at[0] == '>' && at[1] == ' ') memmove(at, at + 2, strlen(at + 2) + 1);
-    if (!send()) return;
+    return send();
   }
-  snprintf(body, n - t, "> end %d", keys);
+  for (;;) {
+    snprintf(cmd, sizeof(cmd), "%soptsat %d", s.tag, s.next++);
+    reply[0] = 0;
+    if (!handleCliCommand(cmd, reply, n)) {   // no settings keys here (no UI)
+      snprintf(body, n - t, "Unknown command");
+      send();
+      return false;
+    }
+    if (body[0] == '-') continue;   // not on this board
+    if (body[0] != '@') break;      // "No more keys"
+    s.keys++;
+    // The key, and whether its value (the third field) is one "get" gives.
+    const char* sp = strchr(body, ' ');
+    if (!sp || sp - body - 1 >= (int)sizeof(s.value_of)) continue;
+    const char* v = strchr(sp, '|');
+    if (v) v = strchr(v + 1, '|');
+    if (v && v[1] == '#') {
+      memcpy(s.value_of, body + 1, sp - body - 1);
+      s.value_of[sp - body - 1] = 0;
+    }
+    return send();
+  }
+  snprintf(body, n - t, "> end %d", s.keys);
   send();
+  return false;
 }

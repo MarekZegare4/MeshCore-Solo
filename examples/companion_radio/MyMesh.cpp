@@ -3272,6 +3272,7 @@ void MyMesh::loop() {
 #ifdef ENABLE_SCREENSHOT
   shotPump();
 #endif
+  optsPump();
 
   // APC: a tracked channel/flood send that no repeater echoed within the window is
   // treated as a lost confirmation → ramp power up (lets channel sends recover).
@@ -3441,6 +3442,8 @@ bool MyMesh::appFramesPending() const {
 #ifdef ENABLE_SCREENSHOT
   if (shotPending()) return true;   // MyMeshScreenshot.h: chunks as the link takes them
 #endif
+  for (const OptsStream& o : _opts_streams)
+    if (o.active) return true;     // MyMeshCli.h: a few settings a pass
   return anyListing();             // checkSerialInterface(): a contact a pass
 }
 
