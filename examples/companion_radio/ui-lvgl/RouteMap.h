@@ -2,7 +2,7 @@
 // Planned routes on the L2 (../PlannedRoute.h, ui-core/RouteGuide.h): Map
 // tools > Route. The list of routes on the device, Follow / Follow reversed /
 // Delete, and Import from the SD card (a .gpx in /routes or the card's top
-// folder, ui-core/GpxImport.h) -- or over USB from the site / tools/route.py.
+// folder, ui-core/GpxImport.h) -- or over USB from the site / tools/solo/route.py.
 //
 // Following: the guide's target is the navigation bar's (after a track back,
 // before the Locator's), with the distance left on the route in its title and

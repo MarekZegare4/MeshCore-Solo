@@ -8,6 +8,7 @@ its files between starts, and frames can be lost on the way.
 """
 
 import os
+import select
 import subprocess
 import sys
 import tempfile
@@ -35,7 +36,8 @@ class SimDevice:
         self.port = os.ttyname(self._slave)
         self._closing = False
         self._start()
-        threading.Thread(target=self._to_device, daemon=True).start()
+        self._in = threading.Thread(target=self._to_device, daemon=True)
+        self._in.start()
         self._out = threading.Thread(target=self._from_device, daemon=True)
         self._out.start()
 
@@ -47,6 +49,8 @@ class SimDevice:
     def _to_device(self):
         while not self._closing:
             try:
+                if not select.select([self._master], [], [], 0.1)[0]:
+                    continue
                 data = os.read(self._master, 4096)
             except OSError:
                 return
@@ -95,8 +99,9 @@ class SimDevice:
         self._closing = True
         self._proc.kill()
         self._out.join(5)
+        self._in.join(5)   # a port being read can't be closed: it would wait for good
+        os.close(self._master)   # before the slave, which waits for what it still holds to be read
         os.close(self._slave)
-        os.close(self._master)
         if self._tmp:
             self._tmp.cleanup()
 

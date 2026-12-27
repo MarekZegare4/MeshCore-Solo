@@ -5,7 +5,7 @@
 
 // A backup of the whole device made on the device (MyMeshBackup.h, the L2's
 // Settings > Backup) in the configurator's file (ui-core/BackupFile.h): the
-// encryption against RFC 7914's vectors and a file tools/config.py sealed,
+// encryption against RFC 7914's vectors and a file tools/solo/config.py sealed,
 // the JSON reader, and the whole firmware saved, changed and put back.
 
 using namespace fw;
@@ -104,7 +104,7 @@ TEST(BackupCrypt, Base64BothWays) {
   EXPECT_EQ(bkcrypt::b64decode("Zm9*", 4, small, sizeof(small)), -1);   // not base64
 }
 
-// A file tools/config.py sealed (seal(), 1000 rounds so the test is quick):
+// A file tools/solo/config.py sealed (seal(), 1000 rounds so the test is quick):
 // opened here, the inner JSON as it went in.
 TEST(BackupFile, OpensAFileTheConfiguratorSealed) {
   std::string f = R"({"format": "meshcore-solo-config", "version": 2, "saved": "2026-12-21T10:00:00.000Z", "device": {"board": "Test", "firmware": "t"}, "name": "Zażółć", "encrypted": {"kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": 1000, "salt": "kQ51MPH8sEex0aeWK5wFHQ=="}, "cipher": {"name": "AES-GCM", "iv": "TG0rEgRq6yti8LEJ"}, "data": "HjI79ffGmDDJq/4gjQFO18+N2TJOjk0mf/52xlK1BOI42fS0mxJLPVMQbtZbMalohiL8ZQeoPJ4N64uzFl7iN+lD+Xan1e7bY0joGJrnf2aCDPK+EY76yxdgJEo5g5V5txEczWhVum1WU2I+YS0o+fJ9F49/p0xNxEzdh2tRqdWC6AAb7i6Fj287Wrf1FO45IH6s3kUhOJxAZizDh56H68XZ0uiEQueWmLr4Uxgay01Nb0om9TqlPd8DiyGmXVLDar0992c="}})";
@@ -327,7 +327,7 @@ TEST(Backup, SealedHoldsTheKeyAndOpensWithItsPassword) {
   EXPECT_EQ(bkfile::peek(file.data(), file.size(), h), bkfile::NEED_PASSWORD);
   EXPECT_STREQ(h.name, "Sim");
   EXPECT_EQ(file.find("\"contacts\""), std::string::npos);   // nothing in the clear
-  std::ofstream(std::string(DATA) + "/sealed-backup.json") << file;   // for tools/config.py to open (by hand)
+  std::ofstream(std::string(DATA) + "/sealed-backup.json") << file;   // for tools/solo/config.py to open (by hand)
 
   std::string wrong = file;
   char* inner;

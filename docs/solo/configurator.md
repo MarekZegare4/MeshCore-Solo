@@ -162,7 +162,7 @@ identity key, the WiFi and the room passwords); the key takes a few seconds to w
 out. A file of `/backup` tapped opens the same choice of parts as here (an
 encrypted one with the password typed in the field), then **Restore** twice;
 restart afterwards. Files go both ways: one saved on the card opens in the
-configurator and `tools/config.py`, and theirs copied into `/backup` (over
+configurator and `tools/solo`, and theirs copied into `/backup` (over
 USB, Settings › Storage lends the card to a computer) show on the device.
 
 ## Without a browser
@@ -170,12 +170,15 @@ USB, Settings › Storage lends the card to a computer) show on the device.
 The same from a terminal, with [uv](https://docs.astral.sh/uv/), in the
 firmware's repository:
 
-| Script | Does |
-| ------ | ---- |
-| `tools/config.py` | The same backup to a `.json` and back, encrypted too (`export -e`), a melody from RTTTL, Home's pages, waypoints from a GPX |
-| `tools/route.py` | Send, list and delete routes |
-| `tools/trail_export.py` | Save the trail being recorded, or a saved one, as GPX |
-| `tools/screenshot.py` | Screenshots |
-| `tools/console.py` | The console |
+```sh
+uv run tools/solo
+```
 
-[`tools/README.md`](../../tools/README.md) has their options.
+It finds the device over USB and opens menus to go through with the arrow
+keys: the settings, the backup and back (the same files), trails and routes
+drawn on a map with their height profile, the nodes around, melodies, the
+device's screen live, the console. A command after it does one thing, for a
+script: `uv run tools/solo backup -e`, `trail saved -o hike.gpx`,
+`route send walk.gpx`, `get radio`.
+
+[`tools/README.md`](../../tools/README.md) has the rest.

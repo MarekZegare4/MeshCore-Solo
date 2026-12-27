@@ -28,9 +28,11 @@ round, a reading and its change from the first.
 
 import argparse
 import csv
+import os
 import sys
 import time
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "solo"))
 from companion import Cli, DeviceError, connect, read_screen
 
 FIELDS = ["psram_free", "psram_total", "psram_low", "psram_big", "blocks_used", "blocks_free",

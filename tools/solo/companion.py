@@ -70,17 +70,22 @@ def cli_frame(cmd):
     return bytes([CMD_RUN_CLI]) + b
 
 
-def find_port():
-    """The first port that looks like a Solo device (Seeed / Espressif / M5 USB), else any ACM/usbmodem."""
-    ports = list(serial.tools.list_ports.comports())
-    for p in ports:
+def find_ports():
+    """The ports a Solo device may be on, [(port, what it calls itself)]: first those that look like
+    one (Seeed / Espressif / M5 USB), then any ACM/usbmodem."""
+    likely, others = [], []
+    for p in serial.tools.list_ports.comports():
         desc = f"{p.description} {p.manufacturer or ''}".lower()
+        row = (p.device, p.product or p.description or "")
         if any(k in desc for k in ("wio", "seeed", "espressif", "m5stack", "heltec", "tracker")):
-            return p.device
-    for p in ports:
-        if "ACM" in p.device or "usbmodem" in p.device or p.device.startswith("COM"):
-            return p.device
-    return None
+            likely.append(row)
+        elif "ACM" in p.device or "usbmodem" in p.device or p.device.startswith("COM"):
+            others.append(row)
+    return likely + others
+
+
+def find_port():
+    return next((port for port, _ in find_ports()), None)
 
 
 class Companion:
@@ -126,7 +131,8 @@ class Companion:
         return self
 
     def __exit__(self, *a):
-        self.close()
+        if self is not (_held and _held[0]):
+            self.close()
 
     def send(self, payload: bytes):
         self.ser.write(bytes([FRAME_OUT]) + struct.pack("<H", len(payload)) + payload)
@@ -279,8 +285,24 @@ def trail_put(dev, secs, points):
         raise
 
 
-def connect(port=None):
-    """(device, device_info()) of a Solo with a console; exits with the reason when there's none."""
+_held = None   # (device, device_info()): what connect() gives while the menus keep it open
+
+
+def hold(dev=None, info=None):
+    """Keep this connection for every connect() and `with` from now on; without one, let go of it."""
+    global _held
+    old, _held = _held, None
+    if old and old[0] is not dev:
+        old[0].close()
+    if dev:
+        _held = (dev, info)
+
+
+def connect(port=None, console=True):
+    """(device, device_info()) of a Solo; exits with the reason when there's none. console: only
+    one that has a console (2.0)."""
+    if _held:
+        return _held
     # An ESP32-C3/C6's own USB port restarts the chip as it opens, and on macOS
     # the port can go and come back meanwhile: it's waited for, once.
     for tries in range(2):
@@ -299,7 +321,7 @@ def connect(port=None):
     except DeviceError as e:
         dev.close()
         sys.exit(f"The device didn't answer ({e}). Is the phone app connected over Bluetooth?")
-    if info["proto"] < CLI_MIN_VER:
+    if console and info["proto"] < CLI_MIN_VER:
         dev.close()
         sys.exit("This firmware has no console: it needs Solo 2.0 or newer.")
     return dev, info
@@ -349,7 +371,7 @@ def un_delta(d, last):
 
 
 def read_screen(dev, rle=False, cmd=CMD_GET_SCREENSHOT, code=RESP_SCREENSHOT, timeout=8.0, live=False, last=None):
-    """(type, rotation, w, h, bytes) of the screen (screenshot.py makes a picture
+    """(type, rotation, w, h, bytes) of the screen (screenshot.py makes the picture
     of it), or None without screenshots. rle: asked for RLE (2.4), which a colour
     screen answers as type 3 -- returned decoded, as type 2. live (2.6): asked as
     the configurator's live view does, `last` the answer before: when the screen

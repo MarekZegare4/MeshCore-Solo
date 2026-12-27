@@ -15,7 +15,7 @@
 # Test files are removed at the end; flash the release build back after.
 import sys, os, time, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import hwtest
+import hwtest   # tools/solo on the path too
 from hwtest import wait_port
 from companion import DeviceError
 import serial

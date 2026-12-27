@@ -1,16 +1,8 @@
-#!/usr/bin/env python3
 """
 The device's language pack over USB: which one it has, put one on, take it
 off. The same as the Solo site's configurator does (CMD_LANG). The pack is
 made here from examples/companion_radio/i18n/po/<code>.po (tools/i18n.py) or
 read from a file `tools/i18n.py pack` wrote.
-
-Usage:
-    uv run tools/langpack.py info
-    uv run tools/langpack.py put pl                 # made from po/pl.po now
-    uv run tools/langpack.py put build/i18n/lang-pl.bin
-    uv run tools/langpack.py delete                 # English again
-    uv run tools/langpack.py --port /dev/cu.usbmodem1101 info
 
 Firmware side: examples/companion_radio/MyMeshLang.h and i18n/LangPack.h.
 Needs a firmware with language packs: an ESP32 board flashed once over USB
@@ -18,14 +10,15 @@ with the full image (the "lang" partition comes with it), or an nRF52 board
 with QSPI flash (the L1s, Watch13, GAT562 30S, T-Echo), where the pack is a file.
 """
 
-import argparse
 import os
 import struct
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from companion import Companion, DeviceError
+import say
+from companion import DeviceError, connect
+
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # i18n.py, of the repository
 
 CMD_LANG = 0x7C
 INFO, BEGIN, DATA, END, DELETE, ABORT = range(6)
@@ -44,9 +37,24 @@ def dev_info(dev):
             "id": lid, "count": count, "size": size, "made": made, "code": code, "name": name}
 
 
+def texts():
+    """tools/i18n.py, which makes the packs from the repository's translations."""
+    if not os.path.exists(os.path.join(TOOLS, "i18n.py")):
+        raise SystemExit("Making a pack needs the whole repository; a pack file works without it.")
+    if TOOLS not in sys.path:
+        sys.path.append(TOOLS)
+    import i18n
+    return i18n
+
+
+def languages():
+    """[(code, name, texts translated, texts)] of the repository's translations."""
+    return [(c, name, done, total) for _, c, _, name, _, done, total in texts().language_rows([])]
+
+
 def make(code):
     """The pack for po/<code>.po, as tools/i18n.py pack writes it."""
-    import i18n
+    i18n = texts()
     errors = []
     for lid, c, rule, name, rows, done, total in i18n.language_rows(errors):
         if c == code:
@@ -92,39 +100,25 @@ def describe(i):
     return f"{i['name']} ({i['code']}), {i['count']} texts, {i['size']} bytes, made {made}"
 
 
-def main():
-    ap = argparse.ArgumentParser(description="The device's language pack over USB")
-    ap.add_argument("--port", "-p", help="serial port (default: auto-detect)")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("info")
-    p = sub.add_parser("put")
-    p.add_argument("pack", help="a language code (made from po/<code>.po) or a pack file")
-    sub.add_parser("delete")
-    args = ap.parse_args()
-
+def cmd_lang(args):
     data = None
-    if args.cmd == "put":
+    if args.what == "put":
+        if not args.pack:
+            sys.exit("Which one? A language code (made from po/<code>.po) or a pack file.")
         if os.path.exists(args.pack):
             with open(args.pack, "rb") as fh:
                 data = fh.read()
         else:
             data = make(args.pack)
-    with Companion(args.port) as dev:
+    dev, _ = connect(args.port)
+    with dev:
         try:
-            if args.cmd == "info":
-                print(describe(dev_info(dev)))
-            elif args.cmd == "put":
-                def bar(n, total):
-                    print(f"\r{n}/{total} bytes", end="", flush=True)
-                put(dev, data, progress=bar)
-                print()
-                print(describe(dev_info(dev)))
-            elif args.cmd == "delete":
+            if data is not None:
+                put(dev, data, progress=lambda n, of: say.progress("sending the pack", n, of))
+            elif args.what == "delete":
                 delete(dev)
-                print(describe(dev_info(dev)))
+            say.done()
+            print(describe(dev_info(dev)))
         except DeviceError as e:
+            say.done()
             sys.exit(f"error: {e}")
-
-
-if __name__ == "__main__":
-    main()

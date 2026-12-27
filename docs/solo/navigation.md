@@ -57,7 +57,7 @@ Open the [configurator](./configurator.md) on the Solo site in Chrome or Edge
 and connect the device, over **USB** or **Bluetooth**. Its **Routes & trail**
 tab lists the trail being recorded and the saved ones: open one, to trim it or
 send it back as a route, or save it as a GPX, your waypoints included. Without
-a browser, `uv run tools/trail_export.py` saves a GPX over USB. Disconnect the
+a browser, `uv run tools/solo` shows them on a map and saves a GPX over USB. Disconnect the
 phone app first if it's connected the same way.
 
 With USB connected, **Trail file › Export** on the device sends the trail by
@@ -82,7 +82,7 @@ itself: the configurator opens it as it comes.
 
 A route planned on a computer (in any planner that saves GPX), put on the
 device to follow. Open the GPX in the [configurator](./configurator.md#routes--trail)
-(or `uv run tools/route.py upload walk.gpx`): it is simplified to what the
+(or `uv run tools/solo route send walk.gpx`): it is simplified to what the
 device holds, up to 4,000 points, keeping the bends. The device keeps eight.
 
 **Tools › Trail**, hold Enter, **Routes...** lists them with their length.

@@ -1,6 +1,6 @@
 #pragma once
 // A backup file, the configurator's (meshcore-solo-site configure.js
-// "Backup", tools/config.py export / import): one JSON object, format
+// "Backup", tools/solo/config.py export / import): one JSON object, format
 // "meshcore-solo-config", version 2. Plain, it is the device itself (the parts
 // below); with a password, a small object around the sealed one:
 //   { format, version, saved, device, name,
@@ -56,7 +56,7 @@ static const uint32_t DEFAULT_PARTS = ((1u << P_COUNT) - 1) & ~((1u << P_KEY) | 
 // (the lock PIN is kept only as a hash; a WiFi network is added by name and
 // password). Never saved; skipped on a restore, also in a file that has them
 // empty -- an empty "set lock.pin" takes the screen lock off. (SettingsCli.h
-// XK_PIN, XW_ADD; tools/config.py and the configurator skip the same.)
+// XK_PIN, XW_ADD; tools/solo/config.py and the configurator skip the same.)
 static const char* const WRITE_ONLY[] = { "lock.pin", "wifi.add" };
 inline bool writeOnly(const char* key) {
   for (const char* k : WRITE_ONLY) if (!strcmp(k, key)) return true;

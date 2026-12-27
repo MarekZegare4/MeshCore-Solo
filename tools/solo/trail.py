@@ -1,24 +1,15 @@
-#!/usr/bin/env python3
 """
-A GPS trail from a Solo device over USB, as a GPX file: the one being recorded
-or a saved one. The configurator does the same over USB or Bluetooth (Routes &
-trail).
+A GPS trail from a Solo device over USB, as a GPX file or drawn here: the one
+being recorded or a saved one. The configurator does the same over USB or
+Bluetooth (Routes & trail).
 
-Usage:
-    uv run tools/trail_export.py                # the one being recorded (or loaded); without one, the newest saved
-    uv run tools/trail_export.py list           # what the device has
-    uv run tools/trail_export.py saved          # the newest saved one
-    uv run tools/trail_export.py saved2         # the one saved before it
-    uv run tools/trail_export.py saved -o hike.gpx
-
-Needs Solo 2.6 or newer. An older one sends the GPX itself: this script then
-waits for Tools › Trail › Hold Enter › Trail file › Export on the device
-(disconnect the companion app from USB first).
+Needs Solo 2.6 or newer. An older one sends the GPX itself: this then waits for
+Tools > Trail > Hold Enter > Trail file > Export on the device (disconnect the
+companion app from USB first).
 
 Firmware side: examples/companion_radio/MyMeshTrail.h
 """
 
-import argparse
 import os
 import sys
 import time
@@ -27,25 +18,17 @@ from xml.sax.saxutils import escape
 
 import serial
 
+import draw
+import say
+from config import get_waypoints
 from companion import (Cli, DeviceError, TRAIL_NO_ALT, connect, trail_head, trail_info, trail_read)
 
 GPX_START = b"<?xml"
 GPX_END   = b"</gpx>"
 DEFAULT_TIMEOUT_S = 30
-OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gpx")
+OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "gpx")
 IDLE_S = 10   # nothing for this long in the middle: the device stopped sending
 WHICH = {"live": 0, "saved": 1, "saved2": 2}
-
-
-def parse_args():
-    parser = argparse.ArgumentParser(description="A GPS trail from a Solo device over USB, as a GPX file")
-    parser.add_argument("which", nargs="?", choices=["list", *WHICH],
-                        help="list, live, saved (the newest saved), saved2 (the one before it)")
-    parser.add_argument("--port", "-p", help="Serial port (default: auto-detect)")
-    parser.add_argument("--out", "-o", help="Output file path (default: tools/gpx/trail_<when it began>.gpx)")
-    parser.add_argument("--timeout", "-t", type=int, default=DEFAULT_TIMEOUT_S,
-                        help=f"Older firmware: seconds to wait for the export (default: {DEFAULT_TIMEOUT_S})")
-    return parser.parse_args()
 
 
 def default_out_path(ts=0):
@@ -89,26 +72,48 @@ def read_out(dev, info, args):
         print("\n".join(map(describe, heads)) if heads else "No trails on the device.")
         return
     tid = WHICH[args.which] if args.which else 0
-    show = (lambda n, of: print(f"\rReading... {n} of {of} points", end="", file=sys.stderr, flush=True)) if sys.stderr.isatty() else None
+    show = lambda n, of: say.progress(f"reading {n} of {of} points", n, of)
     points, h = trail_read(dev, tid, show)
     if points is None and not args.which:
         points, h = trail_read(dev, 1, show)
     if points is None:
-        sys.exit("No trails on the device." if not args.which else f"No {args.which} trail on the device (trail_export.py list shows what's there).")
-    from config import get_waypoints
+        sys.exit("No trails on the device." if not args.which else f"No {args.which} trail on the device (trail list shows what's there).")
+    waypoints = waypoints_of(dev)
+    say.done()
+    if args.show:
+        print("\n".join(draw.track_page(describe(h), segments(points), [(w["lat"], w["lon"], w["name"]) for w in waypoints])))
+        if not args.out:
+            return
+    else:
+        print(describe(h))
+    print(f"Saved to {save(points, waypoints, h, args.out)}")
+
+
+def waypoints_of(dev):
     try:
-        waypoints = get_waypoints(Cli(dev))[0]
+        return get_waypoints(Cli(dev))[0]
     except DeviceError as e:
         if e.code is None:
             raise
-        waypoints = []
-    path = args.out or default_out_path(h["from"])
+        return []
+
+
+def save(points, waypoints, h, path=None):
+    """The trail as a GPX file; where it went."""
+    path = path or default_out_path(h["from"])
     with open(path, "w", encoding="utf-8") as f:
         f.write(gpx(points, waypoints))
-    if show:
-        print("\r".ljust(50), end="\r", file=sys.stderr)
-    print(describe(h))
-    print(f"Saved to {path}")
+    return path
+
+
+def segments(points):
+    """The device's points as draw.py takes them: [[(lat, lon, height or None, time)]], a list a segment."""
+    out = []
+    for i, (lat, lon, ts, alt, flags) in enumerate(points):
+        if i == 0 or flags & 1:
+            out.append([])
+        out[-1].append((lat / 1e6, lon / 1e6, None if alt == TRAIL_NO_ALT else alt, ts if ts > 1000000000 else None))
+    return out
 
 
 # ── Older firmware: the GPX the device sends on its own ──────────────────────
@@ -171,22 +176,17 @@ def capture(port, args):
     print(f"\nSaved {total} bytes to {out_path}")
 
 
-def main():
-    args = parse_args()
+def cmd_trail(args):
     dev, _ = connect(args.port)
     with dev:
         info = trail_info(dev)
         if info:
-            read_out(dev, info, args)
+            try:
+                read_out(dev, info, args)
+            except DeviceError as e:
+                sys.exit(f"The device stopped answering: {e}")
             return
         port = dev.port
-    if args.which:
+    if args.which or args.show:
         sys.exit("Choosing a trail needs Solo 2.6 or newer.")
     capture(port, args)
-
-
-if __name__ == "__main__":
-    try:
-        main()
-    except DeviceError as e:
-        sys.exit(f"The device stopped answering: {e}")

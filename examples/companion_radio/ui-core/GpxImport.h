@@ -1,7 +1,7 @@
 #pragma once
 // A GPX file into a planned route (../PlannedRoute.h), on the device: the L2
 // reads them off its SD card. The same result as the site's Route card and
-// tools/route.py: every track segment joined in order (else the route's
+// tools/solo/route.py: every track segment joined in order (else the route's
 // points), repeats dropped, then simplified to PlannedRoutes::MAX_POINTS with
 // Douglas-Peucker by rank -- the bends stay, the straight stretches go.
 //
@@ -187,7 +187,7 @@ static Result readGpx(FILE* f, Pt*& pts, int& n, char* name, size_t name_n) {
 // when each point was ranked: the ends first, a point always after the one
 // that split its span (its parent), so sorting by rank and then by seq keeps
 // the parent first where a child, capped, ranks the same. As the site's and
-// tools/route.py.
+// tools/solo/route.py.
 static bool rankPoints(const Pt* pts, int n, float* rank, int* seq) {
   struct Span { int a, b; float cap; };
   Span* stack = bigAlloc<Span>(n + 2);

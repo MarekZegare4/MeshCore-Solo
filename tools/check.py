@@ -141,7 +141,7 @@ def c_docs():
     readme = read("tools/README.md")
     if with_hwtests(readme) != readme:
         bad.append("tools/README.md: the device tests' table is out of date (tools/check.py --update-docs)")
-    for tool in tracked(":(glob)tools/*.py"):
+    for tool in tracked(":(glob)tools/*.py", ":(glob)tools/solo/*.py"):
         if os.path.basename(tool) not in readme:
             bad.append(f"tools/README.md: {os.path.basename(tool)} is missing")
     return bad

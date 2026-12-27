@@ -4,7 +4,7 @@
 // "name,password". A comma that belongs to a name is "\,"; a backslash before
 // a comma, before another one or at the end is "\\". Any other backslash is
 // itself, so a name without a comma mostly reads as it is. The same rules in
-// tools/config.py (split_names) and the configurator.
+// tools/solo/config.py (split_names) and the configurator.
 #include <ctype.h>
 #include <string.h>
 

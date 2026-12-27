@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-The host tools (tools/*.py) run as a person runs them, each against the whole
+The host tools (tools/solo, tools/hwtest.py) run as a person runs them, each against the whole
 firmware on a pseudo-terminal (sim_device.py): what they print, what they save
 and what the device has after. Also with answers lost on the way.
 
@@ -9,11 +9,16 @@ and what the device has after. Also with answers lost on the way.
 
 import json
 import os
+import codecs
+import fcntl
+import pty
 import re
+import select
 import struct
 import subprocess
 import sys
 import tempfile
+import termios
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -21,9 +26,10 @@ from pathlib import Path
 
 from sim_device import ROOT, SimDevice
 
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/solo")]
 import companion
 import config
+import draw
 import route
 import screenshot
 
@@ -32,8 +38,9 @@ NAMES = ["a,b", "back\\slash", "żółw", "plain", "end\\"]
 
 
 def tool(name, *args, port=None, env=None, stdin="", timeout=100):
-    """(exit code, everything printed) of tools/<name>.py."""
-    r = subprocess.run([sys.executable, str(ROOT / "tools" / f"{name}.py")] + (["--port", port] if port else []) + list(args),
+    """(exit code, everything printed) of tools/solo's command `name`, or of hwtest.py."""
+    what = [str(ROOT / "tools/hwtest.py")] if name == "hwtest" else [str(ROOT / "tools/solo"), name]
+    r = subprocess.run([sys.executable, *what[:1], *(["--port", port] if port else []), *what[1:], *args],
                        capture_output=True, text=True, input=stdin, timeout=timeout, env={**os.environ, **(env or {})})
     return r.returncode, r.stdout + r.stderr
 
@@ -126,9 +133,9 @@ class ToolsTest(unittest.TestCase):
         return out
 
     def backup(self, d, *args, env=None):
-        """What config.py export saves of a device, as a dict."""
+        """What `solo backup` saves of a device, as a dict."""
         f = self.tmp / f"b{time.monotonic_ns()}.json"
-        out = self.ok("config", "export", *args, str(f), port=d.port, env=env)
+        out = self.ok("backup", *args, str(f), port=d.port, env=env)
         return json.loads(f.read_text(encoding="utf-8")), f, out
 
     def same(self, a, b, but=()):
@@ -172,7 +179,7 @@ class Backup(ToolsTest):
         a, b = self.device(filled=True), self.device()
         gpx = self.tmp / "r.gpx"
         write_gpx(gpx, ROUTE)
-        self.ok("route", "upload", str(gpx), port=a.port)
+        self.ok("route", "send", str(gpx), port=a.port)
 
         plain, _, said = self.backup(a)
         self.assertIn("30 contacts", said)
@@ -198,13 +205,13 @@ class Backup(ToolsTest):
         self.assertIn("the identity key", said)
         self.assertEqual(set(sealed), {"format", "version", "saved", "device", "name", "encrypted"})
         self.assertEqual(os.stat(f).st_mode & 0o77, 0)
-        self.refused("Wrong password", "config", "import", str(f), "--password-env", port=b.port, env={config.PASSWORD_ENV: "x"})
+        self.refused("Wrong password", "restore", str(f), "--password-env", port=b.port, env={config.PASSWORD_ENV: "x"})
 
         before, _, _ = self.backup(b)
-        self.ok("config", "import", str(f), "--dry-run", "--password-env", port=b.port, env=env)
+        self.ok("restore", str(f), "--dry-run", "--password-env", port=b.port, env=env)
         self.same(before, self.backup(b)[0])
 
-        out = self.ok("config", "import", str(f), "--identity", "--key", "--yes", "--password-env", port=b.port, env=env)
+        out = self.ok("restore", str(f), "--identity", "--key", "--yes", "--password-env", port=b.port, env=env)
         self.assertRegex(out, r"Done: \d+ put back\.")
         inner = config.unseal(sealed["encrypted"], PASSWORD)
         got = config.unseal(self.backup(b, "-e", "--password-env", env=env)[0]["encrypted"], PASSWORD)
@@ -213,7 +220,7 @@ class Backup(ToolsTest):
         self.assertEqual(inner["rooms"], [{"key": "03414243", "pass": "ha,sło 1"}])
 
         # Again: nothing added twice. And there after a restart.
-        self.ok("config", "import", str(f), "--password-env", port=b.port, env=env)
+        self.ok("restore", str(f), "--password-env", port=b.port, env=env)
         tool("console", "reboot", port=b.port)
         end = time.time() + 10
         while not b.restarts and time.time() < end:
@@ -226,7 +233,7 @@ class Backup(ToolsTest):
         a, b = self.device(filled=True), self.device()
         _, f, _ = self.backup(a)
         was = self.backup(b)[0]
-        self.ok("config", "import", str(f), port=b.port)
+        self.ok("restore", str(f), port=b.port)
         now = self.backup(b)[0]
         self.assertEqual(now["identity"], was["identity"])
         self.assertEqual(len(now["contacts"]), 30)
@@ -235,13 +242,13 @@ class Backup(ToolsTest):
         a, b = self.device(filled=True), self.device()
         _, f, _ = self.backup(a)
         was = self.backup(b)[0]
-        out = self.ok("config", "import", str(f), "--only", "melodies,waypoints,wifi", port=b.port)
+        out = self.ok("restore", str(f), "--only", "melodies,waypoints,wifi", port=b.port)
         self.assertIn("Not in the file: wifi", out)
         now = self.backup(b)[0]
         self.assertEqual(now["melodies"]["2"]["notes"], "212223")
         self.assertEqual(len(now["waypoints"]), 2)
         self.same(now, was, but=("melodies", "waypoints"))
-        self.refused("No part melody", "config", "import", str(f), "--only", "melody", port=b.port)
+        self.refused("No part melody", "restore", str(f), "--only", "melody", port=b.port)
 
     # The lock's PIN before the identity key goes either way.
     def test_key_behind_the_screen_pin(self):
@@ -254,12 +261,12 @@ class Backup(ToolsTest):
         env[config.LOCK_PIN_ENV] = "4821"
         d2, f, out = self.backup(d, "-e", "--password-env", env=env)
         self.assertIn("key", config.unseal(d2["encrypted"], PASSWORD))
-        self.assertIn(" 1 not (above)", self.ok("config", "import", str(f), "--only", "key", "--yes", "--password-env",
+        self.assertIn(" 1 not (above)", self.ok("restore", str(f), "--only", "key", "--yes", "--password-env",
                                                port=d.port, env={config.PASSWORD_ENV: PASSWORD}))
-        self.ok("config", "import", str(f), "--only", "key", "--yes", "--password-env", port=d.port, env=env)
+        self.ok("restore", str(f), "--only", "key", "--yes", "--password-env", port=d.port, env=env)
 
     # The configurator's file (the same format; made by the site's tests,
-    # SAVE_BACKUP in its tests/README.md) put back with config.py; one from
+    # SAVE_BACKUP in its tests/README.md) put back with tools/solo; one from
     # before 2.6 too, which knows less.
     def test_the_sites_file(self):
         for name in ("site_backup.json", "site_backup_2.5.json"):
@@ -275,7 +282,7 @@ class Backup(ToolsTest):
         was = self.backup(d)[0]
         for part in ("identity", "radio", "settings"):
             want[part] = {**was[part], **want[part]}
-        out = self.ok("config", "import", str(f), "--identity", "--key", "--yes", "--password-env", port=d.port, env=env)
+        out = self.ok("restore", str(f), "--identity", "--key", "--yes", "--password-env", port=d.port, env=env)
         self.assertRegex(out, r"Done: \d+ put back\.")
         self.same(config.unseal(self.backup(d, "-e", "--password-env", env=env)[0]["encrypted"], PASSWORD), want)
 
@@ -283,7 +290,7 @@ class Backup(ToolsTest):
         f = self.tmp / "x.json"
         for text in ("", "[]", '{"format": "other"}', "{"):
             f.write_text(text)
-            self.refused("isn't a Solo|Can't read", "config", "import", str(f))
+            self.refused("isn't a Solo|Can't read", "restore", str(f))
 
     # A backup says what it left out, or has it: an answer lost on the way is
     # asked again. Every answer in turn is lost once, on a device of its own.
@@ -326,7 +333,7 @@ class Backup(ToolsTest):
             n[0] += 1
             return n[0] % 97 == 0
         b = self.device(lose=lose)
-        self.ok("config", "import", str(f), "--identity", port=b.port, timeout=200)
+        self.ok("restore", str(f), "--identity", port=b.port, timeout=200)
         b.lose = None
         self.assertGreater(n[0], 97)
         self.same(self.backup(b)[0], whole)
@@ -336,39 +343,39 @@ class Small(ToolsTest):
     def test_melody(self):
         d = self.device()
         rtttl = "Tune:d=8,o=5,b=120:c,e,g,4c6,p"
-        self.assertIn("Melody 2: 5 notes, 120 BPM", self.ok("config", "melody", "2", rtttl, port=d.port))
-        shown = self.ok("config", "melody", "2", port=d.port).strip()
+        self.assertIn("Melody 2: 5 notes, 120 BPM", self.ok("melody", "2", rtttl, port=d.port))
+        shown = self.ok("melody", "2", port=d.port).strip()
         self.assertEqual(config.parse_rtttl(shown)[:2], config.parse_rtttl(rtttl)[:2])
-        self.ok("config", "melody", "2", "clear", port=d.port)
-        self.assertIn("empty", self.ok("config", "melody", "2", port=d.port))
-        self.refused("RTTTL", "config", "melody", "2", "do re mi", port=d.port)
-        self.refused("Melody 1 or 2", "config", "melody", "3")
+        self.ok("melody", "2", "clear", port=d.port)
+        self.assertIn("empty", self.ok("melody", "2", port=d.port))
+        self.refused("RTTTL", "melody", "2", "do re mi", port=d.port)
+        self.refused("Melody 1 or 2", "melody", "3")
 
     def test_pages(self):
         d = self.device()
-        out = self.ok("config", "pages", "Clock", "Messages", "Tools", "Settings", port=d.port)
+        out = self.ok("pages", "Clock", "Messages", "Tools", "Settings", port=d.port)
         self.assertRegex(out, r"Home: Clock, Messages, Tools, Settings\nHidden: .*Map")
-        self.refused("Nonsense|no page|Error", "config", "pages", "Nonsense", port=d.port)
+        self.refused("Nonsense|no page|Error", "pages", "Nonsense", port=d.port)
 
     def test_waypoints(self):
         d = self.device()
         gpx = self.tmp / "w.gpx"
         write_gpx(gpx, [], wpts=[(50.1, 19.9, "Dom &amp; ogród z długą nazwą"), (-33.9, -70.5, ""), (50.1, 19.9, "drugi raz")])
-        out = self.ok("config", "waypoints", str(gpx), port=d.port)
+        out = self.ok("waypoints", str(gpx), port=d.port)
         self.assertIn("Added 2, 1 already there", out)
         self.assertRegex(out, r"1  50\.10000,19\.90000  Dom & ogró\n")
-        self.assertIn("Waypoints 1/", self.ok("config", "waypoints", "--delete", "1", port=d.port))
+        self.assertIn("Waypoints 1/", self.ok("waypoints", "--delete", "1", port=d.port))
         write_gpx(gpx, [], wpts=[(10 + i, 10, f"P{i}") for i in range(80)])
-        self.assertRegex(self.ok("config", "waypoints", str(gpx), port=d.port), r"didn't fit \(the device holds \d+\)")
+        self.assertRegex(self.ok("waypoints", str(gpx), port=d.port), r"didn't fit \(the device holds \d+\)")
 
     def test_routes(self):
         d = self.device()
         self.assertIn("No routes on the device", self.ok("route", "list", port=d.port))
         gpx = self.tmp / "r.gpx"
         write_gpx(gpx, ROUTE, name="Szlak na Śnieżkę i z powrotem")
-        self.assertIn("41 points -> 41", self.ok("route", "upload", str(gpx), "--dry-run"))
-        self.ok("route", "upload", str(gpx), "--reverse", "--points", "20", port=d.port)
-        self.ok("route", "upload", str(gpx), "--name", "Druga", port=d.port)
+        self.assertIn("41 points -> 41", self.ok("route", "send", str(gpx), "--dry-run"))
+        self.ok("route", "send", str(gpx), "--reverse", "--points", "20", port=d.port)
+        self.ok("route", "send", str(gpx), "--name", "Druga", port=d.port)
         out = self.ok("route", "list", port=d.port)
         self.assertRegex(out, r"1  Szlak na Śnieżkę i z +[\d.]+ km  20 pts\n2  Druga +[\d.]+ km  41 pts")
         with companion.Companion(d.port) as dev:
@@ -380,22 +387,22 @@ class Small(ToolsTest):
         self.refused("Couldn't delete route 1", "route", "delete", "1", port=d.port)
         self.refused("Route 1 to", "route", "delete", "99", port=d.port)
         for i in range(20):
-            code, out = tool("route", "upload", str(gpx), port=d.port)
+            code, out = tool("route", "send", str(gpx), port=d.port)
             if code:
                 break
         self.assertRegex(out, r"The device holds \d+ routes: delete one first")
         write_gpx(gpx, [])
-        self.refused("no track or route", "route", "upload", str(gpx), port=d.port)
+        self.refused("no track or route", "route", "send", str(gpx), port=d.port)
 
     def test_language_pack(self):
         d = self.device()
-        self.assertEqual(self.ok("langpack", "info", port=d.port), "no pack: English\n")
-        self.assertRegex(self.ok("langpack", "put", "pl", port=d.port), r"Polski \(pl\), \d+ texts")
-        self.assertIn("no pack", self.ok("langpack", "delete", port=d.port))
+        self.assertEqual(self.ok("lang", "info", port=d.port), "no pack: English\n")
+        self.assertRegex(self.ok("lang", "put", "pl", port=d.port), r"Polski \(pl\), \d+ texts")
+        self.assertIn("no pack", self.ok("lang", "delete", port=d.port))
         bad = self.tmp / "bad.bin"
         bad.write_bytes(b"not a pack" * 100)
-        self.refused("error:", "langpack", "put", str(bad), port=d.port)
-        self.refused("no po/xx.po", "langpack", "put", "xx", port=d.port)
+        self.refused("error:", "lang", "put", str(bad), port=d.port)
+        self.refused("no po/xx.po", "lang", "put", "xx", port=d.port)
 
     def test_screenshot(self):
         d = self.device()
@@ -410,7 +417,7 @@ class Small(ToolsTest):
     # The live trail and the saved ones, read point by point.
     def test_trail_export(self):
         d = self.device()
-        self.refused("No trails on the device", "trail_export", port=d.port)
+        self.refused("No trails on the device", "trail", port=d.port)
         with companion.Companion(d.port) as dev:
             cli = companion.Cli(dev)
             for t in TRAILS:
@@ -419,7 +426,7 @@ class Small(ToolsTest):
                 companion.trail_put(dev, 1, TRAILS[0]["points"])
             self.assertEqual(full.exception.code, 3)
         saved = self.tmp / "s.gpx"   # none being recorded: the newest saved one
-        self.assertIn("47 points", self.ok("trail_export", "-o", str(saved), port=d.port))
+        self.assertIn("47 points", self.ok("trail", "-o", str(saved), port=d.port))
         text = saved.read_text()
         self.assertEqual(text.count("<trkseg>"), 2)
         self.assertEqual((text.count("<trkpt"), text.count("<ele>")), (47, 46))
@@ -429,11 +436,11 @@ class Small(ToolsTest):
 
         trail = self.walk(d)
         out = self.tmp / "t.gpx"
-        self.ok("trail_export", "-o", str(out), port=d.port)
+        self.ok("trail", "-o", str(out), port=d.port)
         self.check_walk(out, trail)
-        said = self.ok("trail_export", "list", port=d.port)
+        said = self.ok("trail", "list", port=d.port)
         self.assertRegex(said, r"(?s)^live .* 4 points.*\nsaved .* 1:01 h  47 points\nsaved2 .* 111 m  0:01 h  2 points")
-        self.ok("trail_export", "saved2", "-o", str(out), port=d.port)
+        self.ok("trail", "saved2", "-o", str(out), port=d.port)
         self.assertEqual(out.read_text().count("<trkpt"), 2)
 
     def walk(self, d):
@@ -462,9 +469,9 @@ class Small(ToolsTest):
         d = self.device()
         trail = self.walk(d)
         out = self.tmp / "t.gpx"
-        code = ("import argparse, sys; sys.path.insert(0, sys.argv[1]); import trail_export; "
-                "trail_export.capture(sys.argv[2], argparse.Namespace(timeout=20, out=sys.argv[3]))")
-        cap = subprocess.Popen([sys.executable, "-c", code, str(ROOT / "tools"), d.port, str(out)],
+        code = ("import argparse, sys; sys.path.insert(0, sys.argv[1]); import trail; "
+                "trail.capture(sys.argv[2], argparse.Namespace(timeout=20, out=sys.argv[3]))")
+        cap = subprocess.Popen([sys.executable, "-c", code, str(ROOT / "tools/solo"), d.port, str(out)],
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         time.sleep(1.5)
         # Trail > hold Enter > Trail file... (above Settings..., the last) > Export (live) (after Save trail)
@@ -476,11 +483,262 @@ class Small(ToolsTest):
         self.check_walk(out, trail)
 
 
+# The menus (`tools/solo` by itself) in a terminal of their own: keys in, what
+# the screen shows out. app.py's frames are whole lines, each put in its place.
+class Terminal:
+    KEYS = {"up": "\x1b[A", "down": "\x1b[B", "right": "\x1b[C", "left": "\x1b[D", "enter": "\r", "esc": "\x1b"}
+    LINE = re.compile(r"\x1b\[2J|\x1b\[(\d+);1H(.*?)(?=\x1b\[\d+;\d+H|\x1b\[\?|\x1b\[2J|$)", re.S)
+
+    def __init__(self, *args, size=(110, 40), cwd=None, env=None):
+        self.pid, self.fd = pty.fork()
+        if not self.pid:
+            os.chdir(cwd or ROOT)
+            env = {**{k: v for k, v in os.environ.items() if k not in ("COLUMNS", "LINES", "NO_COLOR")}, "TERM": "xterm-256color", **(env or {})}
+            time.sleep(0.1)   # the size is set first
+            os.execve(sys.executable, [sys.executable, str(ROOT / "tools/solo"), *args], env)
+        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", size[1], size[0], 0, 0))
+        self.raw, self.rows, self.status = "", {}, None
+        self.letters = codecs.getincrementaldecoder("utf-8")("replace")   # one may be cut between two reads
+
+    def read(self):
+        if select.select([self.fd], [], [], 0.05)[0]:
+            try:
+                data = os.read(self.fd, 1 << 16)
+            except OSError:
+                data = b""
+            self.raw += self.letters.decode(data)
+            if not data:   # it ended
+                self.status = os.waitpid(self.pid, 0)[1] if self.status is None else self.status
+        done = self.raw.rfind("\x1b[?2026l")   # whole frames only
+        for m in self.LINE.finditer(self.raw[:max(done, 0)]):
+            if m[1]:
+                self.rows[int(m[1])] = draw.ESC.sub("", m[2])
+            else:
+                self.rows = {}
+        self.raw = self.raw[done:] if done >= 0 and self.status is None else self.raw
+
+    @property
+    def text(self):
+        return "\n".join(self.rows.get(i, "") for i in range(1, 60)).rstrip()
+
+    def wait(self, says, timeout=20):
+        end = time.time() + timeout
+        while time.time() < end:
+            self.read()
+            if re.search(says, self.text):
+                return self.text
+            if self.status is not None:
+                break
+        raise AssertionError(f"never {says!r}; the screen, exit {self.status}:\n{self.text}\n{draw.ESC.sub('', self.raw)[-2000:]}")
+
+    def keys(self, *keys):
+        for k in keys:
+            os.write(self.fd, self.KEYS.get(k, k).encode())
+            time.sleep(0.12)   # Esc by itself is told by nothing coming after it
+
+    def choose(self, label):
+        """Down to the row beginning with `label` (the bar beside it), and Enter."""
+        self.wait(rf"{re.escape(label)}|[^↑]↓")   # or further down a longer list
+        for _ in range(60):
+            if re.search(rf"▌ +{re.escape(label)}", self.text):
+                return self.keys("enter")
+            was, end = self.text, time.time() + 5
+            self.keys("down")
+            while self.text == was and time.time() < end:
+                self.read()
+        raise AssertionError(f"no row {label!r}:\n{self.text}")
+
+    def close(self):
+        if self.fd is None:
+            return
+        if self.status is None:
+            os.kill(self.pid, 9)
+            self.status = os.waitpid(self.pid, 0)[1]
+        os.close(self.fd)
+        self.fd = None
+
+
+class Menus(ToolsTest):
+    def open(self, d, **kw):
+        t = Terminal("--port", d.port, cwd=self.tmp, **kw)
+        self.addCleanup(t.close)
+        return t
+
+    def ask(self, d, cmd):
+        with companion.Companion(d.port) as dev:
+            return companion.Cli(dev).run(cmd)
+
+    # Every entry of Home opened and left again, wide and narrow, with colours and without.
+    def test_every_screen_opens(self):
+        def one(kw):
+            d = self.device(filled=True)
+            t = self.open(d, **kw)
+            t.wait("Settings +every")
+            for name, says in (("Settings", "Name & radio"), ("Home pages", "☑ Messages"), ("Quick messages", "Cześć, to ja"),
+                               ("Melodies", "3 notes, 150 BPM"), ("Battery curve", "built-in"), ("Language", "Polski"),
+                               ("Nodes", "Kontakt 3 ł"), ("Trails", "47 points"), ("Routes", "No routes"), ("Waypoints", "Dom"),
+                               ("Save a backup", "With a password"), ("Restore a backup", "a path"), ("Live screen", "Q back"),
+                               ("Console", "Any command"), ("Open a GPX", "a path")):
+                t.choose(name)
+                t.wait(says)
+                t.keys("q" if name == "Live screen" else "enter" if name == "Battery curve" else "esc")
+                t.wait("Q quit")
+            t.keys("q")
+            end = time.time() + 5
+            while t.status is None and time.time() < end:
+                t.read()
+            self.assertEqual(t.status, 0)
+        with ThreadPoolExecutor(3) as ex:
+            list(ex.map(one, ({}, {"size": (80, 24), "env": {"COLORTERM": "truecolor"}}, {"size": (60, 20), "env": {"NO_COLOR": "1"}})))
+
+    def test_settings(self):
+        d = self.device()
+        t = self.open(d)
+        t.choose("Settings")
+        t.wait("Advanced radio")
+        t.keys("/")
+        t.wait("Find a setting")
+        t.keys(*"units.imp", "enter")
+        t.wait("Imperial units +off")
+        t.keys("enter")   # a switch: over at once
+        t.wait("Imperial units +on")
+        t.keys("esc")
+        t.wait("/ find")
+        t.choose("Name & radio")
+        t.wait("Settings › Name")
+        t.choose("Name")
+        t.wait("of 31 bytes")
+        t.keys("\x15", *"Żółw", "enter")
+        t.wait(r"Name +Żółw")
+        t.keys("down", "enter", "\x15", *"1,2", "enter")
+        t.wait("rror")   # the device's refusal, said; the old value kept
+        t.keys("enter", "esc")
+        t.wait("/ find")
+        t.choose("Display & power")
+        t.wait("Settings › Display")
+        t.choose("Screen off after")
+        t.wait("Enter choose")
+        t.choose("30 s")
+        t.wait(r"Screen off after +30 s")
+        t.close()
+        self.assertEqual(self.ask(d, "get name"), "> Żółw")
+        self.assertEqual(self.ask(d, "get units.imperial").lower(), "> on")
+        self.assertEqual(self.ask(d, "get display.off"), "> 30 s")
+
+    def test_backup_there_and_back(self):
+        d = self.device(filled=True)
+        t = self.open(d)
+        t.choose("Save a backup")
+        t.choose("With a password")
+        t.wait("Backup password")
+        t.keys(*"abc", "enter")
+        t.wait("Again")
+        t.keys(*"abc", "enter")
+        t.wait("Saved solo-backup", 60)
+        t.keys("enter")
+        f, = self.tmp.glob("solo-backup*.json")
+        self.assertIn("key", config.unseal(json.loads(f.read_text(encoding="utf-8"))["encrypted"], "abc"))
+        self.ask(d, "set msg.1 inna")
+        t.choose("Restore a backup")
+        t.wait("a path")
+        t.keys(f"\x1b[200~{f}\x1b[201~")   # dropped on the window
+        t.wait("Backup password")
+        t.keys(*"abc", "enter")
+        t.wait("☐ The identity key")
+        t.keys("enter")
+        t.wait(r"Done: \d+ put back\.", 60)
+        t.close()
+        self.assertEqual(self.ask(d, "get msg.1"), "> Cześć, to ja")
+
+    def test_a_route_and_its_picture(self):
+        d = self.device()
+        gpx = self.tmp / "moja trasa.gpx"
+        write_gpx(gpx, ROUTE, name="Szlak")
+        t = self.open(d)
+        t.choose("Routes")
+        t.wait("No routes")
+        t.keys("\x1b[200~" + str(gpx).replace(" ", "\\ ") + "\x1b[201~")   # its spaces as a terminal pastes them
+        self.assertRegex(t.wait("41 go to the device"), "[\u2801-\u28ff]{2}")
+        self.assertRegex(t.text, r"240 m[^\n]*[▁-█]")
+        t.keys("+", "left", "0", "enter")
+        t.wait("Sent as route 1")
+        t.keys("enter")
+        t.choose("1  Szlak")
+        t.wait("Routes › Szlak")
+        t.close()
+        with companion.Companion(d.port) as dev:
+            self.assertEqual(route.dev_read(dev, 0), ROUTE)
+
+    # The keys go to the device, and its screen comes back.
+    def test_live_screen(self):
+        d = self.device()
+        t = self.open(d, size=(140, 44))
+        t.choose("Live screen")
+        t.wait("Q back")
+        time.sleep(3)   # past the start-up picture
+        t.keys("m")
+        t.wait("█{40}")   # the menu's chosen row, a bar across
+
+    def test_the_device_pulled_out(self):
+        d = self.device()
+        t = self.open(d)
+        t.choose("Console")
+        t.wait("Any command")
+        t.keys(*"ver", "enter")
+        t.wait("Build:")
+        d.close()
+        t.keys(*"ver", "enter", "esc")
+        t.wait("no device", 30)
+        self.assertIsNone(t.status)
+
+
+class Drawn(unittest.TestCase):
+    def test_track_map(self):
+        square = [[(50.0, 20.0, 100), (50.01, 20.0, 200), (50.01, 20.0156, 300), (50.0, 20.0156, 100)]]
+        lines = draw.track_map(square, 60, 20, [(50.005, 20.0078, "Środek")])
+        self.assertEqual((len(lines), {len(x) for x in lines[:-1]}), (20, {60}))
+        self.assertRegex(lines[-1], r"├─+┤ 200 m +↑ N")
+        text = "\n".join(lines)
+        self.assertRegex(text, "◆ Środek")
+        self.assertEqual((text.count("●"), text.count("■")), (1, 1))
+        rows = [i for i, x in enumerate(lines) if re.search("[\u2801-\u28ff]", x)]
+        cols = [m.start() for x in lines for m in re.finditer("[\u2801-\u28ff]", x)]
+        self.assertAlmostEqual((max(cols) - min(cols)) / (max(rows) - min(rows)), 2, delta=0.25)   # square on the ground, square here
+
+    def test_facts(self):
+        seg = [(50 + i * 0.001, 20.0, 100 + (i % 2) * 2 + i * 10, 1_790_000_000 + i * 60) for i in range(11)]
+        self.assertRegex(draw.facts([seg]), r"^1\.11 km   ↑ 100 m  ↓ 0 m  \(100–200 m\)   0:10 h  ⌀ 6\.7 km/h   11 points$")
+        self.assertEqual(draw.facts([]), "no points")
+
+    def test_profile(self):
+        lines = draw.profile([(0, 0), (1, 100), (2, None), (3, 0)], 60, 8, "m")
+        self.assertEqual(len(lines), 8)
+        self.assertRegex(lines[0], "^100 m")
+        self.assertRegex(lines[6], "^ +0 m")
+        self.assertLess(max(map(len, lines)), 61)
+        self.assertEqual(draw.profile([(0, None), (1, 5)], 60, 8, "m"), [])
+
+    def test_text_cut_by_its_width(self):
+        self.assertEqual(draw.clip("żółw", 4), "żółw")
+        self.assertEqual(draw.clip("żółwie", 4), "żół…")
+        self.assertEqual(draw.width("\x1b[1m山道\x1b[0m"), 4)
+        self.assertEqual(draw.clean("a\x1b[2Jb\n"), "a [2Jb ")
+
+    # A screen in characters, whatever the room: never wider than it.
+    def test_screen_fits(self):
+        for w, h in ((128, 64), (250, 122), (122, 250), (320, 240), (800, 480)):
+            rgb = bytes((x * 7 + y * 3) % 256 for y in range(h) for x in range(w) for _ in range(3))
+            for cols, rows in ((60, 16), (100, 30), (260, 70)):
+                lines = draw.screen(w, h, rgb, cols, rows)
+                self.assertLessEqual(len(lines), rows)
+                self.assertTrue(all(0 < draw.width(x) <= cols for x in lines), (w, h, cols, rows))
+
+
 # The pictures of the panels the sim isn't: a known picture packed as each
 # panel's buffer is (MyMeshScreenshot.h), unpacked by the tool.
 class Pictures(unittest.TestCase):
     def check(self, w, h, kind, rot, buf):
-        img = screenshot.buffer_to_image(bytes(buf), w, h, kind, rotation=rot).convert("L")
+        img = screenshot.to_image((kind, rot, w, h, bytes(buf))).convert("L")
         self.assertEqual(img.size, (w, h))
         for y in range(h):
             for x in range(w):

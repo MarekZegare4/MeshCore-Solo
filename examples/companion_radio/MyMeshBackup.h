@@ -2,7 +2,7 @@
 // MyMesh: the whole device as the configurator's backup, on the device
 // itself (the L2's Settings > Backup, to and from its SD card). The same
 // parts in the same JSON as meshcore-solo-site configure.js "Backup" and
-// tools/config.py export / import, so a file goes either way; the file's
+// tools/solo/config.py export / import, so a file goes either way; the file's
 // outside (the password, sealing, the header) is ui-core/BackupFile.h's.
 //
 // Read as those tools read them: the settings, lists, scopes, Home pages,

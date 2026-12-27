@@ -204,7 +204,7 @@ so its documentation applies:
 | `get ble.name`, `set ble.name …`, `set ble.name` | The Bluetooth name the phone sees, whole (no `MeshCore-` in front); empty for the default; used from the next start |
 | `gps`, `gps on`, `gps off`, `gps period 5m` | The GPS: its state; on, off (Settings › GPS); the pause between fixes (`s`, `m`, `h`, at most a day, `0` always on; Settings › Power › GPS power saving), which turns it on |
 | `gps fix`, `gps once`, `gps sync`, `gps firstfix 2m`, `gps fix_stats`, `gps diag` | The last fix; one fix now; the clock from the next fix; how long to search before the first fix (`0` no limit); time to fix; what the receiver sent |
-| `lang`, `lang delete` | The language pack on the device (put on by the configurator or `tools/langpack.py`); take it off: English again ([some boards](./hardware.md#features-only-some-boards-have)) |
+| `lang`, `lang delete` | The language pack on the device (put on by the configurator or `tools/solo`); take it off: English again ([some boards](./hardware.md#features-only-some-boards-have)) |
 | `get adc.multiplier`, `set adc.multiplier 1.5` | Battery voltage scale, on the boards that have one (`0` the board's own) |
 | `get tz.offset`, `set tz.offset 1` | Time zone, in hours from UTC (the winter one when summer time is on), in quarter hours: `5.5` or `5:30`, `5.75`, `-3.5` |
 | `get buzzer`, `set buzzer off` | The sound switch, as upstream names it: `on`, `off` (or `auto`); the same as the `sound` key |

@@ -1,6 +1,6 @@
 #pragma once
 // A backup's encryption, the configurator's own (meshcore-solo-site
-// configure.js seal / unseal; tools/config.py the same): the key from the
+// configure.js seal / unseal; tools/solo/config.py the same): the key from the
 // password by PBKDF2-HMAC-SHA256, the JSON sealed with AES-256-GCM (the tag
 // after the text, as WebCrypto puts it), salt, IV and data in base64.
 //

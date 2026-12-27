@@ -1,27 +1,9 @@
-#!/usr/bin/env python3
 """
 The device's configuration over USB: a backup of the whole device to a JSON
-file and back, the two melodies, the order of Home's pages and the waypoints.
+file and back, the two melodies, the order of Home's pages, the waypoints and
+the settings as the menus list them.
 The backup is the Solo site configurator's (configure.html, Backup tab): the
 same files both ways, encrypted ones too.
-Quick messages and single settings: console.py (msgs, set msg.2 ..., get/set <key>).
-
-Usage:
-    uv run tools/config.py export                     # solo-backup_<name>_<date>.json
-    uv run tools/config.py export -e my-l1.json       # encrypted: also the identity key, WiFi and room passwords
-    uv run tools/config.py import my-l1.json          # all but the key and what is this node's own (--identity)
-    uv run tools/config.py import my-l1.json --only settings,melodies --dry-run
-    uv run tools/config.py import my-l1.json --identity   # also the name, Bluetooth name and PIN, time zone, position
-    uv run tools/config.py import my-l1.json --key    # also the identity key (asks first)
-    uv run tools/config.py melody 1                   # melody 1 as RTTTL
-    uv run tools/config.py melody 2 "Tune:d=8,o=5,b=120:c,e,g,c6"
-    uv run tools/config.py melody 2 ringtone.txt      # a file holding one RTTTL line
-    uv run tools/config.py melody 2 clear             # empty it
-    uv run tools/config.py pages                      # Home's pages, in order
-    uv run tools/config.py pages Clock Messages Status Tools Settings   # that order; the rest hidden
-    uv run tools/config.py waypoints                  # the device's waypoints
-    uv run tools/config.py waypoints walk.gpx         # add a GPX's waypoints (those not there yet)
-    uv run tools/config.py waypoints --delete 3       # delete waypoint 3
 
 Firmware side: examples/companion_radio/ui-core/SettingsCli.h (keys, opts,
 melody.N, msg.N, wpts, wpt.N) and ui-new UITask.cpp (pages, OLED boards only). Needs Solo
@@ -31,7 +13,6 @@ melody.N, msg.N, wpts, wpt.N) and ui-new UITask.cpp (pages, OLED boards only). N
 import argparse
 import base64
 import datetime
-import getpass
 import json
 import os
 import re
@@ -41,7 +22,8 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from companion import (PORT_GONE, Cli, DeviceError, connect, cut_utf8, trail_head, trail_info, trail_put,
+import say
+from companion import (PORT_GONE, RESP_CLI_REPLY, Cli, DeviceError, cli_frame, connect, cut_utf8, trail_head, trail_info, trail_put,
                        trail_read)
 
 FORMAT = "meshcore-solo-config"
@@ -154,6 +136,70 @@ def read_settings(cli, progress, caps):
     return out, skipped
 
 
+def parse_opts(key, r):
+    """An "opts" answer ("page/SECTION|label|value|choices") as a dict. kind: None for a choice of
+    a few, else "text" (max: its bytes), "list" or "pick", whose value comes by "get"."""
+    where, label, value, *choices = r.split("|")
+    page, _, section = where.partition("/")
+    kind = re.fullmatch(r"#(text|list|pick)(?::(\d+))?", value)
+    return {"key": key, "page": page, "section": section, "label": label, "kind": kind and kind[1],
+            "max": int(kind[2] or 0) if kind else 0, "value": "" if kind else value,
+            "choices": [c for c in choices if c != "..."], "more": "..." in choices}
+
+
+def load_settings(cli):
+    """Every setting as parse_opts gives it, with its value: all for one question ("optsall",
+    Solo 2.4), key by key from older firmware or when a frame went missing."""
+    items, end = {}, None
+    cli.dev.send(cli_frame("optsall"))
+    while end is None:
+        f = cli.dev.read_frame()
+        if f is None:
+            break
+        if f[0] != RESP_CLI_REPLY:
+            continue
+        r = f[1:].decode(errors="replace")
+        key, _, rest = r[1:].partition(" ")
+        if r[0] == "@" and rest.startswith("> "):
+            items[key] = parse_opts(key, rest[2:])
+            say.progress(f"settings {len(items)}")
+        elif r[0] == "=" and key in items:
+            items[key]["value"] = rest
+        else:
+            end = int(r[6:]) if r.startswith("> end ") else -1
+    caps = capabilities(cli)
+    if end != len(items):
+        items = {}
+        keys = list_keys(cli)
+        for i, k in enumerate(keys):
+            say.progress("settings", i, len(keys))
+            r = cli.run(f"opts {k}")
+            if r.startswith("> "):
+                items[k] = parse_opts(k, r[2:])
+                if items[k]["kind"] and k not in WRITE_ONLY:
+                    items[k]["value"] = cli.get(f"get {k}")
+    for k, it in items.items():
+        if it["more"]:   # its choices didn't fit next to the key: asked alone
+            r = cli.run(f"opts {k}")
+            if r.startswith("> "):
+                alone = parse_opts(k, r[2:])
+                it["choices"], it["more"] = alone["choices"], alone["more"]
+        if it["kind"] == "list":
+            names = [] if it["value"] == "none" else split_names(it["value"])
+            if names[-1:] == ["..."]:
+                names = get_list(cli, k, caps)
+            it["value"] = names
+    return list(items.values())
+
+
+def save_setting(cli, it, value):
+    """`value` for a setting of load_settings()'s: a list's names, else as text."""
+    if it["kind"] == "list":
+        set_list(cli, it["key"], value, capabilities(cli))
+    else:
+        cli.put(f"set {it['key']} {value}".rstrip())
+
+
 def get_waypoints(cli):
     """The device's waypoints and how many it holds."""
     n, cap = (int(x) for x in cli.get("wpts").split("/"))
@@ -163,6 +209,30 @@ def get_waypoints(cli):
         if m:
             out.append({"lat": float(m[1]), "lon": float(m[2]), "name": m[3]})
     return out, cap
+
+
+def get_contacts(dev):
+    """Every contact's bytes: key 32, type, flags, path length, path 64, name 32, then u32 last
+    advert, i32 latitude and longitude (1e-6), u32 changed."""
+    out, expect = [], None
+    dev.send(bytes([CMD_GET_CONTACTS]))
+    while True:
+        f = dev.read_frame(15.0)
+        if f is None:
+            raise DeviceError("no answer from the device")
+        if f[0] == 1 and len(f) <= 2:   # an error frame
+            raise DeviceError(f"contacts: error {f[1] if len(f) > 1 else 0}", f[1] if len(f) > 1 else 0)
+        if f[0] == RESP_CONTACTS_START and len(f) >= 5:
+            expect = struct.unpack_from("<I", f, 1)[0]   # how many the device holds
+        elif f[0] == RESP_CONTACT:
+            out.append(f[1:])
+            say.progress(f"contacts {len(out)}")
+        elif f[0] == RESP_END_OF_CONTACTS:
+            break
+    if expect is not None and len(out) != expect:
+        # Frames lost on the way: the list read again (a backup's step is tried again).
+        raise DeviceError(f"{len(out)} of {expect} contacts came")
+    return out
 
 
 def fit_label(name):
@@ -248,17 +318,6 @@ PART_NAMES = [p for p, _, _ in BACKUP_PARTS]
 # and skipped on a restore -- an older file's empty lock.pin would take the
 # screen lock off. As the firmware's (ui-core/BackupFile.h WRITE_ONLY).
 WRITE_ONLY = {"lock.pin", "wifi.add"}
-
-
-def progress(text):
-    if not sys.stderr.isatty():
-        return   # a log or a pipe: only the outcome
-    print(f"\r  {text}...".ljust(50), end="", file=sys.stderr, flush=True)
-
-
-def progress_done():
-    if sys.stderr.isatty():
-        print("\r".ljust(50), end="\r", file=sys.stderr)
 
 
 def cstr(b):
@@ -382,8 +441,8 @@ def ask_password(args, new):
         if not pw:
             sys.exit(f"--password-env: {PASSWORD_ENV} is not set.")
         return pw
-    pw = getpass.getpass("Backup password: ")
-    if new and pw and getpass.getpass("Again: ") != pw:
+    pw = say.teller.secret("Backup password")
+    if new and pw and say.teller.secret("Again") != pw:
         sys.exit("The two passwords differ.")
     return pw
 
@@ -400,10 +459,10 @@ def with_pin(dev, head, code, args):
     pin = os.environ.get(LOCK_PIN_ENV)
     for tries in range(5):
         if not pin:
-            if not sys.stdin.isatty():
+            if not say.teller.can_ask():
                 return None
-            pin = getpass.getpass("Wrong PIN, again (five wrong ones: 30 s of refusals): " if tries
-                                  else "The device's screen is locked: its PIN for the identity key: ")
+            pin = say.teller.secret("Wrong PIN, again (five wrong ones: 30 s of refusals)" if tries
+                                    else "The device's screen is locked: its PIN for the identity key")
             if not pin:
                 return None
         try:
@@ -419,21 +478,21 @@ def with_pin(dev, head, code, args):
 def run_steps(steps, report):
     """Each (label, fn) in turn; one that got no answer (a code-less DeviceError) is tried twice
     more. Raises SystemExit naming the step when it still fails."""
-    for label, fn in steps:
+    for at, (label, fn) in enumerate(steps):
         for tries in range(3):
-            progress(label)
+            say.progress(label, at, len(steps))
             try:
                 fn()
                 break
             except DeviceError as e:
                 if e.code is not None or tries == 2:
-                    progress_done()
+                    say.done()
                     sys.exit(f"Stopped at {label}: {e}. Run it again: each step can be done twice.")
                 time.sleep(1)
             except PORT_GONE as e:
-                progress_done()
+                say.done()
                 sys.exit(f"The device went at {label} ({e}). Plug it in and run it again: what's done stays.")
-    progress_done()
+    say.done()
 
 
 def number(cli, key):
@@ -509,25 +568,7 @@ def export_steps(dev, cli, info, out, password, args):
 
     @add("contacts")
     def _():
-        out["contacts"] = []
-        expect = None
-        dev.send(bytes([CMD_GET_CONTACTS]))
-        while True:
-            f = dev.read_frame(15.0)
-            if f is None:
-                raise DeviceError("no answer from the device")
-            if f[0] == 1 and len(f) <= 2:   # an error frame
-                raise DeviceError(f"contacts: error {f[1] if len(f) > 1 else 0}", f[1] if len(f) > 1 else 0)
-            if f[0] == RESP_CONTACTS_START and len(f) >= 5:
-                expect = struct.unpack_from("<I", f, 1)[0]   # how many the device holds
-            elif f[0] == RESP_CONTACT:
-                out["contacts"].append(f[1:].hex())   # CMD_ADD_UPDATE_CONTACT's own bytes
-                progress(f"contacts {len(out['contacts'])}")
-            elif f[0] == RESP_END_OF_CONTACTS:
-                break
-        if expect is not None and len(out["contacts"]) != expect:
-            # Frames lost on the way: the list read again (the step is tried again).
-            raise DeviceError(f"{len(out['contacts'])} of {expect} contacts came")
+        out["contacts"] = [f.hex() for f in get_contacts(dev)]   # CMD_ADD_UPDATE_CONTACT's own bytes
 
     @add("scopes")
     def _():
@@ -542,7 +583,7 @@ def export_steps(dev, cli, info, out, password, args):
 
     @add("settings")
     def _():
-        out["settings"], skipped = read_settings(cli, progress, caps)
+        out["settings"], skipped = read_settings(cli, say.progress, caps)
         out["skipped"] += skipped
 
     @add("Home pages")
@@ -615,7 +656,7 @@ def export_steps(dev, cli, info, out, password, args):
                     break
                 for k in range(n):
                     r["points"].append(list(struct.unpack_from("<iih", f, 6 + 10 * k)))
-                progress(f"routes {r['name']} {len(r['points'])}/{count}")
+                say.progress(f"routes {r['name']} {len(r['points'])}/{count}")
             routes.append(r)
         out["routes"] = routes
 
@@ -624,7 +665,7 @@ def export_steps(dev, cli, info, out, password, args):
         info = trail_info(dev)
         trails = []
         for i in range(1, (info["slots"] if info else 0) + 1):
-            pts, h = trail_read(dev, i, lambda n, of: progress(f"saved trails {n}/{of}"))
+            pts, h = trail_read(dev, i, lambda n, of: say.progress(f"saved trails {n}/{of}"))
             if pts:
                 trails.append({"secs": h["secs"], "points": pts})
         if trails:
@@ -984,8 +1025,8 @@ def apply_steps(dev, cli, d, want, tally, args, board):
     return s
 
 
-def cmd_import(args):
-    d = open_backup(args.file, args)
+def cmd_import(args, d=None):
+    d = d or open_backup(args.file, args)   # the menus have opened it already
     have = [p for p in PART_NAMES if has_part(d, p)]
     if args.only:
         want = [p.strip() for p in args.only.split(",") if p.strip()]
@@ -1010,7 +1051,7 @@ def cmd_import(args):
     if "key" in want and not args.yes:
         print("The identity key makes this device the node that was backed up: other nodes and the app will take it\n"
               "for that one. Don't keep both devices on the air with the same key.")
-        if input("Put the key on this device? [y/N] ").strip().lower() not in ("y", "yes"):
+        if not say.teller.confirm("Put the key on this device?"):
             sys.exit("Left as it is.")
     dev, info = connect(args.port)
     tally = {"ok": 0, "bad": 0}
@@ -1110,38 +1151,3 @@ def cmd_waypoints(args):
     print(f"Waypoints {len(have)}/{cap}:")
     for i, w in enumerate(have, 1):
         print(f"  {i:2}  {w['lat']:.5f},{w['lon']:.5f}  {w['name']}")
-
-
-def main():
-    ap = argparse.ArgumentParser(description="The device's configuration over USB",
-                                 epilog=f"A locked screen's PIN, for the identity key: typed when asked, or ${LOCK_PIN_ENV}.")
-    ap.add_argument("--port", "-p", help="serial port (default: auto-detect)")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    e = sub.add_parser("export", help="save a backup of the whole device to a JSON file")
-    e.add_argument("file", nargs="?")
-    e.add_argument("--encrypt", "-e", action="store_true",
-                   help="encrypt it with a password (asked); then it also holds the identity key, the WiFi and the room passwords")
-    e.add_argument("--password-env", action="store_true", help=f"the password from ${PASSWORD_ENV} instead of asked")
-    i = sub.add_parser("import", help="load a backup onto the device")
-    i.add_argument("file")
-    i.add_argument("--only", help=f"comma-separated parts: {', '.join(PART_NAMES)}")
-    i.add_argument("--identity", action="store_true", help="also what is this node's own: the name, Bluetooth name and PIN, time zone, fixed position, battery calibration")
-    i.add_argument("--key", action="store_true", help="also the identity key: this device becomes the backed-up node")
-    i.add_argument("--yes", "-y", action="store_true", help="don't ask before putting the key on")
-    i.add_argument("--password-env", action="store_true", help=f"an encrypted file's password from ${PASSWORD_ENV}")
-    i.add_argument("--dry-run", action="store_true", help="show what would be put back, send nothing")
-    m = sub.add_parser("melody", help="show a melody as RTTTL, or set it from RTTTL")
-    m.add_argument("slot", type=int)
-    m.add_argument("rtttl", nargs="?", help="RTTTL text, a file holding it, or clear")
-    p = sub.add_parser("pages", help="show Home's pages, or set their order (the rest hidden)")
-    p.add_argument("names", nargs="*")
-    w = sub.add_parser("waypoints", help="list the waypoints, add a GPX's, or delete one")
-    w.add_argument("gpx", nargs="?", help="a GPX whose waypoints to add")
-    w.add_argument("--delete", type=int, metavar="N", help="delete waypoint N (from 1)")
-    args = ap.parse_args()
-    {"export": cmd_export, "import": cmd_import, "melody": cmd_melody, "pages": cmd_pages,
-     "waypoints": cmd_waypoints}[args.cmd](args)
-
-
-if __name__ == "__main__":
-    main()

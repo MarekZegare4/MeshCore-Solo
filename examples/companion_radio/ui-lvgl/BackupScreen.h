@@ -1,7 +1,7 @@
 #pragma once
 // Settings > Backup: the whole device to the SD card and back, in the
 // configurator's own file (ui-core/BackupFile.h, MyMeshBackup.h), so a backup
-// made here opens in the configurator and tools/config.py, and theirs here.
+// made here opens in the configurator and tools/solo/config.py, and theirs here.
 //
 // Save: a password (optional) and Save. With a password the file is sealed
 // and also holds the identity key and the WiFi passwords. Files go to /backup

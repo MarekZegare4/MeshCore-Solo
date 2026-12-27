@@ -4,31 +4,27 @@ Helper scripts that run on your computer, not on the device.
 
 | Tool | Purpose |
 | ---- | ------- |
-| `screenshot.py` | capture the device display over USB serial and save it as a PNG |
-| `trail_export.py` | save a GPS trail from the device as GPX, over USB serial |
-| `console.py` | the device's console (get / set settings, the radio, the name) over USB serial |
-| `route.py` | put a planned GPX route on the device to follow; list and delete routes |
-| `langpack.py` | put a language pack on the device (made from `po/<code>.po`), see which one it has, take it off |
+| `solo/` | **a device from the computer**: menus to go through with the arrow keys, or one command at a time -- settings, backup, trails, routes, screen, language, console |
 | `i18n.py` | the UI's texts: extract them, check the translations, make the language packs |
-| `config.py` | the whole configuration to a JSON backup and back; the melodies (RTTTL); the order of Home's pages; waypoints from a GPX |
 | `coverage.py` | which lines of the firmware the tests on the computer run |
 | `hwtest.py` | tests on a device plugged in: builds and flashes a firmware, then drives it over USB and checks what it does |
 | `check.py` | every check a change goes through before a commit: translations, board descriptions, docs, compiler warnings, the native tests ([how a change goes](../docs/solo/developer/workflow.md)) |
 | `memwatch.py` | the L2's memory, live, on a build with the test hooks |
 | `rxps_trial.py` | the radio's receive power saving, compared on a device ([what it measures](../docs/solo/developer/rx-power-save.md)) |
 | `powercut.py` | on an nRF52 test build: restarts the board before each flash write in turn (moving the filesystem, saving settings, a file) and checks it comes up whole |
-| `companion.py` | what the tools above share: the companion protocol over USB, the console, the screen |
 | `gpx-downloader/index.html` | the same GPX capture in a browser, via Web Serial |
 | `bdf2mono.py` | convert a fixed-cell BDF font to a MonoFont header |
 
 Python dependencies are managed with [uv](https://docs.astral.sh/uv/) — run the
-scripts with `uv run tools/<script>.py` from the repository root.
+scripts with `uv run tools/<script>.py` from the repository root. For
+`tools/solo` alone, `pip install pyserial` will do too, then
+`python3 tools/solo`.
 
 > [!TIP]
 > The [configurator on the Solo site](https://solo.marekzegarek.com/configure.html) does all of
 > this (settings, Home pages, quick messages, melodies, routes, screenshots, GPX export, the
 > console, a backup) with nothing to install (Chrome or Edge), and is the easiest option for
-> most people. The scripts here are the offline equivalents: everything the site does stays
+> most people. `tools/solo` is its offline equivalent: everything the site does stays
 > possible without it, and the backup files are the same.
 
 > [!IMPORTANT]
@@ -40,156 +36,124 @@ scripts with `uv run tools/<script>.py` from the repository root.
 
 ---
 
-## Display screenshot
-
-All solo firmware environments are built with `-D ENABLE_SCREENSHOT`, so no
-special build is needed. On other environments (repeater, room server, the
-non-solo companion builds) add the flag yourself:
+## Solo on a computer
 
 ```sh
-PLATFORMIO_BUILD_FLAGS="-D ENABLE_SCREENSHOT" pio run -e <env> -t upload
+uv run tools/solo
 ```
 
-**Usage:**
+Connect the device over USB, with no companion app on the same port. The
+device is found by itself (`--port PORT` names one) and the menus open:
 
-1. Connect the device over USB, with no companion app attached
-2. Run the tool:
+- **Settings**: every setting the device has, by page, with what each can be; `/` finds one.
+- **Home pages, Quick messages, Melodies, Battery curve, Language.**
+- **Nodes**: the contacts, how far they are, and a map of them.
+- **Trails, Routes, Waypoints**: each trail and route drawn on a map, coloured
+  by height or speed, with its profile; a trail saved as GPX, a GPX sent as a route.
+- **Save a backup, Restore a backup.**
+- **Live screen**: the device's own screen here, and its keys (or the mouse, on a touch screen).
+- **Console.**
+- **Open a GPX**: any trail or route file drawn, with no device at all.
 
-   ```sh
-   uv run tools/screenshot.py
-   ```
+Arrows and Enter go through them, Esc goes back, the line at the bottom says
+which keys do what; a file dropped on the window is taken where one is asked
+for. It works in any terminal of today (macOS, Linux, Windows Terminal), 80
+columns wide or more; from about 90 the pictures stand beside the lists.
+`NO_COLOR=1` leaves the colours out.
 
-   Options:
-   - `--port PORT` — serial port to use (default: auto-detect)
-   - `--scale SCALE` — upscale factor for the output image (1 = none; default: 1)
-   - `--out FILE` — take one screenshot to this file and exit
-
-3. Press **S** in the tool's interactive menu to capture
-4. The PNG lands in `tools/pngs/` with a timestamped filename
-
-**How it works:**
-
-- The tool sends `CMD_GET_SCREENSHOT` (0x7E; 66 to firmware before 2.0) to the device
-- The device replies with `RESP_CODE_SCREENSHOT` (0x7E; 29 before 2.0) carrying the framebuffer
-- The framebuffer arrives in chunks (a 128 × 64 display is 1024 bytes, split
-  across several frames), which the tool reassembles into a PNG
-- A colour screen (Wio Tracker L2) sends a freshly rendered frame as RGB565
-  (display type 2): 320 × 240 is 150 KB, about a second over USB
-
----
-
-## GPX trail export
-
-Connect the device over USB, with no companion app attached:
+With a command it does that one thing, for a script or a quick look
+(`uv run tools/solo --help`, or `--help` after a command):
 
 ```sh
-uv run tools/trail_export.py          # the trail being recorded, or without one the newest saved
-uv run tools/trail_export.py list     # what trails there are
-uv run tools/trail_export.py saved    # the newest saved one; saved2: the one before it
+uv run tools/solo get radio                  # any console command: get, set, or console <command>
+uv run tools/solo set tx 14
+uv run tools/solo console                    # the console itself; exit or Ctrl-D to leave
+uv run tools/solo screenshot -o screen.png   # the screen as a PNG; --scale 3 larger, --show here
+uv run tools/solo show walk.gpx              # a GPX drawn here, no device needed
 ```
 
-- `--port PORT` — serial port to use (default: auto-detect)
-- `--out OUT` — output file (default: a timestamped file in `tools/gpx/`)
+What needs a newer firmware says so: the console Solo 2.0, most of the rest
+2.3, trails 2.6.
 
-Before Solo 2.6 the device has to send it: the script says so and waits. There,
-choose **Tools › Trail › Hold Enter › Trail file › Export (live)** or
-**Export (saved)**.
-
----
-
-## Console
+### Trails
 
 ```sh
-uv run tools/console.py                 # interactive; exit or Ctrl-D to leave
-uv run tools/console.py get radio       # one command
+uv run tools/solo trail                 # the one being recorded, or without one the newest saved, as a GPX
+uv run tools/solo trail list            # what trails there are
+uv run tools/solo trail saved --show    # the newest saved one, drawn; saved2: the one before it
+uv run tools/solo trail saved -o hike.gpx
 ```
 
-The same commands as the phone app's console: `get radio`, `set tx 14`,
-`get name`, and every setting by its key (`keys` lists them). Needs Solo 2.0 or
-newer. Options: `--port PORT`.
+Without `-o` the file is a timestamped one in `tools/gpx/`. Before Solo 2.6 the
+device has to send it: the command says so and waits. There, choose
+**Tools › Trail › Hold Enter › Trail file › Export (live)** or **Export (saved)**.
 
-The ten quick messages a conversation offers (one press to send; on a
-one-button board the way to write a message) are set the same way, numbered
-from 1; `{loc}`, `{time}`, `{batt}` fill in when sent. Needs Solo 2.3 or newer.
-
-```bash
-uv run tools/console.py msgs                          # the slots in use
-uv run tools/console.py set msg.2 "On my way, there by {time}"
-uv run tools/console.py set msg.2                     # empties it
-```
-
----
-
-## Configuration: backup, melodies, Home pages
+### Backup
 
 ```sh
-uv run tools/config.py export                     # solo-backup_<name>_<date>.json
-uv run tools/config.py export -e                  # encrypted (password asked): also the key, WiFi passwords
-uv run tools/config.py import backup.json         # all but the key and the name/PIN/time zone
-uv run tools/config.py import backup.json --only settings,melodies --dry-run
-uv run tools/config.py import backup.json --identity   # also the name, Bluetooth PIN, time zone
-uv run tools/config.py import backup.json --key   # also the identity key (asks first; --yes doesn't)
-uv run tools/config.py melody 1                   # melody 1 as RTTTL
-uv run tools/config.py melody 2 "Tune:d=8,o=5,b=120:c,e,g,c6"
-uv run tools/config.py melody 2 clear             # empty it
-uv run tools/config.py pages                      # Home's pages in order
-uv run tools/config.py pages Clock Messages Status Tools   # that order, the rest hidden
-uv run tools/config.py waypoints                  # the device's waypoints
-uv run tools/config.py waypoints walk.gpx         # add a GPX's waypoints (not those already there)
-uv run tools/config.py waypoints --delete 3
+uv run tools/solo backup                          # solo-backup_<name>_<date>.json
+uv run tools/solo backup -e                       # encrypted (password asked): also the key, WiFi and room passwords
+uv run tools/solo restore backup.json             # all but the key and the name/PIN/time zone
+uv run tools/solo restore backup.json --only settings,melodies --dry-run
+uv run tools/solo restore backup.json --identity  # also the name, Bluetooth PIN, time zone
+uv run tools/solo restore backup.json --key       # also the identity key (asks first; --yes doesn't)
 ```
 
 A backup is the configurator's (Backup tab), the same files both ways: the
 name, Bluetooth PIN and time zone, the radio, the settings (by their keys, as
-`keys` lists them), Home's pages, the quick messages, both melodies, the
-waypoints, and since Solo 2.5.1 the contacts, channels, scope list, routes,
-saved WiFi networks (L2) and the battery curve. With `-e` the whole file is
-encrypted with a password (PBKDF2-SHA256 and AES-GCM, as the configurator) and
-also holds the identity key and the WiFi passwords; without one they're left
+`keys` in the console lists them), Home's pages, the quick messages, both
+melodies, the waypoints, and since Solo 2.5.1 the contacts, channels, scope
+list, routes, saved trails, saved WiFi networks (L2) and the battery curve. With `-e` the
+whole file is encrypted with a password (PBKDF2-SHA256 and AES-GCM, as the
+configurator; it needs the `cryptography` package, which uv brings) and
+also holds the identity key and the WiFi and room passwords; without one they're left
 out. For a script, `--password-env` takes the password from
 `$SOLO_BACKUP_PASSWORD`, and a locked screen's PIN comes from `$SOLO_LOCK_PIN`
 (else it's asked).
 
-Loading puts back all but the identity key (`--key`) and the name, PIN and
+Restoring puts back all but the identity key (`--key`) and the name, PIN and
 time zone (`--identity`), so another device is set up the same way without
 becoming a copy; settings a board doesn't have are skipped, and contacts,
 waypoints and routes are added to those there. A run cut short (the cable
 out) is run again: each step can be done twice without harm, and lists are
 put right name by name, never emptied first.
 
+### Melodies, Home pages, quick messages, waypoints
+
+```sh
+uv run tools/solo melody 1                   # melody 1 as RTTTL
+uv run tools/solo melody 2 "Tune:d=8,o=5,b=120:c,e,g,c6"
+uv run tools/solo melody 2 clear             # empty it
+uv run tools/solo pages                      # Home's pages in order
+uv run tools/solo pages Clock Messages Status Tools   # that order, the rest hidden
+uv run tools/solo console msgs               # the quick messages in use
+uv run tools/solo set msg.2 "On my way, there by {time}"   # {loc}, {time}, {batt} fill in when sent
+uv run tools/solo waypoints                  # the device's waypoints
+uv run tools/solo waypoints walk.gpx         # add a GPX's waypoints (not those already there)
+uv run tools/solo waypoints --delete 3
+```
+
 The melodies are the Ringtone editor's two (Settings › Sound plays them for
 messages and adverts): up to 32 notes, C4 to B6, 1/4 to 1/32, at 60-180 BPM.
 RTTTL in is folded to fit: sharps drop to the note below, octaves to 4-6.
 Home's page order matters most on a one-button board, where it can't be
-changed by hand; the color screen (L2) sets its Home on the device. Needs Solo
-2.3 or newer.
+changed by hand; the color screen (L2) sets its Home on the device.
 
-**How it works:** CLI commands (`CMD_RUN_CLI_COMMAND`, as the console):
-`opts <key>` gives a setting's label, value and choices, `get/set melody.N
-<bpm> <hex notes>` a melody (a byte a note, see
-[`SoundControl.h`](../examples/companion_radio/ui-core/SoundControl.h)),
-`pages` / `set pages <names>` Home's order.
-
----
-
-## Planned routes
-
-A route planned beforehand (a GPX from any planner) to follow on the device:
-**Tools › Trail › Hold Enter › Routes** (on the Wio Tracker L2: **Map ›
-tools › Route**). The device points the way to the next bend, shows how far is
-left, and beeps when you leave the route and when you reach its end. Needs
-Solo 2.3 or newer on [a board with routes](../docs/solo/hardware.md#features-only-some-boards-have):
-8 of them, up to 4000 points each, on the Wio Tracker L2 up to 10 000 (it
-also imports a .gpx straight from its SD card, from `/routes` or the card's top
-folder).
+### Planned routes
 
 ```sh
-uv run tools/route.py upload walk.gpx                       # as many points as the device holds
-uv run tools/route.py upload walk.gpx -n 300 --name "Hala"  # fewer points, another name
-uv run tools/route.py upload walk.gpx --reverse --dry-run   # just the numbers, nothing sent
-uv run tools/route.py list                                  # numbered from 1
-uv run tools/route.py delete 2                              # route 2 of the list
+uv run tools/solo route send walk.gpx                       # as many points as the device holds
+uv run tools/solo route send walk.gpx -n 300 --name "Hala"  # fewer points, another name
+uv run tools/solo route send walk.gpx --reverse --dry-run   # just the numbers, nothing sent
+uv run tools/solo route list                                # numbered from 1
+uv run tools/solo route show 2                              # route 2 drawn here
+uv run tools/solo route delete 2
 ```
+
+The GPX's track segments (or its route points) are joined into one line and
+simplified to the point count (Douglas-Peucker by rank): the bends stay, the
+straight stretches go, and the tool prints how far the simplified line strays
+from the original at most. Heights are kept when the GPX has them.
 
 ### Language packs
 
@@ -201,21 +165,30 @@ flash, where the pack is a file
 [docs/solo/developer/i18n.md](../docs/solo/developer/i18n.md).
 
 ```sh
-uv run tools/langpack.py info
-uv run tools/langpack.py put pl          # Polish, shown at once
-uv run tools/langpack.py delete          # English again
+uv run tools/solo lang info
+uv run tools/solo lang put pl          # Polish, shown at once
+uv run tools/solo lang delete          # English again
 ```
 
-The GPX's track segments (or its route points) are joined into one line and
-simplified to the point count (Douglas-Peucker by rank): the bends stay, the
-straight stretches go, and the tool prints how far the simplified line strays
-from the original at most. Heights are kept when the GPX has them.
+### How it works
 
-**How it works:** `CMD_ROUTE` (0x7D) frames, documented in
-[`MyMeshRoutes.h`](../examples/companion_radio/MyMeshRoutes.h): `INFO` for
-the limits, `BEGIN` / `DATA` × n / `END` to write one, `GET` and `DELETE`. The
-device writes the route to a temporary file and only renames it into place
-once it's whole, so a cut-short upload changes nothing.
+`tools/solo` is a folder Python runs as it is: `__main__.py` has the commands,
+`app.py` the menus, `term.py` the keys and the screen, `draw.py` the pictures
+in characters, `say.py` what a long job says meanwhile. The work is in
+`config.py` (backup, settings, melodies, waypoints), `route.py`, `trail.py`,
+`langpack.py`, `screenshot.py` and `console.py`, over `companion.py`: the
+companion protocol's frames and the console on them, which the device tests use too.
+
+- The console is `CMD_RUN_CLI_COMMAND`: `optsall` gives every setting's label,
+  value and choices, `get/set melody.N <bpm> <hex notes>` a melody (a byte a
+  note, see [`SoundControl.h`](../examples/companion_radio/ui-core/SoundControl.h)),
+  `pages` / `set pages <names>` Home's order.
+- The screen is `CMD_GET_SCREENSHOT` (0x7E; 66 before 2.0): the framebuffer in
+  chunks, made into a picture here. Solo builds have it (`-D ENABLE_SCREENSHOT`).
+- Trails are `CMD_TRAIL` ([`MyMeshTrail.h`](../examples/companion_radio/MyMeshTrail.h)),
+  routes `CMD_ROUTE` ([`MyMeshRoutes.h`](../examples/companion_radio/MyMeshRoutes.h)):
+  the device writes a route to a temporary file and only renames it into place
+  once it's whole, so a cut-short upload changes nothing.
 
 ---
 
@@ -311,7 +284,7 @@ failed, so it can stand in a script.
 | `coverage-crash` | `--reboot`: Rows recorded, then a hang and the watchdog's restart: the rows are in the file after it (synced to the card, not only flushed -- a file left at 0 B in its directory entry was deleted as empty). A test build's files only. |
 | `compass` | Walked north-east with a fake fix, a target 1.2 km off at 84 degrees: the compass shows 044 NE and the target 40 degrees to the right (ui-core/ CompassView.h, the same on every screen), with a screenshot of it. A board with no GPS to fake but a calibrated magnetometer (the C6): the screen's heading is the magnetometer's, as its own `compass` command gives it. |
 | `trackback` | A trail recorded on an L (400 m north, 200 m east), then Track back: "to start", walked back to "Back at the start". |
-| `trail-read` | A trail read out (CMD_TRAIL, what the configurator and trail_export.py use) while it's recorded and once saved: the points the device has, the same in both. The trails saved before stay. |
+| `trail-read` | A trail read out (CMD_TRAIL, what the configurator and tools/solo use) while it's recorded and once saved: the points the device has, the same in both. The trails saved before stay. |
 | `trail-restart` | `--reboot`: (L2) The live trail's copy on the card: a trail there and recording after a restart; more of it recorded, then a hang: after the watchdog's restart all but the last minute's is there (the copy is written once a minute); cleared, then a hang at once: it stays away. |
 | `guide-switch` | Track back started while a route is followed takes its place, and a route followed during Track back takes Track back's: one guide at a time. |
 | `coverage` | MatterMap recording (opt-in): with a fake fix, turned on, a "nothing heard" row; turned off, the file finished and waiting. The test's file is deleted after, auto upload held off meanwhile: nothing is sent. |
