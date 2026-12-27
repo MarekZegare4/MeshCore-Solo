@@ -17,6 +17,9 @@ an old file nobody thought of. These steps are there to think of them.
 4. **`python3 tools/check.py`** passes: about half a minute. Add
    `--build <env>` for a firmware of a board the change is for: its size is
    shown next to the known one (`tools/firmware_sizes.txt`).
+   After a change in `ui-new/` or `ui-core/` also an ESP32 with buttons
+   (`Heltec_v3_button_companion_solo_dual`): the nRF52 builds and the L2 link
+   what it may not.
 5. **Read your own diff** against the list once more. Passing tests only
    cover what somebody thought of testing.
 6. **On hardware,** when you have it: `tools/hwtest.py --only <test>`.

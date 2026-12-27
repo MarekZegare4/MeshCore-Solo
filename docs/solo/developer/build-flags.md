@@ -27,6 +27,7 @@ board's file refers to:
 | `[solo]` | What every solo build has (the MeshCore version, among others) |
 | `[solo_companion]` | The usual limits, the Bluetooth PIN, USB and Bluetooth at once |
 | `[solo_nrf52]` | The nRF52 builds: `-Os`, the shorter offline queue |
+| `[solo_xtensa]` | The ui-new builds for an ESP32 or ESP32-S3: each function's constants beside it, or the one big file of the UI doesn't link. Not with `-Wl,--wrap` of our own functions (the L2): the board restarts in a loop |
 | `[solo_nrf52_extrafs]` | A second name in `extends`: the linker script and flash limit of a board whose filesystem is a part of its own flash |
 
 A board with other limits sets its own in `solo/<board>/platformio.ini`.
