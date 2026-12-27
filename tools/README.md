@@ -74,7 +74,7 @@ first time. That needs one more package, `bleak`, which uv brings.
 - **Live screen**: the device's own screen here, and its keys (or the mouse, on a touch screen).
 - **Console.**
 - **Try a device**: no device needed. The firmware itself runs on this computer, with the
-  screen and buttons of the one you choose, and all of the above works on it ([below](#a-simulated-device)).
+  screen and buttons (or the touch screen) of the one you choose, and all of the above works on it ([below](#a-simulated-device)).
 - **Open a GPX**: any trail or route file drawn, with no device at all.
 
 Arrows and Enter go through them, Esc goes back, the line at the bottom says
@@ -101,17 +101,20 @@ uv run tools/solo show walk.gpx              # a GPX drawn here, no device neede
 
 **Try a device** in the menus runs the whole Solo firmware as a program: the
 OLED of the Wio Tracker L1, the one-button Heltecs, the Muzi Base's square
-OLED, the Heltec T1's LCD, the L1's e-ink panels (2.13", 4.2", 4.26") and the
-T-Echo's. Its screen opens live, driven by the arrow keys or, on a one-button
-one, by Space (click) and Enter (held). Settings, melodies, backups, routes: the menus work on it as
+OLED, the Heltec T1's LCD, the L1's e-ink panels (2.13", 4.2", 4.26"), the
+T-Echo's and the Wio Tracker L2's colour touch screen. Its screen opens live,
+driven by the arrow keys or, on a one-button one, by Space (click) and Enter
+(held); the L2's by the mouse, in a window as large as you can make it. Settings, melodies, backups, routes: the menus work on it as
 on a real one, so a backup can be looked into here before it goes on a device.
-The radio hears nobody. What you set stays in `tools/sim`, one folder for each;
+The radio hears nobody. With its GPS on it walks round the main square of
+Kraków, for trails, the compass and the L2's map, whose tiles come over this
+computer's network as they come over WiFi on the board. What you set stays in `tools/sim`, one folder for each;
 **N** starts one as new.
 
 It is built from this repository by [PlatformIO](https://platformio.org/)
 (the one installed, or brought by uv), again only when the sources changed.
-macOS and Linux; on Windows in WSL. The Wio Tracker L2's touch screen isn't
-among them yet: it is on the [Solo site](https://solo.marekzegarek.com/).
+macOS and Linux; on Windows in WSL. The first start of the L2's takes a minute
+or two, the others' less.
 
 ```sh
 uv run tools/solo sim                        # what there is

@@ -45,10 +45,17 @@ public:
     if (_in_len || len == 0 || len > MAX_FRAME_SIZE) return false;
     memcpy(_in, f, len); _in_len = len; return true;
   }
+  // As many whole frames as fit; the rest stays for the next call.
   size_t takeOut(uint8_t* dest, size_t cap) {
-    size_t n = _out_len < cap ? _out_len : cap;
+    size_t n = 0;
+    while (n < _out_len) {
+      const size_t f = 2 + (_out[n] | _out[n + 1] << 8);
+      if (n + f > cap) break;
+      n += f;
+    }
     memcpy(dest, _out, n);
-    _out_len = 0;
+    memmove(_out, _out + n, _out_len - n);
+    _out_len -= n;
     return n;
   }
 
@@ -56,7 +63,8 @@ private:
   uint8_t _in[MAX_FRAME_SIZE + 1];
   size_t  _in_len = 0;
   // A host that reads everything: room for the longest burst one command
-  // writes before the next loop ("optsall": a frame per settings key, ~30 KB).
-  uint8_t _out[65536];
+  // writes before the next loop: "optsall" (a frame per settings key, ~30 KB);
+  // the L2's screen asked for uncompressed, 150 KB and its frames' heads.
+  uint8_t _out[192 * 1024];
   size_t  _out_len = 0;
 };

@@ -223,7 +223,7 @@ def tools():
             raise Skip("needs pyserial, cryptography and pillow (pip), or uv")
         py = ["uv", "run", "python"]
     with PIO:
-        for env in ("sim_device", "sim_device_button", "sim_device_eink"):
+        for env in ("sim_device", "sim_device_button", "sim_device_eink", "sim_device_l2"):
             if bad := build(env):
                 return bad
             os.utime(os.path.join(ROOT, ".pio/build", env, "program"))   # up to date for tools/solo/sim.py, which builds it otherwise

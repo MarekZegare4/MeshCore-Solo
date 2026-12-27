@@ -71,10 +71,28 @@ int main() {
 // port, spoken to by the same framing code as a board's
 // (ArduinoSerialInterface). What it prints as a program goes to stderr. Its
 // files are in ./sim_data. test/tools/ and the site's tests start it.
+//
+// SIM_WALK=lat,lon,altitude,radius in its environment (tools/solo/sim.py): its
+// GPS has a fix, a walk round that point, that many metres from it, over and
+// over. Without it, no fix.
 #include <fcntl.h>
 #include <signal.h>
 #include <unistd.h>
+#include <cmath>
 #include <helpers/ArduinoSerialInterface.h>
+#include "target.h"
+
+static void walk() {
+  static double lat, lon, alt, r;
+  static const char* const from = getenv("SIM_WALK");
+  static const bool on = from && sscanf(from, "%lf,%lf,%lf,%lf", &lat, &lon, &alt, &r) == 4 && r > 0;
+  static uint32_t last = 0;
+  const uint32_t t = millis();
+  if (!on || (last && t - last < 1000)) return;
+  last = t;
+  const double a = t / 1000.0 * 1.3 / r;   // 1.3 m/s; the ground up and down 6 m on the way
+  sim_location_apply(lat + r * cos(a) / 111195.0, lon + r * sin(a) / (111195.0 * cos(lat * M_PI / 180)), alt + 6 * sin(2 * a));
+}
 
 extern "C" int sim_frame_send(const uint8_t* f, int len);
 extern "C" int sim_frame_recv(uint8_t* out, int cap);
@@ -90,9 +108,10 @@ int main() {
 
   setup();
   for (;;) {
-    static uint8_t in[MAX_FRAME_SIZE], out[65536];   // out: SimSerialInterface's
+    static uint8_t in[MAX_FRAME_SIZE], out[65536];
     const size_t len = usb.checkRecvFrame(in);
     if (len) sim_frame_send(in, (int)len);
+    walk();
     loop();
     const int n = sim_frame_recv(out, sizeof(out));
     for (int at = 0; at + 2 <= n;) {

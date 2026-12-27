@@ -44,6 +44,12 @@ extern uint32_t g_loop_idle_us;   // main.cpp: tools/hwtest.py's "loops", the ti
   #include <emscripten/fetch.h>
   #else
   #include <SimNet.h>
+  #ifdef SIM_SERIAL
+    #include <fcntl.h>
+    #include <spawn.h>
+    #include <sys/wait.h>
+    extern char** environ;
+  #endif
   #endif
   #include <dirent.h>
   #include <sys/stat.h>
@@ -1088,12 +1094,47 @@ static void fetchFreeBuffer() {
 // `swipe` (fakeTouch()).
 
 // The device's NVS (Preferences) as a table for the session: the UI settings
-// below read and write it by the same names.
+// below read and write it by the same names. A simulated device (SIM_SERIAL)
+// keeps it in a file: a line each, tabs between.
 namespace nvs {
 struct Kv { char ns[10]; char key[10]; char val[40]; };
 static Kv s_kv[24];
 static int s_kv_n = 0;
+#ifdef SIM_SERIAL
+static const char* const KEPT = SIM_FS_DIR "/nvs.txt";
+static void load() {
+  static bool done = false;
+  if (done) return;
+  done = true;
+  FILE* f = fopen(KEPT, "r");
+  if (!f) return;
+  char line[80];
+  while (s_kv_n < (int)(sizeof(s_kv) / sizeof(s_kv[0])) && fgets(line, sizeof(line), f)) {
+    line[strcspn(line, "\n")] = 0;
+    char* key = strchr(line, '\t');
+    char* val = key ? strchr(key + 1, '\t') : nullptr;
+    if (!val) continue;
+    *key++ = 0;
+    *val++ = 0;
+    Kv& k = s_kv[s_kv_n++];
+    snprintf(k.ns, sizeof(k.ns), "%s", line);
+    snprintf(k.key, sizeof(k.key), "%s", key);
+    snprintf(k.val, sizeof(k.val), "%s", val);
+  }
+  fclose(f);
+}
+static void save() {
+  FILE* f = fopen(KEPT, "w");
+  if (!f) return;
+  for (int i = 0; i < s_kv_n; i++) fprintf(f, "%s\t%s\t%s\n", s_kv[i].ns, s_kv[i].key, s_kv[i].val);
+  fclose(f);
+}
+#else
+static void load() {}
+static void save() {}
+#endif
 static Kv* find(const char* ns, const char* key, bool add) {
+  load();
   for (int i = 0; i < s_kv_n; i++) if (!strcmp(s_kv[i].ns, ns) && !strcmp(s_kv[i].key, key)) return &s_kv[i];
   if (!add || s_kv_n >= (int)(sizeof(s_kv) / sizeof(s_kv[0]))) return nullptr;
   Kv* k = &s_kv[s_kv_n++];
@@ -1102,7 +1143,7 @@ static Kv* find(const char* ns, const char* key, bool add) {
   return k;
 }
 static int getInt(const char* ns, const char* key, int def) { Kv* k = find(ns, key, false); return k ? atoi(k->val) : def; }
-static void putInt(const char* ns, const char* key, int v) { if (Kv* k = find(ns, key, true)) snprintf(k->val, sizeof(k->val), "%d", v); }
+static void putInt(const char* ns, const char* key, int v) { if (Kv* k = find(ns, key, true)) { snprintf(k->val, sizeof(k->val), "%d", v); save(); } }
 static bool getBool(const char* ns, const char* key, bool def) { return getInt(ns, key, def) != 0; }
 static void putBool(const char* ns, const char* key, bool v) { putInt(ns, key, v); }
 static int  getI8(const char* ns, const char* key, int def) { return getInt(ns, key, def); }
@@ -1110,7 +1151,7 @@ static void putI8(const char* ns, const char* key, int v) { putInt(ns, key, v); 
 static int  getU8(const char* ns, const char* key, int def) { return getInt(ns, key, def); }
 static void putU8(const char* ns, const char* key, int v) { putInt(ns, key, v); }
 static void getStr(const char* ns, const char* key, char* out, size_t n) { Kv* k = find(ns, key, false); snprintf(out, n, "%s", k ? k->val : ""); }
-static void putStr(const char* ns, const char* key, const char* v) { if (Kv* k = find(ns, key, true)) snprintf(k->val, sizeof(k->val), "%s", v); }
+static void putStr(const char* ns, const char* key, const char* v) { if (Kv* k = find(ns, key, true)) { snprintf(k->val, sizeof(k->val), "%s", v); save(); } }
 }  // namespace nvs
 
 static bool s_swallow = false;
@@ -1178,10 +1219,18 @@ static bool usbDriveOn() { return false; }
 static bool usbDriveStart() { return false; }
 static bool usbDriveDone() { return false; }
 static void usbDriveStop() {}
+#ifdef SIM_SERIAL
+static void restart() { board.reboot(); }
+#else
 static void restart() {}   // the page's Reset does that
+#endif
 
 // The browser is always online; saved WiFi networks only live for the session.
+#ifdef SIM_SERIAL   // a simulated device: on the computer's own network from the start
+static void wifiStoreLoad() { s_nets[0] = { "This computer", "" }; s_net_count = 1; }
+#else
 static void wifiStoreLoad() { s_net_count = 0; }
+#endif
 static void wifiStoreWrite() {}
 // The browser has no card: a nominal 32 GB, used = what the files add up to
 // (the storage screen counts them anyway; it passes that in).
@@ -1247,7 +1296,59 @@ static void fetchDone(emscripten_fetch_t* f) {
 
 #endif
 
+#ifdef SIM_SERIAL
+// A simulated device: curl beside it, its answer (the body, then the HTTP code's
+// three digits) read as it comes, never waited for.
+static pid_t s_curl = 0;
+static int s_curl_out = -1;
+static std::vector<uint8_t> s_curl_got;
+static bool curlStart(const char* url) {
+  int p[2];
+  if (pipe(p)) return false;
+  fcntl(p[0], F_SETFD, FD_CLOEXEC);
+  posix_spawn_file_actions_t a;
+  posix_spawn_file_actions_init(&a);
+  posix_spawn_file_actions_adddup2(&a, p[1], STDOUT_FILENO);
+  posix_spawn_file_actions_addclose(&a, p[1]);
+  const char* const argv[] = { "curl", "-s", "-L", "--proto", "=http,https", "--max-time", "20", "-w", "%{http_code}",
+                               "-A", "MeshCore-Solo/1.0 (LoRa handheld; simulated)", "--", url, nullptr };
+  const int e = posix_spawnp(&s_curl, "curl", &a, nullptr, (char* const*)argv, environ);
+  posix_spawn_file_actions_destroy(&a);
+  close(p[1]);
+  if (e) { close(p[0]); s_curl = 0; return false; }
+  fcntl(p[0], F_SETFL, O_NONBLOCK);
+  s_curl_out = p[0];
+  s_curl_got.clear();
+  return true;
+}
+static void curlPoll() {
+  if (!s_curl) return;
+  uint8_t b[8192];
+  ssize_t n;
+  while ((n = read(s_curl_out, b, sizeof(b))) > 0) s_curl_got.insert(s_curl_got.end(), b, b + n);
+  if (n < 0) return;   // more to come
+  close(s_curl_out);
+  waitpid(s_curl, nullptr, 0);   // its end is closed: it's gone, or going
+  s_curl = 0;
+  const size_t all = s_curl_got.size();
+  s_fcode = 0;
+  for (size_t i = all < 3 ? all : all - 3; i < all; i++) s_fcode = s_fcode * 10 + (s_curl_got[i] - '0');
+  if (s_fabandoned) { s_fabandoned = false; s_fstate = F_IDLE; return; }
+  free(s_fbuf);
+  s_fbuf = nullptr;
+  s_flen = 0;
+  s_fstate = F_FAILED;
+  if (s_fcode == 200 && all > 3 && (s_fbuf = (uint8_t*)malloc(all - 3))) {
+    memcpy(s_fbuf, s_curl_got.data(), s_flen = all - 3);
+    s_fstate = F_DONE;
+  }
+}
+#endif
+
 static int fetchStart(const char* url) {   // 1 started, 0 busy
+#ifdef SIM_SERIAL
+  curlPoll();   // one given up on, over since?
+#endif
   if (s_fstate != F_IDLE) return 0;
 #ifdef __EMSCRIPTEN__
   emscripten_fetch_attr_t a;
@@ -1258,6 +1359,9 @@ static int fetchStart(const char* url) {   // 1 started, 0 busy
   a.onerror = fetchDone;
   s_fstate = F_BUSY;
   emscripten_fetch(&a, url);
+#elif defined(SIM_SERIAL)   // the computer's curl, as the board asks (its HTTPClient, above)
+  if (!curlStart(url)) { s_fcode = 0; s_fstate = F_FAILED; return 1; }
+  s_fstate = F_BUSY;
 #else
   std::vector<uint8_t> body;   // the native tests: no network but the server one gives
   s_fcode = sim_server() ? sim_server()(url, body) : 0;
@@ -1273,6 +1377,9 @@ static int fetchStart(const char* url) {   // 1 started, 0 busy
   return 1;
 }
 static int fetchPoll() {
+#ifdef SIM_SERIAL
+  curlPoll();
+#endif
   if (s_fstate == F_DONE) return 1;
   if (s_fstate == F_FAILED) return s_fcode > 0 ? -s_fcode : -1;
   return 0;

@@ -2,6 +2,7 @@
 
 #include <helpers/sensors/LocationProvider.h>
 #include <helpers/SensorManager.h>
+#include <cmath>
 #include <ctime>
 
 // LocationProvider for the sim build: "no fix" until sim_location_set() (at
@@ -28,9 +29,9 @@ public:
   bool isActive() override { return _valid; }
   void sendSentence(const char* sentence) override { }
 
-  void set(float lat_deg, float lon_deg, float alt_m = 0.0f) {
-    _lat_e6 = (long)(lat_deg * 1000000.0f);
-    _lon_e6 = (long)(lon_deg * 1000000.0f);
+  void set(double lat_deg, double lon_deg, float alt_m = 0.0f) {
+    _lat_e6 = lround(lat_deg * 1e6);
+    _lon_e6 = lround(lon_deg * 1e6);
     _alt_mm = (long)(alt_m * 1000.0f);
     _valid = true;
   }
@@ -51,7 +52,7 @@ inline SimLocationProvider& sim_location_provider() {
   return instance;
 }
 
-inline void sim_location_apply(float lat_deg, float lon_deg, float alt_m = 0.0f) {
+inline void sim_location_apply(double lat_deg, double lon_deg, float alt_m = 0.0f) {
   sim_location_provider().set(lat_deg, lon_deg, alt_m);
   sensors.node_lat = lat_deg;
   sensors.node_lon = lon_deg;

@@ -543,7 +543,7 @@ msgstr "Bezpośr."
 #: examples/companion_radio/ui-core/BotConfig.h:21
 #: examples/companion_radio/ui-core/BotConfig.h:25
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:270
-#: examples/companion_radio/ui-lvgl/LvglPort.h:780
+#: examples/companion_radio/ui-lvgl/LvglPort.h:786
 #: examples/companion_radio/ui-lvgl/MapScreen.h:341
 #: examples/companion_radio/ui-lvgl/MapScreen.h:342
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:16
@@ -3501,7 +3501,7 @@ msgid "Restart now, so that everything put back takes effect."
 msgstr "Uruchom ponownie, żeby wszystko przywrócone zaczęło działać."
 
 #: examples/companion_radio/ui-lvgl/BackupScreen.h:489
-#: examples/companion_radio/ui-lvgl/LvglPort.h:769
+#: examples/companion_radio/ui-lvgl/LvglPort.h:775
 msgid "Restart"
 msgstr "Restart"
 
@@ -5562,48 +5562,48 @@ msgstr "Brak kafelków mapy dla tego obszaru"
 msgid "time not synced"
 msgstr "czas niezsynchronizowany"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:768
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1194
+#: examples/companion_radio/ui-lvgl/LvglPort.h:774
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1243
 msgid "Power on"
 msgstr "Włączenie"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:770
+#: examples/companion_radio/ui-lvgl/LvglPort.h:776
 msgid "Crash"
 msgstr "Awaria"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:773
+#: examples/companion_radio/ui-lvgl/LvglPort.h:779
 msgid "Watchdog"
 msgstr "Watchdog"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:774
+#: examples/companion_radio/ui-lvgl/LvglPort.h:780
 msgid "Low voltage"
 msgstr "Niskie napięcie"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:775
+#: examples/companion_radio/ui-lvgl/LvglPort.h:781
 msgid "Wake from sleep"
 msgstr "Wybudzenie"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:776
+#: examples/companion_radio/ui-lvgl/LvglPort.h:782
 msgid "Reset pin"
 msgstr "Pin reset"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1016
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1022
 msgid "too slow (30 s)"
 msgstr "za wolno (30 s)"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1016
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1022
 msgid "read failed / out of memory"
 msgstr "błąd odczytu / brak pamięci"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1029
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1035
 msgid "bad URL"
 msgstr "zły URL"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1283
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1390
 msgid "HTTP error"
 msgstr "błąd HTTP"
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1283
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1390
 msgid "network / CORS"
 msgstr "sieć / CORS"
 

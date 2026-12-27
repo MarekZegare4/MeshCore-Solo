@@ -996,7 +996,7 @@ class App(Views):
                 small = draw.screen_size(*pic[:2], cols - 2, rows - 2)[2] == "quad" and wide * 2 < pic[0]
                 tip = paint(clip("Smaller letters in this window (Ctrl or Cmd with -) show more of it.", cols - 2), DIM) if small else ""
                 left, top = (cols - wide) // 2, max(0, (rows - len(lines) - 1) // 2)
-                self.draw("Live screen", [""] * top + [" " * left + s for s in lines] + ["", " " * left + paint(said, AMBER) if said else tip],
+                self.draw("Live screen", [""] * top + [" " * left + s for s in lines] + ["", " " * left + paint(said, AMBER) if said else " " + tip],
                           keys.get(mode, []) + [("S", "save a PNG"), ("Q", "back")])
                 if said and time.time() - fresh > 4:
                     said = ""
@@ -1136,7 +1136,7 @@ def sim_lines(kind, cols, high):
     return ["", paint("╭" + "─" * wide + "╮", FAINT),
             *(paint("│", FAINT) + inside(size if i == tall // 2 else "") + paint("│", FAINT) for i in range(tall)),
             paint("╰" + "─" * wide + "╯", FAINT), "", paint(kind.name, AMBER, bold=True), paint("As on: ", FAINT) + kind.boards,
-            paint("Keys:  ", FAINT) + ("arrows, Enter, Esc" if kind.control == sim.JOYSTICK else "one, clicked and held"), "",
+            paint("Keys:  ", FAINT) + {sim.JOYSTICK: "arrows, Enter, Esc", sim.BUTTON: "one, clicked and held", sim.TOUCH: "the mouse, as a finger"}[kind.control], "",
             *(paint(s, DIM) for s in wrap("The firmware itself, running on this computer. Everything in these menus works on it; "
                                           "only the radio hears nobody." + (" It keeps what you set." if not sim.begun(kind) else " It goes on from the last time."), min(cols - 2, 60)))]
 

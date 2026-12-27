@@ -39,11 +39,13 @@ class Kind(NamedTuple):
     h: int
     control: str
     paper: bool = False   # e-ink: black on white
+    files: int = 75       # about how many a build compiles, for the bar
 
 
-JOYSTICK, BUTTON = "joystick", "one button"
+JOYSTICK, BUTTON, TOUCH = "joystick", "one button", "touch"
 KINDS = [Kind("oled", "sim_device", "OLED", "Wio Tracker L1", 128, 64, JOYSTICK),
          Kind("button", "sim_device_button", "OLED, one button", "Heltec V3 and V4, ProMicro", 128, 64, BUTTON),
+         Kind("l2", "sim_device_l2", "Colour touch screen", "Wio Tracker L2", 320, 240, TOUCH, files=590),
          Kind("square", "sim_device_square", "Square OLED", "Muzi Base", 128, 128, JOYSTICK),
          Kind("t1", "sim_device_t1", "Small LCD, one button", "Heltec T1", 160, 80, BUTTON),
          Kind("eink", "sim_device_eink", 'E-ink 2.13"', "Wio Tracker L1 E-ink, landscape", 250, 122, JOYSTICK, True),
@@ -55,7 +57,6 @@ KINDS = [Kind("oled", "sim_device", "OLED", "Wio Tracker L1", 128, 64, JOYSTICK)
 
 # ── Building it ───────────────────────────────────────────────────────────────
 SOURCES = ("examples/companion_radio", "src", "variants/sim", "lib", "platformio.ini", "solo")
-FILES = 75   # about how many a build compiles, for the bar
 
 
 def program(kind):
@@ -108,7 +109,7 @@ def build(kind):
             out.append(line)
             if line.startswith("Compiling "):
                 n += 1
-                say.progress(f"building the firmware for this computer: {kind.name}", min(n, FILES - 1), FILES)
+                say.progress(f"building the firmware for this computer: {kind.name}", min(n, kind.files - 1), kind.files)
         code = p.wait()
     finally:
         if p.poll() is None:
@@ -119,6 +120,9 @@ def build(kind):
         sys.exit("The firmware didn't build:\n" + "\n".join(wrong[:12]))
     program(kind).touch()   # a build that had nothing to do leaves its time
     return program(kind)
+
+
+WALK = "50.0614,19.9372,220,160"   # its GPS: round Kraków's main square, as the site's simulator is there
 
 
 def folder(kind):
@@ -136,7 +140,7 @@ def afresh(kind):
 
 
 def start(kind):
-    return SimDevice(folder(kind), program=build(kind))
+    return SimDevice(folder(kind), program=build(kind), env={"SIM_WALK": WALK})
 
 
 class SimDevice:
@@ -144,9 +148,10 @@ class SimDevice:
     other. It restarts as a board does (the port stays) and keeps its files in `folder` between
     starts. lose(frame): called with each frame it sends (its payload); True loses it on the way."""
 
-    def __init__(self, folder=None, lose=None, program=None):
+    def __init__(self, folder=None, lose=None, program=None, env=None):
         import tty   # not on Windows
         self.program = program or PROGRAM
+        self._env = {**os.environ, **(env or {})}
         self._tmp = None if folder else tempfile.TemporaryDirectory(prefix="solo-sim-")
         self.folder = Path(folder or self._tmp.name)
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -166,7 +171,7 @@ class SimDevice:
     def _start(self):
         self._log = open(self.folder / "log.txt", "ab")
         self._proc = subprocess.Popen([self.program], cwd=self.folder, stdin=subprocess.PIPE,
-                                      stdout=subprocess.PIPE, stderr=self._log)
+                                      stdout=subprocess.PIPE, stderr=self._log, env=self._env)
 
     def _to_device(self):
         while not self._closing:

@@ -351,7 +351,7 @@ class Small(ToolsTest):
         for k in sim.KINDS:
             self.assertRegex(out, rf"(?m)^  {k.key} .*{k.w}x{k.h}")
         env = {**os.environ, "SOLO_SIM_FOLDER": self.folder()}
-        for kind, says in (("button", "128x64 OLED"), ("eink", "250x122 e-ink")):
+        for kind, says in (("button", "128x64 OLED"), ("eink", "250x122 e-ink"), ("l2", "320x240 colour")):
             p = subprocess.Popen([sys.executable, SOLO, "sim", kind], stdout=subprocess.PIPE, text=True, env=env)
             try:
                 port = p.stdout.readline().split()[0]
@@ -856,7 +856,7 @@ class Menus(ToolsTest):
         t.wait("Q quit")
         self.assertNotIn("Próba", t.text)
         t.choose("Try a device")
-        t.keys("up", "up", "up", "enter")
+        t.keys("up", "up", "up", "up", "enter")
         t.wait("■ Próba", 60)   # as it was left
         t.keys("q")
         t.choose("Try a device")
@@ -865,6 +865,23 @@ class Menus(ToolsTest):
         t.keys("down", "enter")
         t.wait("Space click", 60)
         self.assertNotIn("Próba", t.text)
+
+    # The L2: its screen touched with the mouse.
+    def test_a_touch_screen_tried(self):
+        t = self.open(self.device(), size=(170, 56), env={"SOLO_SIM_FOLDER": self.folder(), "COLORTERM": "truecolor"})
+        t.choose("Try a device")
+        t.choose("Colour touch screen")
+        t.wait("Mouse tap, drag", 60)
+        time.sleep(3.5)   # its splash
+        for up in "Mm":   # down and up on the clock, in the middle of it: its page
+            os.write(t.fd, f"\x1b[<0;85;22{up}".encode())
+            time.sleep(0.2)
+        time.sleep(1)
+        t.keys("q")
+        t.choose("Console")
+        t.wait("Any command")
+        t.keys(*"ui", "enter")
+        t.wait(r"> clock\|")
 
     def test_a_tried_device_that_goes_down(self):
         t = self.open(self.device(), size=(140, 44), env={"SOLO_SIM_FOLDER": self.folder()})

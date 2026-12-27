@@ -60,11 +60,12 @@ inline unsigned long millis() {
   return (unsigned long)(now - start + (uint32_t)_sim_skipped_ms());
 }
 
-inline unsigned long micros() {
-  if (_sim_held_from()) return (unsigned long)_sim_held_us();
+// 32 bits, as a board's: differences from a uint32_t kept earlier come out right past its end.
+inline uint32_t micros() {
+  if (_sim_held_from()) return (uint32_t)_sim_held_us();
   uint64_t now = (uint64_t)std::chrono::duration_cast<std::chrono::microseconds>(
       std::chrono::steady_clock::now().time_since_epoch()).count();
-  return (unsigned long)(now + _sim_skipped_ms() * 1000);
+  return (uint32_t)(now + _sim_skipped_ms() * 1000);
 }
 
 // The wall clock in seconds (the RTC, a GPS fix's time), skips included.
