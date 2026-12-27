@@ -184,7 +184,7 @@ size_t readable(const char* s, char* out, size_t n) {
   for (size_t i = 0; i < m.code_count; i++) {
     if (i) put(", ");
     const char* t = codeText(m.codes[i]);
-    char raw[4];
+    char raw[sizeof "Z255"];   // decode() caps the number at 99, but GCC sizes for any uint8_t
     if (!t) {   // a well-formed code we don't know yet: shown as sent
       snprintf(raw, sizeof(raw), "%c%02u", m.codes[i].category, (unsigned)m.codes[i].number);
       t = raw;
