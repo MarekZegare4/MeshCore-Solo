@@ -6,8 +6,8 @@
 //    key switches between the two when they differ.
 //  - hold a key for its variants (ą ć ę … / ё є ї … / ά έ … / punctuation
 //    behind '.'), from the shared table in ui-core/KeyboardData.h. The popup
-//    opens above the key with the variant last picked for it first, already
-//    marked: let go to type it, or slide along the row to another. Let go
+//    opens above the key with the variant last picked for it (else the first)
+//    under the finger: let go to type it, or slide to another. Let go
 //    away from the row and the popup stays: tap a variant, or elsewhere to
 //    close it.
 //  - every letter row as wide as the longest one: a shorter row's end keys
@@ -349,6 +349,24 @@ static void openPopup(lv_obj_t* kbd, const char* base, const char* variants, boo
     if (recent && !strcmp(one, recent)) continue;
     memcpy(s_var_low[n++], one, sizeof(one));
   }
+
+  // The first one right over the finger, letting go of it types that one. By
+  // the right edge, where the row can't start there, it moves along the row.
+  lv_point_t pt = { 0, 0 };
+  lv_indev_t* indev = lv_indev_active();
+  if (indev) lv_indev_get_point(indev, &pt);
+  const int key_w = 30;
+  const int w = n * key_w + 8;
+  const int scr_w = lv_display_get_horizontal_resolution(NULL);
+  int x = pt.x - key_w / 2 - 3;
+  if (x + w > scr_w - 2) x = scr_w - 2 - w;
+  if (x < 2) x = 2;
+  const int under = LV_CLAMP(0, (pt.x - x) * n / w, n - 1);   // as variantAt()
+  char first[sizeof(s_var_low[0])];
+  memcpy(first, s_var_low[0], sizeof(first));
+  memmove(s_var_low[0], s_var_low[1], under * sizeof(s_var_low[0]));
+  memcpy(s_var_low[under], first, sizeof(first));
+
   for (int i = 0; i < n; i++) {
     if (upper) ::kbd::toUpperUtf8(s_var_low[i], s_var_txt[i], sizeof(s_var_txt[i]));
     else       memcpy(s_var_txt[i], s_var_low[i], sizeof(s_var_txt[i]));
@@ -367,8 +385,6 @@ static void openPopup(lv_obj_t* kbd, const char* base, const char* variants, boo
 
   lv_obj_t* m = lv_buttonmatrix_create(s_popup);
   lv_buttonmatrix_set_map(m, s_var_map);
-  const int key_w = 30;
-  int w = n * key_w + 8;
   lv_obj_set_size(m, w, 44);
   lv_obj_set_style_pad_all(m, 3, 0);
   lv_obj_set_style_pad_gap(m, 2, 0);
@@ -382,15 +398,8 @@ static void openPopup(lv_obj_t* kbd, const char* base, const char* variants, boo
 
   // Above the pressed key, but never above the keyboard's own top edge: the
   // compose field sits right there and must stay readable while picking.
-  lv_point_t pt = { 0, 0 };
-  lv_indev_t* indev = lv_indev_active();
-  if (indev) lv_indev_get_point(indev, &pt);
   lv_area_t kb_area;
   lv_obj_get_coords(kbd, &kb_area);
-  int scr_w = lv_display_get_horizontal_resolution(NULL);
-  int x = pt.x - key_w / 2 - 3;   // the first variant right over the finger
-  if (x < 2) x = 2;
-  if (x + w > scr_w - 2) x = scr_w - 2 - w;
   int y = pt.y - 60;
   if (y < kb_area.y1) y = kb_area.y1;
   lv_obj_set_pos(m, x, y);

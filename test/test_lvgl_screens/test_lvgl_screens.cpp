@@ -818,6 +818,37 @@ TEST(LvglScreens, TheChannelsQrCode) {
   });
 }
 
+// A key held and let go, the finger still: the first of its letters, wherever
+// on the row the key is. Slid along to another: that one is the first next time.
+TEST(LvglScreens, AHeldKeysFirstLetterIsUnderTheFinger) {
+  with("held keys", [] {
+    ASSERT_EQ(cli("chat 0"), "OK");
+    pass(700, 20);
+    tapAt(170, 219);   // the field: the keyboard
+    int x, y;
+    auto empty = [&](const char* key) {
+      hook("compose  ");   // a space alone
+      ASSERT_TRUE(where(key, x, y, true)) << key;
+    };
+    const std::pair<const char*, const char*> keys[] = {
+      { "a", " á" }, { "s", " ś" }, { "e", " é" }, { "u", " ú" }, { "i", " í" }, { "o", " ó" }, { "l", " ł" }, { "n", " ñ" }, { "z", " ź" },
+    };
+    for (const auto& k : keys) {
+      empty(k.first);
+      tapAt(x, y, 900);
+      EXPECT_EQ(hook("compose"), k.second);
+    }
+    empty("l");
+    swipe(x, y, x - 45, y, 1200);
+    const std::string other = hook("compose");
+    EXPECT_NE(other, " ł");
+    EXPECT_EQ(other.size(), 3u) << other;
+    empty("l");
+    tapAt(x, y, 900);
+    EXPECT_EQ(hook("compose"), other);
+  });
+}
+
 TEST(LvglScreens, TheClocksFieldsComeUpInTheirSize) {
   with("clock fields", [] {
     auto fonts = [] {
