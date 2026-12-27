@@ -1146,52 +1146,52 @@ msgstr "Lista jest pełna"
 msgid "Scope renamed"
 msgstr "Zmieniono nazwę zakresu"
 
-#: examples/companion_radio/ui-core/RouteGuide.h:119
+#: examples/companion_radio/ui-core/RouteGuide.h:124
 msgid "Track back: no fix"
 msgstr "Powrót: brak pozycji"
 
-#: examples/companion_radio/ui-core/RouteGuide.h:119
+#: examples/companion_radio/ui-core/RouteGuide.h:124
 msgid "Route: no fix"
 msgstr "Trasa: brak pozycji"
 
-#: examples/companion_radio/ui-core/RouteGuide.h:122
+#: examples/companion_radio/ui-core/RouteGuide.h:127
 #, c-format
 msgid "Off route %s"
 msgstr "Poza trasą %s"
 
-#: examples/companion_radio/ui-core/RouteGuide.h:126
+#: examples/companion_radio/ui-core/RouteGuide.h:131
 #, c-format
 msgid "%s to start"
 msgstr "%s do startu"
 
-#: examples/companion_radio/ui-core/RouteGuide.h:126
+#: examples/companion_radio/ui-core/RouteGuide.h:131
 #: examples/companion_radio/ui-new/HomeScreen.h:925
 #, c-format
 msgid "%s left"
 msgstr "zostało %s"
 
-#: examples/companion_radio/ui-core/RouteGuide.h:137
+#: examples/companion_radio/ui-core/RouteGuide.h:142
 msgid "Route removed"
 msgstr "Trasa usunięta"
 
-#: examples/companion_radio/ui-core/RouteGuide.h:219
-#: examples/companion_radio/ui-core/RouteGuide.h:296
+#: examples/companion_radio/ui-core/RouteGuide.h:226
+#: examples/companion_radio/ui-core/RouteGuide.h:304
 msgid "Off route"
 msgstr "Poza trasą"
 
-#: examples/companion_radio/ui-core/RouteGuide.h:222
+#: examples/companion_radio/ui-core/RouteGuide.h:229
 msgid "Back on route"
 msgstr "Znów na trasie"
 
-#: examples/companion_radio/ui-core/RouteGuide.h:222
+#: examples/companion_radio/ui-core/RouteGuide.h:229
 msgid "On route"
 msgstr "Na trasie"
 
-#: examples/companion_radio/ui-core/RouteGuide.h:256
+#: examples/companion_radio/ui-core/RouteGuide.h:264
 msgid "Back at the start"
 msgstr "Z powrotem na starcie"
 
-#: examples/companion_radio/ui-core/RouteGuide.h:256
+#: examples/companion_radio/ui-core/RouteGuide.h:264
 msgid "Route finished"
 msgstr "Trasa ukończona"
 

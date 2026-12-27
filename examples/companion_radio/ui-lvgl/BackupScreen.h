@@ -384,7 +384,7 @@ void UITask::backupPasswordDone(bool ok) {
     textfit::copy(pw, sizeof(pw), lv_textarea_get_text(s_open_pw));
     lv_textarea_set_text(s_open_pw, "");
   }
-  if (s_overlay) lv_obj_delete(s_overlay);   // now: the next popup takes its place
+  if (s_overlay) lvport::deleteLater(s_overlay);   // its own keyboard is still in the event that got here
   s_overlay = s_open_pw = nullptr;
   s_asking = -1;
   if (ok && idx >= 0) backupOpenWith(idx, pw);

@@ -14,6 +14,7 @@ code only a board has (the radio, displays, sensors, storage chips, WiFi).
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -43,10 +44,21 @@ def test(env):
     """One env's tests, built with counters in a folder of its own."""
     build = OUT / env
     shutil.rmtree(build, ignore_errors=True)   # the counts of the run before
-    r = subprocess.run([pio(), "test", "-e", env], cwd=ROOT, capture_output=True, text=True, env={
+    r = subprocess.run([pio(), "test", "-e", env, "-vv"], cwd=ROOT, capture_output=True, text=True, env={
         **os.environ, "PLATFORMIO_BUILD_DIR": str(build), "PLATFORMIO_EXTRA_SCRIPTS": "pre:variants/sim/coverage_build.py"})
     print(f"{'ok' if r.returncode == 0 else 'FAILED':8} {env}", flush=True)
-    return "" if r.returncode == 0 else f"{env}:\n{(r.stdout + r.stderr)[-4000:]}"
+    return "" if r.returncode == 0 else f"{env}:\n{failures(r.stdout, r.stderr)}"
+
+
+def failures(out, err):
+    """What went wrong, out of a run whose end is the compiler's warnings: each
+    failed check or error with the lines after it; else the end of both."""
+    lines = (out + "\n" + err).split("\n")
+    keep = set()
+    for i, l in enumerate(lines):
+        if re.search(r": Failure$|\berror:|ERROR: |runtime error|the device hangs|undefined reference", l):
+            keep.update(range(i, min(i + 14, len(lines))))
+    return "\n".join(lines[i] for i in sorted(keep))[:12000] or (out[-4000:] + "\n" + err[-4000:])
 
 
 def gcovr(*args):

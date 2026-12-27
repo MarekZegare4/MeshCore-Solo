@@ -533,6 +533,33 @@ TEST(LvglScreens, WhomARepeaterHears) {
   }
 }
 
+// A backup saved with a password, opened with a wrong one and the right one,
+// and the password's window put away by its keyboard.
+TEST(LvglScreens, ABackupWithAPassword) {
+  with("backup", [] {
+    openScreen("backup");
+    tapAt(160, 80);   // the password field: its hint is no label
+    type("secret");
+    tap("Save backup");
+    pass(1500, 20);
+    tap(" KB");   // the file's row (its name is also in the message over it)
+    ASSERT_TRUE(there("This backup is encrypted"));
+    whole();
+    type("wrong");
+    ASSERT_TRUE(there("Wrong password. Try again:"));
+    type("secret");
+    EXPECT_FALSE(there("This backup is encrypted"));
+    EXPECT_TRUE(there("Identity"));
+    whole();
+    openScreen("backup");
+    tap(" KB");
+    tapKey(LV_SYMBOL_KEYBOARD);
+    pass(600, 20);
+    EXPECT_FALSE(there("This backup is encrypted"));
+    EXPECT_EQ(screen(), "backup");
+  });
+}
+
 TEST(LvglScreens, AdminTurnedAway) {
   with("no admin", [] {
     FakeNode hill(101, "Hill");

@@ -97,7 +97,8 @@ std::string wrong(lv_obj_t* l) {
     lv_text_get_size(&t, s.c_str(), f, lv_obj_get_style_text_letter_space(l, LV_PART_MAIN), lv_obj_get_style_text_line_space(l, LV_PART_MAIN),
                      m == LV_LABEL_LONG_MODE_CLIP ? LV_COORD_MAX : lv_obj_get_content_width(l), lv_label_get_recolor(l) ? LV_TEXT_FLAG_RECOLOR : LV_TEXT_FLAG_NONE);
     if (t.x > lv_obj_get_content_width(l) + 1) return "wider (" + std::to_string(t.x) + ") than its label";
-    if (t.y > lv_obj_get_content_height(l) + 2) return "taller (" + std::to_string(t.y) + ") than its label";
+    // (A PIN's dots sit in the middle of a line made lower on purpose.)
+    if (t.y > lv_obj_get_content_height(l) + 2 && s.compare(0, 3, "\xE2\x80\xA2")) return "taller (" + std::to_string(t.y) + ") than its label";
   }
   return "";
 }
@@ -204,8 +205,9 @@ struct Walk {
     else if (k < 10) {
       const bool down = under(2);
       ms = 100 + under(300);
-      cmd = "swipe " + std::to_string(x) + " " + std::to_string(y) + " " + std::to_string(down ? x : (int)under(SimLcdDisplay::W)) + " " +
-            std::to_string(under(SimLcdDisplay::H)) + " " + std::to_string(ms);
+      // Drawn one by one: in one expression each compiler takes them in its own order, and walks elsewhere.
+      const int to_x = down ? x : (int)under(SimLcdDisplay::W), to_y = under(SimLcdDisplay::H);
+      cmd = "swipe " + std::to_string(x) + " " + std::to_string(y) + " " + std::to_string(to_x) + " " + std::to_string(to_y) + " " + std::to_string(ms);
     } else {
       if (k < 37) pressable(x, y);   // the rest: anywhere
       if (under(8) == 0) ms = 700;   // a hold
