@@ -265,6 +265,66 @@ TEST(Routes, Shortcut) {
   EXPECT_NEAR(g.left, 1200, 60) << g;
 }
 
+// Out and back by the same way: both legs are equally near, so on the way back
+// it's the turn that tells which one. Any direction (the rounding differs),
+// points far apart and close, the turn a little short of the route's end.
+TEST(Routes, OutAndBack) {
+  for (double deg : { 0.0, 33.0, 77.0, 145.0, 250.0 })
+    for (int spacing : { 10, 100 })
+      for (double step : { 7.0, 40.0 })
+        for (double shy : { 0.0, 12.0 }) {
+          const double c = cos(deg * M_PI / 180), s = sin(deg * M_PI / 180);
+          std::vector<std::pair<double, double>> legs;
+          for (int m = 0; m <= 400; m += spacing) legs.push_back({ m * c, m * s });
+          for (int m = 400 - spacing; m >= 0; m -= spacing) legs.push_back({ m * c, m * s });
+          Walk w(legs);
+          ASSERT_GE(w.slot, 0);
+          const std::string at = std::to_string((int)deg) + " deg, points " + std::to_string(spacing) + " m, fixes " + std::to_string((int)step) + " m, " + std::to_string((int)shy) + " m short";
+          w.put(200 * c, 200 * s);
+          w.follow();
+          w.wait(1200);
+          const double top = 400 - shy;
+          Guide g = w.path({ { 200 * c, 200 * s }, { top * c, top * s } }, step);
+          EXPECT_NEAR(g.left, 400 + shy, 15) << "at the turn, " << at;
+          g = w.path({ { top * c, top * s }, { 200 * c, 200 * s } }, step);
+          EXPECT_NEAR(g.left, 200, 15) << "on the way back, " << at;
+          g = w.path({ { 200 * c, 200 * s }, { 0, 0 } }, step);
+          EXPECT_EQ(g.state, FINISHED) << at << ": " << g;
+        }
+}
+
+// Hairpins 15 m apart, walked with fixes a few metres off either way and now
+// and then a step back: never on to the next bend before its time.
+TEST(Routes, HairpinsInOrder) {
+  std::vector<std::pair<double, double>> legs;
+  for (int k = 0; k < 6; k++) for (int m = 0; m <= 200; m += 20) legs.push_back({ k * 15.0, k % 2 ? 200.0 - m : m });
+  Walk w(legs);
+  ASSERT_GE(w.slot, 0);
+  w.put(0, 0);
+  w.follow();
+  w.wait(1200);
+  static const int OFF_N[] = { 0, 4, -4, 2, 5, -3, -5, 3 };
+  static const int BACK[] = { 0, 0, 8, 0, 3, 0, 0, 12 };
+  for (int k = 0, i = 0; k < 6; k++)
+    for (int m = 0; m <= 200; m += 8, i++) {
+      const int e = std::max(0, m - BACK[i % 8]);
+      const Guide g = w.at(k * 15.0 + OFF_N[i % 8], k % 2 ? 200 - e : e);
+      if (g.state == FINISHED) { EXPECT_GE(k, 5); return; }
+      EXPECT_NEAR(g.left, 5 * 215 + 200 - (k * 215 + e), 30) << "bend " << k << ", " << e << " m along: " << g;
+    }
+}
+
+// Back along a one-way route: the distance left grows, as it should.
+TEST(Routes, TurnedBack) {
+  Walk w(straight());
+  w.put(0, 0);
+  w.follow();
+  w.wait(1200);
+  EXPECT_NEAR(w.path({ { 0, 0 }, { 500, 0 } }).left, 300, 15);
+  EXPECT_NEAR(w.path({ { 500, 0 }, { 300, 0 } }).left, 500, 15);
+  EXPECT_NEAR(w.path({ { 300, 0 }, { 600, 0 } }).left, 200, 15);
+}
+
 TEST(Routes, FollowErrors) {
   EXPECT_EQ(cli("follow 7"), "Error, no route there");
   EXPECT_EQ(cli("follow x"), "Error, follow <slot> [reversed] or follow off");

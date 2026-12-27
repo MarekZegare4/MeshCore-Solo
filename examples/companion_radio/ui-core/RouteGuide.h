@@ -6,10 +6,14 @@
 // Each second, with a fix: where on the route you are, as the nearest point of
 // the segments around the last place (a few behind, WIN_AHEAD ahead, so a route
 // that crosses itself or comes back the same way doesn't throw you to the
-// other leg). Nothing near enough there: the whole route is searched, and a
-// place further on, within a little of the nearest, wins (a shortcut taken).
-// On the first fix, or when the nearest is a jump ahead, the earliest place
-// within SNAP_SLACK_M of the nearest: a loop's end lies beside its start, and
+// other leg). Where it passes more than once about as near (out and back by one
+// way: rounding would choose), the pass closest to the furthest you've been,
+// the way back counted twice (nearestPass()): on the way out that's the way
+// out, and soon after the turn the way back. Nothing near enough there: the
+// whole route is searched, and a place further on, within a little of the
+// nearest, wins (a shortcut taken).
+// On the first fix, or when the nearest is a jump ahead, passes within
+// SNAP_SLACK_M of the nearest count: a loop's end lies beside its start, and
 // GPS noise mustn't put you at the end.
 // Then the target: the first point at least LOOKAHEAD_M further along, so the
 // arrow leads round the bends; off the route, the nearest point on it.
@@ -39,6 +43,7 @@ public:
   static const int WIN_AHEAD   = 40;
   static const int SHORTCUT_SLACK_M = 20;
   static const int SNAP_SLACK_M = 30;
+  static const int PASS_SLACK_M = 10;
   static const int JUMP_M = 100;
   static const int SAVE_M = 250;
   static const uint32_t SAVE_MIN_MS = 120000;
@@ -67,7 +72,7 @@ public:
     _rev = reversed;
     _gen = PlannedRoutes::generation();
     _seg = 0;
-    _along = 0;
+    _along = _peak = 0;
     _off_m = 0;
     _snap = true;
     _have_target = false;
@@ -164,14 +169,15 @@ public:
       const int s1 = _resume + WIN_AHEAD > nseg - 1 ? nseg - 1 : _resume + WIN_AHEAD;
       Cand near, unused;
       scan(f, s0, s1, near, unused);
+      const int from = _resume;
       _resume = -1;
       if (near.seg >= 0) {
         const bool there = near.d <= OFF_ENTER_M;
-        if (there) earliestNear(f, s0, s1, near);
+        if (there) nearestPass(f, s0, s1, near, SNAP_SLACK_M, load(f, from, 1) ? _buf[0].cum_m : 0);
         _snap = false;
         _joined = true;
         _off_m = near.d;
-        _seg = near.seg; _along = _saved_along = near.along;
+        _seg = near.seg; _along = _peak = _saved_along = near.along;
         if (there) {
           findTarget(f);
         } else {
@@ -191,8 +197,9 @@ public:
       if (s0 < 0) s0 = 0;
       if (s1 > nseg - 1) s1 = nseg - 1;
       scan(f, s0, s1, best, ahead);
-      if (best.seg >= 0 && best.along - _along > JUMP_M) earliestNear(f, s0, s1, best);
+      if (best.seg >= 0) nearestPass(f, s0, s1, best, best.along - _along > JUMP_M ? SNAP_SLACK_M : PASS_SLACK_M, _peak);
     }
+    bool found_afresh = _snap;
     if (_snap || best.d > OFF_ENTER_M) {
       if (_snap || !_next_full.waiting()) {
         _next_full.in(FULL_SEARCH_MS);
@@ -205,8 +212,8 @@ public:
         const bool shortcut = _joined && all_ahead.seg >= 0 && all_ahead.d <= all.d + SHORTCUT_SLACK_M
                               && all_ahead.along - _along < _info.length_m / 2.0f;
         Cand pick = shortcut ? all_ahead : all;
-        if (!_joined && all.seg >= 0) { earliestNear(f, 0, nseg - 1, all); pick = all; }
-        if (pick.seg >= 0 && (best.seg < 0 || pick.d < best.d)) best = pick;
+        if (!_joined && all.seg >= 0) { nearestPass(f, 0, nseg - 1, all, SNAP_SLACK_M, 0); pick = all; }
+        if (pick.seg >= 0 && (best.seg < 0 || pick.d < best.d)) { best = pick; found_afresh = true; }
       }
     }
     if (best.seg < 0) { f.close(); return; }
@@ -229,6 +236,7 @@ public:
     if (_state == ON_ROUTE) {
       _seg = best.seg;
       _along = best.along;
+      if (found_afresh || _along > _peak) _peak = _along;
       if (fabsf(_along - _saved_along) >= SAVE_M && millis() - _saved_ms >= _save_min_ms) {
         _saved_along = _along;
         _saved_ms = millis();
@@ -348,19 +356,27 @@ private:
     y = (float)(p.lat_1e6 - _lat0) * _ky;
   }
 
-  // `best` the nearest of s0..s1: the nearest of the first stretch of them
-  // within SNAP_SLACK_M of it instead.
-  void earliestNear(File& f, int s0, int s1, Cand& best) {
-    Cand first, unused1, unused2;
-    scan(f, s0, s1, unused1, unused2, best.d + SNAP_SLACK_M, &first);
-    if (first.seg >= 0) best = first;
+  // `best` the nearest of s0..s1: of the passes of the route within `slack` of
+  // as near, the nearest place of the one closest along it to `from` instead,
+  // one before it counted twice as far.
+  void nearestPass(File& f, int s0, int s1, Cand& best, float slack, float from) {
+    Cand pass, unused1, unused2;
+    scan(f, s0, s1, unused1, unused2, best.d + slack, &pass, from);
+    if (pass.seg >= 0) best = pass;
   }
 
   // Segments s0..s1 (segment s joins points s and s+1): the nearest of all, and
   // the nearest of those ending past where you were (a step ahead of _along);
-  // with `first`, the nearest of the first run of segments passing within first_max.
-  void scan(File& f, int s0, int s1, Cand& best, Cand& ahead, float first_max = 0, Cand* first = nullptr) {
-    bool run_over = false;
+  // with `pass`, nearestPass()'s: a pass ends where the route leaves `pass_max`.
+  void scan(File& f, int s0, int s1, Cand& best, Cand& ahead, float pass_max = 0, Cand* pass = nullptr, float from = 0) {
+    Cand run;
+    float pass_cost = 1e30f;
+    auto passOver = [&] {
+      if (run.seg < 0) return;
+      const float gone = run.along - from, cost = gone < 0 ? -2 * gone : gone;
+      if (cost < pass_cost) { pass_cost = cost; *pass = run; }
+      run = Cand();
+    };
     for (int s = s0; s <= s1; ) {
       int n = load(f, s, BUF);
       if (n < 2) break;
@@ -382,14 +398,18 @@ private:
         c.lat = a.lat_1e6 + (int32_t)lroundf(t * (float)(b.lat_1e6 - a.lat_1e6));
         c.lon = a.lon_1e6 + (int32_t)lroundf(t * (float)(b.lon_1e6 - a.lon_1e6));
         if (d < best.d) best = c;
-        if (first && !run_over) {
-          if (d <= first_max) { if (d < first->d) *first = c; }
-          else if (first->seg >= 0) run_over = true;
+        if (pass) {
+          if (d > pass_max) passOver();
+          else {
+            if (d < run.d) run = c;
+            if (bx * bx + by * by > pass_max * pass_max) passOver();   // left it by its end
+          }
         }
         if (c.along > _along + LOOKAHEAD_M && d < ahead.d) ahead = c;
       }
       s += n - 1;   // the last point read starts the next block's first segment
     }
+    if (pass) passOver();
   }
 
   // The first point LOOKAHEAD_M or more past _along; else the route's end.
@@ -422,6 +442,7 @@ private:
   bool     _snap = true;
   int      _seg = 0;
   float    _along = 0;
+  float    _peak = 0;          // the furthest _along since the place was found
   float    _off_m = 0;
   bool     _have_target = false;
   bool     _joined = false;    // been on the route since start(): "Back on route", not "On route"
