@@ -577,7 +577,10 @@ private:
       if (f) f.close();
     }
     if (ok) ok = putInPlace(t, p);
-    if (!ok) { _fs->remove(t); return false; }
+    if (!ok) {
+      if (_fs->exists(p)) _fs->remove(t);   // else it's all there is (SPIFFS, not renamed): settleRewrite()'s
+      return false;
+    }
     if (seg == l.last) l.in_last = (uint16_t)keep;
     return true;
   }

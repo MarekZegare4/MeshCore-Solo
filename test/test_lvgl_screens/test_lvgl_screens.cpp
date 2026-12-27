@@ -912,6 +912,29 @@ TEST(LvglScreens, TheClocksFieldsComeUpInTheirSize) {
   });
 }
 
+// Changed from a computer or the phone with Home open: there within a second.
+TEST(LvglScreens, HomeShowsWhatIsSetElsewhere) {
+  with("home set elsewhere", [] {
+    openScreen("home");
+    ASSERT_FALSE(there("Kasia"));
+    ASSERT_FALSE(there("Contacts"));
+    EXPECT_EQ(cli("set name Kasia"), "OK");
+    EXPECT_EQ(cli("set home.field2 Contacts"), "OK");
+    pass(1500, 20);
+    EXPECT_TRUE(there("Kasia"));
+    EXPECT_TRUE(there("Contacts"));
+    EXPECT_EQ(cli("set home.field2 None"), "OK");
+    pass(1500, 20);
+    EXPECT_FALSE(there("Contacts"));
+    EXPECT_EQ(cli("swipe 60 120 280 120"), "OK");   // to the favourites
+    pass(1500, 20);
+    ASSERT_FALSE(there("Public"));
+    EXPECT_EQ(cli("set home.fav1 Public"), "OK");
+    pass(1500, 20);
+    EXPECT_TRUE(there("Public"));
+  });
+}
+
 // Clock > Daylight: the times, a day on and back to today, no position, the far
 // north; the clock page's fields open it.
 TEST(LvglScreens, TheDaylight) {

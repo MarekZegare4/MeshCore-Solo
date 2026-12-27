@@ -19,6 +19,7 @@
 
 #include "Trail.h"
 #include "DataStore.h"
+#include "StorageMap.h"
 #include <helpers/SafeFile.h>
 
 class SavedTrails {
@@ -125,7 +126,13 @@ public:
     if (info(0, had)) for (int i = n - 1; i >= 0 && !go_on; i--) go_on = same(t.at(i), had.last);
     // The temp copy is there beside the old files until they give way.
     const uint32_t need = HEADER + (uint32_t)n * sizeof(TrailPoint) + 4 * ds->blockSize(f);
-    if (ds->bulkRoom(f) < need && !go_on && f->exists(OLD)) ds->removeFile(f, OLD);   // the one to go anyway
+    if (ds->bulkRoom(f) < need && !go_on && f->exists(OLD)) {   // the one to go anyway, when its place is enough
+      File o = DataStore::openRead(f, OLD);
+      const uint32_t frees = o ? storage::fileBytes(o.size(), ds->blockSize(f)) : 0;
+      if (o) o.close();
+      if (ds->bulkRoom(f) + frees < need) return NO_ROOM;
+      ds->removeFile(f, OLD);
+    }
     if (ds->bulkRoom(f) < need) return NO_ROOM;
     File out = DataStore::openWrite(f, TMP);
     if (!out) return FAILED;

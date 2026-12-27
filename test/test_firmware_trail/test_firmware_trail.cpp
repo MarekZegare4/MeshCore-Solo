@@ -208,6 +208,31 @@ TEST_F(Trails, TwoSavedAndTheSameOneAgainInItsPlace) {
   EXPECT_FALSE(head(2).there);
 }
 
+// No room for a new one even in the older one's place: refused, both kept.
+TEST_F(Trails, ASaveRefusedForRoomCostsNothing) {
+  walk(4, 0);
+  ASSERT_EQ(hook("trail save"), "0");
+  const Pts older = read(1);
+  hook("trail clear");
+  walk(5, 9000);
+  ASSERT_EQ(hook("trail save"), "0");
+  const Pts newer = read(1);
+  hook("trail clear");
+  walk(6, 19000);
+  DataStore* ds = the_mesh.getDataStore();
+  FILESYSTEM* fs = SavedTrails::fs();
+  const uint32_t was = SimFS::capacity();
+  SimFS::capacity() = fs->usedBytes() + 4096;
+  ds->bulkFreed(fs);
+  const std::string got = hook("trail save");
+  SimFS::capacity() = was;
+  ds->bulkFreed(fs);
+  EXPECT_EQ(got, std::to_string(SavedTrails::NO_ROOM));
+  EXPECT_EQ(read(1), newer);
+  EXPECT_EQ(read(2), older);
+  EXPECT_EQ(hook("trail save"), "0") << "with room again";
+}
+
 // Power lost between the two renames: the new one is alone in its temp file.
 TEST_F(Trails, ASaveCutShortBetweenItsRenames) {
   walk(4, 0);

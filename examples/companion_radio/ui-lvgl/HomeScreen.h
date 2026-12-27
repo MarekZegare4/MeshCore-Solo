@@ -97,7 +97,7 @@ static int pageCount() { return APPS + ((s_edit ? APP_COUNT : shownCount()) + PE
 static lv_obj_t* s_page_box = nullptr;   // the current page's content
 static lv_obj_t* s_dots = nullptr;
 static int s_page = CLOCK;   // kept across rebuilds (the home screen is rebuilt on return)
-static int s_unread_sig = -1;   // unread total the favourites / apps page was drawn with
+static uint32_t s_shows = 0;   // what the page was drawn with (UITask::homeShows)
 
 // A horizontal swipe anywhere on Home turns the page, tracked from the touch
 // itself: LVGL's gesture detector drops a slow swipe (its sum resets on every
@@ -580,7 +580,7 @@ void UITask::setHomePage(int page) {
   for (lv_obj_t*& v : s_field_val) v = nullptr;
   mini::s_area = nullptr;
   mini::s_lines = nullptr;
-  s_unread_sig = unreadTotal();
+  s_shows = homeShows();
   lv_obj_set_layout(s_page_box, LV_LAYOUT_FLEX);
   lv_obj_set_flex_flow(s_page_box, LV_FLEX_FLOW_ROW_WRAP);
   lv_obj_set_flex_align(s_page_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
@@ -974,11 +974,32 @@ int UITask::unreadTotal() {
   return _core->dmUnreadTotal() + _core->history.getTotalChannelUnread() + _core->roomUnread();
 }
 
-// Once a second on Home: the clock, the fields; the favourites and apps
-// pages redrawn when the unread count moved (their badges).
+// A sum of what the open page is built from: the unread count (its badges), and
+// what a computer or the phone can change with Home open.
+uint32_t UITask::homeShows() {
+  using namespace home;
+  uint32_t h = 2166136261u;   // FNV-1a
+  auto add = [&h](const void* d, size_t n) { for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t*)d)[i]) * 16777619u; };
+  if (s_page == CLOCK) {
+    const char* name = the_mesh.getNodeName();
+    add(name, strlen(name));
+    if (_prefs) add(_prefs->dashboard_fields, sizeof(_prefs->dashboard_fields));
+  } else if (s_page != MAP) {
+    const int unread = unreadTotal();
+    add(&unread, sizeof(unread));
+    if (s_page == FAVS && _prefs) {
+      add(_prefs->favourite_contacts, sizeof(_prefs->favourite_contacts));
+      add(_prefs->favourite_kinds, sizeof(_prefs->favourite_kinds));
+    }
+  }
+  return h;
+}
+
+// Once a second on Home: the clock, the fields; the page built again when
+// what it shows has changed.
 void UITask::refreshHome() {
   using namespace home;
-  if ((s_page == FAVS || (s_page >= APPS && !s_edit)) && s_page_box && unreadTotal() != s_unread_sig) {
+  if (!s_edit && s_page_box && homeShows() != s_shows) {
     setHomePage(s_page);
     return;
   }

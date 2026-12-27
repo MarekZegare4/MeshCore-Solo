@@ -549,6 +549,7 @@ private:
   void homeMapLayout();
   void homeMapLoop();
   void refreshHome();
+  uint32_t homeShows();
   void homeSwipePoll();
   void buildChats();
   void refreshChats();
