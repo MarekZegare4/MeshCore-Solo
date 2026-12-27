@@ -229,18 +229,18 @@ static int kbUtf8CharBytesAt(const char* buf, int pos, int len) {
   return n;
 }
 
-// Accented variants of a Latin base letter, reachable by Hold-Enter on that
-// letter's cell on the plain Latin ABC page (see handleInput's KEY_CONTEXT_MENU
+// The variants of a letter, reachable by Hold-Enter on that letter's cell on
+// an ABC page of any script (see handleInput's KEY_CONTEXT_MENU
 // block and the accent_active state machine): one popup for the accented
-// letters of all the Latin languages, as a phone's long-press picker. Each
+// letters of all the languages, as a phone's long-press picker. Each
 // entry is one UTF-8 string of
 // concatenated variants (like KB_T9_GROUPS_* group strings), read with the
 // same kbUtf8Len()/kbUtf8CharAt() helpers used there.
 // Ligature/non-diacritic letters are filed under their conventional key, same
 // as a phone keyboard's long-press: ß (German) -> s, œ (French) -> o. ĺ/ŕ
 // (Slovak) are l/r with an acute, not i/e variants, so they're filed there.
-// The table itself is shared with every frontend (ui-core/KeyboardData.h).
-static const char* const* const KB_ACCENT_VARIANTS = kbd::LATIN_VARIANTS;
+// The tables themselves are shared with every frontend (kbd::variantsFor(),
+// ui-core/KeyboardData.h).
 
 // A full keyboard built into the device (the Cardputer ADV) types every key
 // itself and has no joystick, so a text field never shows the on-screen grid:
@@ -273,7 +273,6 @@ static inline bool keyIsFn(char c) { return (uint8_t)c >= 0x80 && (uint8_t)c <= 
 static inline bool keyIsFn(char) { return false; }
 #endif
 
-static int findAccentGroup(char base) { return kbd::latinGroup(base); }
 
 static const int KB_PH_MAX     = 20;  // max placeholders in list (PopupMenu::PM_MAX_ITEMS=24 is the hard ceiling)
 static const int KB_PH_LEN     = 30;  // max placeholder string length incl. null -- sized for the longest
@@ -297,7 +296,7 @@ struct KeyboardWidget {
   int  cursor_pos;    // insertion point into buf, in bytes; defaults to len (append)
   bool cursor_mode;   // true while UP-from-row-0 has parked the grid to reposition cursor_pos
   bool accent_active = false;   // true while the Hold-Enter accent popup is open
-  int  accent_group  = -1;      // index into KB_ACCENT_VARIANTS for the held cell's base letter
+  const char* accent_letters = "";   // the held cell's, or Fn's key's (kbd::variantsFor())
   int  accent_sel    = 0;       // selected variant within that group
   bool pin_kb_mask_enabled = false; // Whether pin keyboard should mask input
   // The number pad (beginPin) instead of the user's ABC / T9 layout; its ABC
@@ -477,7 +476,7 @@ struct KeyboardWidget {
     cursor_pos = len;
     cursor_mode = false;
     accent_active = false;
-    accent_group = -1;
+    accent_letters = "";
     accent_sel = 0;
     row = col = 0;
     page = letters_page = 0;
@@ -572,26 +571,43 @@ struct KeyboardWidget {
     t9_cell = -1;
   }
 
-  // Fn+<key>: in Latin the accent popup; in another script the letters beside
+  // Fn+<key>: in Latin the letters of the language Settings have (Fn letters),
+  // the accent popup without one; in another script the letters beside
   // the key or its variants, typed at once, the same key again right after
   // giving the next one.
   void typeFn(uint8_t fn) {
     if (_ph_menu.active || cursor_mode || accent_active) return;
     const char key = CARDKB_FN_KEYS[fn & 0x3F];
     const kbd::KeyLayout* l = typedLayout();
-    if (!l) { if (key >= 'a') openAccentFor(key); return; }
+    if (!l) {
+      if (key < 'a') return;
+#if !KB_HAS_ALT_KEY   // its own Alt types the language's, Fn every accent
+      const uint8_t lang = altLanguage();
+      if (lang == kbd::ALT_OFF) return;
+      if (lang != kbd::ALT_ALL) {
+        char own[24];
+        kbd::altLetters(lang, key, own, sizeof(own));
+        if (own[0]) { typeFnLetters(fn, own); return; }
+      }
+#endif
+      openAccentFor(key);   // no language picked, or none of its letters there
+      return;
+    }
     char letters[24];
     kbd::layoutFn(*l, key, letters, sizeof(letters));
+    typeFnLetters(fn, letters);
+  }
+  void typeFnLetters(uint8_t fn, const char* letters) {
     typeCycled(fn, letters, caps);
     if (caps && !caps_lock) caps = false;
   }
 
-  // The letters Fn gives, as many as fit: "Fn: pх lж kэ". On the Cardputer
-  // only the phonetic layout needs them, the others have a PC's keys.
-  void fnHint(DisplayDriver& d, const kbd::KeyLayout& l, char* out, size_t out_size) {
+  // The letters Fn gives, as many as fit: "Fn: pх lж kэ". list: as
+  // kbd::ALT_LANGS' keys.
+  void fnHint(DisplayDriver& d, const char* list, char* out, size_t out_size) {
     strcpy(out, "Fn:");
     size_t n = 3;
-    for (const char* p = l.fn; *p; ) {
+    for (const char* p = list; *p; ) {
       char one[5];
       kbUtf8CharAt(p + 1, 0, one);
       if (n + 2 + strlen(one) >= out_size) break;
@@ -602,8 +618,7 @@ struct KeyboardWidget {
       if (!p) break;
       p++;
     }
-    if (n == 3 || (KB_BUILTIN_KEYBOARD && &l != &kbd::CYRILLIC_LAYOUTS[kbd::CYR_PHONETIC]))
-      textfit::copy(out, out_size, TR("Fn+letter: accent"));
+    if (n == 3) textfit::copy(out, out_size, TR("Fn+letter: accent"));
   }
 
   // Fn+Up: the letter before the cursor to a capital and back. The CardKB has
@@ -642,14 +657,16 @@ struct KeyboardWidget {
   }
 #endif
 
-#if KB_HAS_ALT_KEY
-  // The Alt+<letter> setting with Auto resolved (kbd::altResolve()).
+#if UI_EXT_KEYBOARD
+  // The Alt letters setting with Auto resolved (kbd::altResolve()).
   uint8_t altLanguage() const {
     const i18n::Lang* ui = i18n::byId(i18n::activeId());
     return kbd::altResolve(prefs ? prefs->keyboard_alt_letters : kbd::ALT_AUTO,
                            ui && ui->id ? ui->code : nullptr);
   }
 
+#endif
+#if KB_HAS_ALT_KEY
   // Alt+<letter>: idx is the key's place in KEY_ALT_LETTERS, + KEY_ALT_COUNT
   // with Shift (the capital). Again right after, the same key cycles to its
   // next letter, in place of the last one.
@@ -997,7 +1014,9 @@ struct KeyboardWidget {
           }
           if (const kbd::KeyLayout* l = typedLayout()) {
             char keys[48];
-            fnHint(display, *l, keys, sizeof(keys));
+            // On the Cardputer only the phonetic layout needs them, the others have a PC's keys.
+            const bool pc = KB_BUILTIN_KEYBOARD && l != &kbd::CYRILLIC_LAYOUTS[kbd::CYR_PHONETIC];
+            fnHint(display, pc ? "" : l->fn, keys, sizeof(keys));
             display.drawTextCentered(display.width() / 2, chars_y + lh, keys);
           } else {
 #else
@@ -1010,6 +1029,11 @@ struct KeyboardWidget {
           else if (alt == kbd::ALT_ALL) textfit::copy(hint, sizeof(hint), TR("Alt, Fn+letter: accent"));
           else textfit::fmt(hint, sizeof(hint), TR("Alt: %s  Fn: accent"), kbd::ALT_LANGS[alt - kbd::ALT_FIRST_LANG].name);
           display.drawTextCentered(display.width() / 2, chars_y + lh, hint);
+#elif UI_EXT_KEYBOARD
+          char keys[48];
+          const uint8_t lang = altLanguage();
+          fnHint(display, lang >= kbd::ALT_FIRST_LANG ? kbd::ALT_LANGS[lang - kbd::ALT_FIRST_LANG].keys : "", keys, sizeof(keys));
+          if (lang != kbd::ALT_OFF) display.drawTextCentered(display.width() / 2, chars_y + lh, keys);
 #else
           display.drawTextCentered(display.width() / 2, chars_y + lh, TR("Fn+letter: accent"));
 #endif
@@ -1123,7 +1147,7 @@ struct KeyboardWidget {
     // arbitrary height (and possibly over a hint line) -- it gets a fixed slot
     // under the two hints instead.
     if (accent_active) {
-      const char* group = KB_ACCENT_VARIANTS[accent_group];
+      const char* group = accent_letters;
       int n = kbUtf8Len(group);
       const int pad = 3;
       int seg_w = cw * 2 + pad;
@@ -1172,13 +1196,16 @@ struct KeyboardWidget {
   // (popup/cursor-move) is already in progress, same as inPlainGridState().
   bool openAccentFor(char base) {
     if (!isVisible() || isPin() || _ph_menu.active || cursor_mode || accent_active) return false;
-    int gi = findAccentGroup(base);
-    if (gi < 0) return false;
+    const int g = kbd::latinGroup(base);
+    if (g < 0) return false;
+    openAccents(kbd::LATIN_VARIANTS[g]);
+    return true;
+  }
+  void openAccents(const char* letters) {
     accent_active = true;
-    accent_group = gi;
+    accent_letters = letters;
     accent_sel = 0;
     t9_cell = -1;
-    return true;
   }
 
   // What buf takes once sent (sent_len set), or as typed.
@@ -1436,7 +1463,7 @@ struct KeyboardWidget {
     }
 
     if (accent_active) {
-      const char* group = KB_ACCENT_VARIANTS[accent_group];
+      const char* group = accent_letters;
       int n = kbUtf8Len(group);
       if (keyIsPrev(c)) { accent_sel = (accent_sel > 0) ? accent_sel - 1 : n - 1; return NONE; }
       if (keyIsNext(c)) { accent_sel = (accent_sel < n - 1) ? accent_sel + 1 : 0; return NONE; }
@@ -1557,10 +1584,10 @@ struct KeyboardWidget {
     // Hold-Enter has a distinct meaning on three cells -- Shift -> toggle a
     // persistent caps-lock (a plain tap is one-shot -- see the commit sites
     // below); Backspace -> clear the whole field in one action instead of
-    // holding it down; a Latin-page letter cell with accented variants ->
+    // holding it down; a letter cell with variants ->
     // open the accent popup (see accent_active above) -- and is a silent
     // no-op everywhere else (any other special-row cell, a plain letter with
-    // no accents, or any T9/alt-alphabet/symbols cell), matching the "only
+    // no accents, or any T9/symbols cell), matching the "only
     // Back closes it" rule every other screen's popups/menus follow. Cursor
     // mode itself moved off Hold-Enter entirely -- see the KEY_UP block
     // below, where UP from row 0 now enters it instead.
@@ -1577,11 +1604,10 @@ struct KeyboardWidget {
         return NONE;
       }
       if (row < rows) {
-        if (!isT9() && !pageIsSymbols(page) && scriptAt(page) == NodePrefs::KB_ALPHABET_LATIN_ONLY) {
-          int gi = findAccentGroup(cellStr(row, col)[0]);
-          if (gi >= 0) { accent_active = true; accent_group = gi; accent_sel = 0; t9_cell = -1; return NONE; }
-        }
-        return NONE;   // no variants for this cell, or T9/non-Latin/symbols page
+        const char* letter = cellStr(row, col);
+        if (!isT9() && !pageIsSymbols(page) && letter[0] != '.')   // the marks have cells of their own
+          if (const char* v = kbd::variantsFor(letter)) openAccents(v);
+        return NONE;   // or no variants for this cell, or T9/symbols page
       }
       return NONE;   // any other special-row cell (Space, OK/Done, placeholder)
     }

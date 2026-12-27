@@ -136,20 +136,22 @@ what you see is what will be sent.
 
 Accented letters don't need a language setting: **hold Enter** on the base
 letter and pick from its variants, for example `a` → `á à â ä å ą…`, `z` →
-`ź ż ž`. This covers Polish, Czech, German, French, Spanish, Nordic and the
-other European languages written in Latin.
+`ź ż ž`. This covers Polish, Czech, German, French, Spanish, Nordic, Baltic,
+Croatian, Turkish and the other European languages written in Latin, with Azeri
+and Esperanto. (Not in the T9 layout.)
 
 Settings › Keyboard picks two scripts, **Main** and **Additional**, from Latin,
 Cyrillic and Greek; the keyboard's **#@/abc** key cycles between them and
-symbols. Cyrillic includes the Ukrainian, Belarusian and Serbian letters
-(under the key they sit on). Received messages in any of these scripts display
+symbols. The Ukrainian, Belarusian, Serbian, Macedonian, Kazakh, Kyrgyz, Tatar,
+Mongolian and Tajik letters, and the accented Greek ones, are variants of a
+letter too: hold Enter on `и` for `і ї`, on `г` for `ґ`, on `н` for `ң`. Received messages in any of these scripts display
 correctly whatever the keyboard is set to. A CardKB or the Cardputer ADV's keyboard
 types them too: [Cyrillic and Greek on Latin keys](./hardware.md#cyrillic-and-greek-on-latin-keys).
 
 > [!NOTE]
 > **Wio Tracker L2:** a phone-style keyboard. Hold a key for its accents and
 > slide along them, letting go on the one you want; the one you picked last
-> comes first next time, so holding and letting go types it again. Tap shift
+> is under your finger next time, so holding and letting go types it again. Tap shift
 > twice quickly for caps lock (the key turns solid; tap it again to end it).
 > Hold backspace: letters go first, then whole words. The globe key switches
 > between the two alphabets. **1#** opens digits and

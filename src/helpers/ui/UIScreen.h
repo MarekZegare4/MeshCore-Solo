@@ -26,8 +26,8 @@
 // (KeyboardWidget, kbd::altLetters() in companion_radio's ui-core/
 // KeyboardData.h, whose ALT_KEYS this must equal).
 #define KEY_ALT_LETTER     0xC0
-#define KEY_ALT_LETTERS    "acdegiklnorstuyzx"
-#define KEY_ALT_COUNT      17   // 0xC0-0xE1, below KEY_HOME
+#define KEY_ALT_LETTERS    "acdegiklnorstuyzxhjw"
+#define KEY_ALT_COUNT      20   // 0xC0-0xE7, below KEY_HOME
 static inline bool keyIsAltLetter(char c) {
   return (uint8_t)c >= KEY_ALT_LETTER && (uint8_t)c < KEY_ALT_LETTER + 2 * KEY_ALT_COUNT;
 }

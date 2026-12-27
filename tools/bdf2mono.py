@@ -61,6 +61,17 @@ def cell_of(bbx, rows, w, h, asc):
     return cell
 
 
+# Letters the 6x9 lacks that the keyboards type: the plain letter with the tail
+# the font's own U+049B has below the baseline.
+TAILED = {0x04A2: 0x041D, 0x04A3: 0x043D, 0x04B6: 0x0427, 0x04B7: 0x0447}
+
+
+def add_tailed(cells, asc):
+    for cp, base in TAILED.items():
+        if cp not in cells and base in cells and 0x049B in cells:
+            cells[cp] = cells[base][:asc] + [a | b for a, b in zip(cells[base][asc:], cells[0x049B][asc:])]
+
+
 def emit(prefix, source, first, last, w, h, asc, cells):
     """cells: {cp: [h row ints]} for the codepoints the font draws."""
     n = last - first + 1
@@ -120,6 +131,7 @@ def main():
     h = asc + desc
     cells = {cp: cell_of(bbx, rows, w, h, asc)
              for cp, (bbx, rows) in glyphs.items() if first <= cp <= last and bbx[0] and bbx[1]}
+    add_tailed(cells, asc)
     text, total = emit(prefix, bdf.split('/')[-1], first, last, w, h, asc, cells)
     sys.stdout.write(text)
     sys.stderr.write(f'{total} of {last - first + 1} codepoints, cell {w}x{h}, ascent {asc}\n')

@@ -26,7 +26,7 @@
 #include "CalendarMath.h"   // the 12-hour clock
 #include <helpers/sensors/LocationProvider.h>   // Time from GPS
 #include "KeyLayouts.h"     // Cyrillic keys
-#include "KeyboardData.h"   // KB_HAS_ALT_KEY: Alt letters
+#include "KeyboardData.h"   // KB_HAS_ALT_KEY, Alt letters
 #include "../i18n/I18n.h"   // labels in the UI's language; the CLI's stay English (SettingsCli)
 #include "../i18n/LangPack.h"   // I18N_PACKS: the Language row on a board that takes packs
 
@@ -350,7 +350,7 @@ static void optCyrillicKeys(uint8_t v, char* b, int n, const NodePrefs&) {
   textfit::copy(b, n, i18n::tr(L[v < kbd::CYR_LAYOUT_COUNT ? v : 0]));
 }
 #endif
-#if KB_HAS_ALT_KEY
+#if defined(CARDKB_I2C) || defined(CARDPUTER_ADV)
 static void optAltLetters(uint8_t v, char* b, int n, const NodePrefs&) {
   if (v >= kbd::ALT_FIRST_LANG && v < kbd::ALT_SETTING_COUNT) textfit::copy(b, n, kbd::ALT_LANGS[v - kbd::ALT_FIRST_LANG].name);
   else textfit::copy(b, n, v == kbd::ALT_AUTO ? TR("Auto") : v == kbd::ALT_OFF ? TR("Off") : TR("Accents"));
@@ -644,9 +644,12 @@ static const Setting ALL[] = {
 #if defined(CARDKB_I2C) || defined(CARDPUTER_ADV)
   IDX("Cyrillic keys", "What the Latin keys type in Cyrillic", SEC_KEYBOARD, keyboard_cyrillic, kbd::CYR_LAYOUT_COUNT,
       optCyrillicKeys, nullptr),
-#endif
 #if KB_HAS_ALT_KEY
   IDX("Alt letters", nullptr, SEC_KEYBOARD, keyboard_alt_letters, kbd::ALT_SETTING_COUNT, optAltLetters, nullptr),
+#else
+  IDX("Fn letters", "What the CardKB types with Fn held", SEC_KEYBOARD, keyboard_alt_letters, kbd::ALT_SETTING_COUNT,
+      optAltLetters, nullptr),
+#endif
 #endif
   MAPB("Direct messages", nullptr, SEC_CHATS, dm_show_all, INVERTED, optAllFav, nullptr),
   IDX("Channels", nullptr, SEC_CHATS, ch_fav_only, 2, optAllFav, nullptr),

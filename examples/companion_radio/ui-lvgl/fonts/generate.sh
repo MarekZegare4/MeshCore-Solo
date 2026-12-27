@@ -3,7 +3,7 @@
 #
 # Coverage: full European Latin (Latin-1, Latin Extended-A/B -- incl. Polish,
 # Czech, Slovak, Hungarian, Romanian ș/ț, Baltic, Turkish, Nordic, Icelandic,
-# Maltese, Welsh ŵ/ŷ/ẁ…, German ẞ), Greek, Cyrillic (+ supplement: Ukrainian,
+# Maltese, Welsh ŵ/ŷ/ẁ…, German ẞ; Azeri ə), Greek, Cyrillic (+ supplement: Ukrainian,
 # Belarusian, Serbian, Macedonian, Bulgarian…), typographic punctuation,
 # currency (€ ₴ ₽ …) and №, plus LVGL's LV_SYMBOL_* icons; emoji fall
 # back to colour Twemoji images (emoji.py -> ui_emoji_data.c, ui_emoji.c).
@@ -24,7 +24,7 @@ FA_URL=https://raw.githubusercontent.com/lvgl/lvgl/v9.2.2/scripts/built_in_font/
 [ -f "$CACHE/fa.woff" ] || curl -sSL -o "$CACHE/fa.woff" "$FA_URL"
 
 # Text ranges
-TEXT="0x20-0x7E,0xA0-0x24F,0x370-0x3FF,0x400-0x52F,0x1E80-0x1E85,0x1E9E,0x1EF2-0x1EF3"
+TEXT="0x20-0x7E,0xA0-0x24F,0x259,0x370-0x3FF,0x400-0x52F,0x1E80-0x1E85,0x1E9E,0x1EF2-0x1EF3"
 TEXT="$TEXT,0x2010-0x2027,0x2030,0x2039-0x203A,0x20A4-0x20BF,0x2116,0x2122"
 # LVGL built-in symbols (same list as lvgl/scripts/built_in_font/built_in_font_gen.py)
 # plus 61612 = globe (keyboard script key), 61445 = star (favourite),

@@ -7,6 +7,7 @@
 #include "helpers/ui/MiscFixedFont.h"
 #include "helpers/ui/MiscFixed8x13Font.h"
 #include "helpers/ui/MiscFixed9x15Font.h"
+#include "../../examples/companion_radio/ui-core/KeyLayouts.h"
 
 // A glyph's cell as rows of '#' and '.', the way MiscFixedRenderer draws it
 // (row r at y + r); "" for a blank one.
@@ -58,7 +59,7 @@ TEST(MonoFont, Metrics) {
   EXPECT_EQ(MiscFixed.w, 6);      EXPECT_EQ(MiscFixed.h, 9);      EXPECT_EQ(MiscFixed.ascent, 7);
   EXPECT_EQ(MiscFixed8x13.w, 8);  EXPECT_EQ(MiscFixed8x13.h, 13); EXPECT_EQ(MiscFixed8x13.ascent, 11);
   EXPECT_EQ(MiscFixed9x15.w, 9);  EXPECT_EQ(MiscFixed9x15.h, 15); EXPECT_EQ(MiscFixed9x15.ascent, 12);
-  EXPECT_EQ(drawn(MiscFixed), 618);
+  EXPECT_EQ(drawn(MiscFixed), 622);
   EXPECT_EQ(drawn(MiscFixed9x15), 1112);
 }
 
@@ -92,6 +93,26 @@ TEST(MonoFont, BlankAndOutside) {
   EXPECT_EQ(MiscFixed.glyph(0x1F), nullptr);
   EXPECT_EQ(MiscFixed.glyph(0x500), nullptr);
   EXPECT_EQ(MiscFixed.glyph(0xE03B), nullptr);
+}
+
+// Every letter the keyboards type, in both cases, is one the fonts draw.
+static void drawsLetters(const MonoFont& f, const char* s) {
+  char up[64];
+  kbd::toUpperUtf8(s, up, sizeof(up));
+  for (const char* text : { s, (const char*)up })
+    for (const uint8_t* p = (const uint8_t*)text; *p; ) {
+      const uint32_t cp = kbd::decode(p);
+      if (cp == 0x1E9E) continue;   // the capital sharp s: keyboards here keep the small one
+      EXPECT_NE(rows(f, cp).find('#'), std::string::npos) << "U+" << std::hex << cp << " height " << std::dec << (int)f.h;
+    }
+}
+TEST(MonoFont, DrawsWhatTheKeyboardsType) {
+  for (const MonoFont* f : { &MiscFixed, &MiscFixed8x13, &MiscFixed9x15 }) {
+    for (const char* v : kbd::LATIN_VARIANTS) drawsLetters(*f, v);
+    for (const auto& v : kbd::CYRILLIC_VARIANTS) { drawsLetters(*f, v.base); drawsLetters(*f, v.variants); }
+    for (const auto& v : kbd::GREEK_VARIANTS) { drawsLetters(*f, v.base); drawsLetters(*f, v.variants); }
+    for (const auto& l : kbd::CYRILLIC_LAYOUTS) drawsLetters(*f, l.letters);
+  }
 }
 
 int main(int argc, char** argv) {

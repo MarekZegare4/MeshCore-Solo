@@ -431,6 +431,18 @@ TEST(Walk, TheCardKBsFieldFitsTheScreen) {
           cli("key cancel"); pass(300, 50); cli("key cancel"); pass(300, 50);
         }
       }
+      // Settings > Keyboard's rows, a language's hint and a held Cyrillic key.
+      cli("set keyboard.alphabet Latin"); cli("set keyboard.cardkb Compact"); cli("set keyboard.alt Latviešu");
+      cli("open nearby"); pass(500, 50); cli("type a"); pass(500, 50);
+      fits("cardkb-language" + lang);
+      cli("key cancel"); pass(300, 50);
+      cli("set keyboard.alphabet Cyrillic"); cli("set keyboard.cardkb Full");
+      cli("open home"); pass(500, 50); cli("open nearby"); pass(500, 50); cli("type a"); pass(300, 50);
+      cli("key down"); pass(300, 50); cli("key down"); pass(300, 50); cli("key up"); pass(300, 50);
+      for (int k = 0; k < 9; k++) { cli("key right"); pass(200, 50); }
+      cli("key menu"); pass(500, 50);
+      shot("grid-variants" + lang);
+      cli("key cancel"); pass(300, 50); cli("key cancel"); pass(300, 50);
     });
     if (HasFatalFailure()) return;
   }

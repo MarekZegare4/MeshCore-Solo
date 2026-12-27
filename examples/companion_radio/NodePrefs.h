@@ -314,7 +314,7 @@ struct NodePrefsFields {
   //
   // Latin-diacritic letters (Polish/Czech/German/...) are not alphabets of their
   // own: they are reached by holding Enter on a Latin letter that has accented
-  // variants (KeyboardWidget.h's KB_ACCENT_VARIANTS).
+  // variants (kbd::variantsFor()).
   static const uint8_t KB_ALPHABET_LATIN_ONLY = 0;
   static const uint8_t KB_ALPHABET_CYRILLIC   = 1;
   static const uint8_t KB_ALPHABET_GREEK      = 2;
@@ -339,8 +339,9 @@ struct NodePrefsFields {
   // KeyboardWidget::render()). Manual toggle rather than auto-detected, so it
   // stays put even if the module is briefly unplugged. Default 0 (full grid).
   uint8_t  keyboard_cardkb_compact;
-  // Settings > Keyboard's "Alt letters" row (a keyboard with an Alt key of
-  // its own, KB_HAS_ALT_KEY): which language's letters Alt+<letter> types --
+  // Settings > Keyboard's "Alt letters" / "Fn letters" row (a physical
+  // keyboard): which language's letters Alt+<letter>, or the CardKB's
+  // Fn+<letter>, types --
   // kbd::ALT_AUTO (0, default: the UI language's), ALT_OFF, ALT_ALL (every
   // accent), or a language of kbd::ALT_LANGS (ui-core/KeyboardData.h).
   uint8_t  keyboard_alt_letters;

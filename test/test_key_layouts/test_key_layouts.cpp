@@ -30,6 +30,7 @@ std::set<std::string> reach(const KeyLayout& l, bool full) {
 const char RUSSIAN[]   = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя";
 const char UKRAINIAN[] = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя";
 const char BELARUSIAN[] = "абвгдеёжзійклмнопрстуўфхцчшыьэюя";
+const char OTHERS[]     = "ђјљњћџѓѕќ" "әғқңөұүһі" "җң" "ғӣқӯҳҷ";   // Serbian, Macedonian; Kazakh, Kyrgyz, Mongolian; Tatar; Tajik
 const char GREEK[]     = "αβγδεζηθικλμνξοπρσςτυφχψωάέήίόύώϊϋΐΰ";
 
 TEST(KeyLayouts, EveryLetterHasAKey) {
@@ -37,10 +38,15 @@ TEST(KeyLayouts, EveryLetterHasAKey) {
     EXPECT_EQ(utf8Len(CYRILLIC_LAYOUTS[v].letters), 26) << v;
     for (bool full : { false, true }) {
       const auto have = reach(CYRILLIC_LAYOUTS[v], full);
-      for (const char* abc : { RUSSIAN, UKRAINIAN, BELARUSIAN })
+      for (const char* abc : { RUSSIAN, UKRAINIAN, BELARUSIAN, OTHERS })
         for (const auto& l : letters(abc)) EXPECT_TRUE(have.count(l)) << "layout " << v << ": " << l;
     }
   }
+  // Without a physical keyboard: under the key they're a variant of.
+  std::set<std::string> held;
+  for (const auto& v : CYRILLIC_VARIANTS) for (const auto& s : letters(v.variants)) held.insert(s);
+  for (const char* abc : { OTHERS, "іїєґў" })
+    for (const auto& l : letters(abc)) EXPECT_TRUE(held.count(l)) << l;
   EXPECT_EQ(utf8Len(GREEK_LAYOUT.letters), 26);
   const auto have = reach(GREEK_LAYOUT, false);
   for (const auto& l : letters(GREEK)) EXPECT_TRUE(have.count(l)) << l;
@@ -87,7 +93,7 @@ TEST(KeyLayouts, FnGivesTheOnesBesideThenTheVariants) {
   const KeyLayout& ru = CYRILLIC_LAYOUTS[CYR_RUSSIAN];
   EXPECT_EQ(fn(ru, 'p'), "х");
   EXPECT_EQ(fn(ru, ','), "б");
-  EXPECT_EQ(fn(ru, 'b'), "ії");
+  EXPECT_EQ(fn(ru, 'b'), "іїӣ");
   EXPECT_EQ(fn(ru, 'm'), "ъ");
   EXPECT_EQ(fn(ru, 'q'), "ј");
   EXPECT_EQ(fn(ru, 'a'), "");
@@ -96,7 +102,7 @@ TEST(KeyLayouts, FnGivesTheOnesBesideThenTheVariants) {
 }
 
 TEST(KeyLayouts, LowerUndoesUpper) {
-  for (const char* abc : { RUSSIAN, UKRAINIAN, BELARUSIAN, "αβγδσωάέώ", "ąćęłńóśźżäöüßÿő" })
+  for (const char* abc : { RUSSIAN, UKRAINIAN, BELARUSIAN, OTHERS, "αβγδσωάέώ", "ąćęłńóśźżäöüßÿő" })
     for (const auto& l : letters(abc)) {
       char up[8], low[8];
       toUpperUtf8(l.c_str(), up, sizeof(up));

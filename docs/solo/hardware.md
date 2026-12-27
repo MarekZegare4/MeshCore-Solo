@@ -84,7 +84,7 @@ Greek ([below](#cyrillic-and-greek-on-latin-keys)).
 | Arrows, Enter, Esc | Same as the joystick, Enter and Back |
 | Backspace | Deletes before the cursor |
 | **Fn+Enter** | Submits the field |
-| **Fn+letter** | Accents for that letter (Fn+A → á à ä…); in Cyrillic and Greek another letter |
+| **Fn+letter** | A letter of your language, e.g. in Polish Fn+A ą, Z ż, Z again ź ([below](#letters-of-your-language)); without one picked, the accents for that letter (Fn+A → á à ä…). In Cyrillic and Greek another letter |
 | **Fn+Space** | The other script |
 | **Fn+Up** | The letter before the cursor to a capital, and back |
 | **Tab** | Hold Enter (options menus) |
@@ -93,6 +93,22 @@ Greek ([below](#cyrillic-and-greek-on-latin-keys)).
 Settings › Keyboard › **Ext. KB**: **Full** keeps the on-screen grid, so the
 CardKB and the joystick can be mixed; **Compact** hides it, the arrows move the
 text cursor (left / right a character, up / down a word) and Enter submits. Compact needs no joystick at all.
+
+#### Letters of your language
+
+Settings › Keyboard › **Fn letters** picks what Fn types on Latin keys:
+
+- **Auto**: the letters of the interface's language; with English the accents.
+- **Accents**: every accent of the letter, to pick with the arrows and Enter.
+- A language: Polski, Čeština, Slovenčina, Deutsch, Français, Español,
+  Português, Italiano, Svenska/Suomi, Dansk/Norsk, Magyar, Română, Suomi,
+  Eesti, Lietuvių, Latviešu, Hrvatski (Slovene and Bosnian too), Türkçe,
+  Íslenska. Fn with the same key again gives the key's next letter (Polish
+  Fn+Z twice: ź). Fn with any other key opens its accents.
+- **Off**.
+
+Finnish and Estonian letters that come doubled have a key each: ä A, ö O, ü U,
+Finnish å W, Estonian õ Y. **Fn+Up** makes the last letter a capital.
 
 #### Cyrillic and Greek on Latin keys
 
@@ -120,7 +136,9 @@ The CardKB has fewer keys than a PC keyboard, so some letters are typed with
 
 The same key with Fn again gives the next letter that belongs there (Russian
 Fn+B: і, then ї), so every layout has the Russian, Ukrainian and Belarusian
-letters. A capital of a letter typed with Fn: **Fn+Up** after it. Commas,
+letters; those of Serbian and Macedonian, Kazakh, Kyrgyz, Tatar, Mongolian and
+Tajik are there too (Russian and Ukrainian layouts: Fn+J ө ђ, X ћ ҷ җ, H һ ҳ, Z ѕ; the
+rest on the letter they come from: К қ, Н ң, Г ғ, У ү ұ, А ә). A capital of a letter typed with Fn: **Fn+Up** after it. Commas,
 periods and the signs on the CardKB's Sym key stay as printed.
 
 On the Cardputer ADV, which has a PC's keys, the Russian and Ukrainian letters
@@ -167,7 +185,7 @@ on `;` `.` `,` `/`:
 | `;` `.` `,` `/` | Up, down, left, right outside a text field; with **Fn** everywhere (in a text field they move the cursor: a character left / right, a word back / on) |
 | `` ` `` (Esc), Backspace | Back outside a text field; **Fn+`** everywhere |
 | Enter | Enter; in a text field sends it |
-| **Alt+letter** | A letter of your language, as AltGr on a PC: in Polish Alt+A ą, C ć, E ę, L ł, N ń, O ó, S ś, Z ż, X ź; in German Alt+A ä, O ö, U ü, S ß. Alt again on the same key gives its next letter (Polish Alt+Z twice: ź); with Shift the capital. **Settings › Keyboard › Alt letters** picks the language: Auto (the UI's; with English every accent, as Fn+letter's), Off, or one of Polski, Čeština, Slovenčina, Deutsch, Français, Español, Português, Italiano, Svenska/Suomi, Dansk/Norsk, Magyar, Română |
+| **Alt+letter** | A letter of your language, as AltGr on a PC: in Polish Alt+A ą, C ć, E ę, L ł, N ń, O ó, S ś, Z ż, X ź; in German Alt+A ä, O ö, U ü, S ß. Alt again on the same key gives its next letter (Polish Alt+Z twice: ź); with Shift the capital. **Settings › Keyboard › Alt letters** picks the language: Auto (the UI's; with English every accent, as Fn+letter's), Off, or one of Polski, Čeština, Slovenčina, Deutsch, Français, Español, Português, Italiano, Svenska/Suomi, Dansk/Norsk, Magyar, Română, Suomi, Eesti, Lietuvių, Latviešu, Hrvatski, Türkçe, Íslenska |
 | **Fn+letter** | Accents for that letter (Fn+A → á à ä…) |
 | **Fn+Space** | The other script: [Cyrillic and Greek](#cyrillic-and-greek-on-latin-keys) |
 | **Tab** | Hold Enter (options menus); in a text field the placeholders |

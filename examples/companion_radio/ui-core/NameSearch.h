@@ -14,7 +14,7 @@ static const int TEXT_MAX = 23;   // bytes of a search, as typed
 // keyboards' own long-press groups, KeyboardData.h).
 static inline uint32_t fold(uint32_t cp) {
   const uint32_t up = kbd::toUpper(cp);
-  if (cp < 0x80) return up;
+  if (cp < 0x80 || cp == 0xB7) return up;   // · is on L's key, but no letter
   for (int g = 0; g < kbd::LATIN_COUNT; g++)
     for (const uint8_t* v = (const uint8_t*)kbd::LATIN_VARIANTS[g]; *v; )
       if (kbd::toUpper(kbd::decode(v)) == up) return kbd::toUpper((uint8_t)kbd::LATIN_BASES[g]);

@@ -76,7 +76,7 @@ class SettingsScreen : public UIScreen {
 #if UI_EXT_KEYBOARD       // Latin keycaps: the CardKB, the Cardputer
     KEYBOARD_CYRILLIC,
 #endif
-#if KB_HAS_ALT_KEY        // a keyboard with an Alt key of its own
+#if UI_EXT_KEYBOARD       // a language's letters: with Alt, or the CardKB's Fn
     KEYBOARD_ALT_LETTERS,
 #endif
     // Contacts section
@@ -545,11 +545,11 @@ class SettingsScreen : public UIScreen {
       if (p) settings::optCyrillicKeys(p->keyboard_cyrillic, layout, sizeof(layout), *p);
       val(TR("Cyrillic"), layout);
 #endif
-#if KB_HAS_ALT_KEY
+#if UI_EXT_KEYBOARD
     } else if (item == KEYBOARD_ALT_LETTERS) {
       char alt[24] = "";
       if (p) settings::optAltLetters(p->keyboard_alt_letters, alt, sizeof(alt), *p);
-      val(TR("Alt letters"), alt);
+      val(KB_HAS_ALT_KEY ? TR("Alt letters") : TR("Fn letters"), alt);
 #endif
 #if FEAT_DISPLAY_ROTATION_SETTING
     } else if (item == ROTATION) {
@@ -1270,7 +1270,7 @@ public:
       return true;
     }
 #endif
-#if KB_HAS_ALT_KEY
+#if UI_EXT_KEYBOARD
     if (_selected == KEYBOARD_ALT_LETTERS && p && (left || right || enter)) {
       const int n = kbd::ALT_SETTING_COUNT;
       p->keyboard_alt_letters = (uint8_t)((p->keyboard_alt_letters + (left ? n - 1 : 1)) % n);

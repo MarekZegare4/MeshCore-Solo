@@ -39,6 +39,7 @@ TEST(NameSearch, EveryLetterOfTheKeyboards) {
     for (int i = 0; i < kbd::utf8Len(kbd::LATIN_VARIANTS[g]); i++) {
       kbd::utf8At(kbd::LATIN_VARIANTS[g], i, one);
       kbd::toUpperUtf8(one, up, sizeof(up));
+      if (!strcmp(one, "·")) { EXPECT_FALSE(matches(one, base)) << "a sign, no letter"; continue; }
       EXPECT_TRUE(matches(one, base)) << one;
       EXPECT_TRUE(matches(up, base)) << up;
     }

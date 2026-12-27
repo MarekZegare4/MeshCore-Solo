@@ -328,7 +328,7 @@ TEST_F(Finding, ALetterTypedOnTheListStartsIt) {
 class CardKb : public Finding {
 protected:
   void TearDown() override {
-    for (const char* s : { "alphabet", "additional", "cyrillic", "cardkb" }) cli(std::string("set keyboard.") + s + " 0");
+    for (const char* s : { "alphabet", "additional", "cyrillic", "cardkb", "alt" }) cli(std::string("set keyboard.") + s + " 0");
     Finding::TearDown();
   }
   static void set(const char* what, const char* to) { ASSERT_TRUE(startsWith(cli(std::string("set keyboard.") + what + " " + to), "OK")) << what; }
@@ -380,6 +380,40 @@ TEST_F(CardKb, GreekAndLatinAsBefore) {
   set("alphabet", "Latin"); set("additional", "Latin");
   type(" a"); raw("9a"); key("enter");       // the accents' popup
   EXPECT_TRUE(shows("Καλίμεραα aá")) << "typed in Latin again";
+  key("cancel");
+}
+
+// With a language picked Fn types its letters, any other key's from the popup.
+TEST_F(CardKb, FnTypesTheLanguagesLetters) {
+  set("alt", "Polski"); set("cardkb", "Compact");
+  nodes();
+  type("a"); raw("9a26"); type("a");         // Fn+a
+  EXPECT_TRUE(shows("aą&a"));
+  EXPECT_TRUE(shows("Fn: aą cć eę lł nń oó"));
+  raw("a6a6"); type("d");                   // Fn+z twice: ź
+  EXPECT_TRUE(shows("aą&aźd"));
+  raw("a699");                              // a capital
+  EXPECT_TRUE(shows("aą&aźdŻ"));
+  raw("93");                                // u has none in Polish: the popup
+  key("enter");
+  EXPECT_TRUE(shows("aą&aźdŻú"));
+  key("cancel");
+  set("alt", "Off");
+  nodes();
+  type("x"); raw("9a"); type("y");
+  EXPECT_TRUE(shows("xy"));
+  key("cancel");
+}
+
+// Hold Enter on the grid: a Cyrillic letter's variants, as on a Latin one.
+TEST_F(CardKb, CyrillicVariantsOnTheGrid) {
+  set("alphabet", "Cyrillic");
+  nodes();
+  type("r");                                // к
+  key("right", 3); key("menu");              // г
+  EXPECT_TRUE(shows("ґ"));
+  key("right", 2); key("enter");
+  EXPECT_TRUE(shows("кғ"));
   key("cancel");
 }
 

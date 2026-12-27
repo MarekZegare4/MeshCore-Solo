@@ -212,7 +212,7 @@ dispatch each script to its own ABC grid (`KB_CHARS`/`KB_CYRILLIC_CHARS`/
 `_GREEK`) so the two layouts always offer the same letters regardless of which
 page they're on. Latin-diacritic letters (Polish, Czech, German, etc.) aren't
 alt-alphabet pages — they're reached by Hold-Enter on whichever page currently
-shows Latin instead (see `KB_ACCENT_VARIANTS` below).
+shows Latin instead (see the accent popup below).
 Shift is one-shot by default (capitalises the next letter, including whichever
 candidate a T9 multi-tap cycle settles on) or Hold-Enter to toggle caps-lock;
 Hold-Clear erases the whole field. **UP from the top letter row** enters
@@ -224,11 +224,11 @@ text, not just the end. The grid stays drawn, unselected, with the special
 row replaced by the key hints; the cursor is an inverted cell instead of the
 typing underline. Hold-Enter deletes before the cursor without leaving;
 Enter/Cancel exit immediately from anywhere.
-Hold-Enter on a Latin-page letter cell with accented variants instead opens
-the **accent popup**: one horizontal row of `KB_ACCENT_VARIANTS[group]`
+Hold-Enter on a letter cell with variants instead opens
+the **accent popup**: one horizontal row of `kbd::variantsFor()`
 (a UTF-8 string per base letter, same shape as a T9 group string), LEFT/RIGHT
 to pick, Enter to insert via the shared `insertGlyph()` helper, Cancel to
-dismiss. Holding a letter with no variants, or any T9/alt-alphabet/symbols
+dismiss. Holding a letter with no variants, or any T9/symbols
 cell, is a no-op.
 
 A keyboard with Latin keycaps (`UI_EXT_KEYBOARD`: the CardKB, the Cardputer)

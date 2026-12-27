@@ -17,37 +17,44 @@ namespace kbd {
 // One UTF-8 string of concatenated variants per base key, lowercase. Latin
 // covers the union of the European languages written in it (Polish, Czech,
 // Slovak, German, French, Spanish, Portuguese, Italian, Nordic, Icelandic,
-// Hungarian, Romanian, Turkish, Baltic, …). Ligature / non-diacritic letters
-// are filed under their conventional key, as on a phone: ß → s, œ → o,
-// æ → a, ð → d, þ → t.
-static const char LATIN_BASES[] = "acdegiklnorstuyz";
+// Hungarian, Romanian, Turkish, Baltic, Maltese, Welsh, …), Azeri and
+// Esperanto. Ligature / non-diacritic letters are filed under their
+// conventional key, as on a phone: ß → s, œ → o, æ → a, ð → d, þ → t, ə → e.
+// The Turkish İ is a letter of its own: i's capital is I everywhere else.
+// At most 10 a key: what a popup has room for on the narrowest screens.
+static const char LATIN_BASES[] = "acdeghijklnorstuwyz";
 static const char* const LATIN_VARIANTS[] = {
   "áàâãäåąăāæ",  // a
-  "çćč",         // c
-  "ďð",          // d
-  "éèêëěęēė",    // e
-  "ğģ",          // g
-  "íîïīį",       // i
+  "çćčċĉ",         // c
+  "ďðđ",          // d
+  "éèêëěęēėə",    // e
+  "ğģġĝ",        // g
+  "ħĥ",          // h
+  "íìîïīįıİ",    // i
+  "ĵ",           // j
   "ķ",           // k
-  "łĺľļ",        // l
+  "łĺľļ·",        // l
   "ñńňņ",        // n
   "óòôõöøœő",    // o
   "řŕ",          // r
-  "śšşșß",       // s
+  "śšşșßŝ",       // s
   "ťțþ",         // t
-  "úùûüůűūų",    // u
-  "ýÿ",          // y
+  "úùûüůűūųŭ",    // u
+  "ŵ",           // w
+  "ýÿŷ",         // y
   "źżž",         // z
 };
 static const int LATIN_COUNT = sizeof(LATIN_BASES) - 1;
 
 // Cyrillic, on a Russian ЙЦУКЕН base: Ukrainian / Belarusian / Serbian /
-// Macedonian letters under the key they sit on (or sound like).
+// Macedonian, and Kazakh / Tatar / Kyrgyz / Mongolian / Tajik letters under
+// the key they sit on (or sound like).
 struct Variant { const char* base; const char* variants; };
 static const Variant CYRILLIC_VARIANTS[] = {
-  { "е", "ёє" }, { "и", "ії" }, { "г", "ґѓ" }, { "у", "ў" }, { "д", "ђ" },
-  { "й", "ј" },  { "л", "љ" },  { "н", "њ" },  { "ч", "ћ" }, { "ц", "џ" },
-  { "к", "ќ" },  { "з", "ѕ" },  { "ь", "ъ" },
+  { "е", "ёє" }, { "и", "іїӣ" }, { "г", "ґѓғ" }, { "у", "ўұүӯ" }, { "д", "ђ" },
+  { "й", "ј" },  { "л", "љ" },  { "н", "њң" }, { "ч", "ћҷ" }, { "ц", "џ" },
+  { "к", "ќқ" }, { "з", "ѕ" },  { "ь", "ъ" },
+  { "а", "ә" },  { "о", "ө" },  { "х", "һҳ" }, { "ж", "җ" },
 };
 static const Variant GREEK_VARIANTS[] = {
   { "α", "ά" }, { "ε", "έ" }, { "η", "ή" }, { "ι", "ίϊΐ" }, { "ο", "ό" },
@@ -75,9 +82,10 @@ static inline const char* variantsFor(const char* base) {
   return nullptr;
 }
 
-// ── Alt+<letter> on a full keyboard ──────────────────────────────────────────
+// ── A language's letters on a physical keyboard ──────────────────────────────
 // A keyboard with an Alt key of its own (KB_HAS_ALT_KEY) types a language's
-// letters with it, as a PC's AltGr does: Alt+a = ą in Polish, ä in German.
+// letters with it, as a PC's AltGr does: Alt+a = ą in Polish, ä in German. The
+// CardKB has Fn for it, with no Shift beside it (KeyboardWidget::typeFn()).
 // Alt again on the same key, right after, cycles to that key's next letter
 // (Polish Alt+z: ż, then ź), replacing the last one; Shift gives the capital.
 // NodePrefs::keyboard_alt_letters picks the language (Settings > Keyboard >
@@ -93,7 +101,7 @@ static inline const char* variantsFor(const char* base) {
 // The keys Alt can give a letter on: every base below (and LATIN_BASES).
 // The keyboard driver sends KEY_ALT_LETTER + a key's index here
 // (helpers/ui/UIScreen.h mirrors it as KEY_ALT_LETTERS).
-static const char ALT_KEYS[] = "acdegiklnorstuyzx";
+static const char ALT_KEYS[] = "acdegiklnorstuyzxhjw";
 
 enum : uint8_t { ALT_AUTO = 0, ALT_OFF = 1, ALT_ALL = 2, ALT_FIRST_LANG = 3 };
 struct AltLang {
@@ -114,6 +122,15 @@ static const AltLang ALT_LANGS[] = {
   { "da", "Dansk/Norsk",   "aæå oø" },
   { "hu", "Magyar",        "aá eé ií oóöő uúüű" },
   { "ro", "Română",        "aăâ iî sș tț" },
+  // Letters that come doubled in words (Finnish ää, Estonian õõ) have a key of
+  // their own: the same key again would give the next letter.
+  { "fi", "Suomi",         "aä oö wå" },
+  { "et", "Eesti",         "aä oö uü yõ sš zž" },
+  { "lt", "Lietuvių",      "aą cč eėę iį sš uūų zž" },
+  { "lv", "Latviešu",      "aā cč eē gģ iī kķ lļ nņ sš uū zž" },
+  { "hr", "Hrvatski",      "cčć dđ sš zž" },
+  { "tr", "Türkçe",        "aâ cç gğ iıİî oö sş uüû" },
+  { "is", "Íslenska",      "aáæ dð eé ií oóö tþ uú yý" },
 };
 static const int ALT_LANG_COUNT = sizeof(ALT_LANGS) / sizeof(ALT_LANGS[0]);
 static const uint8_t ALT_SETTING_COUNT = ALT_FIRST_LANG + ALT_LANG_COUNT;
@@ -184,12 +201,15 @@ static inline int encode(uint32_t cp, char* out) {
 //  - Latin-1 à-þ: flat -0x20 (÷ excluded); ÿ → Ÿ (U+0178) is special.
 //  - Latin Extended-A: adjacent pairs, lowercase = uppercase + 1, but the
 //    parity flips around the unpaired ĸ (U+0138), ŉ (U+0149) and Ÿ (U+0178).
-//  - ș ț (U+0219 / U+021B): same pair rule. Cyrillic ґ (U+0491): pair rule.
+//  - ș ț (U+0219 / U+021B): same pair rule. The Cyrillic
+//    letters from U+0490 on (ґ, Kazakh, Tajik ...): pair rule.
+//  - ı → I.
 //  - ß → ẞ (U+1E9E).
 static inline uint32_t toUpper(uint32_t cp) {
   if (cp == 0x0451)                                     return 0x0401;   // ё
   if (cp >= 0x0450 && cp <= 0x045F)                     return cp - 0x50; // ѐ-џ
-  if (cp == 0x0491)                                     return 0x0490;   // ґ
+  if (cp == 0x0131)                                     return 'I';      // ı, not İ
+  if ((cp >= 0x0490 && cp <= 0x04BF) || (cp >= 0x04D0 && cp <= 0x04FF)) return cp & ~1u;   // ґ ғ қ ң ө ...
   if (cp == 0x03C2)                                     return 0x03A3;   // ς → Σ
   if (cp == 0x03AC)                                     return 0x0386;   // ά
   if (cp >= 0x03AD && cp <= 0x03AF)                     return cp - 0x25; // έ ή ί
