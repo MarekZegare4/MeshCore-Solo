@@ -8,10 +8,6 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 
-// A frame from the app was queued (the BLE stack's task). Weak, empty by
-// default: a firmware whose loop blocks between passes defines it to wake it.
-void serialFrameArrived();
-
 class SerialBLEInterface : public BaseSerialInterface, BLESecurityCallbacks, BLEServerCallbacks, BLECharacteristicCallbacks {
   BLEServer *pServer;
   BLEService *pService;

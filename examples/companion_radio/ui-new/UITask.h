@@ -14,6 +14,8 @@
 #include <helpers/ui/UIScreen.h>
 #include <helpers/SensorManager.h>
 #include <helpers/MultiSerialInterface.h>
+#include <helpers/LoopNap.h>
+#define UI_LOOP_NAPS 1   // loop() sleeps as long as napMillis() says (main.cpp)
 #include <helpers/ContactInfo.h>
 #include <Arduino.h>
 #include <helpers/sensors/LPPDataHelpers.h>
@@ -505,6 +507,8 @@ public:
   void wakeForAlarm();
   // Clear any active alert overlay early (alarm dismiss).
   void clearAlert() { _alert_expiry = 0; }
+  // How long loop() may sleep before its next pass (main.cpp, LoopNap.h).
+  uint32_t napMillis();
   // Wrap-safe (millis() rolls over after ~49.7 days). _next_refresh 0 = draw
   // on the next pass; _alert_expiry 0 = no alert.
   bool refreshDue() const { return !_next_refresh || (int32_t)(millis() - _next_refresh) >= 0; }

@@ -580,18 +580,28 @@ void loop() {
   g_loop_busy_us += micros() - loop_t0 - (g_loop_idle_us - loop_idle0);
   while (g_test_hang) { }   // stuck, as a hang would be: the watchdog restarts it
 #endif
-  // CPU sleeps until next interrupt (radio, timer, BLE) — but only when the
-  // mesh has no pending work, so queued TX/processing isn't delayed.
+  // CPU sleeps until the next interrupt (radio, timer, BLE).
+#if defined(UI_LOOP_NAPS)
+  const uint32_t nap_ms = ui_task.napMillis();
+  #if defined(NRF52_PLATFORM)
+  // FreeRTOS halts the core only for two ticks and more, spinning through one.
+  if (nap_ms < 2) board.sleep(0);
+  else
+  #endif
+  loopnap::nap(nap_ms);
+#else
+  // Only when the mesh has no pending work, so queued TX/processing isn't delayed.
   if (!the_mesh.hasPendingWork()) {
-#if defined(NRF52_PLATFORM)
+  #if defined(NRF52_PLATFORM)
     board.sleep(0); // nrf ignores seconds param, sleeps whenever possible
-#elif defined(ESP32) && !defined(UI_LOOP_IDLES)
+  #elif defined(ESP32) && !defined(UI_LOOP_IDLES)
     // Arduino's loop task never yields: without this it spins the CPU flat
     // out. One tick lets the idle task halt the core (WAITI) until the next
     // interrupt or tick -- radio, buttons and serial still get a pass a ms.
     vTaskDelay(1);
-#endif
+  #endif
   }
+#endif
 
 #ifdef ENABLE_WIFI_INTERFACE
   if (wifi_enabled) {

@@ -1,4 +1,5 @@
 #include "SerialBLEInterface.h"
+#include "../LoopNap.h"
 #include <stdio.h>
 #include <string.h>
 #include "ble_gap.h"
@@ -413,6 +414,7 @@ void SerialBLEInterface::onBleUartRX(uint16_t conn_handle) {
     instance->bleuart.readBytes(instance->recv_queue[instance->recv_queue_len].buf, read_len);
     instance->recv_queue_len++;
   }
+  loopnap::wake();
 }
 
 bool SerialBLEInterface::isConnected() const {

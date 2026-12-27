@@ -1,4 +1,5 @@
 #include "SerialBLEInterface.h"
+#include "../LoopNap.h"
 #include "esp_mac.h"
 
 // See the following for generating UUIDs:
@@ -9,8 +10,6 @@
 #define CHARACTERISTIC_UUID_TX "6E400003-B5A3-F393-E0A9-E50E24DCCA9E"
 
 #define ADVERT_RESTART_DELAY  1000   // millis
-
-__attribute__((weak)) void serialFrameArrived() {}
 
 // As the nRF52 interface: 20-30 ms for the first 30 s (the app finds it at
 // once), then 152.5 ms. Left alone, the library advertises every 30-60 ms
@@ -189,7 +188,7 @@ void SerialBLEInterface::onWrite(BLECharacteristic* pCharacteristic, esp_ble_gat
     if (xQueueSend(recv_queue, &frame, 0) != pdTRUE) {
       BLE_DEBUG_PRINTLN("ERROR: onWrite(), recv_queue is full!");
     }
-    serialFrameArrived();
+    loopnap::wake();
   }
 }
 

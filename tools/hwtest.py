@@ -1142,6 +1142,7 @@ def t_loops(d, out):
     if not d.knows("loops"):
         raise Skip("no loops command (older test build)")
     res = {}
+    naps = d.cli.run("nap battery") == "OK"   # ui-new: as unplugged, or the USB's own 1 ms passes are counted
     try:
         for state, secs in (("on", 8), ("off", 12)):
             d.cli.run(f"screen {state}")
@@ -1151,8 +1152,13 @@ def t_loops(d, out):
             f = d.cli.get("loops").split(",")
             res[state] = (int(f[0]), float(f[1]))
     finally:
+        if naps:
+            d.cli.run("nap usb")
         d.cli.run("screen on")
     (out / "loops.json").write_text(json.dumps(res))
+    if naps:
+        check(res["off"][0] < 200, f"{res['off'][0]} passes a second with the screen off: the loop doesn't sleep")
+        check(res["on"][0] < 400, f"{res['on'][0]} passes a second with the screen on: the loop doesn't sleep")
     return "  ".join(f"screen {k}: {v[0]}/s, {v[1]}% busy" for k, v in res.items())
 
 

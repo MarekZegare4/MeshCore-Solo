@@ -374,6 +374,7 @@ from [`ui-core/TestHooks.h`](../examples/companion_radio/ui-core/TestHooks.h):
 | `mem` | `> <free heap>,<total>,<stack free>,<seconds since boot>` |
 | `lastdm`, `lastch` | The newest direct message (`> in\|out,<prefix>,<ack>,<text>`), channel post (`> <channel>,<text>`) |
 | `loops` | `> <loop passes a second>,<busy %>,<seconds>` since the last ask |
+| `nap battery`, `nap usb` | ui-new: the loop sleeps between passes as on battery, though USB is in (what `loops` measures); as ever |
 | `cov ...` | MatterMap recording (L2): `cov` its state; `cov on\|off`, `cov auto on\|off`, `cov home <lat>,<lon> <r>`, `cov count <name>`, `cov rm <name>`, `cov clear` (in RAM, a test build's `coverage-test/` files) |
 | `screen on\|off`, `idle <screen>`, `idle` | L2: the screen woken, put off; a screen opened; `> <areas>,<pixels>` sent to the panel since the last ask (what a screen left alone redraws) |
 | `hang`, `boot` | L2: the loop stuck from its next pass (for the watchdog); `> <why it last started>,<the last crash>` |

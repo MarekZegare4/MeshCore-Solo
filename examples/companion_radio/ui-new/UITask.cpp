@@ -1843,6 +1843,34 @@ void UITask::pollInput() {
 #endif
 }
 
+#ifdef SOLO_TEST_HOOKS
+static bool s_nap_as_on_battery = false;   // "nap battery": measured over USB
+#endif
+
+// A packet, a transmit's end and a frame from the app over Bluetooth wake the
+// loop at once (LoopNap.h); the rest is polled this often: the buttons, a
+// CardKB, bytes from USB and the GPS. The nRF52's serial port holds 64 bytes:
+// at 115200 baud, 5.5 ms of a GPS.
+uint32_t UITask::napMillis() {
+  static const uint32_t DARK_MS = 10, LIT_MS = 5;
+#ifdef PIN_BUZZER
+  if (buzzer.isPlaying()) return 1;
+#endif
+  // A packet to go out may be waiting for a free channel, so the loop sleeps
+  // here too: it spun at full clock till then.
+  if (the_mesh.hasPendingWork() || the_mesh.appFramesPending()) return 1;
+  if (_serial->hasPendingFrames()) return 1;   // read one a pass, sent spaced out
+#ifdef SOLO_TEST_HOOKS
+  if (!s_nap_as_on_battery)
+#endif
+  if (board.isExternalPowered()) return 1;     // nothing to save: a page or a script gets its answers sooner
+#if defined(NRF52_PLATFORM) && ENV_INCLUDE_GPS == 1 && (defined(GPS_BAUD_PROBE_LIST) || GPS_BAUD_RATE > 38400)
+  if (LocationProvider* loc = _sensors ? _sensors->getLocationProvider() : nullptr)
+    if (loc->isActive()) return 3;
+#endif
+  return _display && _display->isOn() ? LIT_MS : DARK_MS;
+}
+
 void UITask::loop() {
   if (pleasewait::redrawn()) _next_refresh = 0;   // a long job had the screen
   if (_gps_search && !_core->gpsSearching()) {   // applyGpsState()'s search over
@@ -2949,6 +2977,11 @@ bool UITask::testCli(const char* cmd, char* reply, int n) {
   }
   if (!strcmp(cmd, "histview")) {
     ((MessagesScreen*)messages_screen)->testView(reply, n);
+    return true;
+  }
+  if (!strcmp(cmd, "nap battery") || !strcmp(cmd, "nap usb")) {
+    s_nap_as_on_battery = cmd[4] == 'b';
+    snprintf(reply, n, "OK");
     return true;
   }
   if (!strcmp(cmd, "screen on") || !strcmp(cmd, "screen off")) {

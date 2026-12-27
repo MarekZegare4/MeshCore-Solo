@@ -162,6 +162,17 @@ navigation puts on it, `NodesView.h` opens it with the nodes. Under it, in
 | `MapLayers.h` | The tile servers, from `layers.txt` on the card |
 | `AreaStore.h` | The areas downloaded |
 
+### The loop's sleep
+
+Between two passes the loop task sleeps and the core halts: `napMillis()`
+(ui-new: 5 ms with the screen on, 10 ms off, 1 ms on USB power or while
+something is under way) or `idleMillis()` (the L2: until LVGL's next timer). A
+packet and a frame from the app over Bluetooth wake it at once (`LoopNap.h`).
+Anything else that comes in from an interrupt or another task and can't wait
+that long calls `loopnap::wake()` or `wakeFromIsr()`; work done a bit a pass
+makes `napMillis()` / `idleMillis()` say 1 while it lasts. `hwtest.py --only
+loops` counts the passes.
+
 ### What to watch on the L2
 
 - **Internal RAM** is the limit, not PSRAM: WiFi and Bluetooth need it at the

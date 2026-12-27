@@ -237,7 +237,7 @@ private:
     for (;;) {
       ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
       static_cast<TileCache*>(arg)->runJob();
-      if (TaskHandle_t t = lvport::s_loop_task) xTaskNotifyGive(t);   // the loop places it
+      loopnap::wake();   // the loop places it
     }
   }
 #endif

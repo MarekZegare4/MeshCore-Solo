@@ -1,6 +1,7 @@
 
 #define RADIOLIB_STATIC_ONLY 1
 #include "RadioLibWrappers.h"
+#include "../LoopNap.h"
 #include <math.h>
 
 #define STATE_IDLE       0
@@ -32,6 +33,7 @@ static
 void setFlag(void) {
   // we sent a packet, set the flag
   state |= STATE_INT_READY;
+  loopnap::wakeFromIsr();
 }
 
 void RadioLibWrapper::begin() {

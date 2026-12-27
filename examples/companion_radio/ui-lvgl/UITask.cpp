@@ -564,14 +564,14 @@ void UITask::pollScreen() {
   }
 }
 
-// How long loop() may sleep: nothing is due before then. Not at all while the
+// How long loop() may sleep: nothing is due before then. A tick while the
 // mesh has packets queued; briefly while a melody plays (its notes are timed
 // here), frames to or from the app wait (read one a pass, sent spaced out) or
 // the mesh makes them a pass at a time (the contact list: 112 contacts took 6 s
 // with the screen off, a 50 ms sleep between two). A frame arriving from the
-// app over BLE wakes the loop (serialFrameArrived).
+// app over BLE wakes the loop, as does a packet (LoopNap.h).
 uint32_t UITask::idleMillis(uint32_t lv_next) {
-  if (the_mesh.hasPendingWork()) return 0;
+  if (the_mesh.hasPendingWork()) return 1;   // a packet to go out may be waiting for a free channel
 #ifdef PIN_BUZZER
   if (_buzzer.isPlaying()) return 1;
 #endif
