@@ -141,7 +141,7 @@ joystick rotation: it has no joystick.
 
 | Feature | Flag | Boards |
 | --- | --- | --- |
-| CardKB | `CARDKB_I2C` or `ENV_PIN_SDA` / `ENV_PIN_SCL` | any ui-new board with free I2C |
+| CardKB, typing Cyrillic and Greek too | `CARDKB_I2C` or `ENV_PIN_SDA` / `ENV_PIN_SCL` | any ui-new board with free I2C |
 | GPIO tool, `!gpio` | `PIN_GPIO1`..`PIN_GPIO4` | any ui-new board with free pins |
 | Wired joystick | `UI_HAS_JOYSTICK` | Heltec V3/V4 (and any board wired for it) |
 | Vibration | `PIN_VIBRATION` | GAT562 Watch13, Simpson |

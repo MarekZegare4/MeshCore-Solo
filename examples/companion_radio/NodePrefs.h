@@ -344,6 +344,10 @@ struct NodePrefsFields {
   // kbd::ALT_AUTO (0, default: the UI language's), ALT_OFF, ALT_ALL (every
   // accent), or a language of kbd::ALT_LANGS (ui-core/KeyboardData.h).
   uint8_t  keyboard_alt_letters;
+  // Settings > Keyboard's "Cyrillic keys" row: what a physical keyboard's Latin
+  // keycaps type in Cyrillic (the CardKB, the Cardputer) -- kbd::CYR_RUSSIAN (0,
+  // default), CYR_UKRAINIAN, CYR_PHONETIC (ui-core/KeyLayouts.h).
+  uint8_t  keyboard_cyrillic;
 
   // ── Clock & alarm ─────────────────────────────────────────────────────
   uint8_t  clock_hide_seconds; // 0=show HH:MM:SS/refresh 1s (default), 1=hide/refresh 60s
@@ -1066,7 +1070,7 @@ class NodePrefs : public NodePrefsFields, public ConfigSerializer {
     s.def("ch_sort", ch_sort); s.def("flow", flow_show); s.def("signal", signal_show); s.def("map_view", map_view);
     s.def("kb", keyboard_type); s.def("kb_alt", keyboard_alt_alphabet);
     s.def("kb_main", keyboard_main_alphabet); s.def("kb_cardkb", keyboard_cardkb_compact);
-    s.def("kb_altl", keyboard_alt_letters);
+    s.def("kb_altl", keyboard_alt_letters); s.def("kb_cyr", keyboard_cyrillic);
   }
   void clockSolo(Section& s) {
     s.def("hide_sec", clock_hide_seconds); s.def("h12", clock_12h); s.def("dst", dst_rule);

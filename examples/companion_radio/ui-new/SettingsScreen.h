@@ -73,6 +73,9 @@ class SettingsScreen : public UIScreen {
 #if defined(CARDKB_I2C)   // the CardKB only: a built-in keyboard is always Compact (KB_BUILTIN_KEYBOARD)
     KEYBOARD_CARDKB_COMPACT,
 #endif
+#if UI_EXT_KEYBOARD       // Latin keycaps: the CardKB, the Cardputer
+    KEYBOARD_CYRILLIC,
+#endif
 #if KB_HAS_ALT_KEY        // a keyboard with an Alt key of its own
     KEYBOARD_ALT_LETTERS,
 #endif
@@ -535,6 +538,12 @@ class SettingsScreen : public UIScreen {
 #if defined(CARDKB_I2C)   // the CardKB only: a built-in keyboard is always Compact (KB_BUILTIN_KEYBOARD)
     } else if (item == KEYBOARD_CARDKB_COMPACT) {
       val(TR("Ext. KB"), (p && p->keyboard_cardkb_compact) ? TR("Compact") : TR("Full"));
+#endif
+#if UI_EXT_KEYBOARD
+    } else if (item == KEYBOARD_CYRILLIC) {
+      char layout[24] = "";
+      if (p) settings::optCyrillicKeys(p->keyboard_cyrillic, layout, sizeof(layout), *p);
+      val(TR("Cyrillic"), layout);
 #endif
 #if KB_HAS_ALT_KEY
     } else if (item == KEYBOARD_ALT_LETTERS) {
@@ -1249,6 +1258,14 @@ public:
 #if defined(CARDKB_I2C)   // the CardKB only: a built-in keyboard is always Compact (KB_BUILTIN_KEYBOARD)
     if (_selected == KEYBOARD_CARDKB_COMPACT && p && (left || right || enter)) {
       p->keyboard_cardkb_compact ^= 1;
+      _dirty = true;
+      return true;
+    }
+#endif
+#if UI_EXT_KEYBOARD
+    if (_selected == KEYBOARD_CYRILLIC && p && (left || right || enter)) {
+      const int n = kbd::CYR_LAYOUT_COUNT;
+      p->keyboard_cyrillic = (uint8_t)((p->keyboard_cyrillic + (left ? n - 1 : 1)) % n);
       _dirty = true;
       return true;
     }

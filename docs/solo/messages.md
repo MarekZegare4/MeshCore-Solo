@@ -143,7 +143,8 @@ Settings › Keyboard picks two scripts, **Main** and **Additional**, from Latin
 Cyrillic and Greek; the keyboard's **#@/abc** key cycles between them and
 symbols. Cyrillic includes the Ukrainian, Belarusian and Serbian letters
 (under the key they sit on). Received messages in any of these scripts display
-correctly whatever the keyboard is set to.
+correctly whatever the keyboard is set to. A CardKB or the Cardputer ADV's keyboard
+types them too: [Cyrillic and Greek on Latin keys](./hardware.md#cyrillic-and-greek-on-latin-keys).
 
 > [!NOTE]
 > **Wio Tracker L2:** a phone-style keyboard. Hold a key for its accents and

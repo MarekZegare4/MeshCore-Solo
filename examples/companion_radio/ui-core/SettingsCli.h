@@ -162,7 +162,7 @@ static const Key KEYS[] = {
   K("display.full.refresh", eink_full_refresh_every), K("display.panel.sleep", eink_panel_sleep),
   K("keyboard.type", keyboard_type), K("keyboard.alphabet", keyboard_main_alphabet),
   K("keyboard.additional", keyboard_alt_alphabet), K("keyboard.cardkb", keyboard_cardkb_compact),
-  K("keyboard.alt", keyboard_alt_letters),
+  K("keyboard.alt", keyboard_alt_letters), K("keyboard.cyrillic", keyboard_cyrillic),
   K("chats.dm", dm_show_all), K("chats.channels", ch_fav_only), K("chats.rooms", room_fav_only),
   K("radio.powersave", rx_powersave), K("radio.auto.power", tx_apc),
   // Upstream's path.hash.mode, multi.acks, cad, int.thresh, radio.rxgain,

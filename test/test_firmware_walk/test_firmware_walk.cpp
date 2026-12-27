@@ -404,6 +404,38 @@ TEST(Walk, TheDaylightFitsTheScreen) {
   }
 }
 
+// A text field on a CardKB in every script, its hints and its grid.
+TEST(Walk, TheCardKBsFieldFitsTheScreen) {
+  std::filesystem::remove_all(DATA);
+  for (bool polish : { false, true }) {
+    device(polish ? "cardkb pl" : "cardkb", [&] {
+      pass(9000);
+      inPolish(polish);
+      const std::string lang = polish ? "-pl" : "";
+      cli("set keyboard.additional Latin");
+      const char* const FORMS[][3] = { { "Cyrillic", "Russian", "ru" }, { "Cyrillic", "Phonetic", "ph" }, { "Greek", "Russian", "el" } };
+      for (const auto& f : FORMS) {
+        cli(std::string("set keyboard.alphabet ") + f[0]);
+        cli(std::string("set keyboard.cyrillic ") + f[1]);
+        for (const char* mode : { "Compact", "Full" }) {
+          cli(std::string("set keyboard.cardkb ") + mode);
+          cli("open home"); pass(500, 50);
+          cli("open nearby"); pass(500, 50);
+          cli("type Ghbdtn");
+          pass(500, 50);
+          fits(std::string("cardkb-") + f[2] + "-" + mode + lang);
+          cli("cardkb af"); pass(500, 50);   // Latin
+          fits(std::string("cardkb-") + f[2] + "-" + mode + "-latin" + lang);
+          cli("cardkb 9a"); pass(500, 50);   // its accents
+          shot(std::string("cardkb-") + f[2] + "-" + mode + "-accents" + lang);
+          cli("key cancel"); pass(300, 50); cli("key cancel"); pass(300, 50);
+        }
+      }
+    });
+    if (HasFatalFailure()) return;
+  }
+}
+
 // Nodes > a repeater > Its neighbours: both orders, one in full, the last page.
 TEST(Walk, TheNeighboursFitTheScreen) {
   std::filesystem::remove_all(DATA);

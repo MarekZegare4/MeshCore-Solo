@@ -33,7 +33,7 @@ uint8_t code(int r, int c) { return (uint8_t)(r * 10 + c + 1); }
 uint8_t codeOf(int key_index) { return code(key_index / 8, key_index % 8); }
 
 const int K_ESC = 0, K_TAB = 1, K_Q = 5, K_A = 10, K_Z = 15, K_SEMI = 46, K_DOT = 47,
-          K_COMMA = 43, K_SLASH = 51, K_BKSP = 52, K_ENTER = 54;
+          K_COMMA = 43, K_SLASH = 51, K_BKSP = 52, K_ENTER = 54, K_SPACE = 55;
 const uint8_t FN = TCA_CODE_FN, SHIFT = TCA_CODE_SHIFT;
 
 // Press and release `key` (holding `mod`, if any); the bytes the driver gives.
@@ -90,10 +90,12 @@ TEST_F(CardputerKeys, FnGivesTheArrows) {
 TEST_F(CardputerKeys, FnEnterSubmitsAndFnBackspaceLocks) {
   EXPECT_EQ(press(K_ENTER, FN), std::vector<uint8_t>{0xA3});   // CardKB's Fn+Enter
   EXPECT_EQ(press(K_BKSP, FN), std::vector<uint8_t>{0x80});    // CardKB's Fn+Esc: lock
+  EXPECT_EQ(press(K_SPACE, FN), std::vector<uint8_t>{0xAF});   // the other script
+  EXPECT_EQ(press(K_SPACE), std::vector<uint8_t>{' '});
 }
 
 // Fn+<letter> is 0x80 + the letter's index in the CardKB's key map, which
-// CARDKB_FN_BASE (ui-new/CardKB.h) turns back into the letter.
+// CARDKB_FN_KEYS (ui-new/KeyboardWidget.h) turns back into the letter.
 TEST_F(CardputerKeys, FnLetterIsTheCardKBsAccentKey) {
   EXPECT_EQ(press(K_Q, FN), std::vector<uint8_t>{0x80 + 13});
   EXPECT_EQ(press(K_A, FN), std::vector<uint8_t>{0x80 + 26});

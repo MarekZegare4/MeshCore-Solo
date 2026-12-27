@@ -53,6 +53,9 @@
 #endif
 // A keyboard that speaks the CardKB's bytes (UITask::handleCardKBByte()): the
 // CardKB itself, or the Cardputer ADV's own, whose driver sends the same.
+#if defined(CARDKB_I2C)
+  #include <Wire.h>
+#endif
 #if defined(CARDKB_I2C) || defined(CARDPUTER_ADV)
   #define UI_EXT_KEYBOARD 1
 #else

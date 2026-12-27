@@ -231,6 +231,11 @@ to pick, Enter to insert via the shared `insertGlyph()` helper, Cancel to
 dismiss. Holding a letter with no variants, or any T9/alt-alphabet/symbols
 cell, is a no-op.
 
+A keyboard with Latin keycaps (`UI_EXT_KEYBOARD`: the CardKB, the Cardputer)
+types the script of the letters page: `insertTyped()` maps its characters
+through `ui-core/KeyLayouts.h`, `typeFn()` the Fn ones. A test build takes a
+CardKB's bytes over the CLI: `cardkb <hex>`.
+
 **InfoKit** (`ui-new/InfoKit.h`, namespace `info`) is the shared look of
 settings and data screens. Rows (drawn after `drawRowSelection()`, in its
 ink): `valueRow(d, y, label, value, sel, reserve, x0)` — label left, value

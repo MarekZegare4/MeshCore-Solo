@@ -18,9 +18,9 @@ struct NameFind {
   }
 
   void start(UITask* task, char first = 0) {
-    const char one[2] = { first, 0 };
     KeyboardWidget& kb = task->keyboard();
-    kb.begin(first ? one : text, namesearch::TEXT_MAX);
+    kb.begin(first ? "" : text, namesearch::TEXT_MAX);
+    if (first) kb.insertTyped(first);   // in the keyboard's own script
     kb.clearPlaceholders();
     typing = true;
   }

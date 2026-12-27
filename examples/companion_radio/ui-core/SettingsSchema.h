@@ -25,6 +25,7 @@
 #include "BattLearn.h"   // BATT_LEARN: Learn battery
 #include "CalendarMath.h"   // the 12-hour clock
 #include <helpers/sensors/LocationProvider.h>   // Time from GPS
+#include "KeyLayouts.h"     // Cyrillic keys
 #include "KeyboardData.h"   // KB_HAS_ALT_KEY: Alt letters
 #include "../i18n/I18n.h"   // labels in the UI's language; the CLI's stay English (SettingsCli)
 #include "../i18n/LangPack.h"   // I18N_PACKS: the Language row on a board that takes packs
@@ -343,6 +344,12 @@ static void optAlphabet(uint8_t v, char* b, int n, const NodePrefs&) { textfit::
 #if defined(CARDKB_I2C)   // the CardKB only: a built-in keyboard is always Compact (KB_BUILTIN_KEYBOARD)
 static void optCardKb(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, v ? TR("Compact") : TR("Full")); }
 #endif
+#if defined(CARDKB_I2C) || defined(CARDPUTER_ADV)   // a keyboard with Latin keycaps (UI_EXT_KEYBOARD)
+static void optCyrillicKeys(uint8_t v, char* b, int n, const NodePrefs&) {
+  static const char* const L[kbd::CYR_LAYOUT_COUNT] = { TRN("Russian"), TRN("Ukrainian"), TRN("Phonetic") };
+  textfit::copy(b, n, i18n::tr(L[v < kbd::CYR_LAYOUT_COUNT ? v : 0]));
+}
+#endif
 #if KB_HAS_ALT_KEY
 static void optAltLetters(uint8_t v, char* b, int n, const NodePrefs&) {
   if (v >= kbd::ALT_FIRST_LANG && v < kbd::ALT_SETTING_COUNT) textfit::copy(b, n, kbd::ALT_LANGS[v - kbd::ALT_FIRST_LANG].name);
@@ -633,6 +640,10 @@ static const Setting ALL[] = {
       optAlphabet, nullptr),
 #if defined(CARDKB_I2C)   // the CardKB only: a built-in keyboard is always Compact (KB_BUILTIN_KEYBOARD)
   IDX("CardKB", "The external keyboard's layout", SEC_KEYBOARD, keyboard_cardkb_compact, 2, optCardKb, nullptr),
+#endif
+#if defined(CARDKB_I2C) || defined(CARDPUTER_ADV)
+  IDX("Cyrillic keys", "What the Latin keys type in Cyrillic", SEC_KEYBOARD, keyboard_cyrillic, kbd::CYR_LAYOUT_COUNT,
+      optCyrillicKeys, nullptr),
 #endif
 #if KB_HAS_ALT_KEY
   IDX("Alt letters", nullptr, SEC_KEYBOARD, keyboard_alt_letters, kbd::ALT_SETTING_COUNT, optAltLetters, nullptr),

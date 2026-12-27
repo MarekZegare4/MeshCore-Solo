@@ -218,6 +218,20 @@ static inline void toUpperUtf8(const char* in, char* out, size_t out_size) {
   out[o] = '\0';
 }
 
+// Lowercase: the letter whose capital this is (itself when none's).
+static inline uint32_t toLower(uint32_t cp) {
+  if (cp == toUpper(cp))
+    for (uint32_t low = 'a'; low < 0x0500; low++)
+      if (low != cp && low != 0x03C2 && toUpper(low) == cp) return low;   // Σ is σ, not ς
+  return cp;
+}
+static inline void toLowerUtf8(const char* in, char* out, size_t out_size) {
+  size_t o = 0;
+  const uint8_t* p = (const uint8_t*)in;
+  while (*p && o + 4 < out_size) o += encode(toLower(decode(p)), out + o);
+  out[o] = '\0';
+}
+
 // Number of codepoints / the idx-th codepoint (as its own UTF-8 string).
 static inline int utf8Len(const char* s) {
   int n = 0;

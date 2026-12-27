@@ -2886,6 +2886,7 @@ bool UITask::remoteInput(const char* cmd, char* reply, int n) {
 //   screen on|off  the display on, or off as its timeout does
 //   open <screen>  a screen, as its menu entry opens it (its goto); the names
 //       are ui's. Only the ones that change nothing by being opened.
+//   cardkb <hex>  the bytes a CardKB sends, plugged in or not
 //   type [text]  typed on a physical keyboard; none: its submit key
 bool UITask::testCli(const char* cmd, char* reply, int n) {
   if (!strncmp(cmd, "open ", 5)) {
@@ -2928,6 +2929,16 @@ bool UITask::testCli(const char* cmd, char* reply, int n) {
     snprintf(reply, n, "OK");
     return true;
   }
+#if UI_EXT_KEYBOARD
+  if (!strncmp(cmd, "cardkb ", 7)) {   // the CardKB's bytes, in hex
+    uint8_t b[32];
+    const int len = (int)strlen(cmd + 7) / 2;
+    if (len > (int)sizeof(b) || !mesh::Utils::fromHex(b, len, cmd + 7)) { snprintf(reply, n, "Error, cardkb <hex>"); return true; }
+    for (int i = 0; i < len; i++) handleCardKBByte(b[i]);
+    snprintf(reply, n, "OK");
+    return true;
+  }
+#endif
   // "chat <slot>": a channel's history, as the Favourites dial opens it;
   // "histview": that list's state (MessagesScreen::testView).
   if (!strncmp(cmd, "chat ", 5)) {

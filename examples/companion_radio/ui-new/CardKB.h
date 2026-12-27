@@ -21,19 +21,6 @@ struct CardKBBusLock {
 };
 #endif
 
-#if UI_EXT_KEYBOARD
-// CardKB's "fn" column (key_map in M5Stack's unit_CardKB.cpp): Fn+<physical
-// key> sends 0x80 + that key's row index, entirely disjoint from every other
-// code this UI recognises. Indexed by (raw - 0x80); non-letter slots (digits,
-// arrows, enter, tab, bs, space -- handled separately or unused) are 0.
-static const char CARDKB_FN_BASE[48] = {
-  0,0,0,0,0,0,0,0,0,0,0,0,0,                                     // esc,1-0,bs,tab
-  'q','w','e','r','t','y','u','i','o','p', 0, 0,0,                // q-p, (unused), LEFT,UP
-  'a','s','d','f','g','h','j','k','l', 0, 0,0,                    // a-l, enter, DOWN,RIGHT
-  'z','x','c','v','b','n','m', 0,0,0,                             // z-m, comma,period,space
-};
-#endif
-
 // Poll an optional CardKB (I2C keyboard, addr 0x5F) on CARDKB_I2C, feeding
 // the same key queue as every physical button. Most of its output needs no
 // translation at all: CardKB's own arrow/Enter/Esc byte codes are already
@@ -54,7 +41,9 @@ static const char CARDKB_FN_BASE[48] = {
 //    are modal and consume it first (dismiss them with Enter/Esc), same as
 //    they consume every other key.
 //  - Fn+<letter> opens the accent popup for that base letter directly
-//    (KeyboardWidget::openAccentFor()) -- no arrow-hunting across the grid.
+//    (KeyboardWidget::openAccentFor()) -- no arrow-hunting across the grid; in
+//    Cyrillic or Greek it types a letter the keys have no place for.
+//  - Fn+Space: the other script; Fn+Up: the last letter's case.
 // CardKB is level-triggered (it keeps returning the held key's byte, not just
 // once), so _cardkb_last_raw debounces it into one press per physical
 // keypress, same as a MomentaryButton's CLICK event.
@@ -204,8 +193,7 @@ void UITask::handleCardKBByte(uint8_t raw) {
     // Fn+Esc -- CardKB's lock/unlock gesture: a single press toggles _locked
     // directly (unlike the physical Hold-Back+3xEnter combo's 3-press
     // sequence), so it works to unlock a locked device too, where every
-    // other CardKB key is correctly discarded (see the Fn+<letter> branch
-    // below). Esc, not the adjacent Fn+Backspace, on purpose: Fn and
+    // other CardKB key is correctly discarded. Esc, not the adjacent Fn+Backspace, on purpose: Fn and
     // Backspace sit right next to each other on CardKB's layout, making that
     // combo too easy to hit by accident; Esc is on the opposite side of the
     // keyboard. One press is enough -- Fn+Esc is already a deliberate
@@ -214,18 +202,9 @@ void UITask::handleCardKBByte(uint8_t raw) {
     if (_display && !_display->isOn()) _display->turnOn();
     toggleLock();
     return;
-  } else if (raw >= 0x80 && raw <= 0xAF) {   // Fn+<letter> -- open its accent popup
-    char base = CARDKB_FN_BASE[raw - 0x80];
-    if (base == 0) return;   // Fn+digit/symbol/arrow -- not used by this UI
-    char woke = checkDisplayOn(base);
-    // Every other key here goes through enqueueKey(), so it's naturally eaten
-    // while locked (see the dequeue-time "if (!_locked && curr)" gate in
-    // loop()). This path calls into the keyboard widget directly instead, so
-    // it needs its own _locked check -- otherwise a stray Fn+letter (e.g. the
-    // keyboard was left open before the device locked, or brushed against in
-    // a pocket) could pop the accent popup while the screen is supposed to
-    // ignore all input.
-    if (woke && !_locked) _kb.openAccentFor(base);
+  } else if (keyIsFn((char)raw)) {   // Fn+<key>: an accent, a letter beside the key, the other script
+    char woke = checkDisplayOn((char)raw);
+    if (_kb.isVisible()) enqueueKey(woke);   // the keyboard's only (KeyboardWidget::handleKey())
     return;
   } else {
     // Plain Enter would otherwise commit whatever grid cell row/col happen to

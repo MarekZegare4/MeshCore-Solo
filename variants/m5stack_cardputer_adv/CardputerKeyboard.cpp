@@ -50,7 +50,7 @@ static uint8_t tca_read(uint8_t reg) {
 
 // Map a TCA8418 key-event number to a UI value: Esc (`), Enter, Backspace,
 // Tab (the Hold-Enter menu), printable ASCII, and for Fn: the arrows
-// (; . , /), Fn+Enter (0xA3), Fn+Backspace to lock or unlock (0x80) and
+// (; . , /), Fn+Enter (0xA3), Fn+Space (0xAF, the other script), Fn+Backspace to lock or unlock (0x80) and
 // Fn+<letter> for its accent popup (0x80 + CardKB's key index, see
 // fnLetter()); Alt+<letter> gives KEY_ALT_LETTER + the key (see
 // altLetter()), which the keyboard turns into a letter of its language. The bytes are the CardKB's where it has the key, but the
@@ -91,7 +91,7 @@ static const unsigned char keymapFN[7*8] = {
   '0', 'p', 'l', KEY_LEFT,
   '_', '[', KEY_UP, KEY_DOWN,
   '=', ']', '\'', KEY_RIGHT,
-  0x80, '\\', 0xA3, ' '
+  0x80, '\\', 0xA3, 0xAF
 };
 // Shift pressed
 static const unsigned char keymapSH[7*8] = {
@@ -112,8 +112,8 @@ static const unsigned char keymapSH[7*8] = {
 };
 
 // Fn+<letter> as the CardKB sends it: 0x80 + the key's index in its key map
-// (the rows q-p, a-l, z-m start at 13, 26 and 38; CARDKB_FN_BASE in
-// ui-new/CardKB.h turns it back into the letter). 0: not a letter.
+// (the rows q-p, a-l, z-m start at 13, 26 and 38; CARDKB_FN_KEYS in
+// ui-new/KeyboardWidget.h turns it back into the letter). 0: not a letter.
 static unsigned char fnLetter(unsigned char c) {
   static const char* const ROWS[3] = { "qwertyuiop", "asdfghjkl", "zxcvbnm" };
   static const uint8_t START[3] = { 13, 26, 38 };

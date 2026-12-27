@@ -324,6 +324,74 @@ TEST_F(Finding, ALetterTypedOnTheListStartsIt) {
   EXPECT_TRUE(shows("Ann"));
 }
 
+// The CardKB's Latin keys in the script of the keyboard's page.
+class CardKb : public Finding {
+protected:
+  void TearDown() override {
+    for (const char* s : { "alphabet", "additional", "cyrillic", "cardkb" }) cli(std::string("set keyboard.") + s + " 0");
+    Finding::TearDown();
+  }
+  static void set(const char* what, const char* to) { ASSERT_TRUE(startsWith(cli(std::string("set keyboard.") + what + " " + to), "OK")) << what; }
+  static void raw(const char* hex) { ASSERT_EQ(cli(std::string("cardkb ") + hex), "OK"); pass(200); }
+};
+
+TEST_F(CardKb, TypesCyrillicAndSwitches) {
+  set("alphabet", "Cyrillic"); set("additional", "Latin"); set("cardkb", "Compact");
+  nodes();
+  type("Ghbdtn");
+  EXPECT_TRUE(shows("Привет"));
+  EXPECT_TRUE(shows("Cyrillic (Fn+Space)"));
+  raw("af"); type(" OK");              // Fn+Space
+  EXPECT_TRUE(shows("Привет OK"));
+  EXPECT_TRUE(shows("Latin (Fn+Space)"));
+  key("cancel");
+  nodes();
+  type("ce"); raw("adad"); type("jnf");     // Fn+comma twice: a double letter
+  EXPECT_TRUE(shows("суббота"));
+  type(" "); raw("a299"); type("le");       // Fn+l, Fn+Up: a capital
+  EXPECT_TRUE(shows("суббота Жду"));
+  raw("8baf0808");                     // the digit row's Fn does nothing
+  key("cancel");
+}
+
+TEST_F(CardKb, FnAgainGivesTheNextLetter) {
+  set("alphabet", "Cyrillic"); set("cyrillic", "Ukrainian");
+  nodes();
+  type("rb"); raw("9b"); type("d");         // Ки, Fn+s: ї
+  EXPECT_TRUE(shows("київ"));
+  raw("9b9b");
+  EXPECT_TRUE(shows("київы"));
+  raw("9b");
+  EXPECT_TRUE(shows("київї"));
+  set("cyrillic", "Phonetic");
+  type("xb"); raw("9b");
+  EXPECT_TRUE(shows("ьбш"));
+  key("cancel");
+}
+
+TEST_F(CardKb, GreekAndLatinAsBefore) {
+  set("alphabet", "Greek"); set("additional", "Greek");
+  nodes();
+  type("Kal"); raw("94"); type("mera");      // Fn+i: ί
+  EXPECT_TRUE(shows("Καλίμερα"));
+  raw("af");                            // one script: nowhere to go
+  type("a");
+  EXPECT_TRUE(shows("Καλίμεραα"));
+  set("alphabet", "Latin"); set("additional", "Latin");
+  type(" a"); raw("9a"); key("enter");       // the accents' popup
+  EXPECT_TRUE(shows("Καλίμεραα aá")) << "typed in Latin again";
+  key("cancel");
+}
+
+// Fn anywhere else is no key of the screen's.
+TEST_F(CardKb, FnOutsideATextField) {
+  nodes();
+  ASSERT_TRUE(shows("Ann"));
+  raw("9baf99a2");
+  EXPECT_TRUE(shows("Ann"));
+  EXPECT_EQ(screen(), "nearby");
+}
+
 // A repeater for a path: a search of its own, and the one before it back.
 TEST_F(Finding, InARepeaterPick) {
   nodes();

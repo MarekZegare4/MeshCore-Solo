@@ -245,6 +245,7 @@ take language packs](./hardware.md#features-only-some-boards-have).
 | `keyboard.alphabet` | Alphabet | `Latin`, `Cyrillic`, `Greek` |  |
 | `keyboard.additional` | Additional | `Latin`, `Cyrillic`, `Greek` |  |
 | `keyboard.cardkb` | CardKB | `Full`, `Compact` | with a CardKB connector |
+| `keyboard.cyrillic` | Cyrillic keys | `Russian`, `Ukrainian`, `Phonetic` | with a CardKB connector, Cardputer ADV |
 | `keyboard.alt` | Alt letters | `Auto`, `Off`, `Accents`, or a language as Settings names it | Cardputer ADV |
 | `chats.dm` | Direct messages | `All`, `Favourites` |  |
 | `chats.channels` | Channels | `All`, `Favourites` |  |

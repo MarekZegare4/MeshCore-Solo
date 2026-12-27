@@ -76,21 +76,57 @@ same with nothing plugged in.
 
 ### CardKB
 
-An M5Stack CardKB types straight into any text field. It sends plain
-characters, so the keyboard alphabet settings don't apply to it.
+An M5Stack CardKB types straight into any text field, in Latin, Cyrillic or
+Greek ([below](#cyrillic-and-greek-on-latin-keys)).
 
 | Key | Does |
 | --- | ---- |
 | Arrows, Enter, Esc | Same as the joystick, Enter and Back |
 | Backspace | Deletes before the cursor |
 | **Fn+Enter** | Submits the field |
-| **Fn+letter** | Accents for that letter (Fn+A → á à ä…) |
+| **Fn+letter** | Accents for that letter (Fn+A → á à ä…); in Cyrillic and Greek another letter |
+| **Fn+Space** | The other script |
+| **Fn+Up** | The letter before the cursor to a capital, and back |
 | **Tab** | Hold Enter (options menus) |
 | **Fn+Esc** | Locks / unlocks the screen |
 
 Settings › Keyboard › **Ext. KB**: **Full** keeps the on-screen grid, so the
 CardKB and the joystick can be mixed; **Compact** hides it, the arrows move the
 text cursor (left / right a character, up / down a word) and Enter submits. Compact needs no joystick at all.
+
+#### Cyrillic and Greek on Latin keys
+
+The CardKB and the Cardputer ADV type the script the keyboard is on: a text
+field starts with Settings › Keyboard › **Main**, and **Fn+Space** goes to
+**Additional** and back. For Cyrillic with Latin at hand, set Main to Cyrillic
+and Additional to Latin. In the Compact layout the script is shown under the
+text.
+
+Settings › Keyboard › **Cyrillic** picks what the Latin keys type:
+
+- **Russian**: ЙЦУКЕН, as on a PC (Q й, W ц, E у…).
+- **Ukrainian**: the same with і on S and є, ї in their places.
+- **Phonetic**: by sound (A а, B б, D д…), for reading off the Latin keys.
+
+The CardKB has fewer keys than a PC keyboard, so some letters are typed with
+**Fn**:
+
+| Layout | Fn and |
+| ------ | ------ |
+| Russian | P х, L ж, K э, `,` б, `.` ю, T ё, M ъ |
+| Ukrainian | P х, L ж, K є, `,` б, `.` ю, S ї, U ґ |
+| Phonetic | C ч, S ш, W щ, U ю, E э, O ё, X ъ |
+| Greek (a Greek PC layout) | a vowel: its accented letters |
+
+The same key with Fn again gives the next letter that belongs there (Russian
+Fn+B: і, then ї), so every layout has the Russian, Ukrainian and Belarusian
+letters. A capital of a letter typed with Fn: **Fn+Up** after it. Commas,
+periods and the signs on the CardKB's Sym key stay as printed.
+
+On the Cardputer ADV, which has a PC's keys, the Russian and Ukrainian letters
+are where a PC has them: `;` ж, `'` э, `[` х, `]` ъ, `,` б, `.` ю, `` ` `` ё, with
+Shift their capitals. A period is then on `/` and a comma on Shift+`/`;
+Shift with 2, 4, 6, 7, 9, 0 gives `"` `;` `:` `?` `(` `)`.
 
 ### Wired joystick
 
@@ -133,6 +169,7 @@ on `;` `.` `,` `/`:
 | Enter | Enter; in a text field sends it |
 | **Alt+letter** | A letter of your language, as AltGr on a PC: in Polish Alt+A ą, C ć, E ę, L ł, N ń, O ó, S ś, Z ż, X ź; in German Alt+A ä, O ö, U ü, S ß. Alt again on the same key gives its next letter (Polish Alt+Z twice: ź); with Shift the capital. **Settings › Keyboard › Alt letters** picks the language: Auto (the UI's; with English every accent, as Fn+letter's), Off, or one of Polski, Čeština, Slovenčina, Deutsch, Français, Español, Português, Italiano, Svenska/Suomi, Dansk/Norsk, Magyar, Română |
 | **Fn+letter** | Accents for that letter (Fn+A → á à ä…) |
+| **Fn+Space** | The other script: [Cyrillic and Greek](#cyrillic-and-greek-on-latin-keys) |
 | **Tab** | Hold Enter (options menus); in a text field the placeholders |
 | **Fn+Backspace** | Locks / unlocks the screen |
 

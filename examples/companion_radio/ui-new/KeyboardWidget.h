@@ -6,6 +6,7 @@
 #include "icons.h"   // mini-icons for the special-key row (⇧ ⌫ ⎵ ✓)
 #include "../NodePrefs.h"
 #include "../TextFit.h"
+#include "../ui-core/KeyLayouts.h"     // a physical keyboard's Cyrillic and Greek
 #include "../ui-core/KeyboardData.h"   // shared long-press variants + case table
 
 // Layout constants shared by all keyboard users.
@@ -255,6 +256,23 @@ static const char* const* const KB_ACCENT_VARIANTS = kbd::LATIN_VARIANTS;
 // UIScreen.h) are kbd::ALT_KEYS' keys.
 static_assert(sizeof(kbd::ALT_KEYS) == sizeof(KEY_ALT_LETTERS) && sizeof(kbd::ALT_KEYS) == KEY_ALT_COUNT + 1,
               "KEY_ALT_LETTERS must be kbd::ALT_KEYS");
+#if UI_EXT_KEYBOARD
+// Fn+<key> as the CardKB sends it: 0x80 + the key's index in its key map
+// (M5Stack's unit_CardKB.cpp), apart from every other key code. Its Fn+Esc
+// (0x80) and Fn+Enter (0xA3) never get this far (UITask::handleCardKBByte()).
+static const char CARDKB_FN_KEYS[48] = {
+  0,0,0,0,0,0,0,0,0,0,0,0,0,                                     // esc,1-0,bs,tab
+  'q','w','e','r','t','y','u','i','o','p', 0, 0,0,                // q-p, (unused), LEFT,UP
+  'a','s','d','f','g','h','j','k','l', 0, 0,0,                    // a-l, enter, DOWN,RIGHT
+  'z','x','c','v','b','n','m', ',','.', 0,                        // z-m, comma,period,space
+};
+static const char CARDKB_FN_UP    = (char)0x99;
+static const char CARDKB_FN_SPACE = (char)0xAF;
+static inline bool keyIsFn(char c) { return (uint8_t)c >= 0x80 && (uint8_t)c <= 0xAF; }
+#else
+static inline bool keyIsFn(char) { return false; }
+#endif
+
 static int findAccentGroup(char base) { return kbd::latinGroup(base); }
 
 static const int KB_PH_MAX     = 20;  // max placeholders in list (PopupMenu::PM_MAX_ITEMS=24 is the hard ceiling)
@@ -367,6 +385,7 @@ struct KeyboardWidget {
   int      alt_code = -1;
   int      alt_step = 0;
   int      alt_end = 0;
+  uint8_t  letters_page = 0;   // the page of letters last shown (typedScript())
   uint32_t t9_last_ms = 0;
   // Caps state the *first* tap of the current T9 cycle applied -- reused by every
   // later cycling tap on the same cell, since one-shot Shift is consumed (see
@@ -461,7 +480,7 @@ struct KeyboardWidget {
     accent_group = -1;
     accent_sel = 0;
     row = col = 0;
-    page = 0;
+    page = letters_page = 0;
     caps = false;
     caps_lock = false;
     pin_kb_mask_enabled = false;
@@ -512,28 +531,116 @@ struct KeyboardWidget {
     return true;
   }
 
-  // Insert one character typed literally on an external keyboard (CardKB or
-  // similar), as opposed to committed off the on-screen grid. The source
-  // already sends the correct case, so no Shift/caps-lock is re-applied.
-  //
-  // This is the single translation point for external-keyboard input: today
-  // it's the identity mapping (CardKB is a Latin QWERTY, so what it sends is
-  // what gets typed, regardless of the on-screen grid's script/T9 settings --
-  // those only govern grid navigation). To support relabelled keycaps
-  // (Cyrillic/Greek/...) later, map `c` to that layout's codepoint here and
-  // hand the resulting UTF-8 to insertGlyph() -- everything downstream already
-  // works in codepoints, not bytes. Such a layout belongs on its own setting,
-  // not on keyboard_main_alphabet: it describes the physical keycaps, which
-  // are independent of what the on-screen grid shows. Digits/punctuation
-  // should keep passing through unmapped, and Fn+letter accents
-  // (openAccentFor()) stay Latin-only -- they're meaningless under non-Latin
-  // keycaps.
+  // Insert one character typed on a physical keyboard. The CardKB and the
+  // Cardputer have Latin keycaps: on a Cyrillic or Greek page a key types that
+  // script's letter instead (ui-core/KeyLayouts.h), so what the page shows is
+  // what the keys give; Fn+Space (toggleScript()) goes to the other script. The
+  // source sends the case, so no Shift/caps-lock is applied. The keypads
+  // (KeyShield, Simpson) send finished letters, taken as they are.
   void insertTyped(char c) {
     t9_cell = -1;   // otherwise a same-cell T9 tap within KB_T9_TIMEOUT_MS would
                     // overwrite this character instead of inserting a new one
-    char one[2] = { c, '\0' };
+    char one[5] = { c, '\0' };
+#if UI_EXT_KEYBOARD
+    if (const kbd::KeyLayout* l = typedLayout()) kbd::layoutKey(*l, c, KB_BUILTIN_KEYBOARD, one);
+#endif
     insertGlyph(one, false);
   }
+
+#if UI_EXT_KEYBOARD
+  // The script the physical keys type: the letters page last shown (the
+  // symbols page has none).
+  uint8_t typedScript() {
+    if (!pageIsSymbols(page)) letters_page = (uint8_t)page;
+    return scriptAt(letters_page);
+  }
+  // Its layout, nullptr for Latin (the keycaps' own letters) and in a PIN.
+  const kbd::KeyLayout* typedLayout() {
+    if (isPin()) return nullptr;
+    const uint8_t s = typedScript();
+    if (s == NodePrefs::KB_ALPHABET_GREEK) return &kbd::GREEK_LAYOUT;
+    if (s != NodePrefs::KB_ALPHABET_CYRILLIC) return nullptr;
+    const uint8_t v = prefs ? prefs->keyboard_cyrillic : 0;
+    return &kbd::CYRILLIC_LAYOUTS[v < kbd::CYR_LAYOUT_COUNT ? v : 0];
+  }
+
+  // Fn+Space: on to the other script, if Settings have two.
+  void toggleScript() {
+    if (isPin() || !hasAltAlphabet()) return;
+    typedScript();
+    page = letters_page ? 0 : 1;
+    t9_cell = -1;
+  }
+
+  // Fn+<key>: in Latin the accent popup; in another script the letters beside
+  // the key or its variants, typed at once, the same key again right after
+  // giving the next one.
+  void typeFn(uint8_t fn) {
+    if (_ph_menu.active || cursor_mode || accent_active) return;
+    const char key = CARDKB_FN_KEYS[fn & 0x3F];
+    const kbd::KeyLayout* l = typedLayout();
+    if (!l) { if (key >= 'a') openAccentFor(key); return; }
+    char letters[24];
+    kbd::layoutFn(*l, key, letters, sizeof(letters));
+    typeCycled(fn, letters, caps);
+    if (caps && !caps_lock) caps = false;
+  }
+
+  // The letters Fn gives, as many as fit: "Fn: pх lж kэ". On the Cardputer
+  // only the phonetic layout needs them, the others have a PC's keys.
+  void fnHint(DisplayDriver& d, const kbd::KeyLayout& l, char* out, size_t out_size) {
+    strcpy(out, "Fn:");
+    size_t n = 3;
+    for (const char* p = l.fn; *p; ) {
+      char one[5];
+      kbUtf8CharAt(p + 1, 0, one);
+      if (n + 2 + strlen(one) >= out_size) break;
+      const size_t was = n;
+      n += (size_t)snprintf(out + n, out_size - n, " %c%s", *p, one);
+      if (d.getTextWidth(out) > d.width()) { out[was] = '\0'; break; }
+      p = strchr(p, ' ');
+      if (!p) break;
+      p++;
+    }
+    if (n == 3 || (KB_BUILTIN_KEYBOARD && &l != &kbd::CYRILLIC_LAYOUTS[kbd::CYR_PHONETIC]))
+      textfit::copy(out, out_size, TR("Fn+letter: accent"));
+  }
+
+  // Fn+Up: the letter before the cursor to a capital and back. The CardKB has
+  // no Shift together with Fn, so it's how a letter typed with Fn gets one.
+  void flipCase() {
+    if (cursor_pos <= 0 || _ph_menu.active || accent_active) return;
+    const int n = kbUtf8LastCharBytes(buf, cursor_pos);
+    char was[5], now[5];
+    memcpy(was, buf + cursor_pos - n, n);
+    was[n] = '\0';
+    kbd::toUpperUtf8(was, now, sizeof(now));
+    if (strcmp(was, now) == 0) kbd::toLowerUtf8(was, now, sizeof(now));
+    if ((int)strlen(now) != n) return;   // no other case, or of another length (ß)
+    memcpy(buf + cursor_pos - n, now, n);
+  }
+#endif
+
+#if UI_EXT_KEYBOARD || KB_HAS_ALT_KEY
+  // The first of `letters`; the same key (code) again right after, the next
+  // one in its place.
+  void typeCycled(int code, const char* letters, bool cap) {
+    const int n = kbUtf8Len(letters);
+    if (n == 0) { alt_code = -1; return; }
+    t9_cell = -1;
+    if (code == alt_code && cursor_pos == alt_end && n > 1) {
+      deleteBeforeCursor();
+      alt_step = (alt_step + 1) % n;
+    } else {
+      alt_step = 0;
+    }
+    char one[5];
+    kbUtf8CharAt(letters, alt_step, one);
+    if (!insertGlyph(one, cap)) { alt_code = -1; return; }
+    alt_code = code;
+    alt_end = cursor_pos;
+  }
+#endif
 
 #if KB_HAS_ALT_KEY
   // The Alt+<letter> setting with Auto resolved (kbd::altResolve()).
@@ -550,20 +657,7 @@ struct KeyboardWidget {
     const bool shift = idx >= KEY_ALT_COUNT;
     char letters[48];
     kbd::altLetters(altLanguage(), kbd::ALT_KEYS[idx % KEY_ALT_COUNT], letters, sizeof(letters));
-    const int n = kbUtf8Len(letters);
-    if (n == 0) { alt_code = -1; return; }
-    t9_cell = -1;
-    if (idx == alt_code && cursor_pos == alt_end && n > 1) {
-      deleteBeforeCursor();
-      alt_step = (alt_step + 1) % n;
-    } else {
-      alt_step = 0;
-    }
-    char one[5];
-    kbUtf8CharAt(letters, alt_step, one);
-    if (!insertGlyph(one, shift)) { alt_code = -1; return; }
-    alt_code = idx;
-    alt_end = cursor_pos;
+    typeCycled(idx, letters, shift);
   }
 #endif
 
@@ -882,15 +976,9 @@ struct KeyboardWidget {
 
     // Compact mode (Settings > Keyboard's "Ext. KB" row): an external-keyboard
     // typist never looks at the letter grid or special-row icons, so skip
-    // drawing them entirely -- no status line either, since nothing it could
-    // show (script/page, T9-vs-ABC, caps) is actually actionable from CardKB:
-    // typing is always plain Latin ASCII regardless of Main/Additional
-    // alphabet or keyboard_type (direct-typing passthrough, see
-    // UITask::pollCardKB()), Fn+letter's accent popup now works the same way
-    // regardless of them too (see openAccentFor()), and caps-lock has no
-    // CardKB gesture to toggle it at all. Just the two shortcuts that still do
-    // something here (arrows/Enter are self-explanatory -- cursor movement and
-    // submit -- so they get no hint of their own). Physical buttons (if used
+    // drawing them entirely: just the shortcuts (arrows/Enter are
+    // self-explanatory -- cursor movement and submit -- so they get no hint of
+    // their own) and, with two scripts, which one the keys type. Physical buttons (if used
     // instead of/alongside CardKB) still drive row/col/page as normal; it
     // just won't be visible on this screen which cell is selected.
     if (compact_ui || hide_grid) {
@@ -900,6 +988,21 @@ struct KeyboardWidget {
           display.drawTextCentered(display.width() / 2, chars_y, TR("<> char  ^v word"));
         } else {
           display.drawTextCentered(display.width() / 2, chars_y, TR("Tab: placeholders"));
+#if UI_EXT_KEYBOARD
+          // Which script the keys type and the key to the other one.
+          if (hasAltAlphabet()) {
+            char script[48];
+            textfit::fmt(script, sizeof(script), TR("%s (Fn+Space)"), i18n::tr(NodePrefs::keyboardAlphabetLabel(typedScript())));
+            display.drawTextCentered(display.width() / 2, chars_y + 2 * lh, script);
+          }
+          if (const kbd::KeyLayout* l = typedLayout()) {
+            char keys[48];
+            fnHint(display, *l, keys, sizeof(keys));
+            display.drawTextCentered(display.width() / 2, chars_y + lh, keys);
+          } else {
+#else
+          {
+#endif
 #if KB_HAS_ALT_KEY
           char hint[40];
           const uint8_t alt = altLanguage();
@@ -910,6 +1013,7 @@ struct KeyboardWidget {
 #else
           display.drawTextCentered(display.width() / 2, chars_y + lh, TR("Fn+letter: accent"));
 #endif
+          }
         }
       } else if (input_mode_hint) {
         char hint[40];
@@ -1269,7 +1373,7 @@ struct KeyboardWidget {
 
   Result handleKey(char c) {
     if (one_button) return stripKey(c);
-    if (!keyIsAltLetter(c)) alt_code = -1;   // any other key ends an Alt cycle
+    if (!keyIsAltLetter(c) && !keyIsFn(c)) alt_code = -1;   // any other key ends an Alt (or Fn) cycle
     // placeholder overlay consumes all input
     if (_ph_menu.active) {
       auto res = _ph_menu.handleInput(c);
@@ -1369,6 +1473,14 @@ struct KeyboardWidget {
       insertTyped(c);
       return NONE;
     }
+#if UI_EXT_KEYBOARD
+    if (keyIsFn(c)) {
+      if (c == CARDKB_FN_SPACE)   toggleScript();
+      else if (c == CARDKB_FN_UP) flipCase();
+      else if (!isPin())          typeFn((uint8_t)c);
+      return NONE;
+    }
+#endif
 #if KB_HAS_ALT_KEY
     if (keyIsAltLetter(c)) {   // a keyboard's own Alt+<letter>: a letter of its language
       if (!isPin()) typeAltLetter((uint8_t)c - KEY_ALT_LETTER);
