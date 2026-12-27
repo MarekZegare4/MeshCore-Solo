@@ -109,6 +109,26 @@ def pad(s, w):
     return s + " " * (w - width(s))
 
 
+def wrap(s, w):
+    """A line cut in pieces of w columns, between words where it can; one already drawn stays whole."""
+    if "\x1b" in s or width(s) <= w:
+        return [s]
+    out, line = [], ""
+    for word in s.split(" "):
+        while width(word) > w:
+            if line:
+                out.append(line)
+                line = ""
+            out.append(word[:w])
+            word = word[w:]
+        if line and width(line) + 1 + width(word) > w:
+            out.append(line)
+            line = word
+        else:
+            line = f"{line} {word}" if line else word
+    return out + [line]
+
+
 def clean(s):
     """Text from a device or a file, without anything a terminal would obey."""
     return "".join(c if c.isprintable() else " " for c in s)

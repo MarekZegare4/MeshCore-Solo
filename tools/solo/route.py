@@ -18,6 +18,7 @@ import struct
 import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime
+from xml.sax.saxutils import escape
 
 import companion
 import draw
@@ -140,11 +141,26 @@ def rank_points(pts):
 
 def simplify(pts, count):
     """(the `count` most telling points in order, the most the line then strays in metres)."""
+    keep, off = pick_points(pts, count, None if count >= len(pts) else rank_points(pts))
+    return [pts[i] for i in keep], off
+
+
+def pick_points(pts, count, ranked, pinned=()):
+    """simplify() by the points' numbers, ranked: rank_points() of them; the pinned (set by hand) stay first."""
     if count >= len(pts):
-        return pts, 0.0
-    rank, order = rank_points(pts)
-    keep = sorted(order[:count])
-    return [pts[i] for i in keep], rank[order[count]]
+        return list(range(len(pts))), 0.0
+    rank, order = ranked
+    if pinned:
+        order = sorted(order, key=lambda i: 0 if i in (0, len(pts) - 1) else 1 if i in pinned else 2)
+    off = max((rank[i] for i in order[count:] if i not in pinned), default=0.0)
+    return sorted(order[:count]), off
+
+
+def gpx(points, name):
+    """A line as a GPX track."""
+    row = lambda p: f'<trkpt lat="{p[0]:.6f}" lon="{p[1]:.6f}">' + (f"<ele>{p[2]:.0f}</ele>" if p[2] is not None else "") + "</trkpt>"
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="MeshCore Solo" xmlns="http://www.topografix.com/GPX/1/1">\n'
+            f"<trk><name>{escape(name)}</name>\n<trkseg>\n" + "\n".join(map(row, points)) + "\n</trkseg></trk>\n</gpx>\n")
 
 
 def fmt_dist(m):
@@ -175,7 +191,7 @@ def dev_read(dev, slot, count=0):
     pts = []
     while True:
         f = dev.ask(bytes([CMD_ROUTE, READ, slot]) + struct.pack("<H", len(pts)), CMD_ROUTE)
-        n = f[5]
+        n = min(f[5], (len(f) - 6) // 10)   # over Bluetooth an ESP32 before Solo 2.6 cut a full frame's last bytes
         if not n:
             return pts
         for k in range(n):

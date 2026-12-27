@@ -94,7 +94,12 @@ class Companion:
         if not port:
             sys.exit("No device found. Plug it in, or name the port with --port.")
         self.port = port
+        self.baud = baud
         self.timeout = timeout
+        self._open()
+
+    def _open(self):
+        port = self.port
         # An Espressif chip's own USB-Serial-JTAG (303A:1001: the C3/C6, an S3
         # without TinyUSB) takes RTS without DTR as "reset the chip": the
         # device would restart on every connect and miss the question. Both
@@ -109,7 +114,7 @@ class Companion:
         # write_timeout: a device that takes nothing in (asleep, hung, another
         # firmware) fails the write instead of holding it -- tcdrain() waited
         # on such a port for good, and so did whatever probed all the ports.
-        self.ser = serial.Serial(None, baud, timeout=0.2, write_timeout=2.0)
+        self.ser = serial.Serial(None, self.baud, timeout=0.2, write_timeout=2.0)
         self.ser.port = port
         self.ser.dtr = not jtag
         self.ser.rts = not jtag
@@ -119,6 +124,11 @@ class Companion:
         time.sleep(3.0 if jtag else 0.2)
         self.ser.reset_input_buffer()
         self._rx = bytearray()
+
+    def reopen(self):
+        """The same port again, after it went."""
+        self.close()
+        self._open()
 
     def close(self):
         try:
@@ -192,9 +202,12 @@ class Cli:
     def __init__(self, dev):
         self.dev = dev
 
+    def dev_bytes(self, cmd):
+        """The reply as it came: a long text is cut by its bytes."""
+        return self.dev.ask(cli_frame(cmd), RESP_CLI_REPLY)[1:]
+
     def run(self, cmd):
-        f = self.dev.ask(cli_frame(cmd), RESP_CLI_REPLY)
-        return f[1:].decode(errors="replace")
+        return self.dev_bytes(cmd).decode(errors="replace")
 
     def get(self, cmd):
         """A question's answer, without its "> "."""
@@ -209,6 +222,65 @@ class Cli:
         if not r.startswith(("OK", "> ")):
             raise DeviceError(r or "no reply", "cli")
         return r
+
+
+# ── The clock ─────────────────────────────────────────────────────────────────
+CMD_GET_TIME, CMD_SET_TIME, RESP_TIME = 5, 6, 9
+ERR_ILLEGAL_ARG = 6
+
+
+def clock_off(dev):
+    """How far the device's clock is ahead of this computer's, in seconds; None: it has no time yet."""
+    ts = struct.unpack_from("<I", dev.ask(bytes([CMD_GET_TIME]), RESP_TIME), 1)[0]
+    return None if ts < 1_700_000_000 else ts - time.time()
+
+
+def clock_set(dev):
+    try:
+        dev.ask(bytes([CMD_SET_TIME]) + struct.pack("<I", round(time.time())), RESP_OK)
+    except DeviceError as e:
+        if e.code == ERR_ILLEGAL_ARG:   # MyMesh::APP_CLOCK_BACK_MAX
+            raise DeviceError("the device takes a time at most an hour earlier than its own: set it back on the device "
+                              "(Settings › Display › Clock)", e.code) from None
+        raise
+
+
+def zone_here():
+    """This computer's time zone in hours, without summer time: as the device keeps its own."""
+    return -time.timezone / 3600
+
+
+def zone_name(h):
+    m = round(abs(h) * 60)
+    return f"UTC{'-' if h < 0 else '+'}{m // 60}" + (f":{m % 60:02d}" if m % 60 else "")
+
+
+def clock_lines(dev, cli):
+    """What the clock says, for a person; the device's time zone in hours."""
+    off = clock_off(dev)
+    zone = float(cli.get("get tz.offset"))
+    if off is None:
+        return ["The device has no time yet."], zone
+    s = abs(off)
+    far = f"{s:.0f} s" if s < 90 else f"{s / 60:.0f} min" if s < 5400 else f"{s / 3600:.0f} h" if s < 172800 else f"{s / 86400:.0f} days"
+    return [time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() + off)) + " in this computer's time: "
+            + ("on time." if s < 2 else f"{far} {'behind' if off < 0 else 'ahead of'} this computer.")], zone
+
+
+def cmd_clock(args):
+    dev, _ = connect(args.port)
+    with dev:
+        cli = Cli(dev)
+        try:
+            if args.set:
+                clock_set(dev)
+            if args.zone:
+                cli.put(f"set tz.offset {zone_here():g}")
+            said, zone = clock_lines(dev, cli)
+        except DeviceError as e:
+            sys.exit(f"error: {e}")
+    print("\n".join(said))
+    print(f"Time zone: {zone_name(zone)}" + ("" if zone == zone_here() else f"; this computer's is {zone_name(zone_here())} (--zone sets it)"))
 
 
 # ── The GPS trail (Solo 2.6; firmware: MyMeshTrail.h) ────────────────────────
@@ -260,6 +332,7 @@ def trail_read(dev, tid, progress=None):
             if f[3] != h["gen"]:
                 break   # another trail there by now
             at, n = struct.unpack_from("<IB", f, 4)
+            n = min(n, (len(f) - 9) // 15)   # what came whole (route.dev_read)
             if not n:
                 return pts, h
             pts += [list(struct.unpack_from(TRAIL_POINT, f, 9 + 15 * k)) for k in range(n)]
@@ -305,11 +378,19 @@ def connect(port=None, console=True):
         return _held
     # An ESP32-C3/C6's own USB port restarts the chip as it opens, and on macOS
     # the port can go and come back meanwhile: it's waited for, once.
+    over_air = bool(port) and (port == "ble" or port.startswith("ble:"))
     for tries in range(2):
         try:
-            dev = Companion(port)
+            if over_air:
+                import ble
+                dev = ble.Ble(port)
+            else:
+                dev = Companion(port)
             break
         except PORT_GONE as e:
+            if over_air:
+                sys.exit(f"Couldn't connect over Bluetooth: {e}\nThe phone app has to be disconnected; if the device was reset, "
+                         "remove it from the computer's Bluetooth settings first.")
             if tries or not port:
                 sys.exit(f"Can't open the device's port: {e}")
             end = time.time() + 10

@@ -12,7 +12,6 @@ Helper scripts that run on your computer, not on the device.
 | `memwatch.py` | the L2's memory, live, on a build with the test hooks |
 | `rxps_trial.py` | the radio's receive power saving, compared on a device ([what it measures](../docs/solo/developer/rx-power-save.md)) |
 | `powercut.py` | on an nRF52 test build: restarts the board before each flash write in turn (moving the filesystem, saving settings, a file) and checks it comes up whole |
-| `gpx-downloader/index.html` | the same GPX capture in a browser, via Web Serial |
 | `bdf2mono.py` | convert a fixed-cell BDF font to a MonoFont header |
 
 Python dependencies are managed with [uv](https://docs.astral.sh/uv/) — run the
@@ -22,7 +21,7 @@ scripts with `uv run tools/<script>.py` from the repository root. For
 
 > [!TIP]
 > The [configurator on the Solo site](https://solo.marekzegarek.com/configure.html) does all of
-> this (settings, Home pages, quick messages, melodies, routes, screenshots, GPX export, the
+> this (chats, settings, Home pages, quick messages, melodies, routes, screenshots, GPX export, the
 > console, a backup) with nothing to install (Chrome or Edge), and is the easiest option for
 > most people. `tools/solo` is its offline equivalent: everything the site does stays
 > possible without it, and the backup files are the same.
@@ -43,13 +42,21 @@ uv run tools/solo
 ```
 
 Connect the device over USB, with no companion app on the same port. The
-device is found by itself (`--port PORT` names one) and the menus open:
+device is found by itself (`--port PORT` names one) and the menus open. Without
+the cable: **C › Bluetooth**, or `--port ble` (`--port ble:my-l1` by its name),
+with the phone app disconnected; the computer asks for the Bluetooth PIN the
+first time. That needs one more package, `bleak`, which uv brings.
 
+- **Chats**: the conversations the device keeps, and messages written from the keyboard here.
 - **Settings**: every setting the device has, by page, with what each can be; `/` finds one.
-- **Home pages, Quick messages, Melodies, Battery curve, Language.**
+- **Melodies**: an editor, note by note, with the melody played here; a ringtone (RTTTL) pasted in.
+- **Clock**: the time and the time zone set from this computer.
+- **Home pages, Quick messages, Language, Battery curve.**
 - **Nodes**: the contacts, how far they are, and a map of them.
 - **Trails, Routes, Waypoints**: each trail and route drawn on a map, coloured
-  by height or speed, with its profile; a trail saved as GPX, a GPX sent as a route.
+  by height or speed, with its profile; a trail saved as GPX.
+- **The route editor**, for a GPX, a route or a trail: cut at either end, points moved (with the
+  mouse too), added and removed, turned round, then sent to the device or saved as GPX.
 - **Save a backup, Restore a backup.**
 - **Live screen**: the device's own screen here, and its keys (or the mouse, on a touch screen).
 - **Console.**
@@ -68,6 +75,9 @@ With a command it does that one thing, for a script or a quick look
 uv run tools/solo get radio                  # any console command: get, set, or console <command>
 uv run tools/solo set tx 14
 uv run tools/solo console                    # the console itself; exit or Ctrl-D to leave
+uv run tools/solo chats                      # the conversations; chats Ania shows one
+uv run tools/solo send Ania "Back at 18"     # a message, to a contact or a channel by its name
+uv run tools/solo clock --set --zone         # the time and the time zone from this computer
 uv run tools/solo screenshot -o screen.png   # the screen as a PNG; --scale 3 larger, --show here
 uv run tools/solo show walk.gpx              # a GPX drawn here, no device needed
 ```
@@ -114,8 +124,9 @@ out. For a script, `--password-env` takes the password from
 Restoring puts back all but the identity key (`--key`) and the name, PIN and
 time zone (`--identity`), so another device is set up the same way without
 becoming a copy; settings a board doesn't have are skipped, and contacts,
-waypoints and routes are added to those there. A run cut short (the cable
-out) is run again: each step can be done twice without harm, and lists are
+waypoints and routes are added to those there. When the connection drops, the
+run waits two minutes for the device and goes on where it broke; stopped
+altogether, it is run again: each step can be done twice without harm, and lists are
 put right name by name, never emptied first.
 
 ### Melodies, Home pages, quick messages, waypoints
@@ -173,10 +184,12 @@ uv run tools/solo lang delete          # English again
 ### How it works
 
 `tools/solo` is a folder Python runs as it is: `__main__.py` has the commands,
-`app.py` the menus, `term.py` the keys and the screen, `draw.py` the pictures
+`app.py` the menus, `views.py` their larger screens (a conversation, the melody
+and route editors), `term.py` the keys and the screen, `draw.py` the pictures
 in characters, `say.py` what a long job says meanwhile. The work is in
 `config.py` (backup, settings, melodies, waypoints), `route.py`, `trail.py`,
-`langpack.py`, `screenshot.py` and `console.py`, over `companion.py`: the
+`chats.py`, `langpack.py`, `screenshot.py`, `sound.py` (a melody played here) and
+`console.py`, over `companion.py` (and `ble.py`, the same over Bluetooth): the
 companion protocol's frames and the console on them, which the device tests use too.
 
 - The console is `CMD_RUN_CLI_COMMAND`: `optsall` gives every setting's label,

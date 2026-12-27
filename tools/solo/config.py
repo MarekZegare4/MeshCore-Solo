@@ -10,7 +10,6 @@ melody.N, msg.N, wpts, wpt.N) and ui-new UITask.cpp (pages, OLED boards only). N
 2.3 or newer.
 """
 
-import argparse
 import base64
 import datetime
 import json
@@ -22,6 +21,7 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import companion
 import say
 from companion import (PORT_GONE, RESP_CLI_REPLY, Cli, DeviceError, cli_frame, connect, cut_utf8, trail_head, trail_info, trail_put,
                        trail_read)
@@ -233,6 +233,33 @@ def get_contacts(dev):
         # Frames lost on the way: the list read again (a backup's step is tried again).
         raise DeviceError(f"{len(out)} of {expect} contacts came")
     return out
+
+
+def coordinates(s):
+    """(lat, lon, what follows) of a text that begins with a place, as map apps copy it -- 50.06143, 19.93658 or
+    50°03'41.1"N 19°56'11.7"E, a decimal comma too -- or None. The same forms as the site takes."""
+    s = s.strip()
+    for a, b in ("′'", "’'", '″"', '”"'):
+        s = s.replace(a, b)
+    s = re.sub(r"^(-?\d+),(\d+)(\s*°?\s*[NS]?\s*)(;\s*|,\s+|\s)\s*(-?\d+),(\d+)(?![\d.,])", r"\1.\2\3 \5.\6", s, flags=re.I)
+    s = re.sub(r"(\d),(\d+)(?=\s*['\"])", r"\1.\2", s)   # 41,1" in degrees, minutes, seconds
+    side = lambda v, h: -abs(v) if (h or "").upper() in ("S", "W") else v
+    dms = r"(\d+)\s*°\s*(?:(\d+(?:\.\d+)?)\s*'\s*)?(?:(\d+(?:\.\d+)?)\s*\"\s*)?([NSEW])"
+    m = re.match(rf"{dms}\s*,?\s*{dms}(?:[\s,;]+(.*))?$", s, re.I)
+    if m:
+        val = lambda g: int(g[0]) + float(g[1] or 0) / 60 + float(g[2] or 0) / 3600
+        la, lo = m.groups()[:4], m.groups()[4:8]
+        if la[3].upper() in "EW":
+            la, lo = lo, la
+        if la[3].upper() not in "NS" or lo[3].upper() not in "EW":
+            return None
+        lat, lon, rest = side(val(la), la[3]), side(val(lo), lo[3]), m[9]
+    else:
+        m = re.match(r"(-?\d+(?:\.\d+)?)\s*°?\s*(?:([NS])(?![a-z]))?\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*°?(?:\s*([EW])(?![a-z]))?(?:[\s,;]+(.*))?$", s, re.I)
+        if not m:
+            return None
+        lat, lon, rest = side(float(m[1]), m[2]), side(float(m[3]), m[4]), m[5]
+    return (lat, lon, (rest or "").strip()) if abs(lat) <= 90 and abs(lon) <= 180 else None
 
 
 def fit_label(name):
@@ -475,11 +502,32 @@ def with_pin(dev, head, code, args):
 
 
 # ── Steps, tried again when an answer was lost ──
-def run_steps(steps, report):
+RECONNECT_S = 120
+
+
+def reconnect(dev, label, why):
+    """Waits for a device that went (a cable pulled, out of Bluetooth's reach) and opens it again:
+    what was done stays done, and the steps go on from the one that broke."""
+    end = time.time() + RECONNECT_S
+    while (left := end - time.time()) > 0:
+        say.progress(f"The device went at {label}: connect it again, it goes on from there ({left:.0f} s)")
+        time.sleep(1)
+        try:
+            dev.reopen()
+            companion.device_info(dev)
+            return
+        except (DeviceError, SystemExit) + PORT_GONE:
+            pass
+    say.done()
+    sys.exit(f"The device went at {label} ({why}). Connect it and run it again: what's done stays.")
+
+
+def run_steps(steps, dev):
     """Each (label, fn) in turn; one that got no answer (a code-less DeviceError) is tried twice
-    more. Raises SystemExit naming the step when it still fails."""
+    more, a device that went waited for. Raises SystemExit naming the step when it still fails."""
     for at, (label, fn) in enumerate(steps):
-        for tries in range(3):
+        tries = 0
+        while True:
             say.progress(label, at, len(steps))
             try:
                 fn()
@@ -488,10 +536,10 @@ def run_steps(steps, report):
                 if e.code is not None or tries == 2:
                     say.done()
                     sys.exit(f"Stopped at {label}: {e}. Run it again: each step can be done twice.")
+                tries += 1
                 time.sleep(1)
             except PORT_GONE as e:
-                say.done()
-                sys.exit(f"The device went at {label} ({e}). Plug it in and run it again: what's done stays.")
+                reconnect(dev, label, e)
     say.done()
 
 
@@ -724,7 +772,7 @@ def cmd_export(args):
            "skipped": []}
     with dev:
         cli = Cli(dev)
-        run_steps(export_steps(dev, cli, info, out, password, args), print)
+        run_steps(export_steps(dev, cli, info, out, password, args), dev)
     name = args.file
     if not name:   # never over an earlier one of the same day
         base = "solo-backup_{}_{}".format(
@@ -1060,7 +1108,7 @@ def cmd_import(args, d=None):
         # One save at the end instead of one per key (older firmware: unknown, saves each).
         batch = cli.run("batch on") == "OK"
         try:
-            run_steps(apply_steps(dev, cli, d, set(want), tally, args, info["board"]), print)
+            run_steps(apply_steps(dev, cli, d, set(want), tally, args, info["board"]), dev)
         finally:
             if batch:
                 try:

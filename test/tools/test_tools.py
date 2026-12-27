@@ -20,6 +20,7 @@ import sys
 import tempfile
 import termios
 import time
+import types
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -27,11 +28,14 @@ from pathlib import Path
 from sim_device import ROOT, SimDevice
 
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/solo")]
+import ble
+import chats
 import companion
 import config
 import draw
 import route
 import screenshot
+import sound
 
 PASSWORD = "żółw, 1\\2"
 NAMES = ["a,b", "back\\slash", "żółw", "plain", "end\\"]
@@ -485,8 +489,24 @@ class Small(ToolsTest):
 
 # The menus (`tools/solo` by itself) in a terminal of their own: keys in, what
 # the screen shows out. app.py's frames are whole lines, each put in its place.
+    def test_chats_and_clock(self):
+        d = self.device(filled=True)
+        self.assertEqual(tool("chats", port=d.port), (0, "No conversations yet.\n"))
+        code, said = tool("send", "rodzina", "Idę", "na Turbacz", port=d.port)
+        self.assertEqual((code, said), (0, "Sent to Rodzina (channel).\n"))
+        self.assertRegex(tool("chats", port=d.port)[1], r"^ch \d +Rodzina +1 ")
+        self.assertRegex(tool("chats", "Rodzina", port=d.port)[1], "Me: Idę na Turbacz")
+        code, said = tool("send", "Rodz", "nie tam", port=d.port)   # never to a guess
+        self.assertNotEqual(code, 0)
+        self.assertRegex(said, "No Rodz on the device. Is it Rodzina")
+        code, said = tool("clock", "--set", "--zone", port=d.port)
+        self.assertEqual(code, 0, said)
+        self.assertRegex(said, "on time")
+        self.assertEqual(said.splitlines()[-1], f"Time zone: {companion.zone_name(companion.zone_here())}")
+
+
 class Terminal:
-    KEYS = {"up": "\x1b[A", "down": "\x1b[B", "right": "\x1b[C", "left": "\x1b[D", "enter": "\r", "esc": "\x1b"}
+    KEYS = {"up": "\x1b[A", "down": "\x1b[B", "right": "\x1b[C", "left": "\x1b[D", "enter": "\r", "esc": "\x1b", "del": "\x1b[3~", "end": "\x1b[F"}
     LINE = re.compile(r"\x1b\[2J|\x1b\[(\d+);1H(.*?)(?=\x1b\[\d+;\d+H|\x1b\[\?|\x1b\[2J|$)", re.S)
 
     def __init__(self, *args, size=(110, 40), cwd=None, env=None):
@@ -574,7 +594,7 @@ class Menus(ToolsTest):
             d = self.device(filled=True)
             t = self.open(d, **kw)
             t.wait("Settings +every")
-            for name, says in (("Settings", "Name & radio"), ("Home pages", "☑ Messages"), ("Quick messages", "Cześć, to ja"),
+            for name, says in (("Chats", "No conversations"), ("Clock", "Set the time from"), ("Settings", "Name & radio"), ("Home pages", "☑ Messages"), ("Quick messages", "Cześć, to ja"),
                                ("Melodies", "3 notes, 150 BPM"), ("Battery curve", "built-in"), ("Language", "Polski"),
                                ("Nodes", "Kontakt 3 ł"), ("Trails", "47 points"), ("Routes", "No routes"), ("Waypoints", "Dom"),
                                ("Save a backup", "With a password"), ("Restore a backup", "a path"), ("Live screen", "Q back"),
@@ -655,10 +675,13 @@ class Menus(ToolsTest):
         gpx = self.tmp / "moja trasa.gpx"
         write_gpx(gpx, ROUTE, name="Szlak")
         t = self.open(d)
+        t.choose("Trails")
+        t.wait("No trails on the device")
+        t.keys("esc")
         t.choose("Routes")
         t.wait("No routes")
         t.keys("\x1b[200~" + str(gpx).replace(" ", "\\ ") + "\x1b[201~")   # its spaces as a terminal pastes them
-        self.assertRegex(t.wait("41 go to the device"), "[\u2801-\u28ff]{2}")
+        self.assertRegex(t.wait("41 points"), "[\u2801-\u28ff]{2}")
         self.assertRegex(t.text, r"240 m[^\n]*[▁-█]")
         t.keys("+", "left", "0", "enter")
         t.wait("Sent as route 1")
@@ -668,6 +691,79 @@ class Menus(ToolsTest):
         t.close()
         with companion.Companion(d.port) as dev:
             self.assertEqual(route.dev_read(dev, 0), ROUTE)
+
+    # Trimmed, a point taken out, one moved and all of it back; then what is left is what the device gets.
+    def test_the_route_editor(self):
+        d = self.device()
+        gpx = self.tmp / "szlak.gpx"
+        write_gpx(gpx, ROUTE, name="Szlak")
+        t = self.open(d)
+        t.choose("Routes")
+        t.wait("No routes")
+        t.keys(f"\x1b[200~{gpx}\x1b[201~")
+        t.wait("Point 1 of 41")
+        t.keys("right", "right", "[")
+        t.wait("Point 1 of 39")
+        t.keys("right", "del")
+        t.wait("38 points")
+        t.keys("m", "up", "up", "right")
+        t.wait("move the point")
+        t.keys("esc")   # the move put back
+        t.wait("Del remove")
+        t.keys("u")     # and the point
+        t.wait("39 points")
+        t.keys("m", "up", "enter", "end", "left", "]")
+        t.wait("Point 38 of 38")
+        t.keys("enter")
+        t.wait("Sent as route 1")
+        t.close()
+        with companion.Companion(d.port) as dev:
+            got = route.dev_read(dev, 0)
+        want = ROUTE[2:-1]
+        self.assertEqual(len(got), len(want))
+        self.assertEqual([g[0] > w[0] for g, w in zip(got, want)], [False, True] + [False] * 36)   # the moved one, north of where it was
+        self.assertEqual(got[2:], want[2:])
+
+    def test_a_melody_written(self):
+        d = self.device()
+        t = self.open(d)
+        t.choose("Melodies")
+        t.choose("Melody 1")
+        t.wait("0 of 32 notes")
+        t.keys("c", "e", "1", "g", "p", "3", "up", "left", "del", "u", "t")
+        t.wait("4 of 32 notes")
+        t.keys("enter")
+        t.wait("Melody 1 +4 notes")
+        t.choose("Melody 1")
+        t.wait("4 of 32 notes")
+        t.keys("a", "esc")
+        t.wait("Leave melody 1")
+        t.keys("esc")
+        t.wait("RTTTL")
+        t.keys("esc", "down", "enter")
+        t.wait("Melody 1 +4 notes")
+        t.close()
+        with companion.Companion(d.port) as dev:
+            _, notes = config.get_melody(companion.Cli(dev), 1)
+        self.assertEqual([(config.LETTERS[n["p"]], 4 << n["d"]) for n in notes][:3], [("c", 8), ("e", 8), ("g", 4)])
+
+    def test_chats(self):
+        d = self.device(filled=True)
+        t = self.open(d)
+        t.choose("Chats")
+        t.wait("No conversations")
+        t.keys("n")
+        t.choose("◇ Rodzina")
+        t.wait("Chats › Rodzina")
+        t.keys(*"Będę o 18", "enter")
+        t.wait("Będę o 18 +▐")
+        t.keys(*("x" * 141), "enter")
+        t.wait("Not sent: too long")
+        t.keys("\x15", "esc")
+        t.wait("Rodzina +[0-9]{2}:[0-9]{2}")
+        t.close()
+        rodzina = next(i for i in range(8) if self.ask(d, f"hist ch {i} 0") != "> 0|none")
+        self.assertRegex(self.ask(d, f"hist ch {rodzina} 0"), r"\|Me: Będę o 18$")
 
     # The keys go to the device, and its screen comes back.
     def test_live_screen(self):
@@ -690,6 +786,120 @@ class Menus(ToolsTest):
         t.keys(*"ver", "enter", "esc")
         t.wait("no device", 30)
         self.assertIsNone(t.status)
+
+
+class Parts(unittest.TestCase):
+    def test_places_as_maps_copy_them(self):
+        for text, want in {"50.06143, 19.93658 Rynek": (50.06143, 19.93658, "Rynek"), "50,06143 19,93658": (50.06143, 19.93658, ""),
+                           "50,06143; 19,93658 Dom": (50.06143, 19.93658, "Dom"), "50.5 N 19.5 W": (50.5, -19.5, ""),
+                           "50°03'41.1\"N 19°56'11.7\"E Rynek Główny": (50.061417, 19.936583, "Rynek Główny"),
+                           "19°56′11,7″E 50°03′41,1″S": (-50.061417, 19.936583, ""), "50.1 19.9 Ewa": (50.1, 19.9, "Ewa"),
+                           "50.1, 19.9 Nowy Targ": (50.1, 19.9, "Nowy Targ"), "50,19": (50.0, 19.0, ""), "50.1 19.9 2 stawy": (50.1, 19.9, "2 stawy"),
+                           "91, 0": None, "Rynek": None, "50°N 19°N": None}.items():
+            got = config.coordinates(text)
+            self.assertEqual(got and (round(got[0], 6), round(got[1], 6), got[2]), want, text)
+
+    def test_points_set_by_hand_stay(self):
+        pts = [(50 + i * 1e-3, 20.0, None) for i in range(20)]   # a straight line: any could go
+        kept, _ = route.pick_points(pts, 4, route.rank_points(pts), {7, 11})
+        self.assertEqual(kept, [0, 7, 11, 19])
+        f = Path(tempfile.mkdtemp()) / "a.gpx"
+        f.write_text(route.gpx(ROUTE, "Żółty & <las>"), encoding="utf-8")
+        self.assertEqual(route.read_gpx(f), (ROUTE, "Żółty & <las>"))
+
+    # A cable pulled in the middle of a backup: the device waited for, and on from the same step.
+    def test_steps_go_on_after_the_device_went(self):
+        done, tries = [], []
+
+        class Dev:
+            def reopen(self):
+                tries.append(1)
+                if len(tries) < 2:
+                    raise OSError("not there yet")
+
+            def ask(self, *a, **kw):
+                return bytes([companion.RESP_DEVICE_INFO, 14]).ljust(90, b"\0")
+
+        def second():
+            if not tries:
+                raise OSError("gone")
+            done.append("second")
+        config.run_steps([("first", lambda: done.append("first")), ("second", second), ("third", lambda: done.append("third"))], Dev())
+        self.assertEqual((done, len(tries)), (["first", "second", "third"], 2))
+
+    # An ESP32 before 2.6 cut a full frame's last three bytes over Bluetooth: the point there is asked for again.
+    def test_a_route_from_cut_frames(self):
+        raw = [struct.pack("<iih", round(a * 1e6), round(b * 1e6), e) for a, b, e in ROUTE]
+
+        class Dev:
+            def ask(self, payload, code):
+                at = struct.unpack_from("<H", payload, 3)[0]
+                some = raw[at:at + 17]
+                return (bytes([code, route.READ, 0, payload[3], payload[4], len(some)]) + b"".join(some))[:173]
+        self.assertEqual(route.dev_read(Dev(), 0), ROUTE)
+
+    # The Bluetooth link on a made-up library: a frame a notification, and a drop said as a port's is.
+    def test_bluetooth(self):
+        clients = []
+
+        class Client:
+            def __init__(self, dev, disconnected_callback):
+                self.gone, self.is_connected = disconnected_callback, False
+                clients.append(self)
+
+            async def connect(self):
+                self.is_connected = True
+
+            async def disconnect(self):
+                self.is_connected = False
+
+            async def start_notify(self, _, fn):
+                self.fn = fn
+
+            async def write_gatt_char(self, _, data, response):
+                self.fn(None, bytearray([0x80, 1]))   # a push first
+                self.fn(None, bytearray([companion.RESP_CLI_REPLY]) + b"> " + data[1:])
+
+        class Scanner:
+            @staticmethod
+            async def discover(_, return_adv):
+                solo = lambda a, n, r: (types.SimpleNamespace(address=a, name=n), types.SimpleNamespace(service_uuids=[ble.SERVICE], local_name=n, rssi=r))
+                other = (types.SimpleNamespace(address="X", name="TV"), types.SimpleNamespace(service_uuids=[], local_name="TV", rssi=-10))
+                return {"A": solo("A", "MeshCore-a", -80), "B": solo("B", "MeshCore-b", -60), "X": other}
+        was = sys.modules.get("bleak")
+        sys.modules["bleak"] = types.SimpleNamespace(BleakScanner=Scanner, BleakClient=Client)
+        try:
+            self.assertEqual([d[1] for d in ble.scan()], ["MeshCore-b", "MeshCore-a"])
+            with self.assertRaisesRegex(SystemExit, "More than one"):
+                ble._seen.clear() or ble.Ble("ble")
+            dev = ble.Ble("ble:core-b")
+            self.assertEqual(companion.Cli(dev).run("ver"), "> ver")
+            clients[-1].is_connected = False
+            clients[-1].gone(None)
+            for _ in range(2):   # said each time, not once
+                with self.assertRaises(companion.PORT_GONE):
+                    companion.Cli(dev).run("ver")
+            dev.reopen()
+            self.assertEqual((companion.Cli(dev).run("ver"), dev.port), ("> ver", "ble:B"))
+            dev.close()
+        finally:
+            sys.modules.pop("bleak") if was is None else sys.modules.update(bleak=was)
+
+    def test_a_melody_as_a_wav(self):
+        import io
+        import wave
+        with wave.open(io.BytesIO(sound.wav(120, [{"p": 6, "o": 4, "d": 0}, {"p": 0, "o": 4, "d": 1}]))) as w:
+            self.assertAlmostEqual(w.getnframes() / w.getframerate(), 0.75, places=3)
+            pcm = w.readframes(w.getframerate() // 4)
+        self.assertAlmostEqual(sum(a < 128 <= b for a, b in zip(pcm, pcm[1:])) * 4, 440, delta=8)
+
+    def test_messages_side_by_side(self):
+        v = {"kind": "ch", "id": "0", "name": "Public"}
+        out = [draw.ESC.sub("", s) for s in chats.lines(v, [{"ts": 0, "out": False, "ack": 0, "text": "Ania: " + "słowo " * 20},
+                                                           {"ts": 0, "out": True, "ack": 2, "text": "Me: Tak"}], 40)]
+        self.assertEqual(out[0].split(), ["▌", "Ania"])
+        self.assertTrue(all(draw.width(s) <= 40 for s in out), out)
+        self.assertRegex(out[-1], r"^ {10,}repeated ✓ ▐$")
 
 
 class Drawn(unittest.TestCase):

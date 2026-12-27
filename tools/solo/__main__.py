@@ -10,6 +10,9 @@ with the arrow keys; with a command it does that one thing.
     uv run tools/solo restore my-l1.json           all but the key and what is this node's own (--identity, --key)
     uv run tools/solo restore my-l1.json --only settings,melodies --dry-run
     uv run tools/solo get radio                    a setting; set tx 14 changes one, console keys lists them
+    uv run tools/solo chats                        the conversations; chats Ania shows one
+    uv run tools/solo send Ania "Będę o 18"        a message, to a contact or a channel
+    uv run tools/solo clock --set                  the device's clock from this computer
     uv run tools/solo console                      the device's console
     uv run tools/solo trail -o hike.gpx            the trail being recorded (or the newest saved) as a GPX
     uv run tools/solo trail saved --show           a saved one drawn here
@@ -21,8 +24,12 @@ with the arrow keys; with a command it does that one thing.
     uv run tools/solo screenshot -o screen.png     the screen as a PNG; --show: here
     uv run tools/solo lang put pl                  a language pack; lang info, lang delete
 
+Over Bluetooth instead of USB: --port ble (the only device around) or
+--port ble:my-l1 (by its name), with the phone app disconnected.
+
 "solo <command> --help" has each one's options. Without uv: pip install
-pyserial (and cryptography, for encrypted backups), then python3 tools/solo.
+pyserial (and cryptography for encrypted backups, bleak for Bluetooth), then
+python3 tools/solo.
 """
 
 import argparse
@@ -34,6 +41,8 @@ try:
 except ImportError:
     sys.exit("This needs pyserial: run it with uv (uv run tools/solo), or pip install pyserial.")
 
+import chats
+import companion
 import config
 import console
 import draw
@@ -53,7 +62,7 @@ def cmd_show(args):
 
 def parser():
     ap = argparse.ArgumentParser(prog="solo", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--port", "-p", help="serial port (default: found by itself)")
+    ap.add_argument("--port", "-p", help="serial port (default: found by itself), or ble, ble:<name> over Bluetooth")
     sub = ap.add_subparsers(dest="cmd", metavar="command")
 
     def add(to, name, fn, text, port=True, **kw):
@@ -84,6 +93,17 @@ def parser():
     for verb, text in (("get", "read a setting"), ("set", "change a setting")):
         p = add(sub, verb, console.cmd_console, text, port=False)
         p.add_argument("command", nargs=argparse.REMAINDER, metavar="key")
+
+    p = add(sub, "chats", chats.cmd_chats, "the conversations on the device, or one of them")
+    p.add_argument("who", nargs="?", help='a contact or a channel by its name, or "ch 0" / "dm a1b2c3d4" as listed')
+    p.add_argument("--count", "-n", type=int, default=20, help="how many messages (default: 20)")
+    p = add(sub, "send", chats.cmd_send, "send a message to a contact or a channel")
+    p.add_argument("who", help='its name, or "ch 0" / "dm a1b2c3d4"')
+    p.add_argument("text", nargs="+")
+
+    p = add(sub, "clock", companion.cmd_clock, "the device's clock against this computer's")
+    p.add_argument("--set", action="store_true", help="set the time from this computer")
+    p.add_argument("--zone", action="store_true", help="set the time zone too (without summer time, a setting of its own)")
 
     p = add(sub, "trail", trail.cmd_trail, "a GPS trail as a GPX, or drawn here")
     p.add_argument("which", nargs="?", choices=["list", *trail.WHICH],

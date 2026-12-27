@@ -174,10 +174,12 @@ firmware's repository:
 uv run tools/solo
 ```
 
-It finds the device over USB and opens menus to go through with the arrow
-keys: the settings, the backup and back (the same files), trails and routes
-drawn on a map with their height profile, the nodes around, melodies, the
-device's screen live, the console. A command after it does one thing, for a
+It finds the device over USB (or Bluetooth: **C**) and opens menus to go
+through with the arrow keys. Everything this page and
+[Chats](https://solo.marekzegarek.com/chats.html) do is there: conversations,
+the settings, the clock, the backup and back (the same files), the melody and
+route editors, trails and routes drawn on a map with their height profile,
+waypoints, the device's screen live, the console; and the nodes around on a map. A command after it does one thing, for a
 script: `uv run tools/solo backup -e`, `trail saved -o hike.gpx`,
 `route send walk.gpx`, `get radio`.
 

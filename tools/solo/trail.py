@@ -57,6 +57,10 @@ def gpx(points, waypoints):
     return "\n".join(out + ["</trkseg>", "</trk></gpx>", ""])
 
 
+def name_of(h):
+    return datetime.fromtimestamp(h["from"]).strftime("Trail %d.%m %H:%M") if h["from"] > 1000000000 else "Trail"
+
+
 def describe(h):
     name = "live" if h["id"] == 0 else "saved" if h["id"] == 1 else f"saved{h['id']}"
     when = datetime.fromtimestamp(h["from"]).strftime("%Y-%m-%d %H:%M") if h["from"] > 1000000000 else "clock not set"

@@ -20,6 +20,7 @@ from argparse import Namespace
 from datetime import datetime
 from pathlib import Path
 
+import ble
 import companion
 import config
 import draw
@@ -29,8 +30,9 @@ import say
 import screenshot
 import trail
 from companion import PORT_GONE, Cli, DeviceError
-from draw import AMBER, BLUE, DIM, FAINT, GREEN, RED, WHITE, clean, clip, pad, paint, width
+from draw import AMBER, BLUE, DIM, FAINT, GREEN, RED, WHITE, clean, clip, pad, paint, width, wrap
 from term import Paste, Term
+from views import Views
 
 GONE = (DeviceError,) + PORT_GONE
 KINDS = {1: ("●", GREEN, "companion"), 2: ("▲", AMBER, "repeater"), 3: ("■", BLUE, "room"), 4: ("◆", WHITE, "sensor")}
@@ -58,7 +60,7 @@ class Teller(say.Teller):
         return self.app.confirm(question)
 
 
-class App:
+class App(Views):
     def __init__(self, port=None):
         self.port = port
         self.t = Term()
@@ -120,7 +122,7 @@ class App:
             if both:
                 out = self.columns(out, side(at, cols - wide - 2, room) if can else [], wide + 2)
             self.draw(title, list(head) + out,
-                      ([("↑↓", "choose"), ("Enter", enter)] if can and enter else []) + list(hints) + ([("Esc", esc)] if esc else []))
+                      ([("↑↓", "choose"), ("Enter", enter)] if can and enter else []) + [h for h in hints if can or h[0] not in ("D", "E")] + ([("Esc", esc)] if esc else []))
             k = self.t.key(wait)
             if k is None:
                 if idle and idle():
@@ -132,7 +134,7 @@ class App:
                 return None, at
             elif not isinstance(k, str):
                 pass
-            elif k in keys and (can or k not in ("enter", "d")):
+            elif k in keys and (can or k not in ("enter", "d", "e")):
                 return k, at
             elif not can:
                 pass
@@ -327,6 +329,10 @@ class App:
         if not self.dev:
             return False
         try:
+            if self.dev.port.startswith(ble.PREFIX):
+                if not self.dev.client.is_connected:
+                    raise OSError("out of reach")
+                return False   # a picture every two seconds would keep the radio busy
             if not os.path.exists(self.dev.port) and os.name != "nt":
                 raise OSError("unplugged")
             if self.picture and self.picture[0] * self.picture[1] <= 40000:
@@ -337,18 +343,20 @@ class App:
         return False
 
     # ── Home ──────────────────────────────────────────────────────────────────
-    HOME = ["Device", ("Settings", "every setting, by page", "settings"), ("Home pages", "which, in what order", "pages"),
-            ("Quick messages", "the ten to send with a press", "messages"), ("Melodies", "the two of its own", "melodies"),
-            ("Battery curve", "", "battery"), ("Language", "a language pack", "language"),
+    HOME = [("Chats", "read and write messages", "chats"),
+            "Device", ("Settings", "every setting, by page", "settings"), ("Home pages", "which, in what order", "pages"),
+            ("Quick messages", "ten to send with a press", "messages"), ("Melodies", "two, to write and hear", "melodies"),
+            ("Clock", "set from this computer", "clock"), ("Language", "a language pack", "language"),
+            ("Battery curve", "", "battery"),
             "Around",
             ("Nodes", "the contacts on a map", "nodes"), ("Trails", "recorded and saved", "trails"),
             ("Routes", "to follow on the device", "routes"), ("Waypoints", "", "waypoints"),
             "Backup", ("Save a backup", "the whole device to a file", "backup"), ("Restore a backup", "all of it or a part", "restore"),
-            "Look inside", ("Live screen", "and use the device from here", "live"), ("Console", "its commands", "console"),
-            "Without a device", ("Open a GPX", "a trail or route file, drawn", "gpx")]
+            "Look inside", ("Live screen", "and its keys, from here", "live"), ("Console", "its commands", "console"),
+            "Without a device", ("Open a GPX", "drawn, edited, sent", "gpx")]
 
     def home(self):
-        at = 1
+        at = 0
         tried = None   # a port that didn't work isn't tried again by itself
         while True:
             if not self.dev:
@@ -388,26 +396,40 @@ class App:
 
     def pick_port(self):
         ports = companion.find_ports()
-        if not ports:
-            self.note("Connect", ["No device found.", "", "Plug one in over USB. A cable for charging only won't do, and only one",
-                                  "program at a time can use the port: close the configurator or the app there."])
+        head = [] if ports else ["", "  No device found over USB. A cable for charging only won't do, and only one", 
+                                 "  program at a time can use the port: close the configurator or the app there.", ""]
+        k, at = self.list("Connect", [(p, clean(what)) for p, what in ports] + [("Bluetooth", "looks for the devices around")], enter="connect", head=head)
+        if k != "enter":
             return
-        k, at = self.list("Connect", [(p, clean(what)) for p, what in ports], enter="connect")
-        if k == "enter":
-            self.drop()
-            self.connect(ports[at][0])
+        if at < len(ports):
+            port = ports[at][0]
+        else:
+            self.drop()   # one connected already doesn't show itself to others
+            got = self.job("Looking for devices over Bluetooth", ble.scan, quiet=True)
+            if got is None:
+                return
+            if not got:
+                self.note("Connect", ["No device found over Bluetooth.", "", "Its Bluetooth has to be on, and the phone app disconnected."])
+                return
+            k, at = self.list("Connect › Bluetooth", [(clean(name), f"{rssi} dBm") for _, name, rssi in got], enter="connect",
+                              head=["", "  " + paint("The first time the computer asks for the device's Bluetooth PIN.", DIM), ""])
+            if k != "enter":
+                return
+            port = ble.PREFIX + got[at][0]
+        self.drop()
+        self.connect(port)
 
     def card(self, at, cols, rows):
         """Home's right side: the device, and its screen."""
         if not self.dev:
             return ["", paint("No device", WHITE, bold=True), "", paint("Plug one in over USB:", DIM),
-                    paint("it's found by itself.", DIM), "", paint("C chooses among several.", DIM)]
+                    paint("it's found by itself.", DIM), "", paint("C connects over Bluetooth, or chooses", DIM), paint("among several.", DIM)]
         a = self.about
         out = ["", paint(clean(a["name"]), AMBER, bold=True), paint(clean(f"{self.info['board']}   {self.info['firmware']}"), DIM), ""]
         row = lambda what, text: out.append(paint(what.ljust(9), FAINT) + text)
         with contextlib.suppress(ValueError):
             f, bw, sf, cr = a["radio"].split(",")
-            row("Radio", f"{float(f):g} MHz  BW {float(bw):g}  SF {sf}  CR {cr}" + (f"  {a['tx']} dBm" if a["tx"] else ""))
+            row("Radio", f"{float(f):g} MHz  BW {float(bw):g}  SF {sf}  CR {cr}" + (f"  {a['tx']} dBm" if a["tx"] and cols > 60 else ""))
         if a.get("mv"):
             row("Battery", f"{a['mv'] / 1000:.2f} V")
         if a.get("total"):
@@ -526,7 +548,7 @@ class App:
         got = self.job("Quick messages", lambda: [self.cli.get(f"get msg.{i}") for i in range(1, 11)], quiet=True)
         at = 0
         while got and self.dev:
-            rows = [(f"{i}  {clean(m)}" if m else f"{i}  –", "") for i, m in enumerate(got, 1)]
+            rows = [(f"{i:2}  {clean(m) or '–'}", "") for i, m in enumerate(got, 1)]
             k, at = self.list("Quick messages", rows, at, enter="write", keys=["d"], hints=[("D", "empty")], head=[""])
             if k is None:
                 return
@@ -545,7 +567,7 @@ class App:
 
             def roll(n, cols, high):
                 return ["", *draw.melody(got[n][1], cols), "", *wrap(config.to_rtttl(*got[n]), cols - 2)] if got[n][1] else []
-            k, at = self.list("Melodies", rows, at, keys=["d", "paste"], side=roll, enter="put another", hints=[("D", "empty")], head=[""])
+            k, at = self.list("Melodies", rows, at, keys=["d", "paste"], side=roll, enter="edit", hints=[("D", "empty")], head=[""])
             if k is None:
                 return
             slot = at + 1
@@ -553,35 +575,35 @@ class App:
                 if self.confirm(f"Empty melody {slot}?", "Empty it"):
                     self.job("Melodies", lambda: config.cmd_melody(Namespace(port=None, slot=slot, rtttl="clear")), quiet=True)
                 continue
+            bpm, notes = got[at]
+            if isinstance(k, Paste):
+                new = self.ask_rtttl(str(k), bpm, notes)
+                if not new:
+                    continue
+                bpm, notes, _ = new
+            new = self.tune(slot, bpm, notes)
+            if new:
+                self.job("Melodies", lambda: self.cli.put(f"set melody.{slot} {new[0]} {config.hex_notes(new[1])}".strip()), quiet=True)
 
-            def wrong(s):
-                if ":" not in s and os.path.isfile(unquoted(s)):
-                    return None
-                try:
-                    config.parse_rtttl(s)
-                except ValueError as e:
-                    return str(e)
-            text = str(k) if isinstance(k, Paste) and not wrong(k) else self.ask(
-                f"Melody {slot} as RTTTL", config.to_rtttl(*got[at]) if got[at][1] else "", check=wrong,
-                note="As ringtones are written: name:d=8,o=5,b=120:c,e,g,c6\nor a file with one in it")
-            if text and self.preview_melody(text):
-                path = unquoted(text)
-                self.job("Melodies", lambda: config.cmd_melody(Namespace(port=None, slot=slot, rtttl=path if os.path.isfile(path) else text)))
-
-    def preview_melody(self, text):
-        """The melody as the device will play it; whether to send it."""
-        if os.path.isfile(unquoted(text)):
-            text = (Path(unquoted(text)).read_text(encoding="utf-8", errors="replace").strip().splitlines() or [""])[0]
-        try:
-            bpm, notes, dropped = config.parse_rtttl(text)
-        except ValueError as e:
-            self.note("Melodies", [str(e)], bad=True)
-            return False
-        cols, _ = self.body_size()
-        head = ["", *("  " + s for s in draw.melody(notes, cols - 4)), "",
-                "  " + paint(f"{len(notes)} notes, {bpm} BPM" + (f"; {dropped} more don't fit" if dropped else ""), DIM), ""]
-        k, _ = self.list("Melodies › as it will be", [("Put it on the device", "")], head=head, enter="send")
-        return k == "enter"
+    def clock(self):
+        at, said = 0, []
+        while self.dev:
+            got = self.job("Clock", lambda: companion.clock_lines(self.dev, self.cli), quiet=True)
+            if not got:
+                return
+            lines, zone = got
+            here = companion.zone_here()
+            rows = [("Set the time from this computer", "")]
+            if zone != here:
+                rows.append((f"Set the time zone to {companion.zone_name(here)}", "as on this computer"))
+            cols, _ = self.body_size()
+            head = ["", *("  " + x for s in lines for x in wrap(s, cols - 4)), "  " + paint(f"Time zone {companion.zone_name(zone)}", DIM), ""]
+            k, at = self.list("Clock", rows, at, enter="set", head=head + ["  " + paint(s, AMBER) for s in said] + ([""] if said else []), wait=1.0, idle=lambda: True)
+            if k is None:
+                return
+            if k == "enter":
+                done = self.job("Clock", (lambda: self.cli.put(f"set tz.offset {here:g}")) if at else (lambda: companion.clock_set(self.dev)), quiet=True)
+                said = ["Set."] if done else []
 
     def battery(self):
         curve = self.job("Battery curve", lambda: (self.cli.get("get batt.curve"), self.cli.get("get batt.curve.src")), quiet=True)
@@ -606,9 +628,13 @@ class App:
         rows = [("English", "" if info["id"] else "now")]
         rows += [(name, ("now   " if info["code"] == c and info["id"] else "") + f"{100 * done // max(total, 1)} % translated")
                  for c, name, done, total in langs]
+        rows.append(("From a file…", "a .bin pack"))
         k, at = self.list("Language", rows, enter="put on", head=["", "  " + paint(langpack.describe(info), DIM), ""])
         if k == "enter" and (at or info["id"]):
-            args = Namespace(port=None, what="put" if at else "delete", pack=langs[at - 1][0] if at else None)
+            pack = None if not at else langs[at - 1][0] if at <= len(langs) else self.pick_file("A language pack", (".bin",))
+            if at and not pack:
+                return
+            args = Namespace(port=None, what="put" if at else "delete", pack=pack)
             self.job("Language", lambda: langpack.cmd_lang(args))
 
     # ── Maps ──────────────────────────────────────────────────────────────────
@@ -650,9 +676,8 @@ class App:
                              "on the device, with `solo trail` waiting for it.")
                 return [h for h in (companion.trail_head(self.dev, i) for i in range(info["slots"] + 1)) if h]
             got = self.job("Trails", heads, quiet=True)
-            if not got:
+            if got is None:
                 return
-            got = [] if got is True else got
             k, at = self.list("Trails", [(trail.describe(h), "") for h in got], at, enter="look at it", head=[""],
                               empty="No trails on the device.")
             if k is None:
@@ -665,9 +690,12 @@ class App:
             name = {0: "Being recorded" if h["recording"] else "On the device", 1: "Saved"}.get(h["id"], "Saved before")
             marks = [(w["lat"], w["lon"], w["name"]) for w in wpts]
             said = ""
-            while self.track(f"Trails › {name}", trail.segments(points), marks, [("S", "save as GPX")], said) == "s":
-                path = self.job("Trails", lambda: trail.save(points, wpts, h), quiet=True)
-                said = f"Saved to {short(path)}" if path else ""
+            while k := self.track(f"Trails › {name}", trail.segments(points), marks, [("S", "save as GPX"), ("E", "make a route of it")], said):
+                if k == "s":
+                    path = self.job("Trails", lambda: trail.save(points, wpts, h), quiet=True)
+                    said = f"Saved to {short(path)}" if path else ""
+                else:
+                    self.open_editor([p for s in trail.segments(points) for p in s], trail.name_of(h), marks)
 
     def routes(self):
         at = 0
@@ -680,15 +708,16 @@ class App:
                 return
             info, rows = got
             k, at = self.list("Routes", [(f"{s + 1}  {clean(name) or 'Route'}", f"{draw.dist(m)}  {n} points") for s, n, m, name in rows], at,
-                              keys=["a", "d", "paste"], enter="look at it", hints=[("A", "add a GPX"), ("D", "delete")],
+                              keys=["a", "d", "e", "paste"], enter="look at it", hints=[("A", "add a GPX"), ("E", "edit"), ("D", "delete")],
                               head=["", "  " + paint(f"{len(rows)} of {info['slots']}, up to {info['max_points']} points each", DIM), ""],
                               empty="No routes on the device. A adds one from a GPX.")
             if k is None:
                 return
             if k == "a" or isinstance(k, Paste):
                 path = unquoted(k) if isinstance(k, Paste) else self.pick_file("A GPX to follow", (".gpx",))
-                if path:
-                    self.add_route(path, info)
+                got = path and self.job("Routes", lambda: route.open_gpx(path), quiet=True)
+                if got:
+                    self.edit_route(*got, info, self.waypoints_in(path))
                 continue
             s, count, _, name = rows[at]
             if k == "d":
@@ -696,33 +725,45 @@ class App:
                     self.job("Routes", lambda: self.dev.ask(bytes([route.CMD_ROUTE, route.DELETE, s]), 0), quiet=True)
                 continue
             pts = self.job("Routes", lambda: route.dev_read(self.dev, s, count), quiet=True)
-            if pts:
-                self.track(f"Routes › {clean(name) or f'Route {s + 1}'}", [pts])
+            if pts and k == "e":
+                self.edit_route(pts, name or f"Route {s + 1}", info)   # sent as another: the one there stays till it's deleted
+                continue
+            said = ""
+            while pts and (k := self.track(f"Routes › {clean(name) or f'Route {s + 1}'}", [pts], hints=[("S", "save as GPX"), ("E", "edit")], said=said)):
+                if k == "e":
+                    self.edit_route(pts, name or f"Route {s + 1}", info)
+                    break
+                said = "Saved to " + self.save_route(pts, name or f"Route {s + 1}")
 
-    def add_route(self, path, info):
-        got = self.job("Routes", lambda: route.open_gpx(path), quiet=True)
-        if not got:
-            return
-        pts, name = got
-        back = False
-        while True:
-            line = pts[::-1] if back else pts
-            kept, off = route.simplify(line, max(2, info["max_points"]))
-            said = f"{name}: {len(pts)} points, {len(kept)} go to the device" + (f", straying up to {off:.0f} m" if off >= 1 else "")
-            k = self.track("Routes › as it will be", [kept], hints=[("Enter", "send"), ("R", "the other way round"), ("N", "name")], said=said)
-            if k is None:
-                return
-            if k == "r":
-                back = not back
-            elif k == "n":
-                name = self.ask("The route's name", name, limit=route.NAME_MAX) or name
-            else:
-                def send():
-                    n, m = route.send(self.dev, info, kept, name)
-                    print(f"Sent as route {n}: {draw.dist(m)}.")
-                    print("On the device: Tools › Trail, hold Enter, Routes (L2: Map › tools › Route).")
-                self.job("Routes", send)
-                return
+    def open_editor(self, pts, name, marks=()):
+        """The route editor for a line that isn't one of the device's routes; without a device it only saves."""
+        if len(pts) < 2:
+            return self.note("Routes", ["Too few points for a route."])
+        info = self.job("Routes", lambda: route.dev_info(self.dev), quiet=True) if self.dev else None
+        self.edit_route(pts, name, info or None, marks)
+
+    def waypoints_in(self, path):
+        return [(w["lat"], w["lon"], w["name"]) for w in config.gpx_waypoints(path)]
+
+    def save_route(self, pts, name):
+        """Where the line went, as a GPX: tools/gpx, never over another."""
+        folder = Path(trail.OUT_DIR)
+        folder.mkdir(parents=True, exist_ok=True)
+        base = re.sub(r"[^\w.-]+", "_", name).strip("._") or "route"
+        path, n = folder / f"{base}.gpx", 2
+        while path.exists():
+            path, n = folder / f"{base}_{n}.gpx", n + 1
+        path.write_text(route.gpx(pts, name), encoding="utf-8")
+        return short(path)
+
+    def send_route(self, info, pts, name):
+        def send():
+            info.update(route.dev_info(self.dev))   # a place may have come free, or gone, since
+            n, m = route.send(self.dev, info, pts, name)
+            print(f"Sent as route {n}: {draw.dist(m)}.")
+            print("On the device: Tools › Trail, hold Enter, Routes (L2: Map › tools › Route).")
+            return True
+        return self.job("Routes", send)
 
     def waypoints(self):
         at = 0
@@ -746,10 +787,10 @@ class App:
                     self.job("Waypoints", lambda: self.cli.put(f"set wpt.{at + 1}"), quiet=True)
             elif k == "a":
                 def wrong(s):
-                    return None if place(s) else "A latitude and a longitude, then its name: 50.06143, 19.93658 Rynek"
-                s = self.ask("Where, and its name", note="50.06143, 19.93658 Rynek", check=wrong)
+                    return None if config.coordinates(s) else "A latitude and a longitude, then its name: 50.06143, 19.93658 Rynek"
+                s = self.ask("Where, and its name", note="50.06143, 19.93658 Rynek\nor 50°03'41.1\"N 19°56'11.7\"E Rynek, as a map app copies it", check=wrong)
                 if s:
-                    lat, lon, name = place(s)
+                    lat, lon, name = config.coordinates(s)
                     self.job("Waypoints", lambda: print(config.wpt_summary("Added", *config.add_waypoints(
                         self.cli, [{"lat": lat, "lon": lon, "name": name}], print))))
             else:
@@ -828,19 +869,22 @@ class App:
             f = files[n]
             if (f, cols, high) not in drawn:
                 try:
-                    if f.stat().st_size > 8 << 20:
+                    if f.suffix.lower() not in (".gpx", ".json"):
+                        lines = [f"{f.stat().st_size} bytes"]
+                    elif f.stat().st_size > 8 << 20:
                         lines = [paint("A large file: Enter opens it.", DIM)]
                     elif f.suffix.lower() == ".gpx":
                         segs = route.read_tracks(f)
-                        lines = [paint(draw.facts(segs), DIM), *draw.track_map(segs, cols, high - 1, [
+                        lines = [paint(draw.facts(segs), DIM), *draw.track_map(segs, cols, high - 2, [
                             (w["lat"], w["lon"], w["name"]) for w in config.gpx_waypoints(f)])]
                     else:
                         lines = backup_lines(f)
                 except (SystemExit, OSError, ValueError) as e:
                     lines = [paint(clean(str(e)), RED)]
-                drawn[(f, cols, high)] = lines
+                drawn[(f, cols, high)] = [paint(clip(short(f.parent), cols), FAINT), *lines]
             return drawn[(f, cols, high)]
-        rows = [(clean(f.name), datetime.fromtimestamp(seen[f]).strftime("%Y-%m-%d") + "  " + short(f.parent)) for f in files]
+        beside = self.body_size()[0] >= 90
+        rows = [(clean(f.name), datetime.fromtimestamp(seen[f]).strftime("%Y-%m-%d") + ("" if beside else "  " + short(f.parent))) for f in files]
         while True:
             k, at = self.list(title, rows, keys=["p", "paste"], side=look, hints=[("P", "a path")], enter="take it",
                               head=["", "  " + paint("Or drop the file on this window.", DIM), ""], empty=f"No {' / '.join(kinds)} files in the usual folders.")
@@ -864,15 +908,19 @@ class App:
                 return
             got = self.job("Open a GPX", lambda: (route.read_tracks(path), config.gpx_waypoints(path)), quiet=True)
             if got and (got[0] or got[1]):
-                self.track(os.path.basename(path), got[0], [(w["lat"], w["lon"], w["name"]) for w in got[1]])
+                marks = [(w["lat"], w["lon"], w["name"]) for w in got[1]]
+                if self.track(os.path.basename(path), got[0], marks, [("E", "edit, send")] if got[0] else []) == "e":
+                    line = self.job("Open a GPX", lambda: route.open_gpx(path), quiet=True)
+                    if line:
+                        self.open_editor(*line, marks)
             elif got:
                 self.note("Open a GPX", ["No track, route or waypoints in it."])
 
     # ── Backup ────────────────────────────────────────────────────────────────
     def backup(self):
-        k, at = self.list("Save a backup", [("With a password", "also the identity key, WiFi and room passwords"), ("Without one", "all but those")],
-                          enter="go on", head=["", "  The settings, contacts, channels, scopes, routes, trails, waypoints,",
-                                               "  quick messages, melodies and the battery curve, in one file.", ""])
+        k, at = self.list("Save a backup", [("With a password", "with the identity key and passwords"), ("Without one", "all but those")],
+                          enter="go on", head=["", *("  " + x for x in wrap("The settings, contacts, channels, scopes, routes, trails, waypoints, quick messages, "
+                                                                          "melodies and the battery curve, in one file.", min(72, self.body_size()[0] - 4))), ""])
         if k is None:
             return
         self.job("Save a backup", lambda: config.cmd_export(Namespace(port=None, file=None, encrypt=at == 0, password_env=False)) or
@@ -1059,26 +1107,6 @@ def setting_lines(items, cols):
     return out
 
 
-def wrap(s, w):
-    """A line cut in pieces of w columns, between words where it can; one already drawn stays whole."""
-    if "\x1b" in s or width(s) <= w:
-        return [s]
-    out, line = [], ""
-    for word in s.split(" "):
-        while width(word) > w:
-            if line:
-                out.append(line)
-                line = ""
-            out.append(word[:w])
-            word = word[w:]
-        if line and width(line) + 1 + width(word) > w:
-            out.append(line)
-            line = word
-        else:
-            line = f"{line} {word}" if line else word
-    return out + [line]
-
-
 def unquoted(s):
     """A path as a terminal pastes a dropped file: quoted, or its spaces escaped."""
     s = str(s).strip()
@@ -1092,16 +1120,6 @@ def unquoted(s):
 def short(path):
     home, s = str(Path.home()), str(path)
     return "~" + s[len(home):] if s.startswith(home) else s
-
-
-def place(s):
-    """"50.06, 19.93 name" as (lat, lon, name), or None."""
-    parts = s.replace(",", " ", 1).split(None, 2)
-    try:
-        lat, lon = float(parts[0]), float(parts[1])
-    except (ValueError, IndexError):
-        return None
-    return (lat, lon, parts[2] if len(parts) > 2 else "") if abs(lat) <= 90 and abs(lon) <= 180 else None
 
 
 def contact(f):
