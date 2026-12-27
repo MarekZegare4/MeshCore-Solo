@@ -169,12 +169,15 @@ USB, Settings › Storage lends the card to a computer) show on the device.
 
 <img src="./img/terminal-home.png" alt="Solo in the terminal" width="640">
 
-The same from a terminal, with [uv](https://docs.astral.sh/uv/), in the
-firmware's repository:
+The same from a terminal, with [uv](https://docs.astral.sh/uv/):
 
 ```sh
-uv run tools/solo
+uv run https://github.com/MarekZegare4/MeshCore-Solo/releases/latest/download/solo.py
 ```
+
+Or download that file, `solo.py`, from the release: `uv run solo.py` then works
+offline, and so does `python3 solo.py` over USB, with nothing installed. In the
+firmware's repository it is `uv run tools/solo`.
 
 It finds the device over USB (or Bluetooth: **C**) and opens menus to go
 through with the arrow keys. Everything this page and
@@ -182,8 +185,9 @@ through with the arrow keys. Everything this page and
 the settings, the clock, the backup and back (the same files), the melody and
 route editors, trails and routes drawn on a map with their height profile,
 waypoints, the device's screen live, the console; and the nodes around on a map.
-**Try a device** runs the firmware on the computer, with no device at all. A
-command after it does one thing, for a script: `uv run tools/solo backup -e`, `trail saved -o hike.gpx`,
+**Try a device** runs the firmware on the computer, with no device at all (only
+from the repository, whose sources it needs). A
+command after it does one thing, for a script: `uv run solo.py backup -e`, `trail saved -o hike.gpx`,
 `route send walk.gpx`, `get radio`.
 
 [`tools/README.md`](../../tools/README.md) has the rest.

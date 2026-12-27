@@ -38,13 +38,14 @@ import sim
 import sound
 from sim import SimDevice
 
+SOLO = os.environ.get("SOLO_PROGRAM") or str(ROOT / "tools/solo")   # or the one file tools/onefile.py makes
 PASSWORD = "żółw, 1\\2"
 NAMES = ["a,b", "back\\slash", "żółw", "plain", "end\\"]
 
 
 def tool(name, *args, port=None, env=None, stdin="", timeout=100):
     """(exit code, everything printed) of tools/solo's command `name`, or of hwtest.py."""
-    what = [str(ROOT / "tools/hwtest.py")] if name == "hwtest" else [str(ROOT / "tools/solo"), name]
+    what = [str(ROOT / "tools/hwtest.py")] if name == "hwtest" else [SOLO, name]
     r = subprocess.run([sys.executable, *what[:1], *(["--port", port] if port else []), *what[1:], *args],
                        capture_output=True, text=True, input=stdin, timeout=timeout, env={**os.environ, **(env or {})})
     return r.returncode, r.stdout + r.stderr
@@ -351,7 +352,7 @@ class Small(ToolsTest):
             self.assertRegex(out, rf"(?m)^  {k.key} .*{k.w}x{k.h}")
         env = {**os.environ, "SOLO_SIM_FOLDER": self.folder()}
         for kind, says in (("button", "128x64 OLED"), ("eink", "250x122 e-ink")):
-            p = subprocess.Popen([sys.executable, str(ROOT / "tools/solo"), "sim", kind], stdout=subprocess.PIPE, text=True, env=env)
+            p = subprocess.Popen([sys.executable, SOLO, "sim", kind], stdout=subprocess.PIPE, text=True, env=env)
             try:
                 port = p.stdout.readline().split()[0]
                 self.assertIn(says, self.ok("screenshot", "-o", str(self.tmp / "s.png"), port=port))
@@ -531,7 +532,7 @@ class Terminal:
             os.chdir(cwd or ROOT)
             env = {**{k: v for k, v in os.environ.items() if k not in ("COLUMNS", "LINES", "NO_COLOR")}, "TERM": "xterm-256color", **(env or {})}
             time.sleep(0.1)   # the size is set first
-            os.execve(sys.executable, [sys.executable, str(ROOT / "tools/solo"), *args], env)
+            os.execve(sys.executable, [sys.executable, SOLO, *args], env)
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", size[1], size[0], 0, 0))
         self.raw, self.rows, self.status = "", {}, None
         self.letters = codecs.getincrementaldecoder("utf-8")("replace")   # one may be cut between two reads
@@ -593,6 +594,39 @@ class Terminal:
         os.close(self.fd)
         self.fd = None
 
+
+class OneFile(ToolsTest):
+    """tools/onefile.py's solo.py, away from the repository and with nothing installed."""
+
+    def test_it_runs_alone(self):
+        f = self.tmp / "solo.py"
+        subprocess.run([sys.executable, str(ROOT / "tools/onefile.py"), "-o", str(f), "--version", "v9.8"], check=True, capture_output=True)
+        for other in ("json.py", "config.py"):   # what may lie in Downloads
+            (self.tmp / other).write_text("raise SystemExit('not this one')")
+
+        def solo(*args, python=("-S", "-E")):   # -S: no site-packages, so no pyserial but its own
+            r = subprocess.run([sys.executable, *python, str(f), *args], capture_output=True, text=True, timeout=100, cwd=self.tmp)
+            self.assertNotIn("Traceback", r.stderr)
+            return r.returncode, r.stdout + r.stderr
+        self.assertEqual(solo("--version"), (0, "Solo v9.8\n"))
+        self.assertNotIn("tools/", solo("--help")[1])
+        code, out = solo("sim", "oled")
+        self.assertEqual(code, 1)
+        self.assertIn("git clone", out)
+        for port, needs in (("ble", "uv run solo.py"), ("/dev/none", "error|No such")):
+            code, out = solo("--port", port, "chats")
+            self.assertEqual(code, 1)
+            self.assertRegex(out, needs)
+        d = self.device(filled=True)
+        self.assertRegex(solo("--port", d.port, "lang", "put", "pl")[1], r"Polski \(pl\), \d+ texts")
+        self.assertRegex(solo("--port", d.port, "lang", "put", "xx")[1], "No xx pack in here; there are: .*pl")
+        self.assertEqual(solo("--port", d.port, "trail", "saved")[0], 0)
+        self.assertEqual(solo("--port", d.port, "screenshot")[0], 0)
+        for made in ("trail_*.gpx", "screenshot_*.png"):   # beside it, there's no tools/
+            self.assertEqual(len(list(self.tmp.glob(made))), 1, made)
+        (self.tmp / "e.json").write_text(json.dumps({"format": config.FORMAT, "version": 2, "encrypted": {"data": ""}}))
+        for needs in (("backup", "-e", "x.json"), ("restore", "e.json")):   # before any password
+            self.assertIn("needs one more package, cryptography: run it with uv (uv run solo.py)", solo("--port", d.port, *needs)[1])
 
 class Menus(ToolsTest):
     def open(self, d, **kw):

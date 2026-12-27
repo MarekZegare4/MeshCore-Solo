@@ -19,6 +19,7 @@ from xml.sax.saxutils import escape
 import serial
 
 import draw
+import place
 import say
 from config import get_waypoints
 from companion import (Cli, DeviceError, TRAIL_NO_ALT, connect, trail_head, trail_info, trail_read)
@@ -26,15 +27,15 @@ from companion import (Cli, DeviceError, TRAIL_NO_ALT, connect, trail_head, trai
 GPX_START = b"<?xml"
 GPX_END   = b"</gpx>"
 DEFAULT_TIMEOUT_S = 30
-OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "gpx")
 IDLE_S = 10   # nothing for this long in the middle: the device stopped sending
 WHICH = {"live": 0, "saved": 1, "saved2": 2}
 
 
 def default_out_path(ts=0):
-    os.makedirs(OUT_DIR, exist_ok=True)
+    out = place.out_dir("gpx")
+    os.makedirs(out, exist_ok=True)
     when = datetime.fromtimestamp(ts) if ts > 1000000000 else datetime.now()
-    return os.path.join(OUT_DIR, when.strftime("trail_%Y-%m-%d_%H-%M-%S.gpx"))
+    return os.path.join(out, when.strftime("trail_%Y-%m-%d_%H-%M-%S.gpx"))
 
 
 # ── The trail read point by point ────────────────────────────────────────────

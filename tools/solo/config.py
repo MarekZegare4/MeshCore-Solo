@@ -434,13 +434,18 @@ def set_list(cli, key, want, caps):
 
 
 # ── Encryption, as the configurator's (WebCrypto) ──
-def _aes(password, salt, iterations):
+def need_crypto():
+    """Said before a password is typed and a whole device read."""
     try:
-        from cryptography.hazmat.primitives import hashes
-        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-        from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+        import cryptography.hazmat.primitives.ciphers.aead   # noqa: F401
     except ImportError:
-        sys.exit("An encrypted backup needs the cryptography package: uv sync (or pip install cryptography).")
+        sys.exit("An encrypted backup needs one more package, cryptography: run it with uv (uv run tools/solo), or pip install cryptography.")
+
+
+def _aes(password, salt, iterations):
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
     key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=iterations).derive(password.encode())
     return AESGCM(key)
 
@@ -463,6 +468,7 @@ def unseal(enc, password):
 
 
 def ask_password(args, new):
+    need_crypto()
     if args.password_env:
         pw = os.environ.get(PASSWORD_ENV)
         if not pw:

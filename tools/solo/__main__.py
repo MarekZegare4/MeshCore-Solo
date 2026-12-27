@@ -48,6 +48,7 @@ import config
 import console
 import draw
 import langpack
+import place
 import route
 import screenshot
 import sim
@@ -65,6 +66,7 @@ def cmd_show(args):
 def parser():
     ap = argparse.ArgumentParser(prog="solo", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", "-p", help="serial port (default: found by itself), or ble, ble:<name> over Bluetooth")
+    ap.add_argument("--version", action="version", version=f"Solo {place.packed.VERSION if place.packed else 'from ' + place.REPO}")
     sub = ap.add_subparsers(dest="cmd", metavar="command")
 
     def add(to, name, fn, text, port=True, **kw):

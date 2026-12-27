@@ -25,6 +25,7 @@ import companion
 import config
 import draw
 import langpack
+import place
 import route
 import say
 import screenshot
@@ -766,7 +767,7 @@ class App(Views):
 
     def save_route(self, pts, name):
         """Where the line went, as a GPX: tools/gpx, never over another."""
-        folder = Path(trail.OUT_DIR)
+        folder = Path(place.out_dir("gpx"))
         folder.mkdir(parents=True, exist_ok=True)
         base = re.sub(r"[^\w.-]+", "_", name).strip("._") or "route"
         path, n = folder / f"{base}.gpx", 2
@@ -871,8 +872,7 @@ class App(Views):
     def pick_file(self, title, kinds):
         """A file by its name's end, the newest first, from the folders they're likely in; a path
         typed, pasted or dropped on the window too. None at Esc."""
-        tools = Path(langpack.TOOLS)
-        folders = [self.last_folder, Path.cwd(), tools / "gpx", Path.home() / "Downloads", Path.home() / "Desktop", Path.home() / "Documents"]
+        folders = [self.last_folder, Path.cwd(), Path(place.out_dir("gpx")), Path.home() / "Downloads", Path.home() / "Desktop", Path.home() / "Documents"]
         seen = {}
         for d in filter(None, folders):
             with contextlib.suppress(OSError):
@@ -1038,6 +1038,8 @@ class App(Views):
 
     # ── A device without one ──────────────────────────────────────────────────
     def try_device(self):
+        if not place.REPO:
+            return self.note("Try a device", place.NO_SOURCES.splitlines())
         kinds, at = sim.KINDS, 0
         now = self.sim and next((i for i, k in enumerate(kinds) if sim.folder(k) == self.sim.folder), None)
         if now is not None:

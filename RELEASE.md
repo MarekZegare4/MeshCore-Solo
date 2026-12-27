@@ -19,7 +19,8 @@ Then:
    - `-merged.bin` (flash at `0x0`) for ESP32 boards;
    - `-ota.bin` (app image) for the `*_solo_lvgl` boards — what their
      Settings › System › Firmware update downloads;
-   - `solo-sim-wasm.zip`, the simulators ([Build Solo Sim](./.github/workflows/build-solo-sim.yml)).
+   - `solo-sim-wasm.zip`, the simulators ([Build Solo Sim](./.github/workflows/build-solo-sim.yml));
+   - `solo.py`, `tools/solo` in one file ([`tools/onefile.py`](./tools/onefile.py)).
 3. Paste the notes into the draft and publish it. Only a published,
    non-prerelease release is what devices and the website see as the latest:
    the on-device update reads `releases/latest`, and the website's simulator

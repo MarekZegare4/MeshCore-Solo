@@ -92,9 +92,16 @@ Everything on the device can also be set, read and backed up from a computer, ov
 - Trails and routes drawn on a map with their height profile, a route editor, GPX in and out
 - The device's screen live, driven from the keyboard or the mouse
 - An encrypted backup of the whole device, put back in part or in full
-- **No device yet?** *Try a device* runs the firmware on your computer, with an OLED, one button or e-ink (macOS, Linux)
 
-With [uv](https://docs.astral.sh/uv/) installed:
+With [uv](https://docs.astral.sh/uv/) installed, one line starts it:
+
+```sh
+uv run https://github.com/MarekZegare4/MeshCore-Solo/releases/latest/download/solo.py
+```
+
+Or download [`solo.py`](https://github.com/MarekZegare4/MeshCore-Solo/releases/latest/download/solo.py) and run `python3 solo.py`: over USB, Python alone is enough.
+
+**No device yet?** *Try a device* runs the firmware on your computer, with an OLED, one button or e-ink (macOS, Linux). It is built from this repository:
 
 ```sh
 git clone https://github.com/MarekZegare4/MeshCore-Solo

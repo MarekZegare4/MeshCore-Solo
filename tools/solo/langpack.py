@@ -15,10 +15,9 @@ import struct
 import sys
 import time
 
+import place
 import say
 from companion import DeviceError, connect
-
-TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # i18n.py, of the repository
 
 CMD_LANG = 0x7C
 INFO, BEGIN, DATA, END, DELETE, ABORT = range(6)
@@ -39,21 +38,27 @@ def dev_info(dev):
 
 def texts():
     """tools/i18n.py, which makes the packs from the repository's translations."""
-    if not os.path.exists(os.path.join(TOOLS, "i18n.py")):
-        raise SystemExit("Making a pack needs the whole repository; a pack file works without it.")
-    if TOOLS not in sys.path:
-        sys.path.append(TOOLS)
+    tools = os.path.join(place.REPO, "tools")
+    if tools not in sys.path:
+        sys.path.append(tools)
     import i18n
     return i18n
 
 
 def languages():
-    """[(code, name, texts translated, texts)] of the repository's translations."""
+    """[(code, name, texts translated, texts)] of the repository's translations, or of the packs in the one file."""
+    if place.packed:
+        return [row[:4] for row in place.packed.LANGUAGES]
     return [(c, name, done, total) for _, c, _, name, _, done, total in texts().language_rows([])]
 
 
 def make(code):
     """The pack for po/<code>.po, as tools/i18n.py pack writes it."""
+    if place.packed:
+        for row in place.packed.LANGUAGES:
+            if row[0] == code:
+                return row[4]
+        raise SystemExit(f"No {code} pack in here; there are: {', '.join(row[0] for row in place.packed.LANGUAGES)}")
     i18n = texts()
     errors = []
     for lid, c, rule, name, rows, done, total in i18n.language_rows(errors):

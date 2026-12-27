@@ -181,6 +181,14 @@ jobs:
           name: solo-sim-wasm
           path: out
 
+      # The computer's program, tools/solo, in one file; pyserial goes into it.
+      # Its name stays the same: the docs and the site link releases/latest/download/solo.py.
+      - name: The program in one file
+        run: |
+          pip install pyserial==3.5
+          python3 tools/onefile.py -o out/solo.py --version "${GITHUB_REF_NAME}"
+          python3 out/solo.py --version
+
       # One file to flash per firmware: none missing, no two under one name.
       - name: Every firmware is here
         env:
@@ -203,3 +211,4 @@ jobs:
             out/*.zip
             out/*-merged.bin
             out/*-ota.bin
+            out/solo.py

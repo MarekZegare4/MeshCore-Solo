@@ -22,9 +22,10 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
+import place
 import say
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+ROOT = Path(place.REPO or os.curdir)   # without the sources build() says so
 PROGRAM = Path(os.environ.get("SIM_DEVICE") or ROOT / ".pio/build/sim_device/program")
 KEPT = Path(os.environ.get("SOLO_SIM_FOLDER") or ROOT / "tools/sim")   # each one's files, between starts
 
@@ -89,6 +90,8 @@ def pio():
 
 def build(kind):
     """kind's program, made anew when the sources changed since."""
+    if not place.REPO:
+        sys.exit(place.NO_SOURCES)
     if os.name == "nt":
         sys.exit("The simulator needs macOS or Linux; on Windows it runs in WSL.")
     if not stale(kind):

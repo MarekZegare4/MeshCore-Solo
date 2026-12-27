@@ -5,6 +5,7 @@ Helper scripts that run on your computer, not on the device.
 | Tool | Purpose |
 | ---- | ------- |
 | `solo/` | **a device from the computer**: menus to go through with the arrow keys, or one command at a time -- settings, backup, trails, routes, screen, language, console; or a simulated device, without one |
+| `onefile.py` | makes `solo/` into one file, `solo.py`, attached to each release |
 | `i18n.py` | the UI's texts: extract them, check the translations, make the language packs |
 | `coverage.py` | which lines of the firmware the tests on the computer run |
 | `hwtest.py` | tests on a device plugged in: builds and flashes a firmware, then drives it over USB and checks what it does |
@@ -36,6 +37,18 @@ scripts with `uv run tools/<script>.py` from the repository root. For
 ---
 
 ## Solo on a computer
+
+Without this repository, from the [latest release](https://github.com/MarekZegare4/MeshCore-Solo/releases/latest),
+where the whole program is one file, `solo.py`:
+
+```sh
+uv run https://github.com/MarekZegare4/MeshCore-Solo/releases/latest/download/solo.py
+```
+
+Or download it and run `uv run solo.py`, which then works offline too; without
+uv, `python3 solo.py` (3.9 or newer) needs nothing installed for USB (an
+encrypted backup needs `cryptography`, Bluetooth `bleak`). Files it saves go to the current folder. Only *Try a device* isn't in it: that one is
+made from the firmware's sources. In the repository, the same program is:
 
 ```sh
 uv run tools/solo
@@ -215,6 +228,8 @@ in characters, `say.py` what a long job says meanwhile. The work is in
 `chats.py`, `langpack.py`, `screenshot.py`, `sound.py` (a melody played here) and
 `console.py`, over `companion.py` (and `ble.py`, the same over Bluetooth): the
 companion protocol's frames and the console on them, which the device tests use too.
+`place.py` knows whether it runs from here or from the one file [`onefile.py`](./onefile.py)
+makes, `solo.py`: the modules as readable text, pyserial and the language packs in it.
 `sim.py` is the simulated devices (the envs `sim_device…` in
 [`variants/sim/platformio.ini`](../variants/sim/platformio.ini)); this program's own tests run on them.
 

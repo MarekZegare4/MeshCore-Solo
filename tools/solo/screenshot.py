@@ -12,6 +12,7 @@ import zlib
 from datetime import datetime
 
 import draw
+import place
 import say
 from companion import connect, read_screen
 
@@ -146,8 +147,8 @@ def to_image(shot, scale=1):
 
 
 def generate_filename():
-    """A timestamped file (local time) in tools/pngs."""
-    out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pngs")
+    """A timestamped file (local time) in tools/pngs; for the one file, here."""
+    out = place.out_dir("pngs")
     os.makedirs(out, exist_ok=True)
     return os.path.join(out, datetime.now().strftime("screenshot_%Y-%m-%d_%H-%M-%S.png"))
 
