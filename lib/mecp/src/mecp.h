@@ -46,6 +46,7 @@ struct Message {
   Code codes[kMaxCodes];  // only the first code_count are set
   uint8_t code_count = 0;
   Gps gps;
+  size_t freetext = 0;  // where the freetext starts in the decoded text; at its NUL when there is none
 
   // s must be null terminated, and have the channel prefix ("name: ") stripped.
   // Returns true if decoding is successful.

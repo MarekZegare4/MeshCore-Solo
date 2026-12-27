@@ -157,19 +157,16 @@ const char* codeText(Code code) {
 bool decodeTyped(const char* s, Message& out) {
   if (!s) return false;
   char t[kMaxTextLen + 1];
-  size_t n = strlen(s);
+  const size_t n = strlen(s);
   if (n >= sizeof(t)) return Message::decode(s, out);   // longer than a message can be
   for (size_t i = 0; i < n; i++) t[i] = s[i] == '\n' || s[i] == '\r' ? ' ' : s[i];
-  while (n > 0 && (t[n - 1] == ' ' || t[n - 1] == '\t')) n--;
   t[n] = '\0';
   return Message::decode(t, out);
 }
 
 const char* freeText(const char* s, const Message& m) {
   if (!s || !m.code_count) return s;
-  const char* p = s + kHeaderLen + m.code_count * (kCodeLen + 1) - 1;   // past the last code
-  while (*p == ' ' || *p == '\n' || *p == '\r') p++;
-  return p;
+  return s + m.freetext;
 }
 
 size_t readable(const char* s, char* out, size_t n) {
@@ -187,7 +184,7 @@ size_t readable(const char* s, char* out, size_t n) {
   for (size_t i = 0; i < m.code_count; i++) {
     if (i) put(", ");
     const char* t = codeText(m.codes[i]);
-    char raw[4];
+    char raw[sizeof "Z255"];   // decode() caps the number at 99, but GCC sizes for any uint8_t
     if (!t) {   // a well-formed code we don't know yet: shown as sent
       snprintf(raw, sizeof(raw), "%c%02u", m.codes[i].category, (unsigned)m.codes[i].number);
       t = raw;
