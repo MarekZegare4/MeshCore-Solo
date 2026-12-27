@@ -694,7 +694,7 @@ public:
   bool isGpsFixPending() const { return _loc_fix.active; }
 
 private:
-  void setBotInbound(const mesh::Packet* pkt, const ContactInfo* sender);   // for {path} {snr} !path !snr !dist
+  void setBotInbound(const mesh::Packet* pkt, const ContactInfo* sender);   // for {path} {snr} {dist} !path !snr !dist
   const ContactInfo* botContactByName(const char* name);
   bool botActionsFrom(const ContactInfo* c) const;   // bot_actions_scope
   void tryBotReplyDM(const ContactInfo& from, const char* text, uint8_t hops);

@@ -286,6 +286,7 @@ public:
         _kb->addPlaceholder("{hops}");
         _kb->addPlaceholder("{path}");
         _kb->addPlaceholder("{snr}");
+        _kb->addPlaceholder("{dist}");
         _kb->addPlaceholder("{rssi}");
       }
       return true;

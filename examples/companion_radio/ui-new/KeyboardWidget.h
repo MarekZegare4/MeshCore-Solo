@@ -703,7 +703,8 @@ struct KeyboardWidget {
 
   void clearPlaceholders() { _ph_count = 0; }
 
-  void addPlaceholder(const char* ph) {
+  void addPlaceholder(const char* ph) {   // once each: a sensor may offer one the caller adds too
+    for (int i = 0; i < _ph_count; i++) if (strcmp(_ph_buf[i], ph) == 0) return;
     if (_ph_count < KB_PH_MAX) {
       strncpy(_ph_buf[_ph_count], ph, KB_PH_LEN - 1);
       _ph_buf[_ph_count][KB_PH_LEN - 1] = '\0';

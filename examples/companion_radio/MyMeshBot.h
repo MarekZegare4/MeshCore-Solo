@@ -142,13 +142,14 @@ bool MyMesh::botInQuietHours() const {
   return hourInWindow(h, _prefs.bot_quiet_start, _prefs.bot_quiet_end);
 }
 
-// How the message about to be answered came in, for {path} / {snr} / {rssi}
-// and !path / !snr / !dist. The route: hop hashes oldest first, ':' between
+// How the message about to be answered came in, for {path} / {snr} / {rssi} /
+// {dist} and !path / !snr / !dist. The route: hop hashes oldest first, ':' between
 // hops, each hash as wide as the packet's own path hash mode ("3f:a1:c8",
 // "3fa1:c802"); "direct" if heard directly. The sender's position: its
 // contact's, when it has one (on a channel, the contact of that name).
 static char       s_bot_path[MAX_PATH_SIZE * 3 + 8];
-static BotInbound s_bot_in = { s_bot_path, 0, 0, false };
+static char       s_bot_dist[24];                    // {dist}, filled by botAnswerDist()
+static BotInbound s_bot_in = { s_bot_path, s_bot_dist, 0, 0, false };
 static const ContactInfo* s_bot_sender = nullptr;   // the asker's contact, if known (Actions by)
 static bool       s_bot_from_pos = false;
 static int32_t    s_bot_from_lat = 0, s_bot_from_lon = 0;
@@ -172,6 +173,23 @@ void MyMesh::setBotInbound(const mesh::Packet* pkt, const ContactInfo* sender) {
     for (uint8_t b = 0; b < w; b++) { const uint8_t v = pkt->path[h * w + b]; *o++ = HEXDIG[v >> 4]; *o++ = HEXDIG[v & 15]; }
   }
   *o = '\0';
+}
+
+// From here to the sender, when both are known: "1.2km NE" in s_bot_dist.
+// Otherwise what is missing there, for !dist; "no position" for {dist}.
+enum BotDist { BOT_DIST_OK, BOT_DIST_NOT_HERE, BOT_DIST_NOT_THERE };
+static BotDist botAnswerDist(bool imperial) {
+  int32_t lat, lon;
+  LocationProvider* lp = sensors.getLocationProvider();
+  if (lp && lp->isValid()) { lat = lp->getLatitude(); lon = lp->getLongitude(); }
+  else { lat = (int32_t)lround(sensors.node_lat * 1e6); lon = (int32_t)lround(sensors.node_lon * 1e6); }
+  strcpy(s_bot_dist, "no position");
+  if (!lat && !lon)    return BOT_DIST_NOT_HERE;
+  if (!s_bot_from_pos) return BOT_DIST_NOT_THERE;
+  char d[16];
+  geo::fmtDist(d, sizeof(d), geo::haversineKm(lat, lon, s_bot_from_lat, s_bot_from_lon), imperial);
+  snprintf(s_bot_dist, sizeof(s_bot_dist), "%s %s", d, geo::bearingCardinal(geo::bearingDeg(lat, lon, s_bot_from_lat, s_bot_from_lon)));
+  return BOT_DIST_OK;
 }
 
 // The contact named `name` (a channel sender: only a name, unverified). From
@@ -201,6 +219,7 @@ void MyMesh::tryBotReplyDM(const ContactInfo& from, const char* text, uint8_t ho
 
   uint32_t ts = getRTCClock()->getCurrentTime();
   char expanded[BOT_SCRATCH];
+  botAnswerDist(_prefs.units_imperial);
   expandMsg(_prefs.bot_reply_dm, expanded, sizeof(expanded),
             sensors.node_lat, sensors.node_lon,
             sensors.node_lat != 0.0 || sensors.node_lon != 0.0,
@@ -255,6 +274,7 @@ void MyMesh::tryBotReplyChannel(uint8_t channel_idx, const char* text, uint8_t h
 
   uint32_t ts = getRTCClock()->getCurrentTime();
   char expanded[BOT_SCRATCH];
+  botAnswerDist(_prefs.units_imperial);
   expandMsg(b.reply, expanded, sizeof(expanded),
             sensors.node_lat, sensors.node_lon,
             sensors.node_lat != 0.0 || sensors.node_lon != 0.0,
@@ -301,6 +321,7 @@ void MyMesh::tryBotReplyRoom(const ContactInfo& from, const uint8_t* sender_pref
 
   uint32_t ts = getRTCClock()->getCurrentTime();
   char expanded[BOT_SCRATCH];
+  botAnswerDist(_prefs.units_imperial);
   expandMsg(_prefs.bot_reply_room, expanded, sizeof(expanded),
             sensors.node_lat, sensors.node_lon,
             sensors.node_lat != 0.0 || sensors.node_lon != 0.0,
@@ -341,15 +362,8 @@ bool MyMesh::botCommandReply(const char* cmd, const char* arg, const char* arg2,
     return true;
   }
   if (!strcmp(cmd, "dist")) {   // from here to the sender, when both are known
-    int32_t lat, lon;
-    LocationProvider* lp = sensors.getLocationProvider();
-    if (lp && lp->isValid()) { lat = lp->getLatitude(); lon = lp->getLongitude(); }
-    else { lat = (int32_t)lround(sensors.node_lat * 1e6); lon = (int32_t)lround(sensors.node_lon * 1e6); }
-    if (!lat && !lon)        { snprintf(out, out_len, "dist: no position here"); return true; }
-    if (!s_bot_from_pos)     { snprintf(out, out_len, "dist: no position for you"); return true; }
-    char d[16];
-    geo::fmtDist(d, sizeof(d), geo::haversineKm(lat, lon, s_bot_from_lat, s_bot_from_lon), _prefs.units_imperial);
-    snprintf(out, out_len, "%s %s", d, geo::bearingCardinal(geo::bearingDeg(lat, lon, s_bot_from_lat, s_bot_from_lon)));
+    const BotDist r = botAnswerDist(_prefs.units_imperial);
+    snprintf(out, out_len, "%s", r == BOT_DIST_OK ? s_bot_dist : r == BOT_DIST_NOT_HERE ? "dist: no position here" : "dist: no position for you");
     return true;
   }
   if (!strcmp(cmd, "hops")) {

@@ -735,7 +735,7 @@ msgstr ""
 msgid "On the channel and in the room"
 msgstr ""
 
-#: examples/companion_radio/ui-core/BotConfig.h:172
+#: examples/companion_radio/ui-core/BotConfig.h:176
 #: examples/companion_radio/ui-lvgl/SosScreen.h:426
 #: examples/companion_radio/ui-new/BotScreen.h:165
 #: examples/companion_radio/ui-new/ChannelsView.h:141
@@ -746,7 +746,7 @@ msgstr ""
 msgid "(none)"
 msgstr ""
 
-#: examples/companion_radio/ui-core/BotConfig.h:173
+#: examples/companion_radio/ui-core/BotConfig.h:177
 msgid "(any msg)"
 msgstr ""
 
@@ -9384,49 +9384,49 @@ msgid "Placeholder:"
 msgstr ""
 
 #: examples/companion_radio/ui-new/KeyboardWidget.h:621
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1028
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1038
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1029
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1039
 msgid "Fn+letter: accent"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:941
+#: examples/companion_radio/ui-new/KeyboardWidget.h:942
 #, c-format
 msgid "%d left"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1005
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1094
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1006
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1095
 msgid "<> char  ^v word"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1007
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1008
 msgid "Tab: placeholders"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1012
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1013
 #, c-format
 msgid "%s (Fn+Space)"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1029
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1030
 msgid "Alt, Fn+letter: accent"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1030
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1031
 #, c-format
 msgid "Alt: %s  Fn: accent"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1044
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1045
 #, c-format
 msgid "FN: %s"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1397
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1398
 msgid "Hold:type 2s:back"
 msgstr ""
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1397
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1398
 msgid "Hold:pick 2s:cancel"
 msgstr ""
 

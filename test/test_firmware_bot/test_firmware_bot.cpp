@@ -223,6 +223,36 @@ TEST_F(Bot, QuietHours) {
   ann.remove();
 }
 
+// {dist} in a reply: from here to the sender, as !dist says it (#94).
+TEST_F(Bot, DistanceToTheSenderInAReply) {
+  auto here = [](int32_t lat, int32_t lon) {
+    Frame pos{ 14 };   // CMD_SET_ADVERT_LATLON
+    for (const int32_t v : { lat, lon }) for (int k = 0; k < 4; k++) pos.push_back((uint8_t)((uint32_t)v >> (8 * k)));
+    ASSERT_EQ(ask(pos), Frame{ RESP_OK });
+  };
+  FakeNode ann(210, "Ann"), bob(211, "Bob"), eve(212, "Eve");
+  FakeChannel ch(3, "#bots", 0x44);
+  ASSERT_EQ(ann.add(ADV_CHAT, 50061000, 20077000), RESP_OK);   // 10 km east of here
+  ASSERT_EQ(bob.add(ADV_CHAT, 50151000, 19937000), RESP_OK);   // 10 km north
+  ASSERT_EQ(eve.add(ADV_CHAT), RESP_OK);                       // her position unknown
+  ch.setUp();
+  for (const char* k : { "bot.dm on", "bot.dm.trigger range", "bot.dm.reply {name}: {dist}", "bot.dm.commands on",
+                         "bot.ch1 on", "bot.ch1.channel #bots", "bot.ch1.trigger range", "bot.ch1.reply {dist} {hops}" }) set(k);
+  here(50061000, 19937000);
+  const std::string east = answer(ann, "!dist");
+  EXPECT_NE(east.find("km E"), std::string::npos) << east;
+  EXPECT_EQ(answer(ann, "range"), "Ann: " + east);
+  const std::string north = answer(ch, "range");
+  EXPECT_NE(north.find("km N direct"), std::string::npos) << north;
+  EXPECT_EQ(answer(eve, "range"), "Eve: no position");
+  EXPECT_EQ(answer(eve, "!dist"), "dist: no position for you");
+  here(0, 0);
+  EXPECT_EQ(answer(ann, "range"), "Ann: no position");
+  EXPECT_EQ(answer(ann, "!dist"), "dist: no position here");
+  ch.remove();
+  for (FakeNode* n : { &ann, &bob, &eve }) n->remove();
+}
+
 // An answer longer than a message holds goes out cut, not lost, and never in
 // the middle of a letter.
 TEST_F(Bot, ALongAnswerIsCutNotLost) {

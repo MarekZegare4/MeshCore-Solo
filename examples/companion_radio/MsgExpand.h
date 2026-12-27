@@ -17,7 +17,7 @@
 //   {batt}  — battery voltage V        (batt_volts >= 0 or LPP_VOLTAGE from sm)
 //   {alt}   — altitude m               (requires sm)
 //   {lux}   — luminosity lux           (requires sm)
-//   {dist}  — distance m               (requires sm)
+//   {dist}  — distance sensor, m       (requires sm); in a bot reply without one, how far the sender is and which way
 //   {co2}   — CO2 concentration ppm    (requires sm)
 //   {name}  — sender's name (bot replies only; requires sender_name, else left literal)
 //   {hops}  — hop count: "direct" or "N hops", "known route" when it came over a saved path (bot replies only; requires hops>=0, else left literal)
@@ -29,6 +29,7 @@
 // How the message a bot reply answers came in (MyMesh::setBotInbound()).
 struct BotInbound {
   const char* path;   // "direct" or the hop hashes
+  const char* dist;   // how far the sender is and which way, or "no position"
   float snr, rssi;    // the last hop's
   bool routed;        // came over a saved path, whose hops aren't carried: no hop count
 };
@@ -134,6 +135,7 @@ inline void expandMsg(const char* tmpl, char* out, int out_len,
       p += 5;
     } else if (strncmp(p, "{dist}", 6) == 0) {
       if (sv_ok[6]) { char b[12]; snprintf(b,sizeof(b),"%.2fm",sv[6]);   APPEND(b,strlen(b)); }
+      else if (in && in->dist) { APPEND(in->dist, strlen(in->dist)); }
       else           { APPEND("{dist}", 6); }
       p += 6;
     } else if (strncmp(p, "{co2}", 5) == 0) {

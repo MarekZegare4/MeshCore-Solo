@@ -79,7 +79,7 @@ public:
   void on(const std::string& cmd, const std::string& reply) { replies[cmd] = reply; }
 
   // A contact (a repeater by default) added as the app adds one.
-  uint8_t add(uint8_t type = ADV_REPEATER) {
+  uint8_t add(uint8_t type = ADV_REPEATER, int32_t lat = 0, int32_t lon = 0) {   // its advert's position, 1e-6 degrees
     _room = type == ADV_ROOM;
     Frame f{ CMD_ADD_UPDATE_CONTACT };
     f.insert(f.end(), _id.pub_key, _id.pub_key + PUB_KEY_SIZE);
@@ -91,6 +91,7 @@ public:
     snprintf(nm, sizeof(nm), "%s", _name.c_str());
     f.insert(f.end(), nm, nm + 32);
     f.insert(f.end(), 4, 0);
+    for (const int32_t v : { lat, lon }) for (int k = 0; k < 4; k++) f.push_back((uint8_t)((uint32_t)v >> (8 * k)));
     const Frame r = ask(f);
     knowDevice();
     return r.empty() ? 0xFF : r[0];

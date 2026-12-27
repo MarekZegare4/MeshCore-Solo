@@ -152,7 +152,7 @@ static bool quietOff(const NodePrefs* p) { return p->bot_quiet_start == p->bot_q
 // The Reply gap's choices, by NodePrefs::botGapSecs() index; "" ends the list.
 static const char* GAP_LABELS[NodePrefs::BOT_GAP_COUNT + 1] = { "10s", "30s", "1m", "5m", "" };
 
-// Placeholders a reply can use: the bot fills {name} / {hops} / {path} from the
+// Placeholders a reply can use: the bot fills {name} / {hops} / {path} / {dist} from the
 // message it answers; {loc} / {time} and the sensor ones come from here.
 // Most useful first (a frontend short of room shows a prefix).
 // A log entry's one-line form: "14:30 Bob: !snr > SNR 6.5dB ...", the time
@@ -164,8 +164,12 @@ static void logLine(const BotLogEntry& e, int16_t tz, char* out, size_t n) {
            e.who[0] ? e.who : "?", e.req, e.reply);
 }
 
-static const char* const REPLY_PLACEHOLDERS[] = { "{name}", "{hops}", "{path}", "{snr}", "{loc}", "{time}", "{batt}", "{rssi}" };
+static const char* const REPLY_PLACEHOLDERS[] = { "{name}", "{hops}", "{path}", "{snr}", "{dist}", "{loc}", "{time}", "{batt}", "{rssi}" };
 static const int REPLY_PLACEHOLDER_COUNT = sizeof(REPLY_PLACEHOLDERS) / sizeof(REPLY_PLACEHOLDERS[0]);
+static bool replyPlaceholder(const char* ph) {
+  for (const char* r : REPLY_PLACEHOLDERS) if (strcmp(r, ph) == 0) return true;
+  return false;
+}
 
 // Shown value of a text row ("(none)", "(any msg)" for the "*" trigger).
 static const char* shownText(const char* t, bool trigger) {

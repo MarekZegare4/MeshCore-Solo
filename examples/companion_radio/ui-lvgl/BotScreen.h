@@ -258,7 +258,7 @@ void UITask::botRow(int row) {
       lv_obj_t* chips = placeholderChips(panel, _nav_ta);   // the ones the bot fills in
       for (int i = 0; i < botcfg::REPLY_PLACEHOLDER_COUNT; i++) botChip(botcfg::REPLY_PLACEHOLDERS[i], chips);
       msgtext::sensorPlaceholders(&sensors, board.getMCUTemperature(), [](const char* ph, void* c) {
-        if (strcmp(ph, "{batt}") != 0) botChip(ph, c);   // already there
+        if (!botcfg::replyPlaceholder(ph)) botChip(ph, c);   // else already there
       }, chips);
     }
     return;

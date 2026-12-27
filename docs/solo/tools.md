@@ -238,7 +238,7 @@ its own channel, trigger, reply, commands and actions (for example `test` →
 
 - **Trigger and reply**: when a message contains the trigger (several can be
   separated by commas, `*` matches any message), the bot sends the reply. The
-  reply can use placeholders, plus `{name}` (the sender), `{hops}`, `{path}` (the route in, as hop hashes oldest first: `3f:a1:c8`, or `direct`), `{snr}` and `{rssi}` (how its last hop was heard).
+  reply can use placeholders, plus `{name}` (the sender), `{hops}`, `{path}` (the route in, as hop hashes oldest first: `3f:a1:c8`, or `direct`), `{snr}` and `{rssi}` (how its last hop was heard), and `{dist}` (how far away and which way the sender is, as for `!dist`; `no position` when either is unknown; with a distance sensor, its reading).
 - **Commands**: a message starting with `!` gets live data back (a `!word`
   further on in the text does nothing, so people can talk about them):
 
@@ -262,7 +262,7 @@ its own channel, trigger, reply, commands and actions (for example `test` →
 
   **`!loc`** is the switch for your position: off, `!status` answers without
   it, `!dist` is off too and `!gps fix` answers `GPS: fix off`. It doesn't touch
-  a **Reply** you wrote yourself: a `{loc}` there still sends it.
+  a **Reply** you wrote yourself: a `{loc}` or `{dist}` there still answers.
 - **Actions** (off by default) let the command change the device: `!buzz`
   (beeps for 5 seconds, even with the sound off, to find it; `!buzz 20`
   for 20 seconds, 1 to 30), `!gps on` / `!gps off`, `!gps fix` (turns
