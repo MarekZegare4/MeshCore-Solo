@@ -4,7 +4,7 @@ Helper scripts that run on your computer, not on the device.
 
 | Tool | Purpose |
 | ---- | ------- |
-| `solo/` | **a device from the computer**: menus to go through with the arrow keys, or one command at a time -- settings, backup, trails, routes, screen, language, console |
+| `solo/` | **a device from the computer**: menus to go through with the arrow keys, or one command at a time -- settings, backup, trails, routes, screen, language, console; or a simulated device, without one |
 | `i18n.py` | the UI's texts: extract them, check the translations, make the language packs |
 | `coverage.py` | which lines of the firmware the tests on the computer run |
 | `hwtest.py` | tests on a device plugged in: builds and flashes a firmware, then drives it over USB and checks what it does |
@@ -60,6 +60,8 @@ first time. That needs one more package, `bleak`, which uv brings.
 - **Save a backup, Restore a backup.**
 - **Live screen**: the device's own screen here, and its keys (or the mouse, on a touch screen).
 - **Console.**
+- **Try a device**: no device needed. The firmware itself runs on this computer, with the
+  screen and buttons of the one you choose, and all of the above works on it ([below](#a-simulated-device)).
 - **Open a GPX**: any trail or route file drawn, with no device at all.
 
 Arrows and Enter go through them, Esc goes back, the line at the bottom says
@@ -80,6 +82,28 @@ uv run tools/solo send Ania "Back at 18"     # a message, to a contact or a chan
 uv run tools/solo clock --set --zone         # the time and the time zone from this computer
 uv run tools/solo screenshot -o screen.png   # the screen as a PNG; --scale 3 larger, --show here
 uv run tools/solo show walk.gpx              # a GPX drawn here, no device needed
+```
+
+### A simulated device
+
+**Try a device** in the menus runs the whole Solo firmware as a program: the
+OLED of the Wio Tracker L1, the one-button Heltecs, the Muzi Base's square
+OLED, the Heltec T1's LCD, the L1's e-ink panels (2.13", 4.2", 4.26") and the
+T-Echo's. Its screen opens live, driven by the arrow keys or, on a one-button
+one, by Space (click) and Enter (held). Settings, melodies, backups, routes: the menus work on it as
+on a real one, so a backup can be looked into here before it goes on a device.
+The radio hears nobody. What you set stays in `tools/sim`, one folder for each;
+**N** starts one as new.
+
+It is built from this repository by [PlatformIO](https://platformio.org/)
+(the one installed, or brought by uv), again only when the sources changed.
+macOS and Linux; on Windows in WSL. The Wio Tracker L2's touch screen isn't
+among them yet: it is on the [Solo site](https://solo.marekzegarek.com/).
+
+```sh
+uv run tools/solo sim                        # what there is
+uv run tools/solo sim eink                   # that one, until Ctrl-C; prints its port
+uv run tools/solo --port <that port> chats   # any command, or hwtest.py, on it
 ```
 
 What needs a newer firmware says so: the console Solo 2.0, most of the rest
@@ -191,6 +215,8 @@ in characters, `say.py` what a long job says meanwhile. The work is in
 `chats.py`, `langpack.py`, `screenshot.py`, `sound.py` (a melody played here) and
 `console.py`, over `companion.py` (and `ble.py`, the same over Bluetooth): the
 companion protocol's frames and the console on them, which the device tests use too.
+`sim.py` is the simulated devices (the envs `sim_device…` in
+[`variants/sim/platformio.ini`](../variants/sim/platformio.ini)); this program's own tests run on them.
 
 - The console is `CMD_RUN_CLI_COMMAND`: `optsall` gives every setting's label,
   value and choices, `get/set melody.N <bpm> <hex notes>` a melody (a byte a
@@ -221,8 +247,8 @@ uv run tools/hwtest.py --flash <env> --release                    # the plain fi
 uv run tools/hwtest.py --flash <env> --switch                     # another env than hwtest last put on this device
 ```
 
-No device at hand? `python3 test/tools/sim_device.py` runs the whole firmware
-as a program (`pio run -e sim_device` first) and prints a port; every tool here
+No device at hand? `uv run tools/solo sim oled` runs the whole firmware
+as a program and prints a port; every tool here
 takes it as `--port`. The tools' own tests (`test/tools`, part of
 `tools/check.py`) work so.
 

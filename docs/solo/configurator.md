@@ -167,6 +167,8 @@ USB, Settings › Storage lends the card to a computer) show on the device.
 
 ## Without a browser
 
+<img src="./img/terminal-home.png" alt="Solo in the terminal" width="640">
+
 The same from a terminal, with [uv](https://docs.astral.sh/uv/), in the
 firmware's repository:
 
@@ -179,8 +181,9 @@ through with the arrow keys. Everything this page and
 [Chats](https://solo.marekzegarek.com/chats.html) do is there: conversations,
 the settings, the clock, the backup and back (the same files), the melody and
 route editors, trails and routes drawn on a map with their height profile,
-waypoints, the device's screen live, the console; and the nodes around on a map. A command after it does one thing, for a
-script: `uv run tools/solo backup -e`, `trail saved -o hike.gpx`,
+waypoints, the device's screen live, the console; and the nodes around on a map.
+**Try a device** runs the firmware on the computer, with no device at all. A
+command after it does one thing, for a script: `uv run tools/solo backup -e`, `trail saved -o hike.gpx`,
 `route send walk.gpx`, `get radio`.
 
 [`tools/README.md`](../../tools/README.md) has the rest.

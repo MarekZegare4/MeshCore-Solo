@@ -14,6 +14,7 @@ import re
 import shutil
 import sys
 import unicodedata
+from itertools import accumulate
 
 # ── Colours ───────────────────────────────────────────────────────────────────
 AMBER, WHITE, DIM, FAINT = (255, 176, 0), (236, 238, 232), (163, 166, 158), (96, 99, 92)
@@ -466,6 +467,20 @@ def screen_size(w, h, cols, rows):
     return max(1, int(w * k)), max(1, int(h * k / 2)), "quad"
 
 
+def _shrunk(flat, w, h, to_w, to_h):
+    """A picture of a byte a pixel at to_w x to_h, each the mean of what it covers, as RGB."""
+    xs = [min(i * w // to_w, w - 1) for i in range(to_w)] + [w]
+    out = bytearray()
+    for r in range(to_h):
+        y0 = min(r * h // to_h, h - 1)
+        y1 = max(y0 + 1, (r + 1) * h // to_h)
+        sums = [0, *accumulate(map(sum, zip(*(flat[y * w:(y + 1) * w] for y in range(y0, y1)))))]
+        for x0, x1 in zip(xs, xs[1:]):
+            x1 = max(x1, x0 + 1)
+            out += bytes([(sums[x1] - sums[x0]) // ((x1 - x0) * (y1 - y0))]) * 3
+    return to_w, to_h, bytes(out)
+
+
 def screen(w, h, rgb, cols, rows):
     """An RGB picture (3 bytes a pixel) in characters."""
     cs, rs, how = screen_size(w, h, cols, rows)
@@ -480,7 +495,11 @@ def screen(w, h, rgb, cols, rows):
             out.append("".join(chr(0x2800 + sum(DOT[j][i] for j in range(4) for i in range(2) if lum(2 * c + i, 4 * r + j)))
                                for c in range(cs)).replace("\u2800", " "))
         return out
-    # Each character: the two colours its four quarters are closest to.
+    # Each character: the two colours its four quarters are closest to. A
+    # black-and-white picture made smaller goes to greys, each quarter the mean
+    # of its pixels: thin letters taken every few pixels fall apart.
+    if set(rgb) <= {0, 255} and (w > cs * 2 or h > rs * 2):
+        w, h, rgb = _shrunk(rgb[1::3], w, h, cs * 2, rs * 2)
     xs = [min(w - 1, int((i + 0.5) * w / (cs * 2))) for i in range(cs * 2)]
     ys = [min(h - 1, int((i + 0.5) * h / (rs * 2))) for i in range(rs * 2)]
     for r in range(rs):

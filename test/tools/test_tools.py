@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 The host tools (tools/solo, tools/hwtest.py) run as a person runs them, each against the whole
-firmware on a pseudo-terminal (sim_device.py): what they print, what they save
+firmware on a pseudo-terminal (tools/solo/sim.py): what they print, what they save
 and what the device has after. Also with answers lost on the way.
 
     pio run -e sim_device && uv run python -m unittest discover test/tools     # or tools/check.py --only tools
@@ -25,8 +25,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from sim_device import ROOT, SimDevice
-
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/solo")]
 import ble
 import chats
@@ -35,7 +34,9 @@ import config
 import draw
 import route
 import screenshot
+import sim
 import sound
+from sim import SimDevice
 
 PASSWORD = "żółw, 1\\2"
 NAMES = ["a,b", "back\\slash", "żółw", "plain", "end\\"]
@@ -344,6 +345,21 @@ class Backup(ToolsTest):
 
 
 class Small(ToolsTest):
+    def test_a_simulated_device(self):
+        out = self.ok("sim")
+        for k in sim.KINDS:
+            self.assertRegex(out, rf"(?m)^  {k.key} .*{k.w}x{k.h}")
+        env = {**os.environ, "SOLO_SIM_FOLDER": self.folder()}
+        for kind, says in (("button", "128x64 OLED"), ("eink", "250x122 e-ink")):
+            p = subprocess.Popen([sys.executable, str(ROOT / "tools/solo"), "sim", kind], stdout=subprocess.PIPE, text=True, env=env)
+            try:
+                port = p.stdout.readline().split()[0]
+                self.assertIn(says, self.ok("screenshot", "-o", str(self.tmp / "s.png"), port=port))
+            finally:
+                p.terminate()
+                p.wait()
+                p.stdout.close()
+
     def test_melody(self):
         d = self.device()
         rtttl = "Tune:d=8,o=5,b=120:c,e,g,4c6,p"
@@ -775,6 +791,61 @@ class Menus(ToolsTest):
         t.keys("m")
         t.wait("█{40}")   # the menu's chosen row, a bar across
 
+    # The simulated devices: started from the menus, driven, kept, started as new.
+    def test_a_device_tried(self):
+        home = Path(self.folder())
+        t = self.open(self.device(), size=(140, 44), env={"SOLO_SIM_FOLDER": str(home)})
+        t.choose("Try a device")
+        t.wait("128 x 64")
+        t.keys("down")
+        t.wait("Heltec V3")
+        t.keys("enter")   # its button drives it, or the arrows
+        t.wait("Space click", 60)
+        time.sleep(3)
+        t.keys(" ", "enter")
+        t.wait("B arrow keys")
+        t.keys("b")
+        t.wait("B its button")
+        t.keys("q")
+        t.choose("Console")
+        t.wait("Any command")
+        t.keys(*"set name Próba", "enter", *"get name", "enter")
+        t.wait("> Próba")
+        t.keys("esc")
+        t.wait("■ Próba")
+        self.assertTrue((home / "button/sim_data").is_dir())
+        t.choose("Try a device")
+        t.wait("running")
+        t.choose('E-ink 2.13"')
+        t.wait("⣿{30}", 60)   # paper
+        t.keys("q")
+        t.wait("Q quit")
+        self.assertNotIn("Próba", t.text)
+        t.choose("Try a device")
+        t.keys("up", "up", "up", "enter")
+        t.wait("■ Próba", 60)   # as it was left
+        t.keys("q")
+        t.choose("Try a device")
+        t.keys("n")
+        t.wait("start as a new device")
+        t.keys("down", "enter")
+        t.wait("Space click", 60)
+        self.assertNotIn("Próba", t.text)
+
+    def test_a_tried_device_that_goes_down(self):
+        t = self.open(self.device(), size=(140, 44), env={"SOLO_SIM_FOLDER": self.folder()})
+        t.choose("Try a device")
+        t.keys("enter")
+        t.wait("Q back", 60)
+        t.keys("q")
+        t.wait("■ ")
+        out = subprocess.run(["pgrep", "-P", str(t.pid)], capture_output=True, text=True).stdout.split()
+        self.assertEqual(len(out), 1)
+        os.kill(int(out[0]), 11)
+        t.wait("simulated device went down", 30)
+        t.keys("enter")
+        t.wait("Q quit")
+
     def test_the_device_pulled_out(self):
         d = self.device()
         t = self.open(d)
@@ -935,6 +1006,15 @@ class Drawn(unittest.TestCase):
         self.assertEqual(draw.clean("a\x1b[2Jb\n"), "a [2Jb ")
 
     # A screen in characters, whatever the room: never wider than it.
+    # A black-and-white panel larger than the window: thin lines stay, as greys.
+    def test_paper_made_smaller(self):
+        rgb = bytearray(b"\xff" * 400 * 300 * 3)
+        for y in range(300):
+            rgb[3 * (y * 400 + 201):3 * (y * 400 + 202)] = b"\0\0\0"
+        lines = draw.screen(400, 300, bytes(rgb), 80, 30)
+        self.assertEqual(len(lines), 30)
+        self.assertTrue(all(any(c in "▌▐▘▝▀" for c in draw.ESC.sub("", x)) for x in lines), lines[:3])
+
     def test_screen_fits(self):
         for w, h in ((128, 64), (250, 122), (122, 250), (320, 240), (800, 480)):
             rgb = bytes((x * 7 + y * 3) % 256 for y in range(h) for x in range(w) for _ in range(3))
@@ -948,7 +1028,9 @@ class Drawn(unittest.TestCase):
 # panel's buffer is (MyMeshScreenshot.h), unpacked by the tool.
 class Pictures(unittest.TestCase):
     def check(self, w, h, kind, rot, buf):
-        img = screenshot.to_image((kind, rot, w, h, bytes(buf))).convert("L")
+        self.look(screenshot.to_image((kind, rot, w, h, bytes(buf))).convert("L"), w, h, rot)
+
+    def look(self, img, w, h, rot):
         self.assertEqual(img.size, (w, h))
         for y in range(h):
             for x in range(w):
@@ -959,16 +1041,40 @@ class Pictures(unittest.TestCase):
         return (x * 7 + y * 3) % 11 < 4 or (x < 5 and y < 9)
 
     def test_eink_every_way_round(self):
-        W, H, STRIDE = 122, 250, 16
+        # The 2.13", the 4.2" (wider than tall), the T1's LCD: GxEPD2's drawPixel.
+        for W, H, STRIDE in ((122, 250, 16), (400, 300, 50), (160, 80, 20)):
+            for rot in range(4):
+                w, h = (H, W) if rot & 1 else (W, H)
+                buf = bytearray(STRIDE * H)
+                for y in range(h):
+                    for x in range(w):
+                        if self.ink(x, y):
+                            px, py = [(x, y), (W - 1 - y, x), (W - 1 - x, H - 1 - y), (y, H - 1 - x)][rot]
+                            buf[px // 8 + py * STRIDE] |= 0x80 >> (px & 7)
+                self.check(w, h, screenshot.DISPLAY_TYPE_EINK, rot, buf)
+                self.assertEqual(screenshot._expected_buffer_size(w, h, screenshot.DISPLAY_TYPE_EINK, rot), len(buf))
+
+    def test_sharp_every_way_round(self):
+        W, H = 400, 240
         for rot in range(4):
             w, h = (H, W) if rot & 1 else (W, H)
-            buf = bytearray(STRIDE * H)
+            buf = bytearray(W // 8 * H)
             for y in range(h):
                 for x in range(w):
-                    if self.ink(x, y):   # GxEPD2's drawPixel
+                    if self.ink(x, y):
                         px, py = [(x, y), (W - 1 - y, x), (W - 1 - x, H - 1 - y), (y, H - 1 - x)][rot]
-                        buf[px // 8 + py * STRIDE] |= 0x80 >> (px & 7)
-            self.check(w, h, screenshot.DISPLAY_TYPE_EINK, rot, buf)
+                        buf[px // 8 + py * (W // 8)] |= 1 << (px & 7)
+            shot = (screenshot.DISPLAY_TYPE_SHARP, rot, W, H, bytes(buf))
+            self.assertEqual(screenshot.to_rgb(shot)[:2], (w, h))
+            self.look(screenshot.to_image(shot).convert("L"), w, h, rot)
+
+    def test_oled(self):
+        for h in (64, 128):
+            buf = bytearray(128 * h // 8)
+            for y in range(h):
+                for x in range(128):
+                    buf[y // 8 * 128 + x] |= self.ink(x, y) << (y & 7)
+            self.check(128, h, screenshot.DISPLAY_TYPE_OLED, 0, buf)
 
     def test_colour_run_lengths(self):
         px = [0x1234] * 200 + [1, 2, 3, 3, 4] + list(range(300))

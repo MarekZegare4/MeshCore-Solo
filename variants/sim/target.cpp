@@ -203,6 +203,9 @@ Adafruit_GFX& SimEinkDisplay::canvas() {
 
 #ifndef __EMSCRIPTEN__
 bool SimEinkDisplay::lit(int x, int y) const { return ((const SimEinkCanvas&)canvas()).getPixel(x, y); }
+  #if defined(ENABLE_SCREENSHOT) && !(defined(EINK_COLORS) && EINK_COLORS == 4)
+uint8_t SimEinkDisplay::screenshotRotation() { return canvas().getRotation(); }
+  #endif
 #endif
 
 SimEinkDisplay::SimEinkDisplay()
@@ -254,6 +257,14 @@ void SimEinkDisplay::endFrame() {
   sim_texts_shown() = sim_texts();
 #endif
   if (!frameChanged()) return;
+#if !defined(__EMSCRIPTEN__) && defined(ENABLE_SCREENSHOT) && !(defined(EINK_COLORS) && EINK_COLORS == 4)
+  const uint8_t* drawn = ((const SimEinkCanvas&)canvas()).getBuffer();
+  #ifdef SIM_EINK_LIT
+    memcpy(_shot, drawn, sizeof(_shot));
+  #else
+    for (size_t i = 0; i < sizeof(_shot); i++) _shot[i] = ~drawn[i];
+  #endif
+#endif
 #ifdef __EMSCRIPTEN__
   const int w = width(), h = height();
   static uint8_t px[SIM_EINK_PANEL_W * SIM_EINK_PANEL_H];

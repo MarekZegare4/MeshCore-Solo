@@ -72,7 +72,35 @@ Heltec V3/V4 run either from their own button ([one button](./docs/solo/one-butt
 
 [Documentation](./docs/solo/README.md) — getting started, messages, navigation, tools, settings, hardware and developer guides.
 
-**Configurator** — [on the Solo site](https://solo.marekzegarek.com/configure.html) (Chrome or Edge, Web Serial): every setting, Home's pages, quick messages, the melodies, routes, screenshots and the GPS trail over USB, and a backup of it all to a file. The same as the local scripts in [tools/](./tools/README.md).
+---
+
+## From a computer
+
+Everything on the device can also be set, read and backed up from a computer, over USB or Bluetooth. Two ways, the same features and the same backup files:
+
+| | |
+| --- | --- |
+| **[Configurator](https://solo.marekzegarek.com/configure.html)** | a web page, nothing to install; Chrome or Edge. [Chats](https://solo.marekzegarek.com/chats.html) beside it |
+| **[Solo in the terminal](./tools/README.md#solo-on-a-computer)** | a program for macOS, Linux and Windows that works offline |
+
+<p align="center">
+  <a href="./tools/README.md#solo-on-a-computer"><img src="./docs/solo/img/terminal-home.png" alt="Solo in the terminal: the menus and the device's screen" width="49%"></a>
+  <a href="./tools/README.md#solo-on-a-computer"><img src="./docs/solo/img/terminal-trail.png" alt="A recorded trail with its height profile, drawn in the terminal" width="49%"></a>
+</p>
+
+- Chats from the keyboard, every setting, melodies, the clock, language packs
+- Trails and routes drawn on a map with their height profile, a route editor, GPX in and out
+- The device's screen live, driven from the keyboard or the mouse
+- An encrypted backup of the whole device, put back in part or in full
+- **No device yet?** *Try a device* runs the firmware on your computer, with an OLED, one button or e-ink (macOS, Linux)
+
+With [uv](https://docs.astral.sh/uv/) installed:
+
+```sh
+git clone https://github.com/MarekZegare4/MeshCore-Solo
+cd MeshCore-Solo
+uv run tools/solo
+```
 
 ---
 

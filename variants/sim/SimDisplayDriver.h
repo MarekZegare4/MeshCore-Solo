@@ -542,8 +542,18 @@ public:
     EinkGfxDisplay::print(str);
   }
   bool lit(int x, int y) const;   // for the tests' pictures: ink there
+#if defined(ENABLE_SCREENSHOT) && !(defined(EINK_COLORS) && EINK_COLORS == 4)
+  // The panel's last picture as GxEPD2's buffer has it (GxEPDDisplay.h): its
+  // own way up, 1 = paper. SIM_EINK_LIT: an LCD drawn the same way
+  // (ST7735GfxDisplay), 1 = lit.
+  const uint8_t* getBuffer() override { return _shot; }
+  uint16_t getBufferSize() override { return sizeof(_shot); }
+  uint8_t getDisplayType() override { return 1; }
+  uint8_t screenshotRotation() override;
+#endif
 private:
   int _tx = 0, _ty = 0;
+  uint8_t _shot[(PANEL_W + 7) / 8 * PANEL_H] = {};
 #endif
 };
 #endif

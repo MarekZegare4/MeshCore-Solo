@@ -28,6 +28,7 @@ import langpack
 import route
 import say
 import screenshot
+import sim
 import trail
 from companion import PORT_GONE, Cli, DeviceError
 from draw import AMBER, BLUE, DIM, FAINT, GREEN, RED, WHITE, clean, clip, pad, paint, width, wrap
@@ -70,6 +71,7 @@ class App(Views):
         self.job_title = ""
         self.job_out = None
         self.last_folder = None
+        self.sim = None   # the simulated device running here
 
     # ── The frame every screen has ────────────────────────────────────────────
     def body_size(self):
@@ -295,7 +297,15 @@ class App(Views):
         self.dev = self.info = self.picture = None
         self.about = {}
 
+    def stop_sim(self):
+        if self.sim:
+            self.sim.close()
+            self.sim = None
+
     def connect(self, port):
+        if self.sim and port != self.sim.port:
+            self.stop_sim()
+
         def go():
             dev, info = companion.connect(port)
             companion.hold(dev, info)
@@ -335,7 +345,9 @@ class App(Views):
                 return False   # a picture every two seconds would keep the radio busy
             if not os.path.exists(self.dev.port) and os.name != "nt":
                 raise OSError("unplugged")
-            if self.picture and self.picture[0] * self.picture[1] <= 40000:
+            if self.sim and self.sim.crashed:
+                raise OSError("stopped")
+            if self.picture and (self.sim or self.picture[0] * self.picture[1] <= 40000):
                 self.shoot()
         except GONE:
             self.drop()
@@ -353,15 +365,22 @@ class App(Views):
             ("Routes", "to follow on the device", "routes"), ("Waypoints", "", "waypoints"),
             "Backup", ("Save a backup", "the whole device to a file", "backup"), ("Restore a backup", "all of it or a part", "restore"),
             "Look inside", ("Live screen", "and its keys, from here", "live"), ("Console", "its commands", "console"),
-            "Without a device", ("Open a GPX", "drawn, edited, sent", "gpx")]
+            "Without a device", ("Try a device", "the firmware, simulated here", "try_device"), ("Open a GPX", "drawn, edited, sent", "gpx")]
+    ALONE = ("gpx", "try_device")   # no device needed
 
     def home(self):
         at = 0
         tried = None   # a port that didn't work isn't tried again by itself
         while True:
+            if not self.dev and self.sim and self.sim.crashed:
+                went, self.sim.crashed = self.sim.crashed, None
+                self.stop_sim()
+                self.note("Try a device", ["The simulated device went down. Its last words:", "", *went.splitlines()[-20:]], bad=True)
             if not self.dev:
                 ports = [p for p, _ in companion.find_ports()]
-                if self.port or (len(ports) == 1 and ports[0] != tried):
+                if self.sim:   # let go for another that wasn't found
+                    self.connect(self.sim.port)
+                elif self.port or (len(ports) == 1 and ports[0] != tried):
                     tried = self.port or ports[0]
                     self.port = None
                     self.connect(tried)
@@ -377,7 +396,7 @@ class App(Views):
                     return
             elif k == "enter":
                 what = self.HOME[at][2]
-                if what != "gpx" and not self.dev:
+                if what not in self.ALONE and not self.dev:
                     self.pick_port()
                     if not self.dev:
                         continue
@@ -952,9 +971,13 @@ class App(Views):
     def live(self):
         mode = self.cli.run("input")
         mode = mode[2:].strip() if mode.startswith("> ") else ""
-        hints = {"keys": [("↑↓←→ Enter Esc", "the device's"), ("M", "menu"), ("Shift", "held")],
-                 "button": [("Space", "click"), ("Enter", "long"), ("Esc", "double"), ("H", "hold")],
-                 "touch": [("Mouse", "tap, drag")]}.get(mode, []) + [("S", "save a PNG"), ("Q", "back")]
+        # A one-button board takes the arrows too; one tried here starts with its button.
+        one = mode == "keys" and self.cli.run("btn ?").startswith("Error, btn")
+        if one and self.sim:
+            mode = "button"
+        keys = {"keys": [("↑↓←→ Enter Esc", "the device's"), ("M", "menu"), ("Shift", "held")] + [("B", "its button")] * one,
+                "button": [("Space", "click: next"), ("Enter", "long: OK"), ("Esc", "double: back"), ("H", "hold: menu"), ("B", "arrow keys")],
+                "touch": [("Mouse", "tap, drag")]}
         if mode == "touch":
             self.t.mouse(True)
         shot, said, press = None, "", None
@@ -973,7 +996,8 @@ class App(Views):
                 small = draw.screen_size(*pic[:2], cols - 2, rows - 2)[2] == "quad" and wide * 2 < pic[0]
                 tip = paint(clip("Smaller letters in this window (Ctrl or Cmd with -) show more of it.", cols - 2), DIM) if small else ""
                 left, top = (cols - wide) // 2, max(0, (rows - len(lines) - 1) // 2)
-                self.draw("Live screen", [""] * top + [" " * left + s for s in lines] + ["", " " * left + paint(said, AMBER) if said else tip], hints)
+                self.draw("Live screen", [""] * top + [" " * left + s for s in lines] + ["", " " * left + paint(said, AMBER) if said else tip],
+                          keys.get(mode, []) + [("S", "save a PNG"), ("Q", "back")])
                 if said and time.time() - fresh > 4:
                     said = ""
                 wait = 0.03 if mode == "touch" else 0.1
@@ -994,6 +1018,8 @@ class App(Views):
                             self.cli.run(f"touch {x} {y}")
                     elif k == "q":
                         return
+                    elif k == "b" and one:
+                        mode = "keys" if mode == "button" else "button"
                     elif k == "s":
                         said, fresh = "Saved to " + short(screenshot.save(shot, scale=1 if pic[0] >= 240 else 3)), time.time()
                     elif isinstance(k, str) and not isinstance(k, Paste):
@@ -1009,6 +1035,38 @@ class App(Views):
                 with contextlib.suppress(*GONE):
                     self.cli.run("touch up")
             self.t.mouse(False)
+
+    # ── A device without one ──────────────────────────────────────────────────
+    def try_device(self):
+        kinds, at = sim.KINDS, 0
+        now = self.sim and next((i for i, k in enumerate(kinds) if sim.folder(k) == self.sim.folder), None)
+        if now is not None:
+            at = now
+        while True:
+            k, at = self.list("Try a device", [(k.name, "running" if i == now else "") for i, k in enumerate(kinds)], at, keys=["n"], enter="start",
+                              side=lambda i, cols, high: sim_lines(kinds[i], cols, high),
+                              hints=[("N", "start as new")] if sim.begun(kinds[at]) else [])
+            if k is None:
+                return
+            kind = kinds[at]
+            if k == "n":
+                if not sim.begun(kind):
+                    continue
+                if not self.confirm(f"{kind.name}: forget its settings, messages and the rest, and start as a new device?", "Start as new"):
+                    continue
+            if k == "n" or at != now:
+                if os.name != "nt" and self.job("Try a device", lambda: sim.build(kind), quiet=True) is None:
+                    continue
+                self.drop()
+                self.stop_sim()
+                now = None
+                if k == "n":
+                    sim.afresh(kind)
+                self.sim = self.job("Try a device", lambda: sim.start(kind), quiet=True)
+                if self.sim:
+                    self.connect(self.sim.port)
+            if self.dev:
+                return self.live()
 
     # ── The console ───────────────────────────────────────────────────────────
     def console(self):
@@ -1063,6 +1121,22 @@ def list_lines(rows, at, top, high, wide, labels):
     if top > 0 and out:
         out[0] = pad(out[0], wide - 1) + paint("↑", AMBER)
     return out
+
+
+def sim_lines(kind, cols, high):
+    """Beside the list of simulated devices: the screen's shape, and what it is."""
+    per = 34 / 400   # characters a pixel; the largest still fits
+    k = min(1.0, (cols - 6) / (kind.w * per), 2 * (high - 9) / (kind.h * per)) * per if kind.w >= 400 else min(0.16, (cols - 6) / kind.w)
+    wide, tall = max(14, round(kind.w * k)), max(3, round(kind.h * k / 2))
+    size = f"{kind.w} x {kind.h}"
+    ink = draw.bg((222, 222, 212)) + draw.fg((26, 26, 26)) if kind.paper else ""
+    inside = lambda s: ink + s.center(wide) + (draw.RESET if ink else "")
+    return ["", paint("╭" + "─" * wide + "╮", FAINT),
+            *(paint("│", FAINT) + inside(size if i == tall // 2 else "") + paint("│", FAINT) for i in range(tall)),
+            paint("╰" + "─" * wide + "╯", FAINT), "", paint(kind.name, AMBER, bold=True), paint("As on: ", FAINT) + kind.boards,
+            paint("Keys:  ", FAINT) + ("arrows, Enter, Esc" if kind.control == sim.JOYSTICK else "one, clicked and held"), "",
+            *(paint(s, DIM) for s in wrap("The firmware itself, running on this computer. Everything in these menus works on it; "
+                                          "only the radio hears nobody." + (" It keeps what you set." if not sim.begun(kind) else " It goes on from the last time."), min(cols - 2, 60)))]
 
 
 def shown_value(it):
@@ -1164,3 +1238,4 @@ def run(port=None):
     finally:
         say.teller = was
         app.drop()
+        app.stop_sim()

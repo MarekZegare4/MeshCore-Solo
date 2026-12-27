@@ -23,6 +23,7 @@ with the arrow keys; with a command it does that one thing.
     uv run tools/solo pages Clock Messages Tools Settings
     uv run tools/solo screenshot -o screen.png     the screen as a PNG; --show: here
     uv run tools/solo lang put pl                  a language pack; lang info, lang delete
+    uv run tools/solo sim eink                     a device without one: the firmware running here, and its --port
 
 Over Bluetooth instead of USB: --port ble (the only device around) or
 --port ble:my-l1 (by its name), with the phone app disconnected.
@@ -49,6 +50,7 @@ import draw
 import langpack
 import route
 import screenshot
+import sim
 import trail
 
 
@@ -145,6 +147,10 @@ def parser():
     p = add(sub, "lang", langpack.cmd_lang, "the device's language pack")
     p.add_argument("what", choices=["info", "put", "delete"])
     p.add_argument("pack", nargs="?", help="a language code (made from po/<code>.po) or a pack file")
+
+    p = add(sub, "sim", sim.cmd_sim, "a simulated device: its port, for the other commands", port=False)
+    p.add_argument("kind", nargs="?", choices=[k.key for k in sim.KINDS], help="which (without it: what there is)")
+    p.add_argument("--fresh", action="store_true", help="without what it kept from the last time")
     return ap
 
 

@@ -20,6 +20,7 @@ platformio.local.ini
 CODE_REVIEW.md
 tools/pngs/
 tools/gpx/
+tools/sim/
 sim_data/
 variants/sim/tools/emsdk/
 variants/sim/web/build/

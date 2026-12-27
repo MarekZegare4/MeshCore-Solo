@@ -29,37 +29,53 @@ DISPLAY_TYPE_SHARP = 4  # (3 is RGB565 RLE, companion.py unpacks it) row-major, 
 TYPE_NAMES = {DISPLAY_TYPE_EINK: "e-ink", DISPLAY_TYPE_RGB565: "colour", DISPLAY_TYPE_SHARP: "Sharp"}
 
 
-def _expected_buffer_size(width, height, display_type):
+def _expected_buffer_size(width, height, display_type, rotation=0):
     """Bytes the firmware should send for given dims+type."""
     if display_type == DISPLAY_TYPE_RGB565:
         return width * height * 2
-    if display_type == DISPLAY_TYPE_SHARP:
-        return width * height // 8
-    if display_type == DISPLAY_TYPE_EINK:
-        # GxEPD2 buffer is in physical panel coordinates: row-major,
-        # stride = ceil(WIDTH_VISIBLE / 8) bytes, HEIGHT rows.
-        # WIDTH_VISIBLE = shorter visible dim regardless of rotation.
-        visible_short = min(width, height)
-        phys_stride   = (visible_short + 7) // 8
-        phys_height   = max(width, height)
-        return phys_stride * phys_height
-    # OLED: packed bits, no padding
-    return (width * height) // 8
+    if display_type == DISPLAY_TYPE_EINK:   # the panel's own rows, each whole bytes
+        across, down = (height, width) if rotation & 1 else (width, height)
+        return (across + 7) // 8 * down
+    return (width * height) // 8   # no padding
 
 
 # Each gives the picture's RGB bytes, row by row. Black-and-white ones go by a
-# byte a pixel (0 or 1) first.
-def _rgb(bits):
-    return b"".join(_BW[b] for b in bits)
+# byte a pixel (0 or 255) first.
+def _rgb(flat):
+    out = bytearray(3 * len(flat))
+    out[0::3] = out[1::3] = out[2::3] = flat
+    return bytes(out)
 
 
-_BW = (b"\0\0\0", b"\xff\xff\xff")
+_MSB = [bytes(255 * (b >> (7 - i) & 1) for i in range(8)) for b in range(256)]
+_LSB = [p[::-1] for p in _MSB]
+
+
+def _rows(buf, w, h, stride, bits, blank):
+    """A panel's rows of packed bits as a byte a pixel; what didn't come is `blank`."""
+    buf = bytes(buf[:stride * h]).ljust(stride * h, blank)
+    return b"".join(b"".join([bits[b] for b in buf[y * stride:(y + 1) * stride]])[:w] for y in range(h))
+
+
+def _turned(flat, w, h, rotation):
+    """The w x h panel's pixels as GFX draws on it at that rotation (0-3):
+    (x, y) of the picture is the panel's
+      1: w-1-y, x    2: w-1-x, h-1-y    3: y, h-1-x
+    (width, height, pixels) of the picture."""
+    if rotation == 2:
+        return w, h, flat[::-1]
+    if rotation == 1:
+        return h, w, b"".join(flat[x::w] for x in reversed(range(w)))
+    if rotation == 3:
+        return h, w, b"".join(flat[x::w][::-1] for x in range(w))
+    return w, h, flat
 
 
 def oled_to_rgb(buf, w, h):
     """SH1106/SSD1306: pages of 8 rows, a byte a column, bit 0 on top."""
-    at = lambda i: buf[i] if i < len(buf) else 0
-    return _rgb((at((y >> 3) * w + x) >> (y & 7)) & 1 for y in range(h) for x in range(w))
+    buf = bytes(buf).ljust(w * ((h + 7) // 8), b"\0")
+    pages = [[_LSB[b] for b in buf[p:p + w]] for p in range(0, w * ((h + 7) // 8), w)]
+    return _rgb(b"".join(bytes([col[y & 7] for col in pages[y >> 3]]) for y in range(h)))
 
 
 def eink_to_rgb(buf, w, h, rotation):
@@ -67,40 +83,21 @@ def eink_to_rgb(buf, w, h, rotation):
 
     The firmware sends GxEPD2's own width()/height() (WIDTH_VISIBLE, not the
     whole physical WIDTH) and its rotation. The buffer is always in the
-    panel's own coordinates: row-major, MSB first, 1 = white (paper), a row as
-    many bytes as the panel is wide -- the shorter side, so the buffer's
-    length by the longer one says how many.
-
-    From GxEPD2's drawPixel (W, H: the panel's visible sides):
-      rot 0: x, y    rot 1: W-1-y, x    rot 2: W-1-x, H-1-y    rot 3: y, H-1-x
+    panel's own coordinates: row-major, MSB first, 1 = white (paper). The
+    panel may be taller than wide (the 2.13") or wider than tall (the 4.2"
+    and 4.26", the T1's LCD): the rotation says which side is which.
     """
     if not w or not h:
         return b""
     vw, vh = (h, w) if rotation & 1 else (w, h)
-    stride = len(buf) // max(w, h)
-    place = [lambda x, y: (x, y), lambda x, y: (vw - 1 - y, x),
-             lambda x, y: (vw - 1 - x, vh - 1 - y), lambda x, y: (y, vh - 1 - x)][rotation & 3]
-
-    def pixel(x, y):
-        px, py = place(x, y)
-        i = (px >> 3) + py * stride
-        return buf[i] >> (7 - (px & 7)) & 1 if i < len(buf) else 1
-    return _rgb(pixel(x, y) for y in range(h) for x in range(w))
+    return _rgb(_turned(_rows(buf, vw, vh, len(buf) // vh, _MSB, b"\xff"), vw, vh, rotation)[2])
 
 
 def sharp_to_rgb(buf, w, h, rotation):
     """Adafruit_SharpMem's buffer: rows of `w` pixels, LSB first, 1 = white; the panel's own
-    way up, turned by `rotation` (GFX: 90 degrees each, the panel's right edge on top for 1).
-    (width, height, RGB)"""
-    stride = w // 8
-    bit = lambda x, y: buf[y * stride + (x >> 3)] >> (x & 7) & 1
-    if rotation == 1:
-        return h, w, _rgb(bit(w - 1 - y, x) for y in range(w) for x in range(h))
-    if rotation == 2:
-        return w, h, _rgb(bit(w - 1 - x, h - 1 - y) for y in range(h) for x in range(w))
-    if rotation == 3:
-        return h, w, _rgb(bit(y, h - 1 - x) for y in range(w) for x in range(h))
-    return w, h, _rgb(bit(x, y) for y in range(h) for x in range(w))
+    way up, turned by `rotation`. (width, height, RGB)"""
+    w, h, flat = _turned(_rows(buf, w, h, w // 8, _LSB, b"\xff"), w, h, rotation)
+    return w, h, _rgb(flat)
 
 
 def rgb565_to_rgb(buf):
@@ -160,9 +157,10 @@ def take(dev):
     shot = read_screen(dev) or read_screen(dev, cmd=CMD_GET_SCREENSHOT_OLD, code=RESP_SCREENSHOT_OLD, timeout=5)
     if shot is None:
         sys.exit("No screenshot: a build without ENABLE_SCREENSHOT, or the phone app is connected.")
-    kind, _, w, h, buf = shot
-    if len(buf) != _expected_buffer_size(w, h, kind):
-        sys.exit(f"The frame came damaged: {len(buf)} bytes of {_expected_buffer_size(w, h, kind)}.")
+    kind, rotation, w, h, buf = shot
+    size = _expected_buffer_size(w, h, kind, rotation)
+    if len(buf) != size:
+        sys.exit(f"The frame came damaged: {len(buf)} bytes of {size}.")
     return shot
 
 

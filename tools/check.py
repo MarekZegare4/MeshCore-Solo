@@ -223,9 +223,10 @@ def tools():
             raise Skip("needs pyserial, cryptography and pillow (pip), or uv")
         py = ["uv", "run", "python"]
     with PIO:
-        bad = build("sim_device")
-    if bad:
-        return bad
+        for env in ("sim_device", "sim_device_button", "sim_device_eink"):
+            if bad := build(env):
+                return bad
+            os.utime(os.path.join(ROOT, ".pio/build", env, "program"))   # up to date for tools/solo/sim.py, which builds it otherwise
     names = re.findall(r"^class (\w+)\((?:ToolsTest|unittest\.TestCase)\):", read("test/tools/test_tools.py"), re.M)
     with concurrent.futures.ThreadPoolExecutor() as ex:
         runs = ex.map(lambda n: run(*py, "-W", "ignore", "-m", "unittest", f"test_tools.{n}", env={"PYTHONPATH": "test/tools"}),
