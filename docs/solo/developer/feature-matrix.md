@@ -90,8 +90,8 @@ build flag it needs.
 | Trail summary (`TrailProfile.h`): length, time in motion, climb, way with signal | + shape, three pages | + shape | + map and elevation profile | + map and elevation profile | a card after Stop, elevation profile with the signal |
 | Saved trail view | yes | yes | + map and elevation profile | + map and elevation profile | on the map, profile view |
 | GPX | from the configurator over USB or Bluetooth (`MyMeshTrail.h`), sent over USB | same | same | same | also to `trails/` on SD |
-| Waypoints, averaging | yes, from a GPX over USB | same | same | same | yes, 64 |
-| Planned routes (`FEAT_ROUTES`) | 8, over USB; boards with `HIST_FLASH` | same | same | same | 8, over USB or from SD |
+| Waypoints, averaging | yes, from a GPX too (the configurator) | same | same | same | yes, 64 |
+| Planned routes (`FEAT_ROUTES`) | 8, from the configurator; boards with `HIST_FLASH` | same | same | same | 8, from the configurator or SD |
 | Track back | as a route; without routes, breadcrumbs | same | same | same | as a route |
 | Target, navigation view | yes, + flag on the Compass | yes | yes | wide layout | on the map + Compass app |
 | Live sharing, locator | yes | yes | yes | yes | yes |
@@ -130,7 +130,7 @@ build flag it needs.
 | Rotation, joystick rotation, full refresh | — (T-Echo Lite: rotation and full refresh) | yes | yes | yes | — |
 | Power off | Shutdown page (hibernate) | same | same | same | Settings › System |
 | Firmware update | over USB | same | same | same | over WiFi from GitHub |
-| Screenshot (`ENABLE_SCREENSHOT`) | over USB | same | same | same | side + top button to SD, or over USB |
+| Screenshot (`ENABLE_SCREENSHOT`) | from the configurator | same | same | same | side + top button to SD, or from the configurator |
 | SD card, USB drive | — | — | — | — | yes |
 | Coverage map (MatterMap recording and upload) | — | — | — | — | Settings › Coverage map, off by default |
 | Backup of the whole device | from the configurator | same | same | same | also to the SD card, Settings › System › Backup |

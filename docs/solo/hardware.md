@@ -232,7 +232,7 @@ orientation, since every screen is laid out for one shape:
 The e-ink screens show more than the OLED, the portrait one most:
 
 - a month calendar (portrait) under the clock and on the lock screen, the
-  alarm's days marked;
+  alarms' days marked;
 - whole message bubbles;
 - charts of the last 8 hours on the Status screen;
 - a compass rose and the path's hops on a contact's details, and direction
@@ -341,8 +341,8 @@ Symbols opens the keyboard's symbols page while a text field is open.
 
 - **Buttons**: the top one turns the screen off and on; the side one goes
   home, and held and let go mutes the sound. Side + top takes a screenshot
-  (a BMP in `screenshots/` on the SD card); the site's USB tools take one over
-  USB.
+  (a BMP in `screenshots/` on the SD card); the [configurator](./configurator.md) takes one
+  too.
   Holding the side button in the first seconds after power-on starts the CLI
   rescue on USB serial.
 - **SD card**: holds the message history, maps, GPX trails and live map tiles.
@@ -350,7 +350,7 @@ Symbols opens the keyboard's symbols page while a text field is open.
   conversation keeps, and deletes the history.
 - **USB drive**: plugged into a computer, the device asks whether to keep the
   SD card or lend it to the computer. Charging and the USB connection (the
-  site's USB tools, the app) work either way. While lent, the device can't use
+  configurator, the app) work either way. While lent, the device can't use
   the card; eject it on the computer and the device restarts. With a screen
   PIN set, it doesn't ask until the screen is unlocked.
 - **WiFi**: used only for map downloads, live tiles, updates, the

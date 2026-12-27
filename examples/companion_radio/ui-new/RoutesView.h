@@ -9,7 +9,7 @@
 // is left (or how far off) as its header. Leaving it keeps the guide going:
 // the alerts come wherever you are, and the Trail map draws the route.
 //
-// Routes come from the site's Tools page over USB (MyMeshRoutes.h).
+// Routes come from the configurator or tools/solo (MyMeshRoutes.h).
 
 #if FEAT_ROUTES
 #include "../TextFit.h"
@@ -64,7 +64,7 @@ class RoutesView {
       const int y = display.listStart() + display.lineStep();
       display.drawTextCentered(display.width() / 2, y, TR("No routes"));
       display.drawTextCentered(display.width() / 2, y + display.lineStep(), TR("Load a GPX from"));
-      display.drawTextCentered(display.width() / 2, y + 2 * display.lineStep(), TR("the site over USB"));
+      display.drawTextCentered(display.width() / 2, y + 2 * display.lineStep(), TR("the configurator"));
       return 5000;
     }
     int mq_delay = 0;

@@ -297,7 +297,7 @@ void UITask::buildGallery() {
       listRow(list, title, sub, onGalleryRoute, (void*)(intptr_t)s);
     }
     if (lv_obj_get_child_count(list) == 0)
-      noteLabel(list, TR("No routes yet. Put a .gpx in /routes on the card, or send one over USB from the Solo site."), THEME_FONT_BODY);
+      noteLabel(list, TR("No routes yet. Put a .gpx in /routes on the card, or send one from the configurator."), THEME_FONT_BODY);
     if (card) {
       routemap::scanGpx();
       if (routemap::s_gpx_n) {

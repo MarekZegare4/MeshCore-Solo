@@ -10,7 +10,7 @@ them changes.
 
 What one button can't do comfortably (typing long messages, putting Home's
 pages in order, writing a melody) the
-[configurator](./configurator.md) does over USB.
+[configurator](./configurator.md) does, over USB or Bluetooth.
 
 ## Presses
 

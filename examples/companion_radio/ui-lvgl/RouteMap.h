@@ -161,7 +161,7 @@ void UITask::routesPopup() {
     listRow(list, title, sub, onPlannedRouteRow, (void*)(intptr_t)s);
   }
   if (lv_obj_get_child_count(list) == 0)
-    noteLabel(list, TR("No routes yet. Import a GPX from the SD card, or send one over USB from the Solo site's tools."));
+    noteLabel(list, TR("No routes yet. Import a GPX from the SD card, or send one from the configurator."));
   listRow(group(list, nullptr), i18n::Join(LV_SYMBOL_SD_CARD "  ", TR("Import GPX")), TR("From the card: /routes or its top folder"), onRouteImportList, nullptr);
 }
 

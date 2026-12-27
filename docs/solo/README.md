@@ -17,11 +17,12 @@ still connects as with the stock firmware, over Bluetooth or USB.
   computer to follow, waypoints, a compass,
   navigate to any node, waypoint or shared location, live location sharing
   and a geofence alert (Locator).
-- **Nearby nodes**: who's around, signal and distance, ping, and remote
-  admin of your repeaters and rooms.
-- **Tools**: clock with alarm, timer and stopwatch, a remote bot that answers
+- **Nearby nodes**: who's around, signal and distance, ping, a node's
+  status, the neighbours a repeater hears, and remote admin of your repeaters
+  and rooms.
+- **Tools**: clock with three alarms, timer, stopwatch, sunrise and sunset, a remote bot that answers
   commands over the mesh, repeater mode, a ringtone editor, a status screen
-  with the radio, GPS, battery and mesh counters, and
+  with the radio, GPS, battery, sensors and mesh counters, and
   [SOS](./tools.md#sos) (experimental).
 - **Screen lock** with an optional PIN.
 - **On the Wio Tracker L2**: an offline map, message history on the SD card,
@@ -64,7 +65,7 @@ history on the SD card and updates over WiFi.
 - [Hardware](./hardware.md): external keyboards and joysticks, e-ink (colour too), the MuziWorks Super IO, the Heltec T1, the Simpson board, the Wio Tracker L2's buttons, SD card and WiFi
 - [One button](./one-button.md): the whole interface from a single button
 - [Settings keys](./settings-keys.md): every setting by its console name, and what it takes
-- [Configurator](./configurator.md): settings, Home's pages, quick messages, melodies, routes and a backup, from a computer over USB
+- [Configurator](./configurator.md): settings, Home's pages, quick messages, melodies, routes, trails, chats and a backup, from a computer over USB or Bluetooth
 - [Solo in the terminal](../../tools/README.md#solo-on-a-computer): the same without a browser, offline, and a simulated device to try
 - [Coverage map](./coverage-map.md): help draw MatterMap, a map of where the mesh is heard (Wio Tracker L2, voluntary)
 

@@ -5179,8 +5179,8 @@ msgid "  -  following"
 msgstr "  -  aktywna"
 
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:300
-msgid "No routes yet. Put a .gpx in /routes on the card, or send one over USB from the Solo site."
-msgstr "Brak tras. Wrzuć .gpx do /routes na karcie albo wyślij przez USB ze strony Solo."
+msgid "No routes yet. Put a .gpx in /routes on the card, or send one from the configurator."
+msgstr "Brak tras. Wrzuć .gpx do /routes na karcie albo wyślij z konfiguratora."
 
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:304
 msgid "GPX ON THE CARD - TAP TO IMPORT"
@@ -5558,7 +5558,7 @@ msgstr "Brak mapy na karcie SD"
 msgid "No map tiles for this area"
 msgstr "Brak kafelków mapy dla tego obszaru"
 
-#: examples/companion_radio/ui-lvgl/HomeScreen.h:994
+#: examples/companion_radio/ui-lvgl/HomeScreen.h:1015
 msgid "time not synced"
 msgstr "czas niezsynchronizowany"
 
@@ -7394,8 +7394,8 @@ msgid "Default - always relayed"
 msgstr "Domyślny - zawsze przekazywany"
 
 #: examples/companion_radio/ui-lvgl/RouteMap.h:164
-msgid "No routes yet. Import a GPX from the SD card, or send one over USB from the Solo site's tools."
-msgstr "Brak tras. Zaimportuj GPX z karty SD albo wyślij przez USB z narzędzi strony Solo."
+msgid "No routes yet. Import a GPX from the SD card, or send one from the configurator."
+msgstr "Brak tras. Zaimportuj GPX z karty SD albo wyślij z konfiguratora."
 
 #: examples/companion_radio/ui-lvgl/RouteMap.h:165
 #: examples/companion_radio/ui-lvgl/RouteMap.h:193
@@ -10524,11 +10524,11 @@ msgstr "Brak tras"
 
 #: examples/companion_radio/ui-new/RoutesView.h:66
 msgid "Load a GPX from"
-msgstr "Wgraj GPX ze"
+msgstr "Wgraj GPX z"
 
 #: examples/companion_radio/ui-new/RoutesView.h:67
-msgid "the site over USB"
-msgstr "strony przez USB"
+msgid "the configurator"
+msgstr "konfiguratora"
 
 #: examples/companion_radio/ui-new/RoutesView.h:99
 #: examples/companion_radio/ui-new/TrailScreen.h:363

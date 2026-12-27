@@ -5138,7 +5138,7 @@ msgid "  -  following"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:300
-msgid "No routes yet. Put a .gpx in /routes on the card, or send one over USB from the Solo site."
+msgid "No routes yet. Put a .gpx in /routes on the card, or send one from the configurator."
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:304
@@ -5517,7 +5517,7 @@ msgstr ""
 msgid "No map tiles for this area"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/HomeScreen.h:994
+#: examples/companion_radio/ui-lvgl/HomeScreen.h:1015
 msgid "time not synced"
 msgstr ""
 
@@ -7321,7 +7321,7 @@ msgid "Default - always relayed"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/RouteMap.h:164
-msgid "No routes yet. Import a GPX from the SD card, or send one over USB from the Solo site's tools."
+msgid "No routes yet. Import a GPX from the SD card, or send one from the configurator."
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/RouteMap.h:165
@@ -10430,7 +10430,7 @@ msgid "Load a GPX from"
 msgstr ""
 
 #: examples/companion_radio/ui-new/RoutesView.h:67
-msgid "the site over USB"
+msgid "the configurator"
 msgstr ""
 
 #: examples/companion_radio/ui-new/RoutesView.h:99

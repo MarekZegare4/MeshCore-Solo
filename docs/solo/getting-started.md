@@ -20,7 +20,9 @@ A device with only its own button (a bare Heltec, the Heltec T1, the Watch13, th
 with clicks and holds: [One button](./one-button.md).
 
 The [configurator](./configurator.md) sets the device up from a computer
-over USB: settings, Home's pages, quick messages, melodies, routes, backups.
+over USB or Bluetooth: settings, Home's pages, quick messages, melodies, routes,
+backups. [A program in the terminal](./configurator.md#without-a-browser) does the
+same offline.
 
 > [!NOTE]
 > **Wio Tracker L2:** tap to open, hold for options, swipe sideways between
