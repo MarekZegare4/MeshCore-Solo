@@ -151,6 +151,9 @@
 
 extern uint32_t g_loop_passes, g_loop_busy_us;   // main.cpp
 extern volatile bool g_test_hang;
+#if defined(ESP32) && defined(BLE_PIN_CODE)
+extern uint32_t g_ble_gap_ms;   // esp32/SerialBLEInterface.cpp
+#endif
 const char* testResetReason();
 
 #if defined(NRF52_PLATFORM)
@@ -1122,6 +1125,9 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
              (unsigned long)again, (unsigned long)(t2 - t1), blocks);
     return true;
   }
+#if defined(ESP32) && defined(BLE_PIN_CODE)
+  if (!strncmp(cmd, "blegap ", 7)) { g_ble_gap_ms = atoi(cmd + 7); snprintf(reply, n, "OK"); return true; }
+#endif
   if (!strcmp(cmd, "loops")) {
     static uint32_t at_ms = 0, at_passes = 0, at_busy = 0;
     const uint32_t now = millis(), dt = now - at_ms, p = g_loop_passes - at_passes, b = g_loop_busy_us - at_busy;

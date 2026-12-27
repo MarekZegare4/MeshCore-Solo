@@ -39,18 +39,18 @@ a change goes to the device straight away.
 stays over every tab: change a setting and see what it does. Drag it by its
 bar; 1x–3x sizes it, the arrow saves the frame to Screenshots. Up to 30
 frames a second on the L1. Since Solo 2.4 the L2 sends its frames from a
-copy of the screen it keeps while the view is open, a band at a time
-between its other work (a screen in motion may show a seam between two
-bands), codes them run-length, several times smaller than the 150 KB a
-frame is, and sends nothing while the screen stays the same: a few frames
-a second while it changes. Anything else
-asked of the device goes first.
+copy of the screen it keeps while the view is open, between its other work
+(a screen in motion may show a seam), codes them run-length, several times
+smaller than the 150 KB a frame is, and sends nothing while the screen stays
+the same. Since Solo 2.6 it sends only what changed since the last frame:
+over USB 12 or so a second while a list is dragged, 4 while a map is.
+Anything else asked of the device goes first.
 
 Since Solo 2.4 the device can be used from it with a pad of arrows, OK,
 Back, Home and Menu (and the keyboard's arrows, **Enter**, **Esc**; **Shift**
 or holding a button for a long press) -- a device with one button too: its
 screen works as with a CardKB while you do, and as before once its button
-is pressed again. On the L2 you tap and drag on the screen itself. A locked screen stays locked: its PIN is asked as on the device.
+is pressed again. On the L2 you tap and drag on the screen itself (since Solo 2.6 it follows the pointer as it moves). A locked screen stays locked: its PIN is asked as on the device.
 
 ### Clock
 

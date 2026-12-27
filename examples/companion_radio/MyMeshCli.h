@@ -542,15 +542,15 @@ void MyMesh::cliStreamOpts(const char* tag) {
 
 // From loop(): what the links take now of the settings asked for.
 void MyMesh::optsPump() {
-  const int prev_target = _serial->replyTarget();
   for (OptsStream& s : _opts_streams) {
     if (!s.active) continue;
     if (s.target >= 0 && !_serial->isTargetUsable(s.target)) { s.active = false; continue; }   // its link turned off
+    const int prev_target = _serial->replyTarget();
     _serial->setReplyTarget(s.target);
     for (int n = 0; s.active && n < OPTS_FRAMES_PER_LOOP && _serial->canWriteFrame(); n++)
       if (!optsNextFrame(s)) s.active = false;
+    _serial->setReplyTarget(prev_target);
   }
-  _serial->setReplyTarget(prev_target);
 }
 
 // The stream's next frame, out. False: that was the last, or it didn't go.

@@ -451,6 +451,18 @@ bool UITask::cliCommand(const char* command, char* reply, int n) {
   // The device driven from the configurator's live view (or the console):
   // "input" says how ("> touch"); a locked screen stays locked.
   if (!strcmp(command, "input")) { snprintf(reply, n, "> touch"); return true; }
+  // "touch <x> <y>": the finger there, put down or moved; "touch up": lifted.
+  if (!strncmp(command, "touch ", 6)) {
+    int x, y;
+    if (!strcmp(command + 6, "up")) lvport::ledTouchUp();
+    else if (sscanf(command + 6, "%d %d", &x, &y) != 2) { snprintf(reply, n, "Error: touch x y, touch up"); return true; }
+    else {
+      if (!_display || !_display->isOn()) wake();
+      lvport::ledTouch(constrain(x, 0, 319), constrain(y, 0, 239));
+    }
+    snprintf(reply, n, "OK");
+    return true;
+  }
   // "tap <x> <y> [ms]" (a hold: ms, 600 and over), "swipe <x0> <y0> <x1> <y1> [ms]": a
   // finger on the screen (320x240, landscape), as the panel would report it.
   if (!strncmp(command, "tap ", 4) || !strncmp(command, "swipe ", 6)) {

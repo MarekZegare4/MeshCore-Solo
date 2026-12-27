@@ -129,6 +129,7 @@
 #define RESP_CODE_SCREENSHOT          0x7E  // reply to CMD_GET_SCREENSHOT (Solo; 29 is upstream's CLI reply)
 #define SCREENSHOT_TYPE_RGB565          2   // display_type of a colour screen's frame
 #define SCREENSHOT_TYPE_RGB565_RLE      3   // the same, run-length coded (MyMeshScreenshot.h)
+#define SCREENSHOT_TYPE_RGB565_DELTA    5   // what changed since the last one (ShotDelta.h)
 #define SCREENSHOT_UNCHANGED         0xFF   // no frame: nothing new since the last (asked for with bit 1)
 #endif
 
@@ -2989,8 +2990,10 @@ void MyMesh::handleCmdFrame(size_t len) {
     handleTrailCommand(cmd_frame, len);
 #ifdef ENABLE_SCREENSHOT
   } else if (cmd_frame[0] == CMD_GET_SCREENSHOT) {
-    // bit 0: the host takes RLE; bit 1: "unchanged" too (it has a frame)
-    handleScreenshotRequest(len > 1 && (cmd_frame[1] & 1), len > 1 && (cmd_frame[1] & 2));
+    // bit 0: the host takes RLE; bit 1: "unchanged" too (it has the last frame,
+    // whole); bit 2: and one of only what changed
+    const uint8_t takes = len > 1 ? cmd_frame[1] : 0;
+    handleScreenshotRequest(takes & 1, takes & 2, takes & 4);
 #endif
   } else {
     writeErrFrame(ERR_CODE_UNSUPPORTED_CMD);

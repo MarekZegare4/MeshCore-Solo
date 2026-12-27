@@ -292,6 +292,7 @@ failed, so it can stand in a script.
 | `map-layers` | (L2) The map's layers from the card's /sdcard/layers.txt (map/MapLayers.h), written with the built-in ones when it isn't there. |
 | `lang-pack` | A language pack (Polish, made from po/pl.po) put on: the screen in it, the console English; then the device as it was (its own pack made again from its .po). |
 | `screenshot` | The screen over USB as a PNG, not all black. |
+| `live-view` | The screen as the configurator's live view asks for it (2.6): "nothing changed" while it stays put, a colour screen's frames as what changed since the last; each the same picture as a whole one asked for beside it. |
 | `loops` | How often loop() runs and how busy it is, screen on and off: the firmware's own measure of what it wakes for (no current meter needed). |
 | `keys` | Keys move the UI: Home, its context menu opened and closed. |
 | `hwcheck` | Tools > Hardware test (-D SOLO_HWTEST) run through with nobody at the device: a key answers the first question yes, the rest time out as no; then `hwcheck`'s line, its file written and read back on every filesystem. |
@@ -374,6 +375,7 @@ from [`ui-core/TestHooks.h`](../examples/companion_radio/ui-core/TestHooks.h):
 | `mem` | `> <free heap>,<total>,<stack free>,<seconds since boot>` |
 | `lastdm`, `lastch` | The newest direct message (`> in\|out,<prefix>,<ack>,<text>`), channel post (`> <channel>,<text>`) |
 | `loops` | `> <loop passes a second>,<busy %>,<seconds>` since the last ask |
+| `blegap <ms>` | ESP32: at least so long between two frames over Bluetooth |
 | `nap battery`, `nap usb` | ui-new: the loop sleeps between passes as on battery, though USB is in (what `loops` measures); as ever |
 | `cov ...` | MatterMap recording (L2): `cov` its state; `cov on\|off`, `cov auto on\|off`, `cov home <lat>,<lon> <r>`, `cov count <name>`, `cov rm <name>`, `cov clear` (in RAM, a test build's `coverage-test/` files) |
 | `screen on\|off`, `idle <screen>`, `idle` | L2: the screen woken, put off; a screen opened; `> <areas>,<pixels>` sent to the panel since the last ask (what a screen left alone redraws) |

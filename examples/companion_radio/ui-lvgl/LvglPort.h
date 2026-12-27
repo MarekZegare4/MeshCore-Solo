@@ -100,6 +100,19 @@ static bool shotWorthIt() { return s_drawn; }
 // in PSRAM, kept up by every flush): its frames read from that, the screen
 // not drawn again for them (UITask::shotMirror()).
 static uint16_t* s_mirror = nullptr;
+static uint16_t* s_sent = nullptr;   // the last frame the host got: the next is what differs (MyMeshScreenshot.h)
+static uint16_t* shotBuf() {
+  const size_t n = (size_t)lv_display_get_horizontal_resolution(NULL) * lv_display_get_vertical_resolution(NULL) * 2;
+#ifdef ESP32
+  return (uint16_t*)heap_caps_malloc(n, MALLOC_CAP_SPIRAM);
+#else
+  return (uint16_t*)malloc(n);
+#endif
+}
+static void shotBufsFree() {
+  free(s_mirror); free(s_sent);
+  s_mirror = s_sent = nullptr;
+}
 static uint32_t s_mirror_ms = 0;   // when it was last read
 static void shotCopy(const lv_area_t* a, const uint8_t* px) {
   if (!s_shot || a->y1 < s_shot_y0 || a->y2 >= s_shot_y0 + s_shot_h) s_drawn = true;   // past the band: not in the screenshot
@@ -180,6 +193,41 @@ static void forgetWifi(int i) {
 // Network for map downloads: state of the link, and one HTTP GET at a time.
 enum NetState { NET_OFF, NET_CONNECTING, NET_UP, NET_FAILED };
 static const int WIFI_SCAN_MAX = 20;
+
+// A finger from the console ("tap", "swipe": the configurator's live view,
+// tools/hwtest.py): pressed from (x0,y0), sliding to (x1,y1) over `ms`, then lifted.
+struct FakeTouch { int16_t x0, y0, x1, y1; uint32_t t0, ms; bool on; };
+static FakeTouch s_fake = {};
+static void fakeTouch(int x0, int y0, int x1, int y1, uint32_t ms) {
+  s_fake = { (int16_t)x0, (int16_t)y0, (int16_t)x1, (int16_t)y1, (uint32_t)millis(), ms ? ms : 1, true };
+}
+// The same, led point by point ("touch <x> <y>", "touch up"): the live view's
+// finger as it moves. Lifted by itself when nothing more comes (the page gone).
+static const uint32_t LED_TOUCH_MS = 1500;
+struct LedTouch { int16_t x, y; uint32_t t; bool down, seen, lift; };
+static LedTouch s_led = {};
+static void ledTouch(int x, int y) { s_led = { (int16_t)x, (int16_t)y, (uint32_t)millis(), true, false, false }; }
+static void ledTouchUp() { s_led.lift = true; }   // once LVGL has seen its last point
+// What of these is on the screen, for LVGL; false: the panel's own finger counts.
+static bool fakeFinger(lv_indev_data_t* data) {
+  if (s_fake.on) {
+    const uint32_t t = millis() - s_fake.t0;
+    s_fake.on = t < s_fake.ms;
+    data->state = s_fake.on ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    if (!s_fake.on) return true;
+    data->point.x = s_fake.x0 + (int32_t)(s_fake.x1 - s_fake.x0) * (int32_t)t / (int32_t)s_fake.ms;
+    data->point.y = s_fake.y0 + (int32_t)(s_fake.y1 - s_fake.y0) * (int32_t)t / (int32_t)s_fake.ms;
+    return true;
+  }
+  if (!s_led.down) return false;
+  s_led.down = !(s_led.lift && s_led.seen) && millis() - s_led.t <= LED_TOUCH_MS;
+  data->state = s_led.down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+  if (!s_led.down) return true;
+  s_led.seen = true;
+  data->point.x = s_led.x;
+  data->point.y = s_led.y;
+  return true;
+}
 
 #if defined(SEEED_WIO_TRACKER_L2)
 // LovyanGFX device (NV3031B QSPI panel + GT911 touch) from WioTrackerL2Display.
@@ -286,26 +334,10 @@ static void flushWait(lv_display_t* disp) {
 // one press sliding from key to key (the first key lost, or a scroll begun).
 // A new finger (the panel's track id) is a release, then a press of its own.
 static int16_t s_touch_id = -1;   // the finger reported, -1 none
-// A finger from the console ("tap", "swipe": the configurator's live view,
-// tools/hwtest.py): pressed from (x0,y0), sliding to (x1,y1) over `ms`, then lifted.
-struct FakeTouch { int16_t x0, y0, x1, y1; uint32_t t0, ms; bool on; };
-static FakeTouch s_fake = {};
-static void fakeTouch(int x0, int y0, int x1, int y1, uint32_t ms) {
-  s_fake = { (int16_t)x0, (int16_t)y0, (int16_t)x1, (int16_t)y1, millis(), ms ? ms : 1, true };
-}
 static void touchCb(lv_indev_t* indev, lv_indev_data_t* data) {
   (void)indev;
-  if (s_fake.on) {
-    const uint32_t t = millis() - s_fake.t0;
-    if (t >= s_fake.ms) {
-      s_fake.on = false;
-      data->state = LV_INDEV_STATE_RELEASED;
-      return;
-    }
-    cpuSlow(false);
-    data->state = LV_INDEV_STATE_PRESSED;
-    data->point.x = s_fake.x0 + (int32_t)(s_fake.x1 - s_fake.x0) * (int32_t)t / (int32_t)s_fake.ms;
-    data->point.y = s_fake.y0 + (int32_t)(s_fake.y1 - s_fake.y0) * (int32_t)t / (int32_t)s_fake.ms;
+  if (fakeFinger(data)) {
+    if (data->state == LV_INDEV_STATE_PRESSED) cpuSlow(false);
     return;
   }
   lgfx::touch_point_t tp;
@@ -1090,26 +1122,9 @@ static void flushCb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map) 
   lv_display_flush_ready(disp);
 }
 
-// A made-up finger, as the board's port has it: `tap` and `swipe` (cliCommand()).
-struct FakeTouch { int16_t x0, y0, x1, y1; uint32_t t0, ms; bool on; };
-static FakeTouch s_fake = {};
-static void fakeTouch(int x0, int y0, int x1, int y1, uint32_t ms) {
-  s_fake = { (int16_t)x0, (int16_t)y0, (int16_t)x1, (int16_t)y1, (uint32_t)millis(), ms ? ms : 1, true };
-}
 static void touchCb(lv_indev_t* indev, lv_indev_data_t* data) {
   (void)indev;
-  if (s_fake.on) {
-    const uint32_t t = millis() - s_fake.t0;
-    if (t >= s_fake.ms) {
-      s_fake.on = false;
-      data->state = LV_INDEV_STATE_RELEASED;
-      return;
-    }
-    data->state = LV_INDEV_STATE_PRESSED;
-    data->point.x = s_fake.x0 + (int32_t)(s_fake.x1 - s_fake.x0) * (int32_t)t / (int32_t)s_fake.ms;
-    data->point.y = s_fake.y0 + (int32_t)(s_fake.y1 - s_fake.y0) * (int32_t)t / (int32_t)s_fake.ms;
-    return;
-  }
+  if (fakeFinger(data)) return;
   const SimLcdDisplay::Touch& t = SimLcdDisplay::touchState();
   if (s_swallow) {
     if (!t.down) s_swallow = false;

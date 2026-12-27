@@ -1134,6 +1134,48 @@ def t_screenshot(d, out):
 
 # ── With the test hooks (a --flash build) ──────────────────────────────────
 
+@test("live-view")
+def t_live_view(d, out):
+    """The screen as the configurator's live view asks for it (2.6): "nothing
+    changed" while it stays put, a colour screen's frames as what changed since
+    the last; each the same picture as a whole one asked for beside it."""
+    first = read_screen(d.dev, live=True)
+    if first is None:
+        raise Skip("no screenshot (old firmware, or the phone app holds it)")
+    if d.knows("idle"):
+        d.cli.run("idle settings")   # the L2: a list to drag
+    same = 0
+    last = first
+    how = d.cli.run("input")
+    moves = {"> touch": ["swipe 160 180 160 80 500", "swipe 160 80 160 180 500"],
+             "> keys": ["key right", "key left"], "> button": ["btn click"]}.get(how, [])
+    frames, checked, end = 0, 0, time.time() + 12
+    k = 0
+    while time.time() < end:
+        if moves and k % 25 == 0:
+            d.cli.run(moves[k // 25 % len(moves)])
+        k += 1
+        now = read_screen(d.dev, live=True, last=last)
+        check(now is not None, f"no frame after {frames}")
+        same += now is last
+        frames += now is not last
+        last = now
+        if k % 25 == 24:   # come to rest: against a whole frame, before and after the same
+            time.sleep(0.8)
+            last = read_screen(d.dev, live=True, last=last)
+            a = read_screen(d.dev)
+            b = read_screen(d.dev)
+            if a[4] == b[4]:
+                check(last[4] == a[4], f"after {frames} frames the live view is not the screen")
+                checked += 1
+            last = read_screen(d.dev, live=True)
+    if d.knows("idle"):
+        d.cli.run("idle home")
+    check(checked > 0, "the screen never came to rest")
+    check(same > 0, "never \"nothing changed\"")
+    return f"{frames} new frames, {same} times nothing changed, {checked} times the same as a whole one"
+
+
 @test("loops")
 def t_loops(d, out):
     """How often loop() runs and how busy it is, screen on and off: the

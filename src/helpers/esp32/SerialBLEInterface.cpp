@@ -254,7 +254,12 @@ size_t SerialBLEInterface::writeFrame(const uint8_t src[], size_t len) {
   return 0;
 }
 
+#ifdef SOLO_TEST_HOOKS
+uint32_t g_ble_gap_ms = 60;   // "blegap <ms>" (TestHooks.h): other spacings tried on a real link
+#define  BLE_WRITE_MIN_INTERVAL   g_ble_gap_ms
+#else
 #define  BLE_WRITE_MIN_INTERVAL   60
+#endif
 
 bool SerialBLEInterface::isWriteBusy() const {
   return millis() < _last_write + BLE_WRITE_MIN_INTERVAL;   // still too soon to start another write?

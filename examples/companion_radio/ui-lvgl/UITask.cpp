@@ -320,8 +320,7 @@ static constexpr uint32_t SOS_HOLD_MS = 5000;    // the top button held: the SOS
 static void neighboursPoll(UiCore& core, bool imperial);   // NeighboursView.h
 void UITask::loop() {
   if (lvport::s_mirror && millis() - lvport::s_mirror_ms > 60000) {   // the live view gone
-    free(lvport::s_mirror);
-    lvport::s_mirror = nullptr;
+    lvport::shotBufsFree();
   }
   lvport::deleteDue();   // screens and popups closed last pass, asleep or not
   pollConnection();
@@ -1259,22 +1258,23 @@ const uint16_t* UITask::shotMirror(int& w, int& h) {
   w = lv_display_get_horizontal_resolution(d);
   h = lv_display_get_vertical_resolution(d);
   if (!lvport::s_mirror) {
-#ifdef ESP32
-    lvport::s_mirror = (uint16_t*)heap_caps_malloc((size_t)w * h * 2, MALLOC_CAP_SPIRAM);
-#else
-    lvport::s_mirror = (uint16_t*)malloc((size_t)w * h * 2);
-#endif
+    lvport::s_mirror = lvport::shotBuf();
     if (!lvport::s_mirror) return nullptr;
     int bw, bh;
     if (!captureBands(bw, bh, false, [](void*, int, int, const uint16_t*) {}, nullptr)) {
-      free(lvport::s_mirror);
-      lvport::s_mirror = nullptr;
+      lvport::shotBufsFree();
       return nullptr;
     }
   }
   lvport::s_mirror_ms = millis();
   lvport::s_drawn = false;   // what's on the panel is in this screenshot
   return lvport::s_mirror;
+}
+
+uint16_t* UITask::shotSent(bool& fresh) {
+  fresh = !lvport::s_sent;
+  if (fresh) lvport::s_sent = lvport::shotBuf();
+  return lvport::s_sent;
 }
 
 // The screen, written to the card as a 24-bit BMP: /sdcard/screenshots/scr_NNNN.bmp.

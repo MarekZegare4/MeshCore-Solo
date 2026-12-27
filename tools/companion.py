@@ -325,11 +325,36 @@ def un_rle(d):
     return bytes(o)
 
 
-def read_screen(dev, rle=False, cmd=CMD_GET_SCREENSHOT, code=RESP_SCREENSHOT, timeout=8.0):
+def un_delta(d, last):
+    """ShotDelta.h: what changed since the frame `last` (RGB565 bytes); the new one."""
+    o, i, out = 0, 0, bytearray(last)
+    while i < len(d):
+        c = d[i]
+        i += 1
+        if c < 0x80:
+            n = 2 * (c + 1)
+            out[o:o + n] = d[i:i + n]
+            i += n
+        elif c < 0xC0:
+            n = 2 * (c - 0x7E)
+            out[o:o + n] = d[i:i + 2] * (c - 0x7E)
+            i += 2
+        elif c < 0xFF:
+            n = 2 * (c - 0xBF)
+        else:
+            n = 2 * struct.unpack_from("<H", d, i)[0]
+            i += 2
+        o += n
+    return bytes(out)
+
+
+def read_screen(dev, rle=False, cmd=CMD_GET_SCREENSHOT, code=RESP_SCREENSHOT, timeout=8.0, live=False, last=None):
     """(type, rotation, w, h, bytes) of the screen (screenshot.py makes a picture
     of it), or None without screenshots. rle: asked for RLE (2.4), which a colour
-    screen answers as type 3 -- returned decoded, as type 2."""
-    dev.send(bytes([cmd, 1] if rle else [cmd]))
+    screen answers as type 3 -- returned decoded, as type 2. live (2.6): asked as
+    the configurator's live view does, `last` the answer before: when the screen
+    is still the same, that again."""
+    dev.send(bytes([cmd, 5 | (2 if last else 0)] if live else [cmd, 1] if rle else [cmd]))
     parts, total, w = {}, None, None
     end = time.time() + timeout
     while time.time() < end:
@@ -340,6 +365,8 @@ def read_screen(dev, rle=False, cmd=CMD_GET_SCREENSHOT, code=RESP_SCREENSHOT, ti
             return None   # no screenshots here
         if f[0] != code or len(f) < SHOT_HEADER:
             continue
+        if f[1] == 0xFF and last:
+            return last
         fw, fh, idx, n = struct.unpack_from("<HHHH", f, 3)
         if idx == 0:
             parts, total, w, h, kind, rot = {}, None, fw, fh, f[1], f[2]
@@ -352,5 +379,7 @@ def read_screen(dev, rle=False, cmd=CMD_GET_SCREENSHOT, code=RESP_SCREENSHOT, ti
             buf = b"".join(parts[i] for i in sorted(parts))
             if kind == 3:
                 buf, kind = un_rle(buf), 2
+            elif kind == 5:
+                buf, kind = un_delta(buf, last[4]), 2
             return kind, rot, w, h, buf
     return None

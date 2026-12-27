@@ -525,7 +525,7 @@ class Pictures(unittest.TestCase):
 class HwTest(ToolsTest):
     PARTS = [
         "identity,unknown-command,batch,radio,clock,optsall,settings,buzzer,pages,quick-messages,melodies,waypoints,routes,"
-        "key-backup,scopes,storage-room,contacts-prune,lang-pack,screenshot,keys,gps-fake,app-start,contacts,channels,"
+        "key-backup,scopes,storage-room,contacts-prune,lang-pack,screenshot,live-view,keys,gps-fake,app-start,contacts,channels,"
         "device-stats,tuning,other-params,settings-persist,time-zone",
         "history-scroll,screens",
         "screen-tour,compass",

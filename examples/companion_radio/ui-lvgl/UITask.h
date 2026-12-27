@@ -74,6 +74,9 @@ public:
   // The panel as it is (w x h RGB565), kept up from then on; null without the
   // memory. Let go after a minute unread (loop()).
   const uint16_t* shotMirror(int& w, int& h);
+  // The last frame sent, as big, let go with it; null without the memory.
+  // fresh: new just now, nothing in it.
+  uint16_t* shotSent(bool& fresh);
 #define UI_SCREENSHOT_RGB565 1
 
   // UiCoreHost

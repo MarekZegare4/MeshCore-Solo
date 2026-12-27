@@ -1273,4 +1273,87 @@ TEST(LvglScreens, AWaypointsWindowStaysWithIt) {
   });
 }
 
+// ── The configurator's live view ──────────────────────────────────────────────
+
+// Frames asked for as the live view does (bit 0 RLE, 1 the last one came
+// whole, 2 what changed): put together, always the panel.
+struct LiveView {
+  std::vector<uint16_t> px;
+  int bytes = 0;
+  uint8_t ask(uint8_t flags) {
+    std::vector<uint8_t> d;
+    uint8_t type = 0;
+    roundTrip({ 0x7E, flags }, [&](const Frame& f) {
+      if (f[0] != 0x7E) return false;
+      type = f[1];
+      d.insert(d.end(), f.begin() + 11, f.end());
+      return (f[7] | f[8] << 8) + 1 == (f[9] | f[10] << 8);
+    });
+    bytes = (int)d.size();
+    if (type == 0xFF) return type;
+    if (type != 5) px.clear();
+    size_t o = 0;
+    for (size_t i = 0; i < d.size();) {
+      const uint8_t c = d[i++];
+      auto two = [&] { const uint16_t v = d.at(i) | d.at(i + 1) << 8; i += 2; return v; };
+      if (type == 3) {
+        if (c < 128) for (int k = 0; k <= c; k++) px.push_back(two());
+        else px.insert(px.end(), c - 127, two());
+      } else if (c < 0x80) for (int k = 0; k <= c; k++) px.at(o++) = two();
+      else if (c < 0xC0) { const uint16_t v = two(); for (int k = 0; k < c - 0x7E; k++) px.at(o++) = v; }
+      else o += c < 0xFF ? c - 0xBF : two();
+    }
+    return type;
+  }
+  bool same() const { return px.size() == 320 * 240 && std::equal(px.begin(), px.end(), &display.px[0]); }
+};
+
+TEST(LvglScreens, TheLiveViewIsTheScreen) {
+  with("live", [] {
+    openScreen("settings");
+    LiveView v;
+    EXPECT_EQ(v.ask(5), 3);
+    EXPECT_TRUE(v.same());
+    const int whole = v.bytes;
+    EXPECT_EQ(v.ask(7), 0xFF);
+    tap("Radio");
+    EXPECT_EQ(v.ask(7), 5);
+    EXPECT_TRUE(v.same()) << "the page opened";
+    openScreen("settings");
+    EXPECT_EQ(v.ask(5), 3) << "the last one lost on the way: whole again";
+    EXPECT_TRUE(v.same());
+
+    // A finger led down the list: the list goes with it, frame after frame.
+    auto y = [] { int x, at = -1; where("Radio", x, at); return at; };
+    const int from = y();
+    ASSERT_GT(from, 0);
+    int least = whole;
+    for (int k = 0; k <= 8; k++) {
+      ASSERT_EQ(cli("touch 160 " + std::to_string(200 - 5 * k)), "OK");
+      pass(100, 20);
+      v.ask(7);
+      if (k) least = std::min(least, v.bytes);
+      EXPECT_TRUE(v.same()) << "led by " << 5 * k;
+    }
+    EXPECT_LT(y(), from - 15) << "the list didn't follow the finger";
+    EXPECT_LT(least, whole);
+    ASSERT_EQ(cli("touch up"), "OK");
+    pass(800, 20);
+
+    // Put down and lifted between two of LVGL's looks: still a tap.
+    int x, at;
+    openScreen("settings");
+    ASSERT_TRUE(where("Radio", x, at));
+    cli("touch " + std::to_string(x) + " " + std::to_string(at));
+    cli("touch up");
+    pass(800, 20);
+    EXPECT_FALSE(there("Bluetooth") && there("Radio") && y() == at) << "the tap was missed";
+    // The page gone with the finger down: lifted by itself.
+    openScreen("settings");
+    cli("touch 160 120");
+    pass(3000, 20);
+    EXPECT_EQ(lv_indev_get_state(lv_indev_get_next(NULL)), LV_INDEV_STATE_RELEASED);
+  });
+}
+
 FIRMWARE_TEST_MAIN_NO_DEVICE()
