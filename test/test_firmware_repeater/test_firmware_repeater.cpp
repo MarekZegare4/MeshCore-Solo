@@ -56,7 +56,10 @@ const uint8_t TXT = PAYLOAD_TYPE_TXT_MSG, GRP = PAYLOAD_TYPE_GRP_TXT;
 
 class Repeater : public ::testing::Test {
 protected:
-  void SetUp() override { ASSERT_EQ(cli("set repeater on"), "OK"); }
+  void SetUp() override {
+    ASSERT_EQ(cli("set repeater.network Current"), "OK");   // as TearDown leaves it, for the first test too
+    ASSERT_EQ(cli("set repeater on"), "OK");
+  }
   void TearDown() override {
     for (const char* k : { "repeater off", "repeater.skip.adverts off", "repeater.max.hops Off", "repeater.yield Off", "repeater.min.snr Off",
                            "repeater.skip.dups off", "repeater.network Current" })
