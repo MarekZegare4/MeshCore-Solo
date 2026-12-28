@@ -1063,6 +1063,10 @@ void UITask::refreshStatusBar() {
     default:
       snprintf(batt, sizeof(batt), "%s", icon);
   }
+  if (!mv) {   // not read (yet): unknown, not empty
+    icon = "--";
+    snprintf(batt, sizeof(batt), "%s", icon);
+  }
   setText(_status_batt, batt);
   const bool chg = _board->isExternalPowered();
   if (_hdr_clock) {   // the title bar's: the time over the battery, green on the charger

@@ -4,6 +4,7 @@
 
 #include "../firmware/Traces.h"
 #include "../firmware/Touch.h"
+#include "SimMainBoard.h"
 #include "SimSensorManager.h"
 #include "../firmware/Walks.h"
 
@@ -933,6 +934,25 @@ TEST(LvglScreens, HomeShowsWhatIsSetElsewhere) {
     pass(1500, 20);
     EXPECT_TRUE(there("Public"));
   });
+}
+
+// No battery reading (the L2 now and then started without one): unknown, not
+// empty, and shown once there is one.
+TEST(LvglScreens, ABatteryNotReadIsNotEmpty) {
+  SimMainBoard::setBattMilliVolts(0);
+  with("battery not read", [] {
+    openScreen("home");
+    EXPECT_FALSE(there(LV_SYMBOL_BATTERY_EMPTY));
+    ASSERT_EQ(cli("set batt.display Percent"), "OK");
+    pass(1500, 20);
+    EXPECT_FALSE(there("0%"));
+    EXPECT_TRUE(there("--"));
+    SimMainBoard::setBattMilliVolts(4200);
+    pass(9000);
+    EXPECT_TRUE(there("100%"));
+    EXPECT_FALSE(there("--"));
+  });
+  SimMainBoard::setBattMilliVolts(4000);   // its usual one
 }
 
 // Clock > Daylight: the times, a day on and back to today, no position, the far

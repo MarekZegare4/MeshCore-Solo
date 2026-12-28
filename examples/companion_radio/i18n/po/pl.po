@@ -917,7 +917,7 @@ msgstr "Kurs GPS"
 
 #: examples/companion_radio/ui-core/CompassView.h:81
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:371
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1176
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1180
 msgid "Waiting for a GPS fix"
 msgstr "Czekam na pozycję GPS"
 
@@ -2133,7 +2133,7 @@ msgstr "Pokoje"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:529
 #: examples/companion_radio/ui-core/SettingsSchema.h:554
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:709
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:710
 #: examples/companion_radio/ui-lvgl/NodesView.h:420
 #: examples/companion_radio/ui-new/StatusScreen.h:312
 #: examples/companion_radio/ui-new/StatusScreen.h:493
@@ -3512,7 +3512,7 @@ msgstr "Później"
 #: examples/companion_radio/ui-lvgl/BatteryScreen.h:227
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:542
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:470
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:689
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:690
 #: examples/companion_radio/ui-lvgl/NavMap.h:1210
 #: examples/companion_radio/ui-new/BatteryCurveScreen.h:71
 #: examples/companion_radio/ui-new/StatusScreen.h:613
@@ -4306,7 +4306,7 @@ msgstr "Wysłano %s: %ld wierszy, %ld obszarów"
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:355
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:438
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:105
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1329
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1333
 msgid "Out of memory"
 msgstr "Brak pamięci"
 
@@ -4442,7 +4442,7 @@ msgstr "Dotknij ponownie, by usunąć"
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:356
 #: examples/companion_radio/ui-lvgl/MapAreas.h:330
 #: examples/companion_radio/ui-lvgl/MapScreen.h:1950
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1282
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1286
 msgid "No SD card"
 msgstr "Brak karty SD"
 
@@ -4461,7 +4461,7 @@ msgstr "Tam, gdzie teraz jesteś"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:371
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:389
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1154
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1158
 #: examples/companion_radio/ui-new/UITask.cpp:2463
 msgid "No GPS on this device"
 msgstr "To urządzenie nie ma GPS"
@@ -5092,61 +5092,61 @@ msgstr "Hash ścieżki"
 msgid "Trend over 3 h: %s"
 msgstr "Trend z 3 godz.: %s"
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:635
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:636
 msgid "On USB power: no estimate while charging"
 msgstr "Na zasilaniu USB: brak prognozy podczas ładowania"
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:636
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:637
 msgid "Time left: after 30 min on battery"
 msgstr "Pozostały czas: po 30 min na baterii"
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:637
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:638
 msgid "Time left: no drain to measure"
 msgstr "Pozostały czas: rozładowanie zbyt małe do pomiaru"
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:638
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:639
 #, c-format
 msgid "About %s left, at %d.%d %% an hour"
 msgstr "Zostało ok. %s, %d,%d %% na godzinę"
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:640
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:641
 #, c-format
 msgid "%d dBm"
 msgstr "%d dBm"
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:641
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:642
 #, c-format
 msgid "%.1f dB"
 msgstr "%.1f dB"
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:644
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:645
 #, c-format
 msgid "%d KB"
 msgstr "%d KB"
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:645
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:646
 #, c-format
 msgid "Largest block %d KB, lowest free %lu KB"
 msgstr "Największy blok %d KB, najmniej wolnego %lu KB"
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:689
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:690
 #: examples/companion_radio/ui-new/StatusScreen.h:613
 msgid "Reset counters?"
 msgstr "Wyzerować liczniki?"
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:689
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:690
 msgid "Zeroes packet and error counts."
 msgstr "Zeruje liczniki pakietów i błędów."
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:724
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:725
 msgid "On the bus"
 msgstr "Na magistrali"
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:724
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:725
 msgid "none reading"
 msgstr "żaden nie daje odczytu"
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:727
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:728
 msgid "The last day"
 msgstr "Ostatnia doba"
 
@@ -8623,20 +8623,20 @@ msgstr "Koniec SOS: %s"
 msgid "Live share ended"
 msgstr "Udostępnianie zakończone"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1201
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1205
 msgid "Restarting..."
 msgstr "Restart..."
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1295
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1299
 msgid "Screenshots folder full"
 msgstr "Katalog zrzutów pełny"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1299
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1329
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1303
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1333
 msgid "Couldn't save the screenshot"
 msgstr "Nie udało się zapisać zrzutu"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1346
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1350
 #, c-format
 msgid "Saved scr_%04d.bmp"
 msgstr "Zapisano scr_%04d.bmp"
