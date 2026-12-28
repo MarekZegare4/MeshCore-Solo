@@ -200,6 +200,14 @@ void UITask::areaBuildLayer(lv_obj_t* body) {
 
 // Map tools > Download an area (or the Nodes map's download button): the
 // frame over the middle of the view.
+void UITask::frameToView() {
+  using namespace areas;
+  const int side = keysUi() ? 20 : 70, top = keysUi() ? 12 : 30, foot = keysUi() ? 12 : 22;
+  int w = lv_obj_get_width(_map_area), h = lv_obj_get_height(_map_area) - BAR_H;
+  double scale = (double)(1 << _map_z) * mapview::TILE_PX;
+  s_fx0 = (mapview::s_left + side) / scale; s_fx1 = (mapview::s_left + w - side) / scale;
+  s_fy0 = (mapview::s_top + top) / scale;  s_fy1 = (mapview::s_top + h - foot) / scale;
+}
 void UITask::areaSelectBegin() {
   using namespace areas;
   if (_nav_overlay) navClosePopup();
@@ -208,10 +216,7 @@ void UITask::areaSelectBegin() {
   s_sel = true;
   s_show = -1;
   // Between the button columns and above the bar, the handles clear of the buttons.
-  int w = lv_obj_get_width(_map_area), h = lv_obj_get_height(_map_area) - BAR_H;
-  double scale = (double)(1 << _map_z) * mapview::TILE_PX;
-  s_fx0 = (mapview::s_left + 70) / scale; s_fx1 = (mapview::s_left + w - 70) / scale;
-  s_fy0 = (mapview::s_top + 30) / scale;  s_fy1 = (mapview::s_top + h - 22) / scale;
+  frameToView();
   int src_max = mapview::s_dl.sourceMaxZ();
   s_zmax = _map_z + 3 > src_max ? src_max : _map_z + 3;
   s_trails = lvport::trailsOn();
@@ -246,6 +251,7 @@ void UITask::areaSelectBegin() {
   lv_obj_t* go = barButton(row, i18n::Join(LV_SYMBOL_DOWNLOAD " ", TR("Get")), onGo, 10);
   lv_obj_set_flex_grow(go, 1);
   stylePrimary(go);
+  mapCrossPlace();
   areaLayout();
 }
 
@@ -256,6 +262,7 @@ void UITask::areaSelectEnd() {
   s_bar = s_info = s_zoom = s_trails_btn = nullptr;
   for (lv_obj_t* h : s_handle) if (h && _map_area) lv_obj_set_hidden(h, true);
   if (s_layer) lv_obj_invalidate(s_layer);
+  mapCrossPlace();
 }
 
 bool UITask::areaSelecting() const { return areas::s_sel; }
@@ -286,12 +293,13 @@ void UITask::areaLayout() {
   if (!s_layer || !_map_area) return;
   if (s_sel || s_show >= 0 || s_drawn) lv_obj_invalidate(s_layer);   // not a full-map redraw each refresh for nothing
   if (!s_sel) return;
+  if (keysUi()) frameToView();   // no corners to drag: the map moves and zooms under it
   double scale = (double)(1 << _map_z) * mapview::TILE_PX;
   double xs[2] = { s_fx0 * scale - mapview::s_left, s_fx1 * scale - mapview::s_left };
   double ys[2] = { s_fy0 * scale - mapview::s_top, s_fy1 * scale - mapview::s_top };
   for (int i = 0; i < 4; i++) {
     lv_obj_set_pos(s_handle[i], (int)lround(xs[i & 1]) - HANDLE / 2, (int)lround(ys[i >> 1]) - HANDLE / 2);
-    lv_obj_set_hidden(s_handle[i], false);
+    lv_obj_set_hidden(s_handle[i], keysUi());
     lv_obj_move_foreground(s_handle[i]);
   }
   if (s_bar) lv_obj_move_foreground(s_bar);

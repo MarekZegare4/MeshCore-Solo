@@ -1,0 +1,105 @@
+# Seeed MeshPager X2: what the board has and what the Solo build (the color UI, worked with the keys) supports.
+# Checked against the build by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "MeshPager X2"
+vendor = "Seeed Studio"
+variant = "meshpager-x2"
+envs = ["MeshPager_X2_companion_solo_lvgl"]
+# The framework libs of the color boards, which any other ESP32 build replaces.
+prepare = ["Wio_Tracker_L2_idf_libs"]
+sources = [
+  "https://wiki.seeedstudio.com/meshpager_x2_intro/ (schematic V1.0, pin map)",
+  "every I2C chip answered on a unit, 2026-12-28",
+]
+
+[display]
+status = "supported"
+part = "2.0 inch ST7789P3 320x240 IPS LCD on SPI2; backlight PWM on GPIO 46; power and reset on the TCA6424A"
+flags = ["DISPLAY_CLASS=MeshPagerX2Display", "EXP_PIN_LCD_EN"]
+compiles = ["src/helpers/ui/LGFXDisplay.cpp"]
+
+[input.keys]
+status = "supported"
+part = "up, down, left, right, OK on the expander (interrupt GPIO 2); Return on GPIO 0, also BOOT"
+flags = ["UI_KEYS=1", "PIN_RETURN_KEY=0", "EXP_PIN_KEY_UP", "EXP_PIN_KEY_OK"]
+
+[input.side_button]
+status = "supported"
+part = "the side button, GPIO 9, high while pressed: lock, power menu, off"
+flags = ["UI_POWER_BUTTON=1", "PIN_POWER_BTN=9"]
+
+[input.touch]
+status = "absent"
+part = "no touch panel"
+no_flags = ["UI_TOUCH=1"]
+
+[sound.speaker]
+status = "supported"
+part = "ES8311 codec (I2C 0x18 on Wire1) -> NS4150B amp (enable on the expander) -> speaker; I2S MCLK 38, BCLK 39, LRCK 40, DOUT 41"
+flags = ["BUZZER_I2S", "BUZZER_CODEC_ES8311=0x18", "BUZZER_CODEC_WIRE=Wire1", "PIN_I2S_DOUT=41", "EXP_PIN_PA_EN"]
+compiles = ["src/helpers/ui/buzzer.cpp"]
+
+[sound.microphone]
+status = "skipped"
+part = "ES7243E ADC (I2C 0x14), I2S DIN 42"
+reason = "later stage of the port (sensors and sound)"
+
+[vibration]
+status = "absent"
+part = "no motor"
+no_flags = ["PIN_VIBRATION"]
+
+[led]
+status = "absent"
+part = "none for the firmware to drive"
+
+[gps]
+status = "supported"
+part = "AG3335 (L1 + L5) on UART 43 / 44, 115200 baud; power and backup supply on the expander; its reset line left alone, PPS on GPIO 21 unused"
+flags = ["ENV_INCLUDE_GPS=1", "PIN_GPS_TX=44", "PIN_GPS_RX=43", "GPS_SKYVIEW", "EXP_PIN_GNSS_EN"]
+
+[sensors]
+status = "skipped"
+part = "LSM6DSO IMU (0x6A), BMM350 magnetometer (0x15), SPA06-003 barometer (0x77) on Wire1"
+reason = "later stage of the port (sensors and sound)"
+
+[battery]
+status = "supported"
+part = "3400 mAh charged to 4.4 V; divider 2:1 on GPIO 1, enabled from the expander; charge state on the expander, not read yet"
+flags = ["PIN_BATT_ADC=1", "EXP_PIN_BAT_ADC_EN"]
+
+[storage.flash]
+status = "supported"
+part = "32 MB: LittleFS; the partition table is the 16 MB one for now"
+flags = ["ESP32_LITTLEFS"]
+
+[storage.psram]
+status = "supported"
+part = "8 MB octal PSRAM: the mesh tables and the UI's statics"
+flags = ["BOARD_HAS_PSRAM", "MESH_IN_PSRAM=1"]
+
+[storage.sd]
+status = "supported"
+part = "microSD on SDMMC, 1 bit (power and card detect on the expander)"
+flags = ["HIST_ARCHIVE", "PIN_SDMMC_CLK=15", "PIN_SDMMC_CMD=14", "PIN_SDMMC_D0=16", "EXP_PIN_TF_EN"]
+
+[wireless.lora]
+status = "supported"
+part = "LR2021, only its sub-GHz port has an antenna; antenna switch on DIO5 / DIO6"
+flags = ["USE_LR2021", "RADIO_CLASS=CustomLR2021"]
+
+[wireless.ble]
+status = "supported"
+part = "ESP32-S3 Bluetooth LE: the phone app"
+flags = ["BLE_PIN_CODE"]
+
+[wireless.wifi]
+status = "supported"
+part = "ESP32-S3 WiFi: NTP, map tiles, OTA updates"
+flags = ["OTA_ASSET_SUFFIX"]
+
+[power]
+status = "supported"
+part = "a TCA6424A expander switches the rails; on battery the board lives on PWR_HOLD, let go to switch off"
+flags = ["TCA6424_ADDR", "EXP_PIN_PWR_HOLD", "EXP_PIN_USB_IN"]

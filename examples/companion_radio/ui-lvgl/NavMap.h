@@ -321,7 +321,7 @@ void UITask::buildNavLayers() {
 
 void UITask::buildNavControls(lv_obj_t* body) {
   // The target list opens from the bar; the left column: back, mark the spot, tools.
-  lv_obj_align(mapButton(body, UI_SYMBOL_PIN, onNavMark), LV_ALIGN_TOP_LEFT, 6, 52);
+  if (!keysUi()) lv_obj_align(mapButton(body, UI_SYMBOL_PIN, onNavMark), LV_ALIGN_TOP_LEFT, 6, 52);
 
   _nav_bar = lv_button_create(body);   // tap: the target list
   lv_obj_set_size(_nav_bar, LV_PCT(100), navmap::BAR_H);
@@ -608,7 +608,7 @@ void UITask::refreshNavBar() {
   if (!_core->course.currentLocation(lat, lon)) {
     if (navmap::s_dial) lv_obj_set_hidden(navmap::s_dial, true);
     setText(_nav_info, _core->gpsEnabled() || !_core->gpsAvailable()
-                                 ? TR("Waiting for a GPS fix...") : TR("GPS is off  -  tap the crosshair to turn it on"));
+                                 ? TR("Waiting for a GPS fix...") : byInput(TR("GPS is off  -  tap the crosshair to turn it on"), TR("GPS is off  -  OK, then Left turns it on")));
     return;
   }
   bool imperial = _prefs->units_imperial;
@@ -851,6 +851,12 @@ lv_obj_t* UITask::navTextEntry(const TextEntry& t) {
     _nav_ta = textField(panel, t.hint);
     lv_obj_set_width(_nav_ta, lv_display_get_horizontal_resolution(NULL) - 16);
     lv_obj_set_pos(_nav_ta, 8, theme::STATUS_H + 4);
+  } else if (keysUi()) {   // Return closes it: a line of title, no bar
+    navClosePopup();
+    panel = popupOpen(screen(), POP_TOP, _nav_overlay);
+    aboveLetters(panel);
+    oneLine(label(panel, t.title, THEME_FONT_BODY, theme::TEXT));
+    _nav_ta = textField(panel, t.hint);
   } else {
     panel = navPopupPanel(t.title, false);
     lv_obj_align(panel, LV_ALIGN_TOP_MID, 0, theme::STATUS_H + 4);   // above the keyboard
@@ -861,7 +867,7 @@ lv_obj_t* UITask::navTextEntry(const TextEntry& t) {
   if (t.text) lv_textarea_set_text(_nav_ta, t.text);   // before the cap: a longer stored text is shown, not wiped
   if (t.max_bytes) lv_obj_add_event_cb(_nav_ta, onByteCapInsert, LV_EVENT_INSERT, (void*)(uintptr_t)t.max_bytes);
   _nav_kb = kb::create(_nav_overlay, _prefs);
-  lv_obj_set_size(_nav_kb, LV_PCT(100), 124);
+  lv_obj_set_size(_nav_kb, LV_PCT(100), kb::height());
   lv_obj_align(_nav_kb, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_keyboard_set_textarea(_nav_kb, _nav_ta);   // focuses the field: the cursor
   if (t.symbols) kb::apply(_nav_kb, kb::L_SYM);
@@ -1231,6 +1237,7 @@ void UITask::navToolsPopup(bool back) {
   choiceRow(g, TR("Map"), TR("The list: layers.txt on the card"), mapview::layerOpts(), mapview::s_layer, onMapLayer);
   switchRow(g, TR("Hiking trails"), TR("Marked routes in their colours"), lvport::trailsOn(), onTrails);
   schemaRow(g, SETTING(flow_show));
+  if (keysUi()) listRow(g, TR("Recent packets"), nullptr, [](lv_event_t*) { s_ui->flowHistoryPopup(); }, nullptr);   // a tap on the flow's pill
 #ifdef MAP_VECTOR   // unfinished (LvglPort.h vectorOn)
   switchRow(g, TR("Vector map (test)"), TR("Drawn on the device: trails, contours"), lvport::vectorOn(), onVectorMap);
   char vr[48];
@@ -1807,7 +1814,7 @@ void UITask::navTargetsPopup() {
     if (d[0]) navRowRight(row, d, theme::TEXT_MUTED, 52);
   }
   if (wp.count() == 0) {
-    noteLabel(list, TR("None yet. Mark where you are, type coordinates, or hold the map on a spot."));
+    noteLabel(list, byInput(TR("None yet. Mark where you are, type coordinates, or hold the map on a spot."), TR("None yet. Mark where you are, type coordinates, or hold OK on the map.")));
   }
   TrailStore& ts = _core->trail.store();
   if (!ts.empty()) {

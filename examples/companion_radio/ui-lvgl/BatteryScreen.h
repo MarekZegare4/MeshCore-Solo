@@ -161,6 +161,17 @@ static void onTouch(lv_event_t* e) {
   lv_area_t a;
   lv_obj_get_coords(obj, &a);
   bool changed = false;
+  if (code == LV_EVENT_KEY) {   // OK, then Left and Right pick a point, Up and Down move it (KeyNav.h)
+    static bool moved = false;
+    const uint32_t k = lv_event_get_key(e);
+    if (k == LV_KEY_ENTER) { s_sel = PTS / 2; moved = false; }
+    else if (k == LV_KEY_ESC) { s_sel = -1; if (moved) prefsSave(); }
+    else if (k == LV_KEY_LEFT || k == LV_KEY_RIGHT) s_sel = LV_CLAMP(0, s_sel + (k == LV_KEY_LEFT ? -1 : 1), PTS - 1);
+    else if (step(k == LV_KEY_UP ? 1 : -1)) { moved = true; s_ui->refreshBattCurve(); }
+    keyTaken();
+    lv_obj_invalidate(obj);
+    return;
+  }
   if (code == LV_EVENT_PRESSED) {
     s_down = p;
     s_drag = false;
@@ -232,6 +243,7 @@ void UITask::showBattCurve() {
   lv_obj_set_width(s_chart, LV_PCT(100));
   lv_obj_set_flex_grow(s_chart, 1);
   lv_obj_set_clickable(s_chart, true);
+  lv_obj_set_user_flag(s_chart, FLAG_KEYS, true);
   lv_obj_set_press_lock(s_chart, true);   // still its drag when the finger strays off it
   lv_obj_add_event_cb(s_chart, onDraw, LV_EVENT_DRAW_MAIN_END, NULL);
   lv_obj_add_event_cb(s_chart, onTouch, LV_EVENT_ALL, NULL);
@@ -258,7 +270,7 @@ void UITask::refreshBattCurve() {
   }
 #endif
   if (mv > 0) textfit::fmt(t, sizeof(t), TR("Now %d mV  -  %d %%  -  %s"), mv, battery::rawPercent(mv), src);
-  else textfit::fmt(t, sizeof(t), TR("%s  -  tap a point, then its arrows"), src);
+  else textfit::fmt(t, sizeof(t), byInput(TR("%s  -  tap a point, then its arrows"), TR("%s  -  OK, then the arrows")), src);
   if (learn[0]) { strncat(t, "\n", sizeof(t) - strlen(t) - 1); strncat(t, learn, sizeof(t) - strlen(t) - 1); }
   setText(s_now, t);
   const lv_opa_t ro = custom ? LV_OPA_COVER : LV_OPA_40;

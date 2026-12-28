@@ -466,7 +466,7 @@ static const Setting ALL[] = {
   IDX("Brightness", nullptr, SEC_DISPLAY, display_brightness, 5, optBrightness, applyBrightness),
 #endif
 #if !defined(AUTO_OFF_MILLIS) || AUTO_OFF_MILLIS != 0   // 0: the screen never goes off by itself
-  MAP("Screen off after", "Without a touch", SEC_DISPLAY, auto_off_secs, AUTO_OFF, optAutoOff, nullptr),
+  MAP("Screen off after", "When not in use", SEC_DISPLAY, auto_off_secs, AUTO_OFF, optAutoOff, nullptr),
 #endif
   SW("Wake on message", "Screen on for new messages", SEC_DISPLAY, msg_wake, nullptr),
   IDX("Message alert", "Banner, corner envelope or none", SEC_DISPLAY, msg_alert, 3, optMsgAlert, nullptr),

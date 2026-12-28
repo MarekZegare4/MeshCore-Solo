@@ -255,7 +255,7 @@ void UITask::lockScreen() {
   lv_obj_set_style_pad_top(s_lock_unread, 8, 0);
 
   flexFill(s_lock);
-  s_lock_slider = slideBar(s_lock, TR("slide to unlock"), theme::ACCENT);
+  s_lock_slider = slideBar(s_lock, byInput(TR("slide to unlock"), TR("hold OK to unlock")), theme::ACCENT);
   lv_obj_set_style_margin_bottom(s_lock_slider, 44, 0);   // clear of the toast below
 
   if (_toast) lv_obj_move_foreground(_toast);   // new-message toasts still show
@@ -301,6 +301,12 @@ void UITask::lockPoll() {
 void UITask::refreshLock() {
   using namespace devview;
   if (!s_lock) return;
+  if (pinSet() == (s_lock_date != nullptr)) {   // the PIN set or taken off meanwhile, over USB: the other card
+    lvport::deleteLater(s_lock);
+    s_lock = s_lock_clock = s_lock_date = s_lock_unread = s_lock_slider = s_pin_dots = s_pin_msg = nullptr;
+    lockScreen();
+    return;
+  }
   struct tm ti;
   if (localTime(_prefs, ti)) {
     clockFaceSet(s_lock_clock, &ti, _prefs);
@@ -456,7 +462,7 @@ void UITask::setAccent(int idx) {
 
 // The six slots, three to a row, into `grid` (a wrapping row).
 void UITask::favGrid(lv_obj_t* grid) {
-  int w = (lv_display_get_horizontal_resolution(NULL) - 2 * theme::PAD - 2 * theme::GAP) / 3;
+  int w = (lv_display_get_horizontal_resolution(NULL) - 2 * theme::PAD - 2 * homeGap()) / 3;
   for (int s = 0; s < NodePrefs::FAVOURITES_COUNT; s++) {
     char name[33];
     ContactInfo c;
@@ -613,7 +619,7 @@ void UITask::pinPopup(bool channel, uint8_t ch_idx, const uint8_t* pub_key) {
     lv_obj_center(l);
     if (s == here) styleSelected(b, true);
   }
-  label(panel, here >= 0 ? TR("Tap its slot again to unpin.") : TR("A taken slot is replaced."), THEME_FONT_SMALL, theme::TEXT_MUTED);
+  label(panel, here >= 0 ? TR("Press its slot again to unpin.") : TR("A taken slot is replaced."), THEME_FONT_SMALL, theme::TEXT_MUTED);
 }
 
 void UITask::pinTo(int slot) {

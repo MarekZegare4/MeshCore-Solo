@@ -41,7 +41,7 @@
 #include "../i18n/I18n.h"
 
 #ifndef BATT_LEARN
-  #if defined(NRF52_PLATFORM) || defined(SEEED_WIO_TRACKER_L2) || defined(SIM_PLATFORM) || defined(BATT_LEARN_TEST)
+  #if defined(NRF52_PLATFORM) || defined(SOLO_COLOR) || defined(SIM_PLATFORM) || defined(BATT_LEARN_TEST)
     #define BATT_LEARN 1
   #else
     #define BATT_LEARN 0

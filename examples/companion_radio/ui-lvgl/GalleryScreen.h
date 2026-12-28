@@ -337,7 +337,7 @@ void UITask::buildGallery() {
   if (!card) { noteLabel(list, TR("No SD card - screenshots are saved on it."), THEME_FONT_BODY); return; }
   if (!s_listed) scan();
   if (s_n == 0) {
-    noteLabel(list, TR("No screenshots yet. Hold the side button and press the top one to take one."), THEME_FONT_BODY);
+    noteLabel(list, byInput(TR("No screenshots yet. Hold the side button and press the top one to take one."), TR("No screenshots yet. Hold Return and press the side button to take one.")), THEME_FONT_BODY);
     return;
   }
   if (_header) {

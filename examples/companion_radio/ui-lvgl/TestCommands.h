@@ -23,6 +23,11 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
              locked() ? 1 : 0, _display && _display->isOn() ? "on" : "off", (unsigned)_toast_seq);
     return true;
   }
+  // "map": where it looks and how close, "> <z>,<x>,<y>" (tiles).
+  if (!strcmp(command, "map")) {
+    snprintf(reply, n, "> %d,%.4f,%.4f", _map_z, _map_cx, _map_cy);
+    return true;
+  }
   // tools/memwatch.py. "psram": "> <PSRAM free>,<total>,<lowest free>,<largest block>,<blocks in
   // use>,<free blocks>,<internal free>,<internal largest>,<LVGL objects>,<screens>,<timers>,
   // <animations>,<uptime s>" (bytes; in the sim the PSRAM figures are LVGL's pool). Objects,
@@ -155,7 +160,7 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "OK");
     return true;
   }
-#ifdef SEEED_WIO_TRACKER_L2
+#ifdef ESP32
   // idle <screen>: opens it (the USB question closed); idle: "> areas,pixels"
   // sent to the panel since the last ask -- what a screen left alone redraws.
   if (!strncmp(command, "idle", 4)) {

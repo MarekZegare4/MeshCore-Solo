@@ -135,7 +135,7 @@ void UITask::buildWifi() {
   // Keyboard over the bottom of the screen; the body shrinks above it while
   // it is up, so the field being edited stays visible.
   _wifi_kb = kb::create(screen(), _prefs);
-  lv_obj_set_size(_wifi_kb, LV_PCT(100), 124);
+  lv_obj_set_size(_wifi_kb, LV_PCT(100), kb::height());
   lv_obj_align(_wifi_kb, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_obj_add_event_cb(_wifi_kb, onWifiKb, LV_EVENT_READY, NULL);
   lv_obj_add_event_cb(_wifi_kb, onWifiKb, LV_EVENT_CANCEL, NULL);
@@ -262,7 +262,7 @@ void UITask::pollWifiScan() {
     lv_obj_center(label(b, text, THEME_FONT_SMALL, known ? theme::ACCENT : theme::TEXT));
   }
   if (n > 0) lv_obj_set_hidden(_wifi_list, false);
-  setText(_wifi_status, n > 0 ? TR("Tap a network, then enter its password.") : TR("No networks found."));
+  setText(_wifi_status, n > 0 ? TR("Pick a network, then enter its password.") : TR("No networks found."));
   if (!wifiInUse()) lvport::netEnd();   // the scan switched the radio on
 }
 

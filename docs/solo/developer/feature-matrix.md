@@ -3,7 +3,8 @@
 [Go back](../README.md)
 
 What each kind of screen gets. Solo has two UIs: **ui-new** (buttons, every
-board but the L2) and **ui-lvgl** (touch, the Wio Tracker L2). Within ui-new,
+board but the L2 and the X2) and **ui-lvgl** (color, touch or keys: the Wio
+Tracker L2, the MeshPager X2). Within ui-new,
 some content depends on the screen's size and kind, the rest on the hardware
 (build flags).
 
@@ -21,7 +22,7 @@ to some screens, adds or corrects its row here in the same commit.
 | **E-ink S** | LilyGO T-Echo (`LilyGo_T-Echo_companion_solo_dual`) | 200 × 200, 8 × 13 | Square, laid out as landscape: 25 × 15; gets what E-ink L gets |
 | **E-ink 4.2"** | Wio Tracker L1 with the 4.2" 400 × 300 panel (`WioTrackerL1Eink42_solo_dual`) | 400 × 300, 9 × 15 | Its own icon set |
 | **E-ink 4.26"** | Wio Tracker L1 with the 4.26" 800 × 480 panel (`WioTrackerL1Eink426_solo_dual`) | 400 × 240 at 2x, 9 × 15 | Text and icon size settings; "wide" like the 4.2", 16 lines |
-| **L2** | Wio Tracker L2 | 320 × 240 touch, ui-lvgl | |
+| **L2** | Wio Tracker L2; MeshPager X2 (in development) | 320 × 240, ui-lvgl | The X2 has no touch panel: the same screens laid out for arrow keys, OK and Return (`UI_KEYS` without `UI_TOUCH`): a row lit whole, values and tabs changed with Left and Right, a line saying what each key does, a wheel under OK on the map, letters written in two presses; the side button locks and switches off (`UI_POWER_BUTTON`) |
 
 What decides it in ui-new (look for these when adding a screen):
 

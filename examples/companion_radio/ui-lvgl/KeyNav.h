@@ -1,0 +1,707 @@
+#pragma once
+// The screens worked with arrow keys, OK and Return (-D UI_KEYS), as they are:
+// nothing in them knows. A frame stands on one of the things a finger could
+// press; an arrow moves it to the nearest one that way, OK is a finger on its
+// middle for as long as the key is down (so a hold is a hold), Return is the
+// title bar's back.
+//
+// What can be pressed is read off the screen at each key: the widgets that take
+// presses, a key of a keyboard or a choice in a row each on its own. A screen
+// built anew under the frame gets it back on whatever is in the same place.
+//
+// On a screen laid out for the keys (keysUi(), Board.h) a row is lit whole, a
+// value is changed with Left and Right on its row, the screen's tabs with the
+// same where nothing else takes them, and the line at the bottom says what
+// each key does here (hints()).
+//
+// Single-TU fragment: included by ui-lvgl/UITask.cpp after QuickPanel.h.
+
+#if UI_KEYS || defined(SIM_PLATFORM)
+
+#include <src/misc/lv_event_private.h>
+#include <src/widgets/buttonmatrix/lv_buttonmatrix_private.h>
+
+namespace keynav {
+
+static const uint32_t REPEAT_AFTER_MS = 400, REPEAT_MS = 110;
+static const uint32_t SLIDE_MS = 900;    // OK held this long takes a "slide to ..." to its end
+static const int EDGE = 3;               // the frame stands this far outside the thing
+
+struct Spot {
+  lv_obj_t* obj;
+  int btn;          // a button of a matrix; -1: the object itself
+  lv_area_t at;     // what the frame goes round
+  int16_t x, y;     // where the finger goes
+};
+static const int SPOTS = 160;
+static PSRAM_BSS Spot s_spots[SPOTS];
+static int s_n = 0;
+
+static Spot s_cur = { nullptr, -1, {}, 0, 0 };
+static lv_obj_t* s_tabs = nullptr;       // the screen's tabs, as collect() found them
+static lv_obj_t* s_root = nullptr;       // what the frame moves in: a popup, else the screen
+static lv_obj_t* s_frame = nullptr;
+static bool s_shown = false;             // from the first key until a real finger
+static bool s_given = false;             // the arrows are the thing's own (FLAG_KEYS, Widgets.h), until OK or Return
+static uint8_t s_keys = 0;
+static uint32_t s_repeat_ms = 0;
+static bool s_pressing = false;          // OK is a finger on the panel now
+
+#if UI_KEYS
+static uint8_t keys() { return board.readKeys(); }
+#else
+static uint8_t s_sim_keys = 0;
+static uint8_t keys() { return s_sim_keys; }
+#endif
+
+static int midX(const lv_area_t& a) { return (a.x1 + a.x2) / 2; }
+static int midY(const lv_area_t& a) { return (a.y1 + a.y2) / 2; }
+
+// Does a press here do anything? Every lv_obj is "clickable" to LVGL unless
+// told otherwise, so it's the kind of widget, or somebody listening, that says.
+static bool pressable(lv_obj_t* o) {
+  if (lv_obj_has_state(o, LV_STATE_DISABLED)) return false;
+  if (lv_obj_check_type(o, &lv_slider_class)) return true;   // slideBar() too, which isn't clickable
+  if (!lv_obj_is_clickable(o)) return false;
+  if (lv_obj_check_type(o, &lv_obj_class) && lv_obj_get_user_flag(o, FLAG_KEYS)) return true;
+  if (lv_obj_has_class(o, &lv_button_class) || lv_obj_has_class(o, &lv_switch_class) || lv_obj_has_class(o, &lv_checkbox_class) ||
+      lv_obj_has_class(o, &lv_dropdown_class) || lv_obj_has_class(o, &lv_textarea_class) || lv_obj_has_class(o, &lv_roller_class)) return true;
+  for (uint32_t i = 0; i < lv_obj_get_event_count(o); i++)
+    switch ((int)lv_obj_get_event_dsc(o, i)->filter & ~LV_EVENT_PREPROCESS) {
+      case LV_EVENT_CLICKED: case LV_EVENT_SHORT_CLICKED: case LV_EVENT_LONG_PRESSED: return true;
+    }
+  return false;
+}
+
+static bool takesArrows(lv_obj_t* o) { return o && lv_obj_check_type(o, &lv_obj_class) && lv_obj_get_user_flag(o, FLAG_KEYS); }
+static bool isChoice(lv_obj_t* o) { return lv_obj_check_type(o, &lv_obj_class) && lv_obj_get_user_flag(o, FLAG_CHOICE); }
+// One of a few side by side, in a settings row: a value as a choice is.
+static bool isPick(lv_obj_t* o) {
+  return lv_obj_check_type(o, &lv_buttonmatrix_class) && lv_obj_get_user_flag(o, FLAG_SEGMENTED) && !lv_obj_get_user_flag(o, FLAG_TABS) &&
+         ((const lv_buttonmatrix_t*)o)->row_cnt == 1 && isGroup(lv_obj_get_parent(lv_obj_get_parent(o)));
+}
+static lv_obj_t* rowOf(lv_obj_t* o);
+static bool isValue(lv_obj_t* o) { return lv_obj_has_class(o, &lv_switch_class) || isChoice(o) || isPick(o); }
+
+// Is `o` the only thing in `row` to press?
+static bool alone(lv_obj_t* row, lv_obj_t* o) {
+  struct Look { lv_obj_t *row, *o; bool other; } l = { row, o, false };
+  lv_obj_tree_walk(row, [](lv_obj_t* c, void* u) -> lv_obj_tree_walk_res_t {
+    Look* l = (Look*)u;
+    if (c == l->o || lv_obj_is_hidden(c)) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
+    if (c == l->row || !(pressable(c) || lv_obj_has_class(c, &lv_buttonmatrix_class))) return LV_OBJ_TREE_WALK_NEXT;
+    l->other = true;
+    return LV_OBJ_TREE_WALK_END;
+  }, &l);
+  return !l.other;
+}
+// A switch or a slider by its row, name and all, when the row does nothing of
+// its own (else both can be stood on, the row first).
+static lv_obj_t* rowOf(lv_obj_t* o) {
+  if (keysUi()) {   // a value pressed to change it (rowValue())
+    lv_obj_t* row = lv_obj_get_parent(o);
+    if (row && isGroup(lv_obj_get_parent(row)) && !pressable(row) && alone(row, o)) return row;
+  }
+  if (keysUi() && (isChoice(o) || isPick(o)) && isGroup(lv_obj_get_parent(lv_obj_get_parent(o)))) return lv_obj_get_parent(o);
+  if (!lv_obj_has_class(o, &lv_switch_class) && !lv_obj_check_type(o, &lv_slider_class)) return o;
+  for (lv_obj_t* p = lv_obj_get_parent(o); p && lv_obj_get_height(p) < 80; p = lv_obj_get_parent(p)) {
+    if (pressable(p)) return o;
+    if (lv_obj_get_width(p) > 200) return alone(p, o) ? p : o;
+  }
+  return o;
+}
+static void add(lv_obj_t* o, int btn, const lv_area_t& a) {
+  if (s_n >= SPOTS || a.x2 <= a.x1 || a.y2 <= a.y1) return;
+  Spot& s = s_spots[s_n++];
+  s = { o, btn, a, (int16_t)midX(a), (int16_t)midY(a) };
+  if (btn < 0) lv_obj_get_coords(rowOf(o), &s.at);
+}
+static lv_obj_tree_walk_res_t collectOne(lv_obj_t* o, void* root) {
+  if (lv_obj_is_hidden(o)) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
+  lv_area_t a;
+  lv_obj_get_coords(o, &a);
+  if (keysUi()) {
+    if (lv_obj_check_type(o, &lv_buttonmatrix_class) && lv_obj_get_user_flag(o, FLAG_TABS)) { s_tabs = o; return LV_OBJ_TREE_WALK_SKIP_CHILDREN; }
+    if (isPick(o)) { add(o, -1, a); return LV_OBJ_TREE_WALK_SKIP_CHILDREN; }
+    if (lv_obj_has_class(o, &lv_switch_class) && pressable(lv_obj_get_parent(o))) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;   // Left and Right on its row
+  }
+  if (lv_obj_has_class(o, &lv_buttonmatrix_class)) {
+    const lv_buttonmatrix_t* m = (const lv_buttonmatrix_t*)o;
+    for (uint32_t i = 0; i < m->btn_cnt; i++) {
+      if (lv_buttonmatrix_has_button_ctrl(o, i, LV_BUTTONMATRIX_CTRL_HIDDEN) || lv_buttonmatrix_has_button_ctrl(o, i, LV_BUTTONMATRIX_CTRL_DISABLED)) continue;
+      lv_area_t b = m->button_areas[i];
+      lv_area_move(&b, a.x1, a.y1);
+      add(o, (int)i, b);
+    }
+    return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
+  }
+  // As big as the screen it's a backdrop: a tap beside a popup, which Return is.
+  const bool backdrop = o == (lv_obj_t*)root ||
+    lv_area_get_width(&a) * lv_area_get_height(&a) > lv_display_get_horizontal_resolution(NULL) * lv_display_get_vertical_resolution(NULL) * 7 / 10;
+  const bool dot = lv_area_get_width(&a) < 16 && lv_area_get_height(&a) < 16;   // Home's page dots: Left and Right turn the pages
+  if (!backdrop && !dot && pressable(o)) add(o, -1, a);
+  return LV_OBJ_TREE_WALK_NEXT;
+}
+
+// The topmost thing that takes the touches: an overlay of the top layer or of
+// the screen, else the screen.
+static bool covers(lv_obj_t* o) {
+  if (lv_obj_is_hidden(o) || !lv_obj_is_clickable(o)) return false;
+  return lv_obj_get_width(o) >= lv_display_get_horizontal_resolution(NULL) &&
+         lv_obj_get_height(o) >= lv_display_get_vertical_resolution(NULL) - theme::STATUS_H;
+}
+static lv_obj_t* findRoot() {
+  lv_obj_t* top = lv_layer_top();
+  for (int i = (int)lv_obj_get_child_count(top) - 1; i >= 0; i--) if (covers(lv_obj_get_child(top, i))) return lv_obj_get_child(top, i);
+  lv_obj_t* scr = lv_screen_active();
+  if (gallery::s_view) return gallery::s_view;
+  if (mapkeys::s_on_bar && s_ui->onMap()) { if (lv_obj_t* b = mapkeys::bar()) return b; }
+  if (s_ui->quickPanelOpen()) return qpanel::s_panel;
+  for (int i = (int)lv_obj_get_child_count(scr) - 1; i > 0; i--) {
+    lv_obj_t* o = lv_obj_get_child(scr, i);
+    if (covers(o) && lv_obj_get_style_bg_opa(o, LV_PART_MAIN) < LV_OPA_COVER) return o;   // a popup's dimmed layer, not the page
+  }
+  return scr;
+}
+static void collect() {
+  s_n = 0;
+  s_tabs = nullptr;
+  lv_obj_update_layout(s_root);
+  lv_obj_tree_walk(s_root, collectOne, s_root);
+}
+
+static bool inView(const lv_area_t& a) {
+  return midY(a) >= 0 && midY(a) < lv_display_get_vertical_resolution(NULL) && midX(a) >= 0 && midX(a) < lv_display_get_horizontal_resolution(NULL);
+}
+
+// Where the frame stands when a screen opens: the first thing under its title
+// bar, the title bar's own buttons if there's nothing else.
+// A conversation's field: that's what one is there for.
+static const Spot* first() {
+  const Spot* best = nullptr;
+  bool best_bar = true;
+  for (int i = 0; i < s_n; i++) {
+    const Spot& s = s_spots[i];
+    if (!inView(s.at)) continue;
+    if (s.btn < 0 && lv_obj_has_class(s.obj, &lv_textarea_class)) return &s;
+    if (s.obj == home::s_news_row) return &s;   // Home, the newest message
+    if (s_root == s_pick_overlay && lv_obj_get_child_count(s.obj)) return &s;   // the option in use, by its tick
+    // A popup's close button is a title bar's too: a small one at the right end of its first line.
+    const bool bar = s.at.y2 < theme::appbarH() || (s_root != lv_screen_active() && lv_obj_get_child_count(s.obj) == 1 &&
+                     lv_obj_check_type(lv_obj_get_child(s.obj, 0), &lv_label_class) && !strcmp(lv_label_get_text(lv_obj_get_child(s.obj, 0)), LV_SYMBOL_CLOSE));
+    if (!best || (best_bar && !bar) ||
+        (bar == best_bar && (s.at.y1 < best->at.y1 - 4 || (s.at.y1 <= best->at.y1 + 4 && s.at.x1 < best->at.x1)))) { best = &s; best_bar = bar; }
+  }
+  return best;
+}
+// The same thing as before, or what is where it was.
+static const Spot* again() {
+  const Spot* best = nullptr;
+  int best_d = 0;
+  for (int i = 0; i < s_n; i++) {
+    const Spot& s = s_spots[i];
+    if (s.obj == s_cur.obj && s.btn == s_cur.btn) return &s;
+    const int d = abs(midX(s.at) - midX(s_cur.at)) + 2 * abs(midY(s.at) - midY(s_cur.at));
+    if (!best || d < best_d) { best = &s; best_d = d; }
+  }
+  return best;
+}
+
+// The nearest one that way. In line with it counts for more than near: down a
+// column stays in the column.
+static const Spot* towards(uint8_t key) {
+  const Spot* best = nullptr;
+  int best_d = 0;
+  const lv_area_t& c = s_cur.at;
+  for (int i = 0; i < s_n; i++) {
+    const Spot& s = s_spots[i];
+    if (s.obj == s_cur.obj && s.btn == s_cur.btn) continue;
+    const lv_area_t& a = s.at;
+    int along, off;   // the gap that way; how far out of line
+    if (key == PAD_UP || key == PAD_DOWN) {
+      along = key == PAD_DOWN ? a.y1 - c.y2 : c.y1 - a.y2;
+      if (key == PAD_DOWN ? midY(a) <= midY(c) : midY(a) >= midY(c)) continue;
+      off = a.x1 > c.x2 ? a.x1 - c.x2 : a.x2 < c.x1 ? c.x1 - a.x2 : 0;
+      if (off) off = off + 30 < 90 ? off + 30 : 90;   // from the back button, the first row whatever it holds
+      off += abs(midX(a) - midX(c)) / 8;
+    } else {
+      along = key == PAD_RIGHT ? a.x1 - c.x2 : c.x1 - a.x2;
+      if (key == PAD_RIGHT ? midX(a) <= midX(c) : midX(a) >= midX(c)) continue;
+      if (a.y1 > c.y2 || a.y2 < c.y1) continue;   // sideways only along the same line
+      off = abs(midY(a) - midY(c)) / 4;
+      if (along < 0 && ((a.x1 >= c.x1 && a.x2 <= c.x2) || (c.x1 >= a.x1 && c.x2 <= a.x2))) along = 0;   // a row and the switch in it
+    }
+    if (along < -8) continue;   // one inside the other
+    const int d = (along < 0 ? 0 : along) + off;
+    if (!best || d < best_d) { best = &s; best_d = d; }
+  }
+  return best;
+}
+
+// Called every pass of the loop, and LVGL draws again whatever is set, the same
+// value too: only what changes is set.
+static void show(lv_obj_t* o, bool on) { if (lv_obj_is_hidden(o) == on) lv_obj_set_hidden(o, !on); }
+static void frameHide() { if (s_frame) show(s_frame, false); }
+static uint64_t s_look = 0;   // what it was last styled as
+static void framePlace() {
+  if (!s_frame) {
+    s_frame = lv_obj_create(lv_layer_sys());
+    lv_obj_remove_style_all(s_frame);
+    lv_obj_set_clickable(s_frame, false);
+    lv_obj_set_style_radius(s_frame, theme::RADIUS + EDGE, 0);
+    lv_obj_set_style_border_width(s_frame, 2, 0);
+    s_look = 0;
+  }
+  const bool row = keysUi() && lv_area_get_width(&s_cur.at) > 200 && lv_area_get_height(&s_cur.at) < 90;   // lit, a bar at its left
+  const uint8_t fill = !keysUi() ? 0 : row ? 52 : !s_given ? 26 : lv_area_get_width(&s_cur.at) < 120 ? 90 : 0;   // a chart being read: clear
+  const uint64_t look = 1ull << 40 | (uint64_t)row << 32 | (uint64_t)fill << 24 | theme::ACCENT;
+  if (look != s_look) {
+    s_look = look;
+    lv_obj_set_style_border_color(s_frame, lv_color_hex(theme::ACCENT), 0);
+    lv_obj_set_style_bg_color(s_frame, lv_color_hex(theme::ACCENT), 0);
+    lv_obj_set_style_bg_opa(s_frame, fill, 0);
+    lv_obj_set_style_border_side(s_frame, row ? LV_BORDER_SIDE_LEFT : LV_BORDER_SIDE_FULL, 0);
+    lv_obj_set_style_border_width(s_frame, row ? 3 : 2, 0);
+    lv_obj_set_style_radius(s_frame, row ? 4 : theme::RADIUS + EDGE, 0);
+  }
+  const int W = lv_display_get_horizontal_resolution(NULL), H = lv_display_get_vertical_resolution(NULL);
+  lv_area_t a = s_cur.at;
+  if (!row) lv_area_increase(&a, EDGE, EDGE);
+  if (a.x1 < 0) a.x1 = 0;
+  if (a.y1 < 0) a.y1 = 0;
+  if (a.x2 >= W) a.x2 = W - 1;
+  if (a.y2 >= H) a.y2 = H - 1;
+  if (a.y2 <= a.y1 || a.x2 <= a.x1) { frameHide(); return; }
+  if (lv_obj_get_x(s_frame) != a.x1 || lv_obj_get_y(s_frame) != a.y1 || lv_obj_get_width(s_frame) != lv_area_get_width(&a) || lv_obj_get_height(s_frame) != lv_area_get_height(&a)) {
+    lv_obj_set_pos(s_frame, a.x1, a.y1);
+    lv_obj_set_size(s_frame, lv_area_get_width(&a), lv_area_get_height(&a));
+  }
+  show(s_frame, true);
+}
+
+static void stand(const Spot* s) {
+  if (!s) { s_cur = { nullptr, -1, {}, 0, 0 }; frameHide(); return; }
+  s_cur = *s;
+  if (s->btn < 0) lv_obj_scroll_to_view_recursive(rowOf(s->obj), inView(s->at) ? LV_ANIM_ON : LV_ANIM_OFF);
+}
+
+// What the frame moves in, and where in it the frame is, as they are now. Back
+// on a screen (Return, a popup closed) it is where it was left there.
+static const int SCREENS = 40;
+static lv_area_t s_left[SCREENS];        // by UITask::Screen; all 0: not yet
+static lv_obj_t* s_last_screen = nullptr;
+static bool s_back = false;
+static void look(int screen) {
+  lv_obj_t* root = findRoot();
+  const bool fresh = root != s_root || !s_cur.obj, plain = root == lv_screen_active();
+  s_root = root;
+  collect();
+  if (fresh) {
+    const bool kept = plain && screen < SCREENS && s_left[screen].x2 && (s_back || root == s_last_screen || s_ui->onHome());   // Home is built again in place
+    s_cur = { nullptr, -1, kept ? s_left[screen] : lv_area_t{}, 0, 0 };
+    stand(kept ? again() : first());
+    if (plain) s_back = false;
+  } else {
+    const Spot* s = again();
+    if (s) s_cur = *s; else stand(nullptr);
+  }
+  if (!takesArrows(s_cur.obj)) s_given = false;
+  if (plain) {
+    s_last_screen = root;
+    if (screen < SCREENS && s_cur.obj) s_left[screen] = s_cur.at;
+  }
+}
+
+// Nothing further that way: the page behind it goes on instead, by a few lines.
+static bool scrollOn(uint8_t key) {
+  lv_obj_t* o = s_cur.obj ? lv_obj_get_parent(s_cur.obj) : nullptr;
+  if (!o) {   // nothing to press on it: the tallest thing that scrolls
+    struct Tall { lv_obj_t* o; } t = { nullptr };
+    lv_obj_tree_walk(s_root, [](lv_obj_t* c, void* u) -> lv_obj_tree_walk_res_t {
+      if (lv_obj_is_hidden(c)) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
+      Tall* t = (Tall*)u;
+      if (lv_obj_is_scrollable(c) && lv_obj_get_scroll_top(c) + lv_obj_get_scroll_bottom(c) > 0 && (!t->o || lv_obj_get_height(c) > lv_obj_get_height(t->o))) t->o = c;
+      return LV_OBJ_TREE_WALK_NEXT;
+    }, &t);
+    o = t.o;
+  }
+  for (; o; o = lv_obj_get_parent(o)) {
+    if (!lv_obj_is_scrollable(o)) continue;
+    const int room = key == PAD_DOWN ? lv_obj_get_scroll_bottom(o) : lv_obj_get_scroll_top(o);
+    if (room <= 0) continue;
+    const int by = room < 80 ? room : 80;
+    lv_obj_scroll_by(o, 0, key == PAD_DOWN ? -by : by, LV_ANIM_ON);
+    return true;
+  }
+  return false;
+}
+
+// A field tapped brings its keyboard: the frame goes there, to the middle.
+static bool toKeyboard() {
+  collect();
+  const Spot* best = nullptr;
+  for (int i = 0; i < s_n; i++) {
+    const Spot& s = s_spots[i];
+    if (s.btn < 0 || !lv_obj_has_class(s.obj, &lv_keyboard_class) || !inView(s.at)) continue;
+    lv_area_t k;
+    lv_obj_get_coords(s.obj, &k);
+    if (!best || abs(s.x - midX(k)) + abs(s.y - midY(k)) < abs(best->x - midX(k)) + abs(best->y - midY(k))) best = &s;
+  }
+  if (best) stand(best);
+  return best != nullptr;
+}
+
+// The value a row holds: itself, or what's in it.
+static lv_obj_t* valueIn(lv_obj_t* o) {
+  if (!o || (isValue(o) && (!isChoice(o) || rowOf(o) != o))) return o;   // a toolbar's choice stands beside others: its list only
+  if (lv_obj_get_width(o) <= 200 || lv_obj_get_height(o) >= 90) return nullptr;
+  for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) if (isValue(lv_obj_get_child(o, i))) return lv_obj_get_child(o, i);
+  return nullptr;
+}
+static int pickAt(lv_obj_t* m) {
+  for (uint32_t i = 0; i < ((lv_buttonmatrix_t*)m)->btn_cnt; i++) if (lv_buttonmatrix_has_button_ctrl(m, i, LV_BUTTONMATRIX_CTRL_CHECKED)) return (int)i;
+  return -1;
+}
+// The next one of a row of buttons, as a finger on it would; `round`: from the last to the first.
+static void pickStep(lv_obj_t* m, int dir, bool round) {
+  const int n = (int)((lv_buttonmatrix_t*)m)->btn_cnt;
+  int i = pickAt(m) + dir;
+  if (round) i = (i + n) % n;
+  if (i < 0 || i >= n) return;
+  lv_buttonmatrix_set_button_ctrl(m, i, LV_BUTTONMATRIX_CTRL_CHECKED);
+  lv_buttonmatrix_set_selected_button(m, i);
+  lv_obj_send_event(m, LV_EVENT_VALUE_CHANGED, NULL);   // may rebuild the screen: m is gone after this
+}
+// Left / Right on a row with a value. False: there's none.
+static bool valueStep(lv_obj_t* o, int dir) {
+  o = valueIn(o);
+  if (!o || lv_obj_has_state(o, LV_STATE_DISABLED)) return false;
+  if (isPick(o)) { pickStep(o, dir, false); return true; }
+  if (isChoice(o)) {
+    const int i = choiceSelected(o) + dir;
+    if (i < 0 || i >= choiceOf(o)->count) return true;
+    choiceSetSelected(o, i);
+  } else {
+    if (lv_obj_has_state(o, LV_STATE_CHECKED) == (dir > 0)) return true;
+    lv_obj_set_state(o, LV_STATE_CHECKED, dir > 0);
+  }
+  lv_obj_send_event(o, LV_EVENT_VALUE_CHANGED, NULL);
+  return true;
+}
+
+// OK on something that takes the arrows: they are its own from here, or no more.
+static void give(bool on) {
+  if (on == s_given) return;
+  s_given = on;
+  if (!takesArrows(s_cur.obj)) return;
+  uint32_t k = on ? LV_KEY_ENTER : LV_KEY_ESC;
+  lv_obj_send_event(s_cur.obj, LV_EVENT_KEY, &k);
+}
+
+static bool slides(const Spot& s) { return s.obj && lv_obj_check_type(s.obj, &lv_slider_class); }
+static bool slideBarSpot(const Spot& s) { return slides(s) && !lv_obj_is_clickable(s.obj); }
+
+static bool holds(lv_obj_t* o) {
+  for (uint32_t i = 0; i < lv_obj_get_event_count(o); i++)
+    if (((int)lv_obj_get_event_dsc(o, i)->filter & ~LV_EVENT_PREPROCESS) == LV_EVENT_LONG_PRESSED) return true;
+  return false;
+}
+// What the keys do here, in the order they lie on the device: OK at the left
+// end, the arrows, Return at the right.
+static lv_obj_t* s_hints = nullptr;
+static lv_obj_t* s_hint_lbl[6];
+// Said first, shown together: a hint said twice in a pass isn't drawn twice.
+static struct { const char *key, *what; } s_hint_say[3];
+static void hintSet(int i, const char* key, const char* what) { s_hint_say[i] = { key, what }; }
+static void hintShow(int i, const char* key, const char* what) {
+  lv_obj_t* cell = lv_obj_get_parent(s_hint_lbl[i * 2]);
+  show(cell, i != 1 || what);   // the ends keep their places
+  setText(s_hint_lbl[i * 2], what ? key : "");
+  setText(s_hint_lbl[i * 2 + 1], what ? what : "");
+}
+static void hintsShow() {
+  if (s_hints && !lv_obj_is_hidden(s_hints)) for (int i = 0; i < 3; i++) hintShow(i, s_hint_say[i].key, s_hint_say[i].what);
+}
+static void hints(bool on) {
+  if (!keysUi()) on = false;
+  if (!s_hints) {
+    if (!on) return;
+    s_hints = lv_obj_create(lv_layer_sys());
+    lv_obj_remove_style_all(s_hints);
+    lv_obj_set_clickable(s_hints, false);
+    lv_obj_set_size(s_hints, LV_PCT(100), theme::hintsH());
+    lv_obj_align(s_hints, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_style_bg_opa(s_hints, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(s_hints, lv_color_hex(theme::SURFACE), 0);
+    lv_obj_set_style_pad_hor(s_hints, theme::PAD, 0);
+    lv_obj_set_flex_flow(s_hints, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(s_hints, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    for (int i = 0; i < 3; i++) {
+      lv_obj_t* c = lv_obj_create(s_hints);
+      lv_obj_remove_style_all(c);
+      lv_obj_set_clickable(c, false);
+      lv_obj_set_size(c, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+      lv_obj_set_flex_flow(c, LV_FLEX_FLOW_ROW);
+      lv_obj_set_style_pad_column(c, 5, 0);
+      s_hint_lbl[i * 2] = label(c, "", THEME_FONT_SMALL, theme::ACCENT);
+      s_hint_lbl[i * 2 + 1] = label(c, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
+    }
+  }
+  show(s_hints, on);
+  if (!on) return;
+  for (int i = 0; i < 3; i++) setTextColor(s_hint_lbl[i * 2], theme::ACCENT);
+  lv_obj_t* o = s_cur.obj;
+  lv_obj_t* v = valueIn(o);
+  const bool wide = o && lv_area_get_width(&s_cur.at) > 200;
+  const char* ok = nullptr;
+  if (o && slides(s_cur)) ok = nullptr;
+  else if (takesArrows(o)) ok = s_given ? TR("done") : TR("change");
+  else if (o && lv_obj_has_class(o, &lv_textarea_class)) ok = TR("write");
+  else if (o && v == o) ok = isChoice(o) ? TR("list") : isPick(o) ? TR("next") : TR("on / off");
+  else if (o) ok = !wide ? TR("select") : holds(o) ? TR("open, hold: options") : TR("open");
+  hintSet(0, "OK", ok);
+  if (s_given) hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_UP LV_SYMBOL_DOWN LV_SYMBOL_RIGHT, TR("change"));
+  else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, v || (o && slides(s_cur)) ? TR("change") : s_tabs && (!o || !towards(PAD_LEFT) || !towards(PAD_RIGHT)) ? TR("tabs") : nullptr);
+  if (s_ui->onHome() && s_root == lv_screen_active()) {
+    if (home::s_edit) {
+      hintSet(0, "OK", home::s_carry >= 0 ? TR("put down") : ok && home::editPos(o) >= 0 ? TR("show / hide, hold: move") : ok);
+      hintSet(1, "", nullptr);
+      hintSet(2, LV_SYMBOL_NEW_LINE, TR("done"));
+      return;
+    }
+    hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, TR("pages"));
+    if (home::s_page == home::CLOCK) hintSet(2, LV_SYMBOL_UP, TR("switches"));
+    else hintSet(2, LV_SYMBOL_NEW_LINE, TR("clock"));
+    return;
+  }
+  hintSet(2, LV_SYMBOL_NEW_LINE, s_given ? TR("done") : s_root == lv_screen_active() ? TR("back") : TR("close"));
+}
+
+// On the map (MapKeys.h).
+static void mapHints() {
+  static uint32_t at = 0;
+  const uint32_t now = millis();
+  const bool wheel = mapkeys::s_wheel != nullptr;
+  if (s_hints && !lv_obj_is_hidden(s_hints) && now - at < 120) return;
+  at = now;
+  s_root = lv_screen_active();
+  hints(true);
+  const char* name = areas::s_sel ? nullptr : s_ui->mapCrossName();
+  hintSet(0, "OK", wheel ? name ? name : mapkeys::bar() ? TR("bar") : TR("places") : s_ui->mapPicksRoute() && name ? name : TR("zoom, tools"));
+  if (wheel) hintSet(1, "", nullptr); else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_UP LV_SYMBOL_DOWN LV_SYMBOL_RIGHT, TR("move"));
+  hintSet(2, LV_SYMBOL_NEW_LINE, wheel ? TR("close") : TR("back"));
+  hintsShow();
+}
+
+}  // namespace keynav
+#ifdef SIM_PLATFORM
+extern "C" EMSCRIPTEN_KEEPALIVE void sim_keys_ui(int on) { s_keys_ui = on != 0; }   // the screens laid out for them, from the next one on
+extern "C" EMSCRIPTEN_KEEPALIVE void sim_keys(int held) { keynav::s_sim_keys = (uint8_t)held; }
+#endif
+
+void UITask::keyArrow(uint8_t key) {
+  using namespace keynav;
+  // A slider with a value: sideways changes it.
+  if ((key == PAD_LEFT || key == PAD_RIGHT) && slides(s_cur) && !slideBarSpot(s_cur)) {
+    const int32_t lo = lv_slider_get_min_value(s_cur.obj), hi = lv_slider_get_max_value(s_cur.obj);
+    const int32_t step = (hi - lo) / 20 > 0 ? (hi - lo) / 20 : 1;
+    lv_slider_set_value(s_cur.obj, lv_slider_get_value(s_cur.obj) + (key == PAD_RIGHT ? step : -step), LV_ANIM_OFF);
+    lv_obj_t* o = s_cur.obj;
+    lv_obj_send_event(o, LV_EVENT_VALUE_CHANGED, NULL);
+    if (lv_obj_is_valid(o)) lv_obj_send_event(o, LV_EVENT_RELEASED, NULL);
+    return;
+  }
+  const bool side = key == PAD_LEFT || key == PAD_RIGHT;
+  if (side && gallery::s_view && lv_obj_is_hidden(gallery::s_view_bar)) { galleryStep(key == PAD_RIGHT ? 1 : -1); return; }   // a picture, whole
+  if (s_given) {
+    uint32_t k = key == PAD_UP ? LV_KEY_UP : key == PAD_DOWN ? LV_KEY_DOWN : key == PAD_LEFT ? LV_KEY_LEFT : LV_KEY_RIGHT;
+    s_key_taken = false;
+    lv_obj_send_event(s_cur.obj, LV_EVENT_KEY, &k);
+    if (s_key_taken) return;
+  }
+  if (keysUi() && side && s_cur.obj && s_cur.btn < 0 && valueStep(s_cur.obj, key == PAD_RIGHT ? 1 : -1)) return;
+  if (home::s_edit && _screen == SCR_HOME && home::s_carry >= 0) { homeCarry(key == PAD_UP ? -home::cols() : key == PAD_DOWN ? home::cols() : key == PAD_LEFT ? -1 : 1); return; }
+  const Spot* s = s_cur.obj ? towards(key) : nullptr;
+  if (side && !s && s_tabs) { pickStep(s_tabs, key == PAD_RIGHT ? 1 : -1, false); return; }
+  if ((key == PAD_UP || key == PAD_DOWN) && s && !inView(s->at) && lv_obj_get_screen(s->obj) != lv_screen_active() && s_root == lv_screen_active()) s = nullptr;
+  if (s_given) {   // from the hours on to the minutes; from one alone it goes nowhere
+    if (!s || !takesArrows(s->obj)) return;
+    give(false);
+    stand(s);
+    give(true);
+    return;
+  }
+  if (s) { stand(s); return; }
+  const bool plain = s_root == lv_screen_active();
+  if (key == PAD_UP || key == PAD_DOWN) {
+    if (scrollOn(key)) return;
+    if (key == PAD_UP && plain && _screen == SCR_HOME) lvport::fakeTouch(160, 4, 160, 190, 220);   // the quick panel
+  } else if (plain && _screen == SCR_HOME) {
+    s_cur.obj = nullptr;   // another page: its first thing
+    s_left[SCR_HOME] = {};
+    setHomePage(home::s_page + (key == PAD_RIGHT ? 1 : -1));
+  }
+}
+
+// The app in hand moved by `by` places, the frame with it.
+void UITask::homeCarry(int by) {
+  using namespace home;
+  const int to = LV_CLAMP(0, s_carry + by, APP_COUNT - 1);
+  if (to == s_carry) return;
+  homeAppDrop(s_carry, to);
+  s_carry = to;
+  if (APPS + to / perPage() != s_page) setHomePage(APPS + to / perPage());
+  keynav::collect();
+  for (int i = 0; i < keynav::s_n; i++) if (editPos(keynav::s_spots[i].obj) == to) keynav::stand(&keynav::s_spots[i]);
+}
+
+void UITask::keyReturn() {
+  if (keynav::s_given) { keynav::look(_screen); keynav::give(false); }
+  else if (gallery::s_view && gallery::s_view_bar && !lv_obj_is_hidden(gallery::s_view_bar)) lv_obj_set_hidden(gallery::s_view_bar, true);
+  else if (mapWheelOpen()) mapWheel(false);
+  else if (mapkeys::s_on_bar && mapkeys::bar()) mapkeys::s_on_bar = false;
+  else if (powerMenuOpen()) powerMenuClose();
+  else if (sosViewOpen()) sosButton();
+  else if (locked()) return;
+  else if (flashlightOn()) flashlightClose();
+  else if (_screen == SCR_HOME && home::s_edit && !quickPanelOpen()) homeEdit(false);
+  else if (_screen == SCR_HOME && !_nav_overlay && !quickPanelOpen()) goHome();
+  else back();
+}
+
+void UITask::pollKeys() {
+  using namespace keynav;
+  static bool swallow = false;       // held since the screen was off
+  static uint32_t return_ms = 0;     // when it went down
+  static bool returning = false;
+  static uint32_t to_kb = 0;         // a field was pressed: its keyboard is on its way
+  static uint32_t edit_ms = 0;       // OK went down on an app being arranged
+  static bool editing = false;
+  static bool on_field = false;      // OK is down on one
+  const uint32_t now = millis();
+  const uint8_t held = keys(), down = held & ~s_keys, up = s_keys & ~held;
+  s_keys = held;
+  if (_asleep) { hints(false); swallow = held != 0; if (s_pressing) { s_pressing = false; lvport::ledTouchUp(); } return; }   // a pocket's: only the power button wakes it
+  if (swallow) { swallow = held != 0; return; }
+  if (keysUi() && !s_shown) { s_shown = true; s_cur.obj = nullptr; }   // there's no finger to wait for
+
+  if (down) {
+    lv_display_trigger_activity(NULL);
+    lvport::cpuSlow(false);
+    userInput();
+    if (_core->clock.isRinging()) { ringKey(); swallow = true; return; }
+    if (!s_shown) {   // the first one only brings the frame, but for OK and Return
+      s_shown = true;
+      s_cur.obj = nullptr;
+      s_repeat_ms = now + REPEAT_AFTER_MS;
+      look(_screen);
+      if (down & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) { framePlace(); return; }
+    }
+  }
+#if UI_TOUCH
+  // A real finger: the frame isn't needed.
+  lv_indev_t* in = lv_indev_get_next(NULL);
+  if (s_shown && !s_pressing && in && lv_indev_get_state(in) == LV_INDEV_STATE_PRESSED && !lvport::fakeDown()) { s_shown = false; frameHide(); return; }
+#endif
+  if (!s_shown) return;
+  if (kb::padOn(findRoot())) {   // writing: the keys are its own (KeyPad.h)
+    frameHide();
+    hints(false);
+    s_cur.obj = nullptr;
+    if (down & PAD_RETURN) powermenu::s_return = true;
+    kb::padKeys(held, down, up, now, !powermenu::s_return);
+    if (up & PAD_RETURN) powermenu::s_return = false;
+    return;
+  }
+
+  // Drawn where the thing is now: the page scrolls, rows come and go.
+  // Now and then only while nobody presses anything, but for another screen.
+  static uint32_t key_ms = 0;
+  static lv_obj_t* scr = nullptr;
+  if (held) key_ms = now;
+  if (scr != lv_screen_active()) { scr = lv_screen_active(); key_ms = now; }
+  const bool map = mapKeysOn(findRoot());
+  if (map) s_given = false;
+  if (map ? false : down || _next_frame.due(now - key_ms < 1500 ? 60 : 300)) {
+    if (home::s_news_new && _screen == SCR_HOME && (now - key_ms > 3000 || !s_cur.obj)) {   // nobody at the keys: OK opens it
+      s_cur.obj = nullptr;
+      s_left[SCR_HOME] = {};
+      home::s_news_new = false;
+    }
+    look(_screen);
+    hints((_header || _screen == SCR_MAP || _screen == SCR_HOME) && !(gallery::s_view && lv_obj_is_hidden(gallery::s_view_bar)) && !locked() && !powerMenuOpen() && !sosViewOpen() && !flashlightOn() && !quickPanelOpen() && !(_header && lv_obj_is_hidden(_header)));
+    hintsShow();
+  }
+
+  if (to_kb && (toKeyboard() || now - to_kb > 600)) to_kb = 0;
+  if (down & PAD_RETURN) { return_ms = now; returning = powermenu::s_return = true; }
+  if (!powermenu::s_return) returning = false;   // it went into a screenshot
+  if ((held & PAD_RETURN) && returning && now - return_ms >= 800) {   // held: Home, from anywhere
+    returning = powermenu::s_return = false;
+    if (now - _ui_started_ms < 8000) {   // in the first seconds: CLI rescue, as the other boards' button
+      the_mesh.enterCLIRescue();
+      showToast(TR("CLI rescue on the USB serial"), 4000);
+    } else if (!locked()) { powerMenuClose(); goHome(); }
+  }
+  if ((up & PAD_RETURN) && returning) { returning = powermenu::s_return = false; s_back = true; keyReturn(); }
+
+  if (map) {
+    s_cur.obj = nullptr;
+    mapHints();
+    frameHide();
+    mapKeys(held, down, up, now);
+    swallow = held && !mapKeysOn(findRoot());   // the key that opened a popup isn't one in it
+    return;
+  }
+  if (editing && _screen == SCR_HOME && home::s_edit) {
+    const int pos = home::editPos(s_cur.obj);
+    const bool hold = (held & PAD_OK) && now - edit_ms >= 500;
+    if (!hold && !(up & PAD_OK)) return;
+    editing = false;
+    if (home::s_carry >= 0) home::s_carry = -1;
+    else if (hold) home::s_carry = pos;
+    else if (pos >= 0) homeAppToggle(pos);
+    return;
+  }
+  editing = false;
+  if ((down & PAD_OK) && !s_cur.obj && gallery::s_view) { lv_obj_set_hidden(gallery::s_view_bar, false); return; }   // its bar
+  if ((down & PAD_OK) && s_cur.obj && inView(s_cur.at)) {
+    if (takesArrows(s_cur.obj)) { give(!s_given); framePlace(); return; }
+    if (keysUi() && s_cur.btn < 0 && isPick(s_cur.obj)) {
+      pickStep(s_cur.obj, 1, true);
+      return;
+    }
+    if (home::s_edit && _screen == SCR_HOME && home::editPos(s_cur.obj) >= 0) {   // arranging: no finger to drag with
+      edit_ms = now;
+      editing = true;
+      return;
+    }
+    if (slideBarSpot(s_cur)) {
+      const int h = lv_area_get_height(&s_cur.at);
+      lvport::fakeTouch(s_cur.at.x1 + h / 2, s_cur.y, s_cur.at.x2, s_cur.y, SLIDE_MS);
+    } else {
+      lvport::ledTouch(s_cur.x, s_cur.y);
+    }
+    s_pressing = true;
+    on_field = s_cur.btn < 0 && lv_obj_has_class(s_cur.obj, &lv_textarea_class);
+  } else if (s_pressing && (held & PAD_OK)) {
+    lvport::ledTouchKeep();
+  }
+  if (s_pressing && !(held & PAD_OK)) {
+    s_pressing = false;
+    lvport::ledTouchUp();
+    lvport::fakeTouchDrop();   // a slide let go halfway springs back
+    to_kb = on_field ? now : 0;   // not s_cur.obj: the screen may be another by now
+  }
+
+  const uint8_t arrow = held & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT);
+  if (arrow && !(arrow & (arrow - 1)) && !(held & PAD_OK)) {   // one of them
+    if (down & arrow) { keyArrow(arrow); s_repeat_ms = now + REPEAT_AFTER_MS; }
+    else if ((int32_t)(now - s_repeat_ms) >= 0) { look(_screen); keyArrow(arrow); s_repeat_ms = now + REPEAT_MS; }
+  }
+  if (s_shown && s_cur.obj && inView(s_cur.at)) framePlace(); else frameHide();
+}
+#else
+
+void UITask::pollKeys() {}
+#endif

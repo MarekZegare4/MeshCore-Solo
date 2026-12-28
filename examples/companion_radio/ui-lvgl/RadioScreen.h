@@ -163,6 +163,7 @@ void UITask::radioFreqPopup(bool repeater) {
   s_freq_rpt = repeater;
   lv_obj_t* panel = popupOpen(screen(), POP_TOP, s_overlay);
   lv_obj_set_style_pad_row(panel, 6, 0);
+  aboveLetters(panel);
   float lo, hi;
   radio_driver.getFreqBounds(lo, hi);
   char t[48];
@@ -176,7 +177,7 @@ void UITask::radioFreqPopup(bool repeater) {
   lv_textarea_set_text(s_ta, fs);
   lv_obj_add_state(s_ta, LV_STATE_FOCUSED);
   lv_obj_t* kbd = kb::create(s_overlay, _prefs);
-  lv_obj_set_size(kbd, LV_PCT(100), 124);
+  lv_obj_set_size(kbd, LV_PCT(100), kb::height());
   lv_obj_align(kbd, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_keyboard_set_textarea(kbd, s_ta);
   kb::apply(kbd, kb::L_SYM);

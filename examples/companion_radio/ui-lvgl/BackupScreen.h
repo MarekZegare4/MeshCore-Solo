@@ -198,7 +198,7 @@ void UITask::buildBackup() {
                      "put there show here too, and these open in it."));
 
   s_kb = kb::create(screen(), _prefs);
-  lv_obj_set_size(s_kb, LV_PCT(100), 124);
+  lv_obj_set_size(s_kb, LV_PCT(100), kb::height());
   lv_obj_align(s_kb, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_obj_add_event_cb(s_kb, onBackupKb, LV_EVENT_READY, NULL);
   lv_obj_add_event_cb(s_kb, onBackupKb, LV_EVENT_CANCEL, NULL);
@@ -361,14 +361,15 @@ void UITask::backupAskPassword(int idx, bool wrong) {
   s_asking = idx;
   lv_obj_t* panel = popupOpen(screen(), POP_TOP, s_overlay);
   lv_obj_set_style_pad_row(panel, 6, 0);
-  label(panel, TR("This backup is encrypted"), THEME_FONT_BODY, theme::TEXT);
+  aboveLetters(panel);
+  if (!keysUi()) label(panel, TR("This backup is encrypted"), THEME_FONT_BODY, theme::TEXT);
   noteLabel(panel, wrong ? TR("Wrong password. Try again:") : TR("Its password, to open it:"));
   s_open_pw = textField(panel);
   lv_textarea_set_password_mode(s_open_pw, true);
   lv_textarea_set_max_length(s_open_pw, PW_CHARS);
   lv_obj_add_state(s_open_pw, LV_STATE_FOCUSED);
   lv_obj_t* kbd = kb::create(s_overlay, _prefs);
-  lv_obj_set_size(kbd, LV_PCT(100), 124);
+  lv_obj_set_size(kbd, LV_PCT(100), kb::height());
   lv_obj_align(kbd, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_keyboard_set_textarea(kbd, s_open_pw);
   lv_obj_add_event_cb(kbd, onBackupPwKb, LV_EVENT_READY, NULL);
@@ -459,7 +460,7 @@ void UITask::backupTap(int act) {
     return;
   }
   if (!s_parts) { showToast(TR("Switch on what to put back.")); return; }
-  if (!tapConfirmed(s_go_lbl, TR("Tap again"))) return;
+  if (!tapConfirmed(s_go_lbl, TR("Press again"))) return;
   if (s_go_lbl) lv_label_set_text(s_go_lbl, TR("Restoring..."));
   lv_refr_now(NULL);
   bkfile::Report rep;

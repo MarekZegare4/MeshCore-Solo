@@ -173,6 +173,10 @@ static void buildMaps() {
   }
 }
 
+static void padBuild(lv_obj_t* kbd);   // KeyPad.h: the arrow keys' way to write, in the same keyboard
+static void padUse(lv_obj_t* kbd, uint8_t page);
+static int height();
+
 // Label of button `id` (buttons numbered without the "\n" row breaks).
 static const char* keyText(uint8_t layout, uint32_t id) {
   uint32_t k = 0;
@@ -194,6 +198,7 @@ static int      s_shift_id = -1;   // the shift key's button index on the layout
 static bool isUpper(uint8_t layout) { return layout <= L_PAIRED_END && (layout & 1); }
 
 static void apply(lv_obj_t* kbd, uint8_t layout) {
+  if (keysUi()) { padUse(kbd, layout == L_SYM2 ? 4 : layout == L_SYM ? 3 : layout / 2); return; }
   s_layout = layout;
   if (!isUpper(layout)) s_caps = false;
   s_shift_id = -1;
@@ -484,6 +489,7 @@ static lv_obj_t* create(lv_obj_t* parent, NodePrefs* prefs) {
   s_script = mainScript();
   lv_obj_t* kbd = lv_keyboard_create(parent);
   lv_obj_remove_event_cb(kbd, lv_keyboard_def_event_cb);
+  if (keysUi()) { padBuild(kbd); return kbd; }
   lv_obj_add_event_cb(kbd, onEvent, LV_EVENT_VALUE_CHANGED, NULL);
   lv_obj_add_event_cb(kbd, onLongPress, LV_EVENT_LONG_PRESSED, NULL);
   lv_obj_add_event_cb(kbd, onPressing, LV_EVENT_PRESSING, NULL);

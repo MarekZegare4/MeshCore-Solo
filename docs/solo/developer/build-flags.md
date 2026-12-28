@@ -79,6 +79,7 @@ existing `solo/<board>/platformio.ini` for what's already claimed).
 | `PIN_BUZZER` (+ `PIN_BUZZER_EN`, optional) | A passive piezo buzzer, driven by direct PWM (nRF52) or the `NonBlockingRtttl` library (everything else) for RTTTL ringtones and UI beeps. `PIN_BUZZER_EN` is an optional enable line some boards wire separately from the signal pin. |
 | `BUZZER_I2S` + `PIN_I2S_BCK` / `PIN_I2S_WS` / `PIN_I2S_DOUT` (+ `PIN_I2S_MCLK`) | A speaker through an I2S codec in place of the piezo (`src/helpers/ui/buzzer.cpp`; ESP32): `PIN_BUZZER=-1` with it. |
 | `BUZZER_CODEC_ES8311=<addr>` | With `BUZZER_I2S`: the codec is an ES8311 at this I2C address, set up by the same code (the Cardputer ADV's `0x18`). The L2 has its own setup in its variant. |
+| `BUZZER_CODEC_WIRE=<bus>` | The I2C bus the codec is on, when it isn't `Wire` (the MeshPager X2's `Wire1`). |
 | `PIN_VIBRATION` | A vibration motor for haptic notification, via `GenericVibration`. |
 | `DISABLE_BLE_LED` | nRF52: Bluefruit leaves the blue LED alone (no blinking while advertising, no light while connected); the status bar's Bluetooth icon says the same. On in every nRF52 solo build that has the LED. |
 
@@ -109,7 +110,14 @@ existing `solo/<board>/platformio.ini` for what's already claimed).
 | `EINK_FRONTLIGHT_BY_HAND` | The front light only as the user turns it on, not at each touch (the T-Echo: hold the touch key). |
 | `BUTTON_USE_INTERRUPTS=1` | Presses made while the loop waits for the panel are kept ([how](./ui-framework.md#from-hardware-to-handleinput)). |
 | `UI_ZOOM=<n>` | LovyanGFX displays: the picture drawn small and magnified. The L2 sets 1, its UI being drawn at full size. |
-| `UI_FLUSH_DMA` | Wio Tracker L2: the panel is fed by DMA while LVGL draws the next strip. |
+| `SOLO_COLOR` | The color UI (`ui-lvgl`) instead of `ui-new`. Set by `[solo_color]` in the root `platformio.ini`, which the boards of that class share: the platform, the ESP-IDF options (`solo/color/idf`), LVGL and the flags. What differs between them are the flags below (`ui-lvgl/Board.h`). |
+| `UI_TOUCH=0` | Color UI: no touch panel (default 1). Hints and settings that name a tap change with it. |
+| `UI_KEYS=1` | Color UI: worked with arrow keys, OK and Return: the board's `readKeys()` gives a bit for each (`ui-lvgl/KeyNav.h`). With no `UI_TOUCH` the screens are laid out for them too (`keysUi()`): the map in `MapKeys.h`, writing in `KeyPad.h`. |
+| `UI_POWER_BUTTON=1` | Color UI: a phone's side button, the board's `readPowerButton()`: a short press turns the screen off and locks, 1 s brings Power off / Reboot / SOS, 5 s switches off (`ui-core/PowerButton.h`). |
+| `UI_WAKE_BUTTON=1` | Color UI: a second button that wakes the screen, the board's `readWakeButton()` (the L2). |
+| `SOLO_BOARD_ID`, `USB_DRIVE_NAME` | Color UI: the board's name in crash reports and coverage uploads; the SD card's name as a USB drive. |
+| `PIN_SDMMC_CLK` / `_CMD` / `_D0` | Color UI: the SD card's pins (SDMMC, 1 bit). |
+| `UI_FLUSH_DMA` | Color UI: the panel is fed by DMA while LVGL draws the next strip. |
 | `UI_FOUR_BUTTONS=1` | Up, Down, OK and Back only: Up / Down step through everything, OK on a value edits it (the Sharp devboard). |
 | `EINK_COLORS=4` | A four-colour e-ink panel (black / white / yellow / red, the L1's GDEY0213F51): a 2-bit frame, every refresh a full one, Status › Colors as a test card, no screenshot. |
 | `JOYSTICK_UPRIGHT_ROTATION=<0-3>` | The display rotation at which the joystick reads upright; the joystick then turns with the screen. Set by the e-ink builds. |

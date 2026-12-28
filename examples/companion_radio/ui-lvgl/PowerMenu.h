@@ -1,0 +1,156 @@
+#pragma once
+// A phone's power button (-D UI_POWER_BUTTON, ui-core/PowerButton.h): a short
+// press turns the screen off and locks it, or on; held a second it brings the
+// menu below, over whatever is there, the lock screen and a PIN too: switch
+// off, restart, SOS. Held on, the bar fills and the device goes off.
+//
+// Single-TU fragment: included by ui-lvgl/UITask.cpp after SosScreen.h.
+
+#if UI_POWER_BUTTON || defined(SIM_PLATFORM)
+
+#include "../ui-core/PowerButton.h"
+
+namespace powermenu {
+static const uint32_t MENU_MS = 15000;   // stays this long untouched
+static PowerButton s_button;
+static bool s_return = false;            // Return is down (KeyNav.h): with this button, a screenshot
+static lv_obj_t* s_menu = nullptr;
+static lv_obj_t* s_bar = nullptr;
+enum Tile : uint8_t { T_OFF, T_RESTART, T_SOS, T_CANCEL };
+
+#if UI_POWER_BUTTON
+static bool down() { return board.readPowerButton(); }
+#else
+static bool s_sim_down = false;
+static bool down() { return s_sim_down; }
+#endif
+}  // namespace powermenu
+#ifdef SIM_PLATFORM
+extern "C" EMSCRIPTEN_KEEPALIVE void sim_power_button(int down) { powermenu::s_sim_down = down != 0; }
+#endif
+
+static void onPowerTile(lv_event_t* e) { s_ui->powerMenuPick((int)(uintptr_t)lv_event_get_user_data(e)); }
+
+static void powerTile(lv_obj_t* row, const char* icon, const char* text, uint32_t bg, uint32_t col, powermenu::Tile t) {
+  lv_obj_t* cell = lv_obj_create(row);
+  lv_obj_remove_style_all(cell);
+  lv_obj_set_size(cell, 92, LV_SIZE_CONTENT);
+  lv_obj_set_scrollable(cell, false);
+  lv_obj_add_event_cb(cell, onPowerTile, LV_EVENT_CLICKED, (void*)(uintptr_t)t);   // its name too, not just the circle
+  lv_obj_set_flex_flow(cell, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_flex_align(cell, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_row(cell, 8, 0);
+  lv_obj_t* b = lv_obj_create(cell);
+  lv_obj_remove_style_all(b);
+  lv_obj_set_clickable(b, false);
+  lv_obj_set_size(b, 64, 64);
+  lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_color(b, lv_color_hex(bg), 0);
+  lv_obj_center(label(b, icon, THEME_FONT_TITLE, col));
+  lv_obj_t* l = label(cell, text, THEME_FONT_BODY, 0xFFFFFF);   // on the dimmed screen, in either theme
+  lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
+  lv_obj_set_width(l, LV_PCT(100));
+  lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+}
+
+bool UITask::powerMenuOpen() const { return powermenu::s_menu != nullptr; }
+
+void UITask::powerMenuClose() {
+  using namespace powermenu;
+  if (s_menu) lvport::deleteLater(s_menu);   // may be closing from its own button
+  s_menu = s_bar = nullptr;
+}
+
+void UITask::powerMenu() {
+  using namespace powermenu;
+  if (s_menu) return;
+  if (_asleep) wake();
+  lv_display_trigger_activity(NULL);
+  flashlightClose();
+  quickPanelClose(false);
+  s_menu = dimOverlay(lv_layer_top());
+  lv_obj_set_style_bg_opa(s_menu, LV_OPA_90, 0);
+  lv_obj_add_event_cb(s_menu, onPowerTile, LV_EVENT_CLICKED, (void*)(uintptr_t)T_CANCEL);   // beside the buttons
+  lv_obj_set_flex_flow(s_menu, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_flex_align(s_menu, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_row(s_menu, 22, 0);
+  lv_obj_t* row = lv_obj_create(s_menu);
+  lv_obj_remove_style_all(row);
+  lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
+  lv_obj_set_clickable(row, false);
+  lv_obj_set_scrollable(row, false);
+  lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+  lv_obj_set_style_pad_column(row, 10, 0);
+  powerTile(row, LV_SYMBOL_POWER, TR("Power off"), theme::FAIL, 0xFFFFFF, T_OFF);
+  powerTile(row, LV_SYMBOL_REFRESH, TR("Reboot"), theme::SURFACE_2, theme::TEXT, T_RESTART);
+  if ((_prefs && _prefs->sos_enabled) || !_core->sos.idle()) powerTile(row, LV_SYMBOL_WARNING, "SOS", theme::SURFACE_2, theme::FAIL, T_SOS);
+
+  // The hold that brought it, going on: how far it is from switching off.
+  lv_obj_t* foot = lv_obj_create(s_menu);
+  lv_obj_remove_style_all(foot);
+  lv_obj_set_size(foot, 220, LV_SIZE_CONTENT);
+  lv_obj_set_clickable(foot, false);
+  lv_obj_set_flex_flow(foot, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_flex_align(foot, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_row(foot, 8, 0);
+  label(foot, TR("Keep holding to switch off"), THEME_FONT_SMALL, 0xBBBBBB);
+  s_bar = lv_bar_create(foot);
+  lv_obj_set_size(s_bar, LV_PCT(100), 6);
+  lv_obj_set_style_bg_color(s_bar, lv_color_hex(0x444444), 0);
+  lv_obj_set_style_bg_opa(s_bar, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_color(s_bar, lv_color_hex(theme::FAIL), LV_PART_INDICATOR);
+}
+
+void UITask::powerMenuPick(int tile) {
+  using namespace powermenu;
+  powerMenuClose();
+  switch (tile) {
+    case T_OFF:     shutdown(false); break;
+    case T_RESTART: shutdown(true); break;
+    case T_SOS:     sosSheet(); break;
+  }
+}
+
+void UITask::pollPowerButton() {
+  using namespace powermenu;
+  static bool used = false;   // this press did something as it went down: letting go does nothing more
+  const PowerButton::Event ev = s_button.update(down(), millis());
+  switch (ev) {
+    case PowerButton::PRESS:
+      used = true;
+      userInput();
+      if (s_return && !_asleep) { s_return = false; takeScreenshot(); }
+      else if (_core->clock.isRinging()) ringKey();
+      else if (_asleep) wake();
+      else used = false;
+      break;
+    case PowerButton::SHORT:
+      if (used) break;
+      if (powerMenuOpen()) powerMenuClose();
+      else if (sosViewOpen()) sosButton();
+      else {
+        sleep();
+        lockScreen();   // whatever Lock screen says: that's what the button is for
+      }
+      break;
+    case PowerButton::MENU:
+      powerMenu();
+      playMelody(soundctl::MEL_TICK);   // felt: it can be let go
+      break;
+    case PowerButton::OFF:
+      shutdown(false);
+      break;
+    default: break;
+  }
+  if (!s_menu) return;
+  lv_bar_set_value(s_bar, s_button.offPercent(millis()), LV_ANIM_OFF);
+  lv_obj_set_hidden(lv_obj_get_parent(s_bar), !s_button.held());
+  if (lv_display_get_inactive_time(NULL) > MENU_MS) powerMenuClose();
+}
+#else
+
+void UITask::pollPowerButton() {}
+bool UITask::powerMenuOpen() const { return false; }
+#endif

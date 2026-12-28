@@ -92,7 +92,7 @@ static void rebuildStrip() {
   memset(s_cells, 0, sizeof(s_cells));
   s_hl = -1;
   if (!s_mel.len) {
-    lv_obj_t* t = label(s_strip, TR("Empty: tap + to add a note"), THEME_FONT_SMALL, theme::TEXT_MUTED);
+    lv_obj_t* t = label(s_strip, TR("Empty: press + to add a note"), THEME_FONT_SMALL, theme::TEXT_MUTED);
     lv_obj_set_style_pad_top(t, 12, 0);
   }
   for (int i = 0; i < s_mel.len; i++) {
@@ -264,7 +264,7 @@ void UITask::buildSoundRows(lv_obj_t* body, bool top) {
     soundctl::load(_prefs, slot, m);
     char sub[40];
     if (m.len) textfit::fmt(sub, sizeof(sub), TRP("%d note, %u BPM", "%d notes, %u BPM", m.len), m.len, soundctl::bpm(m.bpm_idx));
-    else textfit::copy(sub, sizeof(sub), TR("Empty  -  tap to compose"));
+    else textfit::copy(sub, sizeof(sub), TR("Empty  -  press to compose"));
     listRow(g, slot ? TR("Melody 2") : TR("Melody 1"), sub, onMelodyRow, (void*)(uintptr_t)slot);
   }
   groupNote(body, TR("Per chat: hold it in Messages for its options."));

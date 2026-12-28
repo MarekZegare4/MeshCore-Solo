@@ -18,6 +18,7 @@ against the build ([adding a board](./developer/new-board.md)).
 | LilyGO T-Echo | ✓¹ | part¹ | — | — | ✗ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
 | LilyGO T-Echo Lite + KeyShield | ✓¹ | ✓¹ | ✗ | ✗ | part¹ | ✓¹ | ✗ | ✓¹ | ✗ |
 | M5Stack Cardputer ADV | ✓¹ | ✓¹ | part¹ | — | ✗ | ✓¹ | part¹ | ✓¹ | part¹ |
+| MeshPager X2 | ✓¹ | ✓¹ | part¹ | — | — | ✓¹ | ✗ | ✓¹ | ✓¹ |
 | MuziWorks Base + Super IO | ✓¹ | ✓¹ | ✓¹ | — | ✓¹ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
 | ProMicro (DIY) | ✓¹ | ✓¹ | — | — | ✗ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
 | Sharp devboard (ESP32, ESP-NOW) | ✓ | ✓ | — | — | — | ✗ | — | — | ✓¹ |
@@ -47,6 +48,7 @@ Generated the same way. The other pages say "some boards" and link here.
 | LilyGO T-Echo | ✓ | ✓ | ✓ | ✓ |
 | LilyGO T-Echo Lite + KeyShield | — | — | ✓ | — |
 | M5Stack Cardputer ADV | ✓ | ✓ | ✓ | ✓ |
+| MeshPager X2 | on the SD card | ✓ | GPS app | ✓ |
 | MuziWorks Base + Super IO | ✓ | ✓ | ✓ | ✓ |
 | ProMicro (DIY) | — | — | ✓ | — |
 | Sharp devboard (ESP32, ESP-NOW) | ✓ | ✓ | — | ✓ |

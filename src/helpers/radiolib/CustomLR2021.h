@@ -86,7 +86,26 @@ class CustomLR2021 : public LR2021 {
 
     bool getRxBoostedGainMode() const { return (isHighFreqPath() ? _rx_gain_hf : _rx_gain_lf) != 0; }
 
+    // Out of sleep(): NSS held low for 100 us (datasheet 4.4.1). The two-byte
+    // NOP of RadioLib's standby() is over too soon to count on. After upstream PR #4200.
+    int16_t wakeFromSleep() {
+      mod->hal->digitalWrite(P_LORA_NSS, mod->hal->GpioLevelLow);
+      mod->hal->delayMicroseconds(100);
+      mod->hal->digitalWrite(P_LORA_NSS, mod->hal->GpioLevelHigh);
+      return LR2021::standby(RADIOLIB_LR2021_STANDBY_RC, false);   // waits for BUSY
+    }
+
+    // The packet is out, or a new receive starts: isReceiving() times the next
+    // one from its own start. With the last one's it would give up on an intact
+    // packet right behind, and clear its header (upstream PR #3956; here at
+    // readData() too, the receiver going on without a startReceive()).
+    int16_t readData(uint8_t* data, size_t len) override {
+      _activityAt = 0; _headerSeen = false;
+      return LR2021::readData(data, len);
+    }
+
     int16_t startReceive() override {
+      _activityAt = 0; _headerSeen = false;
       // include the PREAMBLE_DETECTED irq bit in reported flags
       return LR2021::startReceive(RADIOLIB_LR2021_RX_TIMEOUT_INF, RADIOLIB_IRQ_RX_DEFAULT_FLAGS | (1UL << RADIOLIB_IRQ_PREAMBLE_DETECTED), RADIOLIB_IRQ_RX_DEFAULT_MASK, 0);
     }

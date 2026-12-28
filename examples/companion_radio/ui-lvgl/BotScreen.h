@@ -53,6 +53,7 @@ static void onBotPlaceholder(lv_event_t* e) {
 }
 // A placeholder button on `parent` (the reply editor's chips row).
 static void botChip(const char* ph, void* parent) {
+  if (keysUi()) { kb::padWord(s_chip_ta, ph); return; }   // on the letters' own page
   lv_obj_t* b = lv_button_create((lv_obj_t*)parent);
   lv_obj_set_height(b, 26);
   lv_obj_set_style_pad_hor(b, 7, 0);
@@ -67,6 +68,8 @@ static void botChip(const char* ph, void* parent) {
 // room for another row above the keyboard; the field says what it is).
 // botChip() them onto what this returns.
 static lv_obj_t* placeholderChips(lv_obj_t* panel, lv_obj_t* ta) {
+  s_chip_ta = ta;
+  if (keysUi()) return panel;
   lv_obj_t* hdr = lv_obj_get_child(panel, 0);
   lv_obj_set_hidden(lv_obj_get_child(hdr, 0), true);
   lv_obj_t* chips = lv_obj_create(hdr);
@@ -78,7 +81,6 @@ static lv_obj_t* placeholderChips(lv_obj_t* panel, lv_obj_t* ta) {
   lv_obj_set_style_pad_gap(chips, 4, 0);
   lv_obj_set_scroll_dir(chips, LV_DIR_HOR);   // swipe for the rest
   lv_obj_set_scrollbar_mode(chips, LV_SCROLLBAR_MODE_OFF);
-  s_chip_ta = ta;
   return chips;
 }
 static void onOpenBot(lv_event_t* e) { (void)e; s_ui->showBot(); }

@@ -40,7 +40,10 @@ static const App APP_LIST[] = {
   { 'O', LV_SYMBOL_WARNING,  TRN("SOS"),         onOpenSos,       false },
 };
 static const int APP_COUNT = sizeof(APP_LIST) / sizeof(APP_LIST[0]);
-static const int PER_PAGE = 6;
+static const int PER_PAGE = 12;          // at most: 3x2 to a finger's size, 4x3 with keys
+static int cols()    { return keysUi() ? 4 : 3; }
+static int rows()    { return keysUi() ? 3 : 2; }
+static int perPage() { return cols() * rows(); }
 static const char ALWAYS = 'S';   // Settings can't be hidden: it's the way back
 
 // ── The user's order ──
@@ -92,7 +95,7 @@ static int shownApp(int k) {
   for (int p = 0; p < APP_COUNT; p++) if (orderShown(p) && k-- == 0) return orderApp(p);
   return -1;
 }
-static int pageCount() { return APPS + ((s_edit ? APP_COUNT : shownCount()) + PER_PAGE - 1) / PER_PAGE; }
+static int pageCount() { return APPS + ((s_edit ? APP_COUNT : shownCount()) + perPage() - 1) / perPage(); }
 
 static lv_obj_t* s_page_box = nullptr;   // the current page's content
 static lv_obj_t* s_dots = nullptr;
@@ -118,6 +121,8 @@ static void onAppHold(lv_event_t* e) {
 // NodePrefs::dashboard_fields, shared with L1: ui-core/Telemetry.h.
 static const int FIELDS = 3;
 static lv_obj_t* s_field_val[FIELDS];
+static bool s_news_new = false;           // just put there: the frame goes to it
+static lv_obj_t* s_news_row = nullptr;   // with keys: the newest unread conversation, in the fields' place
 static lv_obj_t* s_field_pick[FIELDS];   // hidden choices: holding a field opens its picker
 static CayenneLPP s_lpp(160);
 static uint32_t s_lpp_ms = 0;
@@ -231,22 +236,27 @@ static lv_obj_t* dot(uint8_t kind) {
 static void tileFace(lv_obj_t* b, int32_t w, const char* icon, uint32_t icon_col, const char* text, uint32_t col) {
   const int32_t line = lv_font_get_line_height(THEME_FONT_SMALL);
   lv_point_t sz;
-  lv_text_get_size(&sz, text, THEME_FONT_SMALL, 0, 0, w - 10, LV_TEXT_FLAG_NONE);
-  const bool two = sz.y > line;
+  const int32_t tw = w - (w < 80 ? 2 : 10);   // four in a row: every pixel, for one long word
+  lv_text_get_size(&sz, text, THEME_FONT_SMALL, 0, 0, tw, LV_TEXT_FLAG_NONE);
+  bool two = sz.y > line;
+  const bool tight = two && !strchr(text, ' ');   // a word a letter too long: closer set, never split
+  if (tight) two = false;
   lv_obj_align(label(b, icon, THEME_FONT_LARGE, icon_col), LV_ALIGN_CENTER, 0, two ? -22 : -11);
   lv_obj_t* n = label(b, text, THEME_FONT_SMALL, col);
   lv_label_set_long_mode(n, LV_LABEL_LONG_MODE_DOTS);
   lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_size(n, w - 10, two ? 2 * line : line);
+  if (tight) lv_obj_set_style_text_letter_space(n, -1, 0);
+  lv_obj_set_size(n, tw, two ? 2 * line : line);
   lv_obj_align(n, LV_ALIGN_CENTER, 0, 14);
 }
 
 // Home tile: an app or a favourite, icon over name, a badge for unread.
 static lv_obj_t* homeTile(lv_obj_t* parent, const char* icon, const char* text, lv_event_cb_t cb, int badge_n) {
-  int w = (lv_display_get_horizontal_resolution(NULL) - 2 * theme::PAD - 2 * theme::GAP) / 3;
+  const int c = home::cols();
+  int w = (lv_display_get_horizontal_resolution(NULL) - 2 * theme::PAD - (c - 1) * homeGap()) / c;
   lv_obj_t* b = lv_button_create(parent);
-  lv_obj_set_size(b, w, homeTileH(2));   // two rows fill the page
-  lv_obj_set_style_pad_all(b, 4, 0);
+  lv_obj_set_size(b, w, homeTileH(home::rows()));   // they fill the page
+  lv_obj_set_style_pad_all(b, keysUi() ? 0 : 4, 0);
   lv_obj_set_style_radius(b, theme::RADIUS, 0);
   lv_obj_set_style_shadow_width(b, 0, 0);
   lv_obj_set_style_bg_color(b, lv_color_hex(theme::SURFACE), 0);
@@ -267,6 +277,7 @@ static lv_obj_t* homeTile(lv_obj_t* parent, const char* icon, const char* text, 
 // side button, ends it.
 namespace home {
 static lv_obj_t* s_ghost = nullptr;
+static int s_carry = -1;             // with keys: the app in hand (its order position), moved by the arrows
 static int s_drag_pos = -1;          // order position of the tile under the finger
 static bool s_dragged = false;       // past the slop: the release is a drop, not a tap
 static lv_point_t s_drag_start, s_ghost_org;
@@ -295,14 +306,14 @@ static void leave() {
 // about under the finger, the slots don't.
 static void captureSlots() {
   s_slots = 0;
-  for (int i = 0; i < (int)lv_obj_get_child_count(s_page_box) && i < PER_PAGE; i++) {
+  for (int i = 0; i < (int)lv_obj_get_child_count(s_page_box) && i < perPage(); i++) {
     lv_area_t a;
     lv_obj_get_coords(lv_obj_get_child(s_page_box, i), &a);
     s_slot_c[s_slots++] = { (a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2 };
   }
 }
 
-// The slot on this page nearest the point, 0..PER_PAGE-1.
+// The slot on this page nearest the point, 0..perPage()-1.
 static int slotAt(lv_point_t p) {
   int best = 0;
   int32_t bd = INT32_MAX;
@@ -321,7 +332,7 @@ static void previewSlot(lv_obj_t* t, int slot) {
   const int n = (int)lv_obj_get_child_count(s_page_box);
   lv_obj_t* objs[PER_PAGE];
   lv_point_t was[PER_PAGE];
-  for (int i = 0; i < n && i < PER_PAGE; i++) {
+  for (int i = 0; i < n && i < perPage(); i++) {
     objs[i] = lv_obj_get_child(s_page_box, i);
     lv_area_t a;
     lv_obj_get_coords(objs[i], &a);   // where it shows, mid-glide included
@@ -333,7 +344,7 @@ static void previewSlot(lv_obj_t* t, int slot) {
   }
   lv_obj_move_to_index(t, slot);
   lv_obj_update_layout(s_page_box);
-  for (int i = 0; i < n && i < PER_PAGE; i++) {
+  for (int i = 0; i < n && i < perPage(); i++) {
     lv_area_t a;
     lv_obj_get_coords(objs[i], &a);
     if (was[i].x != a.x1) anim::run(objs[i], anim::setTx, was[i].x - a.x1, 0, GLIDE_MS);
@@ -392,7 +403,7 @@ static void onEditTile(lv_event_t* e) {
     if (!s_edge_since) { s_edge_since = (millis() - 1) | 1; return; }   // never 0, never ahead of millis()
     if (millis() - s_edge_since < EDGE_MS) return;
     // Onto that page's nearest slot; the finger lifts to drag it on from there.
-    int to = side > 0 ? (page - APPS) * PER_PAGE : (page - APPS) * PER_PAGE + PER_PAGE - 1;
+    int to = side > 0 ? (page - APPS) * perPage() : (page - APPS) * perPage() + perPage() - 1;
     dragEnd();
     lv_indev_wait_release(in);
     later(pos, to < APP_COUNT ? to : APP_COUNT - 1, page, false);
@@ -403,8 +414,15 @@ static void onEditTile(lv_event_t* e) {
   dragEnd();
   if (code == LV_EVENT_PRESS_LOST) { later(pos, pos, -1, false); return; }   // rebuilt as it was
   if (!dropped) { later(pos, 0, -1, true); return; }   // a tap
-  int to = (s_page - APPS) * PER_PAGE + slot;
+  int to = (s_page - APPS) * perPage() + slot;
   later(pos, to < APP_COUNT ? to : APP_COUNT - 1, -1, false);
+}
+
+// The order position of a tile being arranged, -1 for anything else.
+static int editPos(lv_obj_t* o) {
+  if (!s_edit || !o || lv_obj_get_parent(o) != s_page_box) return -1;
+  const int pos = (s_page - APPS) * perPage() + lv_obj_get_index(o);
+  return pos < APP_COUNT ? pos : -1;
 }
 
 static void editDone(void*) { s_ui->homeEdit(false); }
@@ -440,6 +458,7 @@ void UITask::homeEdit(bool on) {
   using namespace home;
   dragEnd();
   s_edit = on;
+  s_carry = -1;
   if (on) {
     loadOrder();
     if (s_page < APPS) s_page = APPS;
@@ -449,7 +468,7 @@ void UITask::homeEdit(bool on) {
   }
   if (_screen == SCR_HOME) buildHome();   // in place
   else { _fade_next = true; showHome(); }
-  if (on) showToast(TR("Drag to move, tap to hide or show"));
+  if (on) { if (!keysUi()) showToast(TR("Drag to move, tap to hide or show")); }   // with keys the line at the bottom says it
 }
 
 void UITask::homeAppDrop(int from, int to) {
@@ -502,7 +521,8 @@ void UITask::goHome() {
 void UITask::buildHome() {
   lv_obj_t* body = newScreen(NULL, false);
   lv_obj_set_scrollable(body, false);   // a drag is a page swipe, not a scroll
-  lv_obj_set_style_pad_bottom(body, HOME_DOTS_H, 0);  // the dots
+  lv_obj_set_height(body, lv_display_get_vertical_resolution(NULL) - theme::STATUS_H - theme::hintsH());
+  lv_obj_set_style_pad_bottom(body, homeDotsH(), 0);  // the dots
   home::s_page_box = lv_obj_create(body);
   styleSurface(home::s_page_box, theme::BG);
   lv_obj_set_scrollable(home::s_page_box, false);
@@ -512,8 +532,9 @@ void UITask::buildHome() {
   home::s_dots = lv_obj_create(body);
   lv_obj_remove_style_all(home::s_dots);
   lv_obj_set_ignore_layout(home::s_dots, true);
-  lv_obj_set_size(home::s_dots, LV_SIZE_CONTENT, 22);
-  lv_obj_align(home::s_dots, LV_ALIGN_BOTTOM_MID, 0, 22);
+  const int dots_h = homeDotsH() - 4;
+  lv_obj_set_size(home::s_dots, LV_SIZE_CONTENT, dots_h);
+  lv_obj_align(home::s_dots, LV_ALIGN_BOTTOM_MID, 0, dots_h);
   lv_obj_set_flex_flow(home::s_dots, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(home::s_dots, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_column(home::s_dots, 12, 0);
@@ -529,7 +550,7 @@ void UITask::buildHome() {
     lv_obj_set_clickable(d, true);
     lv_obj_add_event_cb(d, home::onDot, LV_EVENT_CLICKED, (void*)(uintptr_t)p);
   }
-  if (home::s_edit) {   // Done, right of the dots
+  if (home::s_edit && !keysUi()) {   // Done, right of the dots (Return, with keys)
     lv_obj_t* b = lv_button_create(body);
     lv_obj_set_ignore_layout(b, true);
     lv_obj_set_size(b, LV_SIZE_CONTENT, 26);
@@ -578,23 +599,24 @@ void UITask::setHomePage(int page) {
   lv_obj_clean(s_page_box);
   _home_clock = _home_date = _home_unread = nullptr;
   for (lv_obj_t*& v : s_field_val) v = nullptr;
+  s_news_row = nullptr;
   mini::s_area = nullptr;
   mini::s_lines = nullptr;
   s_shows = homeShows();
   lv_obj_set_layout(s_page_box, LV_LAYOUT_FLEX);
   lv_obj_set_flex_flow(s_page_box, LV_FLEX_FLOW_ROW_WRAP);
   lv_obj_set_flex_align(s_page_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-  lv_obj_set_style_pad_column(s_page_box, theme::GAP, 0);
-  lv_obj_set_style_pad_row(s_page_box, theme::GAP, 0);
+  lv_obj_set_style_pad_column(s_page_box, homeGap(), 0);
+  lv_obj_set_style_pad_row(s_page_box, homeGap(), 0);
 
   if (page == FAVS) favGrid(s_page_box);   // DeviceScreen.h
   else if (page == CLOCK) buildHomeClock(s_page_box);
   else if (page == MAP) buildHomeMap(s_page_box);
   else {
     lv_obj_set_flex_align(s_page_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
-    int first = (page - APPS) * PER_PAGE;
-    if (s_edit) for (int pos = first; pos < first + PER_PAGE && pos < APP_COUNT; pos++) editTile(s_page_box, pos);
-    else for (int k = first, i; k < first + PER_PAGE && (i = shownApp(k)) >= 0; k++) {
+    int first = (page - APPS) * perPage();
+    if (s_edit) for (int pos = first; pos < first + perPage() && pos < APP_COUNT; pos++) editTile(s_page_box, pos);
+    else for (int k = first, i; k < first + perPage() && (i = shownApp(k)) >= 0; k++) {
       const App& a = APP_LIST[i];
       lv_obj_t* t = homeTile(s_page_box, a.icon, i18n::tr(a.text), a.cb, a.unread ? unreadTotal() : 0);
       lv_obj_add_event_cb(t, onAppHold, LV_EVENT_LONG_PRESSED, NULL);
@@ -604,6 +626,71 @@ void UITask::setHomePage(int page) {
     lv_obj_set_style_bg_color(lv_obj_get_child(s_dots, i), lv_color_hex(i == page ? theme::ACCENT : theme::SURFACE_2), 0);
   if (page != from) anim::slideIn(s_page_box, page > from ? 48 : -48);
   refreshHome();
+}
+
+// The conversations with something unread, the latest first: up to `max`.
+int UITask::homeNewest(home::News* out, int max) const {
+  const MessageHistory& h = _core->history;
+  int n = 0;
+  auto put = [&](const home::News& w) {
+    int at = n;
+    while (at > 0 && (int32_t)(w.ts - out[at - 1].ts) > 0) at--;
+    if (at >= max) return;
+    for (int i = (n < max ? n : max - 1); i > at; i--) out[i] = out[i - 1];
+    out[at] = w;
+    if (n < max) n++;
+  };
+  for (int i = 0; i < MAX_GROUP_CHANNELS; i++) {
+    home::News w = {};
+    w.unread = h.chUnread(i);
+    if (!w.unread || !h.histCountForChannel(i)) continue;
+    w.channel = i;
+    w.pos = h.histEntryForChannel(i, 0);
+    w.ts = h.chAtPos(w.pos).timestamp;
+    put(w);
+  }
+  for (int j = 0; j < h.dmHistCount(); j++) {
+    home::News w = {};
+    w.channel = -1;
+    w.pos = h.dmHistPosNewest(j);
+    const DmHistEntry& e = h.dmAtPos(w.pos);
+    if (e.outgoing) continue;
+    memcpy(w.key, e.prefix, sizeof(w.key));
+    bool seen = false;   // an older one of a conversation already in
+    for (int i = 0; i < n; i++) seen |= out[i].channel < 0 && !memcmp(out[i].key, w.key, sizeof(w.key));
+    if (seen || !(w.unread = _core->dmUnread(e.prefix))) continue;
+    w.ts = e.timestamp;
+    put(w);
+  }
+  return n;
+}
+
+// Two of them under the clock, as rows to open. False: nothing new.
+bool UITask::homeNews(lv_obj_t* box) {
+  using namespace home;
+  static News w[2];   // the rows' events point here
+  const int n = homeNewest(w, 2);
+  for (int i = 0; i < n; i++) {
+    char title[48], sub[64];
+    if (w[i].channel >= 0) {
+      ChannelDetails ch;
+      if (!the_mesh.getChannel(w[i].channel, ch)) ch.name[0] = '\0';
+      textfit::copy(title, sizeof(title), ch.name);
+      textfit::copy(sub, sizeof(sub), _core->history.chAtPos(w[i].pos).text);
+    } else {
+      contactName(w[i].key, title, sizeof(title));
+      textfit::copy(sub, sizeof(sub), _core->history.dmAtPos(w[i].pos).text);
+    }
+    plainMentions(sub);
+    lv_obj_t* row = listRow(box, title, sub, [](lv_event_t* e) {
+      const News* w = (const News*)lv_event_get_user_data(e);
+      if (w->channel >= 0) s_ui->openChannel((uint8_t)w->channel); else s_ui->openDM(w->key);
+    }, &w[i]);
+    lv_obj_set_style_margin_top(row, i ? 4 : 6, 0);
+    rowBadge(row, w[i].unread, false);
+    if (!i) { s_news_row = row; s_news_new = true; }
+  }
+  return n > 0;
 }
 
 // The clock page: time (a tap opens Clock), date, name, the three fields.
@@ -621,6 +708,7 @@ void UITask::buildHomeClock(lv_obj_t* box) {
   _home_date = label(clk, "", THEME_FONT_BODY, theme::TEXT_MUTED);
   label(clk, the_mesh.getNodeName(), THEME_FONT_BODY, theme::ACCENT);
 
+  if (keysUi() && homeNews(box)) return;   // what's new first, the fields once it is read
   lv_obj_t* row = flexBox(box, LV_FLEX_FLOW_ROW);
   lv_obj_set_width(row, LV_PCT(100));
   lv_obj_set_style_pad_column(row, theme::GAP, 0);
@@ -985,6 +1073,11 @@ uint32_t UITask::homeShows() {
     const char* name = the_mesh.getNodeName();
     add(name, strlen(name));
     if (_prefs) add(_prefs->dashboard_fields, sizeof(_prefs->dashboard_fields));
+    if (keysUi()) {   // the conversations with something new
+      News w[2];
+      const int n = homeNewest(w, 2);
+      for (int i = 0; i < n; i++) { add(&w[i].channel, sizeof(w[i].channel)); add(w[i].key, sizeof(w[i].key)); add(&w[i].ts, sizeof(w[i].ts)); add(&w[i].unread, sizeof(w[i].unread)); }
+    }
   } else if (s_page != MAP) {
     const int unread = unreadTotal();
     add(&unread, sizeof(unread));

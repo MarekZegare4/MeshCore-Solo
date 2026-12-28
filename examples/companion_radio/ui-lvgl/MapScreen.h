@@ -809,6 +809,7 @@ void UITask::mapPlaceBottom() {
   const int bottom = mapBottomH();
   if (_map_center_btn) lv_obj_align(_map_center_btn, LV_ALIGN_BOTTOM_RIGHT, -6, -6 - bottom);
   if (navmap::s_scale_pill) lv_obj_align(navmap::s_scale_pill, LV_ALIGN_BOTTOM_LEFT, 6, -6 - bottom);
+  mapCrossPlace();
 }
 
 #ifdef UI_PERF_TEST
@@ -887,6 +888,7 @@ void UITask::buildMap() {
   lv_obj_add_event_cb(body, onMapLongPress, LV_EVENT_LONG_PRESSED, NULL);
   lv_obj_add_event_cb(body, onMapClick, LV_EVENT_CLICKED, NULL);   // a marker, hit-tested
   _map_area = body;
+  lv_obj_set_height(body, lv_display_get_vertical_resolution(NULL) - theme::STATUS_H - theme::hintsH());
 
   buildMapLayers(body);
   buildMapControls(body);
@@ -896,6 +898,7 @@ void UITask::buildMap() {
   mapview::s_mark_count = 0;   // the previous markers went with the previous screen
   rebuildMapMarkers();
   layoutMap();
+  mapCrossPlace();
   navmap::s_ready = true;
 }
 
@@ -962,15 +965,18 @@ void UITask::buildMapLayers(lv_obj_t* body) {
 // button, the top pills (download, packet flow legend), the bottom-left pill
 // (credit, scale bar, zoom), the hint, and the nav and route bars.
 void UITask::buildMapControls(lv_obj_t* body) {
-  lv_obj_t* back = mapButton(body, LV_SYMBOL_LEFT, onBack);
-  lv_obj_align(back, LV_ALIGN_TOP_LEFT, 6, 6);
-  lv_obj_align(mapButton(body, LV_SYMBOL_PLUS, onMapZoomIn), LV_ALIGN_TOP_RIGHT, -6, 6);
-  lv_obj_align(mapButton(body, LV_SYMBOL_MINUS, onMapZoomOut), LV_ALIGN_TOP_RIGHT, -6, 52);
-  // Trail / live share / download live in its tools panel, in the
-  // left column (back, pin, tools) -- the right one has no room above the bar.
-  lv_obj_align(mapButton(body, LV_SYMBOL_BARS, onNavTools), LV_ALIGN_TOP_LEFT, 6, 98);
+  _map_center_btn = nullptr;
+  if (!keysUi()) {   // with keys, a wheel under OK (MapKeys.h)
+    lv_obj_t* back = mapButton(body, LV_SYMBOL_LEFT, onBack);
+    lv_obj_align(back, LV_ALIGN_TOP_LEFT, 6, 6);
+    lv_obj_align(mapButton(body, LV_SYMBOL_PLUS, onMapZoomIn), LV_ALIGN_TOP_RIGHT, -6, 6);
+    lv_obj_align(mapButton(body, LV_SYMBOL_MINUS, onMapZoomOut), LV_ALIGN_TOP_RIGHT, -6, 52);
+    // Trail / live share / download live in its tools panel, in the
+    // left column (back, pin, tools) -- the right one has no room above the bar.
+    lv_obj_align(mapButton(body, LV_SYMBOL_BARS, onNavTools), LV_ALIGN_TOP_LEFT, 6, 98);
+    _map_center_btn = mapButton(body, LV_SYMBOL_GPS, onMapCenter);   // bottom right (mapPlaceBottom)
+  }
   navmap::s_ready = false;
-  _map_center_btn = mapButton(body, LV_SYMBOL_GPS, onMapCenter);   // bottom right (mapPlaceBottom)
   // Top centre: what's going on, one pill under another -- the trail /
   // live share (NavMap.h), the download. Empty most of the time.
   mapview::s_going = lv_obj_create(body);
@@ -1033,7 +1039,7 @@ void UITask::buildMapControls(lv_obj_t* body) {
   lv_obj_set_width(_map_hint, 200);
   lv_obj_set_style_text_align(_map_hint, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_radius(_map_hint, 8, 0);   // may wrap
-  lv_obj_align(_map_hint, LV_ALIGN_TOP_MID, 0, 50);   // clear of own position, mid-map
+  lv_obj_align(_map_hint, LV_ALIGN_TOP_MID, 0, keysUi() ? 14 : 50);   // clear of own position, mid-map
   lv_obj_set_hidden(_map_hint, true);
   buildNavControls(body);
   _route_bar = _route_lbl = nullptr;
@@ -1779,7 +1785,7 @@ void UITask::routeMapRefresh() {
     int o = textfit::fmt(t, sizeof(t), TRP("%d hop: ", "%d hops: ", R.count()), R.count());
     for (int i = 0; i < R.count() && o < (int)sizeof(t) - 8; i++)
       o += textfit::fmt(t + o, sizeof(t) - o, "%s%.10s", i ? " > " : "", R.hop(i).name);
-    if (R.count() == 0) textfit::fmt(t, sizeof(t), TR("Tap the repeaters in order, towards %.12s"), R.targetName());
+    if (R.count() == 0) textfit::fmt(t, sizeof(t), TR("Pick the repeaters in order, towards %.12s"), R.targetName());
     lv_label_set_text(_route_lbl, t);
   }
   if (_map_area) layoutMap();

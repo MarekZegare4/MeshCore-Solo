@@ -7,7 +7,7 @@
 //
 // Single-TU fragment: included by ui-lvgl/TestCommands.h (the test builds' CLI).
 
-#if defined(SOLO_TEST_HOOKS) && defined(SEEED_WIO_TRACKER_L2)
+#if defined(SOLO_TEST_HOOKS) && defined(ESP32)
 #include <dirent.h>
 #include <fcntl.h>
 #include <unistd.h>

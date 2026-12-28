@@ -215,7 +215,7 @@ void UITask::coverageBegin() {
 #endif
   char fw[32];
   snprintf(fw, sizeof(fw), "solo-%s", FIRMWARE_VERSION);
-  _core->coverage.begin(_prefs, covup::DIR, covup::sdReady, "wio-l2", fw, mac);
+  _core->coverage.begin(_prefs, covup::DIR, covup::sdReady, SOLO_BOARD_ID, fw, mac);
   covup::s_next_auto.in(60000);   // not in the first minute: the start has enough to do
 }
 
@@ -355,7 +355,7 @@ void UITask::coverageScrubHome() {
 // Delete everything recorded, after a second tap. What the map has stays.
 void UITask::coverageClear() {
   if (coverageBusy()) { showToast(TR("Uploading - try again when it's done")); return; }
-  if (!tapConfirmed(s_cov_clear_lbl, TR("Tap again to delete"))) return;
+  if (!tapConfirmed(s_cov_clear_lbl, TR("Press again to delete"))) return;
   if (!_core->coverage.clearAll()) { showToast(TR("No SD card")); return; }
   covup::s_msg[0] = '\0';
   showToast(TR("Recorded points deleted"));
@@ -371,7 +371,7 @@ void UITask::coverageHomePopup() {
   // Always there, saying what the GPS needs when it can't give a place yet.
   const char* here = TR("Where you are now");
   if (!(_core->course.lastFix(lat, lon, age) && age < 30))
-    here = !_core->gpsAvailable() ? TR("No GPS on this device") : !_core->gpsEnabled() ? TR("The GPS is off: tap to turn it on") : TR("Waiting for a GPS fix");
+    here = !_core->gpsAvailable() ? TR("No GPS on this device") : !_core->gpsEnabled() ? TR("The GPS is off: press to turn it on") : TR("Waiting for a GPS fix");
   listRow(list, i18n::Join(LV_SYMBOL_GPS "  ", TR("Here")), here, onCovHomePick, (void*)(uintptr_t)COVHOME_HERE);
   const WaypointModel& wp = _core->waypoints;
   for (int i = 0; i < wp.count(); i++) {
@@ -388,7 +388,7 @@ void UITask::coverageHomePick(int code) {
   uint32_t age;
   if (code == COVHOME_HERE) {
     if (!_core->course.lastFix(lat, lon, age) || age >= 30) {
-      if (_core->gpsAvailable() && !_core->gpsEnabled()) { setGps(true); coverageHomePopup(); showToast(TR("GPS on - tap Here once it has a fix"), 2500); }
+      if (_core->gpsAvailable() && !_core->gpsEnabled()) { setGps(true); coverageHomePopup(); showToast(TR("GPS on - press Here once it has a fix"), 2500); }
       else showToast(_core->gpsAvailable() ? TR("No GPS fix yet - try again outdoors") : TR("No GPS on this device"), 2500);
       return;
     }

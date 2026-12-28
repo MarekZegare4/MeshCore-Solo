@@ -94,6 +94,7 @@ static bool s_chats_stale = false;   // Messages: a refresh waits for a held row
 #include "../ui-core/SoundNotifier.h"
 #include "../ui-core/MessageText.h"
 #include "../ui-core/SiteQr.h"
+#include "Board.h"
 #include "Theme.h"
 #include "Anim.h"
 #include "SdRoot.h"
@@ -154,6 +155,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int sim_buzzer_get_volume() { return s_ui ? (int
 #endif
 #include "GlyphCache.h"
 #include "Widgets.h"
+#include "KeyPad.h"
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
@@ -248,7 +250,7 @@ void UITask::begin(DisplayDriver* display_drv, SensorManager* sensors, NodePrefs
   {
     char fw[32];
     snprintf(fw, sizeof(fw), "solo-%s", FIRMWARE_VERSION);
-    crashlog::writeReport(lvport::mountStorage(), fw, "wio-l2", lvport::resetReason(), s_crash_file, sizeof(s_crash_file));
+    crashlog::writeReport(lvport::mountStorage(), fw, SOLO_BOARD_ID, lvport::resetReason(), s_crash_file, sizeof(s_crash_file));
   }
   _tap_wake = lvport::loadTapWake();
   msgtext::seedQuick(node_prefs);   // "OK" in quick message 1 on first boot
@@ -331,7 +333,11 @@ void UITask::loop() {
   drainCoreEvents();
   sampleHistory();
 
+#if !UI_POWER_BUTTON
   pollButtons();
+#endif
+  pollPowerButton();
+  pollKeys();
   autoSleep();
 
   _core->loop();
@@ -392,8 +398,8 @@ void UITask::pollButtons() {
   wake_press = wake_release = s_sim_wake;   // the page's button is a click
   s_sim_btn_click = s_sim_btn_hold = s_sim_wake = false;
 #endif
-#if defined(SEEED_WIO_TRACKER_L2)
-  if (_next_wake_poll.due(50)) {   // an I2C read on the expander
+#if UI_WAKE_BUTTON
+  if (_next_wake_poll.due(50)) {   // an I2C read, where it is on an expander
     bool down = board.readWakeButton();
     wake_press = down && !_wake_down;
     wake_release = !down && _wake_down;
@@ -418,7 +424,7 @@ void UITask::pollButtons() {
 #endif
   // Top button held, alone: SOS. Its release then does nothing more.
   bool sos_hold = false;
-#if defined(SEEED_WIO_TRACKER_L2)
+#if UI_WAKE_BUTTON
   static bool sos_held = false;
   if (wake_release) sos_held = false;
   if (_wake_down && !sos_held && !user_btn.isPressed() && millis() - _wake_since_ms >= SOS_HOLD_MS) {
@@ -1497,20 +1503,20 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
     lv_obj_t* hdr = lv_obj_create(scr);
     styleSurface(hdr, theme::BG);
     lv_obj_set_scrollable(hdr, false);
-    lv_obj_set_size(hdr, LV_PCT(100), theme::APPBAR_H);
+    lv_obj_set_size(hdr, LV_PCT(100), theme::appbarH());
     lv_obj_set_pos(hdr, 0, 0);
     lv_obj_set_flex_flow(hdr, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(hdr, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_left(hdr, with_back ? 4 : theme::PAD, 0);
+    lv_obj_set_style_pad_left(hdr, with_back && !keysUi() ? 4 : theme::PAD, 0);
     lv_obj_set_style_pad_column(hdr, theme::GAP, 0);
     lv_obj_set_clickable(hdr, true);
     lv_obj_set_press_lock(hdr, true);
     lv_obj_set_gesture_bubble(hdr, false);
     lv_obj_add_event_cb(hdr, onStatusBarTouch, LV_EVENT_ALL, (void*)1);   // a drag only: a tap on the title is nothing
     _header = hdr;
-    if (with_back) {
+    if (with_back && !keysUi()) {   // else the Return key is
       lv_obj_t* b = lv_button_create(hdr);
-      lv_obj_set_size(b, 40, theme::BAR_BTN_H);
+      lv_obj_set_size(b, 40, theme::barBtnH());
       lv_obj_set_style_bg_color(b, lv_color_hex(theme::SURFACE), 0);
       lv_obj_set_style_shadow_width(b, 0, 0);
       lv_obj_add_event_cb(b, onBack, LV_EVENT_CLICKED, NULL);
@@ -1542,22 +1548,22 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
     lv_obj_t* p = lv_obj_create(c);
     lv_obj_remove_style_all(p);
     lv_obj_set_clickable(p, false);
-    lv_obj_set_size(p, LV_SIZE_CONTENT, theme::BAR_BTN_H);
+    lv_obj_set_size(p, LV_SIZE_CONTENT, theme::barBtnH());
     lv_obj_set_flex_flow(p, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(p, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(p, 6, 0);
     lv_obj_set_style_bg_color(p, lv_color_hex(theme::SURFACE), 0);
-    lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_opa(p, keysUi() ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
     lv_obj_set_style_radius(p, theme::RADIUS, 0);
     lv_obj_set_style_pad_hor(p, 8, 0);
     _hdr_time = label(p, "", THEME_FONT_BODY, theme::TEXT);
     _hdr_batt = label(p, "", THEME_FONT_ICONS, theme::TEXT_MUTED);
-    top = theme::APPBAR_H;
+    top = theme::appbarH();
   }
 
   lv_obj_t* body = lv_obj_create(scr);
   styleSurface(body, theme::BG);
-  lv_obj_set_size(body, lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL) - top);
+  lv_obj_set_size(body, lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL) - top - (title ? theme::hintsH() : 0));
   lv_obj_set_pos(body, 0, top);
   lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_all(body, theme::PAD, 0);
@@ -1784,6 +1790,7 @@ bool UITask::showScreenNamed(const char* name) {
 #include "CompassScreen.h"
 #include "Flashlight.h"
 #include "SosScreen.h"
+#include "PowerMenu.h"
 #include "BatteryScreen.h"
 #include "GpsScreen.h"
 #include "RadioExtras.h"
@@ -1791,6 +1798,8 @@ bool UITask::showScreenNamed(const char* name) {
 #include "SoundScreen.h"
 #include "QuickScreen.h"
 #include "QuickPanel.h"
+#include "MapKeys.h"
+#include "KeyNav.h"
 #include "OtaScreen.h"
 #include "CoverageUpload.h"
 #include "StorageScreen.h"

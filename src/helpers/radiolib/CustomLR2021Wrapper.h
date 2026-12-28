@@ -118,6 +118,15 @@ public:
     return ((CustomLR2021 *)_radio)->getRxBoostedGainMode();
   }
 
+  // Asleep the chip answers nothing, the airtime of a packet included: the
+  // base's sleep() alone stopped the send queue (upstream #4139).
+  void doResetAGC() override {
+    auto r = (CustomLR2021 *)_radio;
+    r->sleep(true, 0);   // resets the analog frontend, the settings kept
+    int16_t status = r->wakeFromSleep();
+    if (status != RADIOLIB_ERR_NONE) { MESH_DEBUG_PRINTLN("CustomLR2021Wrapper: wakeFromSleep() -> %d", status); }
+  }
+
   protected:
     LR2021LoRaSideDetector_t _sideDet[3];
     size_t _numSideDet = 0;

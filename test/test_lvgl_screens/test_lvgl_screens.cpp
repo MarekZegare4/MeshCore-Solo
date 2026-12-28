@@ -187,7 +187,7 @@ TEST(LvglScreens, AMelodyWritten) {
     tap("Sound");
     tap("Melody 1");
     ASSERT_EQ(screen(), "melody");
-    EXPECT_TRUE(there("Empty: tap + to add a note"));
+    EXPECT_TRUE(there("Empty: press + to add a note"));
     tap(LV_SYMBOL_PLUS);
     tap("E");
     tap("1/4");
@@ -397,7 +397,7 @@ TEST(LvglScreens, ARepeaterAdministered) {
     tap("Hill");
     ASSERT_EQ(screen(), "admin");
     type("password");
-    served("Tap to read and change");
+    served("Press to read and change");
     EXPECT_EQ(hill.logins, std::vector<std::string>{ "password" });
     shot("admin");
 
@@ -1513,5 +1513,7 @@ TEST(LvglScreens, NodesInEveryOrder) {
     whole();
   });
 }
+
+#include "keys_and_power.inc"
 
 FIRMWARE_TEST_MAIN_NO_DEVICE()

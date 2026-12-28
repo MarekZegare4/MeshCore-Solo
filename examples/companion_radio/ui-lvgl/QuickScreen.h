@@ -142,6 +142,7 @@ void UITask::quickEdit(int slot) {
   t.max_bytes = msgtext::QUICK_LEN - 1;
   t.bare = true;
   lv_obj_t* overlay = navTextEntry(t);
+  if (keysUi()) { for (int i = 0; i < s_ph_n; i++) kb::padWord(_nav_ta, s_ph[i]); return; }
   lv_obj_t* row = chips(overlay, onQuickEditPh, false);
   lv_obj_set_width(row, lv_display_get_horizontal_resolution(NULL) - 16);
   lv_obj_set_pos(row, 8, theme::STATUS_H + 4 + 34 + 6);

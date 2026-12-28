@@ -217,7 +217,7 @@ void UITask::buildChannelEdit() {
   }
 
   s_kb = kb::create(screen(), _prefs);
-  lv_obj_set_size(s_kb, LV_PCT(100), 124);
+  lv_obj_set_size(s_kb, LV_PCT(100), kb::height());
   lv_obj_align(s_kb, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_obj_add_event_cb(s_kb, onChanKb, LV_EVENT_READY, NULL);
   lv_obj_add_event_cb(s_kb, onChanKb, LV_EVENT_CANCEL, NULL);

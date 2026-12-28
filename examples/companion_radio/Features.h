@@ -74,9 +74,9 @@
 
 // A backup of the whole device on its own SD card (Settings > Backup,
 // MyMeshBackup.h): the configurator's file, written and put back on the
-// device. The L2; the sim too, for its tests.
+// device. The color builds; the sim too, for its tests.
 #ifndef FEAT_SD_BACKUP
-  #if defined(SEEED_WIO_TRACKER_L2) || defined(SIM_PLATFORM)
+  #if defined(SOLO_COLOR) || defined(SIM_PLATFORM)
     #define FEAT_SD_BACKUP 1
   #else
     #define FEAT_SD_BACKUP 0

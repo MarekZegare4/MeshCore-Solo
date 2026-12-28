@@ -147,6 +147,11 @@ static lv_obj_t* scrollList(lv_obj_t* parent) {
 }
 
 // The dimmed full-screen layer under a popup; it swallows taps on what's below.
+// What the screen says of the hardware: with a touch panel; with keys (KeyNav.h).
+static const char* byInput(const char* touch, const char* keys) {
+  return keysUi() ? keys : touch;
+}
+
 static lv_obj_t* dimOverlay(lv_obj_t* parent) {
   lv_obj_t* o = lv_obj_create(parent);
   lv_obj_remove_style_all(o);
@@ -178,14 +183,15 @@ static int32_t belowStatusBar() {
 // Where what drops in from the top (a toast, the message banner) goes: under
 // the status bar, or under a screen's title bar, which takes its place.
 static int32_t belowTopBar() {
-  return s_status_bar && lv_obj_is_hidden(s_status_bar) ? theme::APPBAR_H : theme::STATUS_H;
+  return s_status_bar && lv_obj_is_hidden(s_status_bar) ? theme::appbarH() : theme::STATUS_H;
 }
 // Home's tiles: `rows` of them fill the page between the status bar and the
 // page dots, less `reserve` px left under them (a hint line).
-static const int HOME_DOTS_H = 26;
+static int homeDotsH() { return keysUi() ? 14 : 26; }
+static int homeGap()   { return keysUi() ? theme::GAP / 2 : theme::GAP; }
 static int homeTileH(int rows, int reserve = 0) {
-  const int page = lv_display_get_vertical_resolution(NULL) - theme::STATUS_H - theme::PAD - HOME_DOTS_H;
-  return (page - reserve - (rows - 1) * theme::GAP) / rows;
+  const int page = lv_display_get_vertical_resolution(NULL) - theme::STATUS_H - theme::PAD - homeDotsH() - theme::hintsH();
+  return (page - reserve - (rows - 1) * homeGap()) / rows;
 }
 // What keeps the status bar up over a title bar (UITask::statusBarSync).
 static bool s_sb_panel = false, s_sb_lock = false;
@@ -358,7 +364,7 @@ static lv_obj_t* popupOpen(lv_obj_t* parent, PopFit fit, lv_obj_t*& overlay, int
   lv_obj_add_event_cb(overlay, popupDeleted, LV_EVENT_DELETE, &overlay);
   s_fit_pending = true;   // rowsFit()
   lv_obj_t* panel = lv_obj_create(overlay);
-  int32_t w = lv_display_get_horizontal_resolution(NULL), h = lv_display_get_vertical_resolution(NULL);
+  int32_t w = lv_display_get_horizontal_resolution(NULL), h = lv_display_get_vertical_resolution(NULL) - theme::hintsH();
   lv_obj_set_width(panel, w - 2 * inset);
   if (fit == POP_FULL) {
     lv_obj_set_height(panel, h - theme::STATUS_H - 12);
@@ -368,11 +374,11 @@ static lv_obj_t* popupOpen(lv_obj_t* parent, PopFit fit, lv_obj_t*& overlay, int
     lv_obj_align(panel, LV_ALIGN_TOP_MID, 0, theme::STATUS_H + 4);
   } else if (fit == POP_BOTTOM) {
     lv_obj_set_height(panel, LV_SIZE_CONTENT);
-    lv_obj_align(panel, LV_ALIGN_BOTTOM_MID, 0, -inset);
+    lv_obj_align(panel, LV_ALIGN_BOTTOM_MID, 0, -inset - theme::hintsH());
   } else {
     lv_obj_set_height(panel, LV_SIZE_CONTENT);
     lv_obj_set_style_max_height(panel, h - theme::STATUS_H - 12, 0);
-    lv_obj_align(panel, LV_ALIGN_CENTER, 0, theme::STATUS_H / 2);
+    lv_obj_align(panel, LV_ALIGN_CENTER, 0, (theme::STATUS_H - theme::hintsH()) / 2);
     lv_obj_set_scrollbar_mode(panel, LV_SCROLLBAR_MODE_ACTIVE);
   }
   if (fit != POP_FIT) lv_obj_set_scrollable(panel, false);
@@ -710,7 +716,7 @@ static void rowsFit(lv_obj_t* root) {
 // switch, global) and the first layout or frame after does it once for
 // every object (styleBatchEnd()): the same steps, each object once.
 static lv_obj_t* s_style_batch = nullptr;
-#if defined(SEEED_WIO_TRACKER_L2)
+#ifdef ESP32
 // LVGL switches refreshing off and back on around each object it creates
 // (its theme applied) and deletes, which would end the batch at the first
 // lv_obj_create(): -Wl,--wrap=lv_obj_enable_style_refresh (platformio.ini)
@@ -936,8 +942,24 @@ static void pickerOpen(lv_obj_t* c) {
 
 // A choice: in a group row the value is bare text (accent) and a chevron;
 // elsewhere it sits on a small surface of its own.
+// A popup with a field in it, above the letters of KeyPad.h: they leave it
+// less than a touch keyboard does: a line and the field, no more.
+static void aboveLetters(lv_obj_t* panel) {
+  if (!keysUi()) return;
+  lv_obj_align(panel, LV_ALIGN_TOP_MID, 0, theme::STATUS_H);
+  lv_obj_set_style_pad_all(panel, 6, 0);
+  lv_obj_set_style_pad_row(panel, 3, 0);
+}
+
+// FLAG_KEYS, on a plain object drawing something of its own: once OK is pressed
+// on it, it gets the arrows as LV_EVENT_KEY (LV_KEY_ENTER first, LV_KEY_ESC when
+// done), and says with keyTaken() which of them it used.
+static bool s_key_taken = false;
+static void keyTaken() { s_key_taken = true; }
+static const uint32_t FLAG_CHOICE = 3, FLAG_SEGMENTED = 3, FLAG_TABS = 2, FLAG_KEYS = 2;   // user flags, for KeyNav.h (isGroup() has 0, rowsFit() 1)
 static lv_obj_t* choiceCreate(lv_obj_t* parent, const char* opts, int sel, const char* title) {
   lv_obj_t* c = lv_obj_create(parent);
+  lv_obj_set_user_flag(c, FLAG_CHOICE, true);
   lv_obj_remove_style_all(c);
   lv_obj_set_clickable(c, true);
   lv_obj_set_scrollable(c, false);
@@ -1094,6 +1116,8 @@ static int32_t s_settings_y = 0;                    // Settings' scroll, kept wh
 static lv_obj_t* segmented(lv_obj_t* parent, const char** map, int sel, int w, int h,
                            uint32_t item = theme::SURFACE_2) {
   lv_obj_t* m = lv_buttonmatrix_create(parent);
+  lv_obj_set_user_flag(m, FLAG_SEGMENTED, true);
+  if (h == theme::TAB_H) lv_obj_set_user_flag(m, FLAG_TABS, true);
   int n = 0;
   while (map[n] && map[n][0]) n++;
   size_t len = 1;

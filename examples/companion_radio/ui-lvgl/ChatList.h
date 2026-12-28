@@ -321,7 +321,7 @@ void UITask::fillChats() {
         textfit::fmt(sub, sizeof(sub), "%s%s", e.outgoing ? TR("Me: ") : "", e.text);
         plainMentions(sub);
       } else {
-        textfit::copy(sub, sizeof(sub), ui->_core->rooms.isLoggedIn(c.id.pub_key) ? TR("Logged in") : TR("Tap to log in"));
+        textfit::copy(sub, sizeof(sub), ui->_core->rooms.isLoggedIn(c.id.pub_key) ? TR("Logged in") : TR("Press to log in"));
       }
       rowSet(row, title, sub);
     },
@@ -410,6 +410,6 @@ void UITask::buildContacts() {
   };
   for (int i = 0; i < rows; i++) vlist::add(body, &ROW, i);
   if (find[0]) setTextFmt(lv_obj_get_child(top, 0), "\"%s\": %d", find, rows);
-  if (rows == 0) vlist::own(body, label(body, find[0] ? TR("No such name") : fav_only ? TR("No favourites - tap All") : TR("No contacts yet"), THEME_FONT_BODY, theme::TEXT_MUTED));
+  if (rows == 0) vlist::own(body, label(body, find[0] ? TR("No such name") : fav_only ? TR("No favourites - pick All") : TR("No contacts yet"), THEME_FONT_BODY, theme::TEXT_MUTED));
   vlist::end(body);
 }

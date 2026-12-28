@@ -157,7 +157,7 @@ void UITask::buildAdmin() {
     lv_textarea_set_max_length(s_pw, 15);
     lv_obj_add_state(s_pw, LV_STATE_FOCUSED);
     s_kb = kb::create(screen(), _prefs);
-    lv_obj_set_size(s_kb, LV_PCT(100), 124);
+    lv_obj_set_size(s_kb, LV_PCT(100), kb::height());
     lv_obj_align(s_kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_keyboard_set_textarea(s_kb, s_pw);
     lv_obj_add_event_cb(s_kb, onAdminPwKb, LV_EVENT_READY, NULL);
@@ -184,7 +184,7 @@ void UITask::buildAdmin() {
   for (int i = 0; i < admin::rowCount(s_tab, S.target().type); i++) {
     const admin::Field& f = admin::field(s_tab, i);
     const char* hint = f.kind == admin::K_NEIGHBOURS ? TR("Repeaters it hears") : f.isCustom() ? TR("Any CLI command") : f.isAction() ? nullptr
-                     : f.isSetOnly() ? TR("Set a new one") : TR("Tap to read and change");
+                     : f.isSetOnly() ? TR("Set a new one") : TR("Press to read and change");
     lv_obj_t* row = listRow(s_list, i18n::tr(f.label), hint, onAdminRow, (void*)(uintptr_t)i);
     if (f.isAction() && admin::confirmPrompt(f))
       lv_obj_align(label(row, LV_SYMBOL_WARNING, THEME_FONT_SMALL, theme::TEXT_MUTED), LV_ALIGN_RIGHT_MID, -theme::PAD, 0);
@@ -198,8 +198,8 @@ void UITask::refreshAdminStatus() {
   AdminSession& S = _core->admin;
   bool waiting = S.state() == AdminSession::WAITING;
   if (waiting) {
-    lv_label_set_text(s_status, S.fetching() ? i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Reading...  (tap to stop)"))
-                                             : i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Waiting for reply...  (tap to stop)")));
+    lv_label_set_text(s_status, S.fetching() ? i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Reading...  (press to stop)"))
+                                             : i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Waiting for reply...  (press to stop)")));
     lv_obj_set_hidden(s_status, false);
   } else {
     lv_obj_set_hidden(s_status, true);

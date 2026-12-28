@@ -183,6 +183,7 @@ struct Wheel {
   int32_t pos;     // the selected row, in 1/256 rows: dragging moves it between rows
   int32_t vel;     // the finger's recent speed, px per input read (smoothed)
   int32_t drag;    // px the finger has moved since it went down
+  int32_t to;      // the row it rolls to
   uint8_t base;    // shown as value + base (a day or month from 1)
 };
 static const int32_t WHEEL_LINE = 4;   // between rows
@@ -218,10 +219,17 @@ static void wheelGo(lv_obj_t* o, int32_t to) {
   lv_anim_set_duration(&a, LV_MIN(200 + rows * 20, 600));
   lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
   lv_anim_set_completed_cb(&a, wheelAnimDone);
+  w->to = to;
   w->pos = end;   // the value is the target already: read by the event below
   lv_obj_send_event(o, LV_EVENT_VALUE_CHANGED, NULL);
   w->pos = from;
   lv_anim_start(&a);
+}
+
+// The next row, a key's step: from where it is going while it still rolls.
+static void wheelStep(lv_obj_t* o, int dir) {
+  const Wheel* w = wheelOf(o);
+  wheelGo(o, (lv_anim_get(o, wheelAnim) ? w->to : (w->pos + 128) >> 8) + dir);
 }
 
 static void wheelDraw(lv_event_t* e) {
@@ -301,6 +309,13 @@ static void wheelEvent(lv_event_t* e) {
       wheelGo(o, to);
       break;
     }
+    case LV_EVENT_KEY: {   // KeyNav.h; sideways is on to the next wheel
+      const uint32_t k = lv_event_get_key(e);
+      if (k != LV_KEY_UP && k != LV_KEY_DOWN) break;
+      wheelStep(o, k == LV_KEY_DOWN ? 1 : -1);
+      keyTaken();
+      break;
+    }
     case LV_EVENT_DELETE:
       lv_anim_delete(o, wheelAnim);
       lv_free(w);
@@ -314,12 +329,13 @@ static lv_obj_t* wheel(lv_obj_t* parent, uint8_t n, int sel, lv_event_cb_t cb, u
   if (!s_nums[0][0]) for (int i = 0; i < 60; i++) snprintf(s_nums[i], sizeof(s_nums[i]), "%02d", i);
   Wheel* w = (Wheel*)lv_malloc(sizeof(Wheel));
   LV_ASSERT_MALLOC(w);   // as LVGL's own widgets (LV_USE_ASSERT_MALLOC)
-  *w = { n, (int32_t)(sel % n) * 256, 0, 0, base };
+  *w = { n, (int32_t)(sel % n) * 256, 0, 0, 0, base };
   lv_obj_t* o = lv_obj_create(parent);
   styleSurface(o, theme::SURFACE);
   lv_obj_set_style_radius(o, theme::RADIUS, 0);
   lv_obj_set_scrollable(o, false); lv_obj_set_scroll_chain(o, false);
-  lv_obj_set_size(o, 60, 84);   // three rows; leaves room for the button below
+  lv_obj_set_user_flag(o, FLAG_KEYS, true);
+  lv_obj_set_size(o, 60, keysUi() ? 72 : 84);   // three rows; leaves room for the button below
   lv_obj_set_user_data(o, w);
   lv_obj_add_event_cb(o, wheelDraw, LV_EVENT_DRAW_MAIN, NULL);
   lv_obj_add_event_cb(o, wheelEvent, LV_EVENT_ALL, NULL);

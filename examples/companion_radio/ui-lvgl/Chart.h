@@ -240,6 +240,14 @@ static void onTouch(lv_event_t* e) {
   lv_obj_t* o = (lv_obj_t*)lv_event_get_current_target(e);
   Chart& c = *(Chart*)lv_event_get_user_data(e);
   int16_t t = c.touch;
+  if (code == LV_EVENT_KEY) {   // OK, then Left and Right along it (KeyNav.h)
+    const uint32_t k = lv_event_get_key(e);
+    if (k == LV_KEY_ESC) t = -1;
+    else if (k == LV_KEY_ENTER) t = (int16_t)(c.n - 1);
+    else if (k == LV_KEY_LEFT || k == LV_KEY_RIGHT) { t = (int16_t)LV_CLAMP(0, t + (k == LV_KEY_LEFT ? -1 : 1), c.n - 1); keyTaken(); }
+    if (t != c.touch) { c.touch = t; lv_obj_invalidate(o); }
+    return;
+  }
   if (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING) {
     lv_indev_t* in = lv_indev_active();
     if (!in || !c.n) return;
@@ -268,6 +276,7 @@ static lv_obj_t* create(lv_obj_t* parent, Chart& c, int h) {
   lv_obj_t* o = lv_obj_create(parent);
   lv_obj_remove_style_all(o);
   lv_obj_set_scrollable(o, false);
+  lv_obj_set_user_flag(o, FLAG_KEYS, true);
   lv_obj_set_width(o, LV_PCT(100));
   lv_obj_set_height(o, h);
   c.touch = -1;

@@ -194,7 +194,7 @@ if [ "$SIM_UI" = "lvgl" ]; then
   for d in "${DEFINES[@]}"; do
     case "$d" in -DDISPLAY_CLASS=*|-DMAX_GROUP_CHANNELS=*) ;; *) kept+=("$d") ;; esac
   done
-  # The L2's PSRAM-sized limits (solo/wio-tracker-l2/platformio.ini).
+  # The L2's PSRAM-sized limits ([solo_color], platformio.ini).
   DEFINES=("${kept[@]}" -DDISPLAY_CLASS=SimLcdDisplay -DMAX_GROUP_CHANNELS=40 -DUI_ZOOM=1 -DLV_CONF_INCLUDE_SIMPLE
            -DTRAIL_CAPACITY=32768 -DTRAIL_SIMPLIFY=0 -DTRAIL_FIXED_MIN_DELTA_M=5 -DWAYPOINT_CAPACITY=64 -DHIST_CH_MAX=256 -DHIST_DM_MAX=128 -DNEARBY_MAX=400 -DHIST_ARCHIVE -DBOT_LOG_SIM)
   INCLUDES+=("-I$LVGL_DIR")

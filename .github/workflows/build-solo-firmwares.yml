@@ -66,7 +66,7 @@ jobs:
       - name: List solo envs
         id: list-envs
         run: |
-          # *_solo_dual: the OLED / e-ink boards; *_solo_lvgl: the LVGL touch UI (Wio Tracker L2).
+          # *_solo_dual: the OLED / e-ink boards; *_solo_lvgl: the color UI (Wio Tracker L2, MeshPager X2).
           envs=$(grep -rh '^\[env:' solo/ \
             | sed 's/\[env://;s/\]//' \
             | grep -E '_solo_dual$|_solo_lvgl$' \
@@ -96,10 +96,10 @@ jobs:
             echo "BUILD_VERSION=dev-$(git rev-parse --short HEAD)" >> $GITHUB_ENV
           fi
 
-      # The L2 links framework libs rebuilt for its own ESP-IDF options
-      # (solo/wio-tracker-l2/idf/sdkconfig), which this env builds first.
+      # The color boards link framework libs rebuilt for their own ESP-IDF options
+      # (solo/color/idf/sdkconfig), which this env builds first, for all of them.
       - name: Rebuild framework libs
-        if: matrix.env == 'Wio_Tracker_L2_companion_solo_lvgl'
+        if: endsWith(matrix.env, '_solo_lvgl')
         run: pio run -e Wio_Tracker_L2_idf_libs
 
       - name: Build Firmware

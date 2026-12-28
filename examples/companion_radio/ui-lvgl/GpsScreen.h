@@ -57,7 +57,7 @@ static uint32_t snrColor(int snr) {
 
 // The receiver's data, or nullptr on a board without the parser.
 static GpsSky* sky() {
-#if defined(SEEED_WIO_TRACKER_L2) && defined(GPS_SKYVIEW)
+#if defined(ESP32) && defined(GPS_SKYVIEW)
   return &gps.sky();
 #elif defined(SIM_PLATFORM) && defined(GPS_SKYVIEW)
   return gpsSkySim();
@@ -516,7 +516,7 @@ void UITask::refreshGps() {
   else if (g && !data) {
     status = TR("No data");
     status_col = theme::FAIL;
-#if defined(SEEED_WIO_TRACKER_L2)
+#ifdef ESP32
     textfit::fmt(used, sizeof(used), TR("Nothing from the receiver (%lu B)"), (unsigned long)gps.rxChars());
 #else
     textfit::copy(used, sizeof(used), TR("Nothing from the receiver"));
@@ -554,7 +554,7 @@ void UITask::refreshGps() {
     if (best_i >= 0) snprintf(best, sizeof(best), "%c%d  %d dB-Hz", GpsSky::sysLetter(s_sats[best_i].sys), s_sats[best_i].prn, s_sats[best_i].snr);
     if (g->sentences) textfit::fmt(nmea, sizeof(nmea), g->bad_sentences ? TR("%lu, %lu bad") : "%lu",
                                (unsigned long)g->sentences, (unsigned long)g->bad_sentences);
-#if defined(SEEED_WIO_TRACKER_L2)
+#ifdef ESP32
     const unsigned long b = gps.rxChars();
     if (b >= 10240) snprintf(rx, sizeof(rx), "%lu KB", b / 1024); else snprintf(rx, sizeof(rx), "%lu B", b);
 #endif

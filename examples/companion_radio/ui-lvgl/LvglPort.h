@@ -13,7 +13,7 @@
 extern uint32_t g_loop_idle_us;   // main.cpp: tools/hwtest.py's "loops", the time idle() slept
 #endif
 
-#if defined(SEEED_WIO_TRACKER_L2)
+#ifdef ESP32
   #include <SD_MMC.h>
   #include <WiFi.h>
   #include <HTTPClient.h>
@@ -214,6 +214,9 @@ struct LedTouch { int16_t x, y; uint32_t t; bool down, seen, lift; };
 static LedTouch s_led = {};
 static void ledTouch(int x, int y) { s_led = { (int16_t)x, (int16_t)y, (uint32_t)millis(), true, false, false }; }
 static void ledTouchUp() { s_led.lift = true; }   // once LVGL has seen its last point
+static void ledTouchKeep() { if (s_led.down) s_led.t = millis(); }   // still there, where it was (KeyNav.h)
+static void fakeTouchDrop() { if (s_fake.on) s_fake.ms = 0; }        // a swipe let go where it has got to
+static bool fakeDown() { return s_fake.on || s_led.down; }
 // What of these is on the screen, for LVGL; false: the panel's own finger counts.
 static bool fakeFinger(lv_indev_data_t* data) {
   if (s_fake.on) {
@@ -235,11 +238,13 @@ static bool fakeFinger(lv_indev_data_t* data) {
   return true;
 }
 
-#if defined(SEEED_WIO_TRACKER_L2)
-// LovyanGFX device (NV3031B QSPI panel + GT911 touch) from WioTrackerL2Display.
+#ifdef ESP32
+// The board's DISPLAY_CLASS, over LovyanGFX (what it must have: Board.h).
 
 static lgfx::LGFX_Device* s_gfx = nullptr;
+#if UI_TOUCH
 static bool s_swallow = false;   // ignore the touch that woke the display until it lifts
+#endif
 #ifdef UI_PERF_TEST
 static uint32_t s_flush_us = 0;  // time spent in flushCb (and waiting for it)
 #endif
@@ -339,13 +344,18 @@ static void flushWait(lv_display_t* disp) {
 // first lifts; when the first goes the point jumps to the second -- to LVGL
 // one press sliding from key to key (the first key lost, or a scroll begun).
 // A new finger (the panel's track id) is a release, then a press of its own.
+#if UI_TOUCH
 static int16_t s_touch_id = -1;   // the finger reported, -1 none
+#endif
 static void touchCb(lv_indev_t* indev, lv_indev_data_t* data) {
   (void)indev;
   if (fakeFinger(data)) {
     if (data->state == LV_INDEV_STATE_PRESSED) cpuSlow(false);
     return;
   }
+#if !UI_TOUCH
+  data->state = LV_INDEV_STATE_RELEASED;   // no panel: only the keys' and the console's fingers
+#else
   lgfx::touch_point_t tp;
   bool down = s_gfx->getTouch(&tp, 1) > 0;
   if (s_swallow) {
@@ -371,6 +381,7 @@ static void touchCb(lv_indev_t* indev, lv_indev_data_t* data) {
     s_touch_id = -1;
     data->state = LV_INDEV_STATE_RELEASED;
   }
+#endif
 }
 
 // Draw buffers. Sent by DMA (FLUSH_DMA): two of `lines` lines in internal
@@ -492,6 +503,7 @@ static bool begin() {
   return true;
 }
 
+#if UI_TOUCH
 // Raw panel touch, read while LVGL is paused (display asleep).
 static bool touched() {
   lgfx::touch_point_t tp;
@@ -499,16 +511,24 @@ static bool touched() {
 }
 
 static void swallowTouch() { s_swallow = true; }
+#else
+static bool touched() { return false; }
+static void swallowTouch() {}
+#endif
 
 // ── Power ────────────────────────────────────────────────────────────────────
 // Screen off: the clock down and the touch panel asleep unless a tap is to
 // wake the screen. Screen on: back.
-static bool s_touch_asleep = false;
 static void powerSave(bool on, bool keep_touch) {
   crashlog::note(on ? "screen off" : "screen on");
   cpuSlow(on);
+#if UI_TOUCH
+  static bool s_touch_asleep = false;
   if (on && !keep_touch) { board.touchSleep(); s_touch_asleep = true; }
   else if (!on && s_touch_asleep) { board.touchWake(); s_touch_asleep = false; }
+#else
+  (void)keep_touch;
+#endif
 }
 // Nothing due for `ms`: the loop task blocks and the core idles, clock-gated,
 // instead of spinning -- woken early by a packet or a frame from the app (LoopNap.h).
@@ -524,7 +544,7 @@ static void idle(uint32_t ms) {
 #endif
 }
 
-// Backlight 1-100 % (the brightness slider), on the LP5814 PWM.
+// Backlight 1-100 % (the brightness slider).
 static void setBacklightPct(uint8_t pct) {
   if (pct > 100) pct = 100;
   display.setBacklight((uint8_t)(8 + (uint16_t)pct * 247 / 100));   // never fully dark; off with the screen
@@ -533,20 +553,18 @@ static void setBacklightPct(uint8_t pct) {
 // frame is drawn: the backlight fades up to its level.
 static void backlightFadeIn() { display.fadeIn(); }
 
-// microSD over SDMMC, 1-bit (CLK 2, CMD 3, D0 1); its power rail (expander
-// P14) is switched on in WioTrackerL2Board::begin(). Retried until it works --
+// microSD over SDMMC, 1-bit (PIN_SDMMC_CLK, _CMD, _D0); its power is switched
+// on in the board's begin(). Retried until it works --
 // at most every 5 s, a failed mount takes a while -- so a card inserted later
 // is picked up.
-// The card's 1-bit SDMMC wiring on the L2 (CLK, CMD, D0).
-static const int SD_CLK = 2, SD_CMD = 3, SD_D0 = 1;
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
 // The same wiring for the IDF driver itself (formatting, the USB drive).
 static void sdSlot(sdmmc_host_t& host, sdmmc_slot_config_t& slot) {
   host.flags = SDMMC_HOST_FLAG_1BIT;
   slot.width = 1;
-  slot.clk = (gpio_num_t)SD_CLK;
-  slot.cmd = (gpio_num_t)SD_CMD;
-  slot.d0 = (gpio_num_t)SD_D0;
+  slot.clk = (gpio_num_t)PIN_SDMMC_CLK;
+  slot.cmd = (gpio_num_t)PIN_SDMMC_CMD;
+  slot.d0 = (gpio_num_t)PIN_SDMMC_D0;
   slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
 }
 #endif
@@ -561,7 +579,7 @@ static bool mountStorage() {
   if (s_sd_mounted) return true;
   if (s_sd_last_try && millis() - s_sd_last_try < 5000) return false;
   s_sd_last_try = (millis() - 1) | 1;   // never 0, never ahead of millis()
-  SD_MMC.setPins(SD_CLK, SD_CMD, SD_D0);
+  SD_MMC.setPins(PIN_SDMMC_CLK, PIN_SDMMC_CMD, PIN_SDMMC_D0);
   s_sd_mounted = SD_MMC.begin(SD_ROOT, true /* 1-bit */);
   return s_sd_mounted;
 }
@@ -651,7 +669,7 @@ static bool usbDriveStart() {
   }
   if (!ok) { s_sd_lent = false; s_sd_last_try = 0; mountStorage(); return false; }
   s_msc.vendorID("MeshCore");
-  s_msc.productID("Wio L2 SD card");
+  s_msc.productID(USB_DRIVE_NAME);
   s_msc.productRevision("1.0");
   s_msc.onRead(mscRead);
   s_msc.onWrite(mscWrite);

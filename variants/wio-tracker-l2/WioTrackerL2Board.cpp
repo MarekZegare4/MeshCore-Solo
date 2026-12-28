@@ -1,4 +1,5 @@
 #include "WioTrackerL2Board.h"
+#include <helpers/esp32/FreeI2CBus.h>
 
 // TCA9535 register map
 static const uint8_t TCA_REG_OUTPUT0 = 0x02;
@@ -19,33 +20,6 @@ static const uint32_t BATT_REUSE_MS  = 2000;    // the UI, diagnostics and the a
 
 // GT911: its command register; 0x05 = sleep
 static const uint8_t GT911_ADDR = 0x5D;
-
-// A restart in the middle of a read (the WAKE button's, 20 a second) leaves the
-// chip that was answering holding SDA low, waiting for the rest of its clocks:
-// the first thing asked after the boot, the expander, then got no answer, and
-// the battery read 0 mV until the next restart. Clocked out before Wire starts:
-// up to 9 pulses until SDA is let go, then a STOP.
-static void freeI2CBus() {
-  static const uint32_t HALF_US = 5;   // 100 kHz
-  digitalWrite(PIN_BOARD_SDA, HIGH);
-  digitalWrite(PIN_BOARD_SCL, HIGH);
-  pinMode(PIN_BOARD_SDA, OUTPUT_OPEN_DRAIN | INPUT_PULLUP);
-  pinMode(PIN_BOARD_SCL, OUTPUT_OPEN_DRAIN | INPUT_PULLUP);
-  delayMicroseconds(HALF_US);
-  for (int i = 0; i < 9 && digitalRead(PIN_BOARD_SDA) == LOW; i++) {
-    digitalWrite(PIN_BOARD_SCL, LOW);
-    delayMicroseconds(HALF_US);
-    digitalWrite(PIN_BOARD_SCL, HIGH);
-    delayMicroseconds(HALF_US);
-  }
-  digitalWrite(PIN_BOARD_SCL, LOW);   // STOP: SDA up while SCL is high
-  digitalWrite(PIN_BOARD_SDA, LOW);
-  delayMicroseconds(HALF_US);
-  digitalWrite(PIN_BOARD_SCL, HIGH);
-  delayMicroseconds(HALF_US);
-  digitalWrite(PIN_BOARD_SDA, HIGH);
-  delayMicroseconds(HALF_US);
-}
 
 bool WioTrackerL2Board::expWriteReg(uint8_t reg, uint8_t val) {
   Wire.beginTransmission(TCA9535_ADDR);
@@ -195,7 +169,7 @@ void WioTrackerL2Board::stayOffUnlessPlugged() {
     s_off_magic = 0;
     return;
   }
-  freeI2CBus();
+  freeI2CBus(PIN_BOARD_SDA, PIN_BOARD_SCL);
   Wire.begin(PIN_BOARD_SDA, PIN_BOARD_SCL);
   awInit();
   const bool vbus = isExternalPowered();
@@ -213,7 +187,7 @@ void WioTrackerL2Board::begin() {
   while (!Serial && millis() - t0 < 3000) { delay(50); }
   MESH_DEBUG_PRINTLN("WioTrackerL2Board: ESP32Board init");
 
-  freeI2CBus();
+  freeI2CBus(PIN_BOARD_SDA, PIN_BOARD_SCL);
   ESP32Board::begin();  // starts Wire on PIN_BOARD_SDA/PIN_BOARD_SCL (47/48)
 
   pinMode(PIN_USER_BTN, INPUT_PULLUP);

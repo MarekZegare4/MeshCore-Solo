@@ -68,7 +68,7 @@ jobs:
       # no PlatformIO needed just for the sources.
       - name: Fetch LVGL
         run: |
-          LV_VER="$(grep -m1 -oE 'lvgl/lvgl @ [0-9.]+' solo/wio-tracker-l2/platformio.ini | awk '{print $3}')"
+          LV_VER="$(grep -m1 -oE 'lvgl/lvgl @ [0-9.]+' platformio.ini | awk '{print $3}')"
           echo "LVGL $LV_VER"
           git clone --depth 1 --branch "v$LV_VER" https://github.com/lvgl/lvgl.git "$RUNNER_TEMP/lvgl"
 

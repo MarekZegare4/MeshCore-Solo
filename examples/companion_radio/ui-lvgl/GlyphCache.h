@@ -1,6 +1,6 @@
 #pragma once
 // Text on the L2, drawn with less work per letter (linker wraps, set in
-// solo/wio-tracker-l2/platformio.ini; elsewhere LVGL as it is).
+// [solo_color], platformio.ini; elsewhere LVGL as it is).
 //
 // Glyphs: the fonts are 4 bits a pixel in flash, which LVGL unpacks to 8 bits
 // into a scratch buffer every time a letter is drawn -- a quarter of a
@@ -20,7 +20,7 @@
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp only.
 
-#if defined(SEEED_WIO_TRACKER_L2)
+#ifdef ESP32
 #include <esp_heap_caps.h>
 #include <src/misc/lv_text_private.h>
 #include <src/core/lv_global.h>

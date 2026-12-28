@@ -293,9 +293,9 @@ void setup() {
 #endif
   if (display.begin()) {
     disp = &display;
-  #if defined(SEEED_WIO_TRACKER_L2)
-    // L2: a plain black frame -- the panel's backlight comes on with it (WioTrackerL2Display
-    // ::endFrame()). The default colours here (white background, black dots) came out as a
+  #if defined(SOLO_COLOR)
+    // A plain black frame -- the panel's backlight comes on with it (the display class's
+    // endFrame()). The default colours here (white background, black dots) came out as a
     // bright bar across the middle of the dark screen. LVGL's splash follows within a second.
     disp->startFrame(0x0000);
     disp->endFrame();

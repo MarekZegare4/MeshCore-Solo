@@ -1,5 +1,5 @@
-# ESP-IDF options for the L2's LVGL firmware, over the Arduino framework's own
-# (custom_sdkconfig in solo/wio-tracker-l2/platformio.ini; changing this file
+# ESP-IDF options for the color boards' LVGL firmware, over the Arduino framework's
+# own (custom_sdkconfig in [solo_color], platformio.ini; changing this file
 # means rebuilding the framework libs: pio run -e Wio_Tracker_L2_idf_libs).
 
 # The reason for all this: a 32 KB instruction cache (the framework ships

@@ -208,7 +208,9 @@ void UITask::buildSchemaSettings() {
       schemaRow(g, SETTING(display_brightness));
       schemaRow(g, SETTING(auto_off_secs));
       schemaRow(g, SETTING(msg_wake));
+#if UI_TOUCH
       switchRow(g, TR("Tap to wake"), TR("Off: only the top button wakes it"), _tap_wake, onTapWake);
+#endif
       g = group(body, TR("LOCK"));
       schemaRow(g, SETTING(auto_lock));
       listRow(g, TR("Screen PIN"), pinSet() ? TR("On  -  asked when the screen wakes") : TR("Off"), onPinSetup, NULL);
@@ -447,7 +449,6 @@ void UITask::factoryResetStep(int stage) {
 // The companion CLI's settings keys (ui-core/SettingsCli.h); a Settings page
 // open on the screen is built again with the new value.
 bool UITask::cliCommand(const char* command, char* reply, int n) {
-#if defined(SEEED_WIO_TRACKER_L2) || defined(SIM_PLATFORM)
   // The device driven from the configurator's live view (or the console):
   // "input" says how ("> touch"); a locked screen stays locked.
   if (!strcmp(command, "input")) { snprintf(reply, n, "> touch"); return true; }
@@ -476,7 +477,6 @@ bool UITask::cliCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "OK");
     return true;
   }
-#endif
 #ifdef SOLO_TEST_HOOKS
   if (testCommand(command, reply, n)) return true;   // TestCommands.h
 #endif
@@ -493,7 +493,7 @@ void UITask::schemaExtras(int page) {
     lv_obj_t* c = s_sec_card[settings::SEC_CONTACTS];   // the action that goes with "Contact expiry"
     if (c) _prune_lbl = actionRow(c, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Remove inactive contacts now")), onPruneContacts, NULL, theme::FAIL);
     char sub[80];
-    textfit::fmt(sub, sizeof(sub), TR("%d of %d set  -  sent with one tap"), msgtext::quickUsed(_prefs), msgtext::QUICK_COUNT);
+    textfit::fmt(sub, sizeof(sub), TR("%d of %d set  -  sent with one press"), msgtext::quickUsed(_prefs), msgtext::QUICK_COUNT);
     if (lv_obj_t* m = s_sec_card[settings::SEC_MESSAGES]) listRow(m, TR("Quick messages"), sub, onOpenQuickMsgs, NULL);
   }
 }
@@ -772,7 +772,7 @@ void UITask::settingsGroup(int i) {
     bluetoothRow(g);
     wifiRow(g);
     if (_core->gpsAvailable())
-      switchRowOpens(switchRow(g, i18n::Join(LV_SYMBOL_GPS "  ", TR("GPS")), TR("Tap for satellites and options"), _core->gpsEnabled(), onGpsSwitch),
+      switchRowOpens(switchRow(g, i18n::Join(LV_SYMBOL_GPS "  ", TR("GPS")), TR("Press for satellites and options"), _core->gpsEnabled(), onGpsSwitch),
                      onOpenGpsFromSettings);
     break;
 

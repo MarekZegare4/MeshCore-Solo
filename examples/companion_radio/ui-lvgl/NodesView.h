@@ -31,10 +31,10 @@ static void onNodeAction(lv_event_t* e) { s_ui->nodeAction((uint8_t)(uintptr_t)l
 // after the title, in the order made (`right` is ignored there); in a popup's
 // own header, `right` px in from its right edge.
 static lv_obj_t* headerButton(lv_obj_t* hdr, const char* text, lv_event_cb_t cb, int right, lv_obj_t** label_out) {
-  const bool bar = lv_obj_get_style_height(hdr, LV_PART_MAIN) == theme::APPBAR_H;
+  const bool bar = lv_obj_get_style_height(hdr, LV_PART_MAIN) == theme::appbarH();
   lv_obj_t* b = lv_button_create(hdr);
-  lv_obj_set_size(b, LV_SIZE_CONTENT, bar ? theme::BAR_BTN_H : 28);
-  lv_obj_set_style_min_width(b, 40, 0);   // an icon alone: still a finger's width
+  lv_obj_set_size(b, LV_SIZE_CONTENT, bar ? theme::barBtnH() : 28);
+  lv_obj_set_style_min_width(b, keysUi() ? 32 : 40, 0);   // an icon alone: still a finger's width
   lv_obj_set_style_pad_hor(b, 10, 0);
   lv_obj_set_style_pad_ver(b, 0, 0);
   lv_obj_set_style_bg_color(b, lv_color_hex(theme::SURFACE), 0);
@@ -293,7 +293,7 @@ void UITask::refreshNearbyList() {
   vlist::begin(_nearby_list);
   for (int i = 0; i < n; i++) vlist::add(_nearby_list, &ROW, i);
   if (n == 0) {
-    lv_obj_t* l = label(_nearby_list, namefind::s_nodes[0] ? TR("No such name") : TR("Nobody here yet. Tap Scan to look around."),
+    lv_obj_t* l = label(_nearby_list, namefind::s_nodes[0] ? TR("No such name") : TR("Nobody here yet. Press Scan to look around."),
                         THEME_FONT_BODY, theme::TEXT_MUTED);
     lv_obj_set_style_pad_top(l, 12, 0);
     vlist::own(_nearby_list, l);
@@ -603,7 +603,7 @@ void UITask::nodeAction(uint8_t action) {
       break;
     case NODE_DELETE:
       if (e.type == ADV_TYPE_CHAT || e.type == ADV_TYPE_ROOM) { deletePopup(-1, e.pub_key); break; }   // its messages too?
-      if (!tapConfirmed(_node_delete_lbl, TR("Tap again to delete"))) break;
+      if (!tapConfirmed(_node_delete_lbl, TR("Press again to delete"))) break;
       if (the_mesh.deleteContactByKey(e.pub_key)) {
         _screen = SCR_NEARBY;
         buildNearby();

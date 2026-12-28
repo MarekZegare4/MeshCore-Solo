@@ -134,7 +134,7 @@ void UITask::sosSheet() {
   textfit::fmt(to, sizeof(to), TR("Sends your position to %s and %s"), chs, dms);
   sosText(s_view, to, THEME_FONT_BODY, theme::TEXT_MUTED);
   flexFill(s_view);
-  s_slider = slideBar(s_view, TR("slide for SOS"), theme::FAIL);
+  s_slider = slideBar(s_view, byInput(TR("slide for SOS"), TR("hold OK for SOS")), theme::FAIL);
   sosFootButton(s_view, TR("Cancel"));
 }
 
@@ -172,7 +172,7 @@ void UITask::sosLive() {
   flexFill(s_view);
   lv_obj_set_style_pad_row(s_view, 2, 0);   // room for the lines
   if (!s_counting) lv_obj_set_style_pad_top(s_view, 10, 0);
-  if (!s_counting) s_slider = slideBar(s_view, _core->sos.acked() ? TR("slide to end") : TR("slide to stop"), theme::FAIL);
+  if (!s_counting) s_slider = slideBar(s_view, _core->sos.acked() ? byInput(TR("slide to end"), TR("hold OK to end")) : byInput(TR("slide to stop"), TR("hold OK to stop")), theme::FAIL);
   sosFootButton(s_view, s_counting ? TR("Cancel") : TR("Hide"));
   sosRefresh();
 }
@@ -255,7 +255,7 @@ void UITask::sosButton() {
     showToast(trial ? TR("SOS test ended") : TR("SOS cancelled"));
   }
   sosViewClose();
-  if (hide) showToast(trial ? TR("SOS test goes on") : TR("SOS goes on. Hold the top button to come back"));   // the way back, which was not obvious
+  if (hide) showToast(trial ? TR("SOS test goes on") : byInput(TR("SOS goes on. Hold the top button to come back"), TR("SOS goes on. Hold the side button to come back")));   // the way back, which was not obvious
 }
 
 // The sliders. Driven from the loop like the lock screen's.
@@ -337,7 +337,7 @@ void UITask::buildSos() {
   if (!p) return;
   lv_obj_t* list = scrollList(body);
   lv_obj_t* g = group(list, TR("START"));   // how it begins
-  switchRow(g, TR("Top button"), TR("Hold 5 s for the SOS slider"), &p->sos_enabled);
+  switchRow(g, byInput(TR("Top button"), TR("Side button")), byInput(TR("Hold 5 s for the SOS slider"), TR("SOS in its menu, beside Power off")), &p->sos_enabled);
   lv_obj_t* seg = segmented(settingRow(g, TR("Countdown"), nullptr), COUNTDOWNS, p->sos_countdown_idx, 170, 32);
   lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_COUNTDOWN);
 

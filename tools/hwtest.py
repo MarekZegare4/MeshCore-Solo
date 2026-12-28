@@ -2079,6 +2079,12 @@ def t_guide_switch(d, out):
     return "route -> Track back -> route"
 
 
+def need_card(d):
+    """Coverage is recorded on the card: none in, nothing to test."""
+    if d.cli.run("layers").startswith("> 0,"):
+        raise Skip("no card in the device")
+
+
 def cov_state(d):
     on, auto, rows, pend, fix, home, newest = d.cli.get("cov").split(",", 6)
     return {"on": on == "1", "auto": auto == "1", "rows": int(rows), "pending": int(pend),
@@ -2108,6 +2114,7 @@ def t_coverage(d, out):
     heard" row; turned off, the file finished and waiting. The test's file is
     deleted after, auto upload held off meanwhile: nothing is sent."""
     need_hooks(d)
+    need_card(d)
     r = d.cli.run("cov")
     if not r.startswith("> "):
         raise Skip(f"no coverage recording here ({r})")
@@ -2160,6 +2167,7 @@ def t_coverage_home(d, out):
     (coverage-test/: the user's recordings are elsewhere); recording, home
     and auto upload put back."""
     need_hooks(d)
+    need_card(d)
     r = d.cli.run("cov")
     if not r.startswith("> "):
         raise Skip(f"no coverage recording here ({r})")

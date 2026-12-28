@@ -233,7 +233,7 @@ static int allRows(diag::Row* rows, bool gps_on, const UiCore& core) {
   if (!core.signalRepeater(rn, sizeof(rn), rs, sizeof(rs))) strcpy(rs, "-");   // the same rows either way
   extraRow(rows, n, "Best rpt", "%s", rn);
   extraRow(rows, n, "Best rpt SNR", "%s", rs);
-#if defined(SEEED_WIO_TRACKER_L2)
+#ifdef ESP32
   static uint32_t s_chars = 0, s_moved_ms = 0;
   uint32_t c = gps.rxChars();
   if (c != s_chars) { s_chars = c; s_moved_ms = millis(); }

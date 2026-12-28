@@ -66,12 +66,12 @@ void UITask::setKeyboardVisible(bool show) {
     fieldFocus(_compose_ta, false);
   }
   if (_header && _body) {
-    int top = show ? theme::STATUS_H : theme::APPBAR_H;   // typing: the slimmer status bar in its place
+    int top = show ? theme::STATUS_H : theme::appbarH();   // typing: the slimmer status bar in its place
     if (show) lv_obj_set_hidden(_header, true);
     else      lv_obj_set_hidden(_header, false);
     statusBarSync();
     lv_obj_set_pos(_body, 0, top);
-    lv_obj_set_height(_body, lv_display_get_vertical_resolution(NULL) - top);
+    lv_obj_set_height(_body, lv_display_get_vertical_resolution(NULL) - top - (show ? 0 : theme::hintsH()));
   }
   if (_thread_list) {   // keep the newest message in view
     layoutNow(_thread_list);
@@ -201,9 +201,10 @@ void UITask::buildThread() {
     // In the body's flex column below the compose bar: showing it shrinks the
     // message list, so the text field stays visible just above the keys.
     _keyboard = kb::create(body, _prefs);   // phone-style, scripts from prefs, hold for accents (Keyboard.h)
-    lv_obj_set_size(_keyboard, LV_PCT(100), 124);
+    lv_obj_set_size(_keyboard, LV_PCT(100), kb::height());
     lv_keyboard_set_textarea(_keyboard, _compose_ta);
     fieldFocus(_compose_ta, false);   // until the keyboard is up
+    if (keysUi()) msgtext::placeholders(&sensors, board.getMCUTemperature(), [](const char* ph, void* ta) { kb::padWord((lv_obj_t*)ta, ph); }, _compose_ta);
     lv_obj_add_event_cb(_keyboard, onKeyboard, LV_EVENT_READY, _keyboard);
     lv_obj_add_event_cb(_keyboard, onKeyboard, LV_EVENT_CANCEL, _keyboard);
     lv_obj_set_hidden(_keyboard, true);

@@ -358,6 +358,9 @@ void genericBuzzer::setVolume(uint8_t level) {
 
 #include <esp_heap_caps.h>
 #include "ES8311.h"
+#ifndef BUZZER_CODEC_WIRE
+  #define BUZZER_CODEC_WIRE Wire   // the I2C bus the codec is on
+#endif
 #if ESP_IDF_VERSION_MAJOR >= 5
   #include <driver/i2s_std.h>   // Arduino-ESP32 3.x (the legacy driver goes in IDF 6)
 #else
@@ -506,7 +509,7 @@ bool genericBuzzer::_i2sBegin() {
   if (!i2sInstall()) return false;
 
   // MCLK (or BCLK) is running now, so the codec's clock tree comes up with it.
-  if (!es8311::begin(Wire, BUZZER_CODEC_ES8311, MCLK_FROM_BCK)) {
+  if (!es8311::begin(BUZZER_CODEC_WIRE, BUZZER_CODEC_ES8311, MCLK_FROM_BCK)) {
     i2sUninstall();
     return false;
   }
@@ -679,11 +682,11 @@ void genericBuzzer::stop() {
 void genericBuzzer::loop() {
   if (!_i2s_ok) return;
   if (_codec_on && !_clk_running && !_amp_on && !_amp_pending) {
-    es8311::standby(Wire, BUZZER_CODEC_ES8311);
+    es8311::standby(BUZZER_CODEC_WIRE, BUZZER_CODEC_ES8311);
     _codec_on = false;
   }
   if (_amp_pending && !_codec_on && _task_playing && _clk_running && millis() - _clk_on_ms >= CLK_SETTLE_MS) {
-    _codec_on = es8311::begin(Wire, BUZZER_CODEC_ES8311, MCLK_FROM_BCK);   // a failed one is tried again next pass
+    _codec_on = es8311::begin(BUZZER_CODEC_WIRE, BUZZER_CODEC_ES8311, MCLK_FROM_BCK);   // a failed one is tried again next pass
     _codec_on_ms = millis();
   }
   if (_amp_pending) {

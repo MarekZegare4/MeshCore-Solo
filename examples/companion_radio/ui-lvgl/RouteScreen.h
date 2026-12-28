@@ -226,11 +226,11 @@ void UITask::routeRebuild() {
   if (n == 0)
     note = R.hasStoredPath() && !R.edited()
                ? TR("Direct: sent straight to the node. Add the repeaters to route through them.")
-               : TR("Add the repeaters the node is reached through, in order (Add, or tap them on the Map). "
+               : TR("Add the repeaters the node is reached through, in order (Add, or pick them on the Map). "
                  "Saved empty, messages go straight to the node.");
   else if (R.state() == PathEditor::IDLE && R.links() == 0)
-    note = R.toNode() ? TR("Tap a hop to move or remove it. The trace goes to the node and back: tap it to stop at the last repeater.")
-                      : TR("Tap a hop to move or remove it. The node is left out: only one that repeats can answer. Tap it to include it.");
+    note = R.toNode() ? TR("Press a hop to move or remove it. The trace goes to the node and back: press it to stop at the last repeater.")
+                      : TR("Press a hop to move or remove it. The node is left out: only one that repeats can answer. Press it to include it.");
   else if (R.links() > 0)
     note = TR("Out / back dB: how each one heard the one before it (this device first), and the other way.");
   setText(_route_note, note);

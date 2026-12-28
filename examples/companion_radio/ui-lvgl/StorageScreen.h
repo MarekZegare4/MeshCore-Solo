@@ -24,7 +24,7 @@ static bool     s_walking = false;
 
 // Folder walk, one entry at a time: a stack of open folders.
 static const int DEPTH = 8;
-#if defined(SEEED_WIO_TRACKER_L2)
+#ifdef ESP32
 // The card's folders through FatFs itself: f_readdir() gives each entry's
 // size and kind as it goes. stat() on each name would look it up again from
 // the folder's start -- a folder of n tiles read n times over.
@@ -60,7 +60,7 @@ static void fmtBytes(char* out, size_t n, uint64_t b) {
 }
 
 static void walkClose(int i) {
-#if defined(SEEED_WIO_TRACKER_L2)
+#ifdef ESP32
   f_closedir(&s_dir[i]);
 #else
   closedir(s_dir[i]);
@@ -85,7 +85,7 @@ static void startWalk() {
   stopWalk();
   memset(s_bytes, 0, sizeof(s_bytes));
   s_files = 0;
-#if defined(SEEED_WIO_TRACKER_L2)
+#ifdef ESP32
   s_drive = lvport::sdDrive();
   if (s_drive < 0) return;
   snprintf(s_path, sizeof(s_path), "%d:", s_drive);
@@ -116,7 +116,7 @@ static bool stepWalk(uint32_t budget_ms) {
   uint32_t t0 = millis();
   while (s_depth > 0 && millis() - t0 < budget_ms) {
     int top = s_depth - 1;
-#if defined(SEEED_WIO_TRACKER_L2)
+#ifdef ESP32
     static FILINFO fi;   // its long name: no room on the loop's stack to spare
     const bool more = f_readdir(&s_dir[top], &fi) == FR_OK && fi.fname[0];
     const char* name = fi.fname;
@@ -137,7 +137,7 @@ static bool stepWalk(uint32_t budget_ms) {
     size_t base = s_plen[top];
     snprintf(s_path + base, sizeof(s_path) - base, "/%s", name);
     uint8_t cat = top == 0 ? topCat(name) : s_dcat[top];
-#if !defined(SEEED_WIO_TRACKER_L2)
+#ifndef ESP32
     struct stat st;
     if (stat(s_path, &st) != 0) { s_path[base] = '\0'; continue; }
     const bool dir = S_ISDIR(st.st_mode);
@@ -145,7 +145,7 @@ static bool stepWalk(uint32_t budget_ms) {
 #endif
     if (dir) {
       if (s_depth < DEPTH) {
-#if defined(SEEED_WIO_TRACKER_L2)
+#ifdef ESP32
         if (f_opendir(&s_dir[s_depth], s_path) == FR_OK) {
 #else
         if (DIR* d = opendir(s_path)) {
@@ -401,7 +401,7 @@ void UITask::storageKeep(int idx) {
 
 void UITask::storageClearHistory() {
   using namespace storeview;
-  if (!tapConfirmed(s_clear_lbl, TR("Tap again to delete"))) return;
+  if (!tapConfirmed(s_clear_lbl, TR("Press again to delete"))) return;
   s_archive.clearAll();
   _core->history.clearAll();
   _core->markAllRead();
@@ -416,7 +416,7 @@ void UITask::storageLiveCap(int idx) {
 
 void UITask::storageClearLive() {
   using namespace storeview;
-  if (!tapConfirmed(s_live_lbl, TR("Tap again to delete"))) return;
+  if (!tapConfirmed(s_live_lbl, TR("Press again to delete"))) return;
   mapview::s_live_cache.clearAll();   // a few files per loop (mapDownloadTick)
   showToast(TR("Deleting live map tiles"));
 }
@@ -478,7 +478,7 @@ void UITask::storageFormatTap(bool go) {
     return;
   }
   if (const char* why = cardInUse()) { showToast(why, 3000); return; }
-  if (!tapConfirmed(s_fmt_go_lbl, TR("Tap again"))) return;   // the second confirmation
+  if (!tapConfirmed(s_fmt_go_lbl, TR("Press again"))) return;   // the second confirmation
   if (s_fmt_go_lbl) lv_label_set_text(s_fmt_go_lbl, TR("Formatting..."));
   lv_refr_now(NULL);   // shown before the loop blocks
   cardRelease();

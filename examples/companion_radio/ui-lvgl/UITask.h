@@ -53,6 +53,11 @@ struct TextEntry {
   bool bare = false;                // no titled panel: the field straight on the dim, for the caller to add rows under it (returns the overlay)
 };
 
+namespace home {
+// A conversation with something unread, for Home's clock page.
+struct News { int channel; uint8_t key[4]; int pos; uint32_t ts; uint8_t unread; };   // channel -1: a contact, by its prefix
+}
+
 class UITask : public UITaskBase, public UiCoreHost {
 public:
   UITask(mesh::MainBoard* board, MultiSerialInterface* serial) : UITaskBase(board, serial) {}
@@ -112,6 +117,11 @@ public:
   void homeAppDrop(int from, int to);
   void homeAppToggle(int pos);
   void goHome();                   // the side button: Home's clock page
+  // The power button's menu (PowerMenu.h), the keys (KeyNav.h)
+  void powerMenu();
+  void powerMenuClose();
+  bool powerMenuOpen() const;
+  void powerMenuPick(int tile);
   // The quick panel, pulled down from the status bar (QuickPanel.h)
   void quickPanelBuild();
   bool quickPanelBegin();
@@ -199,6 +209,14 @@ public:
   void routeMapFrame();
   void buildRouteBar(lv_obj_t* body);
   void mapFlowTick();
+  const char* mapCrossName() const;
+  bool onHome() const { return _screen == SCR_HOME; }
+  int homeNewest(home::News* out, int max) const;   // HomeScreen.h
+  bool homeNews(lv_obj_t* box);
+  void homeCarry(int by);   // KeyNav.h
+  bool onMap() const { return _screen == SCR_MAP; }
+  bool mapPicksRoute() const { return _route_pick; }
+  lv_obj_t* mapRouteBar() const;   // the bar while a route is picked or looked at
   void flowHistoryPopup();
   void flowReplay(int i);   // a history index, -1 all
   void flowReplayId(uint32_t id);   // the packet with that id, if it's still kept
@@ -207,6 +225,7 @@ public:
   // Map areas (MapAreas.h)
   void areaBuildLayer(lv_obj_t* body);
   void areaSelectBegin();
+  void frameToView();
   void areaSelectEnd();
   bool areaSelecting() const;
   void areaSelectDownload();
@@ -685,6 +704,16 @@ private:
   void sosLive();
   void sosRefresh();
   void sosButtonHeld();
+  void pollPowerButton();
+  void pollKeys();
+  void mapKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now);   // MapKeys.h
+  bool mapKeysOn(lv_obj_t* root);
+  void mapCross(int& x, int& y) const;
+  void mapCrossPlace();
+  bool mapWheelOpen() const;
+  void mapWheel(bool open);
+  void keyArrow(uint8_t key);
+  void keyReturn();
   void sosPoll();
   void sosTick();
   void buildSos();
@@ -760,6 +789,7 @@ private:
   Every _next_thread_check;
   Every _next_thread_ages;
   Every _next_trackback;
+  Every _next_frame;     // KeyNav.h: where the frame is, looked at again
   Every _next_doze;      // asleep: whether the clock may doze, looked at every 2 s
   uint32_t _theme_restart_ms = 0;  // a theme set from the console: restart then (0: none); asleep too
   Every _next_clock;
