@@ -1,3 +1,74 @@
+## Solo v2.6.0-rc1
+
+> [!NOTE]
+> **This is a release candidate.** Please report anything that looks wrong before the final 2.6.0: an [issue](https://github.com/MarekZegare4/MeshCore-Solo/issues) with your board and what you did helps most. You can update straight from any Solo 2.x, and no settings are reset.
+
+> [!WARNING]
+> **Make a full backup first if you might go back to an older version.** On the nRF52 boards (e.g. the L1), 2.4.1 and older erase contacts, channels and settings.
+
+**Highlights**
+- **SOS alarm.** Someone else's SOS now rings like an alarm, even when muted or in quiet hours. Tools > SOS > Receive sets whose: Off, Known (the default) or Everyone. **Test SOS** sends a trial that rings nobody's alarm.
+- **A program for your computer**: settings, full backup, chats, trails, routes and the device's live screen, over USB or Bluetooth. It is one file, `solo.py`, attached below. With [uv](https://docs.astral.sh/uv/) installed:
+  ```
+  uv run https://github.com/MarekZegare4/MeshCore-Solo/releases/download/v2.6.0-rc1/solo.py
+  ```
+  Add `window` at the end to open it in a window instead of the terminal.
+- **More free memory and longer sleep.** On the L1, free memory is about double (15 → 30 KB), and on battery the processor is busy for less than half the time it was.
+
+**New: messages and nodes**
+- **Until read**: a contact's or channel's sound repeats until you react. (#61)
+- **Delete one conversation**, with or without its contact or channel.
+- **A channel as a QR code**, for the phone next to you to scan.
+- **Ask its status**: a contact's battery, sensors and position, if it allows that; also a repeater's or room's you are logged in to.
+- **Its neighbours**: the repeaters a repeater hears, with signal, distance and direction.
+- **Find by name** in Nodes and the contact lists.
+- **`{dist}` in the bot's replies**: how far away the sender is and in which direction. (#94)
+
+**New: trails, clock and sensors**
+- **A trail's summary** after Stop: length, time in motion, average speed, climb, height profile and how much of the way had signal.
+- **Two saved trails** instead of one, and trails can be read over Bluetooth too. (#90)
+- **Three alarms and a snooze.**
+- **Daylight**: sunrise, sunset and day length for any date, also as fields on Home's clock page.
+- **The sensors' last 24 hours** as charts, with the pressure trend.
+- **Low battery warning** at 15 % and 5 %.
+- **Status > Sky on the L1 e-ink, T-Echo and T-Echo Lite.**
+
+**New: keyboards and backup**
+- **Cyrillic and Greek from a CardKB and the Cardputer ADV** (#84), and Fn + a letter types your language's letters.
+- **Seven more languages' letters** on every keyboard.
+- **A fuller backup**: also the position, Bluetooth name, battery calibration, advanced radio settings and saved trails. Room and repeater passwords go only into an encrypted file.
+
+**Wio Tracker L2**
+- **Crash after WiFi was switched off** and a map tile was loaded later.
+- **Crashes with popups**: opening one after a message's details could restart the device.
+- **"No tiles" with the map on the card**: a tile that couldn't be read for a moment is tried again, and so is a map that wasn't found at first.
+- **Yellow water on Esri Topo**: red and blue were swapped on all Esri maps, Satellite included.
+- **0 % battery after some restarts** is fixed.
+- **Delete after** also works on the message history on the SD card.
+
+**Fixes for all boards**
+- **Clock stuck in a wrong year** (1933 on ESP32 boards, 2069 on others) after a contact with an impossible date; the app couldn't set it right. The device now corrects itself after the update.
+- **A save that fails or is cut off by a power loss** keeps the old file. This covers settings, contacts, channels, keys, trails and routes.
+- **Auto sound**: muting with the quick switch and switching back returns to Auto, not On.
+- **Deleting a contact in Nodes** could remove a different one, if the first was gone meanwhile.
+- **A removed channel** is no longer used by the bot or live location sharing.
+- **Long bot answers** in direct messages and rooms were not sent at all; now they are shortened to fit.
+- **Sensor readings after humidity** (pressure, altitude) could go missing.
+- **Route guidance** on routes that come back the same way.
+- **Unfinished coverage files** are picked up again after a restart.
+- **ESP32 boards**: Bluetooth is many times faster, and full frames no longer lose their last bytes.
+- **MECP 1.6.0** messages are read correctly. Thanks @Blake-Latchford (#87, #91).
+
+**New board (experimental): Wio Tracker L1 1W**
+- Use only the file with `L1-1W` in its name on this board, and **never an ordinary L1 file: its transmit power can destroy the 1W radio module.**
+- Transmit power is limited to 20 dBm for now. Nobody has run this build on the hardware yet; if you have the board, please tell me how it goes.
+
+**Good to know**
+- **L2: install this version by hand.** Settings > Firmware update offers only final releases. It will offer 2.6.0 once that is out.
+- **The [website](https://solo.marekzegarek.com/) is up to date with this version**: the full 2.6 backup, trails, live view of the 4.2" and 4.26" e-inks (#93) and the new Polish language pack are there. It works with 2.5.2 too.
+- **Tested on hardware**: Wio Tracker L1 (OLED) and L2, though not every new function on both. The other boards' firmware builds and passes the tests on a computer.
+- The window version of `solo.py` was tried only on macOS.
+
 ## Solo v2.5.2
 
 > [!NOTE]
