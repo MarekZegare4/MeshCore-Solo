@@ -15,11 +15,12 @@
 #include "../TextFit.h"
 #include "../GeoUtils.h"
 #include "NameSearch.h"
+#include <algorithm>
 
 class NearbyModel {
 public:
   enum Filter : uint8_t { F_ALL, F_FAV, F_COMP, F_RPT, F_ROOM, F_SNSR, F_COUNT };
-  enum Sort : uint8_t { SORT_DIST, SORT_TIME };
+  enum Sort : uint8_t { SORT_DIST, SORT_TIME, SORT_NAME, SORT_HOPS, SORT_COUNT };
   enum Source : uint8_t { SRC_STORED, SRC_SCAN };
 
   struct Entry {
@@ -53,10 +54,13 @@ public:
     // The hops its last advert came over (MyMesh::advertHops(), heard since
     // the start), -1 unknown. Not the route we send by (out_path_len).
     int8_t   hops;
+    // How far it is in hops, for the list: its advert's, or with none heard,
+    // the route we have to it; -1 unknown.
+    int8_t   away;
   };
 
 #ifndef NEARBY_MAX
-#define NEARBY_MAX 32   // the L2 raises it (-D NEARBY_MAX=64)
+#define NEARBY_MAX 32   // the L2 has room for every contact (-D NEARBY_MAX=400)
 #endif
   static const int MAX_NEARBY = NEARBY_MAX;
 
@@ -86,7 +90,9 @@ public:
   bool         ownPosition(int32_t& lat, int32_t& lon) const { lat = _own_lat; lon = _own_lon; return _own_gps; }
   void setSource(Source s)            { _source = s; }
   void setFilter(uint8_t f)           { _filter = f < F_COUNT ? f : uint8_t(F_ALL); }
-  void setSortMode(uint8_t s)         { _sort = s; }
+  void setSortMode(uint8_t s)         { _sort = s < SORT_COUNT ? s : uint8_t(SORT_DIST); }
+  // Fewer rows than there's room for (the L2's map: its dots).
+  void setLimit(int n)                { _limit = n < MAX_NEARBY ? n : MAX_NEARBY; }
   // Only the names with this in them (NameSearch.h; the caller's own buffer,
   // read at each refresh), nullptr or "": all. Not for a scan's answers.
   void setSearch(const char* text)    { _search = text; }
@@ -115,7 +121,7 @@ public:
 
     int nc = the_mesh.getNumContacts();
     // More contacts than rows: the rows go to the best by the list's own order
-    // (favourites, then the nearest or the latest), not the first in the table.
+    // (favourites, then the nearest, the latest ...), not the first in the table.
     // Taking the first, a trip to another town showed none of its nodes: the
     // table's head was the contacts made at home.
     for (int i = 0; i < nc; i++) {
@@ -136,29 +142,30 @@ public:
       c.dist_km = (_own_gps && (ci.gps_lat != 0 || ci.gps_lon != 0))
                     ? geo::haversineKm(_own_lat, _own_lon, ci.gps_lat, ci.gps_lon) : -1.0f;
       c.rank_km = rankKm(ci.gps_lat, ci.gps_lon, c.dist_km);
+      c.hops = (int8_t)the_mesh.advertHops(ci.id.pub_key);
+      c.away = awayOf(c.hops, ci);
+      textfit::copy(c.name, sizeof(c.name), ci.name);
       Entry* slot = slotFor(c, false);
       if (!slot) continue;
       Entry& e = *slot;
-      textfit::copy(e.name, sizeof(e.name), ci.name);
+      memcpy(e.name, c.name, sizeof(e.name));
       memcpy(e.pub_key, ci.id.pub_key, PUB_KEY_SIZE);
       e.has_key = true;
       e.has_prefix = true;
       e.lat_e6  = ci.gps_lat;
       e.lon_e6  = ci.gps_lon;
-      bool remote_gps = (ci.gps_lat != 0 || ci.gps_lon != 0);
-      e.dist_km = (_own_gps && remote_gps)
-                    ? geo::haversineKm(_own_lat, _own_lon, ci.gps_lat, ci.gps_lon)
-                    : -1.0f;
+      e.dist_km = c.dist_km;
       e.rank_km = c.rank_km;
       e.type        = ci.type;
-      e.fav         = (ci.flags & 0x01) != 0;
+      e.fav         = c.fav;
       e.contact_idx = i + MAX_ANON_CONTACTS;   // raw index -- other lookups re-key off this directly
       e.lastmod     = ci.lastmod;
       e.is_known    = true;
       e.is_live     = false;
       e.live_verified = false;
       e.is_sos      = false;
-      e.hops        = (int8_t)the_mesh.advertHops(ci.id.pub_key);
+      e.hops        = c.hops;
+      e.away        = c.away;
     }
 
     mergeLiveTrack();
@@ -190,7 +197,7 @@ public:
       e.is_live = false;
       e.live_verified = false;
       e.is_sos = false;
-      e.hops = e.has_key ? (int8_t)the_mesh.advertHops(e.pub_key) : (int8_t)-1;
+      e.hops = e.away = e.has_key ? (int8_t)the_mesh.advertHops(e.pub_key) : (int8_t)-1;
     }
     // strongest first
     for (int i = 0; i < _count - 1; i++) {
@@ -222,7 +229,7 @@ protected:
   NodePrefs* _prefs = nullptr;
 
   Entry   _entries[MAX_NEARBY];
-  int     _count = 0;
+  int     _count = 0, _limit = MAX_NEARBY;
   int32_t _own_lat = 0, _own_lon = 0;
   bool    _own_gps = false;
 
@@ -293,7 +300,7 @@ protected:
         e.dist_km       = _own_gps ? geo::haversineKm(_own_lat, _own_lon, s.lat_1e6, s.lon_1e6) : -1.0f;
         e.rank_km       = rankKm(s.lat_1e6, s.lon_1e6, e.dist_km);
         e.lastmod       = s.ts;
-        e.hops          = -1;
+        e.hops          = e.away = -1;
         e.contact_idx   = -1;
         e.is_known      = false;
         e.is_live       = true;
@@ -306,11 +313,18 @@ protected:
           e.fav         = (ci.flags & 0x01) != 0;
           if (ci.lastmod > e.lastmod) e.lastmod = ci.lastmod;
           e.hops        = (int8_t)the_mesh.advertHops(ci.id.pub_key);
+          e.away        = awayOf(e.hops, ci);
           e.contact_idx = idx;
           e.is_known    = true;
         }
       }
     }
+  }
+
+  // Entry::away of a contact whose advert came over `hops`.
+  static int8_t awayOf(int8_t hops, const ContactInfo& ci) {
+    if (hops >= 0) return hops;
+    return ci.out_path_len == OUT_PATH_UNKNOWN ? (int8_t)-1 : (int8_t)(ci.out_path_len & 63);
   }
 
   // The contact a live share is from, by its key or (a channel's) by name: its
@@ -343,7 +357,7 @@ protected:
       if (m >= 0) {   // a live share's row: now with the key, Add and Ping work on it
         Entry& e = _entries[m];
         if (!e.has_key) { memcpy(e.pub_key, a.pub_key, PUB_KEY_SIZE); e.has_key = e.has_prefix = true; e.type = a.type; }
-        if (e.hops < 0) e.hops = (int8_t)a.hops();
+        if (e.hops < 0) e.hops = e.away = (int8_t)a.hops();
         continue;
       }
       const bool pos = a.lat_e6 != 0 || a.lon_e6 != 0;
@@ -352,6 +366,8 @@ protected:
       c.lastmod = a.recv_timestamp;
       c.dist_km = (_own_gps && pos) ? geo::haversineKm(_own_lat, _own_lon, a.lat_e6, a.lon_e6) : -1.0f;
       c.rank_km = rankKm(a.lat_e6, a.lon_e6, c.dist_km);
+      c.hops = c.away = (int8_t)a.hops();
+      textfit::copy(c.name, sizeof(c.name), a.name);
       Entry* slot = slotFor(c, false);
       if (!slot) continue;
       Entry& e = *slot;
@@ -367,21 +383,27 @@ protected:
       e.rank_km     = c.rank_km;
       e.lastmod     = a.recv_timestamp;
       e.contact_idx = -1;
-      e.hops        = (int8_t)a.hops();
+      e.hops        = e.away = (int8_t)a.hops();
     }
   }
 
-  // a before b in the list: favourites first (Settings), then the most recent
-  // or the nearest; an unknown time or distance goes last.
+  // a before b in the list: favourites first (Settings), then the most recent,
+  // the nearest, the fewest hops -- an unknown time, distance or count goes
+  // last -- or the first by name, as those the same go too.
   bool ranksAbove(const Entry& a, const Entry& b, uint32_t now_ts, bool fav_first) const {
     if (fav_first && a.fav != b.fav) return a.fav;
     if (_sort == SORT_TIME) {
       // lastmod=0 or lastmod>now (RTC not synced) → "unknown" → sort to bottom.
       uint32_t ta = (a.lastmod > 0 && now_ts >= a.lastmod) ? a.lastmod : 0;
       uint32_t tb = (b.lastmod > 0 && now_ts >= b.lastmod) ? b.lastmod : 0;
-      return ta > 0 && (tb == 0 || ta > tb);   // descending — most recent first
+      if (ta != tb) return ta > tb;
+    } else if (_sort == SORT_HOPS) {
+      if (a.away != b.away) return a.away >= 0 && (b.away < 0 || a.away < b.away);
+    } else if (_sort == SORT_DIST) {
+      const float da = a.dist_km < 0.0f ? -1.0f : a.dist_km, db = b.dist_km < 0.0f ? -1.0f : b.dist_km;
+      if (da != db) return da >= 0.0f && (db < 0.0f || da < db);
     }
-    return a.dist_km >= 0.0f && (b.dist_km < 0.0f || a.dist_km < b.dist_km);   // ascending — closest first
+    return namesearch::compare(a.name, b.name) < 0;
   }
 
   // Kept before b when the list is full: with a rank origin, the nearer it
@@ -399,7 +421,7 @@ protected:
   // row (never a live one) if `c` keeps above it -- or `live`, whatever it is.
   // nullptr: it doesn't make the list.
   Entry* slotFor(const Entry& c, bool live) {
-    if (_count < MAX_NEARBY) return &_entries[_count++];
+    if (_count < _limit) return &_entries[_count++];
     uint32_t now_ts = rtc_clock.getCurrentTime();
     const bool fav_first = (!_prefs || _prefs->fav_sort);
     int worst = -1;
@@ -415,11 +437,7 @@ protected:
   void sortStored() {
     uint32_t now_ts = rtc_clock.getCurrentTime();
     const bool fav_first = (!_prefs || _prefs->fav_sort);
-    for (int i = 0; i < _count - 1; i++) {
-      int best = i;
-      for (int j = i + 1; j < _count; j++)
-        if (ranksAbove(_entries[j], _entries[best], now_ts, fav_first)) best = j;
-      if (best != i) { Entry tmp = _entries[i]; _entries[i] = _entries[best]; _entries[best] = tmp; }
-    }
+    std::sort(_entries, _entries + _count,
+              [&](const Entry& a, const Entry& b) { return ranksAbove(a, b, now_ts, fav_first); });
   }
 };

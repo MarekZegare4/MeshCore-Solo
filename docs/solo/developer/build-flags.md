@@ -152,7 +152,7 @@ The GAT562 30S uses the vendor-measured 869 MHz curve from
 | `HIST_FLASH` | Message history also kept on the flash (the QSPI chip or an ExtraFS partition on nRF52, the `spiffs` partition on ESP32), across a power-off and past what RAM holds, read back a page at a time (`ui-core/HistoryLog.h`, Settings > Messages > Keep messages, off by default). Implies `HIST_ARCHIVE`'s hooks, and turns on `FEAT_ROUTES`. [Which boards](../hardware.md#features-only-some-boards-have). |
 | `FEAT_ROUTES=1` | [Planned routes](../navigation.md#planned-routes), where `HIST_FLASH` doesn't turn them on (the L2). |
 | `HIST_CH_MAX=<n>`, `HIST_DM_MAX=<n>` | Messages kept in RAM: all channels together (48), all direct ones (32). About 200 B each; the L2 has 256 and 128. |
-| `NEARBY_MAX=<n>` | Rows in the Nodes list, 32; the L2 64. |
+| `NEARBY_MAX=<n>` | Rows in the Nodes list, 32; the L2 400 (every contact, the nodes heard, the live shares). |
 | `ROUTE_MAX_POINTS=<n>` | Points of a planned route, 4000 (16 B each on flash); the L2 10000. |
 | `WAYPOINT_CAPACITY=<n>` | Saved waypoints, 16; the L2 64. |
 | `MESH_IN_PSRAM=1` | ESP32 with PSRAM: the mesh tables there (~120 KB), which leaves the internal RAM to WiFi (the L2). |

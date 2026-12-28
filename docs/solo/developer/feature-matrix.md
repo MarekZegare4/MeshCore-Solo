@@ -68,6 +68,7 @@ build flag it needs.
 | Favourites | 6 slots, 3 columns | 3 columns | 2 columns | 3 columns | favourite chats page |
 | Quick panel | per-page quick rows, as many as the height holds | same | same | same | pull-down panel |
 | Nearby nodes | list | list, direction arrows | list, direction arrows | list + detail pane | Nodes app |
+| Order of the nodes (distance, last heard, name, hops) | Nodes › options, the first 32 | same | same | same | choice over the list, all of them |
 | Map of nodes | yes (Nodes › Map) | yes | yes | yes | yes, on the tile map |
 | Contact details | yes | + compass rose, path hops | + compass rose, path hops | + compass rose, path hops | card with actions |
 | Asking a node for its status (battery, uptime, sensors, position) | Nodes › options | same | same | same | Node card |

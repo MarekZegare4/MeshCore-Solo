@@ -303,6 +303,35 @@ TEST_F(Finding, OnNodesByTheOptionsOfEveryType) {
   EXPECT_TRUE(shows("Joanna"));
 }
 
+class Order : public Finding {
+protected:
+  void TearDown() override { removeContact(0xE5); removeContact(0xE6); Finding::TearDown(); }
+};
+TEST_F(Order, FromTheOptions) {
+  ASSERT_EQ(addContact(0xE5, "Beta", ADV_CHAT, 2, { 1, 2 }), RESP_OK);
+  ASSERT_EQ(addContact(0xE6, "Alfa", ADV_CHAT, 0), RESP_OK);
+  cli("set contacts.favourite none");
+  nodes();
+  key("menu"); key("up", 3);       // Sort, before Find
+  ASSERT_TRUE(shows("Dist"));
+  key("right");
+  EXPECT_TRUE(shows("Recent"));
+  key("right");
+  EXPECT_TRUE(shows("Name"));
+  key("right");
+  EXPECT_TRUE(shows("Hops"));
+  key("cancel");
+  EXPECT_TRUE(shows("2 hops"));
+  EXPECT_TRUE(shows("direct"));
+  key("menu"); key("up", 3);
+  key("right");
+  EXPECT_TRUE(shows("Dist"));
+  key("left", 2);
+  EXPECT_TRUE(shows("Name"));
+  key("left", 2);                  // as it was, for the tests after
+  key("cancel");
+}
+
 TEST_F(Finding, ALetterTypedOnTheListStartsIt) {
   nodes();
   type("jo");

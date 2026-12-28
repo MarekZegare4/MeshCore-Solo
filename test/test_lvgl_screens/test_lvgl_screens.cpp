@@ -1475,4 +1475,43 @@ TEST(LvglScreens, TheLiveViewIsTheScreen) {
   });
 }
 
+// ── Nodes ─────────────────────────────────────────────────────────────────────
+
+// More contacts than the 64 rows there once were: all of them, in each order.
+TEST(LvglScreens, NodesInEveryOrder) {
+  for (const bool polish : { false, true }) with("orders", [polish] {
+    const std::string lang = polish ? "-pl" : "";
+    cli("fakegps 49.25,19.95");
+    for (int k = 1; k <= 90; k++) {
+      char name[24];
+      snprintf(name, sizeof(name), "Node %02d", k);
+      ASSERT_EQ(addContactFull((uint8_t)(0x20 + k), name, ADV_REPEATER, 0, 49250000 + (91 - k) * 9000, 19950000, deviceTime() - k * 60), RESP_OK);
+    }
+    ASSERT_EQ(addContact(0x91, "Zakopane", ADV_REPEATER, 0), RESP_OK);
+    ASSERT_EQ(addContact(0x92, "Two away", ADV_REPEATER, 2, { 1, 2 }), RESP_OK);
+    ASSERT_EQ(addContact(0x93, "\xC5\x81\xC3\xB3" "d\xC5\xBA", ADV_REPEATER, 12, Frame(12, 7)), RESP_OK);
+    ASSERT_EQ(addContact(0x94, "Alfa", ADV_CHAT, 1, { 1 }), RESP_OK);
+    inPolish(polish);
+    openScreen("nearby");
+    EXPECT_TRUE(there("94 "));
+    EXPECT_TRUE(there("Node 90"));
+    whole();
+    shot("orders-near" + lang);
+    tap(polish ? "Najbliższe" : "Nearest");
+    shot("orders-choice" + lang);
+    tap(polish ? "Nazwa" : "Name");
+    EXPECT_TRUE(there("Alfa"));
+    shot("orders-name" + lang);
+    whole();
+    tap(polish ? "Nazwa" : "Name");
+    tap(polish ? "Przeskoki" : "Hops");
+    EXPECT_TRUE(there("Zakopane"));
+    shot("orders-hops" + lang);
+    sim_scroll(100);
+    pass(400, 20);
+    EXPECT_TRUE(there(polish ? "12 przeskoków" : "12 hops"));
+    whole();
+  });
+}
+
 FIRMWARE_TEST_MAIN_NO_DEVICE()

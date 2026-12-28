@@ -5,7 +5,7 @@
 
 // ── Nearby ────────────────────────────────────────────────────────────────────
 // Contacts / live shares / heard adverts from NearbyModel, filtered by type
-// chips, sorted by distance or recency. Tap a row for detail. Scan (nodes that
+// chips, sorted by distance, recency, name or hops. Tap a row for detail. Scan (nodes that
 // answer a discover request right now) is a popup over the list with its own
 // model, since it is a different set: who is in range, not who is known.
 
@@ -20,7 +20,7 @@ static lv_obj_t *s_nd_ask, *s_nd_ask_note, *s_nd_told;
 static int s_nd_told_seq;
 
 static void onNearbyChip(lv_event_t* e) { s_ui->setNearbyFilter((uint8_t)choiceSelected((lv_obj_t*)lv_event_get_target(e))); }
-static void onNearbySort(lv_event_t* e) { s_ui->setNearbySort(choiceSelected((lv_obj_t*)lv_event_get_target(e)) == 1); }
+static void onNearbySort(lv_event_t* e) { s_ui->setNearbySort((uint8_t)choiceSelected((lv_obj_t*)lv_event_get_target(e))); }
 static void onNearbyScan(lv_event_t* e) { (void)e; s_ui->startNearbyScan(); }
 static void onNearbyRow(lv_event_t* e)  { s_ui->openNode((int)vlist::arg(e)); }
 static void onScanRow(lv_event_t* e)    { s_ui->openScanNode((int)vlist::arg(e)); }
@@ -72,7 +72,7 @@ void UITask::buildNearby() {
   if (!namefind::s_nodes[0]) {
     lv_obj_add_event_cb(toolbarChoice(bar, TR("All\nFavourites\nCompanions\nRepeaters\nRooms\nSensors"), _nearby->filter(), TR("Show")),
                         onNearbyChip, LV_EVENT_VALUE_CHANGED, NULL);
-    lv_obj_add_event_cb(toolbarChoice(bar, TR("Nearest\nLast heard"), _nearby->sortMode() == NearbyModel::SORT_TIME ? 1 : 0, TR("Order")),
+    lv_obj_add_event_cb(toolbarChoice(bar, TR("Nearest\nLast heard\nName\nHops"), _nearby->sortMode(), TR("Order")),
                         onNearbySort, LV_EVENT_VALUE_CHANGED, NULL);
   }
 
@@ -88,8 +88,8 @@ void UITask::setNearbyFilter(uint8_t f) {
   buildNearby();
 }
 
-void UITask::setNearbySort(bool last_heard) {
-  _nearby->setSortMode(last_heard ? NearbyModel::SORT_TIME : NearbyModel::SORT_DIST);
+void UITask::setNearbySort(uint8_t s) {   // the choice's rows are NearbyModel::Sort's
+  _nearby->setSortMode(s);
   _nearby_sig = 0;
   refreshNearbyList();
 }
@@ -195,7 +195,7 @@ uint32_t UITask::nearbySignature() const {
   for (int i = 0; i < _nearby->count(); i++) {
     const NearbyModel::Entry& e = _nearby->at(i);
     sig = sig * 31 + e.contact_idx + (uint32_t)e.lastmod + (uint32_t)(int32_t)(e.dist_km * 100) + e.rssi + e.fav
-        + e.type * 5 + (e.is_live ? 3 : 0) + (e.is_sos ? 17 : 0);
+        + e.type * 5 + e.away * 11 + (e.is_live ? 3 : 0) + (e.is_sos ? 17 : 0);
     for (const char* p = e.name; *p; p++) sig = sig * 31 + (uint8_t)*p;
   }
   // Ages are shown in minutes, so let the list re-render once a minute anyway.
@@ -203,19 +203,25 @@ uint32_t UITask::nearbySignature() const {
 }
 
 // A Nearby row's texts: the name (a star on a favourite), what it is and how
-// long ago it was heard, and on the right its distance (or the age).
+// long ago it was heard, and on the right its distance (or the age) -- in the
+// order of hops, how many.
 struct NearbyText { char title[48], sub[48], right[16]; uint32_t right_col; };
-static void nearbyText(const NearbyModel::Entry& e, uint32_t now, bool imperial, NearbyText& t) {
+static void nearbyText(const NearbyModel::Entry& e, uint32_t now, bool imperial, bool by_hops, NearbyText& t) {
   const char* name = e.name[0] ? e.name : TR("(unknown)");
   textfit::fmt(t.title, sizeof(t.title), "%s%s", e.fav ? UI_SYMBOL_STAR " " : "", name);
   char age[8];
   geo::fmtAgeShort(age, sizeof(age), now, e.lastmod);
   t.right[0] = 0;
-  if (e.dist_km >= 0.0f) geo::fmtDist(t.right, sizeof(t.right), e.dist_km, imperial);
+  if (by_hops) {
+    if (e.away == 0)     textfit::copy(t.right, sizeof(t.right), TR("direct"));
+    else if (e.away > 0) textfit::fmt(t.right, sizeof(t.right), TRP("%d hop", "%d hops", e.away), e.away);
+    else                 snprintf(t.right, sizeof(t.right), "-");
+  } else if (e.dist_km >= 0.0f) geo::fmtDist(t.right, sizeof(t.right), e.dist_km, imperial);
   else if (age[0]) snprintf(t.right, sizeof(t.right), "%s", age);
+  const bool show_age = age[0] && (by_hops || e.dist_km >= 0.0f);
   const char* kind = e.contact_idx >= 0 ? i18n::tr(NearbyModel::typeName(e.type)) : TR("not a contact");
   textfit::fmt(t.sub, sizeof(t.sub), "%s%s%s%s", kind, e.is_sos ? "  -  SOS" : e.is_live ? TR("  -  live") : "",
-           (e.dist_km >= 0.0f && age[0]) ? "  -  " : "", (e.dist_km >= 0.0f && age[0]) ? age : "");
+           show_age ? "  -  " : "", show_age ? age : "");
   t.right_col = e.is_sos ? theme::FAIL : e.is_live ? theme::OK : theme::TEXT_MUTED;
 }
 
@@ -243,6 +249,7 @@ static void onRowArrowDraw(lv_event_t* e) {
 void UITask::refreshNearbyList() {
   if (!_nearby_list || vlist::pressed(_nearby_list)) return;   // held: once it's let go (refreshScanPopup)
   _nearby->clearRankOrigin();   // the map's, if it was the last to look
+  _nearby->setLimit(NearbyModel::MAX_NEARBY);
   _nearby->setSearch(namefind::s_nodes);
   _nearby->refreshModel();
   uint32_t sig = nearbySignature();
@@ -266,14 +273,15 @@ void UITask::refreshNearbyList() {
     },
     [](lv_obj_t* row, intptr_t i) {
       const NearbyModel::Entry& e = s_ui->_nearby->at((int)i);
+      const bool by_hops = s_ui->_nearby->sortMode() == NearbyModel::SORT_HOPS;
       NearbyText t;
-      nearbyText(e, rtc_clock.getCurrentTime(), s_ui->_prefs && s_ui->_prefs->units_imperial, t);
+      nearbyText(e, rtc_clock.getCurrentTime(), s_ui->_prefs && s_ui->_prefs->units_imperial, by_hops, t);
       rowSet(row, t.title, t.sub, e.fav ? theme::ACCENT : theme::TEXT);
       rowValue(row, t.right, t.right_col);
       // By the distance, an arrow towards it
       int b = -1;
       int32_t my_lat, my_lon;
-      if (e.dist_km >= 0.0f && s_ui->_nearby->ownPosition(my_lat, my_lon)) b = geo::bearingDeg(my_lat, my_lon, e.lat_e6, e.lon_e6);
+      if (!by_hops && e.dist_km >= 0.0f && s_ui->_nearby->ownPosition(my_lat, my_lon)) b = geo::bearingDeg(my_lat, my_lon, e.lat_e6, e.lon_e6);
       lv_obj_t* v = lv_obj_get_child(row, 2);
       if ((intptr_t)lv_obj_get_user_data(v) != b + 1) {
         lv_obj_set_user_data(v, (void*)(intptr_t)(b + 1));

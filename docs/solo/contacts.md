@@ -5,7 +5,10 @@
 **Tools › Nodes** lists the nodes the device has heard: their type, how long
 ago, and, when they have a position, distance and bearing. **Left / Right**
 filters by type (All, Fav, Companions, Repeaters, Rooms, Sensors); the sort,
-by distance or by last heard, is in the options. A ★ marks a favourite, a ♦
+by distance, last heard, name or hops, is in the options. By hops, a node's row
+shows how many its last advert came over, or, with none heard since the start,
+how many the route to it has. The list holds 32 nodes, the first in its order
+(on the Wio Tracker L2, all of them); the filter and **Find...** reach the rest. A ★ marks a favourite, a ♦
 someone sharing their position live.
 
 A node heard but not added to your contacts (Auto-add off for its type, past

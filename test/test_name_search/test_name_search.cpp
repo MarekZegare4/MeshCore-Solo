@@ -55,6 +55,22 @@ TEST(NameSearch, BrokenTextEnds) {
   EXPECT_TRUE(matches(longest.c_str(), longest.c_str()));
 }
 
+TEST(NameSearch, OrderOfNames) {
+  using namesearch::compare;
+  EXPECT_LT(compare("alfa", "Beta"), 0);
+  EXPECT_LT(compare("Lodz", "\xC5\x81ukasz"), 0) << "Ł among the Ls";
+  EXPECT_LT(compare("\xC5\x81ukasz", "Mike"), 0);
+  EXPECT_LT(compare("\xF0\x9F\x8F\x94 Alfa", "Beta"), 0) << "the emoji doesn't count";
+  EXPECT_LT(compare("Ann", "Anna"), 0);
+  EXPECT_GT(compare("Anna", "Ann"), 0);
+  EXPECT_LT(compare("2nd", "Ann"), 0);
+  EXPECT_EQ(compare("Ann", "Ann"), 0);
+  EXPECT_NE(compare("Ann", "ann"), 0) << "one order for any two";
+  EXPECT_EQ(compare("ann", "Ann") < 0, compare("Ann", "ann") > 0);
+  EXPECT_NE(compare("\xF0\x9F\x8F\x94", ""), 0);
+  EXPECT_LT(compare("", "a"), 0);
+}
+
 TEST(NameSearch, SpacesAroundDropped) {
   char t[namesearch::TEXT_MAX + 1];
   namesearch::clean(t, sizeof(t), "  ann b ");

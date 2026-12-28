@@ -627,8 +627,8 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
 
   // ── action menu (Hold Enter) — same everywhere ──────────────────────────────
   void buildSortLabel() {
-    textfit::fmt(_sort_label, sizeof(_sort_label),
-             TR("Sort: %s"), _sort == SORT_TIME ? TR("Recent") : TR("Dist"));
+    static const char* const NAMES[SORT_COUNT] = { TRN("Dist"), TRN("Recent"), TRN("Name"), TRN("Hops") };
+    textfit::fmt(_sort_label, sizeof(_sort_label), TR("Sort: %s"), i18n::tr(NAMES[_sort]));
   }
 
   // A row is already a contact when it carries a contacts[] index (stored source)
@@ -737,8 +737,8 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     refreshKeepingSelection();
   }
 
-  // Advance the value on the menu's value rows (Sort, Fav, Telem). Sort and Fav
-  // are two-state, so LEFT and RIGHT do the same there; Telem steps by `dir`.
+  // Advance the value on the menu's value rows (Sort, Fav, Telem). Fav is
+  // two-state, so LEFT and RIGHT do the same there; the others step by `dir`.
   void buildFlowLabel() {
     NodePrefs* p = _task->getNodePrefs();
     textfit::fmt(_flow_label, sizeof(_flow_label), TR("Flow: %s"), p && p->flow_show ? TR("ON") : TR("OFF"));
@@ -747,7 +747,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
   void cycleMenuValue(int i, int dir = 1) {
     if (i < 0 || i >= _menu_action_count) return;
     if (_menu_actions[i] == ACT_SORT) {
-      _sort = (_sort == SORT_DIST) ? SORT_TIME : SORT_DIST;
+      _sort = (uint8_t)((_sort + SORT_COUNT + dir) % SORT_COUNT);
       buildSortLabel();
       refresh();
     } else if (_menu_actions[i] == ACT_FAV) {
@@ -1498,7 +1498,7 @@ public:
     const bool split = _source == SRC_STORED && _count > 0 && display.width() >= 40 * display.getCharWidth();
     const int lw = split ? display.width() * 11 / 20 : display.width();   // the list's right edge
     // An arrow towards the node before its distance.
-    const bool arrows = _source == SRC_STORED && _sort != SORT_TIME;
+    const bool arrows = _source == SRC_STORED && _sort != SORT_TIME && _sort != SORT_HOPS;
 
     display.setColor(UIColor::primary_txt);
     const char* flt = (_filter != F_ALL) ? i18n::tr(filterLabel(_filter)) : nullptr;
@@ -1568,7 +1568,7 @@ public:
           tx += iw + 2;
         }
         // The right-hand value first: the name takes whatever it leaves.
-        char right[10];
+        char right[20];
         const MiniIcon* arrow = nullptr;
         int rw;
         if (_source == SRC_SCAN) {   // live scan: how well we hear it, as bars
@@ -1578,6 +1578,12 @@ public:
           if (_sort == SORT_TIME) {
             geo::fmtAgeShort(right, sizeof(right), rtc_clock.getCurrentTime(), e.lastmod);
             if (!right[0]) snprintf(right, sizeof(right), "?");   // unknown / RTC not synced
+          } else if (_sort == SORT_HOPS) {
+            if (e.away == 0)     textfit::copy(right, sizeof(right), TR("direct"));
+            else if (e.away > 0) textfit::fmt(right, sizeof(right), TRP("%d hop", "%d hops", e.away), e.away);
+            else                 strcpy(right, "-");
+            // In words that leave the name its room, or the number alone.
+            if (e.away >= 0 && display.getTextWidth(right) > lw / 3) snprintf(right, sizeof(right), "%d", e.away);
           } else {
             if (e.dist_km >= 0.0f) geo::fmtDist(right, sizeof(right), e.dist_km, useImperial());
             else                   strcpy(right, "-");   // no fix of ours or theirs

@@ -201,6 +201,7 @@ msgstr "Akcje"
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:760
 #: examples/companion_radio/ui-new/ChannelsView.h:157
 #: examples/companion_radio/ui-new/ChannelsView.h:212
+#: examples/companion_radio/ui-new/NearbyScreen.h:630
 #: examples/companion_radio/ui-new/SettingsScreen.h:508
 msgid "Name"
 msgstr "Nazwa"
@@ -519,7 +520,7 @@ msgstr "Akcja: wysyła ogłoszenie"
 #: examples/companion_radio/ui-core/BotConfig.h:21
 #: examples/companion_radio/ui-core/BotConfig.h:25
 #: examples/companion_radio/ui-core/BotConfig.h:45
-#: examples/companion_radio/ui-lvgl/MapScreen.h:350
+#: examples/companion_radio/ui-lvgl/MapScreen.h:351
 #: examples/companion_radio/ui-new/NearbyScreen.h:1295
 msgid "Channel"
 msgstr "Kanał"
@@ -527,8 +528,8 @@ msgstr "Kanał"
 #: examples/companion_radio/ui-core/BotConfig.h:21
 #: examples/companion_radio/ui-core/BotConfig.h:25
 #: examples/companion_radio/ui-core/BotConfig.h:54
-#: examples/companion_radio/ui-core/NearbyModel.h:64
-#: examples/companion_radio/ui-core/NearbyModel.h:73
+#: examples/companion_radio/ui-core/NearbyModel.h:68
+#: examples/companion_radio/ui-core/NearbyModel.h:77
 msgid "Room"
 msgstr "Pokój"
 
@@ -544,8 +545,8 @@ msgstr "Bezpośr."
 #: examples/companion_radio/ui-core/BotConfig.h:25
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:270
 #: examples/companion_radio/ui-lvgl/LvglPort.h:787
-#: examples/companion_radio/ui-lvgl/MapScreen.h:349
 #: examples/companion_radio/ui-lvgl/MapScreen.h:350
+#: examples/companion_radio/ui-lvgl/MapScreen.h:351
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:16
 #: examples/companion_radio/ui-new/NearbyScreen.h:1296
 msgid "Other"
@@ -686,7 +687,7 @@ msgstr "Wszyscy albo tylko ulubieni"
 #: examples/companion_radio/ui-core/SettingsSchema.h:588
 #: examples/companion_radio/ui-core/Telemetry.h:22
 #: examples/companion_radio/ui-core/Telemetry.h:80
-#: examples/companion_radio/ui-lvgl/NodesView.h:382
+#: examples/companion_radio/ui-lvgl/NodesView.h:390
 #: examples/companion_radio/ui-new/SettingsScreen.h:522
 #: examples/companion_radio/ui-new/SettingsScreen.h:525
 #: examples/companion_radio/ui-new/SettingsScreen.h:526
@@ -917,7 +918,7 @@ msgstr "Kurs GPS"
 
 #: examples/companion_radio/ui-core/CompassView.h:81
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:374
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1184
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1186
 msgid "Waiting for a GPS fix"
 msgstr "Czekam na pozycję GPS"
 
@@ -1005,7 +1006,7 @@ msgid "Left: %s"
 msgstr "Odejście: %s"
 
 #: examples/companion_radio/ui-core/MapFrame.h:25
-#: examples/companion_radio/ui-core/NearbyModel.h:64
+#: examples/companion_radio/ui-core/NearbyModel.h:68
 #: examples/companion_radio/ui-lvgl/BotScreen.h:189
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:268
 #: examples/companion_radio/ui-new/BotScreen.h:151
@@ -1030,7 +1031,7 @@ msgstr "Ślad"
 msgid "People"
 msgstr "Osoby"
 
-#: examples/companion_radio/ui-core/NearbyModel.h:64
+#: examples/companion_radio/ui-core/NearbyModel.h:68
 #: examples/companion_radio/ui-lvgl/BotScreen.h:189
 #: examples/companion_radio/ui-lvgl/ChannelScreen.h:95
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:193
@@ -1041,23 +1042,23 @@ msgstr "Osoby"
 msgid "Fav"
 msgstr "Ulub."
 
-#: examples/companion_radio/ui-core/NearbyModel.h:64
+#: examples/companion_radio/ui-core/NearbyModel.h:68
 msgid "Comp"
 msgstr "Comp"
 
-#: examples/companion_radio/ui-core/NearbyModel.h:64
+#: examples/companion_radio/ui-core/NearbyModel.h:68
 msgid "Rpt"
 msgstr "Rpt"
 
-#: examples/companion_radio/ui-core/NearbyModel.h:64
+#: examples/companion_radio/ui-core/NearbyModel.h:68
 msgid "Snsr"
 msgstr "Czuj."
 
-#: examples/companion_radio/ui-core/NearbyModel.h:71
+#: examples/companion_radio/ui-core/NearbyModel.h:75
 msgid "Companion"
 msgstr "Companion"
 
-#: examples/companion_radio/ui-core/NearbyModel.h:72
+#: examples/companion_radio/ui-core/NearbyModel.h:76
 #: examples/companion_radio/ui-core/SettingsSchema.h:566
 #: examples/companion_radio/ui-core/SettingsSchema.h:59
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:110
@@ -1070,18 +1071,18 @@ msgstr "Companion"
 msgid "Repeater"
 msgstr "Repeater"
 
-#: examples/companion_radio/ui-core/NearbyModel.h:74
+#: examples/companion_radio/ui-core/NearbyModel.h:78
 msgid "Sensor"
 msgstr "Czujnik"
 
-#: examples/companion_radio/ui-core/NearbyModel.h:75
+#: examples/companion_radio/ui-core/NearbyModel.h:79
 msgid "Unknown"
 msgstr "Nieznany"
 
 #: examples/companion_radio/ui-core/Neighbours.h:22
 #: examples/companion_radio/ui-core/SettingsSchema.h:678
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:318
-#: examples/companion_radio/ui-lvgl/NodesView.h:384
+#: examples/companion_radio/ui-lvgl/NodesView.h:392
 #: examples/companion_radio/ui-new/NeighboursView.h:32
 #: examples/companion_radio/ui-new/TrailScreen.h:739
 #: examples/companion_radio/ui-new/TrailScreen.h:740
@@ -1089,7 +1090,7 @@ msgid "Signal"
 msgstr "Sygnał"
 
 #: examples/companion_radio/ui-core/Neighbours.h:22
-#: examples/companion_radio/ui-lvgl/NodesView.h:383
+#: examples/companion_radio/ui-lvgl/NodesView.h:391
 #: examples/companion_radio/ui-new/NeighboursView.h:37
 msgid "Heard"
 msgstr "Słyszany"
@@ -1123,9 +1124,11 @@ msgid "On the air"
 msgstr "Czas nadawania"
 
 #: examples/companion_radio/ui-core/PathEditor.h:316
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1615
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1617
 #: examples/companion_radio/ui-lvgl/NavMap.h:1831
+#: examples/companion_radio/ui-lvgl/NodesView.h:216
 #: examples/companion_radio/ui-new/NearbyScreen.h:975
+#: examples/companion_radio/ui-new/NearbyScreen.h:1582
 msgid "direct"
 msgstr "bezpośr."
 
@@ -2135,7 +2138,7 @@ msgstr "Pokoje"
 #: examples/companion_radio/ui-core/SettingsSchema.h:529
 #: examples/companion_radio/ui-core/SettingsSchema.h:554
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:710
-#: examples/companion_radio/ui-lvgl/NodesView.h:420
+#: examples/companion_radio/ui-lvgl/NodesView.h:428
 #: examples/companion_radio/ui-new/StatusScreen.h:312
 #: examples/companion_radio/ui-new/StatusScreen.h:493
 msgid "Sensors"
@@ -2218,19 +2221,19 @@ msgstr "Zaokrąglona, by nie wskazywała dokładnie"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:552
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:448
-#: examples/companion_radio/ui-lvgl/NodesView.h:380
-#: examples/companion_radio/ui-lvgl/NodesView.h:418
+#: examples/companion_radio/ui-lvgl/NodesView.h:388
+#: examples/companion_radio/ui-lvgl/NodesView.h:426
 #: examples/companion_radio/ui-new/NearbyScreen.h:658
 msgid "Status"
 msgstr "Stan"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:552
-#: examples/companion_radio/ui-lvgl/NodesView.h:418
+#: examples/companion_radio/ui-lvgl/NodesView.h:426
 msgid "Battery; the two below need it"
 msgstr "Bateria; potrzebna do dwóch poniżej"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:553
-#: examples/companion_radio/ui-lvgl/NodesView.h:419
+#: examples/companion_radio/ui-lvgl/NodesView.h:427
 #: examples/companion_radio/ui-new/ToolsScreen.h:161
 msgid "Location"
 msgstr "Lokalizacja"
@@ -2390,7 +2393,7 @@ msgstr "Odliczanie"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:599
 #: examples/companion_radio/ui-core/SettingsSchema.h:58
-#: examples/companion_radio/ui-lvgl/MapScreen.h:350
+#: examples/companion_radio/ui-lvgl/MapScreen.h:351
 #: examples/companion_radio/ui-lvgl/QuickPanel.h:322
 #: examples/companion_radio/ui-lvgl/QuickScreen.h:177
 #: examples/companion_radio/ui-lvgl/SosScreen.h:360
@@ -2544,7 +2547,7 @@ msgid "Panel off between refreshes"
 msgstr "Panel wył. między odświeżeniami"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:636
-#: examples/companion_radio/ui-lvgl/NodesView.h:379
+#: examples/companion_radio/ui-lvgl/NodesView.h:387
 #: examples/companion_radio/ui-new/SettingsScreen.h:533
 msgid "Type"
 msgstr "Typ"
@@ -3049,7 +3052,7 @@ msgstr "Wilgoć"
 
 #: examples/companion_radio/ui-core/Telemetry.h:90
 #: examples/companion_radio/ui-lvgl/NavMap.h:892
-#: examples/companion_radio/ui-lvgl/NodesView.h:381
+#: examples/companion_radio/ui-lvgl/NodesView.h:389
 #: examples/companion_radio/ui-lvgl/ProfileView.h:137
 #: examples/companion_radio/ui-new/NeighboursView.h:44
 msgid "Distance"
@@ -3150,8 +3153,8 @@ msgstr[2] "%lu dni"
 msgid "Adverts, logins wait %s"
 msgstr "Ogłoszenia, logowania czekają %s"
 
-#: examples/companion_radio/ui-core/UiCore.h:886
-#: examples/companion_radio/ui-lvgl/UITask.cpp:714
+#: examples/companion_radio/ui-core/UiCore.h:890
+#: examples/companion_radio/ui-lvgl/UITask.cpp:716
 #: examples/companion_radio/ui-new/UITask.cpp:593
 #, c-format
 msgid "SOS: %s"
@@ -3159,7 +3162,7 @@ msgstr "SOS: %s"
 
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:83
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:36
-#: examples/companion_radio/ui-lvgl/NodesView.h:368
+#: examples/companion_radio/ui-lvgl/NodesView.h:376
 #: examples/companion_radio/ui-new/NearbyScreen.h:721
 #: examples/companion_radio/ui-new/ToolsScreen.h:145
 msgid "Admin"
@@ -3287,7 +3290,7 @@ msgstr "Brak odpowiedzi na logowanie - poza zasięgiem?"
 
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:394
 #: examples/companion_radio/ui-lvgl/NeighboursView.h:85
-#: examples/companion_radio/ui-lvgl/NodesView.h:303
+#: examples/companion_radio/ui-lvgl/NodesView.h:311
 #: examples/companion_radio/ui-lvgl/ThreadView.h:811
 #: examples/companion_radio/ui-new/AdminScreen.h:152
 #: examples/companion_radio/ui-new/MessagesScreen.h:807
@@ -3547,7 +3550,7 @@ msgid "No replies yet"
 msgstr "Brak odpowiedzi"
 
 #: examples/companion_radio/ui-lvgl/BotScreen.h:147
-#: examples/companion_radio/ui-lvgl/MapScreen.h:349
+#: examples/companion_radio/ui-lvgl/MapScreen.h:350
 #: examples/companion_radio/ui-new/NearbyScreen.h:1294
 msgid "DM"
 msgstr "Pryw."
@@ -3601,7 +3604,7 @@ msgstr "Ta sama godzina w obu = bez ciszy."
 
 #: examples/companion_radio/ui-lvgl/BotScreen.h:319
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:542
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1700
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1702
 #: examples/companion_radio/ui-lvgl/map/TileDownloader.h:332
 msgid "Done"
 msgstr "Gotowe"
@@ -3866,7 +3869,7 @@ msgid "New message"
 msgstr "Nowa wiadomość"
 
 #: examples/companion_radio/ui-lvgl/ChatList.h:413
-#: examples/companion_radio/ui-lvgl/NodesView.h:288
+#: examples/companion_radio/ui-lvgl/NodesView.h:296
 #: examples/companion_radio/ui-new/MessagesPick.h:50
 #: examples/companion_radio/ui-new/NearbyScreen.h:1538
 msgid "No such name"
@@ -3916,7 +3919,7 @@ msgstr "Zegar nieustawiony: budziki czekają na synchronizację."
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:676
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:683
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:771
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1923
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1925
 #: examples/companion_radio/ui-lvgl/NavMap.h:1227
 #: examples/companion_radio/ui-lvgl/NavMap.h:1320
 #: examples/companion_radio/ui-lvgl/RouteMap.h:180
@@ -4067,7 +4070,7 @@ msgstr "%s  -  %s temu"
 
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:52
 #: examples/companion_radio/ui-lvgl/NeighboursView.h:51
-#: examples/companion_radio/ui-lvgl/NodesView.h:474
+#: examples/companion_radio/ui-lvgl/NodesView.h:482
 #: examples/companion_radio/ui-new/NearbyScreen.h:421
 #: examples/companion_radio/ui-new/NeighboursView.h:36
 #: examples/companion_radio/ui-new/StatusScreen.h:260
@@ -4161,7 +4164,7 @@ msgid "My message"
 msgstr "Moja wiadomość"
 
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:344
-#: examples/companion_radio/ui-lvgl/NodesView.h:367
+#: examples/companion_radio/ui-lvgl/NodesView.h:375
 #: examples/companion_radio/ui-lvgl/SosScreen.h:355
 #: examples/companion_radio/ui-lvgl/SosScreen.h:402
 #: examples/companion_radio/ui-lvgl/ThreadView.h:187
@@ -4173,8 +4176,8 @@ msgstr "Wiadomość"
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:393
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:421
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:321
-#: examples/companion_radio/ui-lvgl/MapScreen.h:349
 #: examples/companion_radio/ui-lvgl/MapScreen.h:350
+#: examples/companion_radio/ui-lvgl/MapScreen.h:351
 #: examples/companion_radio/ui-new/NearbyScreen.h:1298
 msgid "Sent"
 msgstr "Wysłano"
@@ -4307,7 +4310,7 @@ msgstr "Wysłano %s: %ld wierszy, %ld obszarów"
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:355
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:438
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:105
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1337
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1339
 msgid "Out of memory"
 msgstr "Brak pamięci"
 
@@ -4334,17 +4337,17 @@ msgstr "Nic do wysłania"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:235
 #: examples/companion_radio/ui-lvgl/MapAreas.h:328
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1939
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1957
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2022
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1941
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1959
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2024
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:266
 msgid "WiFi is off - Settings > WiFi"
 msgstr "WiFi wyłączone - Ustawienia > WiFi"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:236
 #: examples/companion_radio/ui-lvgl/MapAreas.h:329
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1958
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2023
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1960
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2025
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:267
 msgid "Pick a WiFi network first - Settings > WiFi"
 msgstr "Najpierw wybierz sieć WiFi - Ustawienia > WiFi"
@@ -4389,7 +4392,7 @@ msgid "Recording: %lu points, %lu KB."
 msgstr "Zapis: %lu punktów, %lu KB."
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:311
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1908
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1910
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:223
 msgid "Connecting to WiFi..."
 msgstr "Łączenie z WiFi..."
@@ -4434,7 +4437,7 @@ msgid "Uploading - try again when it's done"
 msgstr "Trwa wysyłanie - spróbuj, gdy się skończy"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:358
-#: examples/companion_radio/ui-lvgl/NodesView.h:598
+#: examples/companion_radio/ui-lvgl/NodesView.h:606
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:404
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:419
 msgid "Tap again to delete"
@@ -4442,8 +4445,8 @@ msgstr "Dotknij ponownie, by usunąć"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:359
 #: examples/companion_radio/ui-lvgl/MapAreas.h:330
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1959
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1290
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1961
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1292
 msgid "No SD card"
 msgstr "Brak karty SD"
 
@@ -4462,7 +4465,7 @@ msgstr "Tam, gdzie teraz jesteś"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:374
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:392
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1162
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1164
 #: examples/companion_radio/ui-new/UITask.cpp:2463
 msgid "No GPS on this device"
 msgstr "To urządzenie nie ma GPS"
@@ -4702,7 +4705,7 @@ msgid "Accent colour"
 msgstr "Kolor wyróżnień"
 
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:479
-#: examples/companion_radio/ui-lvgl/NodesView.h:369
+#: examples/companion_radio/ui-lvgl/NodesView.h:377
 #: examples/companion_radio/ui-lvgl/RadioExtras.h:156
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:163
 msgid "Add"
@@ -5678,7 +5681,7 @@ msgid "No areas yet. Maps downloaded before this list are still on the card."
 msgstr "Brak obszarów. Mapy pobrane przed tą listą nadal są na karcie."
 
 #: examples/companion_radio/ui-lvgl/MapAreas.h:384
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1941
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1943
 msgid "New area"
 msgstr "Nowy obszar"
 
@@ -5773,48 +5776,48 @@ msgstr ""
 msgid ", contours"
 msgstr ", poziomice"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:349
+#: examples/companion_radio/ui-lvgl/MapScreen.h:350
 msgid "Adv"
 msgstr "Ogł"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:349
+#: examples/companion_radio/ui-lvgl/MapScreen.h:350
 msgid "Ch"
 msgstr "Kan"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:349
+#: examples/companion_radio/ui-lvgl/MapScreen.h:350
 msgid "Req"
 msgstr "Żąd"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:349
 #: examples/companion_radio/ui-lvgl/MapScreen.h:350
+#: examples/companion_radio/ui-lvgl/MapScreen.h:351
 msgid "Ack"
 msgstr "Ack"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:350
+#: examples/companion_radio/ui-lvgl/MapScreen.h:351
 #: examples/companion_radio/ui-new/MessagesPick.h:18
 msgid "Direct message"
 msgstr "Wiadomość prywatna"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:350
+#: examples/companion_radio/ui-lvgl/MapScreen.h:351
 msgid "Request"
 msgstr "Żądanie"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:365
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1597
+#: examples/companion_radio/ui-lvgl/MapScreen.h:366
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1599
 msgid "Recent packets"
 msgstr "Ostatnie pakiety"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1127
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1128
 #, c-format
 msgid "z%d  (map z%d)"
 msgstr "z%d  (mapa z%d)"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1132
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1133
 #, c-format
 msgid "z%d  vt %lu ms (r%lu a%lu l%lu)"
 msgstr "z%d  vt %lu ms (r%lu a%lu l%lu)"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1136
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1137
 msgid ""
 "Nothing of this map on the card -\n"
 "download an area or turn Live tiles on"
@@ -5822,7 +5825,7 @@ msgstr ""
 "Brak tej mapy na karcie -\n"
 "pobierz obszar lub włącz kafelki na żywo"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1137
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1138
 msgid ""
 "No map on the SD card.\n"
 "Put tiles in /maps (tools/maps)."
@@ -5830,7 +5833,7 @@ msgstr ""
 "Brak mapy na karcie SD.\n"
 "Wrzuć kafelki do /maps (tools/maps)."
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1140
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1141
 msgid ""
 "No map here at this zoom -\n"
 "zoom out or download the area"
@@ -5838,24 +5841,24 @@ msgstr ""
 "Brak mapy w tym zoomie -\n"
 "oddal lub pobierz obszar"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1442
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1444
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:521
 msgid "Pick repeaters"
 msgstr "Wybierz repeatery"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1600
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1602
 msgid "None heard yet."
 msgstr "Jeszcze nic nie słychać."
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1611
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1613
 msgid "to "
 msgstr "do "
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1611
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1613
 msgid "via "
 msgstr "przez "
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1614
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1616
 #, c-format
 msgid "passing by, %u hop to go"
 msgid_plural "passing by, %u hops to go"
@@ -5863,7 +5866,7 @@ msgstr[0] "przelotem, jeszcze %u przeskok"
 msgstr[1] "przelotem, jeszcze %u przeskoki"
 msgstr[2] "przelotem, jeszcze %u przeskoków"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1616
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1618
 #, c-format
 msgid "%u hop"
 msgid_plural "%u hops"
@@ -5871,24 +5874,24 @@ msgstr[0] "%u przeskok"
 msgstr[1] "%u przeskoki"
 msgstr[2] "%u przeskoków"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1617
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1619
 #, c-format
 msgid ", heard %u times"
 msgstr ", słyszany %u razy"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1632
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1634
 msgid "Play all"
 msgstr "Odtwórz wszystko"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1639
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1641
 msgid "Newer packets took its place"
 msgstr "Wyparły go nowsze pakiety"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1714
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1716
 msgid "Undo"
 msgstr "Cofnij"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1777
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1779
 #, c-format
 msgid "%d hop: "
 msgid_plural "%d hops: "
@@ -5896,25 +5899,25 @@ msgstr[0] "%d przeskok: "
 msgstr[1] "%d przeskoki: "
 msgstr[2] "%d przeskoków: "
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1780
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1782
 #, c-format
 msgid "Tap the repeaters in order, towards %.12s"
 msgstr "Dotykaj po kolei, cel: %.12s"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1838
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1840
 msgid "Map download"
 msgstr "Pobieranie mapy"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1853
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1855
 msgid "Resume"
 msgstr "Wznów"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1910
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1912
 #, c-format
 msgid "Downloading %d%%"
 msgstr "Pobieranie %d%%"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1911
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1913
 #, c-format
 msgid ""
 "%lu new tiles from %s\n"
@@ -5923,17 +5926,17 @@ msgstr ""
 "%lu nowych kafelków z %s\n"
 "Pobiera w tle"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1914
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1916
 #, c-format
 msgid "Trying %lu missing tiles again (%d of %d)"
 msgstr "Ponawiam %lu brakujących kafelków (%d z %d)"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1917
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1919
 #, c-format
 msgid "%lu missing, tried again at the end (%s)"
 msgstr "%lu brakuje, ponowione na końcu (%s)"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1929
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1931
 #, c-format
 msgid ""
 "Unfinished: z%d-%d,\n"
@@ -5942,61 +5945,61 @@ msgstr ""
 "Niedokończone: z%d-%d,\n"
 "%lu kafelków"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1936
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1938
 #, c-format
 msgid "Last download: %s, %lu new tiles"
 msgstr "Ostatnie pobieranie: %s, %lu nowych kafelków"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1940
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1942
 msgid "No WiFi network - Settings > WiFi"
 msgstr "Brak sieci WiFi - Ustawienia > WiFi"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1993
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1995
 msgid "Trails load with the map over WiFi"
 msgstr "Szlaki wczytują się z mapą przez WiFi"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1994
+#: examples/companion_radio/ui-lvgl/MapScreen.h:1996
 msgid "Download an area again to add its trails"
 msgstr "Pobierz obszar ponownie, by dodać szlaki"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:1999
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2001
 msgid "Wait for the download to finish"
 msgstr "Poczekaj na koniec pobierania"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2005
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2007
 msgid "Shows what is downloaded for this map - or turn Live tiles on"
 msgstr "Pokazuje to, co pobrano dla tej mapy - lub włącz kafelki na żywo"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2015
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2017
 msgid "Drawn where /vmap has data"
 msgstr "Rysowana tam, gdzie /vmap ma dane"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2038
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2040
 #, c-format
 msgid "Area deleted (%lu files)"
 msgstr "Obszar usunięty (%lu plików)"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2064
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2066
 #, c-format
 msgid "Map download: %s, %lu new tiles"
 msgstr "Pobieranie mapy: %s, %lu nowych kafelków"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2077
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2088
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2079
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2090
 msgid "Connecting..."
 msgstr "Łączenie..."
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2081
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2083
 #, c-format
 msgid "%lu missing"
 msgstr "%lu brakuje"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2091
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2093
 #, c-format
 msgid "live %d"
 msgstr "na żywo %d"
 
-#: examples/companion_radio/ui-lvgl/MapScreen.h:2094
+#: examples/companion_radio/ui-lvgl/MapScreen.h:2096
 msgid "Resume?"
 msgstr "Wznowić?"
 
@@ -6101,7 +6104,7 @@ msgstr "Nazwa punktu"
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:975
 #: examples/companion_radio/ui-lvgl/NavMap.h:1876
-#: examples/companion_radio/ui-lvgl/NodesView.h:575
+#: examples/companion_radio/ui-lvgl/NodesView.h:583
 #: examples/companion_radio/ui-lvgl/ThreadView.h:480
 #: examples/companion_radio/ui-lvgl/WifiScreen.h:309
 #, c-format
@@ -6516,7 +6519,7 @@ msgid "Go here"
 msgstr "Prowadź tutaj"
 
 #: examples/companion_radio/ui-lvgl/NeighboursView.h:83
-#: examples/companion_radio/ui-lvgl/NodesView.h:312
+#: examples/companion_radio/ui-lvgl/NodesView.h:320
 #: examples/companion_radio/ui-new/NeighboursView.h:73
 #: examples/companion_radio/ui-new/NeighboursView.h:88
 #: examples/companion_radio/ui-new/NodeStatusView.h:23
@@ -6525,7 +6528,7 @@ msgid "Asking..."
 msgstr "Pytam..."
 
 #: examples/companion_radio/ui-lvgl/NeighboursView.h:86
-#: examples/companion_radio/ui-lvgl/NodesView.h:309
+#: examples/companion_radio/ui-lvgl/NodesView.h:317
 msgid "No reply: out of reach, or you aren't logged in to it"
 msgstr "Brak odpowiedzi: poza zasięgiem albo brak logowania"
 
@@ -6558,8 +6561,10 @@ msgid "Flood, no route yet"
 msgstr "Flood, brak trasy"
 
 #: examples/companion_radio/ui-lvgl/NodeViz.h:164
+#: examples/companion_radio/ui-lvgl/NodesView.h:217
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:359
 #: examples/companion_radio/ui-new/NearbyScreen.h:976
+#: examples/companion_radio/ui-new/NearbyScreen.h:1583
 #, c-format
 msgid "%d hop"
 msgid_plural "%d hops"
@@ -6592,10 +6597,14 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/NodesView.h:75
 msgid ""
 "Nearest\n"
-"Last heard"
+"Last heard\n"
+"Name\n"
+"Hops"
 msgstr ""
 "Najbliższe\n"
-"Ostatnio słyszane"
+"Ostatnio słyszane\n"
+"Nazwa\n"
+"Przeskoki"
 
 #: examples/companion_radio/ui-lvgl/NodesView.h:75
 msgid "Order"
@@ -6635,21 +6644,21 @@ msgstr "Odpowiedzą repeatery i pokoje w zasięgu."
 msgid "Nobody answered. Try again later or move."
 msgstr "Nikt nie odpowiedział. Spróbuj później lub zmień miejsce."
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:209
-#: examples/companion_radio/ui-lvgl/NodesView.h:355
+#: examples/companion_radio/ui-lvgl/NodesView.h:210
+#: examples/companion_radio/ui-lvgl/NodesView.h:363
 msgid "(unknown)"
 msgstr "(nieznany)"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:216
-#: examples/companion_radio/ui-lvgl/NodesView.h:450
+#: examples/companion_radio/ui-lvgl/NodesView.h:222
+#: examples/companion_radio/ui-lvgl/NodesView.h:458
 msgid "not a contact"
 msgstr "spoza kontaktów"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:217
+#: examples/companion_radio/ui-lvgl/NodesView.h:223
 msgid "  -  live"
 msgstr "  -  na żywo"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:254
+#: examples/companion_radio/ui-lvgl/NodesView.h:261
 #, c-format
 msgid "%d node%s"
 msgid_plural "%d nodes%s"
@@ -6657,46 +6666,46 @@ msgstr[0] "%d węzeł%s"
 msgstr[1] "%d węzły%s"
 msgstr[2] "%d węzłów%s"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:254
+#: examples/companion_radio/ui-lvgl/NodesView.h:261
 msgid ", no GPS"
 msgstr ", bez GPS"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:288
+#: examples/companion_radio/ui-lvgl/NodesView.h:296
 msgid "Nobody here yet. Tap Scan to look around."
 msgstr "Nikogo tu jeszcze nie ma. Dotknij Skanuj, by się rozejrzeć."
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:302
+#: examples/companion_radio/ui-lvgl/NodesView.h:310
 msgid "Its battery, sensors and position, if it lets you"
 msgstr "Bateria, czujniki i pozycja, jeśli na to pozwala"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:307
+#: examples/companion_radio/ui-lvgl/NodesView.h:315
 #, c-format
 msgid "Answered %s ago"
 msgstr "Odpowiedź %s temu"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:310
+#: examples/companion_radio/ui-lvgl/NodesView.h:318
 msgid "No reply: out of reach, or it doesn't let you ask"
 msgstr "Brak odpowiedzi: poza zasięgiem albo nie pozwala pytać"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:312
+#: examples/companion_radio/ui-lvgl/NodesView.h:320
 msgid "Ask now"
 msgstr "Zapytaj teraz"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:340
+#: examples/companion_radio/ui-lvgl/NodesView.h:348
 msgid "Remove from favourites"
 msgstr "Usuń z ulubionych"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:340
+#: examples/companion_radio/ui-lvgl/NodesView.h:348
 msgid "Add to favourites"
 msgstr "Dodaj do ulubionych"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:370
+#: examples/companion_radio/ui-lvgl/NodesView.h:378
 #: examples/companion_radio/ui-new/NearbyScreen.h:559
 #: examples/companion_radio/ui-new/NearbyScreen.h:693
 msgid "Ping"
 msgstr "Ping"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:371
+#: examples/companion_radio/ui-lvgl/NodesView.h:379
 #: examples/companion_radio/ui-new/LocatorScreen.h:64
 #: examples/companion_radio/ui-new/MessagesScreen.h:418
 #: examples/companion_radio/ui-new/NavView.h:36
@@ -6704,84 +6713,84 @@ msgstr "Ping"
 msgid "Navigate"
 msgstr "Nawiguj"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:385
+#: examples/companion_radio/ui-lvgl/NodesView.h:393
 #: examples/companion_radio/ui-new/NeighboursView.h:47
 msgid "ID"
 msgstr "ID"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:389
+#: examples/companion_radio/ui-lvgl/NodesView.h:397
 msgid "ITS STATUS"
 msgstr "JEGO STAN"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:391
+#: examples/companion_radio/ui-lvgl/NodesView.h:399
 #: examples/companion_radio/ui-new/NearbyScreen.h:696
 msgid "Its neighbours"
 msgstr "Jego sąsiedzi"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:399
+#: examples/companion_radio/ui-lvgl/NodesView.h:407
 msgid "MORE"
 msgstr "WIĘCEJ"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:400
+#: examples/companion_radio/ui-lvgl/NodesView.h:408
 msgid "Save as waypoint"
 msgstr "Zapisz jako punkt"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:403
+#: examples/companion_radio/ui-lvgl/NodesView.h:411
 msgid "Pin to Home"
 msgstr "Przypnij do ekranu głównego"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:405
+#: examples/companion_radio/ui-lvgl/NodesView.h:413
 msgid "Route and trace"
 msgstr "Trasa i sprawdzanie"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:407
+#: examples/companion_radio/ui-lvgl/NodesView.h:415
 #: examples/companion_radio/ui-new/NearbyScreen.h:719
 msgid "Reset path"
 msgstr "Resetuj ścieżkę"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:408
+#: examples/companion_radio/ui-lvgl/NodesView.h:416
 msgid "Share with nodes in range"
 msgstr "Udostępnij węzłom w zasięgu"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:409
+#: examples/companion_radio/ui-lvgl/NodesView.h:417
 #: examples/companion_radio/ui-new/NearbyScreen.h:722
 msgid "Delete contact"
 msgstr "Usuń kontakt"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:416
+#: examples/companion_radio/ui-lvgl/NodesView.h:424
 msgid "CAN ASK FOR"
 msgstr "MOŻE PYTAĆ O"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:451
+#: examples/companion_radio/ui-lvgl/NodesView.h:459
 msgid "SOS position"
 msgstr "Pozycja SOS"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:451
+#: examples/companion_radio/ui-lvgl/NodesView.h:459
 msgid "SOS position (channel)"
 msgstr "Pozycja SOS (kanał)"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:452
+#: examples/companion_radio/ui-lvgl/NodesView.h:460
 msgid "live position"
 msgstr "pozycja na żywo"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:452
+#: examples/companion_radio/ui-lvgl/NodesView.h:460
 msgid "live position (channel)"
 msgstr "pozycja na żywo (kanał)"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:453
+#: examples/companion_radio/ui-lvgl/NodesView.h:461
 msgid "favourite"
 msgstr "ulubiony"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:467
+#: examples/companion_radio/ui-lvgl/NodesView.h:475
 msgid "Not shared"
 msgstr "Nieudostępniana"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:472
+#: examples/companion_radio/ui-lvgl/NodesView.h:480
 #, c-format
 msgid "%s ago, direct"
 msgstr "%s temu, bezpośr."
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:473
+#: examples/companion_radio/ui-lvgl/NodesView.h:481
 #, c-format
 msgid "%s ago, %d hop"
 msgid_plural "%s ago, %d hops"
@@ -6789,40 +6798,40 @@ msgstr[0] "%s temu, %d przeskok"
 msgstr[1] "%s temu, %d przeskoki"
 msgstr[2] "%s temu, %d przeskoków"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:499
+#: examples/companion_radio/ui-lvgl/NodesView.h:507
 #, c-format
 msgid "Ping %lu ms  -  SNR out %.1f  back %.1f"
 msgstr "Ping %lu ms  -  SNR tam %.1f  z powrotem %.1f"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:505
+#: examples/companion_radio/ui-lvgl/NodesView.h:513
 msgid "Ping: no reply"
 msgstr "Ping: brak odpowiedzi"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:526
+#: examples/companion_radio/ui-lvgl/NodesView.h:534
 msgid "Pinging..."
 msgstr "Pinguję..."
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:528
+#: examples/companion_radio/ui-lvgl/NodesView.h:536
 msgid "Ping failed"
 msgstr "Ping nieudany"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:554
+#: examples/companion_radio/ui-lvgl/NodesView.h:562
 #: examples/companion_radio/ui-new/NearbyScreen.h:817
 msgid "Contacts full"
 msgstr "Kontakty pełne"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:560
-#: examples/companion_radio/ui-lvgl/NodesView.h:562
-#: examples/companion_radio/ui-lvgl/NodesView.h:574
+#: examples/companion_radio/ui-lvgl/NodesView.h:568
+#: examples/companion_radio/ui-lvgl/NodesView.h:570
+#: examples/companion_radio/ui-lvgl/NodesView.h:582
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:570
 msgid "Node"
 msgstr "Węzeł"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:594
+#: examples/companion_radio/ui-lvgl/NodesView.h:602
 msgid "Sent to nodes in range"
 msgstr "Wysłano do węzłów w zasięgu"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:594
+#: examples/companion_radio/ui-lvgl/NodesView.h:602
 msgid "No advert saved to send"
 msgstr "Brak zapisanego ogłoszenia do wysłania"
 
@@ -8596,49 +8605,49 @@ msgstr "Dźwięk wł."
 msgid "Sound off"
 msgstr "Dźwięk wył."
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:448
+#: examples/companion_radio/ui-lvgl/UITask.cpp:449
 msgid "CLI rescue on the USB serial"
 msgstr "Ratunkowe CLI na porcie USB"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:630
+#: examples/companion_radio/ui-lvgl/UITask.cpp:632
 msgid "Low battery - shutting down"
 msgstr "Słaba bateria - wyłączam"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:701
+#: examples/companion_radio/ui-lvgl/UITask.cpp:703
 #: examples/companion_radio/ui-new/UITask.cpp:579
 msgid "Not saved: storage full"
 msgstr "Nie zapisano: brak miejsca"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:710
+#: examples/companion_radio/ui-lvgl/UITask.cpp:712
 #: examples/companion_radio/ui-new/UITask.cpp:588
 msgid "SOS test: no answer"
 msgstr "Próba SOS: bez odpowiedzi"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:720
+#: examples/companion_radio/ui-lvgl/UITask.cpp:722
 #: examples/companion_radio/ui-new/UITask.cpp:600
 #, c-format
 msgid "SOS over: %s"
 msgstr "Koniec SOS: %s"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:733
+#: examples/companion_radio/ui-lvgl/UITask.cpp:735
 #: examples/companion_radio/ui-new/UITask.cpp:550
 msgid "Live share ended"
 msgstr "Udostępnianie zakończone"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1209
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1211
 msgid "Restarting..."
 msgstr "Restart..."
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1303
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1305
 msgid "Screenshots folder full"
 msgstr "Katalog zrzutów pełny"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1307
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1337
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1309
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1339
 msgid "Couldn't save the screenshot"
 msgstr "Nie udało się zapisać zrzutu"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1354
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1356
 #, c-format
 msgid "Saved scr_%04d.bmp"
 msgstr "Zapisano scr_%04d.bmp"
@@ -10114,18 +10123,22 @@ msgstr "SNR tam: %.1f"
 msgid "SNR back: %.1f"
 msgstr "SNR z powr.: %.1f"
 
+#: examples/companion_radio/ui-new/NearbyScreen.h:630
+msgid "Dist"
+msgstr "Odl."
+
+#: examples/companion_radio/ui-new/NearbyScreen.h:630
+msgid "Recent"
+msgstr "Ostatnie"
+
+#: examples/companion_radio/ui-new/NearbyScreen.h:630
+msgid "Hops"
+msgstr "Przesk."
+
 #: examples/companion_radio/ui-new/NearbyScreen.h:631
 #, c-format
 msgid "Sort: %s"
 msgstr "Sort.: %s"
-
-#: examples/companion_radio/ui-new/NearbyScreen.h:631
-msgid "Recent"
-msgstr "Ostatnie"
-
-#: examples/companion_radio/ui-new/NearbyScreen.h:631
-msgid "Dist"
-msgstr "Odl."
 
 #: examples/companion_radio/ui-new/NearbyScreen.h:658
 msgid "Stat+loc"
@@ -10376,7 +10389,7 @@ msgstr "Trzymaj: szukaj"
 msgid "Enter: discover"
 msgstr "Enter: szukaj"
 
-#: examples/companion_radio/ui-new/NearbyScreen.h:1757
+#: examples/companion_radio/ui-new/NearbyScreen.h:1763
 msgid "Already the last hop"
 msgstr "To ostatni przeskok"
 
@@ -11497,6 +11510,13 @@ msgstr "+ Dodaj po współrz."
 #: examples/companion_radio/ui-new/WaypointsView.h:366
 msgid "Back at start"
 msgstr "Znów na starcie"
+
+#~ msgid ""
+#~ "Nearest\n"
+#~ "Last heard"
+#~ msgstr ""
+#~ "Najbliższe\n"
+#~ "Ostatnio słyszane"
 
 #~ msgid "Pressure, 3 h"
 #~ msgstr "Ciśnienie, 3 godz."

@@ -46,6 +46,34 @@ static inline bool matches(const char* name, const char* query) {
   return false;
 }
 
+// Where a name starts for its place in a list: past an emoji, a mark or a space
+// before the first letter or digit; all of it when it has none.
+static inline const uint8_t* sortStart(const char* name) {
+  const uint8_t* p = (const uint8_t*)name;
+  while (*p) {
+    const uint8_t* at = p;
+    const uint32_t cp = kbd::decode(p);
+    const bool mark = cp < 0x80 ? !((cp >= '0' && cp <= '9') || ((cp | 0x20) >= 'a' && (cp | 0x20) <= 'z'))
+                                : (cp >= 0x2000 && cp < 0x2E80) || (cp >= 0xFE00 && cp < 0xFE10) || cp >= 0x1F000;
+    if (!mark) return at;
+  }
+  return (const uint8_t*)name;
+}
+
+// The order of names in a list, as strcmp(): any case, an accented letter by
+// its base, and the marks a name starts with don't count.
+static inline int compare(const char* a, const char* b) {
+  const uint8_t *p = sortStart(a), *q = sortStart(b);
+  while (*p && *q) {
+    const uint32_t x = kbd::decode(p), y = kbd::decode(q);
+    if (x == y) continue;
+    const uint32_t u = fold(x), v = fold(y);
+    if (u != v) return u < v ? -1 : 1;
+  }
+  if (*p || *q) return *p ? 1 : -1;
+  return strcmp(a, b);
+}
+
 // `text` as a search: the spaces around it dropped (a phone-style keyboard
 // ends a word with one).
 static inline void clean(char* out, size_t n, const char* text) {

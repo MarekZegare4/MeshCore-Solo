@@ -277,7 +277,7 @@ public:
   void wifiEdit(lv_obj_t* ta);
   void wifiKeyboardHide();
   void setNearbyFilter(uint8_t f);
-  void setNearbySort(bool last_heard);
+  void setNearbySort(uint8_t s);
   void startNearbyScan();
   void closeScanPopup();
   void openScanNode(int row);

@@ -209,8 +209,9 @@ struct Mark {
 };
 // What was drawn for a slot last time, to repaint only what changed.
 struct MarkSig { int16_t x, y, lx, ly, lw; uint32_t col, hash; uint8_t order; bool vis; };
-static const int MAX_MARKS = NearbyModel::MAX_NEARBY > WaypointStore::CAPACITY + LiveTrackStore::CAPACITY
-                             ? NearbyModel::MAX_NEARBY : WaypointStore::CAPACITY + LiveTrackStore::CAPACITY;   // Nearby map, or waypoints + live shares
+static const int NODE_MARKS = 64;   // the nodes nearest the middle of the view
+static const int MAX_MARKS = NODE_MARKS > WaypointStore::CAPACITY + LiveTrackStore::CAPACITY
+                             ? NODE_MARKS : WaypointStore::CAPACITY + LiveTrackStore::CAPACITY;   // Nearby map, or waypoints + live shares
 static Mark* s_marks = psramBuf<Mark>(MAX_MARKS);
 static MarkSig* s_sigs = psramBuf<MarkSig>(MAX_MARKS);
 static int  s_sig_n = 0;
@@ -1243,6 +1244,7 @@ void UITask::rebuildNodeMarkers() {
     const double lat = atan(sinh(M_PI * (1.0 - 2.0 * _map_cy / n))) * 180.0 / M_PI;
     _nearby->setRankOrigin((int32_t)lround(lat * 1e6), (int32_t)lround(lon * 1e6));
   }
+  _nearby->setLimit(mapview::NODE_MARKS);
   _nearby->setSearch(nullptr);   // the list's
   _nearby->refreshStored();
   for (int i = 0; i < _nearby->count() && mapview::s_mark_count < mapview::MAX_MARKS; i++) {

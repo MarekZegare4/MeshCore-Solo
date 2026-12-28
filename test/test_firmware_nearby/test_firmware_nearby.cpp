@@ -10,7 +10,7 @@
 using namespace fw;
 
 enum { F_ALL, F_FAV, F_COMP, F_RPT, F_ROOM, F_SNSR };   // NearbyModel::Filter
-enum { SORT_DIST, SORT_TIME };
+enum { SORT_DIST, SORT_TIME, SORT_NAME, SORT_HOPS };
 static const uint8_t ADV_SENSOR = 4;
 static const double LAT0 = 49.25, LON0 = 19.95;
 
@@ -20,6 +20,7 @@ struct Row {
   long dist_m = -2;
   int fav = -1, live = -1, verified = -1, sos = -1, contact = -1, has_key = -1, has_prefix = -1;
   int hops = -2;   // its advert's, -1 unknown
+  int away = -2;   // as listed: that, or the route's
 };
 struct List {
   int count = -1;
@@ -63,6 +64,7 @@ static List nearby(int filter = F_ALL, int sort = SORT_DIST, const char* origin 
     int* v[] = { &w.fav, &w.live, &w.verified, &w.sos, &w.contact, &w.has_key, &w.has_prefix };
     for (int k = 0; k < 7; k++) *v[k] = atoi(f[3 + k].c_str());
     if (f.size() > 10) w.hops = atoi(f[10].c_str());
+    if (f.size() > 11) w.away = atoi(f[11].c_str());
     l.rows.push_back(w);
   }
   return l;
@@ -132,6 +134,36 @@ TEST_F(Nearby, ByTime) {
 
 // Starring a contact on the device leaves when it was last heard: a repeater
 // starred an hour after its advert isn't "seen 0s", nor the latest by time.
+TEST_F(Nearby, ByName) {
+  at(0x61, "zed", 1);
+  at(0x62, "\xF0\x9F\x8F\xA0 Beta", 2);   // a house before it
+  at(0x63, "\xC5\x81\xC3\xB3" "d\xC5\xBA", 3);   // Łódź
+  at(0x64, "alfa", -1);
+  at(0x65, "Mike", 4, ADV_CHAT, 1);
+  cli("set contacts.fav.first off");
+  EXPECT_EQ(nearby(F_ALL, SORT_NAME).contacts().names(),
+            (std::vector<std::string>{ "alfa", "\xF0\x9F\x8F\xA0 Beta", "\xC5\x81\xC3\xB3" "d\xC5\xBA", "Mike", "zed" }));
+  cli("set contacts.fav.first on");
+  EXPECT_EQ(nearby(F_ALL, SORT_NAME).contacts().names().front(), "Mike");
+}
+
+// By its last advert's hops, or with none heard since the start, the route's.
+TEST_F(Nearby, ByHops) {
+  ASSERT_EQ(addContact(0x61, "Three", ADV_REPEATER, 3, { 1, 2, 3 }), RESP_OK);
+  ASSERT_EQ(addContact(0x62, "Unknown", ADV_REPEATER), RESP_OK);
+  ASSERT_EQ(addContact(0x63, "Direct", ADV_REPEATER, 0), RESP_OK);
+  ASSERT_EQ(addContact(0x64, "B one", ADV_REPEATER, 1, { 1 }), RESP_OK);
+  ASSERT_EQ(addContact(0x65, "A one", ADV_REPEATER, 1, { 2 }), RESP_OK);
+  keys = { 0x61, 0x62, 0x63, 0x64, 0x65 };
+  const List l = nearby(F_RPT, SORT_HOPS).contacts();
+  EXPECT_EQ(l.names(), (std::vector<std::string>{ "Direct", "A one", "B one", "Three", "Unknown" }));
+  ASSERT_EQ(l.rows.size(), 5u);
+  EXPECT_EQ(l.rows[0].away, 0);
+  EXPECT_EQ(l.rows[3].away, 3);
+  EXPECT_EQ(l.rows[3].hops, -1);
+  EXPECT_EQ(l.rows[4].away, -1);
+}
+
 TEST_F(Nearby, StarringKeepsTheTimeHeard) {
   const uint32_t now = deviceTime();
   at(0x61, "Hour ago", 1, ADV_CHAT, 0, now - 3600);
