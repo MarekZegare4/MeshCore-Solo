@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include "target.h"
+#include "../../examples/companion_radio/ui-core/MagCal.h"
 
 MeshPagerX2Board board;
 
@@ -13,6 +14,7 @@ AutoDiscoverRTCClock rtc_clock(fallback_clock);
 static X2GpsDriver gps_driver;
 MicroNMEALocationProvider gps(gps_driver, &rtc_clock);
 EnvironmentSensorManager sensors(gps);
+Lsm6dsoBmm350Imu imu;
 
 #ifdef DISPLAY_CLASS
   DISPLAY_CLASS display;
@@ -65,6 +67,7 @@ static const Module::RfSwitchMode_t RF_SWITCH[] = {
 bool radio_init() {
   fallback_clock.begin();
   rtc_clock.begin(Wire);
+  imu.begin(Wire1);
   if (!radio.std_init(&spi)) return false;
   radio.setRfSwitchTable(RF_SWITCH_PINS, RF_SWITCH);
   return true;
@@ -73,4 +76,25 @@ bool radio_init() {
 mesh::LocalIdentity radio_new_identity() {
   RadioNoiseListener rng(radio);
   return mesh::LocalIdentity(&rng);  // create new random identity
+}
+
+// The compass's readings (ui-core/Compass.h) in the device's frame: x to the
+// top of the screen, y to its right, z into it. Measured on a unit (flat, on
+// each edge, then turned every way): the LSM6DSO has its x to the right, its y
+// to the bottom and its z into the screen; the BMM350 is turned over about
+// that y.
+bool board_compass_read(magcal::Vec& acc, magcal::Vec& mag) {
+  Lsm6dsoBmm350Imu::Raw r;
+  if (!imu.read(r)) return false;
+  acc = { -r.ay, r.ax, r.az };
+  mag = { -r.my, -r.mx, -r.mz };
+  return true;
+}
+
+bool board_cli(const char* cmd, char* reply, int n) {
+  if (strcmp(cmd, "imu")) return false;
+  Lsm6dsoBmm350Imu::Raw r;
+  if (!imu.read(r)) snprintf(reply, n, "Error, no IMU (acc %02X, mag %02X)", imu.accAddr(), imu.magAddr());
+  else snprintf(reply, n, "acc %.2f %.2f %.2f  mag %.1f %.1f %.1f  %.1f C", r.ax, r.ay, r.az, r.mx, r.my, r.mz, r.temp);
+  return true;
 }

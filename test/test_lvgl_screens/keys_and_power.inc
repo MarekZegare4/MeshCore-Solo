@@ -634,3 +634,68 @@ TEST(LvglKeysUi, StillScreensRest) {
     rests("power menu");
   });
 }
+
+void sim_imu(magcal::Vec acc, magcal::Vec mag);   // variants/sim/target.cpp
+
+// The compass calibrated by turning the device (CompassCal.h): the page ends by
+// itself, the heading is then the way it points; left halfway, nothing is kept.
+TEST(LvglCompass, Calibration) {
+  for (int k = 0; k < 3; k++) {
+    with(k == 0 ? "calibration" : k == 1 ? "calibration keys" : "calibration pl", [&] {
+      const std::string pre = k == 0 ? "cal-" : k == 1 ? "cal-k-" : "cal-pl-";
+      inPolish(k == 2);
+      sim_keys_ui(k > 0);
+      // The device held at yaw / pitch / roll (degrees) in a field of 50 uT
+      // dipping 66 degrees, its own magnetism added.
+      auto hold = [](float yaw, float pitch, float roll) {
+        const float D = 0.0174533f, y = yaw * D, p = pitch * D, r = roll * D;
+        const float cy = cosf(y), sy = sinf(y), cp = cosf(p), sp = sinf(p), cr = cosf(r), sr = sinf(r);
+        auto body = [&](float n, float e, float d) {   // north, east, down to forward, right, down
+          return magcal::Vec{ cp * cy * n + cp * sy * e - sp * d,
+                              (sr * sp * cy - cr * sy) * n + (sr * sp * sy + cr * cy) * e + sr * cp * d,
+                              (cr * sp * cy + sr * sy) * n + (cr * sp * sy - sr * cy) * e + cr * cp * d };
+        };
+        magcal::Vec m = body(20.3f, 0, 45.7f);
+        m = { m.x * 1.08f + 31, m.y * 0.95f - 12, m.z + 22 };
+        sim_imu(body(0, 0, -9.81f), m);
+      };
+      hold(70, 0, 0);
+      pass(300, 20);
+      openScreen("compass");
+      pass(300, 20);
+      shot((pre + "compass").c_str());
+      const char* word = k == 2 ? "Kalibruj" : "Calibrate";
+      if (k) { goTo(word); key(OK); } else tap(word);
+      pass(400, 20);
+      ASSERT_TRUE(there("%")) << screen();
+      shot((pre + "start").c_str());
+      float t = 0;
+      auto turn = [&](int ms) {
+        for (int i = 0; i < ms && !there("uT"); i += 40, t += 0.04f) {
+          hold(70 + t * 47, 85 * sinf(t * 0.9f), t * 97);
+          pass(40, 20);
+        }
+      };
+      turn(5000);
+      shot((pre + "half").c_str());
+      EXPECT_EQ(cli("compass").find("calibrated"), 4u) << cli("compass");   // "not calibrated", still
+      turn(60000);
+      ASSERT_TRUE(there("uT")) << cli("compass.cal");
+      pass(300, 20);
+      shot((pre + "done").c_str());
+      whole();
+      if (k) key(OK); else tap("Done");
+      hold(70, 20, 10);
+      pass(4000, 20);
+      EXPECT_EQ(screen(), "compass");
+      EXPECT_NE(cli("compass").find("heading 70"), std::string::npos) << cli("compass");
+      shot((pre + "heading").c_str());
+      if (k) { goTo(word); key(OK); } else tap(word);
+      pass(400, 20);
+      if (k) key(RETURN); else openScreen("compass");
+      pass(300, 20);
+      EXPECT_EQ(cli("compass.cal").find("readings"), std::string::npos) << "left: not collecting";
+      EXPECT_NE(cli("compass").find("heading 70"), std::string::npos) << "the old one stays";
+    });
+  }
+}

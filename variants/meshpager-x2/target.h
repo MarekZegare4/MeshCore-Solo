@@ -9,6 +9,7 @@
 #include <helpers/SensorManager.h>
 #include <helpers/sensors/EnvironmentSensorManager.h>
 #include <helpers/sensors/MicroNMEALocationProvider.h>
+#include <helpers/sensors/Lsm6dsoBmm350Imu.h>
 #ifdef DISPLAY_CLASS
   #include "MeshPagerX2Display.h"
 #endif
@@ -31,10 +32,13 @@ extern WRAPPER_CLASS radio_driver;
 extern AutoDiscoverRTCClock rtc_clock;
 extern EnvironmentSensorManager sensors;
 extern MicroNMEALocationProvider gps;
+extern Lsm6dsoBmm350Imu imu;
 
 #ifdef DISPLAY_CLASS
   extern DISPLAY_CLASS display;
 #endif
 
 bool radio_init();
+#define BOARD_CLI 1
+bool board_cli(const char* cmd, char* reply, int n);   // "imu"
 mesh::LocalIdentity radio_new_identity();

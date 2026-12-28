@@ -504,6 +504,9 @@ public:
   void diagReset();
   void diagNoiseRun();
   void showCompass();
+#if HAS_COMPASS
+  void showCompassCal();   // CompassCal.h
+#endif
   void showGallery();
   void galleryTab(int tab);
   void galleryPage(int page);
@@ -545,7 +548,7 @@ public:
   void keepTrail();   // before the device goes off or restarts
 
 private:
-  enum Screen : uint8_t { SCR_HOME, SCR_CHATS, SCR_CONTACTS, SCR_THREAD, SCR_SETTINGS, SCR_NEARBY, SCR_NODE, SCR_MAP, SCR_WIFI, SCR_SETTINGS_NAV, SCR_CLOCK, SCR_RADIO, SCR_CHANNEL_EDIT, SCR_ADMIN, SCR_BOT, SCR_DIAG, SCR_COMPASS, SCR_SCOPES, SCR_REPEATER, SCR_MELODY, SCR_QUICK, SCR_ADMIN_PICK, SCR_OTA, SCR_STORAGE, SCR_GPS, SCR_BATT, SCR_ROUTE, SCR_ROUTE_PICK, SCR_GALLERY, SCR_SOS, SCR_BACKUP };
+  enum Screen : uint8_t { SCR_HOME, SCR_CHATS, SCR_CONTACTS, SCR_THREAD, SCR_SETTINGS, SCR_NEARBY, SCR_NODE, SCR_MAP, SCR_WIFI, SCR_SETTINGS_NAV, SCR_CLOCK, SCR_RADIO, SCR_CHANNEL_EDIT, SCR_ADMIN, SCR_BOT, SCR_DIAG, SCR_COMPASS, SCR_SCOPES, SCR_REPEATER, SCR_MELODY, SCR_QUICK, SCR_ADMIN_PICK, SCR_OTA, SCR_STORAGE, SCR_GPS, SCR_BATT, SCR_ROUTE, SCR_ROUTE_PICK, SCR_GALLERY, SCR_SOS, SCR_BACKUP, SCR_COMPASS_CAL };
 
   void buildStatusBar();
   void refreshStatusBar();
@@ -731,6 +734,9 @@ private:
   void galleryCloseView();
   void galleryBack();                // the full view closes, else Home
   void refreshCompass();
+#if HAS_COMPASS
+  void pollCompassCal();
+#endif
   void favPickPopup(int slot);
   void adminValuePopup();
   void adminTextPopup(const char* text, bool digits);
@@ -858,6 +864,7 @@ private:
   lv_obj_t* _scan_status = nullptr;
   uint32_t  _scan_until_ms = 0;
   uint32_t  _nearby_sig = 0;
+  Every  _next_compass;
   Every  _next_nearby;
   bool      _pinging = false;
   uint32_t  _ping_started_ms = 0;

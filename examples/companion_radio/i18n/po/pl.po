@@ -906,7 +906,7 @@ msgid "left"
 msgstr "w lewo"
 
 #: examples/companion_radio/ui-core/CompassView.h:76
-#: examples/companion_radio/ui-lvgl/CompassScreen.h:136
+#: examples/companion_radio/ui-lvgl/CompassScreen.h:139
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:31
 #: examples/companion_radio/ui-new/CompassScreen.h:350
 #: examples/companion_radio/ui-new/ToolsScreen.h:138
@@ -919,7 +919,7 @@ msgstr "Kurs GPS"
 
 #: examples/companion_radio/ui-core/CompassView.h:81
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:374
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1192
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1196
 msgid "Waiting for a GPS fix"
 msgstr "Czekam na pozycję GPS"
 
@@ -3155,7 +3155,7 @@ msgid "Adverts, logins wait %s"
 msgstr "Ogłoszenia, logowania czekają %s"
 
 #: examples/companion_radio/ui-core/UiCore.h:890
-#: examples/companion_radio/ui-lvgl/UITask.cpp:722
+#: examples/companion_radio/ui-lvgl/UITask.cpp:726
 #: examples/companion_radio/ui-new/UITask.cpp:593
 #, c-format
 msgid "SOS: %s"
@@ -3609,6 +3609,7 @@ msgid "Same hour for both = no quiet hours."
 msgstr "Ta sama godzina w obu = bez ciszy."
 
 #: examples/companion_radio/ui-lvgl/BotScreen.h:321
+#: examples/companion_radio/ui-lvgl/CompassCal.h:235
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:563
 #: examples/companion_radio/ui-lvgl/MapScreen.h:1708
 #: examples/companion_radio/ui-lvgl/map/TileDownloader.h:332
@@ -4059,13 +4060,68 @@ msgstr "Wyłącz"
 msgid "Snoozed: %d min"
 msgstr "Drzemka: %d min"
 
-#: examples/companion_radio/ui-lvgl/CompassScreen.h:207
-#: examples/companion_radio/ui-lvgl/CompassScreen.h:216
+#: examples/companion_radio/ui-lvgl/CompassCal.h:161
+#: examples/companion_radio/ui-new/CompassScreen.h:346
+msgid "Calibrate compass"
+msgstr "Kalibruj kompas"
+
+#: examples/companion_radio/ui-lvgl/CompassCal.h:163
+msgid "Not enough memory"
+msgstr "Za mało pamięci"
+
+#: examples/companion_radio/ui-lvgl/CompassCal.h:190
+msgid "Turn it slowly every way: over, round, on its edges. Away from metal, phones and speakers."
+msgstr "Obracaj powoli na wszystkie strony: do góry nogami, dookoła, na krawędzie. Z dala od metalu, telefonów i głośników."
+
+#: examples/companion_radio/ui-lvgl/CompassCal.h:221
+#: examples/companion_radio/ui-new/CompassCalView.h:110
+msgid "Calibrated."
+msgstr "Skalibrowany."
+
+#: examples/companion_radio/ui-lvgl/CompassCal.h:221
+#: examples/companion_radio/ui-new/CompassCalView.h:118
+msgid "A poor fit"
+msgstr "Słabe dopasowanie"
+
+#: examples/companion_radio/ui-lvgl/CompassCal.h:221
+#: examples/companion_radio/ui-new/CompassCalView.h:118
+msgid "No fit"
+msgstr "Brak dopasowania"
+
+#: examples/companion_radio/ui-lvgl/CompassCal.h:228
+#: examples/companion_radio/ui-new/CompassCalView.h:111
+#, c-format
+msgid "%.1f %% off the sphere"
+msgstr "%.1f %% poza sferą"
+
+#: examples/companion_radio/ui-lvgl/CompassCal.h:229
+#: examples/companion_radio/ui-new/CompassCalView.h:113
+#, c-format
+msgid "Field %.0f uT"
+msgstr "Pole %.0f uT"
+
+#: examples/companion_radio/ui-lvgl/CompassCal.h:231
+msgid "Something moved near it, or metal is close. The old calibration stays."
+msgstr "Coś poruszyło się obok albo blisko jest metal. Zostaje poprzednia kalibracja."
+
+#: examples/companion_radio/ui-lvgl/CompassCal.h:236
+#: examples/companion_radio/ui-lvgl/CompassCal.h:238
+#: examples/companion_radio/ui-lvgl/NodesView.h:117
+#: examples/companion_radio/ui-new/SettingsScreen.h:809
+msgid "Again"
+msgstr "Ponownie"
+
+#: examples/companion_radio/ui-lvgl/CompassScreen.h:141
+msgid "Calibrate"
+msgstr "Kalibruj"
+
+#: examples/companion_radio/ui-lvgl/CompassScreen.h:213
+#: examples/companion_radio/ui-lvgl/CompassScreen.h:222
 #, c-format
 msgid "Target  %s"
 msgstr "Cel  %s"
 
-#: examples/companion_radio/ui-lvgl/CompassScreen.h:213
+#: examples/companion_radio/ui-lvgl/CompassScreen.h:219
 msgid "GPS is off - turn it on in Settings"
 msgstr "GPS wyłączony - włącz go w Ustawieniach"
 
@@ -4316,7 +4372,7 @@ msgstr "Wysłano %s: %ld wierszy, %ld obszarów"
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:355
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:438
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:105
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1345
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1349
 msgid "Out of memory"
 msgstr "Brak pamięci"
 
@@ -4452,7 +4508,7 @@ msgstr "Naciśnij ponownie, by usunąć"
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:359
 #: examples/companion_radio/ui-lvgl/MapAreas.h:338
 #: examples/companion_radio/ui-lvgl/MapScreen.h:1967
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1298
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1302
 msgid "No SD card"
 msgstr "Brak karty SD"
 
@@ -4471,7 +4527,7 @@ msgstr "Tam, gdzie teraz jesteś"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:374
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:392
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1170
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1174
 #: examples/companion_radio/ui-new/UITask.cpp:2463
 msgid "No GPS on this device"
 msgstr "To urządzenie nie ma GPS"
@@ -6776,11 +6832,6 @@ msgstr "Kolejność"
 msgid "In range now"
 msgstr "Teraz w zasięgu"
 
-#: examples/companion_radio/ui-lvgl/NodesView.h:117
-#: examples/companion_radio/ui-new/SettingsScreen.h:809
-msgid "Again"
-msgstr "Ponownie"
-
 #: examples/companion_radio/ui-lvgl/NodesView.h:139
 #, c-format
 msgid "Listening for replies... %d"
@@ -8795,45 +8846,45 @@ msgstr "Dźwięk wł."
 msgid "Sound off"
 msgstr "Dźwięk wył."
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:638
+#: examples/companion_radio/ui-lvgl/UITask.cpp:642
 msgid "Low battery - shutting down"
 msgstr "Słaba bateria - wyłączam"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:709
+#: examples/companion_radio/ui-lvgl/UITask.cpp:713
 #: examples/companion_radio/ui-new/UITask.cpp:579
 msgid "Not saved: storage full"
 msgstr "Nie zapisano: brak miejsca"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:718
+#: examples/companion_radio/ui-lvgl/UITask.cpp:722
 #: examples/companion_radio/ui-new/UITask.cpp:588
 msgid "SOS test: no answer"
 msgstr "Próba SOS: bez odpowiedzi"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:728
+#: examples/companion_radio/ui-lvgl/UITask.cpp:732
 #: examples/companion_radio/ui-new/UITask.cpp:600
 #, c-format
 msgid "SOS over: %s"
 msgstr "Koniec SOS: %s"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:741
+#: examples/companion_radio/ui-lvgl/UITask.cpp:745
 #: examples/companion_radio/ui-new/UITask.cpp:550
 msgid "Live share ended"
 msgstr "Udostępnianie zakończone"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1217
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1221
 msgid "Restarting..."
 msgstr "Restart..."
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1311
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1315
 msgid "Screenshots folder full"
 msgstr "Katalog zrzutów pełny"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1315
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1345
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1319
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1349
 msgid "Couldn't save the screenshot"
 msgstr "Nie udało się zapisać zrzutu"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1362
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1366
 #, c-format
 msgid "Saved scr_%04d.bmp"
 msgstr "Zapisano scr_%04d.bmp"
@@ -9222,32 +9273,32 @@ msgstr "Pozycja nieznana"
 msgid "Set a duration"
 msgstr "Ustaw czas trwania"
 
-#: examples/companion_radio/ui-new/CompassCalView.h:102
+#: examples/companion_radio/ui-new/CompassCalView.h:95
 msgid "Turn it every way:"
 msgstr "Obracaj powoli w"
 
-#: examples/companion_radio/ui-new/CompassCalView.h:103
+#: examples/companion_radio/ui-new/CompassCalView.h:96
 msgid "over, round, on its"
 msgstr "każdą stronę, też"
 
-#: examples/companion_radio/ui-new/CompassCalView.h:104
+#: examples/companion_radio/ui-new/CompassCalView.h:97
 msgid "edges, slowly."
 msgstr "na krawędzie."
 
-#: examples/companion_radio/ui-new/CompassCalView.h:105
+#: examples/companion_radio/ui-new/CompassCalView.h:98
 msgid "Away from metal,"
 msgstr "Z dala od metalu,"
 
-#: examples/companion_radio/ui-new/CompassCalView.h:106
+#: examples/companion_radio/ui-new/CompassCalView.h:99
 msgid "phones, speakers."
 msgstr "telefonu, głośnika."
 
-#: examples/companion_radio/ui-new/CompassCalView.h:109
+#: examples/companion_radio/ui-new/CompassCalView.h:100
 #, c-format
 msgid "Covered %d %%"
 msgstr "Pokryto %d %%"
 
-#: examples/companion_radio/ui-new/CompassCalView.h:114
+#: examples/companion_radio/ui-new/CompassCalView.h:105
 #, c-format
 msgid "%d reading"
 msgid_plural "%d readings"
@@ -9255,51 +9306,29 @@ msgstr[0] "%d odczyt"
 msgstr[1] "%d odczyty"
 msgstr[2] "%d odczytów"
 
-#: examples/companion_radio/ui-new/CompassCalView.h:119
-msgid "Calibrated."
-msgstr "Skalibrowany."
-
-#: examples/companion_radio/ui-new/CompassCalView.h:120
-#, c-format
-msgid "%.1f %% off the sphere"
-msgstr "%.1f %% poza sferą"
-
-#: examples/companion_radio/ui-new/CompassCalView.h:122
-#, c-format
-msgid "Field %.0f uT"
-msgstr "Pole %.0f uT"
-
-#: examples/companion_radio/ui-new/CompassCalView.h:124
-#: examples/companion_radio/ui-new/CompassCalView.h:135
+#: examples/companion_radio/ui-new/CompassCalView.h:115
+#: examples/companion_radio/ui-new/CompassCalView.h:126
 msgid "Enter: again"
 msgstr "Enter: ponów"
 
-#: examples/companion_radio/ui-new/CompassCalView.h:125
+#: examples/companion_radio/ui-new/CompassCalView.h:116
 msgid "Back: done"
 msgstr "Wstecz: gotowe"
 
-#: examples/companion_radio/ui-new/CompassCalView.h:127
-msgid "A poor fit"
-msgstr "Słabe dopasowanie"
-
-#: examples/companion_radio/ui-new/CompassCalView.h:127
-msgid "No fit"
-msgstr "Brak dopasowania"
-
-#: examples/companion_radio/ui-new/CompassCalView.h:129
+#: examples/companion_radio/ui-new/CompassCalView.h:120
 #, c-format
 msgid "(%.1f %% off the sphere)."
 msgstr "(%.1f %% poza sferą)."
 
-#: examples/companion_radio/ui-new/CompassCalView.h:133
+#: examples/companion_radio/ui-new/CompassCalView.h:124
 msgid "Something moved near"
 msgstr "Coś się poruszyło"
 
-#: examples/companion_radio/ui-new/CompassCalView.h:134
+#: examples/companion_radio/ui-new/CompassCalView.h:125
 msgid "it, or metal is close."
 msgstr "lub metal jest blisko."
 
-#: examples/companion_radio/ui-new/CompassCalView.h:136
+#: examples/companion_radio/ui-new/CompassCalView.h:127
 msgid "Back: leave as it was"
 msgstr "Wstecz: bez zmian"
 
@@ -9315,10 +9344,6 @@ msgstr ", włącz w Stan > GPS"
 #, c-format
 msgid "Target %d° %s %s"
 msgstr "Cel %d° %s %s"
-
-#: examples/companion_radio/ui-new/CompassScreen.h:346
-msgid "Calibrate compass"
-msgstr "Kalibruj kompas"
 
 #: examples/companion_radio/ui-new/DashboardConfigScreen.h:34
 msgid "Clock fields"

@@ -59,9 +59,14 @@ status = "supported"
 part = "AG3335 (L1 + L5) on UART 43 / 44, 115200 baud; power and backup supply on the expander; its reset line left alone, PPS on GPIO 21 unused"
 flags = ["ENV_INCLUDE_GPS=1", "PIN_GPS_TX=44", "PIN_GPS_RX=43", "GPS_SKYVIEW", "EXP_PIN_GNSS_EN"]
 
-[sensors]
+[sensors.imu]
+status = "supported"
+part = "LSM6DSO IMU (0x6A) + BMM350 magnetometer (0x15) on Wire1: the compass; the gyro and the step counter unused"
+flags = ["HAS_COMPASS=1"]
+
+[sensors.barometer]
 status = "skipped"
-part = "LSM6DSO IMU (0x6A), BMM350 magnetometer (0x15), SPA06-003 barometer (0x77) on Wire1"
+part = "SPA06-003 barometer (0x77) on Wire1"
 reason = "later stage of the port (sensors and sound)"
 
 [battery]

@@ -296,3 +296,17 @@ void SimEinkDisplay::endFrame() {
 }
 #endif // SIM_EINK_PANEL_W
 #endif // DISPLAY_CLASS
+
+#if HAS_COMPASS
+#include "../../examples/companion_radio/ui-core/MagCal.h"
+// A magnetometer and an accelerometer, in the device's frame (ui-core/Compass.h);
+// none until a test sets them.
+static magcal::Vec s_imu_acc, s_imu_mag;
+static bool s_imu_on = false;
+void sim_imu(magcal::Vec acc, magcal::Vec mag) { s_imu_acc = acc; s_imu_mag = mag; s_imu_on = true; }
+bool board_compass_read(magcal::Vec& acc, magcal::Vec& mag) {
+  acc = s_imu_acc;
+  mag = s_imu_mag;
+  return s_imu_on;
+}
+#endif

@@ -71,6 +71,7 @@ public:
   static constexpr int CELLS = 54;       // 6 faces x 3 x 3
   static constexpr int MIN_POINTS = 60;
   static constexpr int MIN_CELLS = 36;   // two thirds of the sphere
+  static constexpr float MIN_WIDTH = 44;   // uT
   // A reading this close to the last kept one is skipped (in its units: 3 uT
   // is ~4 degrees of a 50 uT field, ten times the LIS3MDL's noise; 0 keeps all).
   float min_step = 3;
@@ -123,8 +124,26 @@ public:
     return face * 9 + third(u / m) * 3 + third(v / m);
   }
 
+  // The middle of a cell, as a direction: cellOf()'s inverse.
+  static Vec middleOf(int cell) {
+    const float u = (cell % 9 / 3 - 1) * 2.0f / 3, v = (cell % 3 - 1) * 2.0f / 3, s = cell / 9 % 2 ? -1.0f : 1.0f;
+    const Vec d = cell < 18 ? Vec{ s, u, v } : cell < 36 ? Vec{ u, s, v } : Vec{ u, v, s };
+    return dir(d, { 0, 0, 0 });
+  }
+
+  // How wide the readings lie on their narrowest axis, against twice the
+  // weakest field on Earth (22 uT): 0..1. A device only rocked fills the cells
+  // round a centre that is a guess, all from one side of the real ball.
+  float width() const {
+    if (!_n) return 0;
+    const float w = fminf(fminf(_hi.x - _lo.x, _hi.y - _lo.y), _hi.z - _lo.z) / MIN_WIDTH;
+    return w < 1 ? w : 1;
+  }
+  // How far it has got, in percent, for the screens.
+  int percent() const { return (int)(coverage() * width() * 100 / CELLS); }
+
   // Enough to try a fit.
-  bool ready() const { return _n >= MIN_POINTS && coverage() >= MIN_CELLS; }
+  bool ready() const { return _n >= MIN_POINTS && width() >= 1 && coverage() >= MIN_CELLS; }
 
   // The fit, into `out`; `rms` (optional): how far the corrected readings stray
   // from the sphere, as a share of its radius (0.02: 2 %). Fitted twice: the

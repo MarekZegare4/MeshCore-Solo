@@ -8,6 +8,9 @@
 // runs to it from the pointer -- turn until it's under it -- and a card says
 // how far to turn and how far it is. Underneath: where the heading comes from.
 //
+// With a magnetometer (HAS_COMPASS) the title bar has its calibration
+// (CompassCal.h).
+//
 // Single-TU fragment: included by ui-lvgl/UITask.cpp after DiagScreen.h.
 
 #include "../ui-core/CompassView.h"
@@ -134,6 +137,9 @@ void UITask::showCompass() {
 void UITask::buildCompass() {
   using namespace compassview;
   lv_obj_t* body = newScreen(TR("Compass"), true);
+#if HAS_COMPASS
+  if (_header && _core->compass.present()) headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Calibrate")), compasscal::onStart, 0, NULL);
+#endif
   lv_obj_set_flex_flow(body, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(body, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_scrollable(body, false);
@@ -180,7 +186,7 @@ void UITask::buildCompass() {
   refreshCompass();
 }
 
-// From loop(), once a second.
+// From pollScreen(): once a second, with a magnetometer ten times.
 void UITask::refreshCompass() {
   using namespace compassview;
   if (_screen != SCR_COMPASS || !s_dial) return;

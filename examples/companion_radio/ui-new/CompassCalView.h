@@ -10,15 +10,12 @@
 // halves dotted). Beside it how far it has got, and the result: kept when the
 // fit is good, Enter to try again otherwise.
 //
-// The view of the ball: towards you the field's direction, to the right east,
-// up what's left -- all from the latest accelerometer and magnetometer
-// readings, the magnetometer taken from the middle of what's been collected
-// (its hard iron, roughly), as nothing is calibrated yet.
+// How the ball lies: ui-core/CalBall.h.
 
 #include "../TextFit.h"
 #include <math.h>
 #include "GfxUtils.h"
-#include "../ui-core/Compass.h"
+#include "../ui-core/CalBall.h"
 
 class CompassCalView {
 public:
@@ -33,7 +30,7 @@ public:
 
   // Returns the next refresh in ms.
   int render(DisplayDriver& d) {
-    using magcal::Vec;
+    using namespace calball;
     const int top = d.listStart();
     const int h = d.height() - top;
     const int lh = d.getLineHeight();
@@ -43,12 +40,8 @@ public:
 
     // The view: the field towards you (w), east to the right (u), v up.
     const magcal::Collector* col = _c->collector();
-    const Vec c0 = col && col->count() ? col->roughCentre() : Vec{ 0, 0, 0 };
-    const Vec m = sub(_c->raw(), c0), a = _c->accel();
-    Vec w = norm(m), dn = norm({ -a.x, -a.y, -a.z });
-    Vec u = norm(cross(dn, m));                    // east
-    if (len(u) < 0.5f) u = { 0, 1, 0 };
-    const Vec v = cross(w, u);
+    const calball::View ball = calball::view(*_c);
+    const Vec c0 = ball.centre, u = ball.u, v = ball.v, w = ball.w;
 
     auto project = [&](Vec p, int& x, int& y) {    // a unit vector in the device's frame
       x = cx + (int)lroundf(R * dot(p, u));
@@ -79,10 +72,10 @@ public:
     }
 
     // The readings.
-    int n = 0, cells = 0;
+    int n = 0, pct = 0;
     if (col) {
       n = col->count();
-      cells = col->coverage();
+      pct = col->percent();
       for (int i = 0; i < n; i++) {
         int x, y;
         const float z = project(norm(sub(col->point(i), c0)), x, y);
@@ -104,12 +97,10 @@ public:
       d.setCursor(tx, y); d.print(TR("edges, slowly.")); y += lh * 3 / 2;
       d.setCursor(tx, y); d.print(TR("Away from metal,")); y += lh;
       d.setCursor(tx, y); d.print(TR("phones, speakers.")); y += lh * 2;
-      // Coverage: the share of the sphere's 54 cells with a reading.
-      const int pct = cells * 100 / magcal::Collector::CELLS;
       textfit::fmt(t, sizeof(t), TR("Covered %d %%"), pct);
       d.setCursor(tx, y); d.print(t); y += lh + 2 * s;
       d.drawRect(tx, y, tw, 6 * s);
-      d.fillRect(tx, y, tw * cells / magcal::Collector::CELLS, 6 * s);
+      d.fillRect(tx, y, tw * pct / 100, 6 * s);
       y += 6 * s + lh / 2;
       textfit::fmt(t, sizeof(t), TRP("%d reading", "%d readings", n), n);
       d.setCursor(tx, y); d.print(t);
@@ -140,11 +131,4 @@ public:
 
 private:
   Compass* _c = nullptr;
-
-  using V = magcal::Vec;
-  static V sub(V a, V b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-  static float dot(V a, V b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-  static V cross(V a, V b) { return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; }
-  static float len(V a) { return sqrtf(dot(a, a)); }
-  static V norm(V a) { const float l = len(a); return l > 1e-6f ? V{ a.x / l, a.y / l, a.z / l } : V{ 1, 0, 0 }; }
 };

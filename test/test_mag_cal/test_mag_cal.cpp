@@ -80,6 +80,26 @@ TEST(MagCal, TurnedFlatIsntEnough) {
   EXPECT_FALSE(c.ready());
 }
 
+// Rocked where it lies, the readings are a patch of the ball: round their own
+// middle they fill cells, but there's nothing to fit yet.
+TEST(MagCal, RockedInPlaceIsntEnough) {
+  magcal::Collector c;
+  Rng r;
+  for (int i = 0; i < 3000 && c.count() < 200; i++) {
+    Vec d = randomDir(r);
+    d = { d.x * 0.3f, d.y * 0.3f, 1 + d.z * 0.1f };
+    const float l = len(d);
+    c.add(distorted({ d.x / l * 50, d.y / l * 50, d.z / l * 50 }, r, 1.5f));
+  }
+  ASSERT_GE(c.count(), 100);
+  EXPECT_FALSE(c.ready()) << c.coverage() << " cells";
+  EXPECT_LT(c.percent(), 40);
+}
+
+TEST(MagCal, TheMiddleOfEachCellIsInIt) {
+  for (int i = 0; i < magcal::Collector::CELLS; i++) EXPECT_EQ(i, magcal::Collector::cellOf(magcal::Collector::middleOf(i)));
+}
+
 TEST(MagCal, CloseReadingsAreSkipped) {
   magcal::Collector c;
   Rng r;

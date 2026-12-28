@@ -531,11 +531,15 @@ void UITask::pollScreen() {
     if (_screen == SCR_HOME) refreshHome();
     if (s_chats_stale && !_nav_overlay) refreshChats();   // a row was held when it came
     refreshDiag();
-    refreshCompass();
     refreshGps();
     refreshBattCurve();
     if (quickPanelOpen()) quickPanelRefresh();
   }
+  // The magnetometer's turns with the hand, a course walked once a second.
+  if (_screen == SCR_COMPASS && _next_compass.due(_core->compass.calibrated() ? 100 : 1000)) refreshCompass();
+#if HAS_COMPASS
+  if (_screen == SCR_COMPASS_CAL && _next_compass.due(60)) pollCompassCal();
+#endif
   if (sosViewOpen()) sosPoll();
   else if (locked()) lockPoll();
   else if (_screen == SCR_HOME) { homeSwipePoll(); homeMapLoop(); }
@@ -1631,6 +1635,7 @@ void UITask::back() {
     case SCR_ROUTE_PICK: _screen = SCR_ROUTE; buildRoute(); break;
     case SCR_OTA:      otaLeave(); break;
     case SCR_COMPASS:  showHome(); break;
+    case SCR_COMPASS_CAL: showCompass(); break;
     case SCR_GALLERY:  galleryBack(); break;
     case SCR_BATT:     showSchemaSettings(PG_POWER); break;
     case SCR_GPS:      if (_gps_from_settings) showSettings(); else showHome(); break;
@@ -1787,6 +1792,9 @@ bool UITask::showScreenNamed(const char* name) {
 #include "ConversationScreen.h"
 #include "DeviceScreen.h"
 #include "DiagScreen.h"
+#if HAS_COMPASS
+  #include "CompassCal.h"
+#endif
 #include "CompassScreen.h"
 #include "Flashlight.h"
 #include "SosScreen.h"

@@ -55,8 +55,8 @@ public:
     if (_col && now - _add_ms >= PERIOD_MS) {
       _add_ms = now;
       if (_col->add(m)) {
-        const int k = _col->coverage();
-        if (k > _cells) { _cells = k; _cell_ms = now; }
+        const int k = _col->percent();
+        if (k > _pct) { _pct = k; _pct_ms = now; }
       }
       if (_auto && autoDone(now)) {
         float rms;
@@ -115,8 +115,8 @@ public:
     if (!_col) _col = new (std::nothrow) magcal::Collector();
     if (!_col) return false;
     _col->reset();
-    _cells = 0;
-    _cell_ms = millis();
+    _pct = 0;
+    _pct_ms = millis();
     _auto = automatic;
     _saved = saved;
     _auto_result = NONE;
@@ -155,16 +155,16 @@ private:
   bool _present = false;
   bool _auto = false;
   void (*_saved)() = nullptr;
-  int _cells = 0;
-  uint32_t _cell_ms = 0;
+  int _pct = 0;             // how far it has got
+  uint32_t _pct_ms = 0;
   Result _auto_result = NONE;
   float _auto_rms = -1;
 
-  static const uint32_t STALL_MS = 15000;   // no new cell this long past the minimum: done
+  static const uint32_t STALL_MS = 15000;   // no further this long past the minimum: done
   bool autoDone(uint32_t now) const {
     if (!_col->ready()) return false;
-    return _cells >= magcal::Collector::CELLS - 2 || _col->count() >= magcal::Collector::N ||
-           now - _cell_ms >= STALL_MS;
+    return _pct >= 96 || _col->count() >= magcal::Collector::N ||
+           now - _pct_ms >= STALL_MS;
   }
 
   void load() {

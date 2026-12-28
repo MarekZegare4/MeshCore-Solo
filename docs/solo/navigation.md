@@ -145,10 +145,10 @@ so it shows a few seconds after you set off.
 degrees and direction. Where you're going (the next bend of a route, else the
 Locator target) is a flag on the tape: turn until it's in the middle.
 
-On the **MuziWorks Super IO** the heading comes from its magnetometer
-instead, so it follows where the device points, standing still too. Calibrate
-it once first: **Enter** on the Compass, then turn the device slowly every way
-until the ball is covered; the result is kept when the fit is good. The
+On the **MuziWorks Super IO** and the **MeshPager X2** the heading comes from the
+magnetometer instead, so it follows where the device points, standing still too. Calibrate
+it once first: **Enter** on the Compass (the X2: **Calibrate** in its title bar),
+then turn the device slowly every way until the ball is covered with dots; the result is kept when the fit is good. The
 console's `compass.align <degrees>` corrects what's left, pointing the device
 at a known bearing.
 
