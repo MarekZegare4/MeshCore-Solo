@@ -55,15 +55,15 @@
 #define PIN_SERIAL1_TX          (6)
 
 // SPI Interfaces
-#define SPI_INTERFACES_COUNT    (2)
+#define SPI_INTERFACES_COUNT    (1)   // no SPI1: an L1's pins for it are the radio's supply and the Grove 5 V here
 
 #define PIN_SPI_MISO            (9)
 #define PIN_SPI_MOSI            (10)
 #define PIN_SPI_SCK             (8)
 
 // BQ25616 single-wire charge status (Pro 1W)
-#define PIN_BOOST_EN (31)           // D31 / P0.13 鈥?Grove 5V Boost enable
-#define EXT_CHRG_DETECT (32)       // D32 / P1.15 鈥?BQ25616 STAT
+#define PIN_BOOST_EN (31)           // D31 / P0.13: Grove 5V Boost enable
+#define EXT_CHRG_DETECT (32)       // D32 / P1.15: BQ25616 STAT
 #define EXT_CHRG_DETECT_VALUE LOW // 0 = charging, 1 = full / charger sleep
 #define BOOST_EN_ACTIVE HIGH      // HIGH enables Grove 5V Boost
 
@@ -75,7 +75,7 @@
 #define  P_LORA_RESET           (2)
 #define  P_LORA_BUSY            (3)
 #define  P_LORA_NSS             (4)
-#define  SX126X_RXEN            (5)
+#define  SX126X_RXEN            RADIOLIB_NC   // D5 is VDET here, the module's output: never driven
 #define  SX126X_TXEN            RADIOLIB_NC
 #define  SX126X_DIO2_AS_RF_SWITCH true
 #define  SX126X_DIO3_TCXO_VOLTAGE (1.8f)
@@ -111,16 +111,6 @@
 
 #define EXTERNAL_FLASH_DEVICES P25Q16H
 #define EXTERNAL_FLASH_USE_QSPI
-
-// // EInk on SPI1
-// #define PIN_DISPLAY_CS          (36)
-// #define PIN_DISPLAY_BUSY        (35)
-// #define PIN_DISPLAY_DC          (34)
-// #define PIN_DISPLAY_RST         (32)
-
-#define PIN_SPI1_MISO           (37)
-#define PIN_SPI1_MOSI           (33)
-#define PIN_SPI1_SCK            (31)
 
 // GxEPD2 needs that for a panel that is not even used !
 extern const int MISO;

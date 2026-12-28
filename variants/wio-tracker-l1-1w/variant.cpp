@@ -67,6 +67,10 @@ void initVariant() {
     pinMode(VBAT_ENABLE, OUTPUT);
     digitalWrite(VBAT_ENABLE, HIGH);
 
+    // Grove 5 V boost: off, not left floating
+    digitalWrite(PIN_BOOST_EN, !BOOST_EN_ACTIVE);
+    pinMode(PIN_BOOST_EN, OUTPUT);
+
     // set LED pin as output and set it low
     pinMode(PIN_LED, OUTPUT);
     digitalWrite(PIN_LED, LOW);

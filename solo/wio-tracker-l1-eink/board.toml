@@ -47,19 +47,19 @@ envs = ["WioTrackerL1Eink426_solo_dual"]
 
 [input.joystick]
 status = "supported"
-part = "5-way joystick: up 25, down 26, left 27, right 28, press 29 (turned with the panel)"
+part = "5-way joystick: up P1.04, down P0.12, left P0.11, right P1.03, press P1.05 (turned with the panel)"
 flags = ["UI_HAS_JOYSTICK=1", "PIN_USER_BTN", "PIN_BUTTON2", "PIN_BUTTON3", "PIN_BUTTON4", "PIN_BUTTON5"]
 tested = true
 
 [input.back]
 status = "supported"
-part = "the user button, P0.13: Back"
+part = "the user button, P0.08: Back"
 flags = ["PIN_BACK_BTN"]
 tested = true
 
 [sound]
 status = "supported"
-part = "buzzer on P0.12"
+part = "buzzer on P1.00"
 flags = ["PIN_BUZZER=12"]
 compiles = ["src/helpers/ui/buzzer.cpp"]
 
@@ -70,12 +70,12 @@ no_flags = ["PIN_VIBRATION"]
 
 [led]
 status = "skipped"
-part = "user LED on P0.11"
+part = "user LED on P1.01"
 reason = "the Bluetooth link's blinking is off (LED_BLUE -1): the screen shows the link"
 
 [gps.module]
 status = "supported"
-part = "L76K GNSS, 9600 baud, standby P0.00"
+part = "L76K GNSS, 9600 baud, standby P1.09"
 flags = ["ENV_INCLUDE_GPS=1", "GPS_BAUD_RATE=9600", "PIN_GPS_STANDBY", "GPS_SKYVIEW"]
 
 [sensors]
@@ -85,7 +85,7 @@ flags = ["UI_SENSORS_PAGE=1", "ENV_INCLUDE_BME280=1", "ENV_PIN_SDA=PIN_WIRE1_SDA
 
 [battery]
 status = "supported"
-part = "divider to P0.16, enabled by P0.30"
+part = "divider to P0.31, enabled by P0.04"
 flags = ["PIN_VBAT_READ", "VBAT_ENABLE"]
 
 [storage.flash]

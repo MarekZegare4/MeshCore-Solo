@@ -2,22 +2,16 @@
 
 #include <MeshCore.h>
 #include <Arduino.h>
+#include <SPI.h>
 #include <helpers/NRF52Board.h>
 
 class WioTrackerL1Board : public NRF52BoardDCDC {
 protected:
   uint8_t btn_prev_state;
-  bool _is_pa_enabled = false;
-  KeyValueStore* _prefs = NULL;
-
-  bool setLoRaFemPaGainEnabled(bool enable);
-  bool isLoRaFemPaGainEnabled() const { return _is_pa_enabled; }
 
 public:
   WioTrackerL1Board() : NRF52Board("WioTrackerL1_OTA") {}
   void begin();
-  void attachDynamicPrefs(KeyValueStore* prefs);
-  bool handleCommand(const char* command, uint32_t sender_timestamp, char* reply) override;
 
 #if defined(P_LORA_TX_LED)
   void onBeforeTransmit() override {
@@ -29,20 +23,27 @@ public:
 #endif
 
   uint16_t getBattMilliVolts() override {
-    int adcvalue = 0;
+    // VBAT_ENABLE is held HIGH (initVariant()): the divider is settled already.
     analogReadResolution(12);
     analogReference(AR_INTERNAL);
-    delay(10);
-    adcvalue = analogRead(PIN_VBAT_READ);
+    int adcvalue = analogRead(PIN_VBAT_READ);
     return (adcvalue * ADC_MULTIPLIER * AREF_VOLTAGE) / 4.096;
   }
 
   const char* getManufacturerName() const override {
-    return "Seeed Wio Tracker L1";
+    return "Seeed Wio Tracker L1 1W";
   }
 
-  void powerOff() override {
-    setLoRaFemPaGainEnabled(false);   // turn Off PA
-    NRF52Board::powerOff();
+  // The radio's rail goes last: the base still talks to the chip.
+  void shutdownPeripherals() override {
+    NRF52BoardDCDC::shutdownPeripherals();
+    // Its lines low with it: one left high feeds the chip that has no supply.
+    SPI.end();
+    static const uint8_t LINES[] = { P_LORA_NSS, P_LORA_RESET, P_LORA_SCLK, P_LORA_MOSI };
+    for (uint8_t pin : LINES) {
+      digitalWrite(pin, LOW);
+      pinMode(pin, OUTPUT);
+    }
+    digitalWrite(SX126X_POWER_EN, LOW);
   }
 };

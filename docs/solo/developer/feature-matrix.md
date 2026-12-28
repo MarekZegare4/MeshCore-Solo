@@ -14,7 +14,7 @@ to some screens, adds or corrects its row here in the same commit.
 
 | Column | Boards | Logical size, font | Notes |
 | --- | --- | --- | --- |
-| **Small** | Wio Tracker L1 (OLED), Heltec V3/V4, GAT562 30S, Mesh Tracker Pro and Watch13, ProMicro, Simpson, Cardputer ADV (TFT), T-Echo Lite (e-ink), Heltec T1 (LCD) | 128 × 64, 6 × 9 | The T-Echo Lite is e-ink, so it also gets what's marked *e-ink*; the T1 is 160 × 80 (26 × 8), still short of the height tests below |
+| **Small** | Wio Tracker L1 (OLED) and L1 1W, Heltec V3/V4, GAT562 30S, Mesh Tracker Pro and Watch13, ProMicro, Simpson, Cardputer ADV (TFT), T-Echo Lite (e-ink), Heltec T1 (LCD) | 128 × 64, 6 × 9 | The T-Echo Lite is e-ink, so it also gets what's marked *e-ink*; the T1 is 160 × 80 (26 × 8), still short of the height tests below |
 | **Tall OLED** | MuziWorks Base + Super IO (`Muzi_Base_*_superIO_solo_dual`) | 128 × 128, 6 × 9 | Small's column, but `expandHistory()` holds (whole bubbles) and the quick panels have more rows (`quickFit()`) |
 | **E-ink L** | Wio Tracker L1 e-ink, landscape; the 4-colour 2.13" (`WioTrackerL1Eink213c_solo_dual`) | 250 × 122, 8 × 13 | Larger icons; the 4-colour one adds Status › Colors (`EINK_COLORS=4`) |
 | **E-ink P** | Wio Tracker L1 e-ink, portrait | 122 × 250, 6 × 9 | |

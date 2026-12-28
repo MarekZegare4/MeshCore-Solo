@@ -23,6 +23,7 @@ against the build ([adding a board](./developer/new-board.md)).
 | Sharp devboard (ESP32, ESP-NOW) | ✓ | ✓ | — | — | — | ✗ | — | — | ✓¹ |
 | Simpson | ✓¹ | ✓¹ | ✓¹ | ✓¹ | ✗ | ✓¹ | — | ✓¹ | ✓¹ |
 | Wio Tracker L1 (OLED) | ✓ | ✓ | ✓ | — | ✗ | ✓ | ✓ | ✓ | ✓ |
+| Wio Tracker L1 1W | ✓¹ | ✓¹ | ✓¹ | — | ✗ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
 | Wio Tracker L1 (e-ink) | ✓¹ | ✓ | ✓¹ | — | ✗ | ✓¹ | ✓¹ | ✓¹ | ✓ |
 | Wio Tracker L2 | ✓ | ✓ | ✓ | — | ✗ | ✓ | ✗ | ✓ | ✓ |
 
@@ -51,11 +52,28 @@ Generated the same way. The other pages say "some boards" and link here.
 | Sharp devboard (ESP32, ESP-NOW) | ✓ | ✓ | — | ✓ |
 | Simpson | — | — | ✓ | — |
 | Wio Tracker L1 (OLED) | ✓ | ✓ | ✓ | ✓ |
+| Wio Tracker L1 1W | ✓ | ✓ | ✓ | ✓ |
 | Wio Tracker L1 (e-ink) | ✓ | ✓ | ✓ | ✓ |
 | Wio Tracker L2 | on the SD card | ✓ | GPS app | ✓ |
 
 ✓² not in every build of the board: the Heltec V3's joystick build has no GPS (its pins are the joystick's).
 <!-- boardspec:features end -->
+
+## Wio Tracker L1 1W
+
+The L1 with a power amplifier. **Flash only the 1W file on it.** The other L1
+files are for another board: different pins, and the power they set the radio to
+can destroy the 1W module.
+
+- **TX power** is what the antenna gets: 9 to 20 dBm, 20 by default. Seeed's
+  [module datasheet](https://files.seeedstudio.com/products/100013283/src/Wio-SX1262-1W%20Wireless%20Module%20Datasheet.pdf)
+  allows more, but a setting too high damages the module, so Solo stays at the
+  limit MeshCore uses until more is tried on real boards.
+- **Never transmit without the antenna**: that too can damage the module.
+- The module is made for 902 to 928 MHz. Its power at 868 MHz isn't specified.
+- There is no **Tools › GPIO**: the L1's GPIO pins belong to the radio here.
+- The Grove connector's 5 V supply is off. A keyboard or sensor there hasn't been
+  tried yet.
 
 ## External keyboard and joystick
 
@@ -64,7 +82,7 @@ same with nothing plugged in.
 
 | Device | CardKB | Wired joystick |
 | ------ | :----: | :------------: |
-| Wio Tracker L1 (OLED / e-ink) | Grove connector | built in |
+| Wio Tracker L1 (OLED / e-ink / 1W) | Grove connector | built in |
 | GAT562 30S Mesh Kit | — | built in |
 | GAT562 Mesh Tracker Pro | — | built in |
 | Heltec V3 / V4 | soldered (below) | soldered (below) |

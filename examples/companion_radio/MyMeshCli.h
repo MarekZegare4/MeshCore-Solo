@@ -465,7 +465,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
   }
   if (strncmp(command, "set tx ", 7) == 0) {
     int p = atoi(&command[7]);
-    if (p < -9 || p > MAX_LORA_TX_POWER) { snprintf(reply, n, "Error, must be -9 to %d", MAX_LORA_TX_POWER); return true; }
+    if (p < MIN_LORA_TX_POWER || p > MAX_LORA_TX_POWER) { snprintf(reply, n, "Error, must be %d to %d", MIN_LORA_TX_POWER, MAX_LORA_TX_POWER); return true; }
     radio_driver.setTxPower(p);
     _prefs.tx_power_dbm = radio_driver.getTxPower();   // what the radio applied (see CMD_SET_RADIO_TX_POWER)
     if (_prefs.tx_apc) applyApc();                       // the new APC ceiling

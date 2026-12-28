@@ -130,12 +130,15 @@ flags are needed together; leave them unset on a bare-SX1262 board.
 | Flag | Meaning |
 | --- | --- |
 | `LORA_TX_POWER=<dBm>` / `MAX_LORA_TX_POWER=<dBm>` | Default and ceiling for the TX power the app/CLI may request. The SX1262 alone tops out at 22; a board with a PA sets these to what the PA really delivers (the GAT562 30S sets 30). |
+| `MIN_LORA_TX_POWER=<dBm>` | The lowest TX power that can be asked for, -9 unless set: with a PA, what is left at the antenna at the SX1262's lowest setting (the L1 1W: 9). |
 | `NUM_PA_POINTS=<n>` + `TX_GAIN_LORA=<g0,g1,…>` | The PA's measured gain in dB for each SX1262 register setting `0 … n-1`. Requesting *X* dBm picks the lowest register setting whose `setting + gain` reaches *X*, clamped at the last entry once the PA saturates — so the reported power matches the radiated one. A request below the PA's floor gain still radiates at that floor, and the value stored/reported back is the power actually applied. |
+
+The L1 1W doesn't use the curve: its module breaks when overdriven, so its radio
+class turns dBm at the antenna into the SX1262's setting and limits it there
+(`variants/wio-tracker-l1-1w/ModulePower.h`, `test/test_wio_1w_power`).
 
 The GAT562 30S uses the vendor-measured 869 MHz curve from
 [meshtastic/firmware#11212](https://github.com/meshtastic/firmware/pull/11212).
-Note the on-device **Settings › Radio › TX Pwr** row is still capped at 22 dBm;
-values above that are set from the phone app or the CLI.
 
 ---
 

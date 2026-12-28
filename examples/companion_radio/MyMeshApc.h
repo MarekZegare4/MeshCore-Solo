@@ -15,7 +15,7 @@
 // we smooth it with an EWMA and step proportionally to the error (capped), with a
 // deadband to avoid hunting. A lost confirmation is an ambiguous signal for power,
 // so we step up gradually and only jump to the ceiling after a short streak.
-#define APC_MIN_DBM          -9     // lower bound (SX126x PA floor)
+#define APC_MIN_DBM   MIN_LORA_TX_POWER   // lower bound (the PA's floor)
 #define APC_TARGET_MARGIN_DB  6.0f  // desired SNR margin above the SF demod floor
 #define APC_DEADBAND_DB       2.0f  // hold while the smoothed margin is within ±this
 #define APC_EWMA_ALPHA        0.4f  // smoothing weight for each SNR sample

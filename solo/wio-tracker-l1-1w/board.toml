@@ -1,0 +1,80 @@
+# Seeed Wio Tracker L1 1W: what the board has and what the Solo build supports.
+# Checked against the build by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
+
+[board]
+name = "Wio Tracker L1 1W"
+vendor = "Seeed Studio"
+variant = "wio-tracker-l1-1w"
+envs = ["WioTrackerL1-1W_companion_solo_dual"]
+sources = ["meshcore-dev/MeshCore variants/wio-tracker-l1-1w (pins; #3248, #4108)", "Wio-SX1262-1W Wireless Module Datasheet, Seeed: files.seeedstudio.com/products/100013283"]
+
+[display]
+status = "supported"
+part = "SH1106 1.3\" 128x64 OLED (I2C 0x3D); brightness = contrast"
+flags = ["DISPLAY_CLASS=SH1106Display"]
+tested = false
+
+[input.joystick]
+status = "supported"
+part = "5-way joystick: up P1.04, down P0.12, left P0.11, right P1.03, press P1.05"
+flags = ["UI_HAS_JOYSTICK=1", "PIN_USER_BTN", "PIN_BUTTON2", "PIN_BUTTON3", "PIN_BUTTON4", "PIN_BUTTON5"]
+tested = false
+
+[input.back]
+status = "supported"
+part = "the user button, P0.08: Back"
+flags = ["PIN_BACK_BTN"]
+tested = false
+
+[sound]
+status = "supported"
+part = "buzzer on P1.00"
+flags = ["PIN_BUZZER=12"]
+compiles = ["src/helpers/ui/buzzer.cpp"]
+tested = false
+
+[vibration]
+status = "absent"
+part = "no motor"
+no_flags = ["PIN_VIBRATION"]
+
+[led]
+status = "skipped"
+part = "user LED on P1.01"
+reason = "the Bluetooth link's blinking is off (LED_BLUE -1): the screen shows the link"
+
+[gps]
+status = "supported"
+part = "L76K GNSS, 9600 baud, standby P1.09"
+flags = ["ENV_INCLUDE_GPS=1", "GPS_BAUD_RATE=9600", "PIN_GPS_STANDBY", "GPS_SKYVIEW"]
+tested = false
+
+[sensors]
+status = "supported"
+part = "environment sensors on the Grove I2C (Wire1), its 5 V supply (P0.13) off; no Tools > GPIO: the L1's pins are the radio's here"
+flags = ["UI_SENSORS_PAGE=1", "ENV_INCLUDE_BME280=1", "ENV_PIN_SDA=PIN_WIRE1_SDA"]
+tested = false
+
+[battery]
+status = "supported"
+part = "divider to P0.31, enabled by P0.04"
+flags = ["PIN_VBAT_READ", "VBAT_ENABLE"]
+tested = false
+
+[storage.flash]
+status = "supported"
+part = "P25Q16H 2 MB QSPI flash: the message history"
+flags = ["QSPIFLASH", "HIST_FLASH"]
+tested = false
+
+[wireless]
+status = "supported"
+part = "nRF52840 Bluetooth LE; no WiFi"
+flags = ["BLE_PIN_CODE"]
+tested = false
+
+[power]
+status = "supported"
+part = "P0.14 supplies the radio and its amplifier, off at power-off; the module at 20 dBm at most (ModulePower.h)"
+flags = ["LORA_PWR_EN", "SX126X_POWER_EN", "MAX_LORA_TX_POWER=20"]
+tested = false
