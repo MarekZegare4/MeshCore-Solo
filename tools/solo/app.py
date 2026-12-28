@@ -10,6 +10,7 @@ those print and ask comes here through say.py.
 
 import contextlib
 import io
+import math
 import os
 import re
 import shlex
@@ -35,6 +36,7 @@ from companion import PORT_GONE, Cli, DeviceError
 from draw import AMBER, BLUE, DIM, FAINT, GREEN, RED, WHITE, clean, clip, pad, paint, width, wrap
 from term import Paste, Term
 from views import Views
+from window import hint_spots
 
 GONE = (DeviceError,) + PORT_GONE
 KINDS = {1: ("●", GREEN, "companion"), 2: ("▲", AMBER, "repeater"), 3: ("■", BLUE, "room"), 4: ("◆", WHITE, "sensor")}
@@ -63,9 +65,9 @@ class Teller(say.Teller):
 
 
 class App(Views):
-    def __init__(self, port=None):
+    def __init__(self, port=None, t=None):
         self.port = port
-        self.t = Term()
+        self.t = t or Term()   # or a window.Window
         self.dev = self.info = None
         self.about = {}
         self.picture = None
@@ -80,24 +82,32 @@ class App(Views):
         cols, rows = self.t.size()
         return cols, max(1, rows - 4)
 
-    def draw(self, title, body, hints, cursor=None, picture=None):
+    def draw(self, title, body, hints, cursor=None, picture=None, spots=(), more=()):
         """title over the body (its lines), the keys below. cursor: (column, line) in the body.
-        picture: (column, line, columns, lines, (w, h, rgb)) over spaces in it."""
+        picture: (column, line, columns, lines, (w, h, rgb)) over spaces in it.
+        spots: (column, line, columns, lines, key) each, what a click there gives in a window.
+        more: lines of keys (as hints) above the last one."""
         cols, rows = self.t.size()
         head = paint(" ▌SOLO▐ ", AMBER, bold=True) + (paint(clean(title), WHITE, bold=True) if title else "")
         on = clean(self.about.get("name", "")) if self.dev else "no device"
         right = paint("■ ", GREEN if self.dev else FAINT) + paint(on, DIM) + " "
         room = cols - width(right)
         lines = [pad(head, room) + right, paint("─" * cols, FAINT)]
-        lines += body[:rows - 4]
-        lines += [""] * (rows - 2 - len(lines))
+        lines += body[:rows - 4 - len(more)]
+        lines += [""] * (rows - 2 - len(more) - len(lines))
+        lines += [hint_line(h) for h in more]
         lines.append(paint("─" * cols, FAINT))
         hints = list(hints)
         while len(hints) > 1 and sum(width(k) + width(what) + 4 for k, what in hints) > cols:
             del hints[-2]   # too narrow for all of them: the way back stays
-        lines.append(" " + "   ".join(paint(k, AMBER) + " " + paint(what, DIM) for k, what in hints))
+        lines.append(hint_line(hints))
+        spots = [(s[0], s[1] + 2, *s[2:]) for s in spots if s[1] < rows - 4]
+        for i, h in enumerate([*more, [], hints]):   # [] is the line between
+            spots += hint_spots(h, rows - 2 - len(more) + i)
+        self.t.title(on if self.dev else "")
         self.t.frame(lines, (cursor[0], cursor[1] + 2) if cursor else None,
-                     (picture[0], picture[1] + 2, *picture[2:]) if picture else None)
+                     (picture[0], picture[1] + 2, *picture[2:]) if picture else None,
+                     spots)
 
     def columns(self, left, right, wide):
         """Two bodies side by side, the left one `wide` columns."""
@@ -122,7 +132,8 @@ class App(Views):
             top = max(0, min(top, len(rows) - room))
             first = at - 1 if at and isinstance(rows[at - 1], str) else at
             top = first if first < top else at - room + 1 if at >= top + room else top
-            out = list_lines(rows, at, top, room, wide, min(labels, wide - 10))
+            where = []
+            out = list_lines(rows, at, top, room, wide, min(labels, wide - 10), where)
             if not can:
                 out = ["", "  " + paint(empty, DIM)]
             self.beside = None
@@ -130,8 +141,14 @@ class App(Views):
                 out = self.columns(out, side(at, cols - wide - 2, room) if can else [], wide + 2)
             self.draw(title, list(head) + out,
                       ([("↑↓", "choose"), ("Enter", enter)] if can and enter else []) + [h for h in hints if can or h[0] not in ("D", "E")] + ([("Esc", esc)] if esc else []),
-                      picture=(wide + 2 + self.beside[0], len(head) + self.beside[1], *self.beside[2:]) if self.beside else None)
+                      picture=(wide + 2 + self.beside[0], len(head) + self.beside[1], *self.beside[2:]) if self.beside else None,
+                      spots=[(1, len(head) + line, wide - 2, 1, ("row", i)) for line, i in where] if can else ())
             k = self.t.key(wait)
+            if isinstance(k, tuple) and k[0] == "row":   # a click: takes the row, one more on it opens; a box is ticked at once
+                was, at = at, k[1]
+                k = " " if " " in keys else "enter" if at == was else None
+                if k is None:
+                    continue
             if k is None:
                 if idle and idle():
                     return "idle", at
@@ -916,14 +933,14 @@ class App(Views):
         beside = self.body_size()[0] >= 90
         rows = [(clean(f.name), datetime.fromtimestamp(seen[f]).strftime("%Y-%m-%d") + ("" if beside else "  " + short(f.parent))) for f in files]
         while True:
-            k, at = self.list(title, rows, keys=["p", "paste"], side=look, hints=[("P", "a path")], enter="take it",
-                              head=["", "  " + paint("Or drop the file on this window.", DIM), ""], empty=f"No {' / '.join(kinds)} files in the usual folders.")
+            k, at = self.list(title, rows, keys=["p", "paste"], side=look, hints=[("P", "another file" if self.t.pick else "a path")], enter="take it",
+                              head=[""] if self.t.pick else ["", "  " + paint("Or drop the file on this window.", DIM), ""], empty=f"No {' / '.join(kinds)} files in the usual folders.")
             if k is None:
                 return None
             if k == "enter":
                 path = files[at]
             else:
-                path = unquoted(k if isinstance(k, Paste) else self.ask("The file's path") or "")
+                path = unquoted(k) if isinstance(k, Paste) else self.t.pick(title, kinds) if self.t.pick else unquoted(self.ask("The file's path") or "")
                 if not path:
                     continue
             if os.path.isfile(path):
@@ -1020,8 +1037,8 @@ class App(Views):
                 while (k := self.t.key(wait)) is not None:
                     wait = 0
                     if isinstance(k, tuple) and mode == "touch":
-                        x = (k[1] - left) * pic[0] // max(wide, 1)
-                        y = (k[2] - 2 - top) * pic[1] // max(len(lines), 1)
+                        x, y = getattr(k, "on", None) or ((k[1] - left) / max(wide, 1), (k[2] - 2 - top) / max(len(lines), 1))
+                        x, y = math.floor(x * pic[0]), math.floor(y * pic[1])
                         if not (0 <= x < pic[0] and 0 <= y < pic[1]):
                             x, y = max(0, min(pic[0] - 1, x)), max(0, min(pic[1] - 1, y))
                             if k[3] == "down":
@@ -1121,7 +1138,12 @@ class App(Views):
 
 
 # ── Small things ──────────────────────────────────────────────────────────────
-def list_lines(rows, at, top, high, wide, labels):
+def hint_line(hints):
+    return " " + "   ".join(paint(k, AMBER) + " " + paint(what, DIM) for k, what in hints)
+
+
+def list_lines(rows, at, top, high, wide, labels, where=None):
+    """where: a list that gets (line, row) of each."""
     out = []
     airy = len(rows) + sum(isinstance(r, str) for r in rows[1:]) <= high   # room for a line before each heading
     lit = draw.STYLED and "\x1b[1m" + draw.fg(WHITE) or ""
@@ -1131,6 +1153,8 @@ def list_lines(rows, at, top, high, wide, labels):
             out.append(" " + paint(clip(rows[i], wide - 2), FAINT, bold=True))
             continue
         label, detail = rows[i]
+        if where is not None:
+            where.append((len(out), i))
         label = pad(label, labels) if detail else clip(label, wide - 5)
         s = f"{label}  {paint(clip(clean(detail), wide - labels - 7), WHITE if i == at else DIM)}" if detail else label
         out.append(paint(" ▌ ", AMBER) + paint(s.replace(draw.RESET, draw.RESET + lit), WHITE, bold=True) if i == at else "   " + s)
@@ -1245,8 +1269,8 @@ def backup_lines(f):
             *(["Encrypted: it opens with its password."] if d.get("encrypted") else [clean(s) for s in inside])]
 
 
-def run(port=None):
-    app = App(port)
+def run(port=None, t=None):
+    app = App(port, t)
     was, say.teller = say.teller, Teller(app)
     try:
         with app.t:

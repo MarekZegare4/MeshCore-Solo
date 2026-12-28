@@ -100,6 +100,8 @@ With [uv](https://docs.astral.sh/uv/) installed, one line starts it:
 uv run https://github.com/MarekZegare4/MeshCore-Solo/releases/latest/download/solo.py
 ```
 
+The same in a window of its own, with rows and keys to click: put `window` after it.
+
 Or download [`solo.py`](https://github.com/MarekZegare4/MeshCore-Solo/releases/latest/download/solo.py) and run `python3 solo.py`: over USB, Python alone is enough.
 
 **No device yet?** *Try a device* runs the firmware on your computer, with an OLED, one button, e-ink or the L2's touch screen (macOS, Linux). It is built from this repository:

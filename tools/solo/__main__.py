@@ -5,6 +5,7 @@ language and console over USB. Started by itself it shows menus to go through
 with the arrow keys; with a command it does that one thing.
 
     uv run tools/solo                              the menus
+    uv run tools/solo window                       the same in a window of their own
     uv run tools/solo backup                       the whole device to solo-backup_<name>_<date>.json
     uv run tools/solo backup -e my-l1.json         encrypted: also the identity key, WiFi and room passwords
     uv run tools/solo restore my-l1.json           all but the key and what is this node's own (--identity, --key)
@@ -63,6 +64,12 @@ def cmd_show(args):
     print("\n".join(draw.track_page(os.path.basename(args.gpx), segs, marks)))
 
 
+def cmd_window(args):
+    import app
+    import window
+    window.run(lambda t: app.run(args.port, t))
+
+
 def parser():
     ap = argparse.ArgumentParser(prog="solo", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", "-p", help="serial port (default: found by itself), or ble, ble:<name> over Bluetooth")
@@ -75,6 +82,8 @@ def parser():
         if port:   # after the command too
             p.add_argument("--port", "-p", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
         return p
+
+    add(sub, "window", cmd_window, "the menus in a window of their own")
 
     p = add(sub, "backup", config.cmd_export, "save the whole device to a file",
             epilog=f"A locked screen's PIN, for the identity key: typed when asked, or ${config.LOCK_PIN_ENV}.")

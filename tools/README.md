@@ -77,6 +77,21 @@ first time. That needs one more package, `bleak`, which uv brings.
   screen and buttons (or the touch screen) of the one you choose, and all of the above works on it ([below](#a-simulated-device)).
 - **Open a GPX**: any trail or route file drawn, with no device at all.
 
+The same menus open in a window of their own, too:
+
+```sh
+uv run solo.py window                        # uv run tools/solo window here
+```
+
+<img src="../docs/solo/img/window-route.png" alt="Solo in its window: a route on its map, with its height profile" width="640">
+
+There a click takes a row and another opens it, the keys at the bottom are
+buttons too, the device's screen has its own pixels, and files are chosen in
+the system's dialog. Text is marked with the mouse; Cmd or Ctrl with C, V, +, -
+and 0 copies, pastes and changes the letters' size. It needs Tk, which comes
+with uv's Python; with another one it may be a package (Debian and Ubuntu:
+`python3-tk`).
+
 Arrows and Enter go through them, Esc goes back, the line at the bottom says
 which keys do what; a file dropped on the window is taken where one is asked
 for. It works in any terminal of today (macOS, Linux, Windows Terminal), 80
@@ -231,7 +246,7 @@ uv run tools/solo lang delete          # English again
 
 `tools/solo` is a folder Python runs as it is: `__main__.py` has the commands,
 `app.py` the menus, `views.py` their larger screens (a conversation, the melody
-and route editors), `term.py` the keys and the screen, `draw.py` the pictures
+and route editors), `term.py` the keys and the screen, `window.py` the same as a window, `draw.py` the pictures
 in characters, `image.py` the real ones, `say.py` what a long job says meanwhile. The work is in
 `config.py` (backup, settings, melodies, waypoints), `route.py`, `trail.py`,
 `chats.py`, `langpack.py`, `screenshot.py`, `sound.py` (a melody played here) and

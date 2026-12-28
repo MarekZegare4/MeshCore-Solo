@@ -15,6 +15,7 @@ import fcntl
 import pty
 import re
 import select
+import shutil
 import struct
 import subprocess
 import sys
@@ -40,6 +41,7 @@ import screenshot
 import sim
 import sound
 import term
+import window
 from sim import SimDevice
 
 SOLO = os.environ.get("SOLO_PROGRAM") or str(ROOT / "tools/solo")   # or the one file tools/onefile.py makes
@@ -1165,6 +1167,37 @@ class RealPictures(unittest.TestCase):
         self.assertTrue(all(len(d) <= 4096 for _, d in parts))
         self.assertEqual([h[-3:] for h, _ in parts], ["m=1"] * (len(parts) - 1) + ["m=0"])
         self.assertEqual(base64.b64decode("".join(d for _, d in parts))[:8], b"\x89PNG\r\n\x1a\n")
+
+
+class InAWindow(ToolsTest):
+    """window.py: the menus drawn by Tk instead of a terminal."""
+
+    def drive(self, d, touch):
+        write_gpx(self.tmp / "walk.gpx", ROUTE)
+        # No screen on a server: one that nobody sees.
+        x = ["xvfb-run", "-a"] if sys.platform == "linux" and not os.environ.get("DISPLAY") and shutil.which("xvfb-run") else []
+        r = subprocess.run([*x, sys.executable, str(ROOT / "test/tools/window_driver.py"), d.port, touch, str(self.tmp / "walk.gpx")],
+                           capture_output=True, text=True, timeout=120)
+        if r.returncode == 77:
+            self.skipTest(r.stdout.strip())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_clicked_through(self):
+        self.drive(self.device(filled=True), "no")
+
+    def test_a_touch_screen(self):
+        self.drive(self.device(program=ROOT / ".pio/build/sim_device_l2/program"), "yes")
+
+    def test_a_line_taken_apart(self):
+        with mock.patch.multiple(draw, STYLED=True, DEPTH=1 << 24):
+            line = draw.paint(" ▌ ", (1, 2, 3)) + "Żółw  idzie " + draw.paint("███▌", (4, 5, 6), bold=True) + "e\u0301"
+        self.assertEqual(window.runs(line), [(1, 1, "▌", (1, 2, 3), None, False), (3, 11, "Żółw  idzie", draw.WHITE, None, False),
+                                             (15, 3, "███", (4, 5, 6), None, True), (18, 1, "▌", (4, 5, 6), None, True),
+                                             (19, 1, "e\u0301", draw.WHITE, None, False)])
+
+    def test_keys_to_click(self):
+        self.assertEqual(window.hint_spots([("↑↓", "choose"), ("Enter", "open"), ("+ -", "zoom"), ("A-G", "a note"), ("C", "connect")], 9),
+                         [(1, 9, 1, 1, "up"), (2, 9, 1, 1, "down"), (13, 9, 10, 1, "enter"), (26, 9, 1, 1, "+"), (28, 9, 1, 1, "-"), (50, 9, 9, 1, "c")])
 
 
 class Pictures(unittest.TestCase):

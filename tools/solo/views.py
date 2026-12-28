@@ -173,8 +173,8 @@ class Views:
         try:
             while True:
                 cols, rows = self.body_size()
-                help_lines = key_lines(self.TUNE_KEYS, cols - 2)
-                high = max(5, rows - 5 - len(help_lines))
+                more = key_rows(self.TUNE_KEYS, cols - 2)
+                high = max(5, rows - 5 - len(more))
                 here = notes[sel] if sel < len(notes) else None
                 row = self.ROLL.index((here["o"], here["p"])) if here and here["p"] else self.near(notes, sel)
                 low = max(0, min(len(self.ROLL) - high, row - high // 2)) if len(self.ROLL) > high else 0
@@ -206,8 +206,7 @@ class Views:
                     paint("–".ljust(wide) if i < len(notes) and not notes[i]["p"] else " " * wide, WHITE if i == lit else AMBER) for i in grid))
                 body.append(paint(" 1/ ", FAINT) + paint("│", FAINT) + "".join(
                     paint((str(4 << notes[i]["d"]) if i < len(notes) else "+" if i == len(notes) else "").ljust(wide), WHITE if i == lit else DIM) for i in grid))
-                body += [""] * (rows - len(body) - len(help_lines)) + help_lines
-                self.draw(f"Melodies › Melody {slot}", body, [("Space", "stop" if play_from else "play"), ("Enter", "put it on the device"), ("Esc", "leave")])
+                self.draw(f"Melodies › Melody {slot}", body, [("Space", "stop" if play_from else "play"), ("Enter", "put it on the device"), ("Esc", "leave")], more=more)
                 k = self.t.key(0.04 if play_from else None)
                 said = "" if k is not None else said
                 if k is None or k == "resize":
@@ -344,10 +343,10 @@ class Views:
                     kept, off = route.pick_points(pts, max(2, count), ranked, pins)
                     line = [pts[i] for i in kept]
                 cols, rows = self.body_size()
-                help_lines = key_lines([("↑↓←→", "move the point"), ("Enter", "leave it there")] if moving else self.ROUTE_KEYS, cols - 2)
+                more = key_rows([("↑↓←→", "move the point"), ("Enter", "leave it there")] if moving else self.ROUTE_KEYS, cols - 2)
                 has = sum(p[2] is not None for p in pts) > 1
                 low = 5 if has and rows >= 20 else 0
-                high = rows - low - 2 - len(help_lines)
+                high = rows - low - 2 - len(more)
                 w, h = cols * 2, (high - (high > 5 and cols > 30)) * 4
                 lat, lon, ele = pts[sel]
                 x, y = view.at(lat, lon, w, h)
@@ -361,8 +360,8 @@ class Views:
                 body += draw.track_map([line], cols, high, [*marks, (lat, lon, "", "◎" if not moving else "✛", WHITE)], view)
                 if low:
                     body += [" " + s for s in draw.height_or_speed([pts], cols - 2, low)]
-                self.draw("Routes › edit", body + help_lines,
-                          [("Enter", "leave it there"), ("Esc", "put it back")] if moving else ([("Enter", "send to the device")] if info else [("S", "save as GPX")]) + [("Esc", "leave")])
+                self.draw("Routes › edit", body,
+                          [("Enter", "leave it there"), ("Esc", "put it back")] if moving else ([("Enter", "send to the device")] if info else [("S", "save as GPX")]) + [("Esc", "leave")], more=more)
                 k = self.t.key()
                 if k != "resize":
                     said = ""
@@ -464,13 +463,14 @@ class Views:
             self.t.mouse(False)
 
 
-def key_lines(keys, cols):
-    """What the keys do, in as few lines as they take."""
-    out, line = [], ""
+def key_rows(keys, cols):
+    """The keys' hints, in as few lines as they take."""
+    out, used = [[]], 1
     for k, what in keys:
-        item = paint(k, AMBER) + " " + paint(what, DIM)
-        if line and width(line) + 3 + width(item) > cols:
-            out.append(line)
-            line = ""
-        line += ("   " if line else " ") + item
-    return out + [line]
+        wide = width(k) + 1 + width(what)
+        if out[-1] and used + wide > cols:
+            out.append([])
+            used = 1
+        out[-1].append((k, what))
+        used += wide + 3
+    return out

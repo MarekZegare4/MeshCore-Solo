@@ -85,14 +85,21 @@ class Term:
         """Clicks as ("mouse", column, row, "down" / "drag" / "up"), from 0."""
         self.write("\x1b[?1002h\x1b[?1006h" if on else "\x1b[?1006l\x1b[?1002l")
 
+    # ── Only a window has these (window.py) ──
+    pick = None   # the system's file dialog
+
+    def title(self, name):
+        pass
+
     # ── Out ──
     def size(self):
         """(columns, rows)"""
         return shutil.get_terminal_size((80, 24))
 
-    def frame(self, lines, cursor=None, picture=None):
+    def frame(self, lines, cursor=None, picture=None, spots=()):
         """The whole screen: only the lines that changed go out. cursor: (column, row) of a field's.
-        picture: (column, row, columns, rows, (w, h, rgb)), over spaces of the lines."""
+        picture: (column, row, columns, rows, (w, h, rgb)), over spaces of the lines.
+        spots: what can be clicked, a window's only."""
         cols, rows = self.size()
         lines = [draw.clip(s, cols) for s in lines[:rows]]
         lines += [""] * (rows - len(lines))

@@ -186,6 +186,8 @@ the settings, the clock, the backup and back (the same files), the melody and
 route editors, trails and routes drawn on a map with their height profile,
 waypoints, the device's screen live (a real picture in iTerm2, kitty, WezTerm and
 VS Code's terminal, characters elsewhere), the console; and the nodes around on a map.
+With `window` after it (`uv run solo.py window`) the same opens in a window of its own,
+to click through as well.
 **Try a device** runs the firmware on the computer, with no device at all (only
 from the repository, whose sources it needs). A
 command after it does one thing, for a script: `uv run solo.py backup -e`, `trail saved -o hike.gpx`,
