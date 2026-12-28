@@ -47,6 +47,7 @@ build flag it needs.
 | --- | --- | --- | --- | --- | --- |
 | Channels, direct, rooms | yes | yes | yes | yes | yes, one screen with sections |
 | Opens on the first unread, "New" line | yes | yes | yes | yes | yes |
+| Unread kept across a restart | with Keep messages (`HIST_FLASH`) | same | same | same | with an SD card |
 | Bubbles | 2-line boxes | whole text | whole text | whole text | whole text |
 | History kept | 48 ch / 32 DM in memory; up to 2500 on flash (`HIST_FLASH`) on [some boards](../hardware.md#features-only-some-boards-have) | same | same | same | 256 / 128 in memory, all on SD (`HIST_ARCHIVE`) |
 | One conversation deleted (messages, contact or channel, both) | yes | yes | yes | yes | yes |

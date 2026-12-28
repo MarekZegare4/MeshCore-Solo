@@ -59,6 +59,7 @@ class CardHistory : public ::testing::Test {
 protected:
   std::unique_ptr<MessageHistory> h;
   std::unique_ptr<histstore::SdArchive> card;
+  std::unique_ptr<DmUnreadTable> unread;
   void SetUp() override {
     std::filesystem::remove_all(SD_ROOT);
     std::filesystem::create_directories(SD_ROOT);
@@ -76,7 +77,8 @@ protected:
   void start() {
     h.reset(new MessageHistory());
     card.reset(new histstore::SdArchive());
-    card->restore(*h);
+    unread.reset(new DmUnreadTable());
+    card->restore(*h, *unread);
     h->setArchive(card.get());
   }
   void dm(const uint8_t* key, const char* text) { h->addDMMsg(key, false, text, ++rtc_clock.now); }
@@ -226,4 +228,56 @@ TEST_F(CardHistory, WithoutACardTheRingsAreAllThereIs) {
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
+}
+
+// ── What's unread (UnreadKeep.h) ───────────────────────────────────────────
+
+TEST_F(CardHistory, StaysUnreadAcrossARestart) {
+  h->addChannelMsg(1, "a: 1", false, ++rtc_clock.now);
+  h->addChannelMsg(1, "a: 2", false, ++rtc_clock.now);
+  unread->onIncoming(KEY_A);
+  dm(KEY_A, "x");
+  unread->onRoomPost(1);
+  g_mock_millis += SdArchive::UNREAD_DELAY_MS;
+  card->saveUnread(*h, *unread);
+  start();   // the power cut
+  EXPECT_EQ(2, h->chUnread(1));
+  EXPECT_EQ(1, unread->get(*h, KEY_A));
+  EXPECT_EQ(1, unread->rooms());
+
+  h->setChUnread(1, 0);
+  unread->clear(KEY_A);
+  unread->clearRooms();
+  card->saveUnread(*h, *unread, true);   // a shutdown doesn't wait
+  start();
+  EXPECT_EQ(0, h->chUnread(1));
+  EXPECT_EQ(0, unread->get(*h, KEY_A));
+  EXPECT_EQ(0, unread->rooms());
+}
+
+TEST_F(CardHistory, EveryConversationsCountFits) {
+  for (int i = 0; i < MAX_GROUP_CHANNELS; i++) {
+    channel(i, "ch", 0x20 + i);
+    h->addChannelMsg(i, "a: 1", false, ++rtc_clock.now);
+  }
+  uint8_t key[PUB_KEY_SIZE] = {};
+  for (int i = 0; i < DmUnreadTable::SIZE; i++) {
+    key[0] = i + 1;
+    unread->onIncoming(key);
+    dm(key, "x");
+  }
+  unread->onRoomPost(1);
+  card->saveUnread(*h, *unread, true);
+  start();
+  EXPECT_EQ(MAX_GROUP_CHANNELS, h->getTotalChannelUnread());
+  EXPECT_EQ(+DmUnreadTable::SIZE, unread->total(*h));
+  EXPECT_EQ(1, unread->rooms());
+}
+
+TEST_F(CardHistory, TheHistoryDeletedTakesTheCounts) {
+  h->addChannelMsg(0, "a: 1", false, ++rtc_clock.now);
+  card->saveUnread(*h, *unread, true);
+  ASSERT_EQ(2, files());
+  card->clearAll();
+  EXPECT_EQ(0, files());
 }

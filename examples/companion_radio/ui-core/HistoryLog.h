@@ -14,7 +14,8 @@
 // - Every file commit erases one of its directory's two blocks, and those stay
 //   put: nothing moves them to spread the wear. So a segment gets a directory
 //   of its own, and dropping it lets a later one land on other blocks. A commit
-//   here is one batch, so the two blocks see at most the segment's record count.
+//   here is one batch (and the unread counts beside it), so the two blocks see a
+//   few times the segment's record count at most.
 // - A commit happens only on close, so a power cut mid-batch (the L1's switch
 //   gives no warning) leaves the log as it was before the batch.
 //
@@ -46,11 +47,16 @@
 // in its place once read back whole. A cut before that is settled at the next
 // start (settleRewrite()).
 //
+// What's unread (UnreadKeep.h) is a small file, ROOT/<kind><n>/u, in the
+// newest segment of each log: written with a batch when the counts changed,
+// so its commits wear that segment's blocks, not one place for good.
+//
 // Settings > Messages > Delete after hides what's older in the log at once;
 // the ring's go within the hour, and the flash is freed a whole segment at a
 // time, once the newest record in it is that old.
 
 #include "Every.h"
+#include "UnreadKeep.h"
 #include "../LongTask.h"
 
 class HistoryLog : public HistArchive {
@@ -62,9 +68,10 @@ public:
   static const uint32_t PRUNE_EVERY_MS = 3600000;
   static const int      PAGE = 12;
 
-  void begin(NodePrefs* prefs, MessageHistory* history) {
+  void begin(NodePrefs* prefs, MessageHistory* history, DmUnreadTable* dm_unread) {
     _prefs = prefs;
     _history = history;
+    _dm_unread = dm_unread;
     DataStore* ds = the_mesh.getDataStore();
 #if defined(ESP32)
     _fs = ds ? ds->getPrimaryFS() : nullptr;
@@ -83,6 +90,7 @@ public:
     if (_on) {
       scan();
       restore();
+      restoreUnread();
     } else if (_fs && hasLog()) {
       scan();   // kept as it is; turned on again, new messages go after it
     }
@@ -121,6 +129,7 @@ public:
       if (on) touch(); else _dirty = false;
       setOffMark(!on);
     }
+    noteRead();
     if (_dirty && (int32_t)(millis() - _due) >= 0) flush(false);
     if (_on && _next_prune.due(PRUNE_EVERY_MS)) {
       if (const uint32_t cut = cutoff()) _history->expire(cut);   // the ring's too: they'd be gone after a restart
@@ -129,7 +138,7 @@ public:
     }
   }
 
-  void onShutdown() { if (_dirty && _prefs->msg_keep) flush(true); }
+  void onShutdown() { noteRead(); if (_dirty && _prefs->msg_keep) flush(true); }
 
   // Settings > Messages > Delete history: the log and the rings.
   void erase() {
@@ -275,6 +284,8 @@ private:
     char     kind;
     uint32_t first, last;
     uint16_t in_last;
+    uint32_t unread_seg;    // the segment whose u is the newest (0: none), and what it says
+    uint32_t unread_hash;
   };
   struct Spot { uint32_t seg, pos; };   // a place in a log; seg 0: before its start
 
@@ -326,8 +337,84 @@ private:
     _unsaved = 0;
     bool more = flushCh(all);
     if (flushDm(all)) more = true;
+    if (!saveUnread(_ch) || !saveUnread(_dm)) more = true;
     MESH_DEBUG_PRINTLN("HistoryLog: flush %lu ms", (unsigned long)(millis() - t0));
     if (more) touch();
+  }
+
+  // ── What's unread ──────────────────────────────────────────────────────────
+  static void unreadPath(const Log& l, uint32_t seg, char* out, size_t n) {
+    snprintf(out, n, "%s/%c%lu/u", ROOT, l.kind, (unsigned long)seg);
+  }
+  // False: it couldn't be written (the flash full); tried with the next flush.
+  bool saveUnread(Log& l) {
+    if (!l.last) return true;   // nothing kept: nothing to count
+    UnreadRows u;
+    // Those still waiting to be saved aren't the log's to count.
+    if (l.kind == 'c') {
+      u.fromChannels(*_history, [this](int slot) {
+        int n = 0;
+        for (int j = 0; j < _history->chHistCount(); j++) {
+          const ChHistEntry& e = _history->chAtPos(_history->chHistPosNewest(j));
+          if (e.ch_idx == slot && e.arc_id > _ch_done && strncmp(e.text, "Me: ", 4) != 0) n++;
+        }
+        return n;
+      });
+    } else {
+      u.fromDms(*_history, *_dm_unread, [this](const uint8_t* prefix) {
+        int n = 0;
+        for (int j = 0; j < _history->dmHistCount(); j++) {
+          const DmHistEntry& e = _history->dmAtPos(_history->dmHistPosNewest(j));
+          if (memcmp(e.prefix, prefix, 4) == 0 && e.arc_id > _dm_done && !e.outgoing) n++;
+        }
+        return n;
+      });
+    }
+    const uint32_t hash = u.hash();
+    if (l.unread_seg ? hash == l.unread_hash && (l.unread_seg == l.last || !u.n) : !u.n) return true;
+    char p[24];
+    if (u.n) {
+      if (!haveRoom(2 * blockSize())) return false;
+      unreadPath(l, l.last, p, sizeof(p));
+      if (l.unread_seg == l.last) _fs->remove(p);   // the nRF52's opens at the end
+      File f = openAppend(p);
+      const bool ok = f && f.write((const uint8_t*)&u, u.size()) == (size_t)u.size();
+      if (f) f.close();
+      if (!ok) { _fs->remove(p); l.unread_seg = 0; return false; }
+    }
+    if (l.unread_seg && (!u.n || l.unread_seg != l.last)) {   // the one before: gone, or all read
+      unreadPath(l, l.unread_seg, p, sizeof(p));
+      _fs->remove(p);
+      freed();
+    }
+    l.unread_seg = u.n ? l.last : 0;
+    l.unread_hash = hash;
+    return true;
+  }
+  // Something read since the last look: the counts are saved too.
+  void noteRead() {
+    if (!_on) return;
+    const uint16_t read = _history->unreadChanges() + _dm_unread->changes();
+    if (read != _read) { _read = read; touch(); }
+  }
+  void restoreUnread() {
+    for (Log* l : { &_ch, &_dm }) {
+      for (uint32_t seg = l->last; seg && seg >= l->first; seg--) {
+        char p[24];
+        unreadPath(*l, seg, p, sizeof(p));
+        if (!_fs->exists(p)) continue;
+        if (l->unread_seg) { _fs->remove(p); freed(); continue; }   // a cut kept the older one too
+        UnreadRows u;
+        File f = openRead(p);
+        const int got = f ? (int)f.read((uint8_t*)&u, sizeof(u)) : 0;
+        if (f) f.close();
+        l->unread_seg = seg;
+        if (!u.ok(got)) { l->unread_hash = 0; continue; }
+        l->unread_hash = u.hash();
+        if (l == &_ch) u.toChannels(*_history); else u.toDms(*_dm_unread);
+      }
+    }
+    _read = _history->unreadChanges() + _dm_unread->changes();
   }
 
   // A write that fails (the flash full) is tried again with the next flush:
@@ -399,7 +486,7 @@ private:
     const int text_len = (int)strnlen(text, MSG_TEXT_BUF - 1);
     const uint32_t bytes = sizeof(Rec) + pathBytes(path_len) + text_len + 1;
     const bool new_seg = !w.f && (!l.last || l.in_last >= segRecords(l));
-    if (!haveRoom(bytes + (new_seg ? 3 * blockSize() : 0), w)) return false;   // a segment: its directory and file
+    if (!haveRoom(bytes + (new_seg ? 3 * blockSize() : 0))) return false;   // a segment: its directory and file
     if (!w.f) {
       if (!l.last || l.in_last >= segRecords(l)) nextSegment(l);
       char p[24];
@@ -464,7 +551,7 @@ private:
     DataStore* ds = the_mesh.getDataStore();
     if (ds) ds->bulkFreed(_fs);
   }
-  bool haveRoom(uint32_t need, const Writer&) {
+  bool haveRoom(uint32_t need) {
     DataStore* ds = the_mesh.getDataStore();
     if (!ds) return true;
     need += blockSize();   // a block more as it crosses into the next
@@ -643,6 +730,8 @@ private:
   void dropSegment(const Log& l, uint32_t seg) {
     char p[24];
     tempPath(l, seg, p, sizeof(p));
+    if (_fs->exists(p)) _fs->remove(p);
+    unreadPath(l, seg, p, sizeof(p));
     if (_fs->exists(p)) _fs->remove(p);
     filePath(l, seg, p, sizeof(p));
     _fs->remove(p);
@@ -1009,11 +1098,13 @@ private:
 
   NodePrefs*      _prefs = nullptr;
   MessageHistory* _history = nullptr;
+  DmUnreadTable*  _dm_unread = nullptr;
   FILESYSTEM*     _fs = nullptr;
   bool     _on = false, _dirty = false;
   uint32_t _due = 0;
   Every _next_prune;
   uint8_t  _unsaved = 0;
+  uint16_t _read = 0;   // the counts' changes() last seen
   uint32_t _newest = 0;   // the newest timestamp in the log
   uint32_t _seq = 0, _ch_done = 0, _dm_done = 0;   // arc_id: the last given, the last saved
   Log      _ch = { 'c', 0, 0, 0 };

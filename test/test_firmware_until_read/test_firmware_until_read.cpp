@@ -124,4 +124,28 @@ TEST_F(UntilReadTest, TheOpenConversationOnADarkScreen) {
   cli("open home");
 }
 
+// Unread from before a restart (UnreadKeep.h): the app never got those, so
+// its taking every message that waits for it doesn't mark them read; what came
+// since it does.
+TEST_F(UntilReadTest, TheAppReadsOnlyWhatItWasGiven) {
+  uint8_t prefix[4];
+  memcpy(prefix, ann.key(), 4);
+  ann.dm("before the restart");
+  family.say("Bob", "here too");
+  ASSERT_EQ(core.dmUnread(prefix), 1);
+  ASSERT_EQ(core.history.chUnread(4), 1);
+  core.dm_unread.clear(prefix);
+  core.dm_unread.restore(prefix, 1, false);
+  core.history.setChUnread(4, 0);
+  core.history.restoreChUnread(4, 1, false);
+  core.onQueueSizeChanged(0);
+  EXPECT_EQ(core.dmUnread(prefix), 1);
+  EXPECT_EQ(core.history.chUnread(4), 1);
+  ann.dm("and now");
+  family.say("Bob", "and now");
+  core.onQueueSizeChanged(0);
+  EXPECT_EQ(core.dmUnread(prefix), 0);
+  EXPECT_EQ(core.history.chUnread(4), 0);
+}
+
 FIRMWARE_TEST_MAIN()

@@ -2909,6 +2909,44 @@ def t_chats(d, out):
     return f"{len(convs)} conversations, the newest of {min(5, len(convs))} read whole"
 
 
+@test("unread-restart", needs_reboot=True)
+def t_unread_restart(d, out):
+    """What is unread stays unread over a restart, and what was read stays read (UnreadKeep.h): a
+    channel's kept messages marked by a hook, its own count put back. Nothing is sent."""
+    if not d.knows("unread x"):
+        raise Skip("no test hooks")
+    if d.cli.run("get messages.keep") == "> Off":
+        raise Skip("Keep messages is off")
+
+    def channels():
+        got = {}
+        for k in range(60):
+            r = d.cli.get(f"hist list {k}")
+            if r == "end":
+                break
+            f = r.split("|")
+            if f[0] == "ch":
+                got[f[1]] = (int(f[-3]), int(f[-2]))
+        return got
+    was = channels()
+    ch = next((c for c, (count, _) in was.items() if count >= 2), None)
+    if ch is None:
+        raise Skip("no channel with two messages")
+    before = was[ch][1]
+    try:
+        check(d.cli.get(f"unread {ch} 2") == "2", "the hook didn't leave two unread")
+        d.reboot()
+        n = channels()[ch][1]
+        check(n >= 2, f"2 left unread, {n} after a restart")   # one more may have come
+        d.cli.get(f"unread {ch} 0")
+        d.reboot()
+        n = channels()[ch][1]
+        check(n < 2, f"all read, {n} unread after a restart")
+    finally:
+        d.cli.get(f"unread {ch} {before}")
+    return f"2 of channel {ch}'s messages unread after a restart, none after they were read"
+
+
 # ── Flashing ─────────────────────────────────────────────────────────────────
 
 def pio_env(release):

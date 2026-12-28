@@ -167,7 +167,7 @@ private:
 inline int File::read(uint8_t* buf, size_t n) {
   if (!*this || _h->dir) return -1;
   size_t k = _h->pos < _h->data.size() ? std::min(n, _h->data.size() - _h->pos) : 0;
-  memcpy(buf, _h->data.data() + _h->pos, k);
+  if (k) memcpy(buf, _h->data.data() + _h->pos, k);
   _h->pos += (uint32_t)k;
   return (int)k;
 }
@@ -178,7 +178,7 @@ inline size_t File::write(const uint8_t* buf, size_t n) {
   if (budget >= 0) budget -= (long)k;
   if (k < n) _h->erred = true;
   _h->data.resize(std::max<size_t>(_h->data.size(), _h->pos + k));
-  memcpy(_h->data.data() + _h->pos, buf, k);
+  if (k) memcpy(_h->data.data() + _h->pos, buf, k);
   _h->pos += (uint32_t)k;
   return k;
 }

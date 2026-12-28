@@ -33,6 +33,7 @@
 //                              an ESP32's internal RAM, not its PSRAM)
 //   lastdm                     the newest direct message, "> <in/out>,<prefix hex>,<ack 0-3>,<text>"
 //   lastch                     the newest channel post, "> <channel>,<text>"
+//   unread <channel> <n>       that many of the channel's newest left unread, "> <unread>"
 //   loops                      since the last ask: "> <loop passes a second>,<busy %>,<seconds>"
 //   rxps [0|1|2]               RX power save off / for every node / for v1.16+ only, as the
 //                              radio runs it (not saved); alone: "> <set>,<armed>,<asleep %>,
@@ -1346,6 +1347,13 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     if (h.chHistCount() == 0) { snprintf(reply, n, "> none"); return true; }
     const ChHistEntry& e = h.chAtPos(h.chHistPosNewest(0));
     snprintf(reply, n, "> %d,%s", (int)e.ch_idx, e.text);
+    return true;
+  }
+  if (!strncmp(cmd, "unread ", 7)) {
+    int ch = -1, k = 0;
+    if (sscanf(cmd + 7, "%d %d", &ch, &k) != 2 || k < 0 || k > 99) { snprintf(reply, n, "Error, unread <channel> <n>"); return true; }
+    core.history.setChUnread(ch, (uint8_t)k);
+    snprintf(reply, n, "> %d", (int)core.history.chUnread(ch));
     return true;
   }
   if (!strncmp(cmd, "target ", 7)) {

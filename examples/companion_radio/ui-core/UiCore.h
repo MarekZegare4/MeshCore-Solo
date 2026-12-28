@@ -82,7 +82,7 @@ public:
 #endif
     waypoints.begin(&locator);   // loads /waypoints
 #ifdef HIST_FLASH
-    history_log.begin(prefs, &history);
+    history_log.begin(prefs, &history, &dm_unread);
 #endif
   }
 
@@ -276,8 +276,8 @@ public:
   // ── Unread ────────────────────────────────────────────────────────────────
   // Messages waiting in the companion-app offline queue (0 = the app synced).
   int     msgCount() const                        { return _queue_len; }
-  int     roomUnread() const                      { return _room_unread; }
-  void    clearRoomUnread()                       { _room_unread = 0; }
+  int     roomUnread() const                      { return dm_unread.rooms(); }
+  void    clearRoomUnread()                       { dm_unread.clearRooms(); }
   // DM unread, clamped to what the DM ring still holds.
   int     dmUnreadTotal() const                   { return dm_unread.total(history); }
   uint8_t dmUnread(const uint8_t* pub_key) const  { return dm_unread.get(history, pub_key); }
@@ -289,7 +289,7 @@ public:
   // A key or a touch: someone is there. True when a sound that repeats until
   // read was on: what plays of it is the frontend's to stop.
   bool    userInput() { return until_read.input(millis()); }
-  void    markAllRead() { until_read.stop(); _room_unread = 0; dm_unread.clearAll(); history.clearAllChannelUnread(); }
+  void    markAllRead() { until_read.stop(); dm_unread.clearRooms(); dm_unread.clearAll(); history.clearAllChannelUnread(); }
   // One conversation deleted, kept copies too. False: not all of it could be
   // (MessageHistory::deleteDms).
   bool    deleteMessages(const uint8_t* pub_key) { clearDMUnread(pub_key); return history.deleteDms(pub_key); }
@@ -511,7 +511,11 @@ public:
 
   void onQueueSizeChanged(int msgcount) override {
     _queue_len = msgcount;
-    if (msgcount == 0) markAllRead();   // the app drained the queue: nothing is unread any more
+    if (msgcount == 0) {   // the app drained the queue: read there
+      until_read.stop();
+      dm_unread.appRead();
+      history.appReadChannels();
+    }
   }
 
   void onACKRecv(uint32_t ack_crc) override { history.markDmDelivered(ack_crc); }
@@ -551,7 +555,7 @@ public:
     // Only chats and rooms have a conversation on the device: text from a
     // repeater or sensor would ring with nothing to open (the app still gets it).
     if (from.type != ADV_TYPE_CHAT && from.type != ADV_TYPE_ROOM) return;
-    if (from.type == ADV_TYPE_ROOM && _room_unread < _queue_len) _room_unread++;
+    if (from.type == ADV_TYPE_ROOM) dm_unread.onRoomPost(_queue_len);
     if (from.type == ADV_TYPE_CHAT) dm_unread.onIncoming(from.id.pub_key);   // before the ring insert below
     UiEvent& ev = pushMessageArrived(from.type == ADV_TYPE_ROOM ? UIEventType::roomMessage : UIEventType::contactMessage,
                                      from.name, -1);
@@ -1026,6 +1030,5 @@ private:
   NodePrefs*  _prefs = nullptr;
   SensorManager* _sensors = nullptr;
   int _queue_len = 0;     // last onQueueSizeChanged()
-  int _room_unread = 0;
   uint8_t _gps_holds = 0;   // GpsHold bits
 };

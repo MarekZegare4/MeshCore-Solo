@@ -64,7 +64,7 @@ sets of functions over the settings that both frontends call.
 
 | Subject | Files |
 | --- | --- |
-| Messages | `MessageHistory.h` (in RAM: delivery, resends, unread), `HistoryLog.h` (on flash, `HIST_FLASH`), `DmUnreadTable.h`, `MessageText.h` (placeholders, quick messages) |
+| Messages | `MessageHistory.h` (in RAM: delivery, resends, unread), `HistoryLog.h` (on flash, `HIST_FLASH`), `DmUnreadTable.h`, `UnreadKeep.h` (the unread counts across a restart), `MessageText.h` (placeholders, quick messages) |
 | Channels, contacts, rooms | `ChannelControl.h`, `ContactControl.h`, `Favourites.h`, `RoomSessions.h`, `AdminSession.h` (remote admin) |
 | Nodes and paths | `NearbyModel.h` (the Nodes list), `NameSearch.h` (a node by a part of its name), `PathEditor.h` (a route to a node, traced), `PingEngine.h`, `NodeStatus.h` (its battery, uptime and sensors, asked for), `Neighbours.h` (whom a repeater hears, asked for), `HopRoute.h`, `PacketFlow.h`, `SignalMeter.h` |
 | Position and course | `CourseEngine.h`, `Compass.h` with `MagCal.h`, `CompassView.h`, `GpsAverager.h`, `EtaTracker.h` |

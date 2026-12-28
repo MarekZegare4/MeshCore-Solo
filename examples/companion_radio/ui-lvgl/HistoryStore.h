@@ -22,11 +22,15 @@
 // puts the newest entries back) and holds far more than the ring, which the
 // conversation view pages through (UITask::refreshThread).
 //
+// What's unread is in unread.bin beside them (UnreadKeep.h), written a few
+// seconds after the counts change.
+//
 // Plain stdio on /sdcard: the same code runs in the sim (Emscripten's MEMFS).
 
 #include "SdRoot.h"
 #include "../TextFit.h"
 #include "../ui-core/Every.h"
+#include "../ui-core/UnreadKeep.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -39,6 +43,7 @@ namespace histstore {
 
 static const char* const ROOT = SD_ROOT "/meshcore";
 static const char* const DIR_PATH = SD_ROOT "/meshcore/history";
+static const char* const UNREAD_PATH = SD_ROOT "/meshcore/history/unread.bin";
 static const uint32_t MAGIC   = 0x5453484D;   // "MHST"
 static const uint16_t VERSION = 1;
 
@@ -192,11 +197,25 @@ public:
     return false;
   }
 
+  // ── What's unread ────────────────────────────────────────────────────────
+  static const uint32_t UNREAD_DELAY_MS = 5000;
+  // Every pass of the loop. now: at a shutdown.
+  void saveUnread(const MessageHistory& hist, const DmUnreadTable& dms, bool now = false) {
+    if (!now && !_next_unread.due(UNREAD_DELAY_MS)) return;
+    UnreadRows u;
+    u.fromChannels(hist, [](int) { return 0; });
+    u.fromDms(hist, dms, [](const uint8_t*) { return 0; });
+    const uint32_t hash = u.hash();
+    if (hash == _unread_hash || !ready()) return;
+    if (FILE* f = cardfile::begin(UNREAD_PATH))
+      if (cardfile::finish(f, UNREAD_PATH, fwrite(&u, u.size(), 1, f) == 1)) _unread_hash = hash;
+  }
+
   // ── After a reboot ───────────────────────────────────────────────────────
   // Puts the newest entries back in the RAM ring, as many as it holds, in
   // time order across all conversations. Channels that no longer exist are
   // skipped; a channel's entries get its current slot.
-  void restore(MessageHistory& hist) {
+  void restore(MessageHistory& hist, DmUnreadTable& dms) {
     if (!ready()) return;
     migrateKeys();
     uint32_t keys[MAX_GROUP_CHANNELS];
@@ -208,6 +227,12 @@ public:
     }
     restoreKind<ChHistEntry>(hist, 'c', MessageHistory::CH_HIST_MAX, keys, have);
     restoreKind<DmHistEntry>(hist, 'd', MessageHistory::DM_HIST_MAX, keys, have);
+    if (FILE* f = fopen(UNREAD_PATH, "rb")) {
+      UnreadRows u;
+      const int got = (int)fread(&u, 1, sizeof(u), f);
+      fclose(f);
+      if (u.ok(got)) { u.toChannels(hist); u.toDms(dms); _unread_hash = u.hash(); }
+    }
   }
 
   // ── Settings > Storage ───────────────────────────────────────────────────
@@ -222,6 +247,8 @@ public:
   void clearAll() {
     if (!ready()) return;
     forEachFile([](const char* path, char) { drop(path); });
+    remove(UNREAD_PATH);
+    _unread_hash = UnreadRows().hash();
   }
 
 private:
@@ -254,6 +281,9 @@ private:
   uint32_t _days = 0, _cut = 0;
   Every    _next_sweep;
   void sweepEnd() { free(_sweep); _sweep = nullptr; }
+
+  Every    _next_unread;
+  uint32_t _unread_hash = UnreadRows().hash();   // what the card's file says (no file: nothing unread)
 
   bool     _ok = false, _tried = false;
   uint32_t _last_try = 0;

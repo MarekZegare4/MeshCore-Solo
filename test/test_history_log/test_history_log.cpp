@@ -105,6 +105,7 @@ protected:
   Adafruit_LittleFS fs;
   NodePrefs prefs;
   std::unique_ptr<MessageHistory> hist;
+  std::unique_ptr<DmUnreadTable> dms;
   std::unique_ptr<HistoryLog> log;
 
   void SetUp() override {
@@ -126,8 +127,9 @@ protected:
   void start() {
     if (log) log->pageEnd();
     hist.reset(new MessageHistory());
+    dms.reset(new DmUnreadTable());
     log.reset(new HistoryLog());
-    log->begin(&prefs, hist.get());
+    log->begin(&prefs, hist.get(), dms.get());
   }
   void restart() {
     log->onShutdown();
@@ -765,4 +767,167 @@ TEST_F(Log, APowerCutBeforeASaveLeavesTheLogAsItWas) {
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
+}
+
+// ── What's unread (UnreadKeep.h) ───────────────────────────────────────────
+
+class Unread : public Log {
+protected:
+  // Received with no one looking at the conversation.
+  void post(int slot, const char* text) {
+    hist->addChannelMsg(slot, text, false, ++rtc_clock.now);
+    log->loop();
+  }
+  void dm(const uint8_t* key, const char* text) {
+    dms->onIncoming(key);
+    hist->addDMMsg(key, false, text, ++rtc_clock.now);
+    dms->afterInsert(*hist);
+    log->loop();
+  }
+  // How many files of counts the flash holds.
+  int files() {
+    int n = 0;
+    for (const char* kind : {"c", "d"})
+      for (int s = 1; s < 200; s++) n += fs.file(std::string("/h/") + kind + std::to_string(s) + "/u") != nullptr;
+    return n;
+  }
+};
+
+TEST_F(Unread, StaysUnreadAcrossARestart) {
+  post(0, "a: 1");
+  post(1, "a: 2");
+  post(1, "a: 3");
+  dm(KEY_A, "x");
+  dm(KEY_B, "y");
+  dm(KEY_B, "z");
+  dms->onRoomPost(1);
+  restart();
+  EXPECT_EQ(1, hist->chUnread(0));
+  EXPECT_EQ(2, hist->chUnread(1));
+  EXPECT_EQ(1, dms->get(*hist, KEY_A));
+  EXPECT_EQ(2, dms->get(*hist, KEY_B));
+  EXPECT_EQ(1, dms->rooms());
+  EXPECT_EQ(2, files());
+}
+
+TEST_F(Unread, WhatWasReadIsReadAfterAPowerCut) {
+  post(1, "a: 1");
+  dm(KEY_A, "x");
+  tick(HistoryLog::SAVE_DELAY_MS);
+  start();   // no shutdown
+  ASSERT_EQ(1, hist->chUnread(1));
+  ASSERT_EQ(1, dms->get(*hist, KEY_A));
+  hist->setChUnread(1, 0);
+  dms->clear(KEY_A);
+  tick(1);
+  tick(HistoryLog::SAVE_DELAY_MS);
+  EXPECT_EQ(0, files()) << "all read: nothing to keep";
+  start();
+  EXPECT_EQ(0, hist->chUnread(1));
+  EXPECT_EQ(0, dms->get(*hist, KEY_A));
+}
+
+TEST_F(Unread, FollowsTheChannelToAnotherSlotAndGoesWithIt) {
+  post(0, "a: 1");
+  post(1, "a: 2");
+  log->onShutdown();
+  setChannel(5, "#hike", 0x22);
+  the_mesh.channels[1] = ChannelDetails{};
+  the_mesh.channels[0] = ChannelDetails{};
+  start();
+  EXPECT_EQ(1, hist->chUnread(5));
+  EXPECT_EQ(1, hist->getTotalChannelUnread());
+}
+
+// The last ones not saved yet: after a power cut they aren't there, and the
+// count is of those that are.
+TEST_F(Unread, OnlyKeptMessagesAreCounted) {
+  prefs.ch_no_save = 1ULL << 1;
+  post(0, "a: 1");
+  post(1, "a: not saved");
+  hist->addDMMsg(KEY_A, true, "mine", ++rtc_clock.now, 1234, 60000);   // waits for its ACK
+  dm(KEY_A, "after it");
+  tick(HistoryLog::SAVE_DELAY_MS);
+  start();
+  EXPECT_EQ(1, hist->chUnread(0));
+  EXPECT_EQ(0, hist->chUnread(1));
+  EXPECT_EQ(0, dms->get(*hist, KEY_A));
+}
+
+TEST_F(Unread, MoreThanTheRingHoldsIsStillSaid) {
+  for (int i = 0; i < CH_RING + 5; i++) post(0, n("a: ", i).c_str());
+  ASSERT_TRUE(hist->chUnreadOverflow(0));
+  const int held = hist->chUnread(0);
+  restart();
+  EXPECT_EQ(held, hist->chUnread(0));
+  EXPECT_TRUE(hist->chUnreadOverflow(0));
+}
+
+// One file a log, in its newest segment, however long it goes on; and nothing
+// written when nothing changed.
+TEST_F(Unread, TheCountsMoveOnWithTheLog) {
+  for (int i = 0; i < 200; i++) {
+    post(0, n("a: ", i).c_str());
+    hist->setChUnread(0, 0);
+    if (i % 10 == 0) post(1, n("b: ", i).c_str());
+    if (i % 10 == 9) { tick(1); tick(HistoryLog::SAVE_DELAY_MS); EXPECT_EQ(1, files()) << i; }
+  }
+  const int left = hist->chUnread(1);
+  start();
+  EXPECT_EQ(left, hist->chUnread(1));
+  hist->setChUnread(1, 0);
+  restart();
+  EXPECT_EQ(0, files());
+}
+
+// Cut between the new file and the old one's removal.
+TEST_F(Unread, AnOlderFileLeftBehindIsNeverRead) {
+  post(0, "a: 1");
+  log->onShutdown();
+  std::string first;
+  for (int s = 1; s < 60 && first.empty(); s++) {
+    const std::string p = "/h/c" + std::to_string(s) + "/u";
+    if (fs.file(p)) first = p;
+  }
+  ASSERT_FALSE(first.empty());
+  const auto old = *fs.file(first);
+  for (int i = 0; i < 45; i++) post(0, n("a: ", i).c_str());   // into the next segment
+  hist->setChUnread(0, 3);
+  log->onShutdown();
+  ASSERT_EQ(nullptr, fs.file(first));
+  { File f = fs.open(first.c_str(), FILE_O_WRITE); f.write(old.data(), old.size()); f.close(); }
+  ASSERT_EQ(2, files());
+  start();
+  EXPECT_EQ(3, hist->chUnread(0));
+  EXPECT_EQ(1, files());
+  hist->setChUnread(0, 0);
+  restart();
+  EXPECT_EQ(0, hist->chUnread(0));
+}
+
+TEST_F(Unread, ADamagedFileCountsNothing) {
+  post(0, "a: 1");
+  log->onShutdown();
+  { File f = fs.open("/h/c1/u", FILE_O_WRITE); f.write((const uint8_t*)"zz", 2); f.close(); }
+  start();
+  EXPECT_EQ(0, hist->chUnread(0));
+  post(0, "a: 2");
+  restart();
+  EXPECT_EQ(1, hist->chUnread(0));
+}
+
+TEST_F(Unread, CountsThatDidntFitAreTriedAgain) {
+  post(0, "a: 1");
+  post(0, "a: 2");
+  tick(HistoryLog::SAVE_DELAY_MS);
+  hist->setChUnread(0, 1);
+  fs.failWritesAfter(0);
+  tick(1);
+  tick(HistoryLog::SAVE_DELAY_MS);
+  EXPECT_EQ(0, files());
+  fs.failWritesAfter(-1);
+  tick(HistoryLog::SAVE_DELAY_MS);
+  start();
+  EXPECT_EQ(range("a: ", 1, 2), chTexts(0));
+  EXPECT_EQ(1, hist->chUnread(0));
 }

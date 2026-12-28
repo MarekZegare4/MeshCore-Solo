@@ -199,7 +199,10 @@ public:
     if (path && path_len_packed) capturePath(_hist[pos].path_len, _hist[pos].path, path, path_len_packed);
     else _hist[pos].path_len = 0;
 
-    if (!viewing && !own_message && _ch_unread[ch_idx] < 99) _ch_unread[ch_idx]++;
+    if (!viewing && !own_message) {
+      if (_ch_unread[ch_idx] < 99) _ch_unread[ch_idx]++;
+      _ch_kept &= ~(1ULL << ch_idx);
+    }
 #ifdef HIST_ARCHIVE
     if (_arc) _arc->chAppend(_hist[pos]);
 #endif
@@ -325,12 +328,28 @@ public:
   }
   void setChUnread(int ch, uint8_t v) {
     if (ch < 0 || ch >= MAX_GROUP_CHANNELS) return;
+    if (_ch_unread[ch] != v) _unread_changes++;
     _ch_unread[ch] = v;
     if (v == 0) _ch_unread_overflow[ch] = false;
   }
+  // Across a restart (UnreadKeep.h): the count as it was before it.
+  void restoreChUnread(int ch, uint8_t v, bool more) {
+    if (ch < 0 || ch >= MAX_GROUP_CHANNELS) return;
+    _ch_unread[ch] = v;
+    _ch_unread_overflow[ch] = more;
+    _ch_kept |= 1ULL << ch;
+  }
+  // As DmUnreadTable::appRead().
+  void appReadChannels() {
+    for (int i = 0; i < MAX_GROUP_CHANNELS; i++)
+      if (!(_ch_kept >> i & 1)) setChUnread(i, 0);
+  }
+  // Goes up when something is read (a message coming in is told by itself).
+  uint16_t unreadChanges() const { return _unread_changes; }
   void clearAllChannelUnread() {
     memset(_ch_unread, 0, sizeof(_ch_unread));
     memset(_ch_unread_overflow, 0, sizeof(_ch_unread_overflow));
+    _unread_changes++;
   }
   int  getTotalChannelUnread() const {
     // Same clamp as chUnread(), but counting ring occupancy for every channel
@@ -583,8 +602,9 @@ public:
   void setArchive(HistArchive* a) { _arc = a; }
 
   // Put back an entry kept in the archive (after a reboot), oldest first: no
-  // unread count, no archive write; a delivery still waiting is settled as
-  // plain "sent" (its ACK timer didn't survive the reboot).
+  // unread count (UnreadKeep.h puts that back), no archive write; a delivery
+  // still waiting is settled as plain "sent" (its ACK timer didn't survive the
+  // reboot).
   void restoreCh(const ChHistEntry& in) {
     int pos;
     if (_hist_count < CH_HIST_MAX) { pos = (_hist_head + _hist_count) % CH_HIST_MAX; _hist_count++; }
@@ -696,6 +716,9 @@ private:
   int _hist_head, _hist_count;
   uint8_t _ch_unread[MAX_GROUP_CHANNELS];
   bool    _ch_unread_overflow[MAX_GROUP_CHANNELS];
+  uint64_t _ch_kept = 0;   // bit per channel: all its unread is from before the restart
+  static_assert(MAX_GROUP_CHANNELS <= 64, "_ch_kept has a bit per channel");
+  uint16_t _unread_changes = 0;
 
   DmHistEntry _dm_hist[DM_HIST_MAX];
   int _dm_hist_head, _dm_hist_count;

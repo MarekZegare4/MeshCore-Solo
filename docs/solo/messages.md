@@ -18,7 +18,10 @@ channels and rooms it also names the sender.
 
 A conversation with unread messages opens on the first of them, under a
 **New** line, so you read down to the newest. With nothing unread it opens
-at the newest.
+at the newest. Where the messages survive a restart (**Keep messages** on, or
+the Wio Tracker L2 with an SD card), so does what is unread. The phone app
+connecting marks as read the messages it takes over; those left unread from
+before a restart it was never given, so they stay unread until you open them.
 
 **Enter** on a message opens it full screen; **Left / Right** there pages to the
 older and newer one.

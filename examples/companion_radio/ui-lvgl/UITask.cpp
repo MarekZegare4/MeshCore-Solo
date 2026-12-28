@@ -241,7 +241,7 @@ void UITask::begin(DisplayDriver* display_drv, SensorManager* sensors, NodePrefs
     s_archive.setKeep(histstore::KEEP[hk >= 0 && hk < histstore::KEEP_COUNT ? hk : histstore::KEEP_DEFAULT]);
     int lc = lvport::loadLiveCap();
     mapview::s_live_cache.setLimit((uint64_t)mapview::LIVE_CAP_MB[lc >= 0 && lc < mapview::LIVE_CAP_COUNT ? lc : mapview::LIVE_CAP_DEFAULT] << 20);
-    s_archive.restore(_core->history);
+    s_archive.restore(_core->history, _core->dm_unread);
     _core->history.setArchive(&s_archive);
   }
   trailJournalRestore();   // a trail cut off by a restart or a flat battery
@@ -352,6 +352,7 @@ void UITask::loop() {
   otaTick();           // so does a firmware update
   coverageTick();      // and a coverage upload
   if (_prefs && s_archive.loop(_core->history, NodePrefs::contactExpiryDays(_prefs->msg_expire))) _thread_dirty = true;
+  s_archive.saveUnread(_core->history, _core->dm_unread);
   trailJournalTick();   // the live trail's copy on the card, once a minute
   routeImportTick();   // a GPX read in the background goes to its slot
   themeRestartTick();  // a theme set from the console, asleep or not
@@ -593,6 +594,7 @@ void UITask::shutdown(bool restart) {
   s_prefs_dirty_ms = s_prefs_save_at = 0;
   saveBeforeShutdown();
   keepTrail();
+  s_archive.saveUnread(_core->history, _core->dm_unread, true);
 #if BATT_LEARN
   if (!restart) _core->battLearnOnPowerOff();   // a restart keeps the run, to go on
 #endif

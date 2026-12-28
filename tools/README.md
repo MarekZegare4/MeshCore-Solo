@@ -380,6 +380,7 @@ failed, so it can stand in a script.
 | `tuning` | GET/SET_TUNING_PARAMS against rxdelay and af, put back through the CLI (a float: no round trip by bytes). |
 | `other-params` | SET_OTHER_PARAMS, SET_AUTOADD_CONFIG and SET_PATH_HASH_MODE, each read back and put back. |
 | `chats` | hist list / hist <conv> <j> / hist read: the conversations the configurator's Chats tab reads (no send: that goes on air). |
+| `unread-restart` | `--reboot`: What is unread stays unread over a restart, and what was read stays read (UnreadKeep.h): a channel's kept messages marked by a hook, its own count put back. Nothing is sent. |
 <!-- hwtest:tests end -->
 
 After them `memory`, on a test build: the free heap at the end against the
