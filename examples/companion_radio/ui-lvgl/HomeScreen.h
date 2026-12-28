@@ -944,7 +944,8 @@ void UITask::homeMapLoop() {
   using namespace home::mini;
   if (!s_area || home::s_touching) return;
   if (s_next_fit.due(5000)) {
-    if (homeMapFit()) homeMapLayout();
+    const bool found = mapview::availableNow() || mapview::s_cache.unreadDue();
+    if (homeMapFit() || found) homeMapLayout();
   }
   if (mapview::pollTiles()) homeMapLayout();
   if (!s_pending || mapview::s_cache.busy()) return;

@@ -298,16 +298,19 @@ void UITask::begin(DisplayDriver* display_drv, SensorManager* sensors, NodePrefs
 
 MyMesh::Listener* UITask::meshListener() { return _core; }
 
-// The USER button's hold: sound on / off (leaves Auto, as the Sound page's
-// On / Off would).
+// The USER button's hold: sound on / off, out of Auto and back to it.
 void UITask::toggleMute() {
 #ifdef PIN_BUZZER
   if (!_prefs) return;
-  bool on = _buzzer.isQuiet();   // muted now, however (mode, Auto, quiet hours): sound on
-  soundctl::setMode(_prefs, _buzzer, on ? soundctl::MODE_ON : soundctl::MODE_OFF, isClientConnected());
+  soundctl::toggle(_prefs, _buzzer, isClientConnected());
   prefsSave();
+  const bool on = !_buzzer.isQuiet();
   if (on) _buzzer.playForced(soundctl::MEL_VOLUME);
-  if (!_asleep) { showToast(on ? TR("Sound on") : TR("Sound off"), 1200); refreshStatusBar(); }
+  if (!_asleep) {
+    if (soundctl::mode(_prefs) == soundctl::MODE_AUTO) showToast(on ? TR("Auto") : TR("Auto, silent"), 1200);
+    else showToast(on ? TR("Sound on") : TR("Sound off"), 1200);
+    refreshStatusBar();
+  }
 #endif
 }
 
@@ -322,6 +325,7 @@ void UITask::loop() {
   if (lvport::s_mirror && millis() - lvport::s_mirror_ms > 60000) {   // the live view gone
     lvport::shotBufsFree();
   }
+  lvport::netTick();     // WiFi off once its connections have closed
   lvport::deleteDue();   // screens and popups closed last pass, asleep or not
   pollConnection();
   drainCoreEvents();

@@ -42,7 +42,7 @@ enum Mode : uint8_t { MODE_ON, MODE_OFF, MODE_AUTO, MODE_COUNT };
 
 static uint8_t mode(const NodePrefs* p) {
   if (!p) return MODE_ON;
-  if (p->buzzer_auto) return MODE_AUTO;
+  if (p->buzzer_auto == 1) return MODE_AUTO;
   return p->buzzer_quiet ? MODE_OFF : MODE_ON;
 }
 static const char* modeLabel(uint8_t m) {
@@ -85,6 +85,23 @@ static void setMode(NodePrefs* p, genericBuzzer& b, uint8_t m, bool connected) {
   if (m != MODE_AUTO) p->buzzer_quiet = m == MODE_OFF;
   s_quiet_override = s_quiet_now;   // a choice made during quiet hours wins until they end
   b.quiet(wantQuiet(p, connected));
+}
+
+// A quick switch (the side button's hold, the quick panel's tile): silent <->
+// sounding. Out of Auto it is remembered (buzzer_auto 2), and the next one
+// goes back to Auto -- also when that leaves things as they are now. The
+// caller saves the prefs.
+static void toggle(NodePrefs* p, genericBuzzer& b, bool connected) {
+  if (!p) return;
+  const bool was_auto = mode(p) == MODE_AUTO;
+  if (p->buzzer_auto == 2) {
+    setMode(p, b, MODE_AUTO, connected);
+    s_quiet_override = false;   // quiet hours as Auto left them
+    b.quiet(wantQuiet(p, connected));
+    return;
+  }
+  setMode(p, b, b.isQuiet() ? MODE_ON : MODE_OFF, connected);
+  if (was_auto) p->buzzer_auto = 2;
 }
 
 // From the loop: Auto follows the app connection, quiet hours the clock.

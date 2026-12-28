@@ -341,6 +341,7 @@ failed, so it can stand in a script.
 | `storage-room` | The room the history, routes, saved trail and language pack may take (StorageMap.h), beside what's held for the contacts and settings: counted whole (a walk of the filesystem), then kept, so a history flush doesn't count it again. |
 | `contacts-prune` | Settings > Contacts > Prune now on a long list: 100 contacts last heard long ago removed in one job ("Please wait" and a bar past a second), saved before it answers, well inside the watchdog's 30 s. The device's own contacts are never pruned: with any of them due, it's skipped. |
 | `map-layers` | (L2) The map's layers from the card's /sdcard/layers.txt (map/MapLayers.h), written with the built-in ones when it isn't there. |
+| `wifi-off` | (L2) WiFi switched off with the map's connection still open and data waiting in it, then used again: v2.5.0 crashed there. This computer is the tile server, so both must be on one network. |
 | `lang-pack` | A language pack (Polish, made from po/pl.po) put on: the screen in it, the console English; then the device as it was (its own pack made again from its .po). |
 | `screenshot` | The screen over USB as a PNG, not all black. |
 | `live-view` | The screen as the configurator's live view asks for it (2.6): "nothing changed" while it stays put, a colour screen's frames as what changed since the last; each the same picture as a whole one asked for beside it. |

@@ -194,6 +194,7 @@ static void task(void* arg) {
       if (r > 0) sent++; else refused++;
     }
   }
+  lvport::netLetGo();   // the connection is closed by now
   free(buf);
   if (!net_err && s_nfiles > 1 && !refused) textfit::fmt(s_msg, sizeof(s_msg), TRP("Sent %d file", "Sent %d files", sent), sent);
   s_state = net_err || refused ? FAILED : DONE;
@@ -254,8 +255,10 @@ void UITask::coverageStartTask() {
   using namespace covup;
   s_state = UPLOADING;
   // Idle priority, as the firmware update (OtaScreen.h) and the tile fetch.
+  lvport::netHold();
   if (xTaskCreatePinnedToCore(task, "covup", 12288, &_core->coverage, tskIDLE_PRIORITY, &s_task, 0) != pdPASS) {
     s_task = nullptr;
+    lvport::netLetGo();
     textfit::copy(s_msg, sizeof(s_msg), TR("Out of memory (upload task)"));
     s_state = FAILED;
   }

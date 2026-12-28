@@ -238,6 +238,30 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     for (int i = 0; i < k && o < n; i++) o += snprintf(reply + o, n - o, "%s%s", i ? "|" : "", mapview::layer(i).name);
     return true;
   }
+  // The map's own fetcher and the WiFi under it: "net on" (joins the saved network), "net get
+  // <url>", "net off"; "net": "> <radio on>,<connected>,<a fetch: 0 in flight, 1 done, -n failed;
+  // idle: 0>,<bytes of the last one>,<connections open>".
+  if (!strncmp(command, "net", 3) && (!command[3] || command[3] == ' ')) {
+    const char* a = command[3] ? command + 4 : "";
+    if (!strcmp(a, "on")) {
+      char ssid[33], pass[65];
+      if (!lvport::wifiAllowed() || !lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) { snprintf(reply, n, "Error, no WiFi saved or WiFi off"); return true; }
+      lvport::netBegin(ssid, pass);
+      snprintf(reply, n, "OK");
+    } else if (!strcmp(a, "off")) {
+      lvport::netEnd();
+      snprintf(reply, n, "OK");
+    } else if (!strncmp(a, "get ", 4)) {
+      snprintf(reply, n, lvport::fetchStart(a + 4) == 1 ? "OK" : "Error, busy");
+    } else {
+      size_t len = 0;
+      const int got = lvport::fetchPoll();
+      if (got == 1) lvport::fetchData(len);
+      snprintf(reply, n, "> %d,%d,%d,%u,%d", WiFi.getMode() != WIFI_OFF, lvport::netState() == lvport::NET_UP, got, (unsigned)len, (int)lvport::s_net_users);
+      if (got) lvport::fetchRelease();
+    }
+    return true;
+  }
   if (!strcmp(command, "sdbench")) { sdbench::run(reply, n); return true; }   // SdBench.h
   if (!strncmp(command, "tilebench", 9)) { sdbench::tiles(reply, n, atoi(command + 9)); return true; }   // [zoom]
 #endif

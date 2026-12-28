@@ -232,6 +232,14 @@ static int  s_mark_count = 0;
 static int  s_mark_prev = 0;   // during a rebuild: how many the last one left, reused where unchanged
 static int  s_drag = 0;   // px moved in the current press: a drag isn't a tap
 static bool s_available = false;   // provider has data; checked when the map opens, not per frame
+// Found missing then: looked for again every few seconds while a map is on the
+// screen (the card may not have answered). True when it's there now. Without a
+// mounted card nothing is tried: that blocks the loop.
+static bool availableNow() {
+  static Every next;
+  if (s_available || !next.due(5000) || !lvport::storageMounted()) return false;
+  return s_available = s_provider->available();
+}
 static double s_left = 0, s_top = 0;   // world px (at the current zoom) of the view's top-left
 static lv_obj_t* s_cells[GRID_COLS * GRID_ROWS];   // clip each grid tile (a magnified parent overflows)
 
@@ -1157,6 +1165,7 @@ void UITask::mapLoop() {
     rebuildMapMarkers();
     layoutMap();
   }
+  if (mapview::availableNow()) layoutMap();
   if (navTrailSync()) layoutMap();   // a new trail point: the line keeps up with you
   navPollAveraging();
   if (_next_nav_bar.due(1000)) {

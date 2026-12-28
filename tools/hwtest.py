@@ -30,15 +30,18 @@ Screenshots and a report go to .pio/hwtest/<board>-<time>/.
 import argparse
 import datetime
 import glob
+import http.server
 import json
 import math
 import os
 import plistlib
 import re
+import socket
 import struct
 import subprocess
 import sys
 import signal
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -1056,6 +1059,72 @@ def t_map_layers(d, out):
     check(1 <= count <= 12 and len(names) == count, f"{count} layers: {names}")
     check(shown < count, f"layer {shown} shown of {count}")
     return f"{count} layers from the card: {', '.join(names)}"
+
+
+@test("wifi-off")
+def t_wifi_off(d, out):
+    """(L2) WiFi switched off with the map's connection still open and data waiting in it, then used
+    again: v2.5.0 crashed there. This computer is the tile server, so both must be on one network."""
+    need_hooks(d)
+    if not re.match(r"^> \d", d.cli.run("net")):
+        raise Skip("no map fetcher (not an L2)")
+    body = b"x" * 3000
+
+    class Tile(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            self.wfile.flush()
+            time.sleep(0.5)   # the tile is taken by now: this stays unread in its connection
+            self.wfile.write(b"y" * 4000)
+
+        def log_message(self, *a):
+            pass
+
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:   # sends nothing: which address is ours
+        s.connect(("192.0.2.1", 9))
+        here = s.getsockname()[0]
+    srv = http.server.ThreadingHTTPServer(("", 0), Tile)
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def state():
+        return [int(x) for x in d.cli.get("net").split(",")]
+
+    def until(what, ok, secs):
+        end = time.time() + secs
+        while time.time() < end:
+            st = state()
+            if ok(st):
+                return st
+            time.sleep(0.3)
+        return None
+
+    try:
+        for turn in range(3):
+            r = d.cli.run("net on")
+            if r.startswith("Error"):
+                raise Skip(r)
+            if not until("on", lambda s: s[1], 30):
+                raise Skip("the saved network isn't in range")
+            check(d.cli.run(f"net get http://{here}:{srv.server_port}/{turn}") == "OK", "the fetch didn't start")
+            got = until("tile", lambda s: s[2], 40)
+            check(got, "no answer")
+            if got[2] != 1 and turn == 0:
+                raise Skip(f"this computer can't be reached from the device ({got[2]}): another network, a firewall?")
+            check(got[2] == 1 and got[3] == len(body), f"turn {turn + 1}: {got}")
+            time.sleep(1.5)
+            check(d.cli.run("net off") == "OK", "net off")
+            off = until("off", lambda s: not s[0], 10)
+            check(off and off[4] == 0, f"the radio stayed on: {state()}")
+        return "3 times off and on again"
+    finally:
+        d.cli.run("net off")
+        srv.shutdown()
 
 
 @test("lang-pack")

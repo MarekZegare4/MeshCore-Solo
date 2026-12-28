@@ -4,6 +4,7 @@
 
 #include "../firmware/Traces.h"
 #include "../firmware/Touch.h"
+#include "../fixtures/blue_tile_jpg.h"
 #include "SimMainBoard.h"
 #include "SimSensorManager.h"
 #include "../firmware/Walks.h"
@@ -1014,6 +1015,81 @@ TEST(LvglScreens, TheDaylight) {
     });
     if (HasFatalFailure()) return;
   }
+}
+
+// ── Tiles on the card ─────────────────────────────────────────────────────────
+
+namespace {
+
+// Tiles round Kraków at z13, each this file.
+const std::string TILES = std::string(SD_ROOT) + "/maps";
+void tilesOnCard(const uint8_t* d, size_t n) {
+  for (int x = 4546; x <= 4554; x++) {
+    const std::string dir = TILES + "/13/" + std::to_string(x);
+    std::filesystem::create_directories(dir);
+    for (int y = 2770; y <= 2781; y++) std::ofstream(dir + "/" + std::to_string(y) + ".png", std::ios::binary).write((const char*)d, n);
+  }
+}
+void readable(bool on) {
+  for (const auto& e : std::filesystem::recursive_directory_iterator(TILES))
+    if (e.is_regular_file()) std::filesystem::permissions(e.path(), on ? std::filesystem::perms::owner_all : std::filesystem::perms::none);
+}
+// How many of the screen's points are this tile's blue.
+int blue() {
+  int n = 0;
+  for (const uint16_t c : display.px) n += (c >> 11) < 8 && (c & 31) > 22;
+  return n;
+}
+
+}  // namespace
+
+TEST(LvglScreens, AJpegTileInItsColours) {
+  with("jpeg tile", [] {
+    tilesOnCard(BLUE_TILE_JPG, sizeof(BLUE_TILE_JPG));
+    openScreen("map@50.06143,19.93658,13");
+    pass(3000, 20);
+    shot("jpeg-tile");
+    EXPECT_GT(blue(), 30000);
+  });
+}
+
+// The card not read for a moment (too many files open): the tiles are there
+// all the same, and come once it can be.
+TEST(LvglScreens, ATileTheCardDidntGiveIsAskedForAgain) {
+  if (geteuid() == 0) GTEST_SKIP() << "root reads any file";
+  with("unread tile", [] {
+    tilesOnCard(BLUE_TILE_JPG, sizeof(BLUE_TILE_JPG));
+    readable(false);
+    openScreen("map@50.06143,19.93658,13");
+    pass(3000, 20);
+    ASSERT_LT(blue(), 5000);
+    readable(true);
+    pass(10000, 20);
+    EXPECT_GT(blue(), 30000);
+  });
+}
+
+// The map's folder not found as the page was built: Home and the map look again.
+TEST(LvglScreens, AMapThatTurnsUpIsShown) {
+  with("map turns up", [] {
+    cli("fakegps 50.061430,19.936580,219");
+    std::filesystem::remove_all(TILES);
+    openScreen("home");
+    swipe(280, 120, 60, 120);   // the page after the clock
+    ASSERT_TRUE(there("No map on the SD card"));
+    tilesOnCard(BLUE_TILE_JPG, sizeof(BLUE_TILE_JPG));
+    pass(12000, 20);
+    shot("home-map-found");
+    EXPECT_FALSE(there("No map on the SD card"));
+
+    std::filesystem::remove_all(TILES);
+    openScreen("map@50.06143,19.93658,13");
+    ASSERT_TRUE(there("No map on the SD card"));
+    tilesOnCard(BLUE_TILE_JPG, sizeof(BLUE_TILE_JPG));
+    pass(12000, 20);
+    EXPECT_FALSE(there("No map on the SD card"));
+    EXPECT_GT(blue(), 30000);
+  });
 }
 
 // ── Map areas ─────────────────────────────────────────────────────────────────

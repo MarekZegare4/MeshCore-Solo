@@ -1205,4 +1205,43 @@ TEST(Sound, QuietHours) {
   EXPECT_FALSE(soundctl::tick(p.get(), b, true, day)) << "nothing changed";
 }
 
+// The quick switch (the quick panel's tile, the button's hold) out of Auto and
+// back to it, an app connected or not, by day and in quiet hours.
+TEST(Sound, AQuickMuteGoesBackToAuto) {
+  std::unique_ptr<NodePrefs> p(new NodePrefs());
+  genericBuzzer b;
+  const uint32_t day = 1800000000u / 86400 * 86400;
+  soundctl::applyMode(p.get(), b, false, day);
+  for (const bool app : { false, true }) {
+    soundctl::setMode(p.get(), b, soundctl::MODE_AUTO, app);
+    EXPECT_EQ(b.isQuiet(), app);
+    soundctl::toggle(p.get(), b, app);
+    EXPECT_EQ(soundctl::mode(p.get()), app ? soundctl::MODE_ON : soundctl::MODE_OFF);
+    EXPECT_EQ(b.isQuiet(), !app);
+    soundctl::toggle(p.get(), b, app);
+    EXPECT_EQ(soundctl::mode(p.get()), soundctl::MODE_AUTO);
+    EXPECT_EQ(b.isQuiet(), app);
+  }
+  soundctl::setMode(p.get(), b, soundctl::MODE_ON, false);   // without Auto: on and off, as before
+  soundctl::toggle(p.get(), b, false);
+  EXPECT_EQ(soundctl::mode(p.get()), soundctl::MODE_OFF);
+  soundctl::toggle(p.get(), b, false);
+  EXPECT_EQ(soundctl::mode(p.get()), soundctl::MODE_ON);
+  soundctl::setMode(p.get(), b, soundctl::MODE_AUTO, false);   // chosen by hand meanwhile: Auto is forgotten
+  soundctl::toggle(p.get(), b, false);
+  soundctl::setMode(p.get(), b, soundctl::MODE_ON, false);
+  soundctl::toggle(p.get(), b, false);
+  soundctl::toggle(p.get(), b, false);
+  EXPECT_EQ(soundctl::mode(p.get()), soundctl::MODE_ON);
+
+  p->quiet_hours = 1; p->quiet_from = 22; p->quiet_to = 7;
+  soundctl::setMode(p.get(), b, soundctl::MODE_AUTO, false);
+  soundctl::tick(p.get(), b, false, day + 23 * 3600);
+  ASSERT_TRUE(b.isQuiet());
+  soundctl::toggle(p.get(), b, false);
+  EXPECT_FALSE(b.isQuiet());
+  soundctl::toggle(p.get(), b, false);
+  EXPECT_TRUE(b.isQuiet()) << "quiet hours again";
+}
+
 FIRMWARE_TEST_MAIN()

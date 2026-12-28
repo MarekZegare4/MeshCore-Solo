@@ -131,7 +131,7 @@ static void install(HTTPClient& http, NetworkClientSecure& tls) {
 
 static void task(void*) {
   mbedtls_platform_set_calloc_free(lvport::tlsCalloc, heap_caps_free);   // TLS buffers in PSRAM
-  {
+  {   // the connection is closed at its end, and only then let go of
     NetworkClientSecure tls;
     tls.setCACertBundle(ota_crt_bundle_start, ota_crt_bundle_end - ota_crt_bundle_start);
     tls.setHandshakeTimeout(20);
@@ -142,6 +142,7 @@ static void task(void*) {
     http.setUserAgent("MeshCore-Solo-OTA");
     if (s_job == 1) check(http, tls); else install(http, tls);
   }
+  lvport::netLetGo();
   s_task = nullptr;
   vTaskDelete(nullptr);
 }
@@ -150,8 +151,10 @@ static bool startTask() {
   s_state = s_job == 1 ? CHECKING : INSTALLING;
   // Idle priority, as the tile fetch (LvglPort.h): HTTPClient only yields
   // with delay(0), which at priority 1 starves IDLE0 into a watchdog reset.
+  lvport::netHold();
   if (xTaskCreatePinnedToCore(task, "ota", 12288, nullptr, tskIDLE_PRIORITY, &s_task, 0) != pdPASS) {
     s_task = nullptr;
+    lvport::netLetGo();
     fail(TR("Out of memory (update task)"));
     return false;
   }

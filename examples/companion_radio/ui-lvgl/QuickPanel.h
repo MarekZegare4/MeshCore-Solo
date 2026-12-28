@@ -355,11 +355,10 @@ void UITask::quickPanelTile(int t, bool hold) {
     case T_GPS:   if (_core->gpsAvailable()) setGps(!_core->gpsEnabled()); break;
     case T_SOUND:
 #ifdef PIN_BUZZER
-      if (_prefs) {   // as the side button's hold: on / off, leaving Auto
-        const bool on = _buzzer.isQuiet();
-        soundctl::setMode(_prefs, _buzzer, on ? soundctl::MODE_ON : soundctl::MODE_OFF, isClientConnected());
+      if (_prefs) {   // as the side button's hold
+        soundctl::toggle(_prefs, _buzzer, isClientConnected());
         prefsSave();
-        if (on) _buzzer.playForced(soundctl::MEL_VOLUME);
+        if (!_buzzer.isQuiet()) _buzzer.playForced(soundctl::MEL_VOLUME);
       }
 #endif
       break;

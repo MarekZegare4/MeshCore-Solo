@@ -565,6 +565,7 @@ static bool mountStorage() {
   s_sd_mounted = SD_MMC.begin(SD_ROOT, true /* 1-bit */);
   return s_sd_mounted;
 }
+static bool storageMounted() { return s_sd_mounted; }
 // Settings > Storage > Format card: one FAT32 volume over the whole card
 // (16 KB clusters -- map tiles are small), readable or not. Blocks for a few
 // seconds to tens of seconds (the FATs of a big card). The caller restarts
@@ -823,10 +824,12 @@ static bool flashInfo(uint64_t& total, uint64_t& used) {
 // network is joined when none of them shows up -- a hidden one, say -- and
 // straight away when it's the only one.
 static bool s_net_scanning = false;
+static volatile bool s_net_ending = false;   // netEnd() asked for, waiting for the connections to close
 static char s_fb_ssid[33], s_fb_pass[65];
 static void ntpAskDhcp();
 static void netBegin(const char* ssid, const char* pass) {
   crashlog::note("wifi on");
+  s_net_ending = false;
   dmaForWifi();
   WiFi.mode(WIFI_STA);
   ntpAskDhcp();
@@ -839,6 +842,7 @@ static void netBegin(const char* ssid, const char* pass) {
 // Just this network, no scan (Settings > WiFi checking a password it saved).
 static void netJoin(const char* ssid, const char* pass) {
   s_net_scanning = false;
+  s_net_ending = false;
   dmaForWifi();
   WiFi.mode(WIFI_STA);
   ntpAskDhcp();
@@ -897,14 +901,33 @@ static void ntpStart() {
 static void ntpStop() { if (esp_sntp_enabled()) esp_sntp_stop(); }
 static uint32_t ntpTake() { uint32_t t = s_ntp_secs; s_ntp_secs = 0; return t; }
 
+// Tasks with a connection of their own (the tile fetch, an update, a coverage
+// upload), counted from before it opens until it's closed. Received data still
+// waiting in a socket belongs to the WiFi interface: switched off under an
+// open connection, that data is freed through an interface that's gone -- a
+// crash at the connection's next read or close. So the network is left at
+// once, and the radio goes off when the last connection has closed (netTick()).
+static volatile int s_net_users = 0;
+static void netHold()  { __atomic_add_fetch(&s_net_users, 1, __ATOMIC_SEQ_CST); }
+static void netLetGo() { __atomic_sub_fetch(&s_net_users, 1, __ATOMIC_SEQ_CST); loopnap::wake(); }
+
 static void fetchFreeBuffer();
-static void netEnd() {
+static void fetchClose();
+static void netTick() {   // from the loop, asleep or not
+  if (!s_net_ending || s_net_users > 0) return;
+  s_net_ending = false;
   crashlog::note("wifi off");
-  if (s_net_scanning) { s_net_scanning = false; WiFi.scanDelete(); }
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
   fetchFreeBuffer();
   dmaAfterWifi();
+}
+static void netEnd() {
+  if (s_net_scanning) { s_net_scanning = false; WiFi.scanDelete(); }
+  s_net_ending = true;
+  fetchClose();
+  if (s_net_users > 0) WiFi.disconnect(false, false, 100);
+  netTick();
 }
 // The network joined (Settings > WiFi marks it), "" when not connected.
 static void netSsid(char* out, size_t n) {
@@ -916,6 +939,7 @@ static int netRadio() { return WiFi.getMode() != WIFI_OFF && WiFi.status() == WL
 // Async scan: scanStart(), then scanResults() returns -1 while running, else
 // the count, filling `names` (strongest first, as the driver reports them).
 static void scanStart() {
+  s_net_ending = false;
   dmaForWifi();
   WiFi.mode(WIFI_STA);
   WiFi.scanNetworks(true /* async */);
@@ -953,6 +977,7 @@ static uint8_t* s_fbuf = nullptr;
 static size_t   s_fcap = 0;
 static volatile size_t s_flen = 0;
 static volatile bool s_fabandoned = false;
+static volatile bool s_fclose = false;     // the kept connection is to be closed (fetchClose())
 static portMUX_TYPE s_fmux = portMUX_INITIALIZER_UNLOCKED;
 static TaskHandle_t s_ftask = nullptr;
 static uint32_t s_fstart_ms = 0;
@@ -965,7 +990,7 @@ public:
   size_t write(const uint8_t* d, size_t n) override {
     // A stalled server can keep a body trickling in for minutes, each read
     // inside HTTPClient's timeout; cut off, the tile is retried later.
-    if (millis() - s_fstart_ms > FETCH_MAX_MS) return 0;
+    if (millis() - s_fstart_ms > FETCH_MAX_MS || s_fclose) return 0;
     if (s_flen + n > s_fcap) {
       size_t cap = s_fcap ? s_fcap : 32 * 1024;
       while (cap < s_flen + n) cap *= 2;
@@ -1005,8 +1030,17 @@ static void fetchTask(void*) {
   http.setTimeout(15000);
   http.setUserAgent("MeshCore-Solo/1.0 (LoRa handheld; offline map download)");
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);   // a server of layers.txt that moved its tiles
+  bool held = false;   // counted in s_net_users: a connection may be open
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    if (s_fclose) {
+      s_fclose = false;
+      tls.stop();
+      plain.stop();
+      if (held) { held = false; netLetGo(); }
+    }
+    if (s_fstate != F_REQUESTED) continue;
+    if (!held) { held = true; netHold(); }
     s_fstate = F_BUSY;
     s_flen = 0;
     s_fstart_ms = millis();
@@ -1077,6 +1111,13 @@ static void fetchAbandon() {
   portEXIT_CRITICAL(&s_fmux);
 }
 static const char* fetchError() { return s_ferr; }
+// The connection kept for the next request closed, by the task that owns it;
+// a request in flight is cut short first.
+static void fetchClose() {
+  if (!s_ftask) return;
+  s_fclose = true;
+  xTaskNotifyGive(s_ftask);
+}
 // WiFi off: the response buffer (grown to the biggest tile or update chunk,
 // up to 512 KB of PSRAM) given back, unless a request is still finishing.
 static void fetchFreeBuffer() {
@@ -1199,6 +1240,7 @@ static void setBacklightPct(uint8_t pct) { (void)pct; }   // the browser canvas 
 static void backlightFadeIn() {}
 
 // The host page preloads map tiles into the in-memory FS under /sdcard/maps.
+static bool storageMounted() { return true; }
 static bool mountStorage() { return true; }
 static void rmTree(const char* path) {
   if (DIR* d = opendir(path)) {
@@ -1249,6 +1291,7 @@ static void netJoin(const char*, const char*) { s_net_on = true; }
 static bool netNotFound() { return false; }
 static int  netState() { return NET_UP; }
 static void netEnd() { s_net_on = false; }
+static void netTick() {}
 static int  netRadio() { return s_net_on ? NET_UP : NET_OFF; }
 static void ntpStart() {}   // the browser's clock is the computer's already
 static void ntpStop() {}

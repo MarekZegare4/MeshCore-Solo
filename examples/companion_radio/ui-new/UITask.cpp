@@ -3043,11 +3043,10 @@ void UITask::setBuzzerVolumeLevel(uint8_t level) {
 void UITask::toggleBuzzer() {
   #ifdef PIN_BUZZER
     if (!_node_prefs) return;
-    bool on = buzzer.isQuiet();   // leaves Auto too
-    soundctl::setMode(_node_prefs, buzzer, on ? soundctl::MODE_ON : soundctl::MODE_OFF, isClientConnected());
-    if (on) notify(UIEventType::ack);
+    soundctl::toggle(_node_prefs, buzzer, isClientConnected());   // out of Auto and back to it
+    if (!buzzer.isQuiet()) notify(UIEventType::ack);
     the_mesh.savePrefs();
-    showAlert(buzzer.isQuiet() ? TR("Buzzer: Off") : TR("Buzzer: On"), 800);
+    showAlert(soundctl::mode(_node_prefs) == soundctl::MODE_AUTO ? TR("Buzzer: Auto") : buzzer.isQuiet() ? TR("Buzzer: Off") : TR("Buzzer: On"), 800);
     _next_refresh = 0;
   #endif
 }

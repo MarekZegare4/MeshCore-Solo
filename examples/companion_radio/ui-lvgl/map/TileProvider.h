@@ -8,6 +8,7 @@
 
 #include "../SdRoot.h"
 #include <stdio.h>
+#include <errno.h>
 #include <sys/stat.h>
 #include <unistd.h>
 // LVGL's copy of lodepng (LV_USE_LODEPNG), compiled as C. It is patched for
@@ -84,6 +85,17 @@ static bool readFast(FILE* f, uint8_t* dst, size_t len) { return readFastN(f, ds
 // No memory to read or decode a tile: it may well be there, so it isn't one
 // the map should remember as missing (TileCache.h).
 static volatile bool s_no_mem = false;
+// The card couldn't be read (too many files open at once, a read cut short):
+// the tile may be there as well, and is looked for again.
+static volatile bool s_unread = false;
+
+// A tile's file, or nullptr: not there, or (s_unread) not opened.
+static FILE* openTile(const char* path) {
+  errno = 0;
+  FILE* f = fopen(path, "rb");
+  if (!f && errno != ENOENT && errno != ENOTDIR) s_unread = true;
+  return f;
+}
 
 // PNG -> RGBA (LVGL's lodepng: the result is an lv_draw_buf_t*, destroy it).
 static lv_draw_buf_t* decodePng(const uint8_t* png, size_t len) {
@@ -111,7 +123,8 @@ static int pngHasInk(const uint8_t* png, size_t len) {
 }
 
 // A JPEG tile (the Esri layers) into out[TILE_PX * TILE_PX] RGB565, with
-// LVGL's TJpgDec: RGB888 out of it a block at a time. One decode at a time
+// LVGL's TJpgDec: 24-bit pixels out of it a block at a time, blue first (as
+// LVGL's RGB888 is, not TJpgDec's own). One decode at a time
 // (the tile cache's), so one work pool.
 static bool isJpeg(const uint8_t* d, size_t n) { return n > 3 && d[0] == 0xFF && d[1] == 0xD8 && d[2] == 0xFF; }
 struct JpegSrc { const uint8_t* d; size_t n, at; uint16_t* out; };
@@ -130,7 +143,7 @@ static int jpegOut(JDEC* jd, void* bitmap, JRECT* r) {
     if (y >= TILE_PX) { p += w * 3; continue; }
     uint16_t* o = s->out + y * TILE_PX + r->left;
     for (int x = 0; x < w; x++, p += 3)
-      if (r->left + x < TILE_PX) o[x] = (uint16_t)(((p[0] & 0xF8) << 8) | ((p[1] & 0xFC) << 3) | (p[2] >> 3));
+      if (r->left + x < TILE_PX) o[x] = (uint16_t)(((p[2] & 0xF8) << 8) | ((p[1] & 0xFC) << 3) | (p[0] >> 3));
   }
   return 1;
 }
@@ -288,14 +301,14 @@ private:
     if (len == 0 || len > 512 * 1024) return nullptr;
     uint8_t* buf = (uint8_t*)lv_malloc(len);
     if (!buf) { s_no_mem = true; return nullptr; }
-    if (fseek(f, off, SEEK_SET) != 0 || !readFast(f, buf, len)) { lv_free(buf); return nullptr; }
+    if (fseek(f, off, SEEK_SET) != 0 || !readFast(f, buf, len)) { s_unread = true; lv_free(buf); return nullptr; }
     return buf;
   }
 
   uint8_t* readLoose(const char* root, int z, int x, int y, uint32_t& len) {
     char path[64];
     snprintf(path, sizeof(path), "%s/%d/%d/%d.png", root, z, x, y);
-    FILE* f = fopen(path, "rb");
+    FILE* f = openTile(path);
     if (!f) return nullptr;
     fseek(f, 0, SEEK_END);
     long sz = ftell(f);
@@ -309,7 +322,7 @@ private:
   uint8_t* readPacked(int z, int x, int y, uint32_t& len) {
     char path[64];
     snprintf(path, sizeof(path), "%s/%d/%d.pak", _root, z, x);
-    FILE* f = fopen(path, "rb");
+    FILE* f = openTile(path);
     if (!f) return nullptr;
     uint8_t hdr[12];
     uint32_t y0, y1, off[2];

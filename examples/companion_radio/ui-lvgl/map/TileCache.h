@@ -37,9 +37,19 @@ public:
   Slot* find(int z, int x, int y) {
     for (Slot& s : _slots)
       if (s.z == z && s.x == x && s.y == y) { s.used = ++_tick; return &s; }
-    for (const Missing& m : _missing)
-      if (m.z == z && m.x == x && m.y == y) return &_miss_slot;
+    for (Missing& m : _missing)
+      if (m.z == z && m.x == x && m.y == y) {
+        if (!m.unread_ms || millis() - m.unread_ms < UNREAD_WAIT_MS) return &_miss_slot;
+        m.z = -1;   // the card couldn't be read then: looked for again
+      }
     return nullptr;
+  }
+  // A tile the card couldn't be read for is due another try: a view laid out
+  // now asks for it.
+  bool unreadDue() const {
+    for (const Missing& m : _missing)
+      if (m.z >= 0 && m.unread_ms && millis() - m.unread_ms >= UNREAD_WAIT_MS) return true;
+    return false;
   }
 
   // Decoding runs off the UI loop: request() hands z/x/y to a task on core 0
@@ -90,6 +100,7 @@ public:
     if (keep && !_job.present) {   // remember the miss without holding a buffer slot
       Missing& m = _missing[_miss_next++ % MISSING];
       m.z = _job.z; m.x = _job.x; m.y = _job.y;
+      m.unread_ms = _job.unread ? millis() | 1 : 0;
     } else if (keep) {
       Slot* s = victim();
       lv_image_cache_drop(&s->dsc);   // same descriptor, new pixels
@@ -224,10 +235,11 @@ private:
 #endif
   }
   enum : uint8_t { JOB_IDLE, JOB_RUNNING, JOB_DONE };
-  struct Job { TileProvider* src = nullptr; int16_t z = 0; int32_t x = 0, y = 0; bool present = false, overlay_missed = false, no_mem = false; };
+  struct Job { TileProvider* src = nullptr; int16_t z = 0; int32_t x = 0, y = 0; bool present = false, overlay_missed = false, no_mem = false, unread = false; };
   Job _job;
   uint32_t _no_mem_ms = 0;   // when a tile last found no memory
   static const uint32_t NO_MEM_WAIT_MS = 2000;
+  static const uint32_t UNREAD_WAIT_MS = 3000;
   volatile uint8_t _job_state = JOB_IDLE;   // RUNNING: the task owns _job and _spare
   volatile bool _job_stale = false;         // dropped / invalidated meanwhile: thrown away
   uint16_t* _spare = nullptr;               // the buffer the next tile is rendered into
@@ -253,8 +265,10 @@ private:
     uint32_t t0 = micros();
 #endif
     s_no_mem = !_spare;
+    s_unread = false;
     _job.present = _spare && _job.src->renderTile(_job.z, _job.x, _job.y, _spare);
     _job.no_mem = !_job.present && s_no_mem;
+    _job.unread = !_job.present && s_unread;
 #ifdef UI_FLUSH_DMA   // in the display's byte order: drawn as a plain copy (LvglPort.h)
     if (_job.present) lv_draw_rgb565_swap(_spare, TILE_PX * TILE_PX);
 #endif
@@ -268,7 +282,7 @@ private:
 #endif
     _job_state = JOB_DONE;
   }
-  struct Missing { int16_t z = -1; int32_t x = 0, y = 0; };
+  struct Missing { int16_t z = -1; int32_t x = 0, y = 0; uint32_t unread_ms = 0; };   // unread_ms: when the card couldn't be read for it (0: it isn't there)
   static const int MISSING = 48;
   Slot _slots[SLOTS];
   Missing _missing[MISSING];

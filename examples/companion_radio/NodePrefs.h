@@ -413,7 +413,7 @@ struct NodePrefsFields {
   // ── Buzzer & notifications ────────────────────────────────────────────
   uint8_t  buzzer_quiet;
   uint8_t  buzzer_volume;   // 0=min..4=max, default 4
-  uint8_t  buzzer_auto;        // 0=manual (default), 1=auto-mute when BT connected
+  uint8_t  buzzer_auto;        // 0=manual (default), 1=auto-mute when BT connected, 2=manual, a quick switch goes back to 1 (soundctl::toggle)
   // Quiet hours: muted from quiet_from to quiet_to (local hours 0-23, wrapping
   // past midnight) while quiet_hours is on; the clock alarm still rings and a
   // message doesn't wake the screen (inQuietHours() below). A manual mute /
