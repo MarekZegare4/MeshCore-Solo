@@ -141,6 +141,8 @@ public:
     }
     return last_unique = t;
   }
+  // After a clock that was far ahead has been put right: the unique times go on from it.
+  void restartUnique() { last_unique = 0; }
 };
 
 }

@@ -940,7 +940,7 @@ public:
         const DateTimeEditor& e = _clock_ed;
         uint32_t utc = utcFromLocal(*p, e.year, e.month, e.day, e.hour, e.minute, 0);
         uint32_t back = UiCore::clockBackBy(utc);
-        if (!utc) _task->showAlert(TR("No such date"), 1200);
+        if (!utc || clockrange::tooLate(utc)) _task->showAlert(TR("No such date"), 1200);
         else if (back > UiCore::CLOCK_ASK_BACK) {
           _clock_pending = utc;
           char span[16];

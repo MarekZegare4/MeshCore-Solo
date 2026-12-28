@@ -409,7 +409,7 @@ void UITask::clockSetDone(bool ok) {
   if (mo == 2 && y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)) last = 29;
   if (d > last) d = last;
   const uint32_t utc = utcFromLocal(*_prefs, y, mo, d, wheelValue(s_clk_w[3]), wheelValue(s_clk_w[4]), 0);
-  if (!utc) { showToast(TR("Not a date")); return; }
+  if (!utc || clockrange::tooLate(utc)) { showToast(TR("Not a date")); return; }
   _clock_pending = utc;
   uint32_t back = UiCore::clockBackBy(utc);
   if (back <= UiCore::CLOCK_ASK_BACK) { clockSetApply(); return; }

@@ -46,7 +46,9 @@ A few notes:
   it again they ignore its adverts (a new name or position) and its logins
   to repeaters and room servers. Messages are not affected. The phone app
   may put the clock back by up to an hour (to correct a clock that ran
-  ahead); further back is done here.
+  ahead); further back is done here. A date more than ten years after this
+  firmware was made is taken from nowhere (a contact, the GPS, a clock chip),
+  and the phone app may correct a clock that is already on one.
 - **Time from GPS** off: a fix no longer sets the clock. For a GPS that gives
   a wrong time (spoofing), or to keep a clock set by hand; the position is
   still used.

@@ -1,5 +1,6 @@
 #include "TextFit.h"
 #include "MyMesh.h"
+#include <helpers/ClockRange.h>
 #include <helpers/Uptime.h>
 #include "MsgExpand.h"
 #include "ui-core/BotCommands.h"
@@ -275,7 +276,9 @@ void MyMesh::updateContactFromFrame(ContactInfo &contact, uint32_t& last_mod, co
     memcpy(&contact.gps_lon, &frame[i], 4);
     i += 4;
     if (len >= i + 4) {
-      memcpy(&last_mod, &frame[i], 4);
+      uint32_t t;
+      memcpy(&t, &frame[i], 4);
+      if (!clockrange::tooLate(t)) last_mod = t;
     }
   }
 }
@@ -1803,7 +1806,9 @@ void MyMesh::begin() {
 
   resetContacts();
   _store->loadContacts(this);
+  _store->restoreRTCTime();
   bootstrapRTCfromContacts();
+  contactsNoLaterThanNow(true);
   // Only seed the default Public channel on a genuinely fresh device (no
   // channels file at all yet) -- a deleted channel is simply absent from
   // /channels3, not written back as an empty record (see saveChannels()), so
@@ -2138,6 +2143,7 @@ void MyMesh::handleCmdFrame(size_t len) {
       if (!l) { writeErrFrame(ERR_CODE_BAD_STATE); return; }   // more links than lists
       l->since = 0;
       if (len >= 5) memcpy(&l->since, &cmd_frame[1], 4);   // the optional 'since'
+      if (clockrange::tooLate(l->since)) l->since = 0;     // from a clock once far ahead: all of them
 
       uint8_t reply[5];
       reply[0] = RESP_CODE_CONTACTS_START;
@@ -2181,11 +2187,12 @@ void MyMesh::handleCmdFrame(size_t len) {
     uint32_t secs;
     memcpy(&secs, &cmd_frame[1], 4);
     uint32_t curr = getRTCClock()->getCurrentTime();
+    if (clockrange::tooLate(curr)) curr = 0;   // not a time it can be: any other is taken
     // Upstream takes only a later time. An hour back is let through: a clock
     // run ahead (a spoofed GPS) is put right by the phone. Further back is
     // done on the device (Settings), which says what it costs: our adverts
     // and logins look old to others until the clock is past the old time.
-    if (secs >= curr || curr - secs <= APP_CLOCK_BACK_MAX) {
+    if (!clockrange::tooLate(secs) && (secs >= curr || curr - secs <= APP_CLOCK_BACK_MAX)) {
       setClock(secs);
       writeOKFrame();
     } else {
@@ -3407,18 +3414,24 @@ bool MyMesh::advertSos(bool with_pos, int32_t lat_1e6, int32_t lon_1e6, bool flo
 
 // Sets the clock and saves it for the next start (/rtc_save).
 void MyMesh::setClock(uint32_t utc) {
-  const bool back = utc < getRTCClock()->getCurrentTime();
+  const uint32_t was = getRTCClock()->getCurrentTime();
   getRTCClock()->setCurrentTime(utc);
+  if (clockrange::tooLate(was)) getRTCClock()->restartUnique();
   saveRTCTime();
-  if (!back) return;
-  // Contacts heard while the clock ran ahead carry those times; left so, the
-  // next start would take the clock forward to them (bootstrapRTCfromContacts).
+  if (utc < was) contactsNoLaterThanNow(false);
+}
+
+// Contacts heard while the clock ran ahead carry those times; left so, the
+// next start would take the clock forward to them (bootstrapRTCfromContacts).
+// `impossible`: only the times no clock can be at.
+void MyMesh::contactsNoLaterThanNow(bool impossible) {
+  const uint32_t now = getRTCClock()->getCurrentTime();
   bool any = false;
   ContactInfo c;
   for (int idx = MAX_ANON_CONTACTS; getContactByIdx(idx, c); idx++) {
-    if (c.lastmod <= utc) continue;
+    if (impossible ? !clockrange::tooLate(c.lastmod) : c.lastmod <= now) continue;
     ContactInfo* p = lookupContactByPubKey(c.id.pub_key, PUB_KEY_SIZE);
-    if (p) { p->lastmod = utc; any = true; }
+    if (p) { p->lastmod = now; any = true; }
   }
   if (any) dirty_contacts_expiry = futureMillis(LAZY_CONTACTS_WRITE_DELAY);
 }

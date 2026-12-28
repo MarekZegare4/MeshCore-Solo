@@ -521,7 +521,6 @@ void setup() {
   // after a restart; the other links stay on.
   if (the_mesh.getNodePrefs()->ble_off) interface_manager.disableBluetooth();
 
-  store.restoreRTCTime();
   sensors.begin();
 
 #if ENV_INCLUDE_GPS == 1

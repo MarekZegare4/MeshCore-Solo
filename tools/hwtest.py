@@ -2378,6 +2378,25 @@ def list_contacts(d, since=None):
     raise Fail("the contact list never ended")
 
 
+@test("clock-ahead", needs_reboot=True)
+def t_clock_ahead(d, out):
+    """A contact the app sends dated 2069 doesn't take the clock there at the
+    next start (it did, and the app was then refused when it set the time)."""
+    key, far = os.urandom(32), 3142132096
+    d.dev.ask(contact_frame(key, "hwtest clock") + struct.pack("<I", far), RESP_OK)
+    try:
+        d.reboot()
+        t = device_time(d)
+        check(t < time.time() + 3600, f"the clock at {t} after a restart")
+        f = parse_contact(d.dev.ask(bytes([CMD_GET_CONTACT_BY_KEY]) + key, RESP_CONTACT))
+        check(f["lastmod"] < time.time() + 3600, f"the contact still dated {f['lastmod']}")
+        check(app_set_time(d, int(time.time())), "the app couldn't set the clock")
+        check(not app_set_time(d, far), "2069 was taken from the app")
+    finally:
+        d.dev.ask(bytes([CMD_REMOVE_CONTACT]) + key, RESP_OK)
+    return "a contact dated 2069 left it alone over a restart"
+
+
 @test("contacts")
 def t_contacts(d, out):
     """A contact added, read, updated, listed (all and since) and removed over the companion protocol."""
@@ -2403,8 +2422,10 @@ def t_contacts(d, out):
         check(sum(c["key"] == key for c in every) == 1, "the new contact isn't in the list exactly once")
         _, since = list_contacts(d, since=f["lastmod"] - 1)
         check(any(c["key"] == key for c in since), "the list since its own lastmod doesn't have it")
-        _, later = list_contacts(d, since=0xFFFFFFF0)
-        check(not later, f"{len(later)} contacts modified since the far future")
+        _, later = list_contacts(d, since=f["lastmod"] + 86400)
+        check(not later, f"{len(later)} contacts modified since tomorrow")
+        _, every = list_contacts(d, since=0xFFFFFFF0)
+        check(len(every) == n1, f"since a time that can't be: {len(every)} contacts of {n1}, not all of them")
     finally:
         if added:
             d.dev.ask(bytes([CMD_REMOVE_CONTACT]) + key, RESP_OK)

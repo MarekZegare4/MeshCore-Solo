@@ -18,6 +18,7 @@
 #include <Arduino.h>
 #include <MeshCore.h>
 #include <RTClib.h>
+#include <helpers/ClockRange.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -120,7 +121,8 @@ public:
     uint8_t mdays = days_in_month[month - 1];
     if (month == 2 && year % 4 == 0) mdays = 29;   // 2020..2099: every fourth year is a leap year
     if (day < 1 || day > mdays || hour > 23 || minute > 59 || second > 60) return 0;   // 60: leap second
-    return DateTime(year, month, day, hour, minute, second).unixtime();
+    const uint32_t t = DateTime(year, month, day, hour, minute, second).unixtime();
+    return clockrange::tooLate(t) ? 0 : t;   // a receiver that has lost count of the years
   }
 
   // Plausible GPS time window: not before this firmware was built, at most 10 years after.

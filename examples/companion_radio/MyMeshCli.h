@@ -87,7 +87,7 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
       uint32_t t = 0;
       if (calmath::scanInts(a, "-- ::", v, 6) >= 5) t = utcFromLocal(_prefs, v[0], v[1], v[2], v[3], v[4], v[5]);
       else if (strspn(a, "0123456789") == strlen(a) && *a) t = (uint32_t)strtoul(a, nullptr, 10);
-      if (t < 1700000000UL) {
+      if (t < 1700000000UL || clockrange::tooLate(t)) {
         snprintf(reply, n, "Error, give YYYY-MM-DD HH:MM (local time) or seconds since 1970 (UTC)");
         return true;
       }

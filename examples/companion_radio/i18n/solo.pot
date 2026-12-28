@@ -3073,7 +3073,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-core/Telemetry.h:146
 #: examples/companion_radio/ui-core/Telemetry.h:150
-#: examples/companion_radio/ui-core/UiCore.h:445
+#: examples/companion_radio/ui-core/UiCore.h:446
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:243
 #: examples/companion_radio/ui-new/HomeScreen.h:922
 #: examples/companion_radio/ui-new/HomeScreen.h:1029
@@ -3092,54 +3092,54 @@ msgstr ""
 msgid "Back: %d pt"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:171
+#: examples/companion_radio/ui-core/UiCore.h:172
 msgid "none 30m"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:171
+#: examples/companion_radio/ui-core/UiCore.h:172
 msgid "none in 30 min"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:171
+#: examples/companion_radio/ui-core/UiCore.h:172
 msgid "none yet"
-msgstr ""
-
-#: examples/companion_radio/ui-core/UiCore.h:178
-#, c-format
-msgid "%.1f dB %u min ago"
 msgstr ""
 
 #: examples/companion_radio/ui-core/UiCore.h:179
 #, c-format
+msgid "%.1f dB %u min ago"
+msgstr ""
+
+#: examples/companion_radio/ui-core/UiCore.h:180
+#, c-format
 msgid "%.1f dB just now"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:233
+#: examples/companion_radio/ui-core/UiCore.h:234
 #, c-format
 msgid "Battery low: %d%%"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:253
+#: examples/companion_radio/ui-core/UiCore.h:254
 msgid "Battery run under 6 h: not learned"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:253
+#: examples/companion_radio/ui-core/UiCore.h:254
 msgid "Battery curve learned"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:476
+#: examples/companion_radio/ui-core/UiCore.h:477
 #, c-format
 msgid "%lu day"
 msgid_plural "%lu days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: examples/companion_radio/ui-core/UiCore.h:482
+#: examples/companion_radio/ui-core/UiCore.h:483
 #, c-format
 msgid "Adverts, logins wait %s"
 msgstr ""
 
-#: examples/companion_radio/ui-core/UiCore.h:885
+#: examples/companion_radio/ui-core/UiCore.h:886
 #: examples/companion_radio/ui-lvgl/UITask.cpp:710
 #: examples/companion_radio/ui-new/UITask.cpp:593
 #, c-format

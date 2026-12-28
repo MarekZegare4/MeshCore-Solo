@@ -13,6 +13,7 @@
 // needs a new source filter or include path. It relies on the same globals the
 // frontend does (the_mesh, rtc_clock).
 
+#include <helpers/ClockRange.h>
 #include "../TextFit.h"
 #include "Every.h"
 #include "MessageHistory.h"
