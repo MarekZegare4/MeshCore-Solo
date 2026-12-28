@@ -76,7 +76,10 @@ public:
   // is ~4 degrees of a 50 uT field, ten times the LIS3MDL's noise; 0 keeps all).
   float min_step = 3;
 
-  void reset() { _n = 0; }
+  void reset() { _n = 0; _known = false; }
+  // Where the middle of the ball is, once something better than the readings'
+  // own extent tells (Attitude.h's Centre): the coverage is seen from there.
+  void middleAt(Vec c) { _c = c; _known = true; }
 
   // A reading (uT). False when it wasn't kept (too close to the last, or full).
   bool add(Vec r) {
@@ -101,11 +104,13 @@ public:
     return { (_lo.x + _hi.x) / 2, (_lo.y + _hi.y) / 2, (_lo.z + _hi.z) / 2 };
   }
 
-  // Which cube-map cells hold a reading (seen from the rough centre); returns
+  Vec centre() const { return _known ? _c : roughCentre(); }
+
+  // Which cube-map cells hold a reading (seen from the centre); returns
   // how many. `cells` (CELLS bytes, optional): 1 for each one filled.
   int coverage(uint8_t* cells = nullptr) const {
     uint8_t c[CELLS] = {};
-    const Vec o = roughCentre();
+    const Vec o = centre();
     for (int i = 0; i < _n; i++) c[cellOf(dir(_p[i], o))] = 1;
     int k = 0;
     for (int i = 0; i < CELLS; i++) k += c[i];
@@ -173,7 +178,8 @@ public:
 private:
   Vec _p[N];
   int _n = 0;
-  Vec _lo = { 0, 0, 0 }, _hi = { 0, 0, 0 };
+  Vec _lo = { 0, 0, 0 }, _hi = { 0, 0, 0 }, _c = { 0, 0, 0 };
+  bool _known = false;
 
   // The tenth straying most from `out` left out (`keep`), and `out` fitted
   // again without them.

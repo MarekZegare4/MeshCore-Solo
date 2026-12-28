@@ -6,7 +6,9 @@
 // ST's LSM6DSO (accelerometer + gyro) and Bosch's BMM350 (magnetometer) on
 // one I2C bus, as in the MeshPager X2. Register-level, no libraries: the
 // accelerometer at 52 Hz +-2 g in its low-power mode, the magnetometer at
-// 50 Hz, four readings averaged; the gyro is off. read() gives each in the
+// 50 Hz, four readings averaged. The gyro is off until gyroOn(); then its
+// readings, 104 a second, wait in the chip's FIFO for gyroRead(), so none is
+// missed while the loop draws. read() gives each in the
 // chip's own axes (their place on the board is the variant's business).
 //
 // The BMM350 leaves its corrections to the host: its factory trim (offset,
@@ -48,6 +50,42 @@ public:
     }
     return ok();
   }
+  // On: 0.5 mA, and its first readings within a tenth of a second.
+  void gyroOn(bool on) {
+    if (!_acc) return;
+    write(_acc, 0x0A, 0x00);             // FIFO_CTRL4: emptied, off
+    write(_acc, 0x16, 0x80);             // CTRL7_G: the gyro's high-performance mode off
+    write(_acc, 0x11, on ? 0x48 : 0x00); // CTRL2_G: 104 Hz, +-1000 deg/s
+    _gyro = on;
+    if (!on) return;
+    int8_t fine = 0;
+    burst(_acc, 0x63, (uint8_t*)&fine, 1);              // INTERNAL_FREQ_FINE: this chip's own clock
+    _gyro_dt = 64 / (6667.0f * (1 + 0.0015f * fine));
+    write(_acc, 0x09, 0x40);             // FIFO_CTRL3: the gyro alone, all of it
+    write(_acc, 0x0A, 0x06);             // FIFO_CTRL4: the newest kept
+  }
+  // The gyro's readings (rad/s, the chip's axes) since the last call, `dt` s
+  // each, oldest first; up to `max`.
+  template <typename V> int gyroRead(V* out, int max, float& dt) {
+    uint8_t st[2];
+    if (!_gyro || !burst(_acc, 0x3A, st, 2)) return 0;   // FIFO_STATUS1
+    int n = st[0] | (st[1] & 0x03) << 8, k = 0;
+    if (n > max) n = max;
+    dt = _gyro_dt;
+    while (n > 0) {
+      uint8_t w[7 * 16];                                 // a tag and three axes each; the address wraps
+      const int now = n < 16 ? n : 16;
+      if (!burst(_acc, 0x78, w, now * 7)) break;
+      for (int i = 0; i < now; i++) {
+        const uint8_t* p = w + 7 * i;
+        if (p[0] >> 3 != 1) continue;
+        const float r = 0.035f * 0.0174533f;             // rad/s per LSB at +-1000 deg/s
+        out[k++] = { (int16_t)(p[1] | p[2] << 8) * r, (int16_t)(p[3] | p[4] << 8) * r, (int16_t)(p[5] | p[6] << 8) * r };
+      }
+      n -= now;
+    }
+    return k;
+  }
   bool ok() const { return _acc && _mag; }
   uint8_t accAddr() const { return _acc; }
   uint8_t magAddr() const { return _mag; }
@@ -78,6 +116,8 @@ public:
 private:
   TwoWire* _w = nullptr;
   uint8_t _acc = 0, _mag = 0;
+  bool _gyro = false;
+  float _gyro_dt = 0.0096f;
   float _off[3] = {}, _sens[3] = {}, _tco[3] = {}, _tcs[3] = {}, _t_off = 0, _t_sens = 0, _t0 = 23;
   float _xy = 0, _yx = 0, _zx = 0, _zy = 0;   // cross-axis
 

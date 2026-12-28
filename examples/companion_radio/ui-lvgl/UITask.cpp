@@ -340,6 +340,7 @@ void UITask::loop() {
   pollKeys();
   autoSleep();
 
+  _core->compass.inUse(!_asleep);
   _core->loop();
   drainCoreEvents();
   sosTick();

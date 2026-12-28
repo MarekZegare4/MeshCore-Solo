@@ -636,6 +636,7 @@ TEST(LvglKeysUi, StillScreensRest) {
 }
 
 void sim_imu(magcal::Vec acc, magcal::Vec mag);   // variants/sim/target.cpp
+void sim_gyro(magcal::Vec rate);
 
 // The compass calibrated by turning the device (CompassCal.h): the page ends by
 // itself, the heading is then the way it points; left halfway, nothing is kept.
@@ -647,7 +648,8 @@ TEST(LvglCompass, Calibration) {
       sim_keys_ui(k > 0);
       // The device held at yaw / pitch / roll (degrees) in a field of 50 uT
       // dipping 66 degrees, its own magnetism added.
-      auto hold = [](float yaw, float pitch, float roll) {
+      magcal::Vec ax[3] = {};   // north, east, down as last held, for the gyro
+      auto hold = [&ax](float yaw, float pitch, float roll, float in_s = 0) {
         const float D = 0.0174533f, y = yaw * D, p = pitch * D, r = roll * D;
         const float cy = cosf(y), sy = sinf(y), cp = cosf(p), sp = sinf(p), cr = cosf(r), sr = sinf(r);
         auto body = [&](float n, float e, float d) {   // north, east, down to forward, right, down
@@ -658,6 +660,12 @@ TEST(LvglCompass, Calibration) {
         magcal::Vec m = body(20.3f, 0, 45.7f);
         m = { m.x * 1.08f + 31, m.y * 0.95f - 12, m.z + 22 };
         sim_imu(body(0, 0, -9.81f), m);
+        // Turned there in `in_s`: what stands still in the world goes round the
+        // device the other way.
+        magcal::Vec w = { 0, 0, 0 };
+        const magcal::Vec now[3] = { body(1, 0, 0), body(0, 1, 0), body(0, 0, 1) };
+        for (int i = 0; i < 3; i++) { if (in_s) w = w + cross(now[i], ax[i]) * (0.5f / in_s); ax[i] = now[i]; }
+        sim_gyro(w);
       };
       hold(70, 0, 0);
       pass(300, 20);
@@ -672,9 +680,10 @@ TEST(LvglCompass, Calibration) {
       float t = 0;
       auto turn = [&](int ms) {
         for (int i = 0; i < ms && !there("uT"); i += 40, t += 0.04f) {
-          hold(70 + t * 47, 85 * sinf(t * 0.9f), t * 97);
+          hold(70 + t * 47, 85 * sinf(t * 0.9f), t * 97, 0.04f);
           pass(40, 20);
         }
+        sim_gyro({ 0, 0, 0 });
       };
       turn(5000);
       shot((pre + "half").c_str());
@@ -685,8 +694,8 @@ TEST(LvglCompass, Calibration) {
       shot((pre + "done").c_str());
       whole();
       if (k) key(OK); else tap("Done");
-      hold(70, 20, 10);
-      pass(4000, 20);
+      hold(70, 20, 10);   // at once, behind the gyro's back
+      pass(8000, 20);
       EXPECT_EQ(screen(), "compass");
       EXPECT_NE(cli("compass").find("heading 70"), std::string::npos) << cli("compass");
       shot((pre + "heading").c_str());

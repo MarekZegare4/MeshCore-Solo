@@ -91,6 +91,13 @@ bool board_compass_read(magcal::Vec& acc, magcal::Vec& mag) {
   return true;
 }
 
+void board_gyro_on(bool on) { imu.gyroOn(on); }
+int board_gyro_read(magcal::Vec* rate, int max, float& dt) {   // the accelerometer's axes: one chip
+  const int n = imu.gyroRead(rate, max, dt);
+  for (int i = 0; i < n; i++) rate[i] = { -rate[i].y, rate[i].x, rate[i].z };
+  return n;
+}
+
 bool board_cli(const char* cmd, char* reply, int n) {
   if (strcmp(cmd, "imu")) return false;
   Lsm6dsoBmm350Imu::Raw r;

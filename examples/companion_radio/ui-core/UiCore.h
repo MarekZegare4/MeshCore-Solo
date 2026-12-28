@@ -696,7 +696,9 @@ public:
       if (compass.calibrated() && o < n)
         o += snprintf(r + o, n - o, ", field %.1f %.1f %.1f |%.1f| of %.1f uT", f.x, f.y, f.z,
                       sqrtf(f.x * f.x + f.y * f.y + f.z * f.z), compass.cal().field);
-      if (o < n) snprintf(r + o, n - o, ", acc %.2f %.2f %.2f", a.x, a.y, a.z);
+      if (o < n) o += snprintf(r + o, n - o, ", acc %.2f %.2f %.2f", a.x, a.y, a.z);
+      magcal::Vec g;
+      if (compass.gyro(g) && o < n) snprintf(r + o, n - o, ", gyro off by %.2f %.2f %.2f deg/s", g.x * 57.3f, g.y * 57.3f, g.z * 57.3f);
       return true;
     }
     if (!strcmp(c, "compass.cal start") || !strcmp(c, "compass.cal auto")) {

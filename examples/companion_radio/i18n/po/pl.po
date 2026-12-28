@@ -919,7 +919,7 @@ msgstr "Kurs GPS"
 
 #: examples/companion_radio/ui-core/CompassView.h:81
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:374
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1196
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1197
 msgid "Waiting for a GPS fix"
 msgstr "Czekam na pozycję GPS"
 
@@ -3154,8 +3154,8 @@ msgstr[2] "%lu dni"
 msgid "Adverts, logins wait %s"
 msgstr "Ogłoszenia, logowania czekają %s"
 
-#: examples/companion_radio/ui-core/UiCore.h:890
-#: examples/companion_radio/ui-lvgl/UITask.cpp:726
+#: examples/companion_radio/ui-core/UiCore.h:892
+#: examples/companion_radio/ui-lvgl/UITask.cpp:727
 #: examples/companion_radio/ui-new/UITask.cpp:593
 #, c-format
 msgid "SOS: %s"
@@ -3609,7 +3609,7 @@ msgid "Same hour for both = no quiet hours."
 msgstr "Ta sama godzina w obu = bez ciszy."
 
 #: examples/companion_radio/ui-lvgl/BotScreen.h:321
-#: examples/companion_radio/ui-lvgl/CompassCal.h:235
+#: examples/companion_radio/ui-lvgl/CompassCal.h:236
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:563
 #: examples/companion_radio/ui-lvgl/MapScreen.h:1708
 #: examples/companion_radio/ui-lvgl/map/TileDownloader.h:332
@@ -4060,52 +4060,52 @@ msgstr "Wyłącz"
 msgid "Snoozed: %d min"
 msgstr "Drzemka: %d min"
 
-#: examples/companion_radio/ui-lvgl/CompassCal.h:161
+#: examples/companion_radio/ui-lvgl/CompassCal.h:162
 #: examples/companion_radio/ui-new/CompassScreen.h:346
 msgid "Calibrate compass"
 msgstr "Kalibruj kompas"
 
-#: examples/companion_radio/ui-lvgl/CompassCal.h:163
+#: examples/companion_radio/ui-lvgl/CompassCal.h:164
 msgid "Not enough memory"
 msgstr "Za mało pamięci"
 
-#: examples/companion_radio/ui-lvgl/CompassCal.h:190
+#: examples/companion_radio/ui-lvgl/CompassCal.h:191
 msgid "Turn it slowly every way: over, round, on its edges. Away from metal, phones and speakers."
 msgstr "Obracaj powoli na wszystkie strony: do góry nogami, dookoła, na krawędzie. Z dala od metalu, telefonów i głośników."
 
-#: examples/companion_radio/ui-lvgl/CompassCal.h:221
+#: examples/companion_radio/ui-lvgl/CompassCal.h:222
 #: examples/companion_radio/ui-new/CompassCalView.h:110
 msgid "Calibrated."
 msgstr "Skalibrowany."
 
-#: examples/companion_radio/ui-lvgl/CompassCal.h:221
+#: examples/companion_radio/ui-lvgl/CompassCal.h:222
 #: examples/companion_radio/ui-new/CompassCalView.h:118
 msgid "A poor fit"
 msgstr "Słabe dopasowanie"
 
-#: examples/companion_radio/ui-lvgl/CompassCal.h:221
+#: examples/companion_radio/ui-lvgl/CompassCal.h:222
 #: examples/companion_radio/ui-new/CompassCalView.h:118
 msgid "No fit"
 msgstr "Brak dopasowania"
 
-#: examples/companion_radio/ui-lvgl/CompassCal.h:228
+#: examples/companion_radio/ui-lvgl/CompassCal.h:229
 #: examples/companion_radio/ui-new/CompassCalView.h:111
 #, c-format
 msgid "%.1f %% off the sphere"
 msgstr "%.1f %% poza sferą"
 
-#: examples/companion_radio/ui-lvgl/CompassCal.h:229
+#: examples/companion_radio/ui-lvgl/CompassCal.h:230
 #: examples/companion_radio/ui-new/CompassCalView.h:113
 #, c-format
 msgid "Field %.0f uT"
 msgstr "Pole %.0f uT"
 
-#: examples/companion_radio/ui-lvgl/CompassCal.h:231
+#: examples/companion_radio/ui-lvgl/CompassCal.h:232
 msgid "Something moved near it, or metal is close. The old calibration stays."
 msgstr "Coś poruszyło się obok albo blisko jest metal. Zostaje poprzednia kalibracja."
 
-#: examples/companion_radio/ui-lvgl/CompassCal.h:236
-#: examples/companion_radio/ui-lvgl/CompassCal.h:238
+#: examples/companion_radio/ui-lvgl/CompassCal.h:237
+#: examples/companion_radio/ui-lvgl/CompassCal.h:239
 #: examples/companion_radio/ui-lvgl/NodesView.h:117
 #: examples/companion_radio/ui-new/SettingsScreen.h:809
 msgid "Again"
@@ -4372,7 +4372,7 @@ msgstr "Wysłano %s: %ld wierszy, %ld obszarów"
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:355
 #: examples/companion_radio/ui-lvgl/GalleryScreen.h:438
 #: examples/companion_radio/ui-lvgl/OtaScreen.h:105
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1349
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1350
 msgid "Out of memory"
 msgstr "Brak pamięci"
 
@@ -4508,7 +4508,7 @@ msgstr "Naciśnij ponownie, by usunąć"
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:359
 #: examples/companion_radio/ui-lvgl/MapAreas.h:338
 #: examples/companion_radio/ui-lvgl/MapScreen.h:1967
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1302
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1303
 msgid "No SD card"
 msgstr "Brak karty SD"
 
@@ -4527,7 +4527,7 @@ msgstr "Tam, gdzie teraz jesteś"
 
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:374
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:392
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1174
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1175
 #: examples/companion_radio/ui-new/UITask.cpp:2463
 msgid "No GPS on this device"
 msgstr "To urządzenie nie ma GPS"
@@ -5730,7 +5730,7 @@ msgid "move"
 msgstr "przesuń"
 
 #: examples/companion_radio/ui-lvgl/KeyNav.h:643
-#: examples/companion_radio/ui-lvgl/UITask.cpp:455
+#: examples/companion_radio/ui-lvgl/UITask.cpp:456
 msgid "CLI rescue on the USB serial"
 msgstr "Ratunkowe CLI na porcie USB"
 
@@ -8846,45 +8846,45 @@ msgstr "Dźwięk wł."
 msgid "Sound off"
 msgstr "Dźwięk wył."
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:642
+#: examples/companion_radio/ui-lvgl/UITask.cpp:643
 msgid "Low battery - shutting down"
 msgstr "Słaba bateria - wyłączam"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:713
+#: examples/companion_radio/ui-lvgl/UITask.cpp:714
 #: examples/companion_radio/ui-new/UITask.cpp:579
 msgid "Not saved: storage full"
 msgstr "Nie zapisano: brak miejsca"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:722
+#: examples/companion_radio/ui-lvgl/UITask.cpp:723
 #: examples/companion_radio/ui-new/UITask.cpp:588
 msgid "SOS test: no answer"
 msgstr "Próba SOS: bez odpowiedzi"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:732
+#: examples/companion_radio/ui-lvgl/UITask.cpp:733
 #: examples/companion_radio/ui-new/UITask.cpp:600
 #, c-format
 msgid "SOS over: %s"
 msgstr "Koniec SOS: %s"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:745
+#: examples/companion_radio/ui-lvgl/UITask.cpp:746
 #: examples/companion_radio/ui-new/UITask.cpp:550
 msgid "Live share ended"
 msgstr "Udostępnianie zakończone"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1221
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1222
 msgid "Restarting..."
 msgstr "Restart..."
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1315
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1316
 msgid "Screenshots folder full"
 msgstr "Katalog zrzutów pełny"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1319
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1349
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1320
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1350
 msgid "Couldn't save the screenshot"
 msgstr "Nie udało się zapisać zrzutu"
 
-#: examples/companion_radio/ui-lvgl/UITask.cpp:1366
+#: examples/companion_radio/ui-lvgl/UITask.cpp:1367
 #, c-format
 msgid "Saved scr_%04d.bmp"
 msgstr "Zapisano scr_%04d.bmp"

@@ -21,6 +21,7 @@ static lv_image_dsc_t s_dsc;
 static lv_obj_t* s_img = nullptr;        // up while the page is
 static lv_obj_t *s_pct = nullptr, *s_bar = nullptr, *s_note = nullptr;
 static uint8_t s_cells[Collector::CELLS];
+static calball::View s_view;             // how the ball lies, kept for the result
 static bool s_done = false;              // the result is what's shown
 
 // What doesn't change as it turns, worked out once: each pixel's height
@@ -205,9 +206,9 @@ void UITask::pollCompassCal() {
     snprintf(t, sizeof(t), "%d%%", n);
     setText(s_pct, t);
     lv_bar_set_value(s_bar, n, LV_ANIM_OFF);
-    const calball::View v = calball::view(c);
-    s_dots = col->count();
-    for (int i = 0; i < s_dots; i++) s_dot[i] = calball::norm(calball::sub(col->point(i), v.centre));
+    const calball::View v = s_view = calball::view(c);
+    s_dots = c.middleKnown() ? col->count() : 0;
+    for (int i = 0; i < s_dots; i++) s_dot[i] = calball::norm(col->point(i) - v.centre);
     draw(s_px, v, s_cells, true);
     lv_obj_invalidate(s_img);
     return;
@@ -216,7 +217,7 @@ void UITask::pollCompassCal() {
   // Ended by itself.
   s_done = true;
   const bool good = c.autoResult() == Compass::SAVED;
-  draw(s_px, calball::view(c), s_cells, false);
+  draw(s_px, s_view, s_cells, false);
   lv_obj_invalidate(s_img);
   setText(s_pct, good ? TR("Calibrated.") : c.autoResult() == Compass::POOR ? TR("A poor fit") : TR("No fit"));
   lv_obj_set_style_text_font(s_pct, THEME_FONT_TITLE, 0);

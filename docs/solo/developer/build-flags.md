@@ -68,6 +68,7 @@ existing `solo/<board>/platformio.ini` for what's already claimed).
 | `PIN_HALL_SENSOR` + `HALL_ACTIVE_HIGH=1` (optional) | A Hall-effect or reed sensor for a magnetic flip cover: closing locks and blanks the screen instantly, opening unlocks and wakes it, no combo either way. `HALL_ACTIVE_HIGH` is only for a module wired to pull the pin high (rather than low) when the magnet is near. See [Screen lock › Magnetic cover](../lock.md#magnetic-cover). |
 | `UI_ENTER_DOUBLE_BACK=1` | Double-click Enter goes back, for a joystick whose Back button is hard to reach. Delays a single Enter by ~280 ms; in text entry a double is two Enters. The board's Enter must be created with multi-click, which only the GAT562 30S's `target.cpp` does. No release build sets it. |
 | `HAS_COMPASS=1` | A magnetometer + accelerometer: the board's `board_compass_read()` feeds `ui-core/Compass.h` (tilt-compensated heading, calibration on the Compass, `compass.align`). The MuziWorks Super IO's ICM-20948. |
+| `HAS_GYRO=1` | With `HAS_COMPASS`: the board's gyro too (`board_gyro_on()`, `board_gyro_read()`). The heading then follows a turn at once and doesn't tremble, and the calibration's ball lies as the device does from its first picture (`ui-core/Attitude.h`). It runs while the screen is lit. The MeshPager X2's LSM6DSO. |
 | `USER_BTN_POWER_OFF_CLICKS=<n>` | MuziWorks Base: how many quick clicks of the user button turn the board off; 0 in the solo builds, where that button is the joystick's Enter. |
 
 ---

@@ -309,4 +309,18 @@ bool board_compass_read(magcal::Vec& acc, magcal::Vec& mag) {
   mag = s_imu_mag;
   return s_imu_on;
 }
+#if HAS_GYRO
+// The gyro, a hundred readings a second at the rate last set.
+static magcal::Vec s_gyro = { 0, 0, 0 };
+static uint32_t s_gyro_ms = 0;
+static bool s_gyro_on = false;
+void sim_gyro(magcal::Vec rate) { s_gyro = rate; }
+void board_gyro_on(bool on) { s_gyro_on = on; s_gyro_ms = millis(); }
+int board_gyro_read(magcal::Vec* rate, int max, float& dt) {
+  dt = 0.01f;
+  int n = 0;
+  while (s_gyro_on && s_imu_on && n < max && millis() - s_gyro_ms >= 10) { rate[n++] = s_gyro; s_gyro_ms += 10; }
+  return n;
+}
+#endif
 #endif

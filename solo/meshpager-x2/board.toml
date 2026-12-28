@@ -61,7 +61,7 @@ flags = ["ENV_INCLUDE_GPS=1", "PIN_GPS_TX=44", "PIN_GPS_RX=43", "GPS_SKYVIEW", "
 
 [sensors.imu]
 status = "supported"
-part = "LSM6DSO IMU (0x6A) + BMM350 magnetometer (0x15) on Wire1: the compass; the gyro and the step counter unused"
+part = "LSM6DSO IMU (0x6A) + BMM350 magnetometer (0x15) on Wire1: the compass, the gyro steadying it; the step counter unused"
 flags = ["HAS_COMPASS=1"]
 
 [sensors.barometer]

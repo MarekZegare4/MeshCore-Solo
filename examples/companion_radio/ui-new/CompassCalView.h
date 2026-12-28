@@ -76,9 +76,9 @@ public:
     if (col) {
       n = col->count();
       pct = col->percent();
-      for (int i = 0; i < n; i++) {
+      for (int i = 0; _c->middleKnown() && i < n; i++) {
         int x, y;
-        const float z = project(norm(sub(col->point(i), c0)), x, y);
+        const float z = project(norm(col->point(i) - c0), x, y);
         if (z > 0) d.fillRect(x - s, y - s, 3 * s, 3 * s);
         else d.fillRect(x, y, s, s);
       }

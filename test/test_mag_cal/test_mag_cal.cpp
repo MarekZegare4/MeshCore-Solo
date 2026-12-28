@@ -5,6 +5,7 @@
 // cell of known hard / soft iron turned every way, a flat turn that can't be
 // fitted, the tracker's real readings against its MATLAB fit, the heading
 // with the device tilted.
+#include "../../examples/companion_radio/ui-core/Attitude.h"
 #include "../../examples/companion_radio/ui-core/MagCal.h"
 #include "tracker_acc.h"
 
@@ -37,7 +38,7 @@ Vec randomDir(Rng& r) {
   }
 }
 
-float len(Vec v) { return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z); }
+using magcal::len;
 
 TEST(MagCal, TurnedEveryWayGivesASphere) {
   magcal::Collector c;
@@ -157,6 +158,130 @@ TEST(MagHeading, LevelAndTilted) {
 
 // A tenth of the readings thrown off (a phone passing by): the second fit,
 // without them, finds the field the rest lie on.
+// A device in a hand: turned at `rate` (rad/s, its own axes), its gyro read a
+// hundred times a second with an error of its own and noise, the accelerometer
+// (a hand's jerks in it) and the magnetometer (behind the iron above) every
+// 40 ms. The truth is an Attitude too, turned without the errors.
+struct Hand {
+  magcal::Attitude real, seen;
+  Vec bias = { 0.017f, -0.012f, 0.02f };   // 1 deg/s or so
+  Vec field = { 20, 0, 45 };
+  Rng r;
+  Vec acc, mag;
+  explicit Hand(Vec up = { 0, 0, -9.81f }) { real.start(up); read(0); seen.start(acc); }
+  Vec noise(float k) { return { r.n() * k, r.n() * k, r.n() * k }; }
+  void read(float shake) {
+    acc = real.toDevice({ 0, 0, -9.81f }) + noise(0.03f + shake);
+    mag = distorted(real.toDevice(field), r, 0.3f);
+  }
+  void step(Vec rate, float shake = 0) {
+    for (int i = 0; i < 4; i++) { real.turn(rate, 0.01f); seen.turn(rate + bias + noise(0.0015f), 0.01f); }
+    read(shake);
+    seen.level(acc, 0.04f);
+  }
+  // Between where the two put something in the world, degrees.
+  float apart(Vec w) const {
+    const Vec a = real.toDevice(w), b = seen.toDevice(w);
+    return atan2f(len(cross(a, b)), dot(a, b)) * 57.29578f;
+  }
+};
+Vec turning(float t) { return { 1.3f * sinf(t * 0.7f), 1.1f * cosf(t * 0.9f), 0.9f * sinf(t * 0.4f + 1) }; }
+
+TEST(Attitude, StartsAsItLies) {
+  Rng r;
+  for (int i = 0; i < 200; i++) {
+    const Vec up = randomDir(r);
+    magcal::Attitude a;
+    a.start(up * 9.81f);
+    const Vec w = a.toWorld(up);
+    EXPECT_NEAR(w.x, 0, 2e-3); EXPECT_NEAR(w.y, 0, 2e-3); EXPECT_NEAR(w.z, -1, 2e-3);
+    float h;
+    if (fabsf(up.x) < 0.9f) { ASSERT_TRUE(a.heading(h)); EXPECT_NEAR(h, 0, 1e-2); }
+  }
+}
+
+TEST(Attitude, LyingStillItLearnsTheGyrosError) {
+  Hand h;
+  for (int i = 0; i < 50; i++) h.step({ 0, 0, 0 });
+  EXPECT_LT(len(h.seen.bias() - h.bias), 0.002f);
+}
+
+TEST(Attitude, UpStaysUpInAHand) {
+  Hand h;
+  for (int i = 0; i < 1500; i++) {   // a minute, never still
+    h.step(turning(i * 0.04f), 0.6f);
+    if (i > 50) ASSERT_LT(h.apart({ 0, 0, -1 }), 4) << i;
+  }
+}
+
+TEST(Attitude, TurnsItMissedAreCaughtUpWith) {
+  Hand h;
+  for (int i = 0; i < 50; i++) h.step({ 0, 0, 0 });
+  const Vec err = h.seen.bias();
+  h.real.turn({ 0.9f, 1.1f, 0 }, 1);   // 80 degrees, and the gyro said nothing
+  for (int i = 0; i < 75; i++) h.step({ 0, 0, 0 }, 0.1f);   // 3 s
+  EXPECT_LT(h.apart({ 0, 0, -1 }), 10);
+  EXPECT_LT(len(h.seen.bias() - err), 0.01f);
+}
+
+TEST(Attitude, HeadingFollowsAndIsSteady) {
+  Hand h;
+  auto along = [&] { return h.real.toDevice(h.field) + h.noise(0.3f); };   // calibrated: the field as it is
+  h.seen.north(along(), 0, 0);
+  auto err = [&] {
+    float a, b;
+    h.real.heading(a); h.seen.heading(b);
+    return remainderf(b - a, 6.2831853f) * 57.29578f;
+  };
+  for (int i = 0; i < 100; i++) { h.step({ 0, 0, 0 }, 0.3f); h.seen.north(along(), 0.04f, 1); }
+  float lo = 999, hi = -999;
+  for (int i = 0; i < 250; i++) {    // held, the hand trembling
+    h.step({ 0, 0, 0 }, 0.3f);
+    h.seen.north(along(), 0.04f, 1);
+    lo = fminf(lo, err()); hi = fmaxf(hi, err());
+  }
+  EXPECT_LT(hi - lo, 1.0f);
+  EXPECT_LT(fabsf(lo + hi) / 2, 1.0f);
+  for (int i = 0; i < 25; i++) {     // a quarter turn in a second: no lag
+    h.step({ 0, 0, 1.57f }, 0.3f);
+    h.seen.north(along(), 0.04f, 1);
+    EXPECT_LT(fabsf(err()), 3.0f);
+  }
+}
+
+// From the first reading the ball lies as the device does, and the reading is
+// under the pen; a few tens of degrees on, its middle is known.
+TEST(Centre, KnownFromSomeTurns) {
+  for (int start = 0; start < 6; start++) {
+    Rng r;
+    for (int k = 0; k <= start; k++) randomDir(r);
+    Hand h(randomDir(r) * 9.81f);
+    magcal::Centre c;
+    c.start({ 25, 0, 43 });
+    c.add(h.seen, h.mag);
+    auto pen = [&] {   // between the field as the attitude has it and the newest reading's dot, degrees
+      const Vec a = h.seen.toDevice(c.field()), b = h.mag - c.middle();
+      return atan2f(len(cross(a, b)), dot(a, b)) * 57.29578f;
+    };
+    EXPECT_LT(pen(), 0.5f);
+    Vec last = h.mag;
+    float worst = 0;
+    for (int i = 1; i <= 1000; i++) {
+      h.step(turning(i * 0.04f + start), 0.3f);
+      if (c.known() > 0.5f) h.seen.north(h.mag - c.middle(), 0.04f, 4, atan2f(c.field().y, c.field().x));
+      if (len(h.mag - last) < 3) continue;
+      last = h.mag;
+      c.add(h.seen, h.mag);
+      worst = fmaxf(worst, pen());
+      const Vec off = c.middle() - Vec{ H[0], H[1], H[2] };
+      if (i > 125) ASSERT_LT(len(off), 12) << start << " after " << i;      // 5 s; the ball is 50
+      if (i > 500) ASSERT_LT(len(off), 5) << start << " after " << i;
+    }
+    EXPECT_LT(worst, 20) << start;     // soft iron of a fifth: a dot may stray that far
+    EXPECT_GT(c.known(), 0.8f);
+  }
+}
+
 TEST(MagCal, OutliersAreLeftOut) {
   magcal::Collector c;
   Rng r;
