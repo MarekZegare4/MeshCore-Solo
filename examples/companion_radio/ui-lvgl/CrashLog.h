@@ -25,13 +25,15 @@
   #include <esp_attr.h>
   #include <esp_system.h>
   #include <esp_core_dump.h>
+  #include <esp_flash.h>
   #include <esp_heap_caps.h>
+  #include <Preferences.h>
   #define CRASHLOG_ON 1
 #endif
 
 namespace crashlog {
 
-static const uint32_t MAGIC = 0x534C4F32;   // "SLO2" ("SLOG" had no PSRAM)
+static const uint32_t MAGIC = 0x534C4F33;   // "SLO3" (its last figure is Ring's layout)
 static const int N = 32;
 struct Ev {
   uint32_t ms;        // since the start
@@ -46,6 +48,7 @@ struct Ring {
   uint32_t boot_t;    // UTC at the start, or 0
   uint32_t mem_ms;    // PSRAM as last sampled (memSample()), 0 = not yet
   uint16_t psram_big_kb, psram_low_kb;
+  uint32_t gave_up;   // restarted by itself for want of anything better (gaveUp())
   Ev ev[N];
 };
 
@@ -57,6 +60,7 @@ static Ring s_ring;
 static PSRAM_BSS Ring s_prev;              // the run before, when it ended badly
 static bool s_report = false;    // s_prev is to be written out
 static int s_reason = 0;
+static bool s_dump_new = false;  // the dump in flash is of the restart just now
 
 static uint16_t kb(size_t b) { b /= 1024; return (uint16_t)(b > 0xFFFF ? 0xFFFF : b); }
 
@@ -83,6 +87,9 @@ static void note(const char* fmt, ...) {
   s_ring.head++;
 }
 
+// About to restart because something doesn't answer: worth a report, as a crash is.
+static void gaveUp() { s_ring.gave_up = 1; }
+
 // PSRAM's largest free block and lowest free, from the loop now and then
 // (the Diag memory log's sample): walking the heap at every note would
 // cost each tap.
@@ -93,6 +100,26 @@ static void memSample(size_t big, size_t low) {
   s_ring.psram_low_kb = kb(low);
 }
 
+// A dump stays in flash till the next one, and not every restart writes one: a
+// watchdog that found the chip too far gone leaves an older crash's there. Told
+// apart by its last bytes, its checksum, kept in the settings' store.
+static bool dumpNew() {
+#ifdef CRASHLOG_ON
+  size_t at = 0, size = 0;
+  uint32_t sum = 0;
+  if (esp_core_dump_image_check() != ESP_OK || esp_core_dump_image_get(&at, &size) != ESP_OK || size < sizeof(sum) ||
+      esp_flash_read(nullptr, &sum, at + size - sizeof(sum), sizeof(sum)) != ESP_OK) return false;
+  Preferences p;
+  if (!p.begin("mc_crash", false)) return true;
+  const bool fresh = !p.isKey("dump") || p.getUInt("dump") != sum;
+  if (fresh) p.putUInt("dump", sum);
+  p.end();
+  return fresh;
+#else
+  return false;
+#endif
+}
+
 // First thing at the start: the run before kept if it ended badly, the ring
 // begun afresh.
 static void begin() {
@@ -100,9 +127,10 @@ static void begin() {
   const esp_reset_reason_t r = esp_reset_reason();
   s_reason = (int)r;
   const bool bad = r == ESP_RST_PANIC || r == ESP_RST_TASK_WDT || r == ESP_RST_INT_WDT || r == ESP_RST_WDT ||
-                   r == ESP_RST_BROWNOUT;
+                   r == ESP_RST_BROWNOUT || (r == ESP_RST_SW && s_ring.magic == MAGIC && s_ring.gave_up);
   if (bad) {
     s_report = true;
+    s_dump_new = dumpNew();
     if (s_ring.magic == MAGIC) {
       memcpy(&s_prev, &s_ring, sizeof(s_prev));
       for (int i = 0; i < N; i++) s_prev.ev[i].what[sizeof(s_prev.ev[i].what) - 1] = '\0';
@@ -156,10 +184,7 @@ static bool writeReport(bool card, const char* fw, const char* board, const char
 #ifdef CRASHLOG_ON
   esp_core_dump_summary_t sum;
   if (esp_core_dump_image_check() == ESP_OK && esp_core_dump_get_summary(&sum) == ESP_OK) {
-    // Only the panic handler writes a dump (a crash, the task or interrupt
-    // watchdog); after a brown-out or another reset what's there is older.
-    const bool fresh = s_reason == ESP_RST_PANIC || s_reason == ESP_RST_TASK_WDT || s_reason == ESP_RST_INT_WDT;
-    fprintf(f, "\nCore dump%s: task %.16s, pc 0x%08lx, firmware sha %.16s\n", fresh ? "" : " (an earlier crash's)",
+    fprintf(f, "\nCore dump%s: task %.16s, pc 0x%08lx, firmware sha %.16s\n", s_dump_new ? "" : " (an earlier crash's, not this one)",
             sum.exc_task, (unsigned long)sum.exc_pc, (const char*)sum.app_elf_sha256);
     fprintf(f, "Exception cause %lu, address 0x%08lx\n", (unsigned long)sum.ex_info.exc_cause, (unsigned long)sum.ex_info.exc_vaddr);
     fprintf(f, "Backtrace%s:", sum.exc_bt_info.corrupted ? " (corrupted)" : "");

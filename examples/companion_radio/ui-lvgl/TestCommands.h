@@ -306,6 +306,23 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
   // "crash": the report written at this start (CrashLog.h), "> <file>,<things
   // noted in it>,<backtrace 0/1>,<the last thing noted>" ("> " alone: none);
   // "crash rm" deletes it; "crash line <n>": its line n (from 0), "> " past the end.
+  if (!strncmp(command, "crash pick ", 11)) {   // the <n>th newest on the card, for "crash line"
+    char got[8][32] = {};
+    DIR* d = opendir(SD_ROOT "/meshcore/crash");
+    if (!d) { snprintf(reply, n, "Error, no reports"); return true; }
+    while (struct dirent* e = readdir(d)) {
+      if (e->d_name[0] != '2') continue;   // dated ones
+      int k = 8;
+      while (k > 0 && strcmp(e->d_name, got[k - 1]) > 0) { k--; if (k < 7) strcpy(got[k + 1], got[k]); }
+      if (k < 8) snprintf(got[k], sizeof(got[k]), "%.31s", e->d_name);
+    }
+    closedir(d);
+    const int k = atoi(command + 11);
+    if (k < 0 || k >= 8 || !got[k][0]) { snprintf(reply, n, "> "); return true; }
+    snprintf(s_crash_file, sizeof(s_crash_file), "%s", got[k]);
+    snprintf(reply, n, "> %s", s_crash_file);
+    return true;
+  }
   if (!strncmp(command, "crash line ", 11)) {
     if (!s_crash_file[0]) { snprintf(reply, n, "Error, no report"); return true; }
     char path[72];

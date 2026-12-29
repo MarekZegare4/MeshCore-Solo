@@ -19,16 +19,23 @@ void UITask::sdrTick() {
   const uint32_t now = millis();
   if (s_returning) {
     if (s_rx.starting()) return;
-    if (!sdrReturn()) { showToast(TR("The radio didn't start: restarting"), 3000); shutdown(true); return; }
+    if (!sdrReturn()) { showToast(TR("The radio didn't start: restarting"), 3000); crashlog::gaveUp(); shutdown(true); return; }
+  }
+  if (s_waits && !_asleep) {   // the screen on again: where it was
+    s_waits = false;
+    if (_screen == SCR_SPECTRUM) specview::s_seq = 0;
+    if (_screen == SCR_SPECTRUM || _screen == SCR_FM) ask(s_cfg);
   }
   if (!wanted()) return;
   const bool sos = !_core->sos.idle();
   const bool timer = SLEEP_MIN[s_sleep] && now - s_key_ms > SLEEP_MIN[s_sleep] * 60000UL;
-  if (!here || sos || timer || (_asleep && !balloon && !aircraft && _screen != SCR_SCAN && !audible() && !fmview::s_scanning)) {   // nobody's listening, or there's something more urgent
+  const bool unseen = _asleep && !balloon && !aircraft && _screen != SCR_SCAN && !audible() && !fmview::s_scanning;
+  if (!here || sos || timer || unseen) {   // nobody's listening, or there's something more urgent
     if (_screen == SCR_FM || fmview::s_loaded) { fmview::save(); }
     specview::save();
     sdrStop();
-    if (here && _screen != SCR_MAP) showHome();
+    if (here && !sos && !timer) s_waits = true;   // the screen stays, for when it can be seen
+    else if (here && _screen != SCR_MAP) showHome();
     return;
   }
   if (!s_on) {   // asked for: once no packet is on its way

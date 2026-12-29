@@ -438,7 +438,7 @@ from [`ui-core/TestHooks.h`](../examples/companion_radio/ui-core/TestHooks.h):
 | `cov ...` | MatterMap recording (L2): `cov` its state; `cov on\|off`, `cov auto on\|off`, `cov home <lat>,<lon> <r>`, `cov count <name>`, `cov rm <name>`, `cov clear` (in RAM, a test build's `coverage-test/` files) |
 | `screen on\|off`, `idle <screen>`, `idle` | L2: the screen woken, put off; a screen opened; `> <areas>,<pixels>` sent to the panel since the last ask (what a screen left alone redraws) |
 | `hang`, `boot` | L2: the loop stuck from its next pass (for the watchdog); `> <why it last started>,<the last crash>` |
-| `crash`, `crash rm` | L2: the newest crash report, `> <file>,<things noted>,<backtrace 0/1>,<the last>`; deleted |
+| `crash`, `crash rm`, `crash pick <n>`, `crash line <n>` | L2: the newest crash report, `> <file>,<things noted>,<backtrace 0/1>,<the last>`; deleted; the n-th newest on the card taken instead; its line n |
 
 They are as reachable over Bluetooth as the rest of the console, which is why
 only a test build has them: never give one to a device people carry

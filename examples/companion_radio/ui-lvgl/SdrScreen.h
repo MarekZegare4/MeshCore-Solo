@@ -31,6 +31,7 @@ static sdr::Config s_cfg;
 static bool s_on = false;                // the chip is ours
 static bool s_returning = false;         // stopped, the chip not back with the mesh yet
 static uint32_t s_ask_ms = 0;            // asked for since: a packet may be going out
+static bool s_waits = false;             // stopped with the screen off, to go on with it
 static bool s_muted = false;
 static bool s_hush = false;              // the scanner, while it hears nobody
 static uint8_t s_vol = 6;                // 0..VOL_MAX
@@ -109,7 +110,7 @@ static const char* fmtMhz(char* b, size_t n, uint32_t hz, int least) {   // no m
 }
 
 static void ask(const sdr::Config& c) {
-  s_hush = false;
+  s_hush = s_waits = false;
   if (s_on && (s_cfg.mode == sdr::AIR) != (c.mode == sdr::AIR)) s_ui->sdrStop();   // the chip's own modems, or its samples: from the start
   s_cfg = c;
   s_key_ms = millis();

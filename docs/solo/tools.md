@@ -359,7 +359,9 @@ without a key, unless you set another). It plays on with the screen off.
 seconds. Left / Right moves along, Up / Down shows 1 to 20 MHz or less, OK
 listens to what is in the middle. OK held: go to the strongest signal, pick a
 band (the mesh's, broadcast, air, marine, amateur, PMR446, 868 MHz), the mode
-(FM, narrow FM, AM), the step, squelch, volume and gain.
+(FM, narrow FM, AM), the step, squelch, volume and gain. With the screen off it
+plays on if you are listening; otherwise the mesh gets its radio back until the
+screen is on again, and the Spectrum goes on where it was.
 
 **Scanner** goes round a band and stops where somebody talks: PMR446, 2 m and
 70 cm amateur, marine, air (AM), LPD433, or what the Spectrum shows. It stays
@@ -403,6 +405,10 @@ itself, with a sound. It listens on with the screen off.
 It needs your position (GPS) for the radar. **It isn't a collision warning**,
 and an empty radar isn't an empty sky: FLARM's own protocol is encrypted and
 isn't read, and neither are the transponders of airliners (1090 MHz).
+
+**On the lock screen** a card says what the receiver hears: the station and its
+text, who was on the air last, how high the balloon is and when it lands, who
+flies nearest. With a PIN it is one line.
 
 What you may listen to depends on your country's law. The antenna is made for
 the mesh's band: elsewhere only strong signals come through.
