@@ -16,6 +16,7 @@ public:
   CustomLR2021Wrapper(CustomLR2021& radio, mesh::MainBoard& board) : RadioLibWrapper(radio, board) { }
 
   void setParams(float freq, float bw, uint8_t sf, uint8_t cr) override {
+    if (isLent()) return;
     auto r = (CustomLR2021 *)_radio;
     // LR2021 only accepts RF/modulation config commands while in STANDBY mode.
     // Re-configuring while in continuous RX gets silently rejected (-706),
@@ -37,6 +38,7 @@ public:
   }
 
   bool configSideDetectors(const uint8_t* sideDetSFs, uint8_t num, float bw) override {
+    if (isLent()) return false;
     LR2021LoRaSideDetector_t tmp[3];
     uint8_t sf = getSpreadingFactor();
 
@@ -92,6 +94,7 @@ public:
 
   float getCurrentRSSI() override {
     float rssi = -110;
+    if (isLent()) return rssi;
     ((CustomLR2021 *)_radio)->getRssiInst(&rssi);
     return rssi;
   }
@@ -108,6 +111,7 @@ public:
   
   bool supportsRxBoostedGain() const override { return true; }
   bool setRxBoostedGainMode(bool en) override {
+    if (isLent()) return true;   // applied once it is back
     ((CustomLR2021 *)_radio)->standby(); // LR2021 must be in standby to accept setRxBoostedGainMode
     int16_t status = ((CustomLR2021 *)_radio)->setRxBoostedGainMode(en ? LR2021_RX_BOOST_LEVEL: 0);
     RadioLibWrapper::idle(); // trigger startReceive()

@@ -1,6 +1,9 @@
 #include <Arduino.h>
 #include "target.h"
 #include "../../examples/companion_radio/ui-core/MagCal.h"
+#if HAS_SDR
+#include <helpers/sdr/SdrReceiver.h>
+#endif
 
 MeshPagerX2Board board;
 
@@ -72,6 +75,38 @@ bool radio_init() {
   radio.setRfSwitchTable(RF_SWITCH_PINS, RF_SWITCH);
   return true;
 }
+
+#if HAS_SDR
+bool sdr_chip_take(sdr::Chip& chip) {
+  if (!radio_driver.lend()) return false;
+  spi.end();
+  chip.host = SPI3_HOST;
+  chip.sck = P_LORA_SCLK; chip.mosi = P_LORA_MOSI; chip.miso = P_LORA_MISO; chip.cs = P_LORA_NSS; chip.busy = P_LORA_BUSY;
+  chip.reset = [](bool on) { board.holdRadioReset(on); };
+  chip.setup = {};
+  chip.setup.tcxo = 1;
+  chip.setup.tcxo_voltage = 6;        // 3.0 V, LR2021_TCXO_VOLTAGE
+  chip.setup.tcxo_ticks = 160000;     // 5 ms
+  chip.setup.rfsw_count = 2;          // the table above, a bit a mode
+  chip.setup.rfsw[0] = { 5, 0x12, 2 };
+  chip.setup.rfsw[1] = { 6, 0x1E, 3 };
+  return true;
+}
+
+bool sdr_chip_back() {
+  bool ok = false;
+  for (int i = 0; i < 3 && !ok; i++) {
+    board.holdRadioReset(true);
+    delay(5);
+    board.holdRadioReset(false);
+    delay(20);
+    ok = radio.std_init(&spi);
+  }
+  if (ok) radio.setRfSwitchTable(RF_SWITCH_PINS, RF_SWITCH);
+  radio_driver.takeBack();
+  return ok;
+}
+#endif
 
 mesh::LocalIdentity radio_new_identity() {
   RadioNoiseListener rng(radio);

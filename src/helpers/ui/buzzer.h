@@ -35,6 +35,14 @@ class genericBuzzer
         void begin();
         void play(const char *melody);
         void playForced(const char *melody);
+#if defined(BUZZER_I2S)
+        // Sound from `read` (16 kHz mono, up to n samples; what it doesn't fill
+        // is silence) until stop() or a melody: a sound of the device's own cuts
+        // it off, isStreaming() then false. Called on the audio task.
+        typedef int (*StreamRead)(int16_t* out, int n);
+        void stream(StreamRead read);
+        bool isStreaming() const { return _task_playing && _stream_on; }
+#endif
         void loop();
         void startup();
         void shutdown();
@@ -132,6 +140,8 @@ class genericBuzzer
         volatile uint32_t _req = 0;          // bumped by play()/stop(); the task restarts on a change
         volatile bool _stop_req = false;
         volatile bool _task_playing = false;
+        StreamRead    _stream = nullptr;
+        volatile bool _stream_on = false;    // the request playing is a stream's
         volatile uint16_t _settle_ms = 0;    // silence before the first note while the amp powers up
         volatile bool _amp_on = false;       // guarded by the player's lock (the task reads it)
         volatile bool _amp_pending = false;  // wanted, waiting for the codec's clocks to settle

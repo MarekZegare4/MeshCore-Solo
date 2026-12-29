@@ -389,6 +389,7 @@ static const uint32_t ATTACK        = 80;     // 5 ms
 static const uint32_t RELEASE       = 160;    // 10 ms
 static const int      CUT_FADE      = 240;    // 15 ms
 static const int      CHUNK         = 128;    // frames per i2s_write
+static const char     STREAM_MEL[]  = "\x01";  // in a melody's place: a stream
 static portMUX_TYPE   s_mux         = portMUX_INITIALIZER_UNLOCKED;
 static int16_t        s_sine[256];
 static int16_t        s_ease[65];     // (1 - cos(pi x)) / 2 over 0..1, Q15
@@ -576,6 +577,17 @@ void genericBuzzer::_taskLoop() {
         cut = _req != req;
       }
 
+      if (mel[0] == STREAM_MEL[0]) {
+        static int16_t mono[CHUNK];
+        while (!cut) {
+          int k = _stream ? _stream(mono, CHUNK) : 0;
+          for (int j = 0; j < CHUNK; j++) buf[j * 2] = buf[j * 2 + 1] = j < k ? mono[j] : 0;
+          i2sWrite(buf, sizeof(buf), WAIT_FOREVER);
+          cut = _req != req;
+        }
+        continue;
+      }
+
       uint8_t def_dur, def_oct; uint16_t bpm; const char* pos;
       _parseHeader(mel, def_dur, def_oct, bpm, pos);
       uint16_t freq; uint32_t dur_ms;
@@ -625,9 +637,15 @@ void genericBuzzer::_taskLoop() {
   }
 }
 
+void genericBuzzer::stream(StreamRead read) {
+  _stream = read;
+  _start(STREAM_MEL);
+}
+
 void genericBuzzer::_start(const char* melody) {
   if (!_i2s_ok) return;
   if (!melody || !*melody) { stop(); return; }
+  _stream_on = melody == STREAM_MEL;
   uint16_t settle = 0;
   bool power_now = false;
   portENTER_CRITICAL(&s_mux);

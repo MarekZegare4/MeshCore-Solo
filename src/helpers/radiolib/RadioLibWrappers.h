@@ -62,6 +62,7 @@ protected:
   uint8_t _power_save = 0;       // RX_PS_*
   uint8_t _ps_active = 0;        // the RX_PS_* the radio is armed in (0: continuous RX)
   bool _ps_unfit = false;        // no duty cycle fits these radio settings: continuous RX until they change
+  bool _lent = false;            // see lend()
   int8_t _tx_dbm = 0;            // last TX power applied (tracks APC's live value)
   void armRecv();                // arm RX: duty-cycle in power-save, else continuous
   // Arm the hardware RX duty-cycle for senders' preambles of `preamble`
@@ -176,7 +177,15 @@ public:
   }
   uint32_t getRecvCount() const { return n_recv; }
 #endif
-  virtual void powerOff() { _radio->sleep(); }
+  virtual void powerOff() { if (!_lent) _radio->sleep(); }
+
+  // The chip given to helpers/sdr for a while. False while a packet is going
+  // out or has just come in: ask again in a moment. Whatever is set meanwhile
+  // only reaches the settings, so after takeBack(), which expects the chip
+  // freshly set up (the variant's radio_return()), all of them are applied again.
+  bool lend();
+  void takeBack();
+  bool isLent() const override { return _lent; }
   int recvRaw(uint8_t* bytes, int sz) override;
   uint32_t getEstAirtimeFor(int len_bytes) override;
   bool startSendRaw(const uint8_t* bytes, int len) override;

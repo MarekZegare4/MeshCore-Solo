@@ -1824,6 +1824,13 @@ void MyMesh::begin() {
     if (!getChannel(*idx, ch) || !ch.name[0]) *idx = NodePrefs::NO_CHANNEL;
   }
 
+  applyRadioPrefs();
+  board.attachDynamicPrefs(_prefs.getCustom());   // the board's own settings (FEM gains): read now, set by its CLI
+  MESH_DEBUG_PRINTLN("RX Boosted Gain Mode: %s",
+                     radio_driver.getRxBoostedGainMode() ? "Enabled" : "Disabled");
+}
+
+void MyMesh::applyRadioPrefs() {
   applyRepeaterRadio();   // companion params, or the repeater profile if relaying with one set
   applyApc();                                         // sets TX power to the ceiling and arms APC if enabled
   radio_driver.setRxBoostedGainMode(_prefs.rx_boosted_gain);
@@ -1832,9 +1839,6 @@ void MyMesh::begin() {
 #else
   radio_driver.setPowerSaving(0);   // see Features.h FEAT_RX_POWERSAVE -- ignore any stale persisted rx_powersave byte
 #endif
-  board.attachDynamicPrefs(_prefs.getCustom());   // the board's own settings (FEM gains): read now, set by its CLI
-  MESH_DEBUG_PRINTLN("RX Boosted Gain Mode: %s",
-                     radio_driver.getRxBoostedGainMode() ? "Enabled" : "Disabled");
 }
 
 void MyMesh::applyRepeaterRadio() {

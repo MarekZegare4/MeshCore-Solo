@@ -1,0 +1,7 @@
+{
+  "name": "lr2021_iq",
+  "version": "1.0.0",
+  "description": "Raw I/Q from the LR2021 (lr2021-sdr by SAMS0N1TE)",
+  "license": "MIT",
+  "build": { "srcDir": ".", "includeDir": "." }
+}

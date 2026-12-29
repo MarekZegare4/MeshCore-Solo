@@ -1,0 +1,99 @@
+#pragma once
+// The mesh's radio as a receiver: broadcast FM, narrow FM and AM from 85 MHz
+// up, spectra. The LR2021 hands out its raw I/Q (lib/lr2021_iq); all else is
+// worked out here (SdrDsp.h). It only ever receives.
+//
+// There's one radio, so the mesh hears nothing meanwhile: begin() borrows the
+// chip from its driver (RadioLibWrapper::lend) and end() gives it back, after
+// which every radio setting has to be applied again (MyMesh::applyRadioPrefs).
+//
+// SdrReceiver.cpp is the real one; the simulator has made-up air (SdrFake.h).
+#include "SdrDsp.h"
+#if defined(ESP32)
+extern "C" {
+#include <lr2021_iq_dev.h>
+}
+#endif
+
+namespace sdr {
+
+static const uint32_t MIN_HZ = 85000000, MAX_HZ = 960000000;   // the sub-GHz port's
+static const uint32_t FM_LO = 87500000, FM_HI = 108000000, FM_STEP = 100000;
+
+struct Config {
+  uint32_t hz = 100000000;
+  uint32_t span = 0;       // 0: listening to hz; else this much round it swept, without sound
+  Mode mode = WFM;
+  uint8_t gain = 0;        // 0: the chip's own choice, 1..13
+  uint8_t squelch = 0;     // narrow modes: dB over the noise to be heard, 0 always
+};
+
+struct Station {
+  uint32_t hz;
+  uint8_t snr;             // dB
+  char name[9];            // RDS, "" till heard
+};
+
+enum State : uint8_t { OFF, LISTENING, SWEEPING, SCANNING, FAILED };
+
+class Receiver {
+public:
+  static const int COLS = 320, STATIONS = 48, NO_MEMORY = 3000;   // the last one: an error
+
+  bool begin(const Config& c);         // false: the radio is busy, or didn't start
+  bool end();                          // the chip back at the mesh's driver; false: it didn't start there
+  void set(const Config& c);
+  void scan();                         // broadcast FM, end to end; then listening again
+  State state() const { return _state; }
+  int progress() const { return _progress; }        // a scan's, %
+
+  // Listening: RATE round hz; sweeping: span. dB below full scale, COLS of them,
+  // the lowest frequency first. Returns the picture's number.
+  uint32_t spectrum(float* db);
+  float snr() const { return _snr; }
+  bool open() const { return _open; }  // heard: the squelch
+  bool pilot() const { return _pilot; }
+  void rds(char name[9], char text[65]);
+  int stations(Station* out, int max); // the last scan's, by frequency
+  void known(const Station* s, int n); // ... or one's before this start
+  int audio(int16_t* out, int n);      // for the player (genericBuzzer::stream)
+
+  struct Stats { uint32_t lost, late; uint16_t sweep_ms; uint8_t load; int err; };
+  Stats stats() const { return _stats; }
+
+  // The tasks' own, and what they report.
+  struct Work;
+  void markState(State s) { _state = s; }
+  void markProgress(int percent) { _progress = percent; }
+  void markSignal(float snr, bool pilot) { _snr = snr; _pilot = pilot; }
+  void markOpen(bool open) { _open = open; }
+  void markLoad(int percent) { _stats.load = percent; }
+  void markSweep(uint32_t ms) { _stats.sweep_ms = ms; }
+  void markError(int e) { _stats.err = e; }
+  void countLost() { _stats.lost++; }
+  void countLate() { _stats.late++; }
+private:
+  volatile State _state = OFF;
+  volatile int _progress = 0;
+  volatile float _snr = 0;
+  volatile bool _open = true, _pilot = false;
+  Stats _stats = {};
+  Work* _w = nullptr;
+};
+
+#if defined(ESP32)
+struct Chip {
+  int host;                            // spi_host_device_t
+  int8_t sck, mosi, miso, cs, busy;
+  void (*reset)(bool on);
+  lr2021_iq_board setup;
+};
+#endif
+
+}  // namespace sdr
+
+#if defined(ESP32)
+// The variant's: the bus and the chip off the mesh's driver, and back on it.
+bool sdr_chip_take(sdr::Chip& chip);
+bool sdr_chip_back();
+#endif

@@ -596,6 +596,7 @@ public:
   // companion's own params. Single source of truth, used at boot and whenever
   // the repeater toggle / network / profile changes.
   void applyRepeaterRadio();
+  void applyRadioPrefs();   // every radio setting, on a chip freshly set up
 
   // Sets this device's own default scope (Settings > Radio > Scope, and the
   // app's CMD_SET_DEFAULT_FLOOD_SCOPE) from a single typed region name.

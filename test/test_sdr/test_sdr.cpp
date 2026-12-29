@@ -1,0 +1,188 @@
+// The receiver's arithmetic (src/helpers/sdr/SdrDsp.h) on signals made here:
+// a tone through each demodulator, a carrier in the spectrum, a station's name
+// through its RDS.
+#include <gtest/gtest.h>
+#include <helpers/sdr/SdrDsp.h>
+#include <functional>
+#include <memory>
+#include <random>
+#include <string>
+#include <vector>
+
+using namespace sdr;
+
+namespace {
+
+std::mt19937 rng(7);
+float noise(float sd) { static std::normal_distribution<float> n; return n(rng) * sd; }
+
+// `seconds` of FM: `f(t)` is the deviation in Hz.
+std::vector<int16_t> fm(float seconds, const std::function<double(double)>& f, float amp = 8000, float sd = 60, double offset = 0) {
+  const int n = (int)(seconds * RATE);
+  std::vector<int16_t> iq(2 * n);
+  double ph = 0;
+  for (int i = 0; i < n; i++) {
+    ph = fmod(ph + 2 * M_PI * (f((double)i / RATE) + offset) / RATE, 2 * M_PI);
+    iq[2 * i] = (int16_t)(amp * cos(ph) + noise(sd));
+    iq[2 * i + 1] = (int16_t)(amp * sin(ph) + noise(sd));
+  }
+  return iq;
+}
+std::vector<int16_t> play(Demod& d, const std::vector<int16_t>& iq, Rds* rds = nullptr) {
+  std::vector<int16_t> out;
+  int16_t a[64];
+  float mpx[256];
+  for (size_t i = 0; i + 512 <= iq.size(); i += 512) {
+    const int k = d.run(&iq[i], 256, a, mpx);
+    EXPECT_LE(k, 256 / 15 + 2);
+    out.insert(out.end(), a, a + k);
+    if (rds) rds->run(mpx, 256);
+  }
+  return out;
+}
+// Amplitude of `hz` in the second half of `a`, full scale 1.
+double tone(const std::vector<int16_t>& a, double hz) {
+  double re = 0, im = 0;
+  const size_t from = a.size() / 2, n = a.size() - from;
+  for (size_t i = 0; i < n; i++) { re += a[from + i] * cos(2 * M_PI * hz * i / AUDIO_RATE); im += a[from + i] * sin(2 * M_PI * hz * i / AUDIO_RATE); }
+  return 2 * sqrt(re * re + im * im) / n / 32000;
+}
+double rms(const std::vector<int16_t>& a) { double s = 0; for (size_t i = a.size() / 2; i < a.size(); i++) s += (double)a[i] * a[i]; return sqrt(s / (a.size() - a.size() / 2)) / 32000; }
+
+// A station's RDS, bit by bit: groups as blocks with their check words.
+struct RdsMaker {
+  std::vector<int> bits;
+  void block(uint16_t v, uint16_t off) {
+    uint32_t r = (uint32_t)v << 10;
+    for (int i = 25; i >= 10; i--) if (r & (1u << i)) r ^= 0x5B9u << (i - 10);
+    const uint32_t w = (uint32_t)v << 10 | ((r & 0x3FF) ^ off);
+    for (int i = 25; i >= 0; i--) bits.push_back(w >> i & 1);
+  }
+  void group(uint16_t a, uint16_t b, uint16_t c, uint16_t d) { block(a, 0x0FC); block(b, 0x198); block(c, 0x168); block(d, 0x1B4); }
+  void name(uint16_t pi, const char* n) { for (int i = 0; i < 4; i++) group(pi, 0x0000 | i, 0xE0E0, (uint16_t)(n[2 * i] << 8 | (uint8_t)n[2 * i + 1])); }
+  void text(uint16_t pi, std::string t) {
+    t += '\r';
+    while (t.size() % 4) t += ' ';
+    for (size_t i = 0; i < t.size(); i += 4) group(pi, (uint16_t)(0x2000 | i / 4), (uint16_t)(t[i] << 8 | (uint8_t)t[i + 1]), (uint16_t)(t[i + 2] << 8 | (uint8_t)t[i + 3]));
+  }
+  // The signal at pilot phase `ph` (cycles since the start).
+  std::vector<int> coded;
+  double at(double ph) {
+    if (coded.empty()) { int d = 0; for (int b : bits) coded.push_back(d ^= b); }
+    const double t = ph / 16;
+    const long k = (long)t;
+    const double f = t - k;
+    const double sym = coded[k % coded.size()] ? 1 : -1;
+    return sym * (f < 0.5 ? 1 : -1) * fabs(sin(2 * M_PI * f)) * sin(2 * M_PI * 3 * ph);
+  }
+};
+
+}  // namespace
+
+TEST(Sdr, BroadcastFm) {
+  Demod d;
+  d.begin(WFM);
+  const auto a = play(d, fm(1, [](double t) { return 50000 * sin(2 * M_PI * 1000 * t) + 6750 * sin(2 * M_PI * 19000 * t); }));
+  EXPECT_NEAR((double)a.size(), AUDIO_RATE, 40);
+  const double v = tone(a, 1000);
+  EXPECT_GT(v, 0.35);
+  EXPECT_LT(v, 0.7);
+  EXPECT_LT(rms(a) - v / sqrt(2), 0.01) << "nothing beside the tone";
+  EXPECT_LT(tone(a, 3000), 0.01) << "no pilot folded down (19 - 16 kHz)";
+}
+
+TEST(Sdr, NarrowFmAndSquelch) {
+  Demod d;
+  d.begin(NFM);
+  const auto iq = fm(1, [](double t) { return 2500 * sin(2 * M_PI * 1000 * t); });
+  EXPECT_EQ(rms(play(d, iq)), 0) << "shut until a carrier is found";
+  d.squelch(true);
+  const auto a = play(d, iq);
+  EXPECT_GT(tone(a, 1000), 0.15);
+  EXPECT_LT(rms(a) - tone(a, 1000) / sqrt(2), 0.02);
+  // A neighbour 25 kHz off is out of the channel.
+  d.begin(NFM);
+  d.squelch(true);
+  EXPECT_LT(tone(play(d, fm(1, [](double t) { return 2500 * sin(2 * M_PI * 1000 * t); }, 8000, 60, 25000)), 1000), 0.02);
+}
+
+TEST(Sdr, Am) {
+  Demod d;
+  d.begin(AM);
+  d.squelch(true);
+  std::vector<int16_t> iq(2 * RATE);
+  for (int i = 0; i < RATE; i++) {
+    const double m = 3000 * (1 + 0.5 * sin(2 * M_PI * 800.0 * i / RATE)), ph = 2 * M_PI * 1200.0 * i / RATE;
+    iq[2 * i] = (int16_t)(m * cos(ph) + noise(20));
+    iq[2 * i + 1] = (int16_t)(m * sin(ph) + noise(20));
+  }
+  const auto a = play(d, iq);
+  EXPECT_NEAR(tone(a, 800), 0.35, 0.07);
+}
+
+// The player's clock runs its own way: the number of samples follows `trim`.
+TEST(Sdr, TrimmedRate) {
+  Demod d;
+  d.begin(WFM);
+  d.trim = 1.01f;
+  EXPECT_NEAR((double)play(d, fm(1, [](double) { return 0; })).size(), AUDIO_RATE / 1.01, 40);
+}
+
+TEST(Sdr, SpectrumFindsACarrier) {
+  auto s = std::make_unique<Spectrum>();
+  const auto iq = fm(0.1, [](double) { return 0; }, 3276.8f, 10, 50000);
+  for (int i = 0; i < 8; i++) s->add(&iq[i * 2 * Spectrum::N]);
+  EXPECT_EQ(s->count(), 8);
+  float db[Spectrum::N];
+  s->take(db);
+  EXPECT_EQ(s->count(), 0);
+  int top = 0;
+  for (int i = 0; i < Spectrum::N; i++) if (db[i] > db[top]) top = i;
+  EXPECT_NEAR(top, Spectrum::N / 2 + 50000.0 * Spectrum::N / RATE, 1);
+  EXPECT_NEAR(db[top], -20, 2) << "a tenth of full scale";
+  EXPECT_LT(db[40], -70);
+}
+
+TEST(Sdr, SnrTellsAStationFromNoise) {
+  auto s = std::make_unique<Spectrum>();
+  float db[Spectrum::N];
+  auto look = [&](const std::vector<int16_t>& iq) { for (int i = 0; i < 16; i++) s->add(&iq[i * 2 * Spectrum::N]); s->take(db); };
+  look(fm(0.1, [](double t) { return 2500 * sin(2 * M_PI * 1000 * t); }, 1000, 100));
+  EXPECT_GT(snrDb(db, 6000), 20);
+  look(fm(0.1, [](double) { return 0; }, 0, 100));
+  EXPECT_LT(fabs(snrDb(db, 6000)), 3);
+}
+
+TEST(Sdr, StationNameAndText) {
+  for (const double off : { 0.0, 1.5, -2.0 }) {   // the station's pilot, not quite 19 kHz by our clock
+    RdsMaker m;
+    for (int i = 0; i < 6; i++) { m.name(0x3233, "RADIO KR"); m.text(0x3233, "Teraz: Kwartet Jorgi - Bubamara"); }
+    Demod d;
+    d.begin(WFM);
+    auto r = std::make_unique<Rds>();
+    const double pilot = 19000 + off;
+    play(d, fm(6, [&](double t) {
+      return 30000 * sin(2 * M_PI * 700 * t) + 6750 * sin(2 * M_PI * pilot * t) + 15000 * sin(2 * M_PI * 2 * pilot * t) * sin(2 * M_PI * 1100 * t) + 3000 * m.at(pilot * t + 3.3);
+    }, 8000, 400), r.get());
+    EXPECT_TRUE(r->pilot());
+    EXPECT_STREQ(r->name(), "RADIO KR") << off;
+    EXPECT_STREQ(r->text(), "Teraz: Kwartet Jorgi - Bubamara") << off;
+    EXPECT_EQ(r->pi(), 0x3233);
+    EXPECT_GT(r->groups(), 30u);
+  }
+}
+
+TEST(Sdr, NoNameOutOfNoise) {
+  auto r = std::make_unique<Rds>();
+  Demod d;
+  d.begin(WFM);
+  play(d, fm(5, [](double) { return 0; }, 0, 500), r.get());
+  EXPECT_FALSE(r->pilot());
+  EXPECT_STREQ(r->name(), "");
+  EXPECT_STREQ(r->text(), "");
+}
+
+int main(int argc, char** argv) {
+  ::testing::InitGoogleTest(&argc, argv);
+  return RUN_ALL_TESTS();
+}

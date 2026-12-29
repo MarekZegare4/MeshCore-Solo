@@ -55,11 +55,33 @@ void RadioLibWrapper::begin() {
   _floor_sample_sum = 0;
 }
 
+bool RadioLibWrapper::lend() {
+  if (_lent) return true;
+  if ((state & STATE_INT_READY) || (state & ~STATE_INT_READY) == STATE_TX_WAIT || _pump_count || isReceivingPacket()) return false;
+  idle();
+  _radio->clearPacketReceivedAction();   // its pin has another meaning now
+  _lent = true;
+  return true;
+}
+
+void RadioLibWrapper::takeBack() {
+  if (!_lent) return;
+  _lent = false;
+  _nf_calib_active = false;
+  _noise_floor = 0;       // measured again
+  _ps_active = RX_PS_OFF;
+  _num_floor_samples = 0;
+  _floor_sample_sum = 0;
+  state = STATE_IDLE;     // the next recvRaw() starts the receiver
+  reattachRecvAction();
+}
+
 uint32_t RadioLibWrapper::getRngSeed() {
   return _radio->random(0x7FFFFFFF);
 }
 
 void RadioLibWrapper::setTxPower(int8_t dbm) {
+  if (_lent) { _tx_dbm = dbm; return; }
 #if defined(USE_LR2021)
   idle();
 #endif

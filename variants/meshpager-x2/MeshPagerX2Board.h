@@ -51,6 +51,7 @@ public:
   bool readPowerButton() const { return digitalRead(PIN_POWER_BTN) == HIGH; }
 
   void setSpeakerAmp(bool on) { expWrite(EXP_PIN_PA_EN, on); }
+  void holdRadioReset(bool on) { expWrite(EXP_PIN_LORA_RST, !on); }
   void setGnssPower(bool on) { expWrite(EXP_PIN_GNSS_EN, on); }
   bool gnssPowered() const { return (_out[EXP_PIN_GNSS_EN >> 3] >> (EXP_PIN_GNSS_EN & 7)) & 1; }
 

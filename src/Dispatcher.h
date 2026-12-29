@@ -72,6 +72,12 @@ public:
   virtual bool isInRecvMode() const = 0;
 
   /**
+   * \returns  true while the chip does something else than the mesh (Solo's
+   *           receiver, helpers/sdr): nothing is heard, what is to be sent waits.
+  */
+  virtual bool isLent() const { return false; }
+
+  /**
    * \returns  true if the radio is currently mid-receive of a packet.
   */
   virtual bool isReceiving() { return false; }

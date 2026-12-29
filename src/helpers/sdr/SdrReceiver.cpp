@@ -1,0 +1,677 @@
+#if defined(ESP32) && HAS_SDR
+#pragma GCC optimize("O3")   // a quarter of a million samples a second
+#include "SdrReceiver.h"
+#include <Arduino.h>
+#include <driver/gpio.h>
+#include <driver/spi_master.h>
+#include <esp_heap_caps.h>
+#include <esp_timer.h>
+#include <freertos/semphr.h>
+#include <new>
+
+// Two tasks on core 0. The reader has to be at the chip's 1 KB FIFO within a
+// millisecond, every time, so it outranks all but the radio stacks and does
+// little: SPI by DMA into a ring in PSRAM. What the samples are for is the
+// other's, below everything that has a deadline. Sweeps and scans have no
+// stream to keep up with, and the reader does those alone.
+//
+// Everything on the chip while the tasks run is the reader's. Its reset is on
+// the expander, i.e. on an I2C bus of the main loop's, so begin() does the start.
+
+namespace sdr {
+
+static const int FIFO = 1000;          // its size as set below; from here on samples are lost
+static const int BLOCK = 2048;         // pairs a block of the ring: 8 ms
+static const int BLOCKS = 32;
+static const int CHUNK = 512;          // pairs worked on at a time
+static const int AUDIO = 8192;         // samples
+static const int CUSHION = 2400;       // kept ahead of the player: 150 ms
+
+enum { RESTART = 1 };                  // pull(): samples were lost
+
+struct Slow {                          // in PSRAM
+  float bins[Spectrum::N];
+  float shape[Spectrum::N];            // what the receiver itself does to noise, dB a bin; for sweeps
+  bool shaped;
+  // Results
+  float cols[Receiver::COLS];
+  uint32_t cols_seq;
+  char name[9], text[65];
+  Station found[Receiver::STATIONS];
+  int found_n;
+};
+
+struct Receiver::Work {
+  Receiver* r;
+  Chip chip;
+  lr2021_iq_dev dev;
+  spi_device_handle_t spi;
+  bool bus_up;
+  uint8_t *tx, *rx;                    // DMA
+  uint32_t at_us;                      // when the FIFO was looked at last ...
+  int left;                            // ... and what was left in it
+  esp_timer_handle_t timer;
+  TaskHandle_t reader, worker;
+  SemaphoreHandle_t lock, done;        // `done`: given by each task as it leaves
+  volatile bool quit, want_scan;
+  volatile uint32_t cfg_seq;
+  Config cfg;                          // under the lock, as are the results below
+
+  // The ring: written at head, read at tail.
+  int16_t* ring;
+  uint32_t gen[BLOCKS];                // the tuning a block is from
+  uint32_t tunings;
+  volatile uint32_t head, tail;
+  int16_t* audio;
+  volatile uint32_t ahead, atail;
+  bool playing;
+
+  // The worker's (and the reader's during a scan, when nothing comes)
+  Demod* demod;
+  Rds* rds;
+  Spectrum* fft;
+  int16_t iq[2 * CHUNK];
+  float mpx[CHUNK];
+  int16_t pcm[CHUNK / 15 + 4];
+
+  struct Slow* slow;
+};
+
+typedef Receiver::Work Work;
+
+// ── The chip ────────────────────────────────────────────────────────────────
+static int busTransfer(void* c, uint8_t* b, size_t n) {
+  Work* w = (Work*)c;
+  if (n > 1024) return 1;
+  memcpy(w->tx, b, n);
+  spi_transaction_t t = {};
+  t.length = n * 8;
+  t.tx_buffer = w->tx;
+  t.rx_buffer = w->rx;
+  if (spi_device_polling_transmit(w->spi, &t)) return 1;
+  memcpy(b, w->rx, n);
+  return 0;
+}
+static int busBusy(void* c) { return gpio_get_level((gpio_num_t)((Work*)c)->chip.busy); }
+static int busReset(void* c, bool on) { ((Work*)c)->chip.reset(on); return 0; }
+static uint64_t busNow(void*) { return esp_timer_get_time(); }
+static void busSleep(void*, unsigned us) { if (us >= 2000) vTaskDelay(pdMS_TO_TICKS(us / 1000) + 1); else delayMicroseconds(us); }
+
+static int put(Work* w, uint16_t op, const uint8_t* a, size_t n) { return w->dev.hal.write(&w->dev, op, a, n); }
+
+static lr2021_iq_rx rxOf(uint32_t hz, uint8_t gain) {
+  lr2021_iq_rx r = {};
+  r.frequency_hz = hz;
+  r.bandwidth_hz = RATE / 4;
+  r.gain_step = gain;
+  r.boost = 7;
+  r.path = LR2021_IQ_PATH_AUTO;
+  return r;
+}
+
+static int chipOpen(Work* w, uint32_t hz, uint8_t gain) {
+  gpio_set_direction((gpio_num_t)w->chip.busy, GPIO_MODE_INPUT);
+  spi_bus_config_t c = {};
+  c.mosi_io_num = w->chip.mosi;
+  c.miso_io_num = w->chip.miso;
+  c.sclk_io_num = w->chip.sck;
+  c.quadwp_io_num = c.quadhd_io_num = -1;
+  c.max_transfer_sz = 1024;
+  c.isr_cpu_id = ESP_INTR_CPU_AFFINITY_0;
+  if (int e = spi_bus_initialize((spi_host_device_t)w->chip.host, &c, SPI_DMA_CH_AUTO)) return 1000 + e;
+  spi_device_interface_config_t d = {};
+  d.clock_speed_hz = 16000000;
+  d.spics_io_num = w->chip.cs;
+  d.queue_size = 1;
+  if (int e = spi_bus_add_device((spi_host_device_t)w->chip.host, &d, &w->spi)) {
+    spi_bus_free((spi_host_device_t)w->chip.host);
+    return 2000 + e;
+  }
+  w->bus_up = true;
+  lr2021_iq_bus b = {};
+  b.context = w;
+  b.transfer = busTransfer;
+  b.busy = busBusy;
+  b.reset = busReset;
+  b.now_us = busNow;
+  b.sleep_us = busSleep;
+  const lr2021_iq_rx rx = rxOf(hz, gain);
+  return lr2021_iq_dev_open(&w->dev, &b, &w->chip.setup, &rx);
+}
+
+// Raw samples into the FIFO, from the modem's second tap, at its full 1 KB.
+static int startRaw(Work* w) {
+  static const uint8_t ROUTE[] = { 0xFF, 0, 0, 0, 0, 0x0A, 0, 0, 0, 0, 1 }, CLEAR[] = { 0x3F, 0x3F };
+  const lr2021_iq_hal& h = w->dev.hal;
+  int e = put(w, 0x0290, ROUTE, sizeof(ROUTE));
+  if (!e) e = h.write32(&w->dev, 0xF30028, 0x804400);
+  if (!e) e = h.write32(&w->dev, 0xF30030, FIFO);
+  if (!e) e = put(w, 0x0114, CLEAR, 2);
+  if (!e) e = h.receive(&w->dev);
+  if (!e) e = h.clear_fifo(&w->dev);
+  w->left = 0;
+  w->at_us = (uint32_t)esp_timer_get_time();
+  return e;
+}
+static int tune(Work* w, uint32_t hz, uint8_t gain) {
+  const lr2021_iq_rx rx = rxOf(hz, gain);
+  int e = w->dev.hal.standby(&w->dev);     // or configure() starts it again itself
+  if (!e) e = lr2021_iq_dev_configure(&w->dev, &rx);
+  return e ? e : startRaw(w);
+}
+// To a neighbour: the calibration and all else stay.
+static int hop(Work* w, uint32_t hz) {
+  const lr2021_iq_hal& h = w->dev.hal;
+  const uint32_t rom = hz < LR2021_IQ_ROM_MIN_HZ ? LR2021_IQ_ROM_MIN_HZ : hz;
+  const uint8_t f[4] = { (uint8_t)(rom >> 24), (uint8_t)(rom >> 16), (uint8_t)(rom >> 8), (uint8_t)rom };
+  int e = h.standby(&w->dev);
+  if (!e) e = put(w, 0x0200, f, 4);
+  w->dev.low_word = lr2021_iq_low_word(hz);
+  if (!e) e = h.receive(&w->dev);
+  w->left = 0;
+  w->at_us = (uint32_t)esp_timer_get_time();
+  return e ? e : h.clear_fifo(&w->dev);
+}
+
+static void sleepUs(Work* w, uint32_t us) {   // finer than a tick
+  if (us < 40) { delayMicroseconds(us); return; }
+  esp_timer_start_once(w->timer, us);
+  ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(5));
+}
+
+// What the FIFO holds, at least `want` bytes, at most `max` (1020): at rx + 2.
+// Returns the bytes, 0 when samples were lost, below that an error.
+static int pull(Work* w, int want, int max) {
+  const uint32_t since = (uint32_t)esp_timer_get_time() - w->at_us;
+  if (w->left + (int)since < want) sleepUs(w, want - w->left - since + 8);   // it can't be there yet
+  for (int tries = 0; tries < 20; tries++) {
+    uint8_t l[2];
+    if (int e = w->dev.hal.read(&w->dev, 0x011C, l, 2)) return e < 0 ? e : -e;
+    const int level = l[0] << 8 | l[1];
+    if (level >= FIFO) return 0;
+    w->at_us = (uint32_t)esp_timer_get_time();
+    w->left = level;
+    if (level < want) { sleepUs(w, want - level + 8); continue; }   // a byte a microsecond
+    const int n = (level < max ? level : max) & ~3;
+    w->left = level - n;
+    memset(w->tx, 0, 4);
+    w->tx[1] = 1;
+    spi_transaction_t t = {};
+    t.length = (n + 2) * 8;
+    t.tx_buffer = w->tx;
+    t.rx_buffer = w->rx;
+    if (spi_device_transmit(w->spi, &t)) return LR2021_IQ_IO;
+    return n;
+  }
+  return LR2021_IQ_TIMEOUT;
+}
+// `pairs` in a row. RESTART: some were lost.
+static int grab(Work* w, int16_t* out, int pairs) {
+  for (int left = pairs * 4; left > 0;) {
+    const int want = left < 512 ? left : 512;
+    const int n = pull(w, want, left < 1020 ? left : 1020);
+    if (n < 0) return n;
+    if (n == 0) return RESTART;
+    if (out) { memcpy(out, w->rx + 2, n); out += n / 2; }
+    left -= n;
+  }
+  return 0;
+}
+
+// ── Listening: the worker ───────────────────────────────────────────────────
+// Spectrum::N bins to COLS columns, the power that falls to each.
+static void columns(const float* bins, float* cols) {
+  const float per = (float)Spectrum::N / Receiver::COLS;
+  for (int c = 0; c < Receiver::COLS; c++) {
+    const float from = c * per, to = from + per;
+    float p = 0;
+    for (int b = (int)from; b < to && b < Spectrum::N; b++) {
+      const float lo = b > from ? b : from, hi = b + 1 < to ? b + 1 : to;
+      p += powf(10, bins[b] * 0.1f) * (hi - lo);
+    }
+    cols[c] = 10 * log10f(p / per + 1e-20f);
+  }
+}
+static int halfWidth(Mode m) { return m == WFM ? 75000 : m == NFM ? 6000 : 4500; }
+
+static void work(void* arg) {
+  Work* w = (Work*)arg;
+  uint32_t gen = 0;
+  int chunk = 0, squelch = 0;
+  uint32_t busy_us = 0, since = micros();
+  float cols[Receiver::COLS];
+  while (!w->quit) {
+    if (w->tail == w->head) { ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(50)); continue; }
+    const uint32_t t0 = micros();
+    const int at = w->tail % BLOCKS;
+    if (w->gen[at] != gen) {
+      gen = w->gen[at];
+      xSemaphoreTake(w->lock, portMAX_DELAY);
+      const Config c = w->cfg;
+      w->slow->name[0] = w->slow->text[0] = '\0';
+      xSemaphoreGive(w->lock);
+      w->demod->begin(c.mode);
+      squelch = c.mode == WFM ? 0 : c.squelch;
+      w->demod->squelch(squelch == 0);
+      w->r->markOpen(squelch == 0);
+      w->rds->reset();
+      w->fft->clear();
+      chunk = 0;
+    }
+    const int16_t* src = w->ring + at * BLOCK * 2;
+    for (int i = 0; i < BLOCK; i += CHUNK) {
+      memcpy(w->iq, src + i * 2, sizeof(w->iq));
+      const bool wide = w->demod->mode() == WFM;
+      const int fill = (int)(w->ahead - w->atail);
+      float t = (fill - CUSHION) / (float)CUSHION;
+      w->demod->trim = 1 + 0.003f * (t > 1 ? 1 : t < -1 ? -1 : t);
+      const int n = w->demod->run(w->iq, CHUNK, w->pcm, wide ? w->mpx : nullptr);
+      for (int k = 0; k < n && (int)(w->ahead - w->atail) < AUDIO; k++) { w->audio[w->ahead % AUDIO] = w->pcm[k]; w->ahead = w->ahead + 1; }
+      if (wide) w->rds->run(w->mpx, CHUNK);
+      if (chunk % 3 == 0) w->fft->add(w->iq);
+      if (++chunk < 24) continue;           // ~20 pictures a second
+      chunk = 0;
+      w->fft->take(w->slow->bins);
+      columns(w->slow->bins, cols);
+      const float snr = snrDb(w->slow->bins, halfWidth(w->demod->mode()));
+      if (squelch) {
+        const bool open = snr > (w->r->open() ? squelch - 2 : squelch);
+        w->demod->squelch(open);
+        w->r->markOpen(open);
+      }
+      xSemaphoreTake(w->lock, portMAX_DELAY);
+      memcpy(w->slow->cols, cols, sizeof(cols));
+      w->slow->cols_seq++;
+      if (wide) {
+        strcpy(w->slow->name, w->rds->name());
+        strcpy(w->slow->text, w->rds->text());
+        if (w->slow->name[0]) for (int k = 0; k < w->slow->found_n; k++) if (w->slow->found[k].hz == w->cfg.hz) strcpy(w->slow->found[k].name, w->slow->name);
+      }
+      xSemaphoreGive(w->lock);
+      w->r->markSignal(snr, wide && w->rds->pilot());
+    }
+    w->tail = w->tail + 1;
+    const uint32_t now = micros();
+    busy_us += now - t0;
+    if (now - since > 1000000) { w->r->markLoad((uint64_t)busy_us * 100 / (now - since)); busy_us = 0; since = now; }
+  }
+  xSemaphoreGive(w->done);
+  vTaskDelete(nullptr);
+}
+
+// ── The reader ──────────────────────────────────────────────────────────────
+static int listen(Work* w, const Config& c, uint32_t seq) {
+  if (int e = tune(w, c.hz, c.gain)) return e;
+  uint8_t gain = c.gain;
+  w->tunings++;
+  int have = 0;                          // bytes in the block at head
+  while (!w->quit && !w->want_scan) {
+    if (w->cfg_seq != seq) {             // the gain alone: without a break in the sound
+      xSemaphoreTake(w->lock, portMAX_DELAY);
+      const Config n = w->cfg;
+      const uint32_t s = w->cfg_seq;
+      xSemaphoreGive(w->lock);
+      if (n.hz != c.hz || n.span != c.span || n.mode != c.mode || n.squelch != c.squelch) return 0;
+      if (n.gain != gain) { gain = n.gain; if (int e = put(w, 0x021A, &gain, 1)) return e; }
+      seq = s;
+    }
+    const int n = pull(w, 400, 1020);
+    if (n < 0) return n;
+    if (n == 0) {                        // too late: anew, whole pairs again
+      w->r->countLost();
+      have = 0;
+      if (int e = hop(w, c.hz)) return e;
+      continue;
+    }
+    for (int off = 0; off < n;) {
+      const int k = n - off < BLOCK * 4 - have ? n - off : BLOCK * 4 - have;
+      memcpy((uint8_t*)(w->ring + (w->head % BLOCKS) * BLOCK * 2) + have, w->rx + 2 + off, k);
+      off += k;
+      have += k;
+      if (have < BLOCK * 4) break;
+      have = 0;
+      w->gen[w->head % BLOCKS] = w->tunings;
+      if (w->head - w->tail < BLOCKS - 1) { w->head = w->head + 1; xTaskNotifyGive(w->worker); } else w->r->countLate();
+    }
+  }
+  return 0;
+}
+
+static const int SETTLE = 192;           // pairs thrown away after a hop
+static const int HOP = 200000;           // of RATE, the flat middle
+
+// The chip's own choice of gain differs from hop to hop, so sweeps make theirs:
+// the highest step at which nothing clips, its gain taken off again. Below step
+// 12 the receiver's noise drowns in the 16 bits'. (dB as measured on an X2.)
+static const struct { uint8_t step; float db; } GAINS[] = { { 13, 0 }, { 12, -6.5f }, { 11, -17 }, { 10, -22.7f }, { 8, -28.1f }, { 6, -38.2f }, { 4, -49.2f }, { 2, -60.8f } };
+static const int GAIN_N = sizeof(GAINS) / sizeof(GAINS[0]), CLIPS = 24000;
+
+static int spectrumAt(Work* w, uint32_t hz, int ffts, int gain = -1) {   // gain: a place in GAINS to start from; -1: as it is
+  for (int tries = 0; tries < 4 + GAIN_N; tries++) {
+    int e = gain >= 0 ? put(w, 0x021A, &GAINS[gain].step, 1) : 0;
+    if (!e) e = hop(w, hz);
+    if (!e) e = grab(w, nullptr, SETTLE);
+    if (!e) e = grab(w, w->ring, ffts * Spectrum::N);   // all of it first: the FIFO doesn't wait for a transform
+    if (e == RESTART) continue;
+    if (e) return e;
+    if (gain >= 0 && gain < GAIN_N - 1) {
+      int top = 0;
+      for (int i = 0; i < ffts * Spectrum::N * 2; i++) { const int v = abs(w->ring[i]); if (v > top) top = v; }
+      if (top > CLIPS) { gain += top > 32000 ? 2 : 1; if (gain >= GAIN_N) gain = GAIN_N - 1; continue; }
+    }
+    w->fft->clear();
+    for (int i = 0; i < ffts; i++) { memcpy(w->iq, w->ring + i * 2 * Spectrum::N, sizeof(w->iq)); w->fft->add(w->iq); }
+    w->fft->take(w->slow->bins);
+    if (gain >= 0) for (float& b : w->slow->bins) b -= GAINS[gain].db;
+    return 0;
+  }
+  return LR2021_IQ_TIMEOUT;
+}
+
+// The receiver's filter rounds every hop off, and its own offset stands in the
+// middle: both are the chip's, so they're learnt once from noise and taken off.
+// 24 places in a quiet band, the median of each bin over them.
+static int learnShape(Work* w) {
+  static const int SPOTS = 24, N = Spectrum::N;
+  static const uint32_t FROM = 300000000, STEP = 1370000;
+  if (int e = tune(w, FROM, GAINS[0].step)) return e;
+  float* all = (float*)(w->ring + 8 * N * 2);          // past what spectrumAt() uses
+  for (int s = 0; s < SPOTS; s++) {
+    if (w->quit) return 0;
+    if (int e = spectrumAt(w, FROM + s * STEP, 3, 0)) return e;
+    memcpy(all + s * N, w->slow->bins, sizeof(w->slow->bins));
+  }
+  float* mid = all + SPOTS * N;
+  for (int b = 0; b < N; b++) {
+    float v[SPOTS];
+    for (int s = 0; s < SPOTS; s++) {                  // sorted in
+      float x = all[s * N + b];
+      int k = s;
+      for (; k > 0 && v[k - 1] > x; k--) v[k] = v[k - 1];
+      v[k] = x;
+    }
+    mid[b] = (v[SPOTS / 2 - 1] + v[SPOTS / 2]) * 0.5f;
+  }
+  float mean = 0;
+  for (int b = 0; b < N; b++) {
+    float s = 0;
+    int n = 0;
+    const int by = abs(b - N / 2) < 6 ? 0 : 3;         // the offset is a few bins wide: as it is
+    for (int k = b - by; k <= b + by; k++) if (k >= 0 && k < N) { s += mid[k]; n++; }
+    w->slow->shape[b] = s / n;
+    if (b >= N / 4 && b < 3 * N / 4) mean += w->slow->shape[b] / (N / 2);
+  }
+  for (float& v : w->slow->shape) v -= mean;
+  w->slow->shaped = true;
+  return 0;
+}
+
+static int sweep(Work* w, const Config& c, uint32_t seq) {
+  if (!w->slow->shaped) if (int e = learnShape(w)) return e;
+  if (int e = tune(w, c.hz, c.gain ? c.gain : GAINS[0].step)) return e;
+  const int hops = (c.span + HOP - 1) / HOP;
+  const float per = (float)c.span / Receiver::COLS;
+  while (!w->quit && !w->want_scan && w->cfg_seq == seq) {
+    const uint32_t t0 = millis();
+    for (int i = 0; i < hops && w->cfg_seq == seq && !w->quit; i++) {
+      const float mid = (float)c.span * (i + 0.5f) / hops;   // from lo
+      const int64_t hz = (int64_t)c.hz - c.span / 2 + (int64_t)mid;
+      if (hz < MIN_HZ || hz > MAX_HZ) continue;
+      if (int e = spectrumAt(w, (uint32_t)hz, c.span > 2000000 ? 1 : 2, c.gain ? -1 : 0)) return e;
+      const float width = (float)c.span / hops;
+      xSemaphoreTake(w->lock, portMAX_DELAY);
+      for (int k = (int)((mid - width / 2) / per); k < Receiver::COLS && k * per < mid + width / 2; k++) {
+        if (k < 0) continue;
+        // The strongest bin a column covers: a narrow carrier has to show.
+        const float f0 = (k * per - mid) * Spectrum::N / RATE + Spectrum::N / 2, f1 = f0 + per * Spectrum::N / RATE;
+        float top = -200;
+        for (int b = (int)f0; b <= (int)f1; b++) if (b >= 0 && b < Spectrum::N && w->slow->bins[b] - w->slow->shape[b] > top) top = w->slow->bins[b] - w->slow->shape[b];
+        w->slow->cols[k] = top;
+      }
+      xSemaphoreGive(w->lock);
+    }
+    xSemaphoreTake(w->lock, portMAX_DELAY);
+    w->slow->cols_seq++;
+    xSemaphoreGive(w->lock);
+    w->r->markSweep(millis() - t0);
+    vTaskDelay(1);
+  }
+  return 0;
+}
+
+// Broadcast FM: the power on every channel, the gain taken off so they compare; the
+// ones that stand out, then, are listened to for a stereo pilot.
+static const int SCAN_GAIN = 2;            // in GAINS: more, and a strong station shows up where there's none
+static int scanFm(Work* w) {
+  static const int CH = (FM_HI - FM_LO) / FM_STEP + 1;
+  static float p[CH];
+  if (int e = tune(w, FM_LO, GAINS[SCAN_GAIN].step)) return e;
+  for (int i = 0; i < CH && !w->quit; i++) {
+    if (int e = spectrumAt(w, FM_LO + i * FM_STEP, 3, SCAN_GAIN)) return e;
+    float s = 0;
+    const int h = 50000LL * Spectrum::N / RATE;
+    for (int b = Spectrum::N / 2 - h; b <= Spectrum::N / 2 + h; b++) s += powf(10, w->slow->bins[b] * 0.1f);
+    p[i] = 10 * log10f(s / (2 * h + 1) + 1e-20f);
+    w->r->markProgress(i * 60 / CH);
+    if (i % 16 == 15) vTaskDelay(1);
+  }
+  // The noise: a level a fifth of the channels are under.
+  float floor = 0;
+  { int best = 1 << 30; for (int i = 0; i < CH; i++) { int under = 0; for (int k = 0; k < CH; k++) if (p[k] < p[i]) under++; const int off = abs(under - CH / 5); if (off < best) { best = off; floor = p[i]; } } }
+  Station found[Receiver::STATIONS];
+  int n = 0, seen = 0, total = 0;
+  auto peak = [&](int i) { return p[i] > floor + 7 && (i == 0 || p[i] >= p[i - 1]) && (i == CH - 1 || p[i] > p[i + 1]); };
+  for (int i = 0; i < CH; i++) if (peak(i)) total++;
+  for (int i = 0; i < CH && !w->quit && n < Receiver::STATIONS; i++) {
+    if (!peak(i)) continue;
+    const uint32_t hz = FM_LO + i * FM_STEP;
+    int e = tune(w, hz, 0);
+    w->rds->reset();
+    w->demod->begin(WFM);
+    for (int tries = 0; !e && tries < 4; tries++) {
+      e = grab(w, nullptr, 2500);
+      if (!e) e = grab(w, w->ring, BLOCKS * BLOCK);         // 260 ms of it
+      if (e != RESTART) break;
+      e = hop(w, hz);
+    }
+    if (e < 0) return e;
+    for (int k = 0; k < BLOCKS * BLOCK / CHUNK && !w->rds->pilot() && !w->quit; k++) {
+      memcpy(w->iq, w->ring + k * CHUNK * 2, sizeof(w->iq));
+      w->demod->run(w->iq, CHUNK, w->pcm, w->mpx);
+      w->rds->run(w->mpx, CHUNK);
+    }
+    if (w->rds->pilot() || p[i] > floor + 22) { found[n] = { hz, (uint8_t)(p[i] - floor), "" }; n++; }
+    w->r->markProgress(60 + ++seen * 40 / (total ? total : 1));
+    vTaskDelay(1);
+  }
+  if (w->quit) return 0;
+  xSemaphoreTake(w->lock, portMAX_DELAY);
+  for (int i = 0; i < n; i++) for (int k = 0; k < w->slow->found_n; k++) if (w->slow->found[k].hz == found[i].hz) strcpy(found[i].name, w->slow->found[k].name);
+  memcpy(w->slow->found, found, n * sizeof(Station));
+  w->slow->found_n = n;
+  xSemaphoreGive(w->lock);
+  return 0;
+}
+
+static void read(void* arg) {
+  Work* w = (Work*)arg;
+  spi_device_acquire_bus(w->spi, portMAX_DELAY);
+  int failed = 0;
+  while (!w->quit) {
+    xSemaphoreTake(w->lock, portMAX_DELAY);
+    const Config c = w->cfg;
+    const uint32_t seq = w->cfg_seq;
+    xSemaphoreGive(w->lock);
+    int e;
+    if (w->want_scan) {
+      while (w->tail != w->head && !w->quit) vTaskDelay(1);   // the worker's done with what they share
+      w->r->markState(SCANNING);
+      e = scanFm(w);
+      w->want_scan = false;
+    } else if (c.span) {
+      while (w->tail != w->head && !w->quit) vTaskDelay(1);
+      w->r->markState(SWEEPING);
+      e = sweep(w, c, seq);
+    } else {
+      w->r->markState(LISTENING);
+      e = listen(w, c, seq);
+    }
+    if (!e) { failed = 0; continue; }
+    w->r->markError(e);
+    if (++failed < 5) { vTaskDelay(pdMS_TO_TICKS(20)); continue; }
+    w->r->markState(FAILED);
+    while (!w->quit) vTaskDelay(pdMS_TO_TICKS(20));
+  }
+  w->dev.hal.standby(&w->dev);
+  spi_device_release_bus(w->spi);
+  xSemaphoreGive(w->done);
+  vTaskDelete(nullptr);
+}
+
+// ── From the main loop ──────────────────────────────────────────────────────
+static void wake(void* arg) { xTaskNotifyGive(((Work*)arg)->reader); }
+
+// In pieces: the internal RAM is in pieces too. What's worked on all the time
+// is there if it fits, in PSRAM if not.
+template <class T> static T* make() {
+  void* m = heap_caps_malloc(sizeof(T), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (!m) m = heap_caps_malloc(sizeof(T), MALLOC_CAP_SPIRAM);
+  return m ? new (m) T() : nullptr;
+}
+
+static void release(Work* w) {
+  if (w->bus_up) {
+    spi_bus_remove_device(w->spi);
+    spi_bus_free((spi_host_device_t)w->chip.host);
+  }
+  if (w->timer) esp_timer_delete(w->timer);
+  if (w->lock) vSemaphoreDelete(w->lock);
+  if (w->done) vSemaphoreDelete(w->done);
+  heap_caps_free(w->tx);
+  heap_caps_free(w->rx);
+  heap_caps_free(w->ring);
+  heap_caps_free(w->audio);
+  heap_caps_free(w->demod);            // nothing in them to destruct
+  heap_caps_free(w->rds);
+  heap_caps_free(w->fft);
+  heap_caps_free(w->slow);
+  heap_caps_free(w);
+}
+
+bool Receiver::begin(const Config& c) {
+  if (_w) { set(c); return true; }
+  void* mem = heap_caps_calloc(1, sizeof(Work), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  _stats = {};
+  if (!mem) { _stats.err = NO_MEMORY; return false; }
+  Work* w = new (mem) Work();
+  w->demod = make<Demod>();
+  w->rds = make<Rds>();
+  w->fft = make<Spectrum>();
+  w->slow = (Slow*)heap_caps_calloc(1, sizeof(Slow), MALLOC_CAP_SPIRAM);
+  w->r = this;
+  w->cfg = c;
+  w->tx = (uint8_t*)heap_caps_calloc(1, 1024, MALLOC_CAP_DMA);
+  w->rx = (uint8_t*)heap_caps_calloc(1, 1024, MALLOC_CAP_DMA);
+  w->ring = (int16_t*)heap_caps_malloc(BLOCKS * BLOCK * 4, MALLOC_CAP_SPIRAM);
+  w->audio = (int16_t*)heap_caps_malloc(AUDIO * 2, MALLOC_CAP_SPIRAM);
+  w->lock = xSemaphoreCreateMutex();
+  w->done = xSemaphoreCreateCounting(2, 0);
+  esp_timer_create_args_t t = {};
+  t.callback = wake;
+  t.arg = w;
+  t.name = "sdr";
+  if (!w->demod || !w->rds || !w->fft || !w->slow || !w->tx || !w->rx || !w->ring || !w->audio || !w->lock || !w->done || esp_timer_create(&t, &w->timer)) {
+    release(w);
+    _stats.err = NO_MEMORY;
+    return false;
+  }
+  if (!sdr_chip_take(w->chip)) {
+    release(w);
+    return false;
+  }
+  for (float& v : w->slow->cols) v = -120;
+  _snr = 0;
+  _pilot = false;
+  _progress = 0;
+  _stats.err = chipOpen(w, c.hz, c.gain);
+  int tasks = 0;
+  if (!_stats.err && xTaskCreatePinnedToCore(work, "sdr_work", 6144, w, 3, &w->worker, 0) == pdPASS) {
+    tasks++;
+    if (xTaskCreatePinnedToCore(read, "sdr_read", 6144, w, 19, &w->reader, 0) == pdPASS) tasks++;
+  }
+  if (tasks == 2) { _w = w; return true; }
+  if (!_stats.err) _stats.err = NO_MEMORY;   // for a stack
+  w->quit = true;
+  while (tasks--) xSemaphoreTake(w->done, portMAX_DELAY);
+  release(w);
+  sdr_chip_back();
+  _state = OFF;
+  return false;
+}
+
+bool Receiver::end() {
+  Work* w = _w;
+  if (!w) return true;
+  _w = nullptr;                        // audio() is out within a buffer: the player was stopped first
+  w->quit = true;
+  xSemaphoreTake(w->done, portMAX_DELAY);
+  xSemaphoreTake(w->done, portMAX_DELAY);
+  vTaskDelay(pdMS_TO_TICKS(20));
+  release(w);
+  _state = OFF;
+  return sdr_chip_back();
+}
+
+void Receiver::set(const Config& c) {
+  if (!_w) return;
+  xSemaphoreTake(_w->lock, portMAX_DELAY);
+  _w->cfg = c;
+  _w->cfg_seq = _w->cfg_seq + 1;
+  xSemaphoreGive(_w->lock);
+}
+void Receiver::scan() { if (_w && !_w->want_scan) { _progress = 0; _state = SCANNING; _w->want_scan = true; } }
+
+uint32_t Receiver::spectrum(float* db) {
+  if (!_w) return 0;
+  xSemaphoreTake(_w->lock, portMAX_DELAY);
+  memcpy(db, _w->slow->cols, sizeof(_w->slow->cols));
+  const uint32_t seq = _w->slow->cols_seq;
+  xSemaphoreGive(_w->lock);
+  return seq;
+}
+void Receiver::rds(char name[9], char text[65]) {
+  name[0] = text[0] = '\0';
+  if (!_w) return;
+  xSemaphoreTake(_w->lock, portMAX_DELAY);
+  strcpy(name, _w->slow->name);
+  strcpy(text, _w->slow->text);
+  xSemaphoreGive(_w->lock);
+}
+void Receiver::known(const Station* s, int n) {
+  if (!_w) return;
+  xSemaphoreTake(_w->lock, portMAX_DELAY);
+  _w->slow->found_n = n < STATIONS ? n : STATIONS;
+  memcpy(_w->slow->found, s, _w->slow->found_n * sizeof(Station));
+  xSemaphoreGive(_w->lock);
+}
+int Receiver::stations(Station* out, int max) {
+  if (!_w) return 0;
+  xSemaphoreTake(_w->lock, portMAX_DELAY);
+  const int n = _w->slow->found_n < max ? _w->slow->found_n : max;
+  memcpy(out, _w->slow->found, n * sizeof(Station));
+  xSemaphoreGive(_w->lock);
+  return n;
+}
+int Receiver::audio(int16_t* out, int n) {
+  Work* w = _w;
+  if (!w) return 0;
+  const int fill = (int)(w->ahead - w->atail);
+  if (!w->playing) { if (fill < CUSHION) return 0; w->playing = true; }
+  if (fill < n) { w->playing = false; n = fill; }
+  for (int i = 0; i < n; i++) out[i] = w->audio[(w->atail + i) % AUDIO];
+  w->atail = w->atail + n;
+  return n;
+}
+
+}  // namespace sdr
+#endif
