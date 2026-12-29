@@ -14,6 +14,7 @@ static const uint32_t FOLLOW_MS = 260;          // a note still unfolding (Lit.h
 static const int EDGE_Y = 22, EDGE_X = 10;      // the next one peeps in
 
 static lv_obj_t* s_to = nullptr;     // followed until it's in view
+static bool s_end = false;           // taller than the view: its end, not its beginning (come to from below)
 static lv_obj_t* s_page = nullptr;   // or scrolled on by s_left
 static float s_left = 0;
 static float s_mx = 0, s_my = 0;     // the map: px still to go
@@ -47,7 +48,7 @@ static int part(float left, float k) {
 // How far a box scrolls (its content that way, > 0) for a..b to show in lo..hi.
 static int into(int a, int b, int lo, int hi, int edge, int room_back, int room_on) {
   if (b - a + 2 * edge > hi - lo) edge = 0;
-  int d = b - a > hi - lo ? a - lo : b + edge > hi ? b + edge - hi : a - edge < lo ? a - edge - lo : 0;
+  int d = b - a > hi - lo ? (s_end ? b - hi : a - lo) : b + edge > hi ? b + edge - hi : a - edge < lo ? a - edge - lo : 0;
   if (a >= lo && b <= hi && abs(d) < 6) d = 0;   // in view: not a few pixels for the next one's sake
   if (room_back < 0) room_back = 0;
   if (room_on < 0) room_on = 0;
@@ -142,9 +143,10 @@ static void finish() {
   stop();
 }
 
-static void to(lv_obj_t* o) {
+static void to(lv_obj_t* o, bool end = false) {
   hold(s_page, nullptr);
   hold(s_to, o);
+  s_end = end;
   s_since = millis();
   go();
 }
@@ -155,6 +157,24 @@ static void page(lv_obj_t* o, int px, int cap) {
   hold(s_page, o);
   s_left = LV_CLAMP(-(float)cap, s_left + px, (float)cap);
   go();
+}
+// Something taller than its box read on by an arrow, before the next thing is
+// gone to. False: its end is in view, or it all is.
+static bool readOn(lv_obj_t* o, lv_obj_t* box, bool down) {
+  lv_area_t a, c;
+  lv_obj_get_coords(o, &a);
+  lv_obj_get_content_coords(box, &c);
+  if (lv_area_get_height(&a) <= lv_area_get_height(&c)) return false;
+  int coming = 0;   // still on its way: to where it stops first
+  if (s_to == o) coming = down ? a.y1 - c.y1 : c.y2 - a.y2;
+  else if (s_page == box && (s_left > 0) == down) coming = (int)fabsf(s_left);
+  if (coming < 0) coming = 0;
+  const int left = (down ? a.y2 - c.y2 : c.y1 - a.y1) - coming;
+  if (left <= 0) return false;
+  int px = left < 80 ? left : 60;   // no last few pixels on their own
+  if (s_to == o) px += coming;
+  page(box, down ? px : -px, coming + 80);
+  return true;
 }
 static void map(float dx, float dy) { s_mx += dx; s_my += dy; go(); }
 static void mapStop() { s_mx = s_my = 0; }

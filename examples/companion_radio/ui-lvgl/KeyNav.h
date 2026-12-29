@@ -183,6 +183,11 @@ static void collect() {
 static bool inView(const lv_area_t& a) {
   return midY(a) >= 0 && midY(a) < lv_display_get_vertical_resolution(NULL) && midX(a) >= 0 && midX(a) < lv_display_get_horizontal_resolution(NULL);
 }
+// A long message is there as long as any of it is.
+static bool shows(const lv_area_t& a) {
+  const int H = lv_display_get_vertical_resolution(NULL);
+  return inView(a) || (lv_area_get_height(&a) > H / 2 && a.y1 < H && a.y2 > theme::STATUS_H);
+}
 
 // Where the frame stands when a screen opens: the first thing under its title
 // bar, the title bar's own buttons if there's nothing else.
@@ -223,11 +228,26 @@ static const Spot* again() {
   return best;
 }
 
+// What o lies in that can still scroll that way (up or down), or nothing.
+static lv_obj_t* scrollsOn(lv_obj_t* o, uint8_t key) {
+  for (; o; o = lv_obj_get_parent(o))
+    if (lv_obj_is_scrollable(o) && (key == PAD_DOWN ? lv_obj_get_scroll_bottom(o) : lv_obj_get_scroll_top(o)) > 0) return o;
+  return nullptr;
+}
+static bool liesIn(lv_obj_t* o, lv_obj_t* box) {
+  while (o && o != box) o = lv_obj_get_parent(o);
+  return o != nullptr;
+}
+
 // The nearest one that way. In line with it counts for more than near: down a
-// column stays in the column.
+// column stays in the column. A list is gone through to its end before what
+// stands beside it: a conversation's next message may be out of sight, further
+// than the field under them all.
 static const Spot* towards(uint8_t key) {
   const Spot* best = nullptr;
   int best_d = 0;
+  bool best_in = false;
+  lv_obj_t* list = key == PAD_UP || key == PAD_DOWN ? scrollsOn(lv_obj_get_parent(s_cur.obj), key) : nullptr;
   const lv_area_t& c = s_cur.at;
   for (int i = 0; i < s_n; i++) {
     const Spot& s = s_spots[i];
@@ -249,8 +269,16 @@ static const Spot* towards(uint8_t key) {
     }
     if (along < -8) continue;   // one inside the other
     const int d = (along < 0 ? 0 : along) + off;
-    if (!best || d < best_d) { best = &s; best_d = d; }
+    const bool in = list && liesIn(s.obj, list);
+    if (!best || in > best_in || (in == best_in && d < best_d)) { best = &s; best_d = d; best_in = in; }
   }
+  // Up or down to a line with a field in it: the field, not the button beside it.
+  if (best && !lv_obj_has_class(best->obj, &lv_textarea_class) && (key == PAD_UP || key == PAD_DOWN))
+    for (int i = 0; i < s_n; i++) {
+      const Spot& s = s_spots[i];
+      if (lv_obj_has_class(s.obj, &lv_textarea_class) && s.obj != s_cur.obj && lv_obj_get_parent(s.obj) == lv_obj_get_parent(best->obj) &&
+          s.at.y1 <= midY(best->at) && s.at.y2 >= midY(best->at)) return &s;
+    }
   return best;
 }
 
@@ -271,7 +299,9 @@ static void light() {
   if (!s_looked || !s_cur.obj) return;
   lv_obj_t* o = s_cur.btn < 0 ? rowOf(s_cur.obj) : s_cur.obj;
   const int w = lv_area_get_width(&s_cur.at), h = lv_area_get_height(&s_cur.at);
-  const bool page = w * h > lv_display_get_horizontal_resolution(NULL) * lv_display_get_vertical_resolution(NULL) / 2;
+  const int W = lv_display_get_horizontal_resolution(NULL), H = lv_display_get_vertical_resolution(NULL);
+  const bool among = w < W * 9 / 10 && (scrollsOn(lv_obj_get_parent(o), PAD_DOWN) || scrollsOn(lv_obj_get_parent(o), PAD_UP));   // a long message, not the page itself
+  const bool page = w * h > W * H / 2 && !among;
   const bool own = takesArrows(s_cur.obj);   // a wheel, a chart: the accent once it has the arrows
   lit::at(o, s_cur.btn, (page && !own) || slideBarSpot(s_cur) ? lit::NONE : o == s_tabs ? lit::SOFT : own ? (s_given && w < 120 ? lit::FULL : lit::SOFT) : s_cur.btn >= 0 || plainBox(o) ? lit::FULL : lit::SOFT);
 }
@@ -307,8 +337,9 @@ static void framePlace() {
   show(s_frame, true);
 }
 
-// `far`: gone there by an arrow, so the page glides to it (Glide.h).
-static void stand(const Spot* s, bool far = false) {
+// `far`: gone there by an arrow, so the page glides to it (Glide.h); `up`: from
+// below, so what is taller than the page shows its end.
+static void stand(const Spot* s, bool far = false, bool up = false) {
   if (!s) { s_cur = { nullptr, -1, {}, 0, 0 }; frameHide(); return; }
   s_cur = *s;
   if (keysUi()) {   // lit first: its note unfolds, the one left folds up
@@ -323,7 +354,7 @@ static void stand(const Spot* s, bool far = false) {
     if (page && lv_obj_get_height(card) <= lv_obj_get_content_height(page)) row = card;
   }
   if (s->btn >= 0) return;
-  glide::to(row);
+  glide::to(row, up);
   if (!far) glide::finish();
 }
 
@@ -374,14 +405,9 @@ static bool scrollOn(uint8_t key) {
     }, &t);
     o = t.o;
   }
-  for (; o; o = lv_obj_get_parent(o)) {
-    if (!lv_obj_is_scrollable(o)) continue;
-    const int room = key == PAD_DOWN ? lv_obj_get_scroll_bottom(o) : lv_obj_get_scroll_top(o);
-    if (room <= 0) continue;
-    glide::page(o, key == PAD_DOWN ? 60 : -60, 120);
-    return true;
-  }
-  return false;
+  o = scrollsOn(o, key);
+  if (o) glide::page(o, key == PAD_DOWN ? 60 : -60, 120);
+  return o != nullptr;
 }
 
 // A field tapped brings its keyboard: the frame goes there, to the middle.
@@ -724,6 +750,10 @@ void UITask::keyArrow(uint8_t key, bool fresh) {
   if (!s_cur.obj && key == PAD_DOWN && _screen == SCR_HOME) {
     if (const Spot* f = first(true)) { stand(f, true); return; }
   }
+  if (!side && !s_given && s_cur.obj && s_cur.btn < 0) {   // a message longer than the page: to its end first
+    lv_obj_t *row = rowOf(s_cur.obj), *box = scrollsOn(lv_obj_get_parent(row), key);
+    if (box && glide::readOn(row, box, key == PAD_DOWN)) return;
+  }
   const Spot* s = s_cur.obj ? towards(key) : nullptr;
   if (side && !s && s_tabs) { pickStep(s_tabs, key == PAD_RIGHT ? 1 : -1, false); return; }
   if ((key == PAD_UP || key == PAD_DOWN) && s && !inView(s->at) && lv_obj_get_screen(s->obj) != lv_screen_active() && s_root == lv_screen_active()) s = nullptr;
@@ -734,7 +764,7 @@ void UITask::keyArrow(uint8_t key, bool fresh) {
     give(true);
     return;
   }
-  if (s) { stand(s, true); return; }
+  if (s) { stand(s, true, key == PAD_UP); return; }
   const bool plain = s_root == lv_screen_active();
   if (key == PAD_UP || key == PAD_DOWN) {
     if (scrollOn(key)) return;
@@ -989,7 +1019,7 @@ void UITask::pollKeys() {
     s_looked = false;
   }
   if (glide::s_to && s_cur.obj) { if (!keysUi()) { lv_obj_get_coords(glide::s_to, &s_cur.at); framePlace(); } return; }   // on its way into view
-  if (s_shown && s_cur.obj && inView(s_cur.at)) framePlace(); else frameHide();
+  if (s_shown && s_cur.obj && shows(s_cur.at)) framePlace(); else frameHide();
 }
 #else
 

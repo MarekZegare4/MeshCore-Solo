@@ -197,6 +197,119 @@ TEST(LvglKeys, AMessageWithKeysOnly) {
   });
 }
 
+// Down a conversation every message is stood on, then the field: the line with
+// "New" pushed the one under it out of sight, and the field came sooner.
+TEST(LvglKeysUi, EveryMessageInAConversation) {
+  for (int unread = 0; unread <= 3; unread++) {
+    with(("keys ui thread " + std::to_string(unread)).c_str(), [&] {
+      sim_keys_ui(1);
+      FakeNode ann(431, "Ann");
+      ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+      const int N = 9;
+      auto text = [](int i) { return "msg" + std::to_string(i) + (i % 3 == 1 ? " a longer one, to the second line of its bubble and on to the third, as they come" : ""); };
+      auto say = [&](int i) { ann.dm(text(i).c_str(), deviceTime() + i); pass(1500, 50); };
+      auto enter = [&] {
+        pass(7000, 50);   // the banner gone
+        hook("screen on");
+        openScreen("chats");
+        pass(300, 20);
+        goTo("Ann");
+        key(OK);
+        ASSERT_EQ(screen(), "thread");
+        pass(400, 20);
+      };
+      for (int i = 0; i < N - unread; i++) say(i);
+      enter();
+      openScreen("home");
+      for (int i = N - unread; i < N; i++) say(i);
+      enter();
+      if (unread) EXPECT_TRUE(there("New"));
+      auto at = [&] { for (int i = 0; i < N; i++) if (on(text(i))) return i; return -1; };
+      for (int i = 0; i < 40 && at() != 0; i++) key(UP);
+      ASSERT_EQ(at(), 0) << "up to the first";
+      for (int i = 1; i < N; i++) {
+        key(DOWN);
+        if (i == N - 1) shot(("k-thread-last-" + std::to_string(unread)).c_str());
+        EXPECT_EQ(at(), i) << unread << " unread";
+      }
+      key(DOWN);
+      lv_obj_t* f = litIn(lv_screen_active());
+      EXPECT_TRUE(f && lv_obj_check_type(f, &lv_textarea_class)) << "the field";
+      for (int i = N - 1; i >= 0; i--) {
+        key(UP);
+        EXPECT_EQ(at(), i) << unread << " unread, back up";
+      }
+    });
+  }
+}
+
+// One longer than the page is read to its end, then the next one; back up, from
+// its end to its beginning.
+TEST(LvglKeysUi, AMessageLongerThanThePage) {
+  with("keys ui long message", [] {
+    sim_keys_ui(1);
+    FakeNode ann(431, "Ann");
+    ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+    std::string tall = "tall";
+    for (int i = 0; i < 26; i++) tall += "\n" + std::to_string(i);
+    ann.dm("before", deviceTime());
+    pass(1500, 50);
+    ann.dm(tall, deviceTime() + 1);
+    pass(1500, 50);
+    ann.dm("after", deviceTime() + 2);
+    pass(9000, 50);
+    hook("screen on");
+    openScreen("chats");
+    pass(300, 20);
+    goTo("Ann");
+    key(OK);
+    ASSERT_EQ(screen(), "thread");
+    pass(400, 20);
+    lv_area_t a, c;
+    auto see = [&] {   // the thing lit, and the page it lies on
+      ASSERT_TRUE(frameArea(a));
+      lv_obj_t* o = litIn(lv_screen_active());
+      while ((o = lv_obj_get_parent(o)) && !(lv_obj_is_scrollable(o) && lv_obj_get_scroll_top(o) + lv_obj_get_scroll_bottom(o) > 0)) {}
+      ASSERT_NE(o, nullptr);
+      lv_obj_get_content_coords(o, &c);
+    };
+    for (int i = 0; i < 40 && !on("before"); i++) key(UP);
+    ASSERT_TRUE(on("before"));
+    key(DOWN);
+    see();
+    ASSERT_GT(lv_area_get_height(&a), 2 * lv_area_get_height(&c));
+    EXPECT_NEAR(a.y1, c.y1, 2) << "its beginning";
+    shot("k-thread-tall-top");
+    int end = a.y2, presses = 0;
+    while (a.y2 > c.y2 && presses < 30) {
+      key(DOWN);
+      see();
+      EXPECT_LT(a.y2, end) << "on, by every press";
+      EXPECT_GT(a.y2, end - lv_area_get_height(&c)) << "nothing passed over";
+      end = a.y2;
+      presses++;
+    }
+    shot("k-thread-tall-end");
+    EXPECT_GT(presses, 3);
+    key(DOWN);
+    EXPECT_TRUE(on("after"));
+    key(UP);
+    see();
+    EXPECT_NEAR(a.y2, c.y2, 2) << "back on it, at its end";
+    int back = 0;
+    while (a.y1 < c.y1 && back++ < 30) { key(UP); see(); }
+    EXPECT_EQ(back, presses);
+    key(UP);
+    EXPECT_TRUE(on("before"));
+    sim_keys(DOWN);   // held: through it all, to the field
+    pass(5000, 20);
+    sim_keys(0);
+    pass(500, 20);
+    lv_obj_t* o = litIn(lv_screen_active());
+    EXPECT_TRUE(o && lv_obj_check_type(o, &lv_textarea_class)) << "the field";
+  });
+}
+
 TEST(LvglKeys, HomePagesAndQuickPanel) {
   with("keys home", [] {
     openScreen("home");
