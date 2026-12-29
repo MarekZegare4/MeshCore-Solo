@@ -297,6 +297,13 @@ void SimEinkDisplay::endFrame() {
 #endif // SIM_EINK_PANEL_W
 #endif // DISPLAY_CLASS
 
+#if HAS_BAROMETER
+// The air's pressure (ui-core/BaroAltitude.h): no barometer until a test sets it.
+static float s_hpa = 0;
+void sim_pressure(float hpa) { s_hpa = hpa; }
+bool board_pressure(float& hpa) { hpa = s_hpa; return s_hpa > 0; }
+#endif
+
 #if HAS_COMPASS
 #include "../../examples/companion_radio/ui-core/MagCal.h"
 // A magnetometer and an accelerometer, in the device's frame (ui-core/Compass.h);

@@ -18,7 +18,7 @@ against the build ([adding a board](./developer/new-board.md)).
 | LilyGO T-Echo | ✓¹ | part¹ | — | — | ✗ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
 | LilyGO T-Echo Lite + KeyShield | ✓¹ | ✓¹ | ✗ | ✗ | part¹ | ✓¹ | ✗ | ✓¹ | ✗ |
 | M5Stack Cardputer ADV | ✓¹ | ✓¹ | part¹ | — | ✗ | ✓¹ | part¹ | ✓¹ | part¹ |
-| MeshPager X2 | ✓¹ | ✓¹ | part¹ | — | — | ✓¹ | part¹ | ✓¹ | ✓¹ |
+| MeshPager X2 | ✓¹ | ✓¹ | part¹ | — | — | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
 | MuziWorks Base + Super IO | ✓¹ | ✓¹ | ✓¹ | — | ✓¹ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
 | ProMicro (DIY) | ✓¹ | ✓¹ | — | — | ✗ | ✓¹ | ✓¹ | ✓¹ | ✓¹ |
 | Sharp devboard (ESP32, ESP-NOW) | ✓ | ✓ | — | — | — | ✗ | — | — | ✓¹ |

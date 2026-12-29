@@ -55,6 +55,10 @@ extern uint32_t g_loop_idle_us;   // main.cpp: tools/hwtest.py's "loops", the ti
   #include <sys/stat.h>
 #endif
 
+#ifdef UI_FLUSH_SCAN
+#include <src/display/lv_display_private.h>   // ScanFlush.h: the areas of a frame about to be drawn
+#endif
+
 namespace lvport {
 
 // Objects to delete once the code that asked is done with them -- a screen
@@ -242,6 +246,10 @@ static bool fakeFinger(lv_indev_data_t* data) {
 // The board's DISPLAY_CLASS, over LovyanGFX (what it must have: Board.h).
 
 static lgfx::LGFX_Device* s_gfx = nullptr;
+static lv_display_t* s_disp = nullptr;
+#ifdef UI_FLUSH_SCAN
+#include "ScanFlush.h"
+#endif
 #if UI_TOUCH
 static bool s_swallow = false;   // ignore the touch that woke the display until it lifts
 #endif
@@ -288,6 +296,12 @@ static void cpuClock(CpuClock c) {
 #endif
   setCpuFrequencyMhz(mhz);
 }
+// The panel has all that was drawn: before it goes to sleep.
+static void panelSettle() {
+#ifdef UI_FLUSH_SCAN
+  scanfl::settle();
+#endif
+}
 static void cpuSlow(bool on) { cpuClock(on ? CLK_SLOW : CLK_FULL); }
 // The full clock whatever the screen does: sound is being worked out (SdrScreen.h).
 static void cpuKeep(bool on) {
@@ -308,6 +322,9 @@ static void flushCb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map) 
   int h = area->y2 - area->y1 + 1;
   s_flush_n++;
   s_flush_px += (uint32_t)w * h;
+#ifdef UI_FLUSH_SCAN
+  if (scanfl::on()) { scanfl::take(area, px_map); lv_display_flush_ready(disp); return; }
+#endif
 #if FLUSH_DMA
   if (s_dma) {
     // Sent by DMA while LVGL draws the next area into the other buffer (drawn
@@ -400,7 +417,6 @@ static void touchCb(lv_indev_t* indev, lv_indev_data_t* data) {
 // internal RAM to start (~25 later), so 40 only while it's off and
 // DMA_KEEP_FREE is left over: back to 24 before it starts (netBegin() &c.),
 // 40 again a little after it stops.
-static lv_display_t* s_disp = nullptr;
 static uint8_t* s_dbuf[2] = {};
 static int s_dma_lines = 0;
 static uint32_t s_dma_grow_ms = 0;   // when to try 40 lines (0: not to)
@@ -491,6 +507,12 @@ static bool begin() {
   // frozen screen): an RGB565 one is swapped pixel by pixel as it's drawn.
   lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB565_SWAPPED);
   if (s_dma) lv_display_set_flush_wait_cb(disp, flushWait);
+#ifdef UI_FLUSH_SCAN
+  if (scanfl::begin(s_gfx->width(), s_gfx->height())) {
+    lv_display_add_event_cb(disp, [](lv_event_t*) { scanfl::frameStart(); }, LV_EVENT_RENDER_START, NULL);
+    lv_display_add_event_cb(disp, [](lv_event_t*) { scanfl::frameEnd(); }, LV_EVENT_REFR_READY, NULL);
+  }
+#endif
   lv_display_add_event_cb(disp, [](lv_event_t* e) {   // the frame's last area, done before anything else runs
     if (!s_flushing) return;
     flushWait(nullptr);
@@ -1258,6 +1280,7 @@ static bool touched() { return SimLcdDisplay::touchState().down; }
 static void swallowTouch() { s_swallow = true; }
 static void powerSave(bool, bool) {}   // the browser's page loop runs the sim
 static void cpuSlow(bool) {}
+static void panelSettle() {}
 static void cpuKeep(bool) {}
 static void cpuDoze(bool) {}
 static void idle(uint32_t) {}

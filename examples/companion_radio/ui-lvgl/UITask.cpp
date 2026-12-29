@@ -630,6 +630,7 @@ void UITask::shutdown(bool restart) {
   for (uint32_t t0 = millis(); _buzzer.isPlaying() && millis() - t0 < 2500; ) { _buzzer.loop(); delay(10); }
 #endif
 #endif
+  lvport::panelSettle();
   powerDown(restart, _display, _sensors);
 }
 
@@ -679,6 +680,7 @@ void UITask::sleep() {
     lv_anim_delete(_toast, NULL);
     lv_obj_set_hidden(_toast, true);
   }
+  lvport::panelSettle();
   if (_display) _display->turnOff();
   prefsSaveSoon(0);   // nothing to stall now
   lvport::powerSave(true, _tap_wake);
@@ -1819,7 +1821,6 @@ static void onOpenSchemaPage(lv_event_t* e);   // Radio > Advanced
 
 #include "ThreadView.h"
 
-#include "TestCommands.h"   // test builds: their CLI commands (cliCommand asks it first)
 bool UITask::showScreenNamed(const char* name) {
   struct { const char* n; void (UITask::*fn)(); } static const SCREENS[] = {
     { "home", &UITask::showHome }, { "chats", &UITask::showChats }, { "contacts", &UITask::showContacts },
@@ -1860,9 +1861,11 @@ bool UITask::showScreenNamed(const char* name) {
 #include "SoundScreen.h"
 #include "QuickScreen.h"
 #include "QuickPanel.h"
+#include "Glide.h"
 #include "MapKeys.h"
 #include "Lit.h"
 #include "KeyNav.h"
+#include "TestCommands.h"   // test builds: their CLI commands (cliCommand asks it first)
 #include "OtaScreen.h"
 #include "CoverageUpload.h"
 #include "StorageScreen.h"

@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include "target.h"
 #include "../../examples/companion_radio/ui-core/MagCal.h"
+#include <helpers/sensors/Spa06.h>
 #if HAS_SDR
 #include <helpers/sdr/SdrReceiver.h>
 #endif
@@ -154,7 +155,18 @@ int board_gyro_read(magcal::Vec* rate, int max, float& dt) {   // the accelerome
   return n;
 }
 
+bool board_pressure(float& hpa) {   // ui-core/BaroAltitude.h
+  float celsius;
+  return spa06.read(hpa, celsius);
+}
+
 bool board_cli(const char* cmd, char* reply, int n) {
+  if (!strcmp(cmd, "baro")) {
+    float hpa, celsius;
+    if (!spa06.read(hpa, celsius)) snprintf(reply, n, "Error, no barometer");
+    else snprintf(reply, n, "%.3f hPa  %.2f C", hpa, celsius);
+    return true;
+  }
   if (strcmp(cmd, "imu")) return false;
   Lsm6dsoBmm350Imu::Raw r;
   if (!imu.read(r)) snprintf(reply, n, "Error, no IMU (acc %02X, mag %02X)", imu.accAddr(), imu.magAddr());

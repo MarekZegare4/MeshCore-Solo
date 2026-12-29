@@ -542,7 +542,8 @@ void UITask::refreshGps() {
       geo::fmtLatLon(pos, sizeof(pos), lat, lon, true);
       locator(lat / 1e6, lon / 1e6, grid, sizeof(grid));
     }
-    if (fix && g->alt_valid) telemetry::altText(g->alt_m, imp, { "\xC2\xB0", true, false, 5 }, alt, sizeof(alt));
+    float alt_m;
+    if (fix && g->alt_valid && _core->course.currentAltitude(alt_m)) telemetry::altText(alt_m, imp, { "\xC2\xB0", true, false, 5 }, alt, sizeof(alt));
     if (fix && g->rmc_valid) {
       snprintf(speed, sizeof(speed), imp ? "%.1f mph" : "%.1f km/h", imp ? g->speed_kmh * 0.621371f : g->speed_kmh);
       if (g->speed_kmh >= 2) {   // standing still, the course is noise

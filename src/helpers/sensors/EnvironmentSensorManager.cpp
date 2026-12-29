@@ -1,15 +1,10 @@
 #include "EnvironmentSensorManager.h"
 
 #include <Wire.h>
-#include <math.h>
+#include "PressureAltitude.h"
 
-// The barometric altitude from a pressure already read (the BMP180 datasheet's
-// formula, as the Adafruit readAltitude()s): theirs read the pressure a second
-// time and work in double, which links the soft double pow (~3.4 KB on the
-// nRF52) for a value sent as a float.
-static inline __attribute__((unused)) float pressureAltitude(float hpa, float sea_hpa) {
-  return 44330.0f * (1.0f - powf(hpa / sea_hpa, 0.1903f));
-}
+// Added to a barometer's altitude for the standard pressure (setAltitudeOffset()).
+static __attribute__((unused)) float s_alt_offset = 0;
 
 #if ENV_PIN_SDA && ENV_PIN_SCL
 #define TELEM_WIRE &Wire1  // Use Wire1 as the I2C bus for Environment Sensors
@@ -244,7 +239,7 @@ static void query_bme280(uint8_t ch, uint8_t, CayenneLPP& lpp) {
     lpp.addRelativeHumidity(ch, BME280.readHumidity());
     const float hpa = BME280.readPressure() / 100;
     lpp.addBarometricPressure(ch, hpa);
-    lpp.addAltitude(ch, pressureAltitude(hpa, TELEM_BME280_SEALEVELPRESSURE_HPA));
+    lpp.addAltitude(ch, pressureAltitude(hpa, TELEM_BME280_SEALEVELPRESSURE_HPA) + s_alt_offset);
   }
 }
 #endif
@@ -258,7 +253,7 @@ static void query_bmp280(uint8_t ch, uint8_t, CayenneLPP& lpp) {
   lpp.addTemperature(ch, BMP280.readTemperature());
   const float hpa = BMP280.readPressure() / 100;
   lpp.addBarometricPressure(ch, hpa);
-  lpp.addAltitude(ch, pressureAltitude(hpa, TELEM_BMP280_SEALEVELPRESSURE_HPA));
+  lpp.addAltitude(ch, pressureAltitude(hpa, TELEM_BMP280_SEALEVELPRESSURE_HPA) + s_alt_offset);
 }
 #endif
 
@@ -398,6 +393,24 @@ static void query_vl53l0x(uint8_t ch, uint8_t, CayenneLPP& lpp) {
 }
 #endif
 
+#if ENV_INCLUDE_SPA06
+#ifndef TELEM_SPA06_ADDRESS
+#define TELEM_SPA06_ADDRESS 0x77
+#endif
+#include "Spa06.h"
+Spa06 spa06;
+static uint8_t init_spa06(TwoWire* wire, uint8_t addr) {
+  return spa06.begin(*wire, addr) ? 1 : 0;
+}
+static void query_spa06(uint8_t ch, uint8_t, CayenneLPP& lpp) {
+  float hpa, celsius;
+  if (!spa06.read(hpa, celsius)) return;
+  lpp.addTemperature(ch, celsius);
+  lpp.addBarometricPressure(ch, hpa);
+  lpp.addAltitude(ch, pressureAltitude(hpa) + s_alt_offset);
+}
+#endif
+
 #ifdef ENV_INCLUDE_BMP085
 static uint8_t init_bmp085(TwoWire* wire, uint8_t) {
   return BMP085.begin(0, wire) ? 1 : 0;  // mode 0 = ULTRALOWPOWER
@@ -406,7 +419,7 @@ static void query_bmp085(uint8_t ch, uint8_t, CayenneLPP& lpp) {
   lpp.addTemperature(ch, BMP085.readTemperature());
   const float hpa = BMP085.readPressure() / 100.0f;
   lpp.addBarometricPressure(ch, hpa);
-  lpp.addAltitude(ch, pressureAltitude(hpa, TELEM_BMP085_SEALEVELPRESSURE_HPA));
+  lpp.addAltitude(ch, pressureAltitude(hpa, TELEM_BMP085_SEALEVELPRESSURE_HPA) + s_alt_offset);
 }
 #endif
 
@@ -569,6 +582,9 @@ static const SensorDef SENSOR_TABLE[] = {
 #if ENV_INCLUDE_VL53L0X
   { TELEM_VL53L0X_ADDRESS, "VL53L0X",      init_vl53l0x,  query_vl53l0x  },
 #endif
+#if ENV_INCLUDE_SPA06
+  { TELEM_SPA06_ADDRESS,   "SPA06",        init_spa06,    query_spa06    },
+#endif
 #ifdef ENV_INCLUDE_BMP085
   { 0x77,                  "BMP085",       init_bmp085,   query_bmp085   },
 #endif
@@ -589,6 +605,8 @@ static const size_t SENSOR_TABLE_SIZE = (sizeof(SENSOR_TABLE) / sizeof(SENSOR_TA
 // is never touched by a library call, preventing hangs or
 // crashes caused by absent or misbehaving hardware.
 // ============================================================
+
+void EnvironmentSensorManager::setAltitudeOffset(float m) { s_alt_offset = m; }
 
 bool EnvironmentSensorManager::begin() {
   #if ENV_INCLUDE_GPS

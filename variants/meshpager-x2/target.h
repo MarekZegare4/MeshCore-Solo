@@ -44,5 +44,5 @@ extern Lsm6dsoBmm350Imu imu;
 
 bool radio_init();
 #define BOARD_CLI 1
-bool board_cli(const char* cmd, char* reply, int n);   // "imu"
+bool board_cli(const char* cmd, char* reply, int n);   // "imu", "baro"
 mesh::LocalIdentity radio_new_identity();

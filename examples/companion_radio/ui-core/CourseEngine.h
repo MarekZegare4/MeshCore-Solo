@@ -13,6 +13,7 @@
 #include "Every.h"
 #include "../GeoUtils.h"
 #include "Compass.h"
+#include "BaroAltitude.h"
 
 class CourseEngine {
 public:
@@ -25,6 +26,13 @@ public:
     if (currentLocation(lat, lon)) {
       _fix_lat = lat; _fix_lon = lon; _fix_ms = millis(); _had_fix = true;
       pushFix(lat, lon);
+#if HAS_BAROMETER
+      float hpa;
+      if (board_pressure(hpa)) {
+        _baro.fix(gpsAltitude(), hpa, millis());
+        if (_baro.settled()) _sensors->setAltitudeOffset(_baro.offset());
+      }
+#endif
     }
   }
 
@@ -48,12 +56,22 @@ public:
     return true;
   }
 
-  // Current GPS altitude in metres, false without a fix.
+  // Current altitude in metres, false without a fix: the GPS's, or the
+  // barometer's once the GPS has put it right (BaroAltitude.h).
+  bool currentAltitude(float& m) const {
+    int32_t lat, lon;
+    if (!currentLocation(lat, lon)) return false;
+#if HAS_BAROMETER
+    float hpa;
+    if (_baro.settled() && board_pressure(hpa)) return _baro.altitude(hpa, m);
+#endif
+    m = gpsAltitude();
+    return true;
+  }
   bool currentAltitude(int16_t& m) const {
-    LocationProvider* loc = _sensors ? _sensors->getLocationProvider() : nullptr;
-    if (!loc || !loc->isValid()) return false;
-    long a = loc->getAltitude() / 1000;   // the provider reports millimetres
-    m = (int16_t)(a < -32000 ? -32000 : a > 32000 ? 32000 : a);
+    float a;
+    if (!currentAltitude(a)) return false;
+    m = (int16_t)(a < -32000 ? -32000 : a > 32000 ? 32000 : lroundf(a));
     return true;
   }
 
@@ -80,6 +98,11 @@ public:
   }
 
 private:
+  float gpsAltitude() const { return _sensors->getLocationProvider()->getAltitude() / 1000.0f; }   // in millimetres there
+#if HAS_BAROMETER
+  BaroAltitude _baro;
+#endif
+
   struct Fix { int32_t lat, lon; uint32_t ms; };
 
   // The fix halfway between a and b in time lies along the way from one to the

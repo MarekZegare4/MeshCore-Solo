@@ -29,6 +29,35 @@ static uint32_t s_made_for = 0;    // the grey the styles were made with
 static uint32_t s_item_was = 0;    // a segmented()'s own color of the others, given back after
 static lv_style_t s_box, s_soft, s_in, s_track, s_key, s_plain;
 
+static bool s_slow = false;        // notes fold and unfold in sight (stand(), KeyNav.h)
+
+// A note's height on the way: what is under it moves along instead of jumping.
+static const uint32_t FOLD_MS = 130;
+static void folding(void* o, int32_t h)   { lv_obj_set_style_max_height((lv_obj_t*)o, h, 0); }
+static void unfolding(void* o, int32_t h) { lv_obj_set_style_max_height((lv_obj_t*)o, h, 0); }
+static void noteWhole(lv_obj_t* o, bool hidden) {
+  lv_anim_delete(o, folding);
+  lv_anim_delete(o, unfolding);
+  lv_obj_remove_local_style_prop(o, LV_STYLE_MAX_HEIGHT, 0);
+  lv_obj_set_hidden(o, hidden);
+}
+static void noteShow(lv_obj_t* o) {
+  const bool back = lv_anim_get(o, folding) != nullptr;
+  if (!back && !lv_obj_is_hidden(o)) return;   // there, or on its way
+  const int from = back ? lv_obj_get_height(o) : 0;
+  noteWhole(o, false);
+  if (!s_slow) return;
+  lv_obj_update_layout(o);
+  anim::run(o, unfolding, from, lv_obj_get_height(o), FOLD_MS, [](lv_anim_t* a) { noteWhole((lv_obj_t*)a->var, false); });
+}
+static void noteHide(lv_obj_t* o) {
+  if (lv_obj_is_hidden(o)) return;
+  if (!s_slow) { noteWhole(o, true); return; }
+  if (lv_anim_get(o, folding)) return;
+  lv_anim_delete(o, unfolding);
+  anim::run(o, folding, lv_obj_get_height(o), 0, FOLD_MS, [](lv_anim_t* a) { noteWhole((lv_obj_t*)a->var, true); });
+}
+
 static void styles() {
   if (s_made_for == theme::LIT) return;
   if (!s_made_for) for (lv_style_t* s : { &s_box, &s_soft, &s_in, &s_track, &s_key, &s_plain }) lv_style_init(s);
@@ -70,7 +99,7 @@ static void dress(lv_obj_t* o, bool root) {
     }
     lv_obj_add_state(o, STATE);
   }
-  if (s_level == FULL && lv_obj_check_type(o, &lv_label_class) && lv_obj_get_user_flag(o, FLAG_NOTE) && lv_obj_is_hidden(o)) lv_obj_set_hidden(o, false);
+  if (s_level == FULL && lv_obj_check_type(o, &lv_label_class) && lv_obj_get_user_flag(o, FLAG_NOTE)) noteShow(o);
   if (s_level != FULL) return;
   for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) dress(lv_obj_get_child(o, i), false);
 }
@@ -80,7 +109,7 @@ static void undress(lv_obj_t* o) {
     if (s_level == FULL && lv_obj_check_type(o, &lv_buttonmatrix_class)) segLit(o, false);
     for (lv_style_t* s : { &s_box, &s_soft, &s_in, &s_track, &s_plain }) lv_obj_remove_style(o, s, LV_PART_ANY | LV_STATE_ANY);
   }
-  if (lv_obj_check_type(o, &lv_label_class) && lv_obj_get_user_flag(o, FLAG_NOTE)) lv_obj_set_hidden(o, true);
+  if (lv_obj_check_type(o, &lv_label_class) && lv_obj_get_user_flag(o, FLAG_NOTE)) noteHide(o);
   for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) undress(lv_obj_get_child(o, i));
 }
 

@@ -151,7 +151,7 @@ void UITask::mapKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
   static bool ok = false;
   int x, y;
   mapCross(x, y);
-  if (down & PAD_OK) { ok = true; ok_ms = now; }
+  if (down & PAD_OK) { ok = true; ok_ms = now; glide::mapStop(); }   // what is under the cross now
   if (ok && !s_wheel && (held & PAD_OK) && now - ok_ms >= HOLD_MS && !areas::s_sel) {
     ok = false;
     mapLongPress(x, y);
@@ -188,16 +188,15 @@ void UITask::mapKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
     return;
   }
   // A press is a step, finer than what the cross reaches (hitMark()); held, it
-  // runs on, faster by and by.
-  if (down & a) { since = now; move_ms = now; }
-  const uint32_t ran = now - since;
-  int step = 20;
-  if (!(down & a)) {
-    if (ran < 300 || now - move_ms < 40) return;
-    const uint32_t dt = now - move_ms > 100 ? 100 : now - move_ms;
-    step = (int)((ran > 1500 ? 320 : 160) * dt / 1000);   // px a second
-    move_ms = now;
+  // runs on, faster by and by. The map glides after (Glide.h).
+  float step = 20;
+  if (down & a) since = now;
+  else {
+    const uint32_t ran = now - since;
+    if (ran < 200) { move_ms = now; return; }
+    const float dt = (now - move_ms > 100 ? 100 : now - move_ms) / 1000.0f;
+    step = (ran > 1700 ? 340 : 120 + (ran - 200) * 220 / 1500.0f) * dt;   // px a second
   }
-  mapview::s_last_pan_ms = now;
-  mapPan((a & PAD_LEFT ? step : 0) - (a & PAD_RIGHT ? step : 0), (a & PAD_UP ? step : 0) - (a & PAD_DOWN ? step : 0));
+  move_ms = now;
+  glide::map((a & PAD_LEFT ? step : 0) - (a & PAD_RIGHT ? step : 0), (a & PAD_UP ? step : 0) - (a & PAD_DOWN ? step : 0));
 }

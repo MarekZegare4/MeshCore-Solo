@@ -913,3 +913,91 @@ TEST(LvglKeys, Random) {
     EXPECT_EQ(screen(), "home");
   });
 }
+
+// The arrows glide (Glide.h): a list held down and the map moved never jump
+// further in a frame than the eye follows, and end where they should.
+TEST(LvglKeys, Glides) {
+  with("glides", [] {
+    sim_keys_ui(1);
+    openScreen("home");
+    openScreen("settings");
+    pass(300, 20);
+    goTo("Display");
+    key(OK);
+    ASSERT_EQ(screen(), "settings-page");
+    pass(600, 20);
+    // The rows' places, frame by frame.
+    auto page = []() -> lv_obj_t* {
+      lv_obj_t* o = litIn(lv_screen_active());
+      while (o && !(lv_obj_is_scrollable(o) && lv_obj_get_scroll_top(o) + lv_obj_get_scroll_bottom(o) > 0)) o = lv_obj_get_parent(o);
+      return o;
+    };
+    key(DOWN);
+    lv_obj_t* list = page();
+    ASSERT_TRUE(list);
+    for (int k : { DOWN, UP }) {
+      int at = lv_obj_get_scroll_y(list), most = 0, moved = 0;
+      sim_keys(k);
+      for (int ms = 0; ms < 2400; ms += 20) {
+        if (ms == 1800) sim_keys(0);
+        pass(20, 20);
+        const int y = lv_obj_get_scroll_y(list), by = abs(y - at);
+        if (by > most) most = by;
+        moved += by;
+        at = y;
+      }
+      EXPECT_GT(moved, 150) << "a long page";
+      EXPECT_LE(most, 30) << (k == DOWN ? "down" : "up");
+      lv_area_t a;
+      ASSERT_TRUE(frameArea(a));
+      EXPECT_GE(a.y1, 24) << "all of it shows";
+      EXPECT_LE(a.y2, lv_display_get_vertical_resolution(NULL) - 20);
+    }
+    // OK while it still moves is on the row lit.
+    sim_keys(DOWN);
+    pass(700, 20);
+    sim_keys(0);
+    pass(20, 20);
+    key(OK);
+    EXPECT_FALSE(HasFailure());
+
+    openScreen("map");
+    pass(500, 20);
+    std::string last = hook("map");
+    int steps = 0;
+    sim_keys(RIGHT);
+    pass(60, 20);
+    sim_keys(0);
+    for (int i = 0; i < 20; i++) { pass(20, 20); const std::string now = hook("map"); if (now != last) steps++; last = now; }
+    EXPECT_GE(steps, 5) << "a press, a few frames";
+    pass(100, 20);
+    EXPECT_EQ(hook("map"), last) << "and at rest";
+  });
+}
+
+void sim_pressure(float hpa);   // variants/sim/target.cpp
+
+// The altitude follows the barometer once the GPS has put it right (BaroAltitude.h).
+TEST(LvglGps, BarometersAltitude) {
+  with("barometer", [] {
+    sim_keys_ui(1);
+    openScreen("home");
+    cli("set gps on");
+    sim_pressure(980.0f);
+    cli("fakegps 50.061430,19.936580,300");
+    pass(20000, 100);
+    auto high = [] { int16_t m = -1; return ui_task.core().course.currentAltitude(m) ? (int)m : -1; };
+    EXPECT_EQ(high(), 300) << "the GPS's while it learns";
+    pass(20000, 100);
+    sim_pressure(977.0f);                          // 26 m up; the GPS hasn't noticed
+    pass(2000, 100);
+    EXPECT_NEAR(high(), 325, 2) << "the barometer's, the GPS pulling a little";
+    openScreen("gps");
+    key(RIGHT); key(RIGHT);
+    pass(1200, 100);
+    shot("k-gps-baro");
+    sim_pressure(0);
+    EXPECT_EQ(high(), 300) << "gone: the GPS's again";
+    cli("fakegps off");
+  });
+}

@@ -18,6 +18,9 @@ public:
   virtual bool begin() { return false; }
   virtual bool querySensors(uint8_t requester_permissions, CayenneLPP& telemetry) { return false; }
   virtual void loop() { }
+  // Metres added to a barometer's altitude, worked out for the standard
+  // pressure: what the GPS found it to be off by (ui-core/BaroAltitude.h).
+  virtual void setAltitudeOffset(float m) { }
   virtual int getNumSettings() const { return 0; }
   virtual const char* getSettingName(int i) const { return NULL; }
   virtual const char* getSettingValue(int i) const { return NULL; }

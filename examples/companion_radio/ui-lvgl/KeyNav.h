@@ -50,11 +50,18 @@ static uint8_t s_keys = 0;
 static uint32_t s_repeat_ms = 0;
 static bool s_pressing = false;          // OK is a finger on the panel now
 
+#ifdef SOLO_TEST_HOOKS
+static uint8_t s_test_keys = 0;          // "keys <mask> <ms>" (TestCommands.h)
+static uint32_t s_test_from = 0, s_test_ms = 0;
+static uint8_t testKeys() { return millis() - s_test_from < s_test_ms ? s_test_keys : 0; }
+#else
+static uint8_t testKeys() { return 0; }
+#endif
 #if UI_KEYS
-static uint8_t keys() { return board.readKeys(); }
+static uint8_t keys() { return board.readKeys() | testKeys(); }
 #else
 static uint8_t s_sim_keys = 0;
-static uint8_t keys() { return s_sim_keys; }
+static uint8_t keys() { return s_sim_keys | testKeys(); }
 #endif
 
 static int midX(const lv_area_t& a) { return (a.x1 + a.x2) / 2; }
@@ -299,11 +306,14 @@ static void framePlace() {
   show(s_frame, true);
 }
 
-static void stand(const Spot* s) {
+// `far`: gone there by an arrow, so the page glides to it (Glide.h).
+static void stand(const Spot* s, bool far = false) {
   if (!s) { s_cur = { nullptr, -1, {}, 0, 0 }; frameHide(); return; }
   s_cur = *s;
   if (keysUi()) {   // lit first: its note unfolds, the one left folds up
+    lit::s_slow = far;
     framePlace();
+    lit::s_slow = false;
     lv_obj_update_layout(s_root);
   }
   lv_obj_t* row = rowOf(s->obj);
@@ -311,7 +321,9 @@ static void stand(const Spot* s) {
     lv_obj_t *card = lv_obj_get_parent(s->obj), *page = lv_obj_get_parent(card);
     if (page && lv_obj_get_height(card) <= lv_obj_get_content_height(page)) row = card;
   }
-  if (s->btn < 0) lv_obj_scroll_to_view_recursive(row, inView(s->at) ? LV_ANIM_ON : LV_ANIM_OFF);
+  if (s->btn >= 0) return;
+  glide::to(row);
+  if (!far) glide::finish();
 }
 
 // What the frame moves in, and where in it the frame is, as they are now. Back
@@ -365,8 +377,7 @@ static bool scrollOn(uint8_t key) {
     if (!lv_obj_is_scrollable(o)) continue;
     const int room = key == PAD_DOWN ? lv_obj_get_scroll_bottom(o) : lv_obj_get_scroll_top(o);
     if (room <= 0) continue;
-    const int by = room < 80 ? room : 80;
-    lv_obj_scroll_by(o, 0, key == PAD_DOWN ? -by : by, LV_ANIM_ON);
+    glide::page(o, key == PAD_DOWN ? 60 : -60, 120);
     return true;
   }
   return false;
@@ -596,7 +607,7 @@ void UITask::keyArrow(uint8_t key, bool fresh) {
   if (keysUi() && side && s_cur.obj && s_cur.btn < 0 && valueStep(s_cur.obj, key == PAD_RIGHT ? 1 : -1)) return;
   if (home::s_edit && _screen == SCR_HOME && home::s_carry >= 0) { homeCarry(key == PAD_UP ? -home::COLS : key == PAD_DOWN ? home::COLS : key == PAD_LEFT ? -1 : 1); return; }
   if (!s_cur.obj && key == PAD_DOWN && _screen == SCR_HOME) {
-    if (const Spot* f = first(true)) { stand(f); return; }
+    if (const Spot* f = first(true)) { stand(f, true); return; }
   }
   const Spot* s = s_cur.obj ? towards(key) : nullptr;
   if (side && !s && s_tabs) { pickStep(s_tabs, key == PAD_RIGHT ? 1 : -1, false); return; }
@@ -604,11 +615,11 @@ void UITask::keyArrow(uint8_t key, bool fresh) {
   if (s_given) {   // from the hours on to the minutes; from one alone it goes nowhere
     if (!s || !takesArrows(s->obj)) return;
     give(false);
-    stand(s);
+    stand(s, true);
     give(true);
     return;
   }
-  if (s) { stand(s); return; }
+  if (s) { stand(s, true); return; }
   const bool plain = s_root == lv_screen_active();
   if (key == PAD_UP || key == PAD_DOWN) {
     if (scrollOn(key)) return;
@@ -673,6 +684,7 @@ void UITask::pollKeys() {
   if (splash::up() && (down & (uint8_t)~PAD_RETURN)) { splash::dismiss(); swallow = true; return; }   // as a tap; Return may be the CLI rescue's
   if (keysUi() && !s_shown) { s_shown = true; s_cur.obj = nullptr; }   // there's no finger to wait for
 
+  if (down & (PAD_OK | PAD_RETURN)) glide::finish();   // it presses where the thing is
   if (down) {
     lv_display_trigger_activity(NULL);
     lvport::cpuSlow(false);
@@ -689,7 +701,7 @@ void UITask::pollKeys() {
 #if UI_TOUCH
   // A real finger: the frame isn't needed.
   lv_indev_t* in = lv_indev_get_next(NULL);
-  if (s_shown && !s_pressing && in && lv_indev_get_state(in) == LV_INDEV_STATE_PRESSED && !lvport::fakeDown()) { s_shown = false; frameHide(); return; }
+  if (s_shown && !s_pressing && in && lv_indev_get_state(in) == LV_INDEV_STATE_PRESSED && !lvport::fakeDown()) { s_shown = false; glide::stop(); frameHide(); return; }
 #endif
   if (!s_shown) return;
   if (kb::writing(findRoot())) {   // writing: the keys are its own (KeyGrid.h, KeyPad.h)
@@ -715,7 +727,7 @@ void UITask::pollKeys() {
   constexpr bool sdr = false;
 #endif
   if (map || sdr) s_given = false;
-  if (map || sdr ? false : down || _next_frame.due(now - key_ms < 1500 ? 60 : 300)) {
+  if (map || sdr || (glide::active() && !down) ? false : down || _next_frame.due(now - key_ms < 1500 ? 60 : 300)) {   // a key held looks for itself, below
     if (home::s_news_new && _screen == SCR_HOME && (now - key_ms > 3000 || !s_cur.obj)) {   // nobody at the keys: OK opens it
       s_cur.obj = nullptr;
       s_left[SCR_HOME] = {};
@@ -838,6 +850,7 @@ void UITask::pollKeys() {
     else if ((int32_t)(now - s_repeat_ms) >= 0) { look(_screen); keyArrow(arrow, false); s_repeat_ms = now + REPEAT_MS; }
     s_looked = false;
   }
+  if (glide::s_to && s_cur.obj) { if (!keysUi()) { lv_obj_get_coords(glide::s_to, &s_cur.at); framePlace(); } return; }   // on its way into view
   if (s_shown && s_cur.obj && inView(s_cur.at)) framePlace(); else frameHide();
 }
 #else

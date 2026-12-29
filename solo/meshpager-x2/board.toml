@@ -16,7 +16,7 @@ sources = [
 [display]
 status = "supported"
 part = "2.0 inch ST7789P3 320x240 IPS LCD on SPI2; backlight PWM on GPIO 46; power and reset on the TCA6424A"
-flags = ["DISPLAY_CLASS=MeshPagerX2Display", "EXP_PIN_LCD_EN"]
+flags = ["DISPLAY_CLASS=MeshPagerX2Display", "EXP_PIN_LCD_EN", "UI_FLUSH_SCAN"]
 compiles = ["src/helpers/ui/LGFXDisplay.cpp"]
 
 [input.keys]
@@ -65,13 +65,13 @@ part = "LSM6DSO IMU (0x6A) + BMM350 magnetometer (0x15) on Wire1: the compass, t
 flags = ["HAS_COMPASS=1"]
 
 [sensors.barometer]
-status = "skipped"
-part = "SPA06-003 barometer (0x77) on Wire1"
-reason = "later stage of the port (sensors and sound)"
+status = "supported"
+part = "SPA06-003 barometer (0x77) on Wire1: pressure, temperature, the altitude put right by the GPS"
+flags = ["ENV_INCLUDE_SPA06=1", "HAS_BAROMETER=1"]
 
 [battery]
 status = "supported"
-part = "3400 mAh charged to 4.4 V; divider 2:1 on GPIO 1, enabled from the expander; charge state on the expander, not read yet"
+part = "3400 mAh charged to 4.4 V; divider 2:1 on GPIO 1, enabled from the expander; charge state on the expander"
 flags = ["PIN_BATT_ADC=1", "EXP_PIN_BAT_ADC_EN"]
 
 [storage.flash]
