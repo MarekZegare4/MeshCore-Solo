@@ -340,6 +340,29 @@ when you leave. Not on e-ink, which gives no light.
 > previous, tap for its name, **Delete** and close. **Trails** lists the saved
 > trails; tap one to open it on the map with Load, GPX and Delete.
 
+## FM radio and Spectrum
+
+> [!NOTE]
+> **MeshPager X2 only.** Its radio can also be listened with. There is one
+> radio, so **the mesh hears and sends nothing meanwhile** (the screen says
+> *Mesh paused*); leaving the app, an SOS or the sleep timer gives it back.
+> Both apps only receive.
+
+**FM radio** looks for stations the first time and keeps them. Left / Right
+tunes by 0.1 MHz, held goes to the next station; Up / Down is the volume, OK
+mutes. The station's name and text show where it sends them (RDS). OK held:
+look for stations again, pick one, gain, and the sleep timer (30 minutes
+without a key, unless you set another). It plays on with the screen off.
+
+**Spectrum** shows what is on the air from 85 to 960 MHz, now and over the last
+seconds. Left / Right moves along, Up / Down shows 1 to 20 MHz or less, OK
+listens to what is in the middle. OK held: go to the strongest signal, pick a
+band (the mesh's, broadcast, air, marine, amateur, PMR446, 868 MHz), the mode
+(FM, narrow FM, AM), the step, squelch, volume and gain.
+
+What you may listen to depends on your country's law. The antenna is made for
+the mesh's band: elsewhere only strong signals come through.
+
 ## Status
 
 The **Status** home page sums up the radio, GPS, battery and mesh in four

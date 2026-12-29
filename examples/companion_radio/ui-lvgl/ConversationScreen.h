@@ -193,12 +193,12 @@ void UITask::conversationMenu(const uint8_t* pub_key) {
   s_fav_btn = barButton(acts, i18n::Join(UI_SYMBOL_STAR " ", TR("Fav")), onConvAction, A_FAV);
   styleSelected(s_fav_btn, contactctl::favourite(ci));
   if (!room && _core->dmUnread(ci.id.pub_key) > 0) barButton(acts, i18n::Join(LV_SYMBOL_OK " ", TR("Read")), onConvAction, A_READ, false);
-  barButton(acts, UI_SYMBOL_TACK, onConvAction, A_PIN, favslots::findContact(_prefs, ci.id.pub_key) >= 0);
+  barButton(acts, UI_SYMBOL_TACK, onConvAction, A_PIN, favslots::findContact(_prefs, ci.id.pub_key) >= 0, TR("Pin to Home"));
   if (room) {
     barButton(acts, i18n::Join(LV_SYMBOL_EDIT " ", TR("Login")), onConvAction, A_LOGIN, false);
     if (_core->rooms.isLoggedIn(ci.id.pub_key)) barButton(acts, i18n::Join(LV_SYMBOL_CLOSE " ", TR("Logout")), onConvAction, A_LOGOUT, false);
   }
-  barButton(acts, LV_SYMBOL_TRASH, onConvAction, A_DELETE);
+  barButton(acts, LV_SYMBOL_TRASH, onConvAction, A_DELETE, false, TR("Delete"));
 }
 
 // Delete on a channel (ch >= 0), a contact or a room: which goes, itself or

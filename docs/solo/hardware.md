@@ -379,6 +379,23 @@ Symbols opens the keyboard's symbols page while a text field is open.
   (the router's time server first). Settings › WiFi saves several networks and joins the
   strongest; the WiFi switch in Settings forbids it entirely.
 
+## MeshPager X2
+
+In development. No touch panel; seven buttons:
+
+- **Arrows, OK (left), back (right, the printed arrow)**: the arrows move what
+  is lit, Left and Right change a value or the tab, and the line at the bottom
+  says what each key does here. **Up** from the first row, or **OK** held, opens
+  the screen's options. Back held goes home. Up on the home page opens the
+  switches.
+- **Side button**: a short press turns the screen off and locks, 1 second
+  brings Power off, Reboot and SOS, 5 seconds switches off. To unlock, hold OK.
+- **Writing**: a QWERTY grid the arrows move over. OK writes the letter, OK
+  held shows its accents, back deletes, back held closes the keyboard.
+  Settings › Keyboard › **Type** has the other kind, **Two presses**: a group
+  of letters, then a letter in it.
+- **FM radio and Spectrum**: see [Tools](./tools.md#fm-radio-and-spectrum).
+
 ## Build flags
 
 Extra hardware (a buzzer, a vibration motor, a Hall sensor for a magnetic

@@ -97,7 +97,7 @@ void UITask::buildAdminPick() {
   }
   if (rows) vlist::own(body, sectionTitle(body, TR("LOG IN TO")));
   static const vlist::Kind ROW = {
-    theme::ROW_H,
+    0,
     [](lv_obj_t* list) { return vRow(list, onAdminPickRow, NULL); },
     [](lv_obj_t* row, intptr_t i) {
       ContactInfo c;

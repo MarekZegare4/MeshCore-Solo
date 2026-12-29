@@ -544,6 +544,9 @@ static lv_obj_t* pillButton(lv_obj_t* row, const char* text, uint32_t bg, lv_eve
 // actionRow() (does something now) and groupNote() (one line under a card).
 // Rows built outside a group keep the older look: a card of their own.
 
+// User flags, for KeyNav.h and Lit.h (isGroup() has 0, rowsFit() 1); one number
+// means one thing on a label, another on a box or a matrix.
+static const uint32_t FLAG_CHOICE = 3, FLAG_SEGMENTED = 3, FLAG_TABS = 2, FLAG_KEYS = 2, FLAG_NOTE = 2;
 static inline bool isGroup(lv_obj_t* o) { return o && lv_obj_get_user_flag(o, 0); }
 
 static lv_obj_t* group(lv_obj_t* parent, const char* title) {
@@ -582,7 +585,7 @@ static lv_obj_t* groupLine(lv_obj_t* card, bool tappable) {
   lv_obj_t* r = infoLine(card);
   lv_obj_set_style_pad_hor(r, theme::PAD, 0);
   lv_obj_set_style_pad_ver(r, 6, 0);
-  lv_obj_set_style_min_height(r, theme::ROW_H, 0);
+  lv_obj_set_style_min_height(r, theme::lineH(), 0);
   lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_column(r, 8, 0);
@@ -617,11 +620,15 @@ static lv_obj_t* groupText(lv_obj_t* row, const char* text, const char* hint, ui
   lv_obj_set_style_pad_row(t, 1, 0);
   // The row's touch-target height lives here: a row's own min height comes
   // after its flex layout, which then sits everything at the top.
-  lv_obj_set_style_min_height(t, theme::ROW_H - 12, 0);
+  lv_obj_set_style_min_height(t, theme::lineH() - 12, 0);
   lv_obj_set_flex_align(t, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
   lv_obj_t* l = noteLabel(t, text, THEME_FONT_BODY, col);
   if (hint) {
-    noteLabel(t, hint);
+    lv_obj_t* h = noteLabel(t, hint);
+    if (keysUi()) {   // unfolds where the keys are (Lit.h)
+      lv_obj_set_user_flag(h, FLAG_NOTE, true);
+      lv_obj_set_hidden(h, true);
+    }
   }
   lv_obj_set_user_data(row, l);   // rowTitle()
   fitLater(row);
@@ -793,7 +800,7 @@ static lv_obj_t* settingRow(lv_obj_t* parent, const char* text, const char* hint
   lv_obj_t* row = lv_obj_create(parent);
   styleSurface(row, theme::SURFACE);
   lv_obj_set_scrollable(row, false);
-  lv_obj_set_size(row, LV_PCT(100), theme::ROW_H);
+  lv_obj_set_size(row, LV_PCT(100), theme::rowH());
   lv_obj_set_style_radius(row, theme::RADIUS, 0);
   lv_obj_t* t = label(row, text, THEME_FONT_BODY, theme::TEXT);
   lv_obj_align(t, LV_ALIGN_TOP_LEFT, theme::PAD, hint ? 4 : 13);
@@ -839,9 +846,11 @@ struct Choice {
   uint16_t sel, count;
   char title[32];
   lv_obj_t* value;
+  lv_obj_t* echo;      // its value as plain text elsewhere (toolbarChoice()), or null
 };
 static lv_obj_t* s_pick_overlay = nullptr;
 static lv_obj_t* s_pick_target = nullptr;
+static bool s_picked = false;   // a value is changing from the list, not with Left or Right on its row
 
 static Choice* choiceOf(lv_obj_t* c) { return (Choice*)lv_obj_get_user_data(c); }
 
@@ -862,6 +871,7 @@ static void choiceShow(lv_obj_t* c) {
   Choice* ch = choiceOf(c);
   char v[48];
   lv_label_set_text(ch->value, choiceItem(ch, ch->sel, v, sizeof(v)));
+  if (ch->echo) lv_label_set_text(ch->echo, v);
 }
 
 static void choiceSetOptions(lv_obj_t* c, const char* opts) {
@@ -895,7 +905,9 @@ static void onPickOption(lv_event_t* e) {
   pickerClose();
   if (!c) return;
   choiceSetSelected(c, (int)(uintptr_t)lv_event_get_user_data(e));
+  s_picked = true;
   lv_obj_send_event(c, LV_EVENT_VALUE_CHANGED, NULL);   // may rebuild the screen: c is gone after this
+  s_picked = false;
 }
 
 static void pickerOpen(lv_obj_t* c) {
@@ -913,7 +925,7 @@ static void pickerOpen(lv_obj_t* c) {
   lv_obj_t* sel_row = nullptr;
   // Each option one label, a fixed one-line row: a time zone list is ~30 of
   // them, and a group row's box + text column + label took ~3 ms each.
-  const int32_t H = 38, lh = lv_font_get_line_height(THEME_FONT_BODY), w = innerW(card);
+  const int32_t H = keysUi() ? 34 : 38, lh = lv_font_get_line_height(THEME_FONT_BODY), w = innerW(card);
   for (int i = 0; i < ch->count; i++) {
     char v[48];
     bool cur = i == ch->sel;
@@ -956,7 +968,6 @@ static void aboveLetters(lv_obj_t* panel) {
 // done), and says with keyTaken() which of them it used.
 static bool s_key_taken = false;
 static void keyTaken() { s_key_taken = true; }
-static const uint32_t FLAG_CHOICE = 3, FLAG_SEGMENTED = 3, FLAG_TABS = 2, FLAG_KEYS = 2;   // user flags, for KeyNav.h (isGroup() has 0, rowsFit() 1)
 static lv_obj_t* choiceCreate(lv_obj_t* parent, const char* opts, int sel, const char* title) {
   lv_obj_t* c = lv_obj_create(parent);
   lv_obj_set_user_flag(c, FLAG_CHOICE, true);
@@ -983,7 +994,7 @@ static lv_obj_t* choiceCreate(lv_obj_t* parent, const char* opts, int sel, const
   ch->value = label(c, "", THEME_FONT_BODY, theme::VALUE);
   lv_obj_set_style_max_width(ch->value, 140, 0);   // a long value wraps (LONG_DOT mis-sizes with SIZE_CONTENT)
   lv_obj_set_style_text_align(ch->value, LV_TEXT_ALIGN_RIGHT, 0);
-  label(c, LV_SYMBOL_DOWN, THEME_FONT_SMALL, theme::TEXT_MUTED);
+  if (!keysUi()) label(c, LV_SYMBOL_DOWN, THEME_FONT_SMALL, theme::TEXT_MUTED);
   lv_obj_set_user_data(c, ch);
   ch->sel = sel < 0 ? 0 : (uint16_t)sel;
   choiceSetOptions(c, opts);
@@ -1014,9 +1025,17 @@ static lv_obj_t* toolbarRow(lv_obj_t* parent) {
   return t;
 }
 // A choice in a toolbarRow(): the value and a chevron on a small surface,
-// the options over the screen as any choice's.
+// the options over the screen as any choice's. With keys it's in the screen's
+// options (Options.h), its value here to read.
+static void toOptions(lv_obj_t* o, bool choice, const char* name);
 static lv_obj_t* toolbarChoice(lv_obj_t* row, const char* opts, int sel, const char* title) {
   lv_obj_t* c = choiceCreate(row, opts, sel, title);
+  if (keysUi()) {
+    choiceOf(c)->echo = label(row, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
+    choiceShow(c);
+    toOptions(c, true, title);
+    return c;
+  }
   lv_obj_set_style_pad_ver(c, 6, 0);
   lv_obj_set_style_pad_hor(c, 8, 0);
   lv_obj_set_style_text_font(choiceOf(c)->value, THEME_FONT_SMALL, 0);
@@ -1104,6 +1123,38 @@ static bool s_opts_from_map = false;                // Map options opened from t
 static int s_nav_section = -1;                      // Map options: one section of them (from the map), -1 all
 static int32_t s_settings_y = 0;                    // Settings' scroll, kept while a page of it is open
 
+// A screen's tabs with keys: a line of words, each as wide as it needs, the one
+// open in the accent over a line. A size down where they'd not fit.
+static void tabsLook(lv_obj_t* m) {
+  const int n = (int)((lv_buttonmatrix_t*)m)->btn_cnt;
+  const int room = lv_display_get_horizontal_resolution(NULL) - 2 * theme::PAD;
+  int w[12], all = 0;
+  const lv_font_t* f = THEME_FONT_SMALL;
+  for (int pass = 0; pass < 2; pass++) {
+    all = 0;
+    for (int i = 0; i < n && i < 12; i++) {
+      lv_point_t sz;
+      lv_text_get_size(&sz, lv_buttonmatrix_get_button_text(m, i), f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+      all += w[i] = sz.x + 10;
+    }
+    if (all <= room) break;
+    f = &ui_font_12;
+  }
+  for (int i = 0; i < n && i < 12; i++) {
+    const int part = w[i] * 15 / LV_MAX(all / n * 2, 1);   // of 15: a matrix knows no more
+    lv_buttonmatrix_set_button_width(m, i, LV_CLAMP(1, part, 15));
+  }
+  lv_obj_set_height(m, 26);
+  lv_obj_set_style_pad_column(m, 0, 0);
+  lv_obj_set_style_text_font(m, f, LV_PART_ITEMS);
+  const uint32_t C = theme::partState(LV_PART_ITEMS, LV_STATE_CHECKED);
+  lv_obj_set_style_radius(m, 0, C);
+  lv_obj_set_style_bg_opa(m, LV_OPA_TRANSP, C);
+  lv_obj_set_style_border_color(m, lv_color_hex(theme::SEL_FG), C);
+  lv_obj_set_style_border_width(m, 2, C);
+  lv_obj_set_style_border_side(m, LV_BORDER_SIDE_BOTTOM, C);
+}
+
 // A one-of-N choice: a row (or grid, with "\n" in the map) of checkable
 // buttons, `sel` checked (-1: none). `item` is the unchecked button colour —
 // SURFACE on a SURFACE_2 panel, SURFACE_2 on the page.
@@ -1117,7 +1168,8 @@ static lv_obj_t* segmented(lv_obj_t* parent, const char** map, int sel, int w, i
                            uint32_t item = theme::SURFACE_2) {
   lv_obj_t* m = lv_buttonmatrix_create(parent);
   lv_obj_set_user_flag(m, FLAG_SEGMENTED, true);
-  if (h == theme::TAB_H) lv_obj_set_user_flag(m, FLAG_TABS, true);
+  const bool tabs = h == theme::TAB_H;
+  if (tabs) lv_obj_set_user_flag(m, FLAG_TABS, true);
   int n = 0;
   while (map[n] && map[n][0]) n++;
   size_t len = 1;
@@ -1154,6 +1206,13 @@ static lv_obj_t* segmented(lv_obj_t* parent, const char** map, int sel, int w, i
   lv_obj_set_style_text_font(m, THEME_FONT_SMALL, LV_PART_ITEMS);
   lv_obj_set_style_shadow_width(m, 0, LV_PART_ITEMS);
   lv_obj_set_style_radius(m, theme::RADIUS, LV_PART_ITEMS);
+  if (keysUi()) {   // words to read, not buttons to hit
+    lv_obj_set_style_bg_opa(m, LV_OPA_TRANSP, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(m, lv_color_hex(theme::TEXT_MUTED), LV_PART_ITEMS);
+    lv_obj_set_style_radius(m, theme::RADIUS_SM, LV_PART_ITEMS);
+    if (tabs) tabsLook(m);
+    else lv_obj_set_style_bg_opa(m, LV_OPA_COVER, theme::partState(LV_PART_ITEMS, LV_STATE_CHECKED));
+  }
   return m;
 }
 
@@ -1166,7 +1225,7 @@ static lv_obj_t* segmentedRow(lv_obj_t* card, const char* text, const char* hint
   lv_obj_set_style_pad_row(row, 1, 0);
   lv_obj_set_user_data(row, noteLabel(row, text, THEME_FONT_BODY, theme::TEXT));   // rowTitle()
   if (hint) noteLabel(row, hint);
-  lv_obj_t* seg = segmented(row, map, sel, LV_PCT(100), 32);
+  lv_obj_t* seg = segmented(row, map, sel, LV_PCT(100), keysUi() ? 26 : 32);
   lv_obj_set_style_margin_top(seg, 5, 0);
   return seg;
 }
@@ -1211,9 +1270,9 @@ static void onByteCapInsert(lv_event_t* e) {
 // The primary action of a screen or popup: full accent, ON_ACCENT text (Theme.h);
 // call after its label is made.
 static void stylePrimary(lv_obj_t* b) {
-  lv_obj_set_style_bg_color(b, lv_color_hex(theme::ACCENT), 0);
+  lv_obj_set_style_bg_color(b, lv_color_hex(theme::PRI_BG), 0);
   for (uint32_t i = 0; i < lv_obj_get_child_count(b); i++)
-    lv_obj_set_style_text_color(lv_obj_get_child(b, i), lv_color_hex(theme::ON_ACCENT), 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(b, i), lv_color_hex(theme::PRI_FG), 0);
 }
 
 // The one main action under a form or a list, full width (Save, Measure ...).
@@ -1268,22 +1327,44 @@ static void collapseLabel(lv_obj_t* l, const lv_font_t* font, bool on) {
 // barButton() for each -- `accent` for the main action, in the full accent
 // (barButtonOn() flips it later; a button that is on, as Fav, takes
 // styleSelected() instead). Returns the button; its label is child 0.
+// With keys they are rows of one card, one under the other, as any menu's.
+static const uint32_t FLAG_MENU = 2;   // on such a card
 static lv_obj_t* buttonBar(lv_obj_t* parent) {
   lv_obj_t* bar = lv_obj_create(parent);
-  styleSurface(bar, theme::BG);
+  styleSurface(bar, keysUi() ? theme::SURFACE : theme::BG);
   lv_obj_set_scrollable(bar, false);
   lv_obj_set_size(bar, LV_PCT(100), LV_SIZE_CONTENT);
-  lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-  lv_obj_set_style_pad_column(bar, theme::GAP, 0);
+  lv_obj_set_flex_flow(bar, keysUi() ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
+  if (keysUi()) {
+    lv_obj_set_clickable(bar, false);
+    lv_obj_set_style_radius(bar, theme::RADIUS, 0);
+    lv_obj_set_style_pad_row(bar, 0, 0);
+    lv_obj_set_user_flag(bar, FLAG_MENU, true);
+  } else lv_obj_set_style_pad_column(bar, theme::GAP, 0);
   return bar;
 }
 static void barButtonOn(lv_obj_t* b, bool on) {
-  lv_obj_set_style_bg_color(b, lv_color_hex(on ? theme::ACCENT : theme::SURFACE), 0);
-  lv_obj_set_style_bg_color(b, lv_color_hex(on ? theme::mix(theme::ACCENT, theme::BG, 75) : theme::SURFACE_2), LV_STATE_PRESSED);
-  textUnder(b, on ? theme::ON_ACCENT : theme::TEXT);
+  lv_obj_set_style_bg_color(b, lv_color_hex(on && !keysUi() ? theme::PRI_BG : theme::SURFACE), 0);
+  lv_obj_set_style_bg_color(b, lv_color_hex(on ? theme::PRI_PRESS : theme::SURFACE_2), LV_STATE_PRESSED);
+  textUnder(b, on ? theme::PRI_FG : theme::TEXT);
 }
-static lv_obj_t* barButton(lv_obj_t* bar, const char* text, lv_event_cb_t cb, uintptr_t user, bool accent = false) {
+// `name`: what an icon alone does, said where there's room for it.
+static lv_obj_t* barButton(lv_obj_t* bar, const char* text, lv_event_cb_t cb, uintptr_t user, bool accent = false, const char* name = nullptr) {
   lv_obj_t* b = lv_button_create(bar);
+  if (keysUi() && lv_obj_get_user_flag(bar, FLAG_MENU)) {
+    lv_obj_set_size(b, LV_PCT(100), 34);
+    lv_obj_set_style_pad_hor(b, theme::PAD, 0);
+    lv_obj_set_style_pad_ver(b, 0, 0);
+    lv_obj_set_style_radius(b, theme::RADIUS, 0);
+    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, (void*)user);
+    lv_obj_t* l = label(b, "", THEME_FONT_BODY, theme::TEXT);
+    if (name) lv_label_set_text_fmt(l, "%s  %s", text, name);
+    else if ((uint8_t)text[0] == 0xEF && text[1] && text[2] && text[3] == ' ' && text[4] != ' ') lv_label_set_text_fmt(l, "%.3s  %s", text, text + 4);   // the icon clear of the word
+    else lv_label_set_text(l, text);
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
+    barButtonOn(b, accent);
+    return b;
+  }
   lv_obj_set_height(b, 40);
   lv_obj_set_flex_grow(b, 1);
   lv_obj_set_style_pad_hor(b, 4, 0);
@@ -1311,9 +1392,9 @@ static lv_obj_t* dangerButton(lv_obj_t* panel, const char* button, lv_event_cb_t
   lv_obj_set_size(b, LV_PCT(100), 40);
   lv_obj_set_style_shadow_width(b, 0, 0);
   lv_obj_set_style_radius(b, theme::RADIUS, 0);
-  lv_obj_set_style_bg_color(b, lv_color_hex(theme::FAIL), 0);
+  lv_obj_set_style_bg_color(b, lv_color_hex(keysUi() ? theme::SURFACE_2 : theme::FAIL), 0);
   lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, (void*)user);
-  lv_obj_center(label(b, button, THEME_FONT_BODY, theme::TEXT));
+  lv_obj_center(label(b, button, THEME_FONT_BODY, keysUi() ? theme::FAIL : theme::TEXT));
   return b;
 }
 static lv_obj_t* confirmBody(lv_obj_t* panel, const char* text, const char* button, lv_event_cb_t cb, uintptr_t user) {
@@ -1446,7 +1527,7 @@ static void prefsFlush() {
 // A switch, one size on every screen.
 static lv_obj_t* switchCreate(lv_obj_t* parent, bool on, lv_event_cb_t cb, void* user) {
   lv_obj_t* sw = lv_switch_create(parent);
-  lv_obj_set_size(sw, 46, 24);
+  lv_obj_set_size(sw, keysUi() ? 38 : 46, keysUi() ? 20 : 24);
   if (on) lv_obj_add_state(sw, LV_STATE_CHECKED);
   if (cb) lv_obj_add_event_cb(sw, cb, LV_EVENT_VALUE_CHANGED, user);
   return sw;
@@ -1626,4 +1707,31 @@ static void contactName(const uint8_t* prefix, char* out, size_t n) {
   ContactInfo c;
   if (MessageHistory::contactByPrefix(prefix, c) && c.name[0]) textfit::copy(out, n, c.name);
   else snprintf(out, n, "%02X%02X%02X%02X", prefix[0], prefix[1], prefix[2], prefix[3]);
+}
+
+// A button in a title bar -- an icon, or an icon and a word -- in the row
+// after the title, in the order made (`right` is ignored there); in a popup's
+// own header, `right` px in from its right edge. With keys the title bar's are
+// in the screen's options (Options.h), by `name` where they have no word, and a
+// popup needs no way to close it but Return.
+static lv_obj_t* headerButton(lv_obj_t* hdr, const char* text, lv_event_cb_t cb, int right, lv_obj_t** label_out, const char* name = nullptr) {
+  const bool bar = lv_obj_get_style_height(hdr, LV_PART_MAIN) == theme::appbarH() && lv_obj_get_parent(hdr) == lv_obj_get_screen(hdr);
+  lv_obj_t* b = lv_button_create(hdr);
+  lv_obj_set_size(b, LV_SIZE_CONTENT, bar ? theme::barBtnH() : 28);
+  lv_obj_set_style_min_width(b, keysUi() ? 32 : 40, 0);   // an icon alone: still a finger's width
+  lv_obj_set_style_pad_hor(b, 10, 0);
+  lv_obj_set_style_pad_ver(b, 0, 0);
+  lv_obj_set_style_bg_color(b, lv_color_hex(theme::SURFACE), 0);
+  lv_obj_set_style_bg_color(b, lv_color_hex(theme::SURFACE_2), LV_STATE_PRESSED);
+  lv_obj_set_style_shadow_width(b, 0, 0);
+  lv_obj_align(b, LV_ALIGN_RIGHT_MID, -right, 0);
+  lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
+  lv_obj_t* l = label(b, text, THEME_FONT_SMALL, theme::TEXT);
+  lv_obj_center(l);
+  if (label_out) *label_out = l;
+  if (keysUi()) {
+    if (bar) toOptions(b, false, name);
+    else if (!strcmp(text, LV_SYMBOL_CLOSE)) lv_obj_set_hidden(b, true);
+  }
+  return b;
 }

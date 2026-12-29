@@ -147,7 +147,7 @@ Locator target) is a flag on the tape: turn until it's in the middle.
 
 On the **MuziWorks Super IO** and the **MeshPager X2** the heading comes from the
 magnetometer instead, so it follows where the device points, standing still too. Calibrate
-it once first: **Enter** on the Compass (the X2: **Calibrate** in its title bar),
+it once first: **Enter** on the Compass (the X2: **Calibrate** in its options, OK),
 then turn the device slowly every way until the ball is covered with dots; the result is kept when the fit is good. The
 console's `compass.align <degrees>` corrects what's left, pointing the device
 at a known bearing.

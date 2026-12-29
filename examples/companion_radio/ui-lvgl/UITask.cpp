@@ -154,8 +154,13 @@ extern "C" EMSCRIPTEN_KEEPALIVE int sim_buzzer_get_volume() { return s_ui ? (int
 #include "LvProf.h"
 #endif
 #include "GlyphCache.h"
+#include <src/widgets/buttonmatrix/lv_buttonmatrix_private.h>   // its keys, for tabsLook() and KeyNav.h
 #include "Widgets.h"
+#include "Options.h"
+static lv_obj_t* s_hdr_grip = nullptr;   // on a title bar with options under it
+static void toOptions(lv_obj_t* o, bool choice, const char* name) { options::add(o, choice, name); }
 #include "KeyPad.h"
+#include "KeyGrid.h"
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
@@ -352,6 +357,9 @@ void UITask::loop() {
   if (soundctl::tick(_prefs, _buzzer, isClientConnected(), rtc_clock.getCurrentTime()) && !_asleep) refreshStatusBar();
   // The alarm melody repeats until dismissed or the ring window ends.
   if (_core->clock.isRinging() && !_buzzer.isPlaying()) playMelody(soundctl::MEL_ALARM);
+#endif
+#if HAS_SDR
+  sdrTick();
 #endif
   checkLowBattery();
   mapDownloadTick();   // a map download keeps running on any screen, and asleep
@@ -588,7 +596,11 @@ void UITask::pollScreen() {
 uint32_t UITask::idleMillis(uint32_t lv_next) {
   if (the_mesh.hasPendingWork()) return 1;   // a packet to go out may be waiting for a free channel
 #ifdef PIN_BUZZER
-  if (_buzzer.isPlaying()) return 1;
+  bool sound = _buzzer.isPlaying();
+#if HAS_SDR
+  if (sdrPlaying()) sound = false;   // the audio task's own: the loop isn't in it
+#endif
+  if (sound) return 1;
 #endif
   if (the_mesh.appFramesPending()) return 1;
   if (isClientConnected() && _serial->hasPendingFrames()) return 2;
@@ -602,6 +614,9 @@ void UITask::keepTrail() {
 }
 
 void UITask::shutdown(bool restart) {
+#if HAS_SDR
+  sdrStop();   // the radio as its driver left it, to be put to sleep
+#endif
   s_prefs_dirty_ms = s_prefs_save_at = 0;
   saveBeforeShutdown();
   keepTrail();
@@ -1472,7 +1487,8 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   s_th_bar = nullptr;
   if (_shown_screen == SCR_SETTINGS && _body) s_settings_y = lv_obj_get_scroll_y(_body);
   pickerClose();
-  _header = _body = nullptr;
+  options::clear();
+  _header = _body = s_hdr_grip = nullptr;
   _nearby_list = _nearby_status = nullptr;
   _node_info = _node_ping = _node_delete_lbl = nullptr;
   nodeviz::s_card = nullptr;
@@ -1561,7 +1577,19 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
     lv_obj_set_style_bg_opa(p, keysUi() ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
     lv_obj_set_style_radius(p, theme::RADIUS, 0);
     lv_obj_set_style_pad_hor(p, 8, 0);
-    _hdr_time = label(p, "", THEME_FONT_BODY, theme::TEXT);
+    if (keysUi()) {   // what's pulled down from here (Options.h)
+      s_hdr_grip = lv_obj_create(hdr);
+      lv_obj_remove_style_all(s_hdr_grip);
+      lv_obj_set_ignore_layout(s_hdr_grip, true);
+      lv_obj_set_clickable(s_hdr_grip, false);
+      lv_obj_set_size(s_hdr_grip, 36, 3);
+      lv_obj_align(s_hdr_grip, LV_ALIGN_TOP_MID, 0, 1);
+      lv_obj_set_style_radius(s_hdr_grip, LV_RADIUS_CIRCLE, 0);
+      lv_obj_set_style_bg_color(s_hdr_grip, lv_color_hex(theme::ACCENT), 0);
+      lv_obj_set_style_bg_opa(s_hdr_grip, LV_OPA_COVER, 0);
+      lv_obj_set_hidden(s_hdr_grip, true);
+    }
+    _hdr_time = label(p, "", THEME_FONT_BODY, keysUi() ? theme::TEXT_MUTED : theme::TEXT);
     _hdr_batt = label(p, "", THEME_FONT_ICONS, theme::TEXT_MUTED);
     top = theme::appbarH();
   }
@@ -1579,6 +1607,7 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   bool same = _screen == _shown_screen && strncmp(title ? title : "", _shown_title, sizeof(_shown_title) - 1) == 0;
   bool backward = _nav_back || screenDepth(_screen) < screenDepth(_shown_screen);
   _nav_back = false;
+  if (!same) options::close();
   if (!same) prefsSaveSoon(anim::FADE_MS + 60);   // left the screen they were changed on
   if (_shown_screen == SCR_HOME && _screen != SCR_HOME) home::leave();   // arranging the apps ends, saved
   _shown_screen = _screen;
@@ -1605,7 +1634,7 @@ int UITask::screenDepth(Screen s) {
     case SCR_HOME: return 0;
     case SCR_CHATS: case SCR_NEARBY: case SCR_MAP: case SCR_SETTINGS:
     case SCR_COMPASS: case SCR_GALLERY: case SCR_CLOCK: case SCR_BOT: case SCR_SOS: case SCR_REPEATER: case SCR_ADMIN_PICK:
-    case SCR_DIAG: case SCR_GPS: return 1;
+    case SCR_DIAG: case SCR_GPS: case SCR_FM: case SCR_SPECTRUM: return 1;
     case SCR_THREAD: case SCR_CONTACTS: case SCR_CHANNEL_EDIT: case SCR_NODE:
     case SCR_SETTINGS_NAV: case SCR_ADMIN: return 2;
     default: return 3;   // pages under a settings page
@@ -1614,6 +1643,8 @@ int UITask::screenDepth(Screen s) {
 
 void UITask::back() {
   if (quickPanelOpen()) { quickPanelClose(true); return; }
+  if (s_pick_overlay) { pickerClose(); return; }
+  if (options::isOpen()) { options::close(); return; }
   _nav_back = true;   // the screen shown from here slides back
   switch (_screen) {
     case SCR_THREAD:   if (_nav_overlay) navClosePopup(); else showChats(); break;
@@ -1635,7 +1666,7 @@ void UITask::back() {
       break;
     case SCR_ROUTE_PICK: _screen = SCR_ROUTE; buildRoute(); break;
     case SCR_OTA:      otaLeave(); break;
-    case SCR_COMPASS:  showHome(); break;
+    case SCR_COMPASS: case SCR_FM: case SCR_SPECTRUM: showHome(); break;
     case SCR_COMPASS_CAL: showCompass(); break;
     case SCR_GALLERY:  galleryBack(); break;
     case SCR_BATT:     showSchemaSettings(PG_POWER); break;
@@ -1727,6 +1758,10 @@ static void onOpenBot(lv_event_t* e);     // BotScreen.h
 static void onOpenSos(lv_event_t* e);     // SosScreen.h
 static void onOpenCompass(lv_event_t* e);   // CompassScreen.h
 static void onOpenGallery(lv_event_t* e);   // GalleryScreen.h
+#if HAS_SDR
+static void onOpenFm(lv_event_t* e);         // SdrScreen.h
+static void onOpenSpectrum(lv_event_t* e);
+#endif
 static void onOpenFlashlight(lv_event_t* e);   // Flashlight.h
 static void onOpenDiag(lv_event_t* e);      // DiagScreen.h
 static void onOpenGps(lv_event_t* e);       // GpsScreen.h
@@ -1755,6 +1790,7 @@ static void onFactoryReset(lv_event_t* e) { s_ui->factoryResetStep((int)(uintptr
 #include "NavMap.h"
 #include "RouteMap.h"
 #include "GalleryScreen.h"
+#include "SdrScreen.h"
 #include "MapAreas.h"
 #include "MapRegions.h"
 #include "HomeScreen.h"
@@ -1777,6 +1813,9 @@ bool UITask::showScreenNamed(const char* name) {
     { "wifi", &UITask::showWifi }, { "clock", &UITask::showClock }, { "radio", &UITask::showRadio },
     { "scopes", &UITask::showScopes }, { "repeater", &UITask::showRepeater }, { "bot", &UITask::showBot },
     { "storage", &UITask::showStorage }, { "diag", &UITask::showDiag }, { "compass", &UITask::showCompass },
+#if HAS_SDR
+    { "fm", &UITask::showFm }, { "spectrum", &UITask::showSpectrum },
+#endif
     { "gallery", &UITask::showGallery }, { "quick", &UITask::showQuickMsgs }, { "quickmsgs", &UITask::showQuickMsgs },
     { "sos", &UITask::showSos }, { "ota", &UITask::showOta }, { "admin", &UITask::showAdminPick },
     { "battery", &UITask::showBattCurve }, { "battcurve", &UITask::showBattCurve },
@@ -1808,6 +1847,7 @@ bool UITask::showScreenNamed(const char* name) {
 #include "QuickScreen.h"
 #include "QuickPanel.h"
 #include "MapKeys.h"
+#include "Lit.h"
 #include "KeyNav.h"
 #include "OtaScreen.h"
 #include "CoverageUpload.h"
@@ -1833,6 +1873,9 @@ bool UITask::cpuNeeded() {
   return true;   // measured at the full clock
 #endif
   if (lv_display_get_inactive_time(NULL) < CPU_IDLE_MS || lv_anim_count_running() > 0) return true;
+#if HAS_SDR
+  if (tuner::on()) return true;
+#endif
   if (wifiInUse() || mapview::s_dl.liveQueued() > 0) return true;
   if (_screen == SCR_MAP && _map_pending) return true;
   if (_screen == SCR_MAP && millis() - mapview::s_flow_drawn_ms < 300) return true;   // packet flows moving

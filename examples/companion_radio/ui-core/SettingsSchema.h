@@ -339,7 +339,11 @@ static void optFullRefresh(uint8_t v, char* b, int n, const NodePrefs&) {
 static void optDashField(uint8_t v, char* b, int n, const NodePrefs&) {
   textfit::copy(b, n, i18n::tr(telemetry::NAME[v < telemetry::COUNT ? v : 0]));
 }
+#if defined(UI_KEYS) && UI_KEYS   // ui-lvgl with arrow keys: KeyGrid.h, KeyPad.h
+static void optKbType(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, v ? TR("Two presses") : "QWERTY"); }
+#else
 static void optKbType(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? "T9" : "ABC"); }
+#endif
 static void optAlphabet(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, i18n::tr(NodePrefs::keyboardAlphabetLabel(v))); }
 #if defined(CARDKB_I2C)   // the CardKB only: a built-in keyboard is always Compact (KB_BUILTIN_KEYBOARD)
 static void optCardKb(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, v ? TR("Compact") : TR("Full")); }
@@ -632,7 +636,9 @@ static const Setting ALL[] = {
       optFullRefresh, applyDisplay),
   SW("Panel sleep", "Panel off between refreshes", SEC_SCREEN, eink_panel_sleep, applyDisplay),
 #endif
-#ifndef LV_CONF_INCLUDE_SIMPLE   // ui-lvgl's keyboard has no T9
+#if defined(UI_KEYS) && UI_KEYS
+  IDX("Type", "Every letter, or a group and a letter in it", SEC_KEYBOARD, keyboard_type, 2, optKbType, nullptr),
+#elif !defined(LV_CONF_INCLUDE_SIMPLE)   // a touch keyboard has no T9
   IDX("Type", "Letters in a row, or T9", SEC_KEYBOARD, keyboard_type, 2, optKbType, nullptr),
 #endif
   IDX("Alphabet", nullptr, SEC_KEYBOARD, keyboard_main_alphabet, NodePrefs::KB_ALPHABET_COUNT, optAlphabet, nullptr),

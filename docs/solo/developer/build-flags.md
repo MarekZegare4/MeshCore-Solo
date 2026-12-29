@@ -69,6 +69,7 @@ existing `solo/<board>/platformio.ini` for what's already claimed).
 | `UI_ENTER_DOUBLE_BACK=1` | Double-click Enter goes back, for a joystick whose Back button is hard to reach. Delays a single Enter by ~280 ms; in text entry a double is two Enters. The board's Enter must be created with multi-click, which only the GAT562 30S's `target.cpp` does. No release build sets it. |
 | `HAS_COMPASS=1` | A magnetometer + accelerometer: the board's `board_compass_read()` feeds `ui-core/Compass.h` (tilt-compensated heading, calibration on the Compass, `compass.align`). The MuziWorks Super IO's ICM-20948. |
 | `HAS_GYRO=1` | With `HAS_COMPASS`: the board's gyro too (`board_gyro_on()`, `board_gyro_read()`). The heading then follows a turn at once and doesn't tremble, and the calibration's ball lies as the device does from its first picture (`ui-core/Attitude.h`). It runs while the screen is lit. The MeshPager X2's LSM6DSO. |
+| `HAS_SDR=1` | The mesh's radio is an LR2021 whose raw I/Q can be read: the FM radio and Spectrum apps of the color UI (`src/helpers/sdr`, `ui-lvgl/SdrScreen.h`). The variant gives the chip away and takes it back (`sdr_chip_take()`, `sdr_chip_back()`). ESP32-S3 with PSRAM; the MeshPager X2. |
 | `USER_BTN_POWER_OFF_CLICKS=<n>` | MuziWorks Base: how many quick clicks of the user button turn the board off; 0 in the solo builds, where that button is the joystick's Enter. |
 
 ---
@@ -113,7 +114,7 @@ existing `solo/<board>/platformio.ini` for what's already claimed).
 | `UI_ZOOM=<n>` | LovyanGFX displays: the picture drawn small and magnified. The L2 sets 1, its UI being drawn at full size. |
 | `SOLO_COLOR` | The color UI (`ui-lvgl`) instead of `ui-new`. Set by `[solo_color]` in the root `platformio.ini`, which the boards of that class share: the platform, the ESP-IDF options (`solo/color/idf`), LVGL and the flags. What differs between them are the flags below (`ui-lvgl/Board.h`). |
 | `UI_TOUCH=0` | Color UI: no touch panel (default 1). Hints and settings that name a tap change with it. |
-| `UI_KEYS=1` | Color UI: worked with arrow keys, OK and Return: the board's `readKeys()` gives a bit for each (`ui-lvgl/KeyNav.h`). With no `UI_TOUCH` the screens are laid out for them too (`keysUi()`): the map in `MapKeys.h`, writing in `KeyPad.h`. |
+| `UI_KEYS=1` | Color UI: worked with arrow keys, OK and Return: the board's `readKeys()` gives a bit for each (`ui-lvgl/KeyNav.h`). With no `UI_TOUCH` the screens are laid out for them too (`keysUi()`): the map in `MapKeys.h`, a screen's options in `Options.h`, writing in `KeyGrid.h` or `KeyPad.h`. |
 | `UI_POWER_BUTTON=1` | Color UI: a phone's side button, the board's `readPowerButton()`: a short press turns the screen off and locks, 1 s brings Power off / Reboot / SOS, 5 s switches off (`ui-core/PowerButton.h`). |
 | `UI_WAKE_BUTTON=1` | Color UI: a second button that wakes the screen, the board's `readWakeButton()` (the L2). |
 | `SOLO_BOARD_ID`, `USB_DRIVE_NAME` | Color UI: the board's name in crash reports and coverage uploads; the SD card's name as a USB drive. |

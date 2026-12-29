@@ -75,17 +75,26 @@ void UITask::powerMenu() {
   lv_obj_set_flex_flow(s_menu, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(s_menu, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_row(s_menu, 22, 0);
-  lv_obj_t* row = lv_obj_create(s_menu);
-  lv_obj_remove_style_all(row);
-  lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
-  lv_obj_set_clickable(row, false);
-  lv_obj_set_scrollable(row, false);
-  lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-  lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-  lv_obj_set_style_pad_column(row, 10, 0);
-  powerTile(row, LV_SYMBOL_POWER, TR("Power off"), theme::FAIL, 0xFFFFFF, T_OFF);
-  powerTile(row, LV_SYMBOL_REFRESH, TR("Reboot"), theme::SURFACE_2, theme::TEXT, T_RESTART);
-  if ((_prefs && _prefs->sos_enabled) || !_core->sos.idle()) powerTile(row, LV_SYMBOL_WARNING, "SOS", theme::SURFACE_2, theme::FAIL, T_SOS);
+  const bool sos = (_prefs && _prefs->sos_enabled) || !_core->sos.idle();
+  if (keysUi()) {
+    lv_obj_t* bar = buttonBar(s_menu);
+    lv_obj_set_width(bar, 220);
+    barButton(bar, LV_SYMBOL_POWER, onPowerTile, T_OFF, false, TR("Power off"));
+    barButton(bar, LV_SYMBOL_REFRESH, onPowerTile, T_RESTART, false, TR("Reboot"));
+    if (sos) barButton(bar, LV_SYMBOL_WARNING, onPowerTile, T_SOS, false, "SOS");
+  } else {
+    lv_obj_t* row = lv_obj_create(s_menu);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_clickable(row, false);
+    lv_obj_set_scrollable(row, false);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_column(row, 10, 0);
+    powerTile(row, LV_SYMBOL_POWER, TR("Power off"), theme::FAIL, 0xFFFFFF, T_OFF);
+    powerTile(row, LV_SYMBOL_REFRESH, TR("Reboot"), theme::SURFACE_2, theme::TEXT, T_RESTART);
+    if (sos) powerTile(row, LV_SYMBOL_WARNING, "SOS", theme::SURFACE_2, theme::FAIL, T_SOS);
+  }
 
   // The hold that brought it, going on: how far it is from switching off.
   lv_obj_t* foot = lv_obj_create(s_menu);

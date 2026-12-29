@@ -13,6 +13,12 @@ static void onKeyboardAlphabet(lv_event_t* e) {
   s_ui->setKeyboardAlphabets(choiceSelected(s_kb_main_dd), choiceSelected(s_kb_alt_dd));
 }
 
+static void onKeyboardType(lv_event_t* e) {   // a keyboard up later is of the new one
+  NodePrefs* p = the_mesh.getNodePrefs();
+  p->keyboard_type = (uint8_t)choiceSelected((lv_obj_t*)lv_event_get_target(e));
+  prefsSave();
+}
+
 static void onGpsSwitch(lv_event_t* e) {
   s_ui->setGps(lv_obj_has_state((lv_obj_t*)lv_event_get_target(e), LV_STATE_CHECKED));
 }
@@ -510,6 +516,10 @@ void UITask::buildKeyboardPage(lv_obj_t* body) {
   // "None" = no second script (stored as alt == main, as ui-new does).
   s_kb_alt_dd  = choiceRow(g, TR("Additional"), TR("The globe key switches to it"), TR("None\nLatin\nCyrillic\nGreek"),
                            alt_a == main_a ? 0 : alt_a + 1, onKeyboardAlphabet);
+  if (keysUi()) {
+    g = group(body, TR("KEYBOARD"));
+    choiceRow(g, TR("Type"), TR("Every letter, or a group and a letter in it"), i18n::Join("QWERTY\n", TR("Two presses")), _prefs && _prefs->keyboard_type, onKeyboardType);
+  }
   groupNote(body, TR("Hold a letter for accents and other variants."));
 }
 
@@ -590,6 +600,9 @@ void UITask::buildAboutPage(lv_obj_t* body) {
                                           ? mapview::s_provider->attribution() : "\xC2\xA9 OpenStreetMap contributors"));
   infoNote(cr, TR("Emoji"), creditText("Twemoji \xC2\xA9 Twitter, Inc. and contributors (CC-BY\xC2\xA0" "4.0)"));
   infoNote(cr, TR("Coverage map"), creditText("MatterMap by MatterMesh OS (Andrea Quartararo), mattermeshos.com"));
+#if HAS_SDR
+  infoNote(cr, TR("Spectrum"), creditText("lr2021-sdr \xC2\xA9 SAMS0N1TE (MIT)"));
+#endif
 }
 
 // A page's schema rows, one group per section (Settings pages and the tools'

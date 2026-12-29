@@ -429,10 +429,41 @@ void UITask::buildClock() {
     lv_obj_add_event_cb(s_alarm_pick, onAlarmPick, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(s_alarm_pick, onAlarmPickDraw, LV_EVENT_DRAW_TASK_ADDED, NULL);
     lv_obj_set_send_draw_task_events(s_alarm_pick, true);
+    char repeat[96], mins[64];
+    int o = 0;
+    const uint8_t now = NodePrefs::alarmRepeatIdxForMask(a.days);
+    s_alarm_days = a.days;
+    const uint8_t n = NodePrefs::ALARM_REPEAT_COUNT + (now == NodePrefs::ALARM_REPEAT_OTHER);   // "Some days" only when it is so
+    for (uint8_t i = 0; i < n; i++)
+      o += textfit::fmt(repeat + o, sizeof(repeat) - o, "%s%s", i ? "\n" : "", i18n::tr(NodePrefs::alarmRepeatLabel(i)));
+    o = 0;
+    for (uint8_t i = 0; i < NodePrefs::ALARM_SNOOZE_COUNT; i++) {
+      const int m = NodePrefs::alarmSnoozeMins(i);
+      if (i) o += textfit::fmt(mins + o, sizeof(mins) - o, "\n");
+      if (m) o += textfit::fmt(mins + o, sizeof(mins) - o, TR("%u min"), (unsigned)m);
+      else   o += textfit::fmt(mins + o, sizeof(mins) - o, "%s", TR("Off"));
+    }
+    s_snoozed = _core->clock.snoozed();
+    const bool set = rtc_clock.getCurrentTime() > 1000000000UL;
     lv_obj_t* r = centerRow(body);
     wheel(r, 24, a.hour % 24, onAlarmWheel, 0);
     colon(r);
     wheel(r, 60, a.min % 60, onAlarmWheel, 1);
+    if (keysUi()) {   // the rest as any settings', under the time
+      lv_obj_set_scrollable(body, true);
+      lv_obj_t* g = group(body, nullptr);
+      if (s_snoozed) {
+        s_big = actionRow(g, "", onSnoozeStop, nullptr, theme::ACCENT);
+        refreshClock();
+      }
+      s_alarm_sw = switchRow(g, TR("Alarm on"), nullptr, nullptr);
+      if (a.on) lv_obj_add_state(s_alarm_sw, LV_STATE_CHECKED);
+      lv_obj_add_event_cb(s_alarm_sw, onAlarmSwitch, LV_EVENT_VALUE_CHANGED, NULL);
+      choiceRow(g, TR("Repeat"), nullptr, repeat, now, onAlarmRepeat);
+      choiceRow(g, TR("Snooze"), nullptr, mins, _prefs->alarm_snooze_idx, onSnoozePick);
+      if (!set) noteLabel(body, TR("The clock isn't set: alarms wait for a time sync."));
+      return;
+    }
     lv_obj_t* col = lv_obj_create(r);
     styleSurface(col, theme::BG);
     lv_obj_set_scrollable(col, false);
@@ -448,19 +479,11 @@ void UITask::buildClock() {
     lv_obj_t* sw = s_alarm_sw = switchCreate(on, a.on, nullptr, nullptr);
     label(on, TR("Alarm on"), THEME_FONT_SMALL, theme::TEXT_MUTED);
     lv_obj_add_event_cb(sw, onAlarmSwitch, LV_EVENT_VALUE_CHANGED, NULL);
-    char opts[96];
-    int o = 0;
-    const uint8_t now = NodePrefs::alarmRepeatIdxForMask(a.days);
-    s_alarm_days = a.days;
-    const uint8_t n = NodePrefs::ALARM_REPEAT_COUNT + (now == NodePrefs::ALARM_REPEAT_OTHER);   // "Some days" only when it is so
-    for (uint8_t i = 0; i < n; i++)
-      o += textfit::fmt(opts + o, sizeof(opts) - o, "%s%s", i ? "\n" : "", i18n::tr(NodePrefs::alarmRepeatLabel(i)));
-    lv_obj_t* dd = choiceCreate(col, opts, now, TR("Repeat"));
+    lv_obj_t* dd = choiceCreate(col, repeat, now, TR("Repeat"));
     lv_obj_set_width(dd, 112);
     lv_obj_add_event_cb(dd, onAlarmRepeat, LV_EVENT_VALUE_CHANGED, NULL);
     // Below: one put off and the way to give it up, or what Snooze is set to.
-    s_snoozed = _core->clock.snoozed();
-    if (rtc_clock.getCurrentTime() <= 1000000000UL) {
+    if (!set) {
       label(body, TR("The clock isn't set: alarms wait for a time sync."), THEME_FONT_SMALL, theme::TEXT_MUTED);
       return;
     }
@@ -477,14 +500,6 @@ void UITask::buildClock() {
       refreshClock();
     } else {
       label(foot, TR("Snooze"), THEME_FONT_BODY, theme::TEXT);
-      char mins[64];
-      o = 0;
-      for (uint8_t i = 0; i < NodePrefs::ALARM_SNOOZE_COUNT; i++) {
-        const int m = NodePrefs::alarmSnoozeMins(i);
-        if (i) o += textfit::fmt(mins + o, sizeof(mins) - o, "\n");
-        if (m) o += textfit::fmt(mins + o, sizeof(mins) - o, TR("%u min"), (unsigned)m);
-        else   o += textfit::fmt(mins + o, sizeof(mins) - o, "%s", TR("Off"));
-      }
       lv_obj_t* pick = choiceCreate(foot, mins, _prefs->alarm_snooze_idx, TR("Snooze"));
       lv_obj_set_style_pad_ver(pick, 4, 0);
       lv_obj_add_event_cb(pick, onSnoozePick, LV_EVENT_VALUE_CHANGED, NULL);
@@ -591,7 +606,7 @@ void UITask::buildSun(lv_obj_t* body) {
   lv_obj_set_flex_grow(card, 1);
   lv_obj_set_style_radius(card, theme::RADIUS, 0);
   lv_obj_set_style_pad_all(card, 6, 0);
-  for (int dir = -1; dir <= 1; dir += 2) {
+  if (!keysUi()) for (int dir = -1; dir <= 1; dir += 2) {
     lv_obj_t* b = lv_button_create(card);
     lv_obj_set_size(b, 44, 30);
     lv_obj_set_style_shadow_width(b, 0, 0);
@@ -619,7 +634,16 @@ void UITask::buildSun(lv_obj_t* body) {
   s_sky = lv_obj_create(card);
   lv_obj_remove_style_all(s_sky);
   lv_obj_set_size(s_sky, LV_PCT(100), LV_PCT(100));
-  lv_obj_add_event_cb(s_sky, onSunStep, LV_EVENT_CLICKED, (void*)(intptr_t)0);
+  if (keysUi()) {   // the day before and after with the arrows, OK pressed on it
+    lv_obj_set_clickable(s_sky, true);
+    lv_obj_set_user_flag(s_sky, FLAG_KEYS, true);
+    lv_obj_add_event_cb(s_sky, [](lv_event_t* e) {
+      const uint32_t k = *(uint32_t*)lv_event_get_param(e);
+      if (k != LV_KEY_LEFT && k != LV_KEY_RIGHT) return;
+      keyTaken();
+      s_ui->sunStep(k == LV_KEY_LEFT ? -1 : 1);
+    }, LV_EVENT_KEY, NULL);
+  } else lv_obj_add_event_cb(s_sky, onSunStep, LV_EVENT_CLICKED, (void*)(intptr_t)0);
   lv_obj_add_event_cb(s_sky, onSkyDraw, LV_EVENT_DRAW_MAIN_END, NULL);
   lv_obj_move_to_index(s_sky, 0);   // under the arrows
 
@@ -689,14 +713,14 @@ void UITask::refreshClock() {
       fmtRemaining(b, sizeof(b), _core->clock.timerRemainingMs());
       setText(s_big, b);
     }
-    if (s_go_lbl) setText(s_go_lbl, running ? i18n::Join(LV_SYMBOL_STOP " ", TR("Stop")) : i18n::Join(LV_SYMBOL_PLAY " ", TR("Start")));
+    if (s_go_lbl) setText(s_go_lbl, running ? i18n::Join(LV_SYMBOL_STOP "  ", TR("Stop")) : i18n::Join(LV_SYMBOL_PLAY "  ", TR("Start")));
   } else if (s_tab == TAB_STOPWATCH) {
     if (s_big) {
       char b[16];
       fmtStopwatch(b, sizeof(b), swElapsed());
       setText(s_big, b);
     }
-    if (s_go_lbl) setText(s_go_lbl, s_sw_running ? i18n::Join(LV_SYMBOL_PAUSE " ", TR("Stop")) : i18n::Join(LV_SYMBOL_PLAY " ", TR("Start")));
+    if (s_go_lbl) setText(s_go_lbl, s_sw_running ? i18n::Join(LV_SYMBOL_PAUSE "  ", TR("Stop")) : i18n::Join(LV_SYMBOL_PLAY "  ", TR("Start")));
   }
 }
 

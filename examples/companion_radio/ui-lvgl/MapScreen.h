@@ -706,7 +706,7 @@ static int hitMark(int px, int py) {
 }  // namespace mapview
 
 namespace navmap {   // shared with NavMap.h (included after this file)
-static const int BAR_H = 44;   // target bar along the bottom of the Navigation map, while there is a target
+static const int BAR_H = 46;   // target bar along the bottom of the Navigation map, while there is a target
 static lv_obj_t* s_scale_pill = nullptr;   // the bottom-left pill (credit, scale, zoom): moves up over a bar
 static bool s_ready = false;               // the map is built: a bar coming or going lays it out again
 static lv_obj_t* s_tools_list = nullptr;   // Map tools' list while it's up

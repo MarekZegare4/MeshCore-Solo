@@ -272,8 +272,9 @@ static bool s_flushing = false;  // a DMA transfer under way
 enum CpuClock : uint8_t { CLK_FULL, CLK_SLOW, CLK_DOZE };
 static uint32_t s_full_mhz = 0;
 static CpuClock s_clock = CLK_FULL;
+static bool s_clock_kept = false;
 static void cpuClock(CpuClock c) {
-  if (c == s_clock) return;
+  if (c == s_clock || (s_clock_kept && c != CLK_FULL)) return;
   if (!s_full_mhz) s_full_mhz = getCpuFrequencyMhz();
   s_clock = c;
   const int mhz = c == CLK_FULL ? (int)s_full_mhz : 80;
@@ -288,6 +289,11 @@ static void cpuClock(CpuClock c) {
   setCpuFrequencyMhz(mhz);
 }
 static void cpuSlow(bool on) { cpuClock(on ? CLK_SLOW : CLK_FULL); }
+// The full clock whatever the screen does: sound is being worked out (SdrScreen.h).
+static void cpuKeep(bool on) {
+  s_clock_kept = on;
+  if (on) cpuClock(CLK_FULL);
+}
 static void cpuDoze(bool on) {
   if (on) cpuClock(CLK_DOZE);
   else if (s_clock == CLK_DOZE) cpuClock(CLK_SLOW);
@@ -1156,8 +1162,8 @@ static void fetchFreeBuffer() {
 // below read and write it by the same names. A simulated device (SIM_SERIAL)
 // keeps it in a file: a line each, tabs between.
 namespace nvs {
-struct Kv { char ns[10]; char key[10]; char val[40]; };
-static Kv s_kv[24];
+struct Kv { char ns[10]; char key[10]; char val[600]; };
+static Kv s_kv[32];
 static int s_kv_n = 0;
 #ifdef SIM_SERIAL
 static const char* const KEPT = SIM_FS_DIR "/nvs.txt";
@@ -1167,7 +1173,7 @@ static void load() {
   done = true;
   FILE* f = fopen(KEPT, "r");
   if (!f) return;
-  char line[80];
+  char line[640];
   while (s_kv_n < (int)(sizeof(s_kv) / sizeof(s_kv[0])) && fgets(line, sizeof(line), f)) {
     line[strcspn(line, "\n")] = 0;
     char* key = strchr(line, '\t');
@@ -1252,6 +1258,7 @@ static bool touched() { return SimLcdDisplay::touchState().down; }
 static void swallowTouch() { s_swallow = true; }
 static void powerSave(bool, bool) {}   // the browser's page loop runs the sim
 static void cpuSlow(bool) {}
+static void cpuKeep(bool) {}
 static void cpuDoze(bool) {}
 static void idle(uint32_t) {}
 static void setBacklightPct(uint8_t pct) { (void)pct; }   // the browser canvas has no backlight

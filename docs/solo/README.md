@@ -84,6 +84,9 @@ RX power save is timed after [IoTThinks](https://github.com/IoTThinks)'
 [PowerSaving firmware](https://github.com/IoTThinks/MeshCore/tree/PowerSaving-v18)
 (see [RX power save](./developer/rx-power-save.md#credits)).
 
+The FM radio and the Spectrum read the LR2021's raw samples the way
+[lr2021-sdr](https://github.com/SAMS0N1TE/lr2021-sdr) by SAMS0N1TE found.
+
 The coverage map is [MatterMap](https://mattermeshos.com/coverage/) by Andrea
 Quartararo ([MatterMesh OS](https://mattermeshos.com)).
 

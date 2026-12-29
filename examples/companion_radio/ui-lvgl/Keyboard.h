@@ -175,7 +175,11 @@ static void buildMaps() {
 
 static void padBuild(lv_obj_t* kbd);   // KeyPad.h: the arrow keys' way to write, in the same keyboard
 static void padUse(lv_obj_t* kbd, uint8_t page);
-static int height();
+static void gridBuild(lv_obj_t* kbd);  // KeyGrid.h: the other way, this keyboard's keys walked over
+static void gridMap(uint8_t layout);
+static void gridPlace(lv_obj_t* kbd);
+static bool padWanted() { return keysUi() && s_prefs && s_prefs->keyboard_type; }   // Settings > Keyboard > Type
+static int height() { return keysUi() ? 146 : 124; }
 
 // Label of button `id` (buttons numbered without the "\n" row breaks).
 static const char* keyText(uint8_t layout, uint32_t id) {
@@ -198,9 +202,10 @@ static int      s_shift_id = -1;   // the shift key's button index on the layout
 static bool isUpper(uint8_t layout) { return layout <= L_PAIRED_END && (layout & 1); }
 
 static void apply(lv_obj_t* kbd, uint8_t layout) {
-  if (keysUi()) { padUse(kbd, layout == L_SYM2 ? 4 : layout == L_SYM ? 3 : layout / 2); return; }
+  if (padWanted()) { padUse(kbd, layout == L_SYM2 ? 4 : layout == L_SYM ? 3 : layout / 2); return; }
   s_layout = layout;
   if (!isUpper(layout)) s_caps = false;
+  if (keysUi()) gridMap(layout);
   s_shift_id = -1;
   uint32_t k = 0;
   for (const char* const* p = s_maps[layout]; **p; p++) {
@@ -210,6 +215,7 @@ static void apply(lv_obj_t* kbd, uint8_t layout) {
   }
   lv_keyboard_set_map(kbd, LV_KEYBOARD_MODE_USER_1, s_maps[layout], s_ctrl[layout]);
   lv_keyboard_set_mode(kbd, LV_KEYBOARD_MODE_USER_1);
+  if (keysUi()) gridPlace(kbd);
 }
 
 static void releaseShift(lv_obj_t* kbd) {
@@ -231,7 +237,7 @@ static void onShift(lv_obj_t* kbd) {
 }
 
 static void onDrawTask(lv_event_t* e) {
-  if (s_shift_id < 0 || !isUpper(s_layout)) return;
+  if (s_shift_id < 0 || !isUpper(s_layout) || keysUi()) return;
   lv_draw_task_t* t = lv_event_get_draw_task(e);
   const lv_draw_dsc_base_t* b = (const lv_draw_dsc_base_t*)lv_draw_task_get_draw_dsc(t);
   if (!b || b->part != LV_PART_ITEMS || (int)b->id1 != s_shift_id) return;
@@ -489,14 +495,15 @@ static lv_obj_t* create(lv_obj_t* parent, NodePrefs* prefs) {
   s_script = mainScript();
   lv_obj_t* kbd = lv_keyboard_create(parent);
   lv_obj_remove_event_cb(kbd, lv_keyboard_def_event_cb);
-  if (keysUi()) { padBuild(kbd); return kbd; }
+  if (padWanted()) { padBuild(kbd); return kbd; }
   lv_obj_add_event_cb(kbd, onEvent, LV_EVENT_VALUE_CHANGED, NULL);
+  lv_obj_add_event_cb(kbd, onDrawTask, LV_EVENT_DRAW_TASK_ADDED, NULL);
+  lv_obj_set_send_draw_task_events(kbd, true);
+  if (keysUi()) { gridBuild(kbd); return kbd; }
   lv_obj_add_event_cb(kbd, onLongPress, LV_EVENT_LONG_PRESSED, NULL);
   lv_obj_add_event_cb(kbd, onPressing, LV_EVENT_PRESSING, NULL);
   lv_obj_add_event_cb(kbd, onReleased, LV_EVENT_RELEASED, NULL);
   lv_obj_add_event_cb(kbd, onPressLost, LV_EVENT_PRESS_LOST, NULL);
-  lv_obj_add_event_cb(kbd, onDrawTask, LV_EVENT_DRAW_TASK_ADDED, NULL);
-  lv_obj_set_send_draw_task_events(kbd, true);
   lv_obj_add_event_cb(kbd, onDelete, LV_EVENT_DELETE, NULL);
   lv_keyboard_set_popovers(kbd, true);
   // A finger rolling on a key is still that key: no scroll or gesture taken up the tree

@@ -37,26 +37,35 @@ static const App APP_LIST[] = {
   { 'D', UI_SYMBOL_CHART,    TRN("Diagnostics"), onOpenDiag,      false },
   { 'L', UI_SYMBOL_BULB,     TRN("Flashlight"),  onOpenFlashlight, false },
   { 'P', LV_SYMBOL_IMAGE,    TRN("Gallery"),     onOpenGallery,   false },
+#if HAS_SDR
+  { 'F', LV_SYMBOL_AUDIO,    TRN("FM radio"),    onOpenFm,        false },
+  { 'W', UI_SYMBOL_AREA,     TRN("Spectrum"),    onOpenSpectrum,  false },
+#endif
   { 'O', LV_SYMBOL_WARNING,  TRN("SOS"),         onOpenSos,       false },
 };
-static const int APP_COUNT = sizeof(APP_LIST) / sizeof(APP_LIST[0]);
-static const int PER_PAGE = 12;          // at most: 3x2 to a finger's size, 4x3 with keys
-static int cols()    { return keysUi() ? 4 : 3; }
-static int rows()    { return keysUi() ? 3 : 2; }
-static int perPage() { return cols() * rows(); }
+static const int APPS_ALL = sizeof(APP_LIST) / sizeof(APP_LIST[0]);
+#if HAS_SDR && defined(SIM_PLATFORM)   // the simulator's boards don't all have the receiver
+#define APP_COUNT (APPS_ALL - (hasSdr() ? 0 : 2))
+#else
+static const int APP_COUNT = APPS_ALL;
+#endif
+static const int COLS = 3, ROWS = 2, PER_PAGE = COLS * ROWS;
 static const char ALWAYS = 'S';   // Settings can't be hidden: it's the way back
 
 // ── The user's order ──
 // The letters in order, a hidden app's in lower case. Arranged on Home itself
 // (hold an app); saved on Done or on leaving Home,
 // not per change.
-static char s_order[APP_COUNT + 1];
+static char s_order[APPS_ALL + 1];
 static bool s_order_loaded = false, s_order_dirty = false;
 static bool s_edit = false;   // Home's apps being arranged (every app shown, hidden ones dimmed)
 
 static int appById(char c) {
   c = toupper((unsigned char)c);
-  for (int i = 0; i < APP_COUNT; i++) if (APP_LIST[i].id == c) return i;
+#if HAS_SDR
+  if (!hasSdr() && (c == 'F' || c == 'W')) return -1;
+#endif
+  for (int i = 0; i < APPS_ALL; i++) if (APP_LIST[i].id == c) return i;
   return -1;
 }
 static bool orderShown(int pos) { return isupper((unsigned char)s_order[pos]); }
@@ -73,8 +82,8 @@ static void loadOrder() {
     if (i < 0 || memchr(s_order, APP_LIST[i].id, n) || memchr(s_order, tolower(APP_LIST[i].id), n)) continue;
     s_order[n++] = APP_LIST[i].id == ALWAYS ? ALWAYS : *p;
   }
-  for (int i = 0; i < APP_COUNT; i++)
-    if (!memchr(s_order, APP_LIST[i].id, n) && !memchr(s_order, tolower(APP_LIST[i].id), n)) s_order[n++] = APP_LIST[i].id;
+  for (int i = 0; i < APPS_ALL; i++)
+    if (appById(APP_LIST[i].id) >= 0 && !memchr(s_order, APP_LIST[i].id, n) && !memchr(s_order, tolower(APP_LIST[i].id), n)) s_order[n++] = APP_LIST[i].id;
   s_order[n] = '\0';
 }
 static void flushOrder() {
@@ -95,7 +104,7 @@ static int shownApp(int k) {
   for (int p = 0; p < APP_COUNT; p++) if (orderShown(p) && k-- == 0) return orderApp(p);
   return -1;
 }
-static int pageCount() { return APPS + ((s_edit ? APP_COUNT : shownCount()) + perPage() - 1) / perPage(); }
+static int pageCount() { return APPS + ((s_edit ? APP_COUNT : shownCount()) + PER_PAGE - 1) / PER_PAGE; }
 
 static lv_obj_t* s_page_box = nullptr;   // the current page's content
 static lv_obj_t* s_dots = nullptr;
@@ -230,37 +239,41 @@ static lv_obj_t* dot(uint8_t kind) {
 }  // namespace mini
 
 }  // namespace home
+#if HAS_SDR && defined(SIM_PLATFORM)
+extern "C" void sim_sdr(int on) { s_has_sdr = on != 0; home::s_order_loaded = false; }
+#endif
 
 // What a Home tile (`w` wide) shows: the icon over the name, centred. A name
 // longer than a line has two, with the icon up to make room; past them it's cut.
 static void tileFace(lv_obj_t* b, int32_t w, const char* icon, uint32_t icon_col, const char* text, uint32_t col) {
   const int32_t line = lv_font_get_line_height(THEME_FONT_SMALL);
   lv_point_t sz;
-  const int32_t tw = w - (w < 80 ? 2 : 10);   // four in a row: every pixel, for one long word
+  const int32_t tw = w - (keysUi() ? 4 : 10);
   lv_text_get_size(&sz, text, THEME_FONT_SMALL, 0, 0, tw, LV_TEXT_FLAG_NONE);
   bool two = sz.y > line;
   const bool tight = two && !strchr(text, ' ');   // a word a letter too long: closer set, never split
   if (tight) two = false;
-  lv_obj_align(label(b, icon, THEME_FONT_LARGE, icon_col), LV_ALIGN_CENTER, 0, two ? -22 : -11);
+  lv_obj_align(label(b, icon, THEME_FONT_TILE, icon_col), LV_ALIGN_CENTER, 0, (two ? -22 : -11) - (keysUi() ? 3 : 0));
   lv_obj_t* n = label(b, text, THEME_FONT_SMALL, col);
   lv_label_set_long_mode(n, LV_LABEL_LONG_MODE_DOTS);
   lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
   if (tight) lv_obj_set_style_text_letter_space(n, -1, 0);
   lv_obj_set_size(n, tw, two ? 2 * line : line);
-  lv_obj_align(n, LV_ALIGN_CENTER, 0, 14);
+  lv_obj_align(n, LV_ALIGN_CENTER, 0, keysUi() ? 20 : 14);
 }
 
 // Home tile: an app or a favourite, icon over name, a badge for unread.
 static lv_obj_t* homeTile(lv_obj_t* parent, const char* icon, const char* text, lv_event_cb_t cb, int badge_n) {
-  const int c = home::cols();
+  const int c = home::COLS;
   int w = (lv_display_get_horizontal_resolution(NULL) - 2 * theme::PAD - (c - 1) * homeGap()) / c;
   lv_obj_t* b = lv_button_create(parent);
-  lv_obj_set_size(b, w, homeTileH(home::rows()));   // they fill the page
+  lv_obj_set_size(b, w, homeTileH(home::ROWS));   // they fill the page
   lv_obj_set_style_pad_all(b, keysUi() ? 0 : 4, 0);
   lv_obj_set_style_radius(b, theme::RADIUS, 0);
   lv_obj_set_style_shadow_width(b, 0, 0);
   lv_obj_set_style_bg_color(b, lv_color_hex(theme::SURFACE), 0);
   lv_obj_set_style_bg_color(b, lv_color_hex(theme::SURFACE_2), LV_STATE_PRESSED);
+  if (keysUi()) lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);   // nothing to hit: the icon and its name
   if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
   tileFace(b, w, icon, theme::ACCENT, text, theme::TEXT);
   tileBadge(b, badge_n);
@@ -306,14 +319,14 @@ static void leave() {
 // about under the finger, the slots don't.
 static void captureSlots() {
   s_slots = 0;
-  for (int i = 0; i < (int)lv_obj_get_child_count(s_page_box) && i < perPage(); i++) {
+  for (int i = 0; i < (int)lv_obj_get_child_count(s_page_box) && i < PER_PAGE; i++) {
     lv_area_t a;
     lv_obj_get_coords(lv_obj_get_child(s_page_box, i), &a);
     s_slot_c[s_slots++] = { (a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2 };
   }
 }
 
-// The slot on this page nearest the point, 0..perPage()-1.
+// The slot on this page nearest the point, 0..PER_PAGE-1.
 static int slotAt(lv_point_t p) {
   int best = 0;
   int32_t bd = INT32_MAX;
@@ -332,7 +345,7 @@ static void previewSlot(lv_obj_t* t, int slot) {
   const int n = (int)lv_obj_get_child_count(s_page_box);
   lv_obj_t* objs[PER_PAGE];
   lv_point_t was[PER_PAGE];
-  for (int i = 0; i < n && i < perPage(); i++) {
+  for (int i = 0; i < n && i < PER_PAGE; i++) {
     objs[i] = lv_obj_get_child(s_page_box, i);
     lv_area_t a;
     lv_obj_get_coords(objs[i], &a);   // where it shows, mid-glide included
@@ -344,7 +357,7 @@ static void previewSlot(lv_obj_t* t, int slot) {
   }
   lv_obj_move_to_index(t, slot);
   lv_obj_update_layout(s_page_box);
-  for (int i = 0; i < n && i < perPage(); i++) {
+  for (int i = 0; i < n && i < PER_PAGE; i++) {
     lv_area_t a;
     lv_obj_get_coords(objs[i], &a);
     if (was[i].x != a.x1) anim::run(objs[i], anim::setTx, was[i].x - a.x1, 0, GLIDE_MS);
@@ -403,7 +416,7 @@ static void onEditTile(lv_event_t* e) {
     if (!s_edge_since) { s_edge_since = (millis() - 1) | 1; return; }   // never 0, never ahead of millis()
     if (millis() - s_edge_since < EDGE_MS) return;
     // Onto that page's nearest slot; the finger lifts to drag it on from there.
-    int to = side > 0 ? (page - APPS) * perPage() : (page - APPS) * perPage() + perPage() - 1;
+    int to = side > 0 ? (page - APPS) * PER_PAGE : (page - APPS) * PER_PAGE + PER_PAGE - 1;
     dragEnd();
     lv_indev_wait_release(in);
     later(pos, to < APP_COUNT ? to : APP_COUNT - 1, page, false);
@@ -414,14 +427,14 @@ static void onEditTile(lv_event_t* e) {
   dragEnd();
   if (code == LV_EVENT_PRESS_LOST) { later(pos, pos, -1, false); return; }   // rebuilt as it was
   if (!dropped) { later(pos, 0, -1, true); return; }   // a tap
-  int to = (s_page - APPS) * perPage() + slot;
+  int to = (s_page - APPS) * PER_PAGE + slot;
   later(pos, to < APP_COUNT ? to : APP_COUNT - 1, -1, false);
 }
 
 // The order position of a tile being arranged, -1 for anything else.
 static int editPos(lv_obj_t* o) {
   if (!s_edit || !o || lv_obj_get_parent(o) != s_page_box) return -1;
-  const int pos = (s_page - APPS) * perPage() + lv_obj_get_index(o);
+  const int pos = (s_page - APPS) * PER_PAGE + lv_obj_get_index(o);
   return pos < APP_COUNT ? pos : -1;
 }
 
@@ -614,9 +627,9 @@ void UITask::setHomePage(int page) {
   else if (page == MAP) buildHomeMap(s_page_box);
   else {
     lv_obj_set_flex_align(s_page_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
-    int first = (page - APPS) * perPage();
-    if (s_edit) for (int pos = first; pos < first + perPage() && pos < APP_COUNT; pos++) editTile(s_page_box, pos);
-    else for (int k = first, i; k < first + perPage() && (i = shownApp(k)) >= 0; k++) {
+    int first = (page - APPS) * PER_PAGE;
+    if (s_edit) for (int pos = first; pos < first + PER_PAGE && pos < APP_COUNT; pos++) editTile(s_page_box, pos);
+    else for (int k = first, i; k < first + PER_PAGE && (i = shownApp(k)) >= 0; k++) {
       const App& a = APP_LIST[i];
       lv_obj_t* t = homeTile(s_page_box, a.icon, i18n::tr(a.text), a.cb, a.unread ? unreadTotal() : 0);
       lv_obj_add_event_cb(t, onAppHold, LV_EVENT_LONG_PRESSED, NULL);
@@ -709,6 +722,7 @@ void UITask::buildHomeClock(lv_obj_t* box) {
   label(clk, the_mesh.getNodeName(), THEME_FONT_BODY, theme::ACCENT);
 
   if (keysUi() && homeNews(box)) return;   // what's new first, the fields once it is read
+  if (keysUi()) lv_obj_set_clickable(clk, false);   // OK is the apps, the Clock is one of them (KeyNav.h)
   lv_obj_t* row = flexBox(box, LV_FLEX_FLOW_ROW);
   lv_obj_set_width(row, LV_PCT(100));
   lv_obj_set_style_pad_column(row, theme::GAP, 0);
@@ -737,6 +751,11 @@ void UITask::buildHomeClock(lv_obj_t* box) {
     s_field_pick[i] = choiceCreate(c, opts, f, TR("Field on the clock page"));
     lv_obj_set_hidden(s_field_pick[i], true);
     lv_obj_add_event_cb(s_field_pick[i], onFieldPicked, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)i);
+    if (keysUi()) {
+      static const char* const NAMES[FIELDS] = { TRN("Field 1"), TRN("Field 2"), TRN("Field 3") };
+      toOptions(s_field_pick[i], true, i18n::tr(NAMES[i]));
+      if (!f) { lv_obj_set_hidden(c, true); continue; }   // nothing there: nothing to see
+    }
     if (f) {
       lv_obj_add_event_cb(c, onFieldHold, LV_EVENT_LONG_PRESSED, (void*)(uintptr_t)i);
       lv_obj_add_event_cb(c, onFieldTap, LV_EVENT_CLICKED, (void*)(uintptr_t)i);

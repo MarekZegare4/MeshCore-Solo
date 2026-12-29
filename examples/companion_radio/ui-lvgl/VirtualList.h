@@ -12,7 +12,7 @@
 // in and 28 ms a scrolled frame before, 19 objects and 13 ms now.
 namespace vlist {
 struct Kind {
-  int16_t h;
+  int16_t h;                              // 0: a listRow()'s (theme::rowH())
   lv_obj_t* (*make)(lv_obj_t* list);      // a row, its event callbacks on (they ask arg())
   void (*bind)(lv_obj_t* row, intptr_t arg);
 };
@@ -136,7 +136,7 @@ static void push(List* l, const Kind* k, intptr_t arg, int16_t h) {
   }
   l->items[l->n++] = { k, arg, 0, h };
 }
-static void add(lv_obj_t* obj, const Kind* k, intptr_t arg) { if (List* l = of(obj)) push(l, k, arg, k->h); }
+static void add(lv_obj_t* obj, const Kind* k, intptr_t arg) { if (List* l = of(obj)) push(l, k, arg, k->h ? k->h : (int16_t)theme::rowH()); }
 // An object of its own (made on the list, its height known after a layout).
 static void own(lv_obj_t* obj, lv_obj_t* o) { if (List* l = of(obj)) push(l, nullptr, (intptr_t)o, 0); }
 

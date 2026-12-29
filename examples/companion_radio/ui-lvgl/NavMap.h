@@ -335,22 +335,22 @@ void UITask::buildNavControls(lv_obj_t* body) {
   lv_obj_set_style_border_color(_nav_bar, lv_color_hex(theme::SURFACE_2), 0);
   lv_obj_set_style_border_width(_nav_bar, 1, 0);
   lv_obj_set_style_pad_hor(_nav_bar, theme::PAD, 0);
-  lv_obj_set_style_pad_ver(_nav_bar, 3, 0);
+  lv_obj_set_style_pad_ver(_nav_bar, 2, 0);
   lv_obj_add_event_cb(_nav_bar, onNavList, LV_EVENT_CLICKED, NULL);
   lv_obj_set_hidden(_nav_bar, true);   // until there is a target (refreshNavBar)
   _nav_title = label(_nav_bar, "", THEME_FONT_BODY, theme::ACCENT);
   lv_label_set_long_mode(_nav_title, LV_LABEL_LONG_MODE_DOTS);
-  lv_obj_set_size(_nav_title, 226, 19);   // fixed height: LONG_DOT cuts instead of wrapping
+  lv_obj_set_size(_nav_title, 226, lv_font_get_line_height(THEME_FONT_BODY));   // fixed height: LONG_DOT cuts instead of wrapping
   lv_obj_align(_nav_title, LV_ALIGN_TOP_LEFT, 0, 0);
   _nav_info = label(_nav_bar, "", THEME_FONT_SMALL, theme::TEXT);
   lv_label_set_long_mode(_nav_info, LV_LABEL_LONG_MODE_DOTS);
-  lv_obj_set_size(_nav_info, 226, 16);
+  lv_obj_set_size(_nav_info, 226, lv_font_get_line_height(THEME_FONT_SMALL));
   lv_obj_align(_nav_info, LV_ALIGN_BOTTOM_LEFT, 0, 0);
   navmap::s_dial = lv_obj_create(_nav_bar);   // which way to turn
   lv_obj_remove_style_all(navmap::s_dial);
   lv_obj_set_clickable(navmap::s_dial, false);   // a tap on it is the bar's: the target list
   lv_obj_set_size(navmap::s_dial, navmap::DIAL, navmap::DIAL);
-  lv_obj_align(navmap::s_dial, LV_ALIGN_RIGHT_MID, -34, 0);
+  lv_obj_align(navmap::s_dial, LV_ALIGN_RIGHT_MID, keysUi() ? 0 : -34, 0);
   lv_obj_set_style_radius(navmap::s_dial, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_bg_color(navmap::s_dial, lv_color_hex(theme::SURFACE), 0);
   lv_obj_set_style_bg_opa(navmap::s_dial, LV_OPA_COVER, 0);
@@ -366,6 +366,7 @@ void UITask::buildNavControls(lv_obj_t* body) {
   lv_obj_set_style_bg_color(_nav_clear, lv_color_hex(theme::SURFACE), 0);
   lv_obj_add_event_cb(_nav_clear, onNavClear, LV_EVENT_CLICKED, NULL);
   lv_obj_center(label(_nav_clear, LV_SYMBOL_CLOSE, THEME_FONT_BODY, theme::TEXT));
+  lv_obj_set_hidden(_nav_clear, keysUi());   // it is in the places, without a finger
   _nav_avg_pill = mapPill(body, "");   // tap: cancel averaging
   lv_obj_set_style_text_color(_nav_avg_pill, lv_color_hex(theme::ACCENT), 0);
   lv_obj_set_style_pad_all(_nav_avg_pill, 8, 0);
@@ -1802,6 +1803,12 @@ void UITask::navTargetsPopup() {
     textfit::fmt(title, sizeof(title), UI_SYMBOL_FLAG "  %s", w.label[0] ? w.label : TR("(unnamed)"));
     geo::fmtLatLon(sub, sizeof(sub), w.lat_1e6, w.lon_1e6, true);
     lv_obj_t* row = listRow(list, title, sub, onNavPick, (void*)(uintptr_t)navmap::code(navmap::T_WAYPOINT, i));
+    dist(w.lat_1e6, w.lon_1e6, d, sizeof(d));
+    if (d[0]) navRowRight(row, d, theme::TEXT_MUTED, keysUi() ? theme::PAD : 52);
+    if (keysUi()) {   // its menu under OK held, not a button to walk to
+      lv_obj_add_event_cb(row, [](lv_event_t* e) { lv_indev_wait_release(lv_indev_active()); onNavWpMenu(e); }, LV_EVENT_LONG_PRESSED, (void*)(uintptr_t)i);
+      continue;
+    }
     lv_obj_t* more = lv_button_create(row);   // the waypoint menu
     lv_obj_set_size(more, 40, 34);
     lv_obj_align(more, LV_ALIGN_RIGHT_MID, -4, 0);
@@ -1810,8 +1817,6 @@ void UITask::navTargetsPopup() {
     lv_obj_set_style_bg_color(more, lv_color_hex(theme::SURFACE_2), 0);
     lv_obj_add_event_cb(more, onNavWpMenu, LV_EVENT_CLICKED, (void*)(uintptr_t)i);
     lv_obj_center(label(more, LV_SYMBOL_EDIT, THEME_FONT_BODY, theme::TEXT));
-    dist(w.lat_1e6, w.lon_1e6, d, sizeof(d));
-    if (d[0]) navRowRight(row, d, theme::TEXT_MUTED, 52);
   }
   if (wp.count() == 0) {
     noteLabel(list, byInput(TR("None yet. Mark where you are, type coordinates, or hold the map on a spot."), TR("None yet. Mark where you are, type coordinates, or hold OK on the map.")));

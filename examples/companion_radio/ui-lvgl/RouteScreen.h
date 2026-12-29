@@ -164,6 +164,10 @@ void UITask::buildRoute() {
   barButton(bar, i18n::Join(UI_SYMBOL_MAP " ", TR("Map")), onRouteAct, routeview::RT_MAP);
   _route_trace_btn = barButton(bar, i18n::Join(LV_SYMBOL_LOOP " ", TR("Trace")), onRouteAct, routeview::RT_TRACE, true);
   _route_save_btn = barButton(bar, i18n::Join(LV_SYMBOL_SAVE " ", TR("Save")), onRouteAct, routeview::RT_SAVE);
+  if (keysUi()) {   // the chain has the page to itself
+    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) toOptions(lv_obj_get_child(bar, i), false, nullptr);
+    lv_obj_set_hidden(bar, true);
+  }
   routeRebuild();
   routeDiscRebuild();
 }
@@ -479,7 +483,7 @@ void UITask::buildRoutePick() {
     routeview::s_pick[at] = p;
   }
   static const vlist::Kind ROW = {
-    theme::ROW_H,
+    0,
     [](lv_obj_t* list) { return vRow(list, onRoutePickRow, NULL); },
     [](lv_obj_t* row, intptr_t i) {
       ContactInfo c;

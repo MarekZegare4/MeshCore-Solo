@@ -94,6 +94,12 @@ status = "supported"
 part = "LR2021, only its sub-GHz port has an antenna; antenna switch on DIO5 / DIO6"
 flags = ["USE_LR2021", "RADIO_CLASS=CustomLR2021"]
 
+[wireless.receiver]
+status = "supported"
+part = "the LR2021's raw I/Q: broadcast FM with RDS, spectra from 85 to 960 MHz; receive only, the mesh paused"
+flags = ["HAS_SDR=1"]
+compiles = ["src/helpers/sdr/SdrReceiver.cpp"]
+
 [wireless.ble]
 status = "supported"
 part = "ESP32-S3 Bluetooth LE: the phone app"

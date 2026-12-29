@@ -37,7 +37,7 @@
 #define LV_FONT_CUSTOM_DECLARE  LV_FONT_DECLARE(ui_font_12) LV_FONT_DECLARE(ui_font_14) \
                                 LV_FONT_DECLARE(ui_font_16) LV_FONT_DECLARE(ui_font_20) \
                                 LV_FONT_DECLARE(ui_font_40) \
-                                LV_FONT_DECLARE(ui_icons_14) \
+                                LV_FONT_DECLARE(ui_icons_14) LV_FONT_DECLARE(ui_icons_28) \
                                 LV_FONT_DECLARE(ui_emoji_12) LV_FONT_DECLARE(ui_emoji_14) \
                                 LV_FONT_DECLARE(ui_emoji_16) LV_FONT_DECLARE(ui_emoji_20)
 // Image glyphs (the emoji) are drawn only with this on; lv_imgfont itself is unused.

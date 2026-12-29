@@ -491,6 +491,7 @@ public:
   void usbTap(bool drive);     // that popup's buttons
   bool locked() const;
   void pinKey(const char* key);        // the lock screen's keypad
+  bool pinReturn();                    // arrow keys: Return deletes a digit
   void pinSetupPopup();                // Settings > Display > Screen PIN
   void pinSetupKey(const char* key);
   void pinRemove();
@@ -506,6 +507,10 @@ public:
   void showCompass();
 #if HAS_COMPASS
   void showCompassCal();   // CompassCal.h
+#if HAS_SDR
+  void showFm();           // SdrScreen.h
+  void showSpectrum();
+#endif
 #endif
   void showGallery();
   void galleryTab(int tab);
@@ -548,7 +553,7 @@ public:
   void keepTrail();   // before the device goes off or restarts
 
 private:
-  enum Screen : uint8_t { SCR_HOME, SCR_CHATS, SCR_CONTACTS, SCR_THREAD, SCR_SETTINGS, SCR_NEARBY, SCR_NODE, SCR_MAP, SCR_WIFI, SCR_SETTINGS_NAV, SCR_CLOCK, SCR_RADIO, SCR_CHANNEL_EDIT, SCR_ADMIN, SCR_BOT, SCR_DIAG, SCR_COMPASS, SCR_SCOPES, SCR_REPEATER, SCR_MELODY, SCR_QUICK, SCR_ADMIN_PICK, SCR_OTA, SCR_STORAGE, SCR_GPS, SCR_BATT, SCR_ROUTE, SCR_ROUTE_PICK, SCR_GALLERY, SCR_SOS, SCR_BACKUP, SCR_COMPASS_CAL };
+  enum Screen : uint8_t { SCR_HOME, SCR_CHATS, SCR_CONTACTS, SCR_THREAD, SCR_SETTINGS, SCR_NEARBY, SCR_NODE, SCR_MAP, SCR_WIFI, SCR_SETTINGS_NAV, SCR_CLOCK, SCR_RADIO, SCR_CHANNEL_EDIT, SCR_ADMIN, SCR_BOT, SCR_DIAG, SCR_COMPASS, SCR_SCOPES, SCR_REPEATER, SCR_MELODY, SCR_QUICK, SCR_ADMIN_PICK, SCR_OTA, SCR_STORAGE, SCR_GPS, SCR_BATT, SCR_ROUTE, SCR_ROUTE_PICK, SCR_GALLERY, SCR_SOS, SCR_BACKUP, SCR_COMPASS_CAL, SCR_FM, SCR_SPECTRUM };
 
   void buildStatusBar();
   void refreshStatusBar();
@@ -714,8 +719,15 @@ private:
   void mapCross(int& x, int& y) const;
   void mapCrossPlace();
   bool mapWheelOpen() const;
+#if HAS_SDR
+  void sdrTick();          // SdrScreen.h
+  bool sdrStop();
+  bool sdrPlaying() const;
+  void sdrKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now);
+  bool sdrKeysOn(lv_obj_t* root) const;
+#endif
   void mapWheel(bool open);
-  void keyArrow(uint8_t key);
+  void keyArrow(uint8_t key, bool fresh);
   void keyReturn();
   void sosPoll();
   void sosTick();

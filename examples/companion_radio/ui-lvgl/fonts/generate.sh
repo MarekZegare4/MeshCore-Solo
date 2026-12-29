@@ -60,9 +60,15 @@ $CONV --bpp 4 --size 14 --no-compress --font "$CACHE/ui-icons.ttf" -r "$ICONS" \
   --format lvgl --lv-include lvgl.h --lv-font-name ui_icons_14 -o "$HERE/ui_icons_14.c"
 sed -i.bak -e 's/\.line_height = [0-9]*,/.line_height = 18,/' -e 's/\.base_line = [0-9]*,/.base_line = 4,/' \
   -e 's/\.fallback = NULL,/.fallback = \&ui_font_12,/' "$HERE/ui_icons_14.c" && rm "$HERE/ui_icons_14.c.bak"
+# Home's tiles where they are worked with keys: their icons at twice the text's
+# size; a letter or an icon it lacks falls back to ui_font_20.
+BIG="0xF001,0xF005,0xF011,0xF013,0xF015,0xF017,0xF021,0xF023,0xF03E,0xF067,0xF068,0xF071,0xF079,0xF080,0xF084,0xF0C0,0xF0E0,0xF0E7,0xF0EB,0xF124,0xF14E,0xF1FE,0xF519"
+$CONV --bpp 4 --size 28 --no-compress --font "$CACHE/fa.woff" -r "$BIG" \
+  --format lvgl --lv-include lvgl.h --lv-font-name ui_icons_28 -o "$HERE/ui_icons_28.c"
+sed -i.bak 's/\.fallback = NULL,/.fallback = \&ui_font_20,/' "$HERE/ui_icons_28.c" && rm "$HERE/ui_icons_28.c.bak"
 # Uncompressed, the bitmaps are static: LVGL may keep a pointer to them, and
 # GlyphCache.h hands it unpacked ones (lv_font_conv 1.5.3 leaves this out).
-for f in "$HERE"/ui_font_*.c "$HERE/ui_icons_14.c"; do
+for f in "$HERE"/ui_font_*.c "$HERE"/ui_icons_*.c; do
   perl -0pi -e 's/(\n    \.user_data = NULL,)/\n    .static_bitmap = 1,$1/ unless /static_bitmap/' "$f"
 done
 # Colour emoji the text fonts fall back to (ui_emoji.c): Twemoji 15.1, CC-BY 4.0.

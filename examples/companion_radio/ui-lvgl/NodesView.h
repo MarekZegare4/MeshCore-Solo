@@ -27,27 +27,6 @@ static void onScanRow(lv_event_t* e)    { s_ui->openScanNode((int)vlist::arg(e))
 static void onScanClose(lv_event_t* e)  { (void)e; s_ui->closeScanPopup(); }
 static void onNodeAction(lv_event_t* e) { s_ui->nodeAction((uint8_t)(uintptr_t)lv_event_get_user_data(e)); }
 
-// A button in a title bar -- an icon, or an icon and a word -- in the row
-// after the title, in the order made (`right` is ignored there); in a popup's
-// own header, `right` px in from its right edge.
-static lv_obj_t* headerButton(lv_obj_t* hdr, const char* text, lv_event_cb_t cb, int right, lv_obj_t** label_out) {
-  const bool bar = lv_obj_get_style_height(hdr, LV_PART_MAIN) == theme::appbarH();
-  lv_obj_t* b = lv_button_create(hdr);
-  lv_obj_set_size(b, LV_SIZE_CONTENT, bar ? theme::barBtnH() : 28);
-  lv_obj_set_style_min_width(b, keysUi() ? 32 : 40, 0);   // an icon alone: still a finger's width
-  lv_obj_set_style_pad_hor(b, 10, 0);
-  lv_obj_set_style_pad_ver(b, 0, 0);
-  lv_obj_set_style_bg_color(b, lv_color_hex(theme::SURFACE), 0);
-  lv_obj_set_style_bg_color(b, lv_color_hex(theme::SURFACE_2), LV_STATE_PRESSED);
-  lv_obj_set_style_shadow_width(b, 0, 0);
-  lv_obj_align(b, LV_ALIGN_RIGHT_MID, -right, 0);
-  lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
-  lv_obj_t* l = label(b, text, THEME_FONT_SMALL, theme::TEXT);
-  lv_obj_center(l);
-  if (label_out) *label_out = l;
-  return b;
-}
-
 void UITask::showNearby() {
   _screen = SCR_NEARBY;
   _scanning = false;
@@ -59,7 +38,7 @@ void UITask::buildNearby() {
   lv_obj_t* body = newScreen(TR("Nodes"), true);
   lv_obj_set_style_pad_row(body, 4, 0);
   if (_header) {   // where they are, then who answers now (the advert: the quick panel)
-    headerButton(_header, UI_SYMBOL_MAP, onOpenNodesMap, 0, NULL);
+    headerButton(_header, UI_SYMBOL_MAP, onOpenNodesMap, 0, NULL, TR("Map"));
     headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Scan")), onNearbyScan, 0, NULL);
   }
 
@@ -150,7 +129,7 @@ void UITask::refreshScanPopup() {
   _scan_sig = sig;
 
   static const vlist::Kind ROW = {
-    theme::ROW_H,
+    0,
     [](lv_obj_t* list) { return vRowValue(list, onScanRow); },
     [](lv_obj_t* row, intptr_t i) {
       const NearbyModel::Entry& e = s_ui->_scan->at((int)i);
@@ -265,7 +244,7 @@ void UITask::refreshNearbyList() {
   // The rows in view rewritten from the model (ages, distances, a new
   // order); the list stays where it was scrolled.
   static const vlist::Kind ROW = {
-    theme::ROW_H,
+    0,
     [](lv_obj_t* list) {
       lv_obj_t* row = vRowValue(list, onNearbyRow);
       lv_obj_add_event_cb(lv_obj_get_child(row, 2), onRowArrowDraw, LV_EVENT_DRAW_MAIN_END, NULL);
@@ -293,8 +272,8 @@ void UITask::refreshNearbyList() {
   vlist::begin(_nearby_list);
   for (int i = 0; i < n; i++) vlist::add(_nearby_list, &ROW, i);
   if (n == 0) {
-    lv_obj_t* l = label(_nearby_list, namefind::s_nodes[0] ? TR("No such name") : TR("Nobody here yet. Press Scan to look around."),
-                        THEME_FONT_BODY, theme::TEXT_MUTED);
+    lv_obj_t* l = noteLabel(_nearby_list, namefind::s_nodes[0] ? TR("No such name")
+                                        : byInput(TR("Nobody here yet. Press Scan to look around."), TR("Nobody here yet. Scan, in the options, looks around.")));
     lv_obj_set_style_pad_top(l, 12, 0);
     vlist::own(_nearby_list, l);
   }

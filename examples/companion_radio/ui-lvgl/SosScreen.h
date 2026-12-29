@@ -109,6 +109,7 @@ static lv_obj_t* sosWideButton(lv_obj_t* parent, const char* text, int32_t w, in
 // Under the slider, its twin: as wide, as tall, as round, the same gap above
 // it whatever the view's rows are spaced at.
 static void sosFootButton(lv_obj_t* v, const char* text) {
+  if (keysUi() && sosview::s_slider) return;   // Return is
   lv_obj_t* b = sosWideButton(v, text, SLIDE_W, 48, theme::SURFACE_2, theme::TEXT, onSosButton);
   lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_margin_top(b, 10 - lv_obj_get_style_pad_row(v, LV_PART_MAIN), 0);
@@ -134,7 +135,7 @@ void UITask::sosSheet() {
   textfit::fmt(to, sizeof(to), TR("Sends your position to %s and %s"), chs, dms);
   sosText(s_view, to, THEME_FONT_BODY, theme::TEXT_MUTED);
   flexFill(s_view);
-  s_slider = slideBar(s_view, byInput(TR("slide for SOS"), TR("hold OK for SOS")), theme::FAIL);
+  s_slider = slideBar(s_view, byInput(TR("slide for SOS"), TR("Hold OK for SOS")), theme::FAIL);
   sosFootButton(s_view, TR("Cancel"));
 }
 
@@ -172,7 +173,7 @@ void UITask::sosLive() {
   flexFill(s_view);
   lv_obj_set_style_pad_row(s_view, 2, 0);   // room for the lines
   if (!s_counting) lv_obj_set_style_pad_top(s_view, 10, 0);
-  if (!s_counting) s_slider = slideBar(s_view, _core->sos.acked() ? byInput(TR("slide to end"), TR("hold OK to end")) : byInput(TR("slide to stop"), TR("hold OK to stop")), theme::FAIL);
+  if (!s_counting) s_slider = slideBar(s_view, _core->sos.acked() ? byInput(TR("slide to end"), TR("Hold OK to end")) : byInput(TR("slide to stop"), TR("Hold OK to stop")), theme::FAIL);
   sosFootButton(s_view, s_counting ? TR("Cancel") : TR("Hide"));
   sosRefresh();
 }

@@ -1866,14 +1866,14 @@ def t_compass(d, out):
     """Walked north-east with a fake fix, a target 1.2 km off at 84 degrees: the
     compass shows 044 NE and the target 40 degrees to the right (ui-core/
     CompassView.h, the same on every screen), with a screenshot of it. A board
-    with no GPS to fake but a calibrated magnetometer (the C6): the screen's
+    with a calibrated magnetometer (the C6, the X2): the screen's
     heading is the magnetometer's, as its own `compass` command gives it."""
     need_hooks(d)
     if not d.knows("compass.view"):
         raise Skip("no compass state in this build")
     opener = "open" if d.knows("open home") else "idle"
-    if d.cli.run("fakegps off").startswith("Error"):
-        return compass_mag(d, out, opener)
+    if d.cli.run("fakegps off").startswith("Error") or re.search(r"heading \d", d.cli.run("compass")):
+        return compass_mag(d, out, opener)   # a calibrated magnetometer goes before the way walked
     b, g = math.radians(44), math.radians(84)
     with Walk(d, out, "compass") as w:
         try:
@@ -1921,6 +1921,55 @@ def compass_mag(d, out, opener):
     finally:
         d.cli.run(f"{opener} home")
     return f"{heading} deg from the magnetometer ({mag})" + (f", {out / 'compass.png'}" if img else "")
+
+
+def receiver_state(d):
+    r = d.cli.get("sdr").split("|")
+    keys = ("state", "hz", "snr", "pilot", "load", "breaks", "late", "sweep_ms", "err", "stations")
+    return dict(zip(keys, (float(x) for x in r[0].split(","))))
+
+
+@test("receiver")
+def t_receiver(d, out):
+    """The mesh's radio lent to the FM radio and the spectrum (HAS_SDR), three
+    times over: listening keeps up with the samples, a sweep comes round, and
+    on the home page the mesh has its radio back, its settings as they were
+    and the noise floor measured anew. Receives only."""
+    need_hooks(d)
+    if not d.knows("sdr"):
+        raise Skip("no receiver in this build")
+    radio, seen = d.cli.get("get radio"), []
+    try:
+        for i in range(3):
+            d.cli.run("screen on")
+            check(d.cli.run("idle spectrum") == "OK", "the spectrum refused")
+            time.sleep(1)
+            check(d.cli.run("sdr at 98000 1 0") == "OK", "sdr at refused")
+            time.sleep(2)
+            s = receiver_state(d)
+            check(s["state"] == 2 and not s["err"], f"no sweep: {s}")
+            check(0 < s["sweep_ms"] < 300, f"a sweep of 1 MHz took {s['sweep_ms']:.0f} ms")
+            sweep = s["sweep_ms"]
+            check(d.cli.run("sdr at 98000 0 0") == "OK", "sdr at refused")
+            time.sleep(2)
+            a = receiver_state(d)
+            time.sleep(4)
+            b = receiver_state(d)
+            check(b["state"] == 1 and not b["err"], f"not listening: {b}")
+            check(b["load"] < 95, f"{b['load']:.0f}% of a core")
+            check(b["breaks"] - a["breaks"] <= 1 and b["late"] == a["late"], f"samples lost: {a} then {b}")
+            seen.append(b["load"])
+            check(d.cli.run("idle home") == "OK", "home refused")
+            time.sleep(1.5)
+            check(receiver_state(d)["state"] == 0, "the radio isn't back")
+    finally:
+        d.cli.run("idle home")
+    check(d.cli.get("get radio") == radio, "the mesh's radio settings changed")
+    time.sleep(3)
+    r = d.dev.ask(bytes([CMD_GET_STATS, 1]), RESP_STATS)
+    nf = struct.unpack_from("<h", r, 2)[0]
+    check(-140 <= nf < -60, f"noise floor {nf} dBm: the radio isn't receiving")
+    return f"sweep {sweep:.0f} ms, load {max(seen):.0f}%, noise floor {nf} dBm after"
 
 
 @test("trackback")

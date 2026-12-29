@@ -311,7 +311,7 @@ static void setLive(int i, const diag::Row& r) {
 }
 
 // A packets row: the name, then received and sent in fixed columns.
-static const int COL_W = 56;
+static const int COL_W = 64;
 static lv_obj_t* pairLine(lv_obj_t* card, const char* name, lv_obj_t** in, lv_obj_t** out, bool head) {
   lv_obj_t* r = infoLine(card);
   lv_obj_t* k = label(r, name, THEME_FONT_SMALL, theme::TEXT_MUTED);

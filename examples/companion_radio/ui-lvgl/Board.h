@@ -51,6 +51,18 @@ inline bool keysUi() { return s_keys_ui; }
 #else
 constexpr bool keysUi() { return UI_KEYS && !UI_TOUCH; }
 #endif
+// The radio as a receiver of other things than the mesh (SdrScreen.h): an
+// LR2021 (helpers/sdr). The simulator's is made up, and there when asked for.
+#ifndef HAS_SDR
+#define HAS_SDR 0
+#endif
+#if HAS_SDR && defined(SIM_PLATFORM)
+inline bool s_has_sdr = false;
+inline bool hasSdr() { return s_has_sdr; }
+#else
+constexpr bool hasSdr() { return HAS_SDR; }
+#endif
+
 enum KeyBit : uint8_t { PAD_UP = 1, PAD_DOWN = 2, PAD_LEFT = 4, PAD_RIGHT = 8, PAD_OK = 16, PAD_RETURN = 32 };
 
 // The device as crash reports and coverage uploads name it.

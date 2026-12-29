@@ -16,13 +16,42 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
   if (!strcmp(command, "ui")) {
     static const char* const NAMES[] = { "home", "chats", "contacts", "thread", "settings", "nearby", "node", "map",
       "wifi", "settings-page", "clock", "radio", "channel", "admin", "bot", "diag", "compass", "scopes", "repeater",
-      "melody", "quick", "admin-pick", "ota", "storage", "gps", "battery", "route", "route-pick", "gallery", "sos", "backup", "compass-cal" };
-    static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == SCR_COMPASS_CAL + 1, "a name for each Screen");
+      "melody", "quick", "admin-pick", "ota", "storage", "gps", "battery", "route", "route-pick", "gallery", "sos", "backup", "compass-cal", "fm", "spectrum" };
+    static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == SCR_SPECTRUM + 1, "a name for each Screen");
     const char* toast = _toast && !lv_obj_is_hidden(_toast) ? lv_label_get_text(lv_obj_get_child(_toast, 0)) : "-";
     snprintf(reply, n, "> %s|%s|%d|%s|%u", _screen < sizeof(NAMES) / sizeof(NAMES[0]) ? NAMES[_screen] : "?", toast,
              locked() ? 1 : 0, _display && _display->isOn() ? "on" : "off", (unsigned)_toast_seq);
     return true;
   }
+#if HAS_SDR
+  // The receiver (SdrScreen.h): "> <state>,<Hz>,<snr dB>,<pilot>,<load %>,<breaks>,<blocks late>,<sweep ms>,<error>,<stations>|<name>|<text>".
+  // "sdr scan": the FM radio looks for stations.
+  if (!strcmp(command, "sdr scan")) { fmview::onScan(nullptr); snprintf(reply, n, tuner::on() ? "OK" : "Error, not on"); return true; }
+  // "sdr at <kHz> <span 0..5> <mode 0..2>": the Spectrum screen there; "sdr st": the stations as "<100 kHz>:<snr>".
+  if (!strncmp(command, "sdr at ", 7)) {
+    unsigned khz = 0, span = 0, mode = 0;
+    if (_screen != SCR_SPECTRUM || sscanf(command + 7, "%u %u %u", &khz, &span, &mode) != 3 || span >= specview::SPAN_N || mode >= sdr::MODES) { snprintf(reply, n, "Error"); return true; }
+    specview::s_hz = LV_CLAMP(sdr::MIN_HZ, khz * 1000, sdr::MAX_HZ);
+    specview::s_span = span;
+    specview::s_mode = mode;
+    specview::retune(true);
+    snprintf(reply, n, "OK");
+    return true;
+  }
+  if (!strcmp(command, "sdr st")) {
+    int k = snprintf(reply, n, "> ");
+    for (int i = 0; i < tuner::s_st_n && k < n - 12; i++) k += snprintf(reply + k, n - k, "%lu:%u ", (unsigned long)(tuner::s_st[i].hz / 100000), tuner::s_st[i].snr);
+    return true;
+  }
+  if (!strcmp(command, "sdr")) {
+    const sdr::Receiver::Stats st = tuner::s_rx.stats();
+    char name[9], text[65];
+    tuner::s_rx.rds(name, text);
+    snprintf(reply, n, "> %d,%lu,%.1f,%d,%u,%lu,%lu,%u,%d,%d|%s|%s", tuner::s_rx.state(), (unsigned long)tuner::s_cfg.hz, tuner::s_rx.snr(), tuner::s_rx.pilot() ? 1 : 0,
+             st.load, (unsigned long)st.lost, (unsigned long)st.late, st.sweep_ms, st.err, tuner::s_st_n, name, text);
+    return true;
+  }
+#endif
   // "map": where it looks and how close, "> <z>,<x>,<y>" (tiles).
   if (!strcmp(command, "map")) {
     snprintf(reply, n, "> %d,%.4f,%.4f", _map_z, _map_cx, _map_cy);

@@ -46,6 +46,10 @@ static lv_obj_t* button(lv_obj_t* row, bool on) {
   lv_obj_add_event_cb(b, onTap, LV_EVENT_CLICKED, NULL);
   if (on) lv_obj_center(label(b, LV_SYMBOL_CLOSE, THEME_FONT_SMALL, theme::TEXT));
   else    lv_obj_add_event_cb(b, onDraw, LV_EVENT_DRAW_MAIN_END, NULL);
+  if (keysUi()) {
+    if (!on) label(b, "", THEME_FONT_SMALL, theme::TEXT);   // the options' text is its name
+    toOptions(b, false, on ? TR("End the search") : TR("Find by name"));
+  }
   return b;
 }
 // Nodes searches every type; its filter waits for the end.

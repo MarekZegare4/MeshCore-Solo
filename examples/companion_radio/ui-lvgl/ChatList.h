@@ -44,6 +44,10 @@ enum : uint8_t { CF_CHANNELS, CF_ROOMS, CF_CONTACTS };   // favourites-only filt
 
 // One tappable list row: title, optional muted subtitle, optional badge.
 // In a group(): a flat row, the subtitle wrapping, a chevron on the right.
+// Where a listRow()'s title stands: over its subtitle, or in the middle.
+static int32_t rowTitleY(const char* sub) {
+  return sub ? 4 : (theme::rowH() - lv_font_get_line_height(THEME_FONT_BODY)) / 2;
+}
 static lv_obj_t* listRow(lv_obj_t* parent, const char* title, const char* sub,
                          lv_event_cb_t cb, void* user) {
   if (isGroup(parent)) {
@@ -54,7 +58,7 @@ static lv_obj_t* listRow(lv_obj_t* parent, const char* title, const char* sub,
     return row;
   }
   lv_obj_t* row = lv_button_create(parent);
-  lv_obj_set_size(row, LV_PCT(100), theme::ROW_H);
+  lv_obj_set_size(row, LV_PCT(100), theme::rowH());
   lv_obj_set_style_bg_color(row, lv_color_hex(theme::SURFACE), 0);
   lv_obj_set_style_bg_color(row, lv_color_hex(theme::SURFACE_2), LV_STATE_PRESSED);
   lv_obj_set_style_radius(row, theme::RADIUS, 0);
@@ -64,12 +68,12 @@ static lv_obj_t* listRow(lv_obj_t* parent, const char* title, const char* sub,
   lv_obj_t* t = label(row, title, THEME_FONT_BODY, theme::TEXT);
   lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
   lv_obj_set_size(t, 230, lv_font_get_line_height(THEME_FONT_BODY));   // one line: a long name is cut, not wrapped over the subtitle
-  lv_obj_align(t, LV_ALIGN_TOP_LEFT, theme::PAD, sub ? 4 : 13);
+  lv_obj_align(t, LV_ALIGN_TOP_LEFT, theme::PAD, rowTitleY(sub));
   lv_obj_set_user_data(row, t);
   if (sub) {
     lv_obj_t* s = label(row, sub, THEME_FONT_SMALL, theme::TEXT_MUTED);
     lv_label_set_long_mode(s, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_size(s, 230, 18);   // fixed height: LONG_DOT cuts instead of wrapping over the title -- the font's whole line (18), or the tails of y and g and emoji are cut
+    lv_obj_set_size(s, 230, lv_font_get_line_height(THEME_FONT_SMALL));   // fixed height: LONG_DOT cuts instead of wrapping over the title -- the font's whole line, or the tails of y and g and emoji are cut
     lv_obj_align(s, LV_ALIGN_BOTTOM_LEFT, theme::PAD, -4);
   }
   return row;
@@ -87,7 +91,7 @@ static void rowSet(lv_obj_t* row, const char* title, const char* sub, uint32_t t
   lv_obj_t* s = lv_obj_get_child(row, 1);
   setText(t, title);
   setTextColor(t, title_col);
-  int32_t y = sub ? 4 : 13;   // as listRow() puts it
+  const int32_t y = rowTitleY(sub);
   if (lv_obj_get_style_y(t, LV_PART_MAIN) != y) lv_obj_set_y(t, y);
   if (sub) setText(s, sub);
   if (!sub != lv_obj_is_hidden(s)) lv_obj_set_hidden(s, !sub);
@@ -135,14 +139,17 @@ enum : uint8_t { FOLD_CHANNELS, FOLD_DIRECT, FOLD_ROOMS };
 static int s_chat_fold = -1;   // bit per FOLD_*; -1: not read from NVS yet
 static void onChatFold(lv_event_t* e) { s_ui->chatFold((int)(uintptr_t)lv_event_get_user_data(e)); }
 static bool chatFolded(int which) {
+  if (keysUi()) return false;   // its title would be one more thing to step over
   if (s_chat_fold < 0) s_chat_fold = lvport::loadChatFold();
   return s_chat_fold & (1 << which);
 }
 
 // A section's favourites-only filter: user data = which | what it was << 8.
 static void chatFilterChoice(lv_obj_t* row, int which, bool fav_only) {
-  lv_obj_t* c = toolbarChoice(row, TR("All\nFavourites"), fav_only ? 1 : 0, TR("Show"));
+  lv_obj_t* c = toolbarChoice(row, TR("All\nFavourites"), fav_only ? 1 : 0,
+                              !keysUi() || which == CF_CONTACTS ? TR("Show") : which == CF_CHANNELS ? TR("Channels") : TR("Contacts"));
   lv_obj_align(c, LV_ALIGN_RIGHT_MID, 0, 0);
+  if (choiceOf(c)->echo) lv_obj_align(choiceOf(c)->echo, LV_ALIGN_RIGHT_MID, -4, 0);
   lv_obj_add_event_cb(c, onChatFilter, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)(which | (fav_only ? 0x100 : 0)));
 }
 
@@ -152,13 +159,15 @@ static void chatSection(lv_obj_t* parent, const char* text, int fold, int unread
   styleSurface(row, theme::BG);
   lv_obj_set_scrollable(row, false);
   lv_obj_set_size(row, LV_PCT(100), 30);
-  lv_obj_set_clickable(row, true);
-  lv_obj_set_style_opa(row, LV_OPA_60, LV_STATE_PRESSED);
-  lv_obj_add_event_cb(row, onChatFold, LV_EVENT_CLICKED, (void*)(uintptr_t)fold);
-  lv_obj_t* ch = label(row, folded ? LV_SYMBOL_RIGHT : LV_SYMBOL_DOWN, THEME_FONT_SMALL, theme::TEXT_MUTED);
-  lv_obj_align(ch, LV_ALIGN_LEFT_MID, 2, 0);
+  if (!keysUi()) {
+    lv_obj_set_clickable(row, true);
+    lv_obj_set_style_opa(row, LV_OPA_60, LV_STATE_PRESSED);
+    lv_obj_add_event_cb(row, onChatFold, LV_EVENT_CLICKED, (void*)(uintptr_t)fold);
+    lv_obj_t* ch = label(row, folded ? LV_SYMBOL_RIGHT : LV_SYMBOL_DOWN, THEME_FONT_SMALL, theme::TEXT_MUTED);
+    lv_obj_align(ch, LV_ALIGN_LEFT_MID, 2, 0);
+  }
   lv_obj_t* t = label(row, text, THEME_FONT_SMALL, theme::TEXT_MUTED);
-  lv_obj_align(t, LV_ALIGN_LEFT_MID, 22, 0);
+  lv_obj_align(t, LV_ALIGN_LEFT_MID, keysUi() ? 0 : 22, 0);
   if (folded && unread > 0) {   // what's waiting inside
     lv_obj_t* n = label(row, "", THEME_FONT_SMALL, theme::ACCENT);
     lv_label_set_text_fmt(n, TR("%d new"), unread);
@@ -185,14 +194,14 @@ void UITask::showChats() {
 }
 
 static void onMarkAllRead(lv_event_t* e) { (void)e; s_ui->markAllRead(); }
-static lv_obj_t* headerButton(lv_obj_t* hdr, const char* text, lv_event_cb_t cb, int right, lv_obj_t** label_out);
 
 void UITask::buildChats() {
   lv_obj_t* body = newScreen(TR("Messages"), true);
   s_chats_read_all = unreadTotal() > 0;
   if (_header) {   // a new message last, at the edge, whatever the lists below hold
     if (s_chats_read_all) headerButton(_header, i18n::Join(LV_SYMBOL_OK " ", TR("Read all")), onMarkAllRead, 0, NULL);
-    stylePrimary(headerButton(_header, LV_SYMBOL_EDIT, onNewChat, 0, NULL));
+    stylePrimary(headerButton(_header, LV_SYMBOL_EDIT, onNewChat, 0, NULL, TR("New message")));
+    if (keysUi()) headerButton(_header, i18n::Join(LV_SYMBOL_PLUS " ", TR("Add channel")), onChanAdd, 0, NULL);
   }
   vlist::attach(body);
   fillChats();
@@ -221,7 +230,7 @@ void UITask::fillChats() {
 
   // Channels: favourites first (unless turned off), hold a row for its options
   static const vlist::Kind CHANNEL = {
-    theme::ROW_H,
+    0,
     [](lv_obj_t* list) { return vRow(list, onOpenChannel, onChanRowHold); },
     [](lv_obj_t* row, intptr_t i) {
       UITask* ui = s_ui;
@@ -249,8 +258,8 @@ void UITask::fillChats() {
     ch_rows = chanctl::order(_prefs, _core->history, order, ch_fav_only);
     for (int r = 0; r < ch_rows; r++) vlist::add(body, &CHANNEL, order[r]);
   }
-  if (!chatFolded(FOLD_CHANNELS)) {
-    if (ch_rows == 0 && ch_fav_only) { label(body, TR("No favourite channels"), THEME_FONT_SMALL, theme::TEXT_MUTED); own(); }
+  if (ch_rows == 0 && ch_fav_only && !chatFolded(FOLD_CHANNELS)) { label(body, TR("No favourite channels"), THEME_FONT_SMALL, theme::TEXT_MUTED); own(); }
+  if (!keysUi() && !chatFolded(FOLD_CHANNELS)) {   // with keys it's one of the options
     lv_obj_t* add_ch = lv_button_create(body);
     lv_obj_set_size(add_ch, LV_PCT(100), 32);
     lv_obj_set_style_bg_color(add_ch, lv_color_hex(theme::BG), 0);
@@ -265,7 +274,7 @@ void UITask::fillChats() {
 
   // Recent direct conversations (DM ring, newest first, one row per contact)
   static const vlist::Kind DM = {
-    theme::ROW_H,
+    0,
     [](lv_obj_t* list) { return vRow(list, onOpenDMRow, onDMRowHold); },
     [](lv_obj_t* row, intptr_t r) {
       UITask* ui = s_ui;
@@ -301,11 +310,11 @@ void UITask::fillChats() {
     vlist::add(body, &DM, rows);
     rows++;
   }
-  if (rows == 0 && !chatFolded(FOLD_DIRECT)) { label(body, TR("No conversations yet - the pencil, top right"), THEME_FONT_SMALL, theme::TEXT_MUTED); own(); }
+  if (rows == 0 && !chatFolded(FOLD_DIRECT)) { noteLabel(body, byInput(TR("No conversations yet - the pencil, top right"), TR("None yet. Start one from the options."))); own(); }
 
   // Room servers: tap logs in (saved password or ask) and opens; hold: options
   static const vlist::Kind ROOM = {
-    theme::ROW_H,
+    0,
     [](lv_obj_t* list) { return vRow(list, onRoomRow, onRoomRowHold); },
     [](lv_obj_t* row, intptr_t r) {
       UITask* ui = s_ui;
@@ -400,7 +409,7 @@ void UITask::buildContacts() {
   }
 #endif
   static const vlist::Kind ROW = {
-    theme::ROW_H,
+    0,
     [](lv_obj_t* list) { return vRow(list, onOpenContactRow, NULL); },
     [](lv_obj_t* row, intptr_t i) {
       ContactInfo c;

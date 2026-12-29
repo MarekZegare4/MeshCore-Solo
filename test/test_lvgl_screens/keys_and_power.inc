@@ -22,21 +22,36 @@ void power(int ms) {
 bool isLocked() { return split(hook("ui"), '|')[2] == "1"; }
 bool lit() { return split(hook("ui"), '|')[3] == "on"; }
 
-// Where the frame stands: the text under it.
-lv_obj_t* frame() {
+// Where the keys are: the frame, or laid out for them the thing lit (Lit.h).
+lv_obj_t* litIn(lv_obj_t* o) {
+  if (lv_obj_is_hidden(o)) return nullptr;
+  if (lv_obj_has_state(o, LV_STATE_USER_1) || (lv_obj_check_type(o, &lv_buttonmatrix_class) && lv_obj_has_state(o, LV_STATE_FOCUS_KEY))) return o;
+  if (lv_obj_check_type(o, &lv_keyboard_class) && lv_obj_has_state(o, LV_STATE_FOCUS_KEY)) return o;
+  for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) if (lv_obj_t* f = litIn(lv_obj_get_child(o, i))) return f;
+  return nullptr;
+}
+bool frameArea(lv_area_t& a) {
   lv_obj_t* sys = lv_layer_sys();
   for (uint32_t i = 0; i < lv_obj_get_child_count(sys); i++) {
     lv_obj_t* o = lv_obj_get_child(sys, i);
-    if (lv_obj_get_style_border_width(o, LV_PART_MAIN) >= 2 && !lv_obj_is_hidden(o)) return o;
+    if (lv_obj_get_style_border_width(o, LV_PART_MAIN) >= 2 && !lv_obj_is_hidden(o)) { lv_obj_get_coords(o, &a); return true; }
   }
-  return nullptr;
+  lv_obj_t* o = litIn(lv_layer_top());
+  if (!o) o = litIn(lv_screen_active());
+  if (!o) return false;
+  lv_obj_get_coords(o, &a);
+  if (lv_obj_has_state(o, LV_STATE_USER_1)) return true;
+  const uint32_t b = lv_buttonmatrix_get_selected_button(o);   // a key of a keyboard
+  if (b == LV_BUTTONMATRIX_BUTTON_NONE) return false;
+  const lv_area_t k = ((const lv_buttonmatrix_t*)o)->button_areas[b];
+  a = { a.x1 + k.x1, a.y1 + k.y1, a.x1 + k.x2, a.y1 + k.y2 };
+  return true;
 }
+bool frame() { lv_area_t a; return frameArea(a); }
 bool on(const std::string& what) {
   int x, y;
-  lv_obj_t* f = frame();
-  if (!f || !where(what, x, y)) return false;
   lv_area_t a;
-  lv_obj_get_coords(f, &a);
+  if (!frameArea(a) || !where(what, x, y)) return false;
   return x >= a.x1 && x <= a.x2 && y >= a.y1 && y <= a.y2;
 }
 // The frame led to it: towards it while it's in view, else on down the page.
@@ -44,10 +59,8 @@ bool on(const std::string& what) {
 void goTo(const std::string& what, bool matrix = false) {
   for (int i = 0; i < 60; i++) {
     int x, y;
-    lv_obj_t* f = frame();
-    ASSERT_NE(f, nullptr) << "no frame on " << screen();
     lv_area_t a;
-    lv_obj_get_coords(f, &a);
+    ASSERT_TRUE(frameArea(a)) << "nothing lit on " << screen();
     if (!where(what, x, y, matrix)) { key(DOWN); continue; }
     if (x >= a.x1 && x <= a.x2 && y >= a.y1 && y <= a.y2) return;
     key(y > a.y2 ? DOWN : y < a.y1 ? UP : x > a.x2 ? RIGHT : LEFT);
@@ -105,7 +118,7 @@ TEST(LvglKeys, SettingsWithKeysOnly) {
   with("keys settings", [] {
     openScreen("home");
     key(DOWN);
-    ASSERT_NE(frame(), nullptr) << "the first key brings the frame";
+    ASSERT_TRUE(frame()) << "the first key brings the frame";
     shot("x2-home");
     openScreen("settings");
     goTo("Display");
@@ -250,7 +263,7 @@ TEST(LvglKeysUi, Screens) {
       ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
       openScreen("home");
       pass(500, 20);
-      ASSERT_NE(frame(), nullptr) << "there without a key pressed first";
+      EXPECT_FALSE(frame()) << "the clock rests: nothing lit";
       shot((pre + "home").c_str());
       for (const char* s : { "chats", "nearby", "contacts", "settings", "gps", "clock", "diag", "bot", "gallery", "sos", "compass", "map" }) {
         openScreen(s);
@@ -302,6 +315,7 @@ TEST(LvglKeysUi, Writing) {
       const std::string pre = polish ? "k-pl-" : "k-";
       inPolish(polish);
       sim_keys_ui(1);
+      the_mesh.getNodePrefs()->keyboard_type = 1;
       FakeNode ann(431, "Ann");
       ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
       openScreen("home");
@@ -353,9 +367,61 @@ TEST(LvglKeysUi, Writing) {
       pass(300, 20);
       key(RETURN);                    // nothing to delete: put away
       pass(300, 20);
-      ASSERT_NE(frame(), nullptr);
+      ASSERT_TRUE(frame());
       EXPECT_EQ(screen(), "thread");
       shot((pre + "pad-away").c_str());
+    });
+  }
+}
+
+// The same on the keyboard everyone knows (ui-lvgl/KeyGrid.h), the one there
+// unless the other is chosen: the arrows walk over its keys.
+TEST(LvglKeysUi, WritingQwerty) {
+  for (bool polish : { false, true }) {
+    with(polish ? "keys ui grid pl" : "keys ui grid", [&] {
+      const std::string pre = polish ? "k-pl-" : "k-";
+      inPolish(polish);
+      sim_keys_ui(1);
+      FakeNode ann(431, "Ann");
+      ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+      openScreen("home");
+      openScreen("contacts");
+      goTo("Ann");
+      key(OK);
+      ASSERT_EQ(screen(), "thread");
+      pass(300, 20);
+      key(OK);
+      pass(300, 20);
+      auto is = [](const char* t) { EXPECT_EQ(cli("compose"), std::string("> ") + t); };
+      goToKey(LV_SYMBOL_UP);
+      key(OK);                        // a capital
+      shot((pre + "grid-shift").c_str());
+      goToKey("K"); key(OK);
+      goToKey("o"); key(OK);          // and small again
+      is("Ko");
+      goToKey("z");
+      key(OK, 700);                   // its accents
+      shot((pre + "grid-accents").c_str());
+      key(OK);
+      is(polish ? "Koż" : "Koź");
+      key(RETURN);
+      is("Ko");
+      goToKey("1#"); key(OK);         // digits and signs
+      shot((pre + "grid-digits").c_str());
+      goToKey("7"); key(OK);
+      is("Ko7");
+      for (int i = 0; i < 4; i++) key(DOWN);
+      goToKey(LV_SYMBOL_OK);
+      shot((pre + "grid-ok").c_str());
+      key(OK);
+      EXPECT_TRUE(there("Ko7")) << "sent";
+      is("");
+      key(OK);
+      pass(300, 20);
+      key(RETURN, 700);               // held: put away
+      pass(300, 20);
+      ASSERT_TRUE(frame());
+      EXPECT_EQ(screen(), "thread");
     });
   }
 }
@@ -487,7 +553,7 @@ TEST(LvglKeysUi, CurveChartAndArea) {
       pass(500, 20);
       const std::string was = cli("get batt.curve");
       key(OK);
-      EXPECT_NE(frame(), nullptr);
+      EXPECT_TRUE(frame());
       key(RIGHT);
       key(UP); key(UP);
       shot((pre + "curve").c_str());
@@ -519,11 +585,11 @@ TEST(LvglKeysUi, CurveChartAndArea) {
       key(UP);
       key(RIGHT);                     // to its buttons
       pass(300, 20);
-      ASSERT_NE(frame(), nullptr);
+      ASSERT_TRUE(frame());
       shot((pre + "area-bar").c_str());
       key(RETURN);
       EXPECT_EQ(screen(), "map");
-      EXPECT_EQ(frame(), nullptr);
+      EXPECT_FALSE(frame());
       key(RETURN);                    // the frame put away before the map is left
       EXPECT_EQ(screen(), "map");
       key(RETURN);
@@ -534,8 +600,9 @@ TEST(LvglKeysUi, CurveChartAndArea) {
 
 // Each place that asks for text: the field in view above the letters.
 TEST(LvglKeysUi, FieldsAboveTheLetters) {
-  with("keys ui fields", [] {
+  for (bool pad : { false, true }) with(pad ? "keys ui fields pad" : "keys ui fields", [pad] {
     sim_keys_ui(1);
+    the_mesh.getNodePrefs()->keyboard_type = pad;
     auto clear = [](const char* name) {
       pass(400, 20);
       shot(name);
@@ -575,30 +642,97 @@ TEST(LvglKeysUi, FieldsAboveTheLetters) {
     key(OK);
     pass(300, 20);
     clear("k-f-quick");
-    key(DOWN, 600); key(DOWN, 600);
-    pass(200, 20);
-    shot("k-f-words");
-    key(RIGHT);
-    pass(100, 20);
-    shot("k-f-words2");
-    EXPECT_TRUE(there("OK{temp}"));
+    if (pad) {
+      key(DOWN, 600); key(DOWN, 600);
+      pass(200, 20);
+      shot("k-f-words");
+      key(RIGHT);
+      pass(100, 20);
+      shot("k-f-words2");
+      EXPECT_TRUE(there("OK{temp}"));
+    }
     key(RETURN, 700);
     openScreen("bot");
     pass(300, 20);
     goTo("Reply"); key(OK);
     clear("k-f-bot");
-    key(DOWN, 600); key(DOWN, 600);
-    shot("k-f-bot1");
-    key(RETURN);
-    shot("k-f-bot2");
+    key(RETURN, 700);
     openScreen("chats");
     pass(300, 20);
-    goTo(" Add channel"); key(OK);
+    for (int i = 0; i < 4 && !there("Add channel"); i++) key(UP);   // in the options
+    goTo("Add channel"); key(OK);
     pass(300, 20);
     shot("k-f-chan0");
     key(OK);
     clear("k-f-channel");
   });
+}
+
+// The radio lent to something else (ui-lvgl/SdrScreen.h), on made-up air
+// (helpers/sdr/SdrFake.h).
+extern "C" void sim_sdr(int on);
+TEST(LvglKeysUi, FmAndSpectrum) {
+  for (bool polish : { false, true }) {
+    with(polish ? "keys ui sdr pl" : "keys ui sdr", [&] {
+      const std::string pre = polish ? "k-pl-" : "k-";
+      auto sdr = [](int k) { return split(hook("sdr"), ',')[k]; };   // TestCommands.h
+      inPolish(polish);
+      sim_keys_ui(1);
+      openScreen("home");
+      EXPECT_FALSE(there("FM")) << "not without the receiver";
+      sim_sdr(1);
+      openScreen("fm");
+      pass(300, 20);
+      shot((pre + "fm-scan").c_str());
+      whole();
+      pass(3000, 20);
+      EXPECT_EQ(sdr(9).substr(0, 1), "7") << "the first time it looks for the stations: " << hook("sdr");
+      EXPECT_TRUE(there("102.3")) << "the strongest";
+      EXPECT_TRUE(there("ESKA"));
+      whole();
+      shot((pre + "fm").c_str());
+      key(RIGHT);
+      EXPECT_EQ(sdr(1), "102400000") << "a step";
+      key(RIGHT, 600);
+      EXPECT_EQ(sdr(1), "102500000") << "held, not yet";
+      key(RIGHT, 1300);
+      EXPECT_EQ(sdr(1), "104900000") << "held: the next station";
+      key(UP);
+      EXPECT_TRUE(there("7"));
+      key(OK);
+      shot((pre + "fm-muted").c_str());
+      key(OK, 700);
+      shot((pre + "fm-options").c_str());
+      whole();
+      key(RETURN);
+      EXPECT_EQ(screen(), "fm");
+      key(RETURN);
+      EXPECT_EQ(sdr(0), "0") << "left: the mesh has its radio back";
+      EXPECT_EQ(screen(), "home");
+      openScreen("spectrum");
+      pass(3000, 20);
+      shot((pre + "spectrum").c_str());
+      whole();
+      EXPECT_EQ(sdr(0), "2") << "swept";
+      key(OK);
+      EXPECT_EQ(sdr(0), "1") << "listened to";
+      pass(2000, 20);
+      shot((pre + "spectrum-near").c_str());
+      whole();
+      key(OK, 700);
+      shot((pre + "spectrum-options").c_str());
+      whole();
+      key(RETURN);
+      power(200);                     // the screen off: nothing to look at
+      EXPECT_EQ(sdr(0), "1") << "but it can be heard";
+      power(200);
+      key(OK, 1300);
+      key(OK);                        // muted
+      power(200);
+      EXPECT_EQ(sdr(0), "0");
+      sim_sdr(0);
+    });
+  }
 }
 
 // With nobody at the keys a still screen isn't drawn over and over.
@@ -673,7 +807,8 @@ TEST(LvglCompass, Calibration) {
       pass(300, 20);
       shot((pre + "compass").c_str());
       const char* word = k == 2 ? "Kalibruj" : "Calibrate";
-      if (k) { goTo(word); key(OK); } else tap(word);
+      auto start = [&] { if (k) { key(OK, 700); goTo(word); key(OK); } else tap(word); };   // with keys it's in the options
+      start();
       pass(400, 20);
       ASSERT_TRUE(there("%")) << screen();
       shot((pre + "start").c_str());
@@ -699,7 +834,7 @@ TEST(LvglCompass, Calibration) {
       EXPECT_EQ(screen(), "compass");
       EXPECT_NE(cli("compass").find("heading 70"), std::string::npos) << cli("compass");
       shot((pre + "heading").c_str());
-      if (k) { goTo(word); key(OK); } else tap(word);
+      start();
       pass(400, 20);
       if (k) key(RETURN); else openScreen("compass");
       pass(300, 20);

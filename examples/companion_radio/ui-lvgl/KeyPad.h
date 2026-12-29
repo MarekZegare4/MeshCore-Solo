@@ -1,6 +1,7 @@
 #pragma once
-// Text written with the arrow keys and OK (keysUi(), Board.h), in place of the
-// touch keyboard's keys: two presses a letter, with nothing to travel over. The
+// Text written with the arrow keys and OK (keysUi(), Board.h) in two presses a
+// letter, with nothing to travel over: Settings > Keyboard > Type (padWanted(),
+// Keyboard.h); the other type is KeyGrid.h. The
 // first picks one of five groups of five, the second one of the five in it; the
 // five lie on the screen as the keys do on the device, OK at the left.
 //
@@ -69,18 +70,22 @@ static void padWord(lv_obj_t* ta, const char* word) {
   }
   if (s_pad_words_n < 16) s_pad_words[s_pad_words_n++] = word;
 }
-static bool padHasWords() { return s_pad_words_ta && s_pad_words_ta == lv_keyboard_get_textarea(s_pad); }
-
-static int height() { return keysUi() ? 146 : 124; }
+static bool hasWords(lv_obj_t* kbd) { return s_pad_words_ta && s_pad_words_ta == lv_keyboard_get_textarea(kbd); }
+static bool padHasWords() { return hasWords(s_pad); }
 
 static void padText(const char* low, char* out, size_t n) {
   if (s_pad_shift && s_pad_page <= PP_GRK) ::kbd::toUpperUtf8(low, out, n); else snprintf(out, n, "%s", low);
 }
 // The accents behind a letter: what the page left out, the letters of the
 // interface's own language, then the rest of its table.
+static void accents(const char* base, char* out, size_t n);
 static void padAccents(const char* base, char* out, size_t n) {
   out[0] = '\0';
   if (s_pad_page > PP_GRK) return;
+  accents(base, out, n);
+}
+static void accents(const char* base, char* out, size_t n) {
+  out[0] = '\0';
   auto more = [&](const char* list) {
     char one[8];
     for (int i = 0, k = ::kbd::utf8Len(list); i < k; i++) {
@@ -88,7 +93,7 @@ static void padAccents(const char* base, char* out, size_t n) {
       if (!strstr(out, one) && strlen(out) + strlen(one) < n) strcat(out, one);
     }
   };
-  for (const ::kbd::Variant& m : PAD_MORE) if (!strcmp(m.base, base)) more(m.variants);
+  if (padWanted()) for (const ::kbd::Variant& m : PAD_MORE) if (!strcmp(m.base, base)) more(m.variants);
   if (!base[1]) {
     const i18n::Lang* ui = i18n::byId(i18n::activeId());
     const uint8_t own = ::kbd::altResolve(::kbd::ALT_AUTO, ui && ui->id ? ui->code : nullptr);

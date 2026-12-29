@@ -101,7 +101,8 @@ void UITask::channelMenu(int idx) {
   };
   for (auto& b : btns) {
     if (b.act == A_READ && !unread) continue;
-    lv_obj_t* bt = barButton(acts, i18n::Join(b.sym, b.text), onChanAction, b.act);
+    lv_obj_t* bt = barButton(acts, i18n::Join(b.sym, b.text), onChanAction, b.act, false,
+                              b.act == A_PIN ? TR("Pin to Home") : b.act == A_DELETE ? TR("Delete") : nullptr);
     if (b.act == A_FAV) { s_fav_btn = bt; styleSelected(bt, chanctl::favourite(_prefs, idx)); }
   }
 }
