@@ -17,6 +17,8 @@
 
 #if HAS_SDR
 #include <helpers/sdr/SdrReceiver.h>
+#include <helpers/sensors/GpsSky.h>
+namespace gpsview { static GpsSky* sky(); }   // GpsScreen.h
 #if defined(SIM_PLATFORM)
   #include <helpers/sdr/SdrFake.h>
 #endif
@@ -108,6 +110,7 @@ static const char* fmtMhz(char* b, size_t n, uint32_t hz, int least) {   // no m
 
 static void ask(const sdr::Config& c) {
   s_hush = false;
+  if (s_on && (s_cfg.mode == sdr::AIR) != (c.mode == sdr::AIR)) s_ui->sdrStop();   // the chip's own modems, or its samples: from the start
   s_cfg = c;
   s_key_ms = millis();
   if (s_on) s_rx.set(c);
@@ -323,6 +326,19 @@ static void sdrSleepOption(lv_obj_t* body) {
 }
 static void sdrPaused(lv_obj_t* row) { label(row, i18n::Join(UI_SYMBOL_RADIO "  ", TR("Mesh paused")), THEME_FONT_SMALL, theme::TEXT_MUTED); }
 
+
+// What the GPS says the sea's level is over the ellipsoid here (some 40 m in
+// Poland), kept for when it's off: others tell their height from the latter.
+static float geoidM() {
+  static int kept = -1;
+  if (kept < 0) kept = lvport::nvs::getU8("mc_sdr", "geoid", 110);
+  const GpsSky* g = gpsview::sky();
+  if (g && g->geoid_m != 0) {
+    const int v = LV_CLAMP(1, (int)lroundf(g->geoid_m) + 110, 250);
+    if (abs(v - kept) > 1) { kept = v; lvport::nvs::putU8("mc_sdr", "geoid", v); }
+  }
+  return kept - 110;
+}
 
 // lo..hi as it was swept: `db` over the noise, Receiver::COLS of them (null:
 // not yet), its scale along the foot, what is tuned to (0: nothing) marked.

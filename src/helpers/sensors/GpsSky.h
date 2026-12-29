@@ -37,6 +37,7 @@ public:
   float    pdop = 0, hdop = 0, vdop = 0;   // 0 = unknown
   float    alt_m = 0;
   bool     alt_valid = false;
+  float    geoid_m = 0;         // GGA: the sea's level over the ellipsoid here, 0 not heard yet
   float    speed_kmh = 0, course_deg = 0;
   bool     rmc_valid = false;   // RMC status A
   uint8_t  utc_h = 0, utc_m = 0, utc_s = 0;
@@ -200,6 +201,7 @@ private:
       if (nf > 8 && f[8][0] && now - _gsa_ms > 3000) hdop = atof(f[8]);   // GSA's is finer
       alt_valid = nf > 9 && f[9][0] && fix_quality > 0;
       if (alt_valid) alt_m = atof(f[9]);
+      if (alt_valid && nf > 11 && f[11][0]) geoid_m = atof(f[11]);
       if (fix_quality > 0 && !ttff_ms) ttff_ms = now - start_ms + 1;
     } else if (!strcmp(type, "RMC")) {
       // time, status, lat, N, lon, E, speed (knots), course, date, ...

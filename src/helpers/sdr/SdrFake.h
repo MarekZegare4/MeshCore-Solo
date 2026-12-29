@@ -2,13 +2,14 @@
 // Made-up air for the simulator and the screens' tests: SdrReceiver.h's
 // receiver with a dozen stations and a few talkers, no sound.
 #include "SdrReceiver.h"
+#include <helpers/air/AirPack.h>
 #include <Arduino.h>
 
 namespace sdr {
 
 namespace fake {
 struct Tx { uint32_t hz; uint32_t width; uint8_t snr; const char* name; const char* text; };
-static const Tx AIR[] = {
+static const Tx ON_AIR[] = {
   { 88300000, 150000, 24, "DWOJKA", "" }, { 91000000, 150000, 21, "", "" },
   { 95200000, 150000, 34, "RADIO 4", "News at the top of the hour" },
   { 100300000, 150000, 35, "ZLOTE", "Golden hits all day long" }, { 102300000, 150000, 38, "ESKA", "Summer in the city - Hot 20" },
@@ -21,7 +22,7 @@ static const Tx AIR[] = {
 static uint32_t s_rand = 1;
 static float noise() { s_rand = s_rand * 1103515245u + 12345u; return (float)((s_rand >> 16) & 0x7FFF) / 32768.0f; }
 static Config s_cfg;
-static uint32_t s_since = 0, s_scan_ms = 0;
+static uint32_t s_since = 0, s_scan_ms = 0, s_air_ms = 0;
 static Station s_found[Receiver::STATIONS];
 static int s_n = 0;
 static const uint32_t SCAN_MS = 1500;
@@ -55,6 +56,46 @@ static uint32_t balloon(Sonde& out) {
   return n;
 }
 
+// In the air round 50.061 N 19.937 E: two circling, one passing by, a drone and
+// a take-off's weather; from the third minute somebody down on the ground.
+static bool aircraft(air::Report& out, float& rssi) {
+  using namespace air;
+  struct Who { uint32_t id; const char* name; bool adsl; int kind; float north, east, turn, drift_n, drift_e, alt, climb, every; };   // km, m/s
+  static const Who WHO[] = {
+    { 0x3D1A2B, "", true, 4, 2.1f, 1.7f, 160, 0, 0, 1450, 2.4f, 2 }, { 0x4891C3, "", true, 1, 5.2f, -7, 0, 6, 46, 940, 0, 2 },
+    { 0xA0B1C2, "", true, 11, -0.35f, 0.2f, 40, 0, 0, 290, 0, 2 },
+    { 0x110234, "Ola K", false, 1, -0.7f, -0.9f, 90, 0, 0, 780, 1.3f, 5 }, { 0x11077A, "Marek", false, 1, 1.2f, -2.4f, 0, -7, 5, 1120, -1.1f, 5 },
+    { 0x011F03, "Che\xC5\x82m", false, 90, -3.1f, 1.4f, 0, 0, 0, 0, 0, 20 }, { 0x1105EE, "Tomek", false, 91, 1.9f, 2.6f, 0, 0, 0, 0, 0, 10 },
+  };
+  static uint32_t next[7], named[7];
+  const uint32_t now = millis();
+  if (s_cfg.mode != AIR || now - s_since < 150 || now - s_air_ms < 1500) return false;
+  for (int i = 0; i < 7; i++) {
+    const Who& w = WHO[i];
+    if (w.adsl != s_cfg.adsl || (int32_t)(now - next[i]) < 0 || (w.kind == 91 && now - s_air_ms < 120000)) continue;
+    next[i] = now + (uint32_t)(w.every * 1000);
+    const float t = fmodf((now - s_air_ms) / 1000.0f, 280), a = t * 12 / (w.turn ? w.turn : 1);
+    Report r;
+    blank(r);
+    r.id = w.id;
+    r.placed = true;
+    const float n = w.north * 1000 + (w.turn ? w.turn * cosf(a) : w.drift_n * t), e = w.east * 1000 + (w.turn ? w.turn * sinf(a) : w.drift_e * t);
+    r.lat = (int32_t)lround(50061430 + n / 111320.0 * 1e6);
+    r.lon = (int32_t)lround(19936580 + e / 71450.0 * 1e6);
+    r.alt = (int32_t)(w.alt + w.climb * t);
+    r.climb = w.climb;
+    r.speed = w.turn ? 12 : hypotf(w.drift_n, w.drift_e);
+    r.track = (int16_t)fmodf((w.turn ? a + (float)M_PI / 2 : atan2f(w.drift_e, w.drift_n)) * 180 / (float)M_PI + 360, 360);
+    rssi = -88 - i * 4;
+    uint8_t b[Adsl::HALVES];
+    if (w.adsl) { pack::adsl(r, 6, w.kind, b); return Adsl::read(b, sizeof(b), out); }
+    if (named[i] != s_air_ms) { named[i] = s_air_ms; next[i] = now; return Fanet::read(b, pack::fanetName(w.id, w.name, b), out); }
+    r.celsius = 4.5f; r.wind = 4.2f; r.gust = 7.5f; r.wind_from = 290;
+    return Fanet::read(b, w.kind == 90 ? pack::fanetStation(r, b) : w.kind == 91 ? pack::fanetGround(r, 14, b) : pack::fanetFlying(r, w.kind, b), out);
+  }
+  return false;
+}
+
 // On PMR446 and in the 2 m band somebody talks now and then; the rest is always there.
 static bool on(const Tx& t) {
   const uint32_t s = millis() / 1000 % 24;
@@ -65,7 +106,7 @@ static bool on(const Tx& t) {
 static float at(uint32_t lo, float per, int c) {   // dB over the noise in a column
   const float f = lo + per * (c + 0.5f);
   float top = 0;
-  for (const Tx& t : AIR) {
+  for (const Tx& t : ON_AIR) {
     if (!on(t)) continue;
     float d = fabsf(f - t.hz) - per * 0.5f;
     if (d < 0) d = 0;
@@ -78,7 +119,7 @@ static float at(uint32_t lo, float per, int c) {   // dB over the noise in a col
 
 struct Receiver::Work {};
 
-inline bool Receiver::begin(const Config& c) { static Work w; _w = &w; set(c); return true; }
+inline bool Receiver::begin(const Config& c) { static Work w; _w = &w; fake::s_air_ms = millis() | 1; set(c); return true; }
 inline void Receiver::end() { _w = nullptr; _state = OFF; }
 inline bool Receiver::giveBack() { return true; }
 inline void Receiver::set(const Config& c) {
@@ -94,7 +135,7 @@ inline uint32_t Receiver::spectrum(float* db) {
     _progress = (int)((now - s_scan_ms) * 100 / SCAN_MS);
     if (now - s_scan_ms >= SCAN_MS) {
       s_n = 0;
-      for (const Tx& t : AIR) if (t.name) { s_found[s_n] = { t.hz, t.snr, "" }; snprintf(s_found[s_n].name, 9, "%s", t.name); s_n++; }
+      for (const Tx& t : ON_AIR) if (t.name) { s_found[s_n] = { t.hz, t.snr, "" }; snprintf(s_found[s_n].name, 9, "%s", t.name); s_n++; }
       _state = LISTENING;
     }
   }
@@ -110,7 +151,7 @@ inline void Receiver::rds(char name[9], char text[65]) {
   name[0] = text[0] = '\0';
   _snr = fake::at(fake::s_cfg.hz - 500, 1000, 0);
   if (millis() - fake::s_since < 300) return;
-  for (const fake::Tx& t : fake::AIR) if (t.name && t.hz == fake::s_cfg.hz) { snprintf(name, 9, "%s", t.name); snprintf(text, 65, "%s", t.text); }
+  for (const fake::Tx& t : fake::ON_AIR) if (t.name && t.hz == fake::s_cfg.hz) { snprintf(name, 9, "%s", t.name); snprintf(text, 65, "%s", t.text); }
 }
 inline void Receiver::known(const Station* s, int n) { memcpy(fake::s_found, s, n * sizeof(Station)); fake::s_n = n; }
 inline int Receiver::stations(Station* out, int max) {
@@ -119,6 +160,7 @@ inline int Receiver::stations(Station* out, int max) {
   return n;
 }
 inline uint32_t Receiver::sonde(Sonde& out) { return fake::balloon(out); }
+inline bool Receiver::aircraft(air::Report& out, float& rssi) { return fake::aircraft(out, rssi); }
 inline int Receiver::audio(int16_t*, int) { return 0; }
 
 }  // namespace sdr

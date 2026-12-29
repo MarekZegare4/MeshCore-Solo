@@ -163,4 +163,38 @@ class CustomLR2021 : public LR2021 {
 
 
     uint8_t getSpreadingFactor() const { return spreadingFactor; }
+
+    // To listen to others than the mesh, without the reset begin() makes. Back
+    // to it: begin() again. A FSK packet is always `bytes` long, unchecked.
+    int16_t hearFsk(float mhz, uint32_t bps, uint32_t dev_hz, const uint8_t* sync, uint8_t sync_len, uint8_t bytes) {
+      int16_t e = standby();
+      if (!e) e = setPacketType(RADIOLIB_LR2021_PACKET_TYPE_GFSK);
+      if (!e) e = setFrequency(mhz);
+      bitRate = bps;
+      frequencyDev = dev_hz;
+      pulseShape = RADIOLIB_LR2021_GFSK_BPSK_FLRC_OOK_SHAPING_GAUSS_BT_0_5;
+      rxBandwidth = RADIOLIB_LR2021_GFSK_OOK_RX_BW_238_1;
+      if (!e) e = setGfskModulationParams(bitRate, pulseShape, rxBandwidth, frequencyDev);
+      preambleLengthGFSK = 16;
+      preambleDetLength = 8;
+      addrComp = 0;
+      packetType = RADIOLIB_LR2021_GFSK_OOK_PACKET_FORMAT_FIXED;
+      implicitLen = bytes;
+      crcTypeGFSK = RADIOLIB_LR2021_GFSK_OOK_CRC_OFF;
+      whitening = 0;
+      if (!e) e = setGfskSyncword(sync, sync_len, true);
+      return e ? e : startReceive();   // which sends the packet's shape
+    }
+    int16_t hearLora(float mhz, float khz, uint8_t sf, uint8_t sync) {
+      int16_t e = standby();
+      if (!e) e = setPacketType(RADIOLIB_LR2021_PACKET_TYPE_LORA);
+      if (!e) e = setFrequency(mhz);
+      if (!e) e = setBandwidth(khz);
+      if (!e) e = setSpreadingFactor(sf);
+      if (!e) e = setCodingRate(5);
+      if (!e) e = setSyncWord(sync);
+      if (!e) e = setPreambleLength(8);
+      if (!e) e = setCRC(2);
+      return e ? e : startReceive();
+    }
 };

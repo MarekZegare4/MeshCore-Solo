@@ -11,7 +11,7 @@ using namespace sdr;
 
 namespace {
 const ChannelScan::Band PMR = { 446000000, 446200000, 446006250, 12500, NFM };
-const ChannelScan::Band AIR = { 118000000, 137000000, 118000000, 25000 / 3.0f, AM };
+const ChannelScan::Band AIRBAND = { 118000000, 137000000, 118000000, 25000 / 3.0f, AM };
 
 struct Tx { uint32_t hz; float snr; std::function<bool(uint32_t)> on; float level = 0.2f; };
 struct World {
@@ -59,7 +59,7 @@ const auto ALWAYS = [](uint32_t) { return true; };
 }  // namespace
 
 TEST(Scan, NoiseIsNobody) {
-  for (const auto& b : { PMR, AIR }) { World w; w.start(b); w.run(120000); EXPECT_TRUE(w.stops.empty()) << b.lo; }
+  for (const auto& b : { PMR, AIRBAND }) { World w; w.start(b); w.run(120000); EXPECT_TRUE(w.stops.empty()) << b.lo; }
 }
 TEST(Scan, StopsWhileSomebodyTalksThenGoesOn) {
   World w;
@@ -78,7 +78,7 @@ TEST(Scan, StopsWhileSomebodyTalksThenGoesOn) {
 TEST(Scan, OnTheAirbandsChannels) {
   World w;
   w.air = { { 121508333, 25, between(3000, 12000) } };
-  w.start(AIR);
+  w.start(AIRBAND);
   w.run(8000);
   ASSERT_TRUE(w.scan.heard());
   EXPECT_NEAR(w.scan.hz(), 121508333, 2);

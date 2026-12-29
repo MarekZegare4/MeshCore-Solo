@@ -853,6 +853,73 @@ TEST(LvglKeysUi, Scanner) {
   }
 }
 
+// Air traffic (ui-lvgl/AirScreen.h): the made-up air's gliders, paragliders, a
+// drone, a take-off's weather, and after two minutes somebody who calls for help.
+TEST(LvglKeysUi, AirTraffic) {
+  for (bool polish : { false, true }) {
+    with(polish ? "keys ui air pl" : "keys ui air", [&] {
+      const std::string pre = polish ? "k-pl-air" : "k-air";
+      auto awake = [&](int s) { for (; s > 0; s -= 9) { pass(9000, 40); hook("screen on"); } };
+      inPolish(polish);
+      sim_keys_ui(1);
+      hook("fakegps 50.061430,19.936580,219");
+      sim_sdr(1);
+      openScreen("air");
+      pass(600, 20);
+      EXPECT_TRUE(there(polish ? "nikogo" : "Nobody"));
+      shot((pre + "-none").c_str());
+      whole();
+      awake(20);
+      EXPECT_TRUE(there("A0B1C2")) << "the nearest";
+      shot((pre + "-near").c_str());
+      whole();
+      key(RIGHT);
+      EXPECT_TRUE(there("Ola K"));
+      shot((pre + "-para").c_str());
+      whole();
+      awake(30);
+      EXPECT_TRUE(there("Ola K")) << "whoever is picked stays";
+      for (int i = 0; i < 8 && !there("Che\xC5\x82m"); i++) key(RIGHT);
+      EXPECT_TRUE(there("Che\xC5\x82m"));
+      shot((pre + "-station").c_str());
+      whole();
+      key(DOWN);
+      shot((pre + "-farther").c_str());
+      key(UP); key(UP); key(UP);
+      shot((pre + "-closer").c_str());
+      whole();
+      awake(90);
+      EXPECT_TRUE(there("Tomek")) << "picked by itself";
+      shot((pre + "-help").c_str());
+      whole();
+      key(OK, 700);
+      shot((pre + "-options").c_str());
+      whole();
+      key(RETURN);
+      key(OK);
+      EXPECT_EQ(screen(), "map");
+      pass(4000, 20);
+      shot((pre + "-map").c_str());
+      EXPECT_EQ(split(hook("sdr"), ',')[0].back(), '1') << "heard on, behind the map";
+      key(RETURN);
+      EXPECT_EQ(screen(), "air");
+      power(200);
+      const int before = std::stoi(split(hook("sdr air"), ',')[1]);
+      pass(20000, 40);
+      EXPECT_GT(std::stoi(split(hook("sdr air"), ',')[1]), before) << "with the screen off too";
+      power(200);
+      key(OK, 1300);
+      hook("fakegps off");
+      pass(1000, 20);
+      shot((pre + "-nogps").c_str());
+      key(RETURN);
+      EXPECT_EQ(screen(), "home");
+      EXPECT_EQ(split(hook("sdr"), ',')[0].back(), '0');
+      sim_sdr(0);
+    });
+  }
+}
+
 // With nobody at the keys a still screen isn't drawn over and over.
 TEST(LvglKeysUi, StillScreensRest) {
   with("keys ui still", [] {

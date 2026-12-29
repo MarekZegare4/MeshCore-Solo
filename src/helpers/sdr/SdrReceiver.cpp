@@ -655,8 +655,18 @@ static void release(Work* w) {
 }
 
 bool Receiver::begin(const Config& c) {
-  if (_w) { set(c); return true; }
+  if (_w || _air) { set(c); return true; }
   if (_starting) return false;
+  if (c.mode == AIR) {
+    if (!air_chip_take()) return false;
+    _stats = {};
+    _air = true;
+    _adsl = c.adsl;
+    if (tuneAir(c)) return true;
+    end();
+    giveBack();
+    return false;
+  }
   void* mem = heap_caps_calloc(1, sizeof(Work), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   _stats = {};
   if (!mem) { _stats.err = NO_MEMORY; return false; }
@@ -714,6 +724,7 @@ bool Receiver::begin(const Config& c) {
 }
 
 void Receiver::end() {
+  if (_air) { _air = false; startBack(); return; }
   Work* w = _w;
   if (!w) return;
   _w = nullptr;                        // audio() is out within a buffer: the player was stopped first
@@ -722,6 +733,9 @@ void Receiver::end() {
   xSemaphoreTake(w->done, portMAX_DELAY);
   vTaskDelay(pdMS_TO_TICKS(20));
   release(w);
+  startBack();
+}
+void Receiver::startBack() {
   _state = OFF;
   sdr_chip_reset();
   _started = false;
@@ -745,7 +759,23 @@ bool Receiver::giveBack() {
   return _started;
 }
 
+// The chip's own modems: no tasks, the loop asks for what came (aircraft()).
+bool Receiver::tuneAir(const Config& c) {
+  _stats.err = air_chip_hear(c.adsl);
+  _state = _stats.err ? FAILED : LISTENING;
+  return !_stats.err;
+}
+bool Receiver::aircraft(air::Report& out, float& rssi) {
+  if (!_air || _state != LISTENING) return false;
+  uint8_t b[256];
+  const int n = air_chip_read(b, sizeof(b), rssi);
+  if (n <= 0) return false;
+  _stats.late++;                       // came at all, readable or not
+  return _adsl ? air::Adsl::read(b, n, out) : air::Fanet::read(b, n, out);
+}
+
 void Receiver::set(const Config& c) {
+  if (_air) { _adsl = c.adsl; tuneAir(c); return; }
   if (!_w) return;
   xSemaphoreTake(_w->lock, portMAX_DELAY);
   _w->cfg = c;

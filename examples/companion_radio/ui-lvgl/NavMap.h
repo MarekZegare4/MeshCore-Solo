@@ -411,6 +411,7 @@ void UITask::rebuildNavMarkers() {
 
 #if HAS_SDR
   sondeMarks();
+  airMarks();
 #endif
   navTrailSync();
 }

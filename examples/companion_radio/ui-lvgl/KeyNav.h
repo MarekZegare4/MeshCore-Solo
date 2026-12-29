@@ -553,7 +553,7 @@ static void mapHints() {
 
 #if HAS_SDR
 // On the FM radio, the spectrum (SdrScreen.h) the balloons (SondeScreen.h) and the scanner (ScanScreen.h).
-static void sdrHints(bool fm, bool balloon, bool scan) {
+static void sdrHints(bool fm, bool balloon, bool scan, bool aircraft) {
   static uint32_t at = 0;
   const uint32_t now = millis();
   if (s_hints && !lv_obj_is_hidden(s_hints) && now - at < 120) return;
@@ -565,6 +565,14 @@ static void sdrHints(bool fm, bool balloon, bool scan) {
     hintSet(0, "OK", !heard ? TR("options") : scanview::s_scan.holding() ? TR("go on") : TR("stay"));
     if (now / 3000 & 1) hintSet(1, LV_SYMBOL_UP LV_SYMBOL_DOWN, TR("volume"));
     else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, heard ? TR("next one") : TR("band"));
+    hintSet(2, LV_SYMBOL_NEW_LINE, TR("back"));
+    hintsShow();
+    return;
+  }
+  if (aircraft) {
+    hintSet(0, "OK", airview::picked() ? TR("map") : TR("options"));
+    if (now / 3000 & 1) hintSet(1, LV_SYMBOL_UP LV_SYMBOL_DOWN, TR("zoom"));
+    else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, TR("others"));
     hintSet(2, LV_SYMBOL_NEW_LINE, TR("back"));
     hintsShow();
     return;
@@ -778,7 +786,7 @@ void UITask::pollKeys() {
 #if HAS_SDR
   if (sdr) {
     s_cur.obj = nullptr;
-    keynav::sdrHints(_screen == SCR_FM, _screen == SCR_SONDE, _screen == SCR_SCAN);
+    keynav::sdrHints(_screen == SCR_FM, _screen == SCR_SONDE, _screen == SCR_SCAN, _screen == SCR_AIR);
     frameHide();
     sdrKeys(held, down, up, now);
     swallow = held && !sdrKeysOn(findRoot());

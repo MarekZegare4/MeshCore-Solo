@@ -2052,9 +2052,9 @@ def t_receiver(d, out):
     """The mesh's radio lent to the FM radio and the spectrum (HAS_SDR), three
     times over: listening keeps up with the samples, a sweep comes round (the
     weather balloons' band too, what stands out in it listened to), the
-    scanner stops at a broadcast station, and
-    on the home page the mesh has its radio back, its settings as they were
-    and the noise floor measured anew. Receives only."""
+    scanner stops at a broadcast station, aircraft are listened for by both
+    modems, and on the home page the mesh has its radio back, its settings as
+    they were and the noise floor measured anew. Receives only."""
     need_hooks(d)
     if not d.knows("sdr"):
         raise Skip("no receiver in this build")
@@ -2112,6 +2112,20 @@ def t_receiver(d, out):
         d.cli.run("idle home")
         time.sleep(1.5)
         check(receiver_state(d)["state"] == 0, "the radio isn't back after the balloons")
+        # Air traffic: the chip's own modems, one and the other in turns.
+        d.cli.run("screen on")
+        check(d.cli.run("idle air") == "OK", "air traffic refused")
+        turns, end = set(), time.time() + 7
+        while time.time() < end and len(turns) < 2:
+            v = d.cli.get("sdr air").split("|")[0].split(",")
+            check(v[4] == "0", f"the modem refused a setting: {v}")
+            if receiver_state(d)["state"]:
+                turns.add(v[0])
+            time.sleep(0.3)
+        check(turns == {"0", "1"}, f"ADS-L and FANET don't take turns: {turns}")
+        d.cli.run("idle home")
+        time.sleep(1.5)
+        check(receiver_state(d)["state"] == 0, "the radio isn't back after air traffic")
     finally:
         d.cli.run("idle home")
     check(d.cli.get("get radio") == radio, "the mesh's radio settings changed")

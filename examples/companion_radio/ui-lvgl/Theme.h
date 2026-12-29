@@ -108,6 +108,7 @@ namespace theme {
   #define UI_SYMBOL_SUN     "\xEF\x86\x85"   // U+F185, quick panel: brightness
   #define UI_SYMBOL_AREA    "\xEF\x87\xBE"   // U+F1FE, Spectrum (ui_icons_28 only)
   #define UI_SYMBOL_CHUTE   "\xEF\x93\x8D"   // U+F4CD, Weather balloons (ui_icons_28 only)
+  #define UI_SYMBOL_PLANE   "\xEF\x81\xB2"   // U+F072, Air traffic (ui_icons_28 only)
   #define UI_SYMBOL_DISH    "\xEF\x9F\x80"   // U+F7C0, Scanner (ui_icons_28 only)
   #define UI_SYMBOL_BULB    "\xEF\x83\xAB"   // U+F0EB, Flashlight
 

@@ -10,6 +10,7 @@
 // SdrReceiver.cpp is the real one; the simulator has made-up air (SdrFake.h).
 #include "SdrDsp.h"
 #include "Rs41.h"
+#include <helpers/air/AirTraffic.h>
 #if defined(ESP32)
 extern "C" {
 #include <lr2021_iq_dev.h>
@@ -34,6 +35,7 @@ struct Config {
   Mode mode = WFM;
   uint8_t gain = 0;        // 0: the chip's own choice, 1..13
   uint8_t squelch = 0;     // narrow modes: dB over the noise to be heard, 0 always
+  bool adsl = true;        // AIR: ADS-L, else FANET
 };
 
 struct Station {
@@ -75,6 +77,7 @@ public:
   bool pilot() const { return _pilot; }
   void rds(char name[9], char text[65]);
   uint32_t sonde(Sonde& out);          // mode RS41: how many frames came, and the last one
+  bool aircraft(air::Report& out, float& rssi);   // mode AIR: one more packet, on every pass of the loop
   int stations(Station* out, int max); // the last scan's, by frequency
   void known(const Station* s, int n); // ... or one's before this start
   int audio(int16_t* out, int n);      // for the player (genericBuzzer::stream)
@@ -103,6 +106,10 @@ private:
   Work* _w = nullptr;
   volatile bool _starting = false, _started = false;
   static void startTask(void* arg);
+  bool _adsl = true;
+  bool _air = false;                   // begun as AIR, which it can't be turned into or out of
+  bool tuneAir(const Config& c);
+  void startBack();
 };
 
 #if defined(ESP32)
@@ -119,6 +126,10 @@ struct Chip {
 #if defined(ESP32)
 // The variant's: the bus and the chip off the mesh's driver, and back on it.
 bool sdr_chip_take(sdr::Chip& chip);
+// ... or only lent, the bus and the driver as they are: 868.2 MHz for ADS-L or FANET; an error or 0.
+bool air_chip_take();
+int air_chip_hear(bool adsl);
+int air_chip_read(uint8_t* b, int max, float& rssi);   // a packet's bytes, 0 none
 void sdr_chip_reset();       // done with it
 bool sdr_chip_start();       // set up by the mesh's driver again; on any task: only waiting and the chip's own bus
 void sdr_chip_back();        // ... which has it from here on

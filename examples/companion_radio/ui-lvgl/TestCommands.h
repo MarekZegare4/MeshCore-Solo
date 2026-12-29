@@ -16,8 +16,8 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
   if (!strcmp(command, "ui")) {
     static const char* const NAMES[] = { "home", "chats", "contacts", "thread", "settings", "nearby", "node", "map",
       "wifi", "settings-page", "clock", "radio", "channel", "admin", "bot", "diag", "compass", "scopes", "repeater",
-      "melody", "quick", "admin-pick", "ota", "storage", "gps", "battery", "route", "route-pick", "gallery", "sos", "backup", "compass-cal", "fm", "spectrum", "sonde", "scan" };
-    static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == SCR_SCAN + 1, "a name for each Screen");
+      "melody", "quick", "admin-pick", "ota", "storage", "gps", "battery", "route", "route-pick", "gallery", "sos", "backup", "compass-cal", "fm", "spectrum", "sonde", "scan", "air" };
+    static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == SCR_AIR + 1, "a name for each Screen");
     const char* toast = _toast && !lv_obj_is_hidden(_toast) ? lv_label_get_text(lv_obj_get_child(_toast, 0)) : "-";
     snprintf(reply, n, "> %s|%s|%d|%s|%u", _screen < sizeof(NAMES) / sizeof(NAMES[0]) ? NAMES[_screen] : "?", toast,
              locked() ? 1 : 0, _display && _display->isOn() ? "on" : "off", (unsigned)_toast_seq);
@@ -57,6 +57,13 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     using namespace scanview;
     int k = snprintf(reply, n, "> %d,%lu,%d,%.3f,%.0f", s_scan.phase(), (unsigned long)s_scan.hz(), s_scan.heard() ? 1 : 0, tuner::s_rx.level(), tuner::s_rx.snr());
     for (int i = 0; i < s_hit_n && k < n - 12; i++) k += snprintf(reply + k, n - k, "|%lu", (unsigned long)s_hit[i].hz);
+    return true;
+  }
+  // "sdr air": "> <ADS-L now>,<ADS-L read>,<FANET read>,<packets>,<error>|<id>:<kind>...".
+  if (!strcmp(command, "sdr air")) {
+    using namespace airview;
+    int k = snprintf(reply, n, "> %d,%lu,%lu,%lu,%d", s_turns.adsl() ? 1 : 0, (unsigned long)s_packets[1], (unsigned long)s_packets[0], (unsigned long)tuner::s_rx.stats().late, tuner::s_rx.stats().err);
+    for (int i = 0; i < s_t.count() && k < n - 14; i++) k += snprintf(reply + k, n - k, "|%06lX:%d", (unsigned long)s_t.at(i).is.id, s_t.at(i).is.kind);
     return true;
   }
   if (!strcmp(command, "sdr sonde")) {

@@ -42,12 +42,13 @@ static const App APP_LIST[] = {
   { 'W', UI_SYMBOL_AREA,     TRN("Spectrum"),    onOpenSpectrum,  false },
   { 'Z', UI_SYMBOL_CHUTE,    TRN("Weather balloons"), onOpenSonde, false },
   { 'Y', UI_SYMBOL_DISH,     TRN("Scanner"),     onOpenScan,      false },
+  { 'T', UI_SYMBOL_PLANE,    TRN("Air traffic"), onOpenAir,       false },
 #endif
   { 'O', LV_SYMBOL_WARNING,  TRN("SOS"),         onOpenSos,       false },
 };
 static const int APPS_ALL = sizeof(APP_LIST) / sizeof(APP_LIST[0]);
 #if HAS_SDR && defined(SIM_PLATFORM)   // the simulator's boards don't all have the receiver
-#define APP_COUNT (APPS_ALL - (hasSdr() ? 0 : 4))
+#define APP_COUNT (APPS_ALL - (hasSdr() ? 0 : 5))
 #else
 static const int APP_COUNT = APPS_ALL;
 #endif
@@ -65,7 +66,7 @@ static bool s_edit = false;   // Home's apps being arranged (every app shown, hi
 static int appById(char c) {
   c = toupper((unsigned char)c);
 #if HAS_SDR
-  if (!hasSdr() && (c == 'F' || c == 'W' || c == 'Z' || c == 'Y')) return -1;
+  if (!hasSdr() && (c == 'F' || c == 'W' || c == 'Z' || c == 'Y' || c == 'T')) return -1;
 #endif
   for (int i = 0; i < APPS_ALL; i++) if (APP_LIST[i].id == c) return i;
   return -1;

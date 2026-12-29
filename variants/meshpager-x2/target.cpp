@@ -118,6 +118,18 @@ bool sdr_chip_take(sdr::Chip& chip) {
   return true;
 }
 
+bool air_chip_take() { return radio_driver.lend(); }
+int air_chip_hear(bool adsl) {
+  return adsl ? radio.hearFsk(868.2f, 100000, 50000, air::Adsl::sync(), 5, air::Adsl::HALVES) : radio.hearLora(868.2f, 250, 7, 0xF1);
+}
+int air_chip_read(uint8_t* b, int max, float& rssi) {
+  if (!digitalRead(P_LORA_DIO_1)) return 0;
+  const int n = (int)radio.getPacketLength();
+  rssi = radio.getRSSI();
+  const int e = radio.readData(b, n < max ? n : max);
+  return e ? 0 : n < max ? n : max;    // damaged: not looked at
+}
+
 void sdr_chip_reset() {
   board.holdRadioReset(true);
   delay(5);

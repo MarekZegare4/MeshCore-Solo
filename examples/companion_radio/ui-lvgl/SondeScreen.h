@@ -94,7 +94,8 @@ static void trackAdd(Heard& h, uint32_t now) {
 }
 
 // A frame came; which balloon's, -1: not known (its name was in a damaged part).
-static int heard(const sdr::Sonde& s, uint32_t now, float ground) {
+static int heard(sdr::Sonde s, uint32_t now, float ground) {
+  s.fix.alt -= geoidM();           // over the sea, as everything else's
   int k = -1;
   for (int i = 0; i < s_n; i++) if (s.fix.serial[0] ? !strcmp(s_h[i].last.fix.serial, s.fix.serial) : following(s_h[i])) k = i;
   if (k < 0 && !s.fix.serial[0]) return -1;

@@ -16,7 +16,8 @@ namespace sdr {
 static const int RATE = 250000;        // pairs a second
 static const int AUDIO_RATE = 16000;   // what the player takes (helpers/ui/buzzer.cpp)
 
-enum Mode : uint8_t { WFM, NFM, AM, MODES, RS41 };   // the last one: weather balloons (Rs41.h), without sound
+// Past MODES, without sound: RS41 weather balloons (Rs41.h); AIR aircraft, by the chip's own modems (helpers/air).
+enum Mode : uint8_t { WFM, NFM, AM, MODES, RS41, AIR };
 
 struct Cplx { float re, im; };
 

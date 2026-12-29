@@ -394,7 +394,7 @@ In development. No touch panel; seven buttons:
   held shows its accents, back deletes, back held closes the keyboard.
   Settings › Keyboard › **Type** has the other kind, **Two presses**: a group
   of letters, then a letter in it.
-- **FM radio, Spectrum, Scanner and Weather balloons**: see [Tools](./tools.md#fm-radio-spectrum-scanner-and-weather-balloons).
+- **FM radio, Spectrum, Scanner, Weather balloons and Air traffic**: see [Tools](./tools.md#fm-radio-spectrum-scanner-weather-balloons-and-air-traffic).
 
 ## Build flags
 

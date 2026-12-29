@@ -340,7 +340,7 @@ when you leave. Not on e-ink, which gives no light.
 > previous, tap for its name, **Delete** and close. **Trails** lists the saved
 > trails; tap one to open it on the map with Load, GPX and Delete.
 
-## FM radio, Spectrum, Scanner and Weather balloons
+## FM radio, Spectrum, Scanner, Weather balloons and Air traffic
 
 > [!NOTE]
 > **MeshPager X2 only.** Its radio can also be listened with. There is one
@@ -382,8 +382,26 @@ on to looking for others. OK held: navigate to the landing place (it is kept
 up to date while you go), save it as a waypoint, look for others, gain and the
 sleep timer. It listens on with the screen off. High balloons carry a hundred
 kilometres and more to a 400 MHz antenna; the mesh's own hears them less far.
-The height is over the GPS ellipsoid, some 40 m more in Poland than on a map.
 Other makes of sonde aren't read, and a military one hides its position.
+
+**Air traffic** shows who flies near you and says so on 868.2 MHz (Europe):
+gliders, ultralights and drones with ADS-L, the open protocol of the EU's
+aviation agency, and paragliders and hang gliders with FANET (Skytraxx, XC
+Tracer and others), with their names, people on the ground and the weather
+stations some take-offs have. You are in the middle of a radar, north up, with
+a small wedge where you look; an arrow is somebody flying, dots behind it where
+they were, a dot at the edge somebody farther, a circle a weather station with
+the arrow where the wind blows to. Beside it whoever is picked: how high over
+or under you, how far and which way, climb and speed; for a station the wind,
+its gusts and the temperature. The nearest is picked until you choose with Left
+/ Right; Up / Down shows less or more round you. OK opens the map with
+everybody on it. OK held: navigate to the one picked (kept up to date), the
+range, listening to one protocol only and the sleep timer. Both take turns, so
+somebody new shows within some fifteen seconds. A call for help comes up by
+itself, with a sound. It listens on with the screen off.
+It needs your position (GPS) for the radar. **It isn't a collision warning**,
+and an empty radar isn't an empty sky: FLARM's own protocol is encrypted and
+isn't read, and neither are the transponders of airliners (1090 MHz).
 
 What you may listen to depends on your country's law. The antenna is made for
 the mesh's band: elsewhere only strong signals come through.

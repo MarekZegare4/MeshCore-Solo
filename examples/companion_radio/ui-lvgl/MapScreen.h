@@ -217,7 +217,7 @@ static void fillAroundMap(lv_event_t* e) {
 // or the weather balloon (MK_SONDE, SondeScreen.h).
 // layoutMapMarks() fills the placement (dot centre, name pill) from the view;
 // the layer's draw callback paints it; a tap is hit-tested by hitMark().
-enum : uint8_t { MK_NODE, MK_WAYPOINT, MK_LIVE, MK_SONDE };
+enum : uint8_t { MK_NODE, MK_WAYPOINT, MK_LIVE, MK_SONDE, MK_AIR };
 static const int MARK_NAME = 31;
 struct Mark {
   int32_t lat_e6, lon_e6; int idx; uint8_t kind; uint32_t col, text_hash;
@@ -1617,6 +1617,7 @@ void UITask::mapOpenMarker(int idx) {
   if (m.kind == mapview::MK_WAYPOINT) { navWaypointMenu(m.idx); return; }
 #if HAS_SDR
   if (m.kind == mapview::MK_SONDE) { sondeMark(m.idx); return; }
+  if (m.kind == mapview::MK_AIR) { airMark(m.idx); return; }
 #endif
   if (m.kind == mapview::MK_LIVE) { navPick(navmap::code(navmap::T_LIVE, m.idx)); return; }
   openNode(m.idx);
