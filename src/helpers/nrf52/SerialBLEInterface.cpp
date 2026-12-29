@@ -15,7 +15,11 @@
 // Connection parameters (units: interval=1.25ms, timeout=10ms)
 #define BLE_MIN_CONN_INTERVAL      12     // 15ms
 #define BLE_MAX_CONN_INTERVAL      24     // 30ms
+#if defined(GAT562_T9)
+#define BLE_SLAVE_LATENCY          0      // this board drops the link (0x08) at latency 4
+#else
 #define BLE_SLAVE_LATENCY          4
+#endif
 #define BLE_CONN_SUP_TIMEOUT       200    // 2000ms
 
 // Advertising parameters

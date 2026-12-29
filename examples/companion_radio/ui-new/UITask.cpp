@@ -143,6 +143,10 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
   _kb.input_mode_hint = "Ctl";
   _kb.hide_keyboard_grid = true;
 #endif
+#if defined(GAT562_T9)
+  _t9_keypad.begin();
+  _kb.hw_t9 = _kb.hide_keyboard_grid = _t9_keypad.ready();
+#endif
   if (node_prefs) battery::useCurve(node_prefs->batt_curve_mv);   // Settings > Battery curve
   uint32_t aoff = autoOffMillis();
   _auto_off = millis() + (aoff > 0 ? aoff : AUTO_OFF_MILLIS);
@@ -1571,6 +1575,32 @@ void UITask::handleSimpsonKeypadKey(uint8_t key) {
 }
 #endif
 
+#if defined(GAT562_T9)
+void UITask::pollT9Keypad() {
+  const int8_t ev = _t9_keypad.poll();
+  _kb.hw_t9 = _kb.hide_keyboard_grid = _t9_keypad.ready();
+  if (ev == T9_EV_NONE) return;
+  // A key that only woke the display does nothing else.
+  if (checkDisplayOn(KEY_ENTER) == 0 || (_locked && !_unlock_kb)) return;
+  const uint32_t auto_off = autoOffMillis();
+  if (auto_off > 0) _auto_off = millis() + auto_off;
+
+  if (ev == T9_EV_DEL_LONG) {
+    enqueueKey(KEY_CANCEL);
+  } else if (ev == T9_EV_DEL) {
+    if (!_kb.isVisible()) enqueueKey(KEY_CANCEL);
+    else if (_unlock_kb) handleUnlockKey(0x08);
+    else _kb.backspaceTyped();
+  } else if (_unlock_kb && _kb.isPin()) {
+    if (ev <= 8) handleUnlockKey((char)('1' + ev));
+    else if (ev == 10) handleUnlockKey('0');
+  } else if (_kb.isVisible()) {
+    _kb.typeHwT9(ev);
+  }
+  _next_refresh = 0;
+}
+#endif
+
 #include "PerfL1.h"
 
 // Every input the board has, into the key queue (enqueueKey): the joystick
@@ -1807,6 +1837,9 @@ void UITask::pollInput() {
   pollCardKB();
 #if defined(SIMPSON)
   pollSimpsonKeypad();
+#endif
+#if defined(GAT562_T9)
+  pollT9Keypad();
 #endif
   pollHallSensor();
 #ifdef ENV_USE_TCA8418

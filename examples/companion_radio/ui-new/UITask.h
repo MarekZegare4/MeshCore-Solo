@@ -22,6 +22,9 @@
 #if defined(SIMPSON)
   #include <SimpsonKeypad.h>
 #endif
+#if defined(GAT562_T9)
+  #include <T9Keypad.h>
+#endif
 
 #ifndef LED_STATE_ON
   #define LED_STATE_ON 1
@@ -122,6 +125,9 @@ class UITask : public UITaskBase, public UiCoreHost {
   KeyboardWidget* _kb_held = nullptr;   // ... as it stood when the unlock prompt took it: a text half typed
 #if defined(SIMPSON)
   SimpsonKeypad _simpson_keypad;
+#endif
+#if defined(GAT562_T9)
+  T9Keypad _t9_keypad;
 #endif
   unsigned long _alert_expiry;
   unsigned long _alert_t0 = 0;   // when the banner began to come down
@@ -322,6 +328,9 @@ private:
 #if defined(SIMPSON)
   void pollSimpsonKeypad();
   void handleSimpsonKeypadKey(uint8_t key);
+#endif
+#if defined(GAT562_T9)
+  void pollT9Keypad();
 #endif
   void handleCardKBByte(uint8_t raw);
 #if defined(CARDPUTER_ADV)

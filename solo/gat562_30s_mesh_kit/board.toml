@@ -5,7 +5,7 @@
 name = "GAT562 30S Mesh Kit"
 vendor = "GAT-IoT"
 variant = "gat562_30s_mesh_kit"
-envs = ["GAT562_30S_Mesh_Kit_solo_dual"]
+envs = ["GAT562_30S_Mesh_Kit_solo_dual", "GAT562_30S_T9_solo_dual"]
 sources = ["https://github.com/gat-iot/GAT562-family: GAT562 30S Mesh KIT V1.1 SCH.pdf"]
 
 [display]
