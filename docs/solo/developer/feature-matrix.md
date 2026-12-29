@@ -46,7 +46,7 @@ build flag it needs.
 
 | Feature | Small | E-ink L | E-ink P | E-ink 4.2" | L2 |
 | --- | --- | --- | --- | --- | --- |
-| Channels, direct, rooms | yes | yes | yes | yes | yes, one screen with sections |
+| Channels, direct, rooms | yes | yes | yes | yes | one screen: sections on the L2, tabs on the X2 |
 | Opens on the first unread, "New" line | yes | yes | yes | yes | yes |
 | Unread kept across a restart | with Keep messages (`HIST_FLASH`) | same | same | same | with an SD card |
 | Bubbles | 2-line boxes | whole text | whole text | whole text | whole text |

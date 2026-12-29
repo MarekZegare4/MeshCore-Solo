@@ -544,5 +544,5 @@ void UITask::toggleChatFilter(uint8_t which) {
     case CF_CONTACTS: _prefs->dm_show_all ^= 1; break;
   }
   prefsSave();
-  if (_screen == SCR_CONTACTS) buildContacts(); else refreshChats();
+  if (_screen == SCR_CONTACTS) buildContacts(); else if (keysUi()) buildChats(); else refreshChats();
 }

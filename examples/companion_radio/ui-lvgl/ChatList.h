@@ -139,15 +139,13 @@ enum : uint8_t { FOLD_CHANNELS, FOLD_DIRECT, FOLD_ROOMS };
 static int s_chat_fold = -1;   // bit per FOLD_*; -1: not read from NVS yet
 static void onChatFold(lv_event_t* e) { s_ui->chatFold((int)(uintptr_t)lv_event_get_user_data(e)); }
 static bool chatFolded(int which) {
-  if (keysUi()) return false;   // its title would be one more thing to step over
   if (s_chat_fold < 0) s_chat_fold = lvport::loadChatFold();
   return s_chat_fold & (1 << which);
 }
 
 // A section's favourites-only filter: user data = which | what it was << 8.
 static void chatFilterChoice(lv_obj_t* row, int which, bool fav_only) {
-  lv_obj_t* c = toolbarChoice(row, TR("All\nFavourites"), fav_only ? 1 : 0,
-                              !keysUi() || which == CF_CONTACTS ? TR("Show") : which == CF_CHANNELS ? TR("Channels") : TR("Contacts"));
+  lv_obj_t* c = toolbarChoice(row, TR("All\nFavourites"), fav_only ? 1 : 0, TR("Show"));
   lv_obj_align(c, LV_ALIGN_RIGHT_MID, 0, 0);
   if (choiceOf(c)->echo) lv_obj_align(choiceOf(c)->echo, LV_ALIGN_RIGHT_MID, -4, 0);
   lv_obj_add_event_cb(c, onChatFilter, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)(which | (fav_only ? 0x100 : 0)));
@@ -159,15 +157,13 @@ static void chatSection(lv_obj_t* parent, const char* text, int fold, int unread
   styleSurface(row, theme::BG);
   lv_obj_set_scrollable(row, false);
   lv_obj_set_size(row, LV_PCT(100), 30);
-  if (!keysUi()) {
-    lv_obj_set_clickable(row, true);
-    lv_obj_set_style_opa(row, LV_OPA_60, LV_STATE_PRESSED);
-    lv_obj_add_event_cb(row, onChatFold, LV_EVENT_CLICKED, (void*)(uintptr_t)fold);
-    lv_obj_t* ch = label(row, folded ? LV_SYMBOL_RIGHT : LV_SYMBOL_DOWN, THEME_FONT_SMALL, theme::TEXT_MUTED);
-    lv_obj_align(ch, LV_ALIGN_LEFT_MID, 2, 0);
-  }
+  lv_obj_set_clickable(row, true);
+  lv_obj_set_style_opa(row, LV_OPA_60, LV_STATE_PRESSED);
+  lv_obj_add_event_cb(row, onChatFold, LV_EVENT_CLICKED, (void*)(uintptr_t)fold);
+  lv_obj_t* ch = label(row, folded ? LV_SYMBOL_RIGHT : LV_SYMBOL_DOWN, THEME_FONT_SMALL, theme::TEXT_MUTED);
+  lv_obj_align(ch, LV_ALIGN_LEFT_MID, 2, 0);
   lv_obj_t* t = label(row, text, THEME_FONT_SMALL, theme::TEXT_MUTED);
-  lv_obj_align(t, LV_ALIGN_LEFT_MID, keysUi() ? 0 : 22, 0);
+  lv_obj_align(t, LV_ALIGN_LEFT_MID, 22, 0);
   if (folded && unread > 0) {   // what's waiting inside
     lv_obj_t* n = label(row, "", THEME_FONT_SMALL, theme::ACCENT);
     lv_label_set_text_fmt(n, TR("%d new"), unread);
@@ -188,7 +184,10 @@ static lv_obj_t* sectionWithFilter(lv_obj_t* parent, const char* text, bool fav_
   return row;
 }
 
+static void chatTabsFresh();   // ChatTabs.h
+
 void UITask::showChats() {
+  if (!_nav_back) chatTabsFresh();
   _screen = SCR_CHATS;
   buildChats();
 }
@@ -203,7 +202,8 @@ void UITask::buildChats() {
     stylePrimary(headerButton(_header, LV_SYMBOL_EDIT, onNewChat, 0, NULL, TR("New message")));
     if (keysUi()) headerButton(_header, i18n::Join(LV_SYMBOL_PLUS " ", TR("Add channel")), onChanAdd, 0, NULL);
   }
-  vlist::attach(body);
+  if (keysUi()) chatTabs(body);
+  else vlist::attach(body);
   fillChats();
 }
 
@@ -212,18 +212,21 @@ void UITask::buildChats() {
 // anew only when "Read all" comes or goes.
 void UITask::refreshChats() {
   if (_screen != SCR_CHATS) { s_chats_stale = false; return; }
-  if (!_body || !vlist::of(_body) || (unreadTotal() > 0) != s_chats_read_all) {
-    int y = _body ? lv_obj_get_scroll_y(_body) : 0;
+  lv_obj_t* list = _body ? chatRows() : nullptr;
+  if (!list || !vlist::of(list) || (unreadTotal() > 0) != s_chats_read_all) {
+    int y = list ? lv_obj_get_scroll_y(list) : 0;
     buildChats();
-    layoutNow(_body);
-    lv_obj_scroll_to_y(_body, y, LV_ANIM_OFF);
+    list = chatRows();
+    layoutNow(list);
+    lv_obj_scroll_to_y(list, y, LV_ANIM_OFF);
     return;
   }
-  s_chats_stale = vlist::pressed(_body);   // held: once it's let go
+  s_chats_stale = vlist::pressed(list);   // held: once it's let go
   if (!s_chats_stale) fillChats();
 }
 
 void UITask::fillChats() {
+  if (keysUi()) { fillChatTabs(); return; }
   lv_obj_t* body = _body;
   vlist::begin(body);
   auto own = [body]() { vlist::own(body, lv_obj_get_child(body, -1)); };
@@ -259,7 +262,7 @@ void UITask::fillChats() {
     for (int r = 0; r < ch_rows; r++) vlist::add(body, &CHANNEL, order[r]);
   }
   if (ch_rows == 0 && ch_fav_only && !chatFolded(FOLD_CHANNELS)) { label(body, TR("No favourite channels"), THEME_FONT_SMALL, theme::TEXT_MUTED); own(); }
-  if (!keysUi() && !chatFolded(FOLD_CHANNELS)) {   // with keys it's one of the options
+  if (!chatFolded(FOLD_CHANNELS)) {
     lv_obj_t* add_ch = lv_button_create(body);
     lv_obj_set_size(add_ch, LV_PCT(100), 32);
     lv_obj_set_style_bg_color(add_ch, lv_color_hex(theme::BG), 0);
@@ -310,7 +313,7 @@ void UITask::fillChats() {
     vlist::add(body, &DM, rows);
     rows++;
   }
-  if (rows == 0 && !chatFolded(FOLD_DIRECT)) { noteLabel(body, byInput(TR("No conversations yet - the pencil, top right"), TR("None yet. Start one from the options."))); own(); }
+  if (rows == 0 && !chatFolded(FOLD_DIRECT)) { noteLabel(body, TR("No conversations yet - the pencil, top right")); own(); }
 
   // Room servers: tap logs in (saved password or ask) and opens; hold: options
   static const vlist::Kind ROOM = {

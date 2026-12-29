@@ -7,6 +7,11 @@ Unread counts show on each conversation, on the list and on the home screen.
 > **Wio Tracker L2:** one screen with all three as sections; tap a section
 > title to fold it. **New** in the header starts a conversation with any
 > contact.
+>
+> **MeshPager X2:** tabs, changed with **Left / Right**: **All**,
+> **Channels**, **Direct**, **Rooms** and **New** (only what is unread). All
+> and New have the newest conversation first. A new message, a new channel,
+> **Read all** and favourites only are in the options: **Up** past the tabs.
 
 ## Reading
 

@@ -326,7 +326,8 @@ msgstr "Nazwa, PIN, strefa czasowa"
 #: examples/companion_radio/ui-core/BackupFile.h:45
 #: examples/companion_radio/ui-core/SettingsSchema.h:547
 #: examples/companion_radio/ui-core/SettingsSchema.h:661
-#: examples/companion_radio/ui-lvgl/ChatList.h:150
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:162
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:163
 #: examples/companion_radio/ui-lvgl/SosScreen.h:348
 #: examples/companion_radio/ui-new/MessagesPick.h:18
 #: examples/companion_radio/ui-new/MessagesPick.h:90
@@ -338,7 +339,6 @@ msgstr "Kanały"
 #: examples/companion_radio/ui-core/BackupFile.h:46
 #: examples/companion_radio/ui-core/Telemetry.h:23
 #: examples/companion_radio/ui-core/Telemetry.h:28
-#: examples/companion_radio/ui-lvgl/ChatList.h:150
 #: examples/companion_radio/ui-new/MessagesPick.h:45
 #: examples/companion_radio/ui-new/SettingsScreen.h:181
 #: examples/companion_radio/ui-new/StatusScreen.h:387
@@ -1337,7 +1337,7 @@ msgid "MESSAGES"
 msgstr "WIADOMOŚCI"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:66
-#: examples/companion_radio/ui-lvgl/ChatList.h:385
+#: examples/companion_radio/ui-lvgl/ChatList.h:388
 msgid "CONTACTS"
 msgstr "KONTAKTY"
 
@@ -2151,6 +2151,8 @@ msgstr "Repeatery"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:532
 #: examples/companion_radio/ui-core/SettingsSchema.h:662
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:162
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:163
 #: examples/companion_radio/ui-new/MessagesPick.h:45
 #: examples/companion_radio/ui-new/SettingsScreen.h:575
 msgid "Rooms"
@@ -3013,7 +3015,7 @@ msgid "Lux"
 msgstr "Lux"
 
 #: examples/companion_radio/ui-core/Telemetry.h:29
-#: examples/companion_radio/ui-lvgl/ChatList.h:199
+#: examples/companion_radio/ui-lvgl/ChatList.h:198
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:269
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:28
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:16
@@ -3913,8 +3915,8 @@ msgid "Edit channel"
 msgstr "Edytuj kanał"
 
 #: examples/companion_radio/ui-lvgl/ChannelScreen.h:188
-#: examples/companion_radio/ui-lvgl/ChatList.h:204
-#: examples/companion_radio/ui-lvgl/ChatList.h:271
+#: examples/companion_radio/ui-lvgl/ChatList.h:203
+#: examples/companion_radio/ui-lvgl/ChatList.h:274
 #: examples/companion_radio/ui-new/ChannelsView.h:122
 #: examples/companion_radio/ui-new/ChannelsView.h:134
 #: examples/companion_radio/ui-new/ChannelsView.h:148
@@ -4022,7 +4024,8 @@ msgstr "%lu godz. %lu min temu"
 msgid "%lu h ago"
 msgstr "%lu godz. temu"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:149
+#: examples/companion_radio/ui-lvgl/ChatList.h:148
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:162
 msgid ""
 "All\n"
 "Favourites"
@@ -4030,88 +4033,127 @@ msgstr ""
 "Wszystkie\n"
 "Ulubione"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:150
+#: examples/companion_radio/ui-lvgl/ChatList.h:148
 #: examples/companion_radio/ui-lvgl/MapRegions.h:62
 #: examples/companion_radio/ui-lvgl/NodesView.h:52
 msgid "Show"
 msgstr "Pokaż"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:173
+#: examples/companion_radio/ui-lvgl/ChatList.h:169
 #, c-format
 msgid "%d new"
 msgstr "%d nowe"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:202
+#: examples/companion_radio/ui-lvgl/ChatList.h:201
 msgid "Read all"
 msgstr "Przeczytane"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:203
-#: examples/companion_radio/ui-lvgl/ChatList.h:380
+#: examples/companion_radio/ui-lvgl/ChatList.h:202
+#: examples/companion_radio/ui-lvgl/ChatList.h:383
 msgid "New message"
 msgstr "Nowa wiadomość"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:252
+#: examples/companion_radio/ui-lvgl/ChatList.h:255
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:603
 msgid "CHANNELS"
 msgstr "KANAŁY"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:261
+#: examples/companion_radio/ui-lvgl/ChatList.h:264
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:236
 msgid "No favourite channels"
 msgstr "Brak ulubionych kanałów"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:289
-#: examples/companion_radio/ui-lvgl/ChatList.h:330
+#: examples/companion_radio/ui-lvgl/ChatList.h:292
+#: examples/companion_radio/ui-lvgl/ChatList.h:333
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:134
 #: examples/companion_radio/ui-new/HomeScreen.h:1668
 msgid "Me: "
 msgstr "Ja: "
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:295
+#: examples/companion_radio/ui-lvgl/ChatList.h:298
 msgid "DIRECT"
 msgstr "PRYWATNE"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:313
+#: examples/companion_radio/ui-lvgl/ChatList.h:316
 msgid "No conversations yet - the pencil, top right"
 msgstr "Brak rozmów - ołówek w prawym górnym rogu"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:313
-msgid "None yet. Start one from the options."
-msgstr "Jeszcze żadnej. Zacznij z opcji."
-
-#: examples/companion_radio/ui-lvgl/ChatList.h:333
+#: examples/companion_radio/ui-lvgl/ChatList.h:336
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:138
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:160
 msgid "Logged in"
 msgstr "Zalogowano"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:333
+#: examples/companion_radio/ui-lvgl/ChatList.h:336
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:138
 msgid "Press to log in"
 msgstr "Naciśnij, by się zalogować"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:339
+#: examples/companion_radio/ui-lvgl/ChatList.h:342
 msgid "ROOMS"
 msgstr "POKOJE"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:356
+#: examples/companion_radio/ui-lvgl/ChatList.h:359
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:253
 msgid "No favourite rooms"
 msgstr "Brak ulubionych pokojów"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:356
+#: examples/companion_radio/ui-lvgl/ChatList.h:359
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:253
 msgid "No room servers known"
 msgstr "Brak znanych room serverów"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:422
+#: examples/companion_radio/ui-lvgl/ChatList.h:425
 #: examples/companion_radio/ui-lvgl/NodesView.h:275
 #: examples/companion_radio/ui-new/MessagesPick.h:50
 #: examples/companion_radio/ui-new/NearbyScreen.h:1538
 msgid "No such name"
 msgstr "Nie ma takiej nazwy"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:422
+#: examples/companion_radio/ui-lvgl/ChatList.h:425
 msgid "No favourites - pick All"
 msgstr "Brak ulubionych - wybierz Wszystkie"
 
-#: examples/companion_radio/ui-lvgl/ChatList.h:422
+#: examples/companion_radio/ui-lvgl/ChatList.h:425
 msgid "No contacts yet"
 msgstr "Brak kontaktów"
+
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:151
+msgctxt "chat tabs"
+msgid "All"
+msgstr "Wszystkie"
+
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:151
+msgctxt "chat tabs"
+msgid "Channels"
+msgstr "Kanały"
+
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:151
+msgctxt "chat tabs"
+msgid "Direct"
+msgstr "Prywatne"
+
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:151
+msgctxt "chat tabs"
+msgid "Rooms"
+msgstr "Pokoje"
+
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:151
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:175
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:176
+msgctxt "chat tabs"
+msgid "New"
+msgstr "Nowe"
+
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:232
+msgid "No new messages"
+msgstr "Nie ma nowych wiadomości"
+
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:232
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:236
+#: examples/companion_radio/ui-lvgl/ChatTabs.h:239
+msgid "None yet. Start one from the options."
+msgstr "Jeszcze żadnej. Zacznij z opcji."
 
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:419
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:146
@@ -12249,6 +12291,10 @@ msgstr "+ Dodaj po współrz."
 #: examples/companion_radio/ui-new/WaypointsView.h:366
 msgid "Back at start"
 msgstr "Znów na starcie"
+
+#~ msgctxt "chat tabs"
+#~ msgid "People"
+#~ msgstr "Osoby"
 
 #~ msgid "No position: the GPS is off or has no fix"
 #~ msgstr "Brak pozycji: GPS wyłączony lub bez fixa"

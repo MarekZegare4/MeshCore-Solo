@@ -1805,6 +1805,7 @@ static void onFactoryReset(lv_event_t* e) { s_ui->factoryResetStep((int)(uintptr
 
 #include "NameFind.h"
 #include "ChatList.h"
+#include "ChatTabs.h"
 
 #include "NodesView.h"
 

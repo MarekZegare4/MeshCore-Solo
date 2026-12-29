@@ -670,6 +670,118 @@ TEST(LvglKeysUi, FieldsAboveTheLetters) {
   });
 }
 
+// Messages in tabs (ui-lvgl/ChatTabs.h): the newest first, what is new apart.
+TEST(LvglKeysUi, MessageTabs) {
+  for (bool polish : { false, true }) {
+    with(polish ? "keys ui chats pl" : "keys ui chats", [&] {
+      const std::string pre = polish ? "k-pl-" : "k-";
+      inPolish(polish);
+      sim_keys_ui(1);
+      FakeNode ann(431, "Ann"), bob(432, "Bob");
+      ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+      ASSERT_EQ(bob.add(ADV_CHAT), RESP_OK);
+      ann.dm("By the hut, waiting for you");
+      pass(3000, 50);
+      bob.dm("ok, going by the ridge, some twenty minutes from here");
+      pass(3000, 50);
+      ann.dm("Are you there?");
+      pass(8000, 50);
+      openScreen("chats");
+      pass(300, 20);
+      shot((pre + "chats-all").c_str());
+      EXPECT_TRUE(on("Ann")) << "the newest first";
+      EXPECT_TRUE(there("Public")) << "nothing said there yet, and still in reach";
+      key(RIGHT);
+      pass(300, 20);
+      shot((pre + "chats-channels").c_str());
+      EXPECT_TRUE(there("Public"));
+      EXPECT_FALSE(there("Ann"));
+      key(RIGHT);
+      pass(300, 20);
+      shot((pre + "chats-direct").c_str());
+      EXPECT_TRUE(there("Bob"));
+      EXPECT_FALSE(there("Public"));
+      key(RIGHT);
+      pass(300, 20);
+      shot((pre + "chats-rooms-none").c_str());
+      EXPECT_FALSE(there("Bob"));
+      key(RIGHT);
+      pass(300, 20);
+      shot((pre + "chats-new").c_str());
+      goTo("Bob");
+      key(OK);
+      ASSERT_EQ(screen(), "thread");
+      key(RETURN);
+      pass(300, 20);
+      ASSERT_EQ(screen(), "chats");
+      EXPECT_TRUE(there("Ann")) << "back on the same tab";
+      EXPECT_FALSE(there("Bob")) << "read";
+      EXPECT_FALSE(there("Public"));
+      bob.dm("One more thing");   // while it's looked at
+      pass(8000, 50);
+      EXPECT_TRUE(there("Bob"));
+      for (const char* who : { "Ann", "Bob" }) { goTo(who); key(OK); ASSERT_EQ(screen(), "thread"); key(RETURN); pass(300, 20); }
+      EXPECT_FALSE(there("Ann"));
+      shot((pre + "chats-none").c_str());
+      key(RIGHT);                 // the last one: stays; an empty page's tabs still turn
+      EXPECT_TRUE(there(polish ? "Nie ma nowych" : "No new messages"));
+      key(LEFT);
+      key(LEFT);
+      pass(300, 20);
+      EXPECT_TRUE(there("Ann"));
+      openScreen("home");
+      openScreen("chats");
+      pass(300, 20);
+      EXPECT_TRUE(there("Ann")) << "opened anew: All";
+      shot((pre + "chats-read").c_str());
+      // A long name, a channel and two rooms: each room's own posts are counted.
+      FakeNode far(433, "Grzegorz Brzeczyszczykiewicz"), inn(434, "Hut"), club(435, "Club");
+      ASSERT_EQ(far.add(ADV_CHAT), RESP_OK);
+      ASSERT_EQ(inn.add(ADV_ROOM), RESP_OK);
+      ASSERT_EQ(club.add(ADV_ROOM), RESP_OK);
+      far.dm("See you at the pass tomorrow morning, before eight if the weather holds");
+      pass(3000, 50);
+      FakeChannel talk(2, "#talk", 0x33);
+      talk.setUp();
+      talk.say("Marek", "anyone hearing this from the ridge?");
+      pass(3000, 50);
+      inn.post(far.key(), "Soup is on");
+      pass(1500, 50);
+      inn.post(far.key(), "And the stove");
+      pass(1500, 50);
+      club.post(far.key(), "Meeting on Friday");
+      pass(8000, 50);
+      openScreen("home");
+      openScreen("chats");
+      pass(300, 20);
+      shot((pre + "chats-many").c_str());
+      EXPECT_TRUE(on("Club"));
+      for (int i = 0; i < 4; i++) { key(RIGHT); pass(300, 20); }
+      EXPECT_FALSE(there("Bob")) << "read";
+      EXPECT_FALSE(there("Public"));
+      shot((pre + "chats-many-new").c_str());
+      goTo("#talk");
+      shot((pre + "chats-many-new2").c_str());
+      key(LEFT);
+      pass(300, 20);
+      EXPECT_FALSE(there("#talk"));
+      goTo("Hut");
+      shot((pre + "chats-many-rooms").c_str());
+      for (int i = 0; i < 8 && !there(polish ? "Nowa wiadomość" : "New message"); i++) key(UP);
+      pass(300, 20);
+      shot((pre + "chats-options").c_str());
+      goTo(polish ? "Pokoje" : "Rooms");
+      key(OK);
+      pass(300, 20);
+      goTo(polish ? "Ulubione" : "Favourites");
+      key(OK);
+      pass(500, 20);
+      EXPECT_FALSE(there("Hut")) << "not a favourite";
+      shot((pre + "chats-favourites").c_str());
+    });
+  }
+}
+
 // The radio lent to something else (ui-lvgl/SdrScreen.h), on made-up air
 // (helpers/sdr/SdrFake.h).
 extern "C" void sim_sdr(int on);

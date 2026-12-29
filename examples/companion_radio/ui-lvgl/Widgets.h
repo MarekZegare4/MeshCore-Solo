@@ -1469,10 +1469,10 @@ static void badge(lv_obj_t* parent, int n, bool overflow) {
   lv_obj_center(l);
 }
 
-// A vlist row's badge (its third child): made the first time there's a
+// A vlist row's badge (its third child, or `child`): made the first time there's a
 // count, then its count set, hidden at none.
-static void rowBadge(lv_obj_t* row, int n, bool overflow) {
-  lv_obj_t* b = lv_obj_get_child(row, 2);
+static void rowBadge(lv_obj_t* row, int n, bool overflow, int child = 2) {
+  lv_obj_t* b = lv_obj_get_child(row, child);
   if (!b) { badge(row, n, overflow); return; }
   lv_obj_set_hidden(b, n <= 0);
   if (n <= 0) return;

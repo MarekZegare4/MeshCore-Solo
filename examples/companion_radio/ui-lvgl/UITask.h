@@ -432,6 +432,8 @@ public:
   void messagePopupTick();
   void messageAction(uint8_t act, lv_obj_t* lbl);
   void chatFold(int which);
+  void chatTab();                                // ChatTabs.h
+  void chatRow(lv_obj_t* row, intptr_t arg);
   void toggleChatFilter(uint8_t which);
   // DeviceScreen.h
   void nodeNamePopup();
@@ -597,6 +599,9 @@ private:
   void buildChats();
   void refreshChats();
   void fillChats();
+  void chatTabs(lv_obj_t* body);   // ChatTabs.h
+  void fillChatTabs();
+  lv_obj_t* chatRows() const;      // the virtual list of Messages: a tab's, or the whole page
   void buildContacts();
   void fill(void (UITask::*fn)(int), int from, int to);
   void then(void (UITask::*fn)(int), int arg);
