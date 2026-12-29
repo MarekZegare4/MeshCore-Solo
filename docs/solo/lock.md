@@ -32,7 +32,7 @@ for a few seconds; it counts the presses. On e-ink the hint stays up.
 
 ## PIN
 
-**Settings › Display › Lock PIN** adds a PIN to unlocking, asked also right
+**Settings › Display › Screen PIN** adds a PIN to unlocking, asked also right
 after power-up.
 
 - Enter on the row opens a number pad. Type the PIN (at least 4 characters),

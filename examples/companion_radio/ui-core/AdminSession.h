@@ -67,7 +67,7 @@ static const Field ACTION_FIELDS[] = {
   { TRN("Send advert"),          "advert",         nullptr },
   { TRN("Send zero-hop advert"), "advert.zerohop", nullptr },
   { TRN("Sync clock"),           "clock sync",     nullptr },
-  { TRN("Reboot"),               "reboot",         nullptr },   // confirmPrompt()
+  { TRN("Restart"),               "reboot",         nullptr },   // confirmPrompt()
   { TRN("Start OTA"),            "start ota",      nullptr },   // confirmPrompt()
 #ifdef GDFU_PROXY
   { TRN("Start GDFU"),           "start gdfu",     nullptr },   // confirmPrompt(); GDFU bootloaders only
@@ -97,7 +97,7 @@ static const Field& field(int tab, int row) {
 // DFU mode, reboot offline for seconds): the frontend confirms these first.
 static const char* confirmPrompt(const Field& f) {
   if (!f.isAction()) return nullptr;
-  if (!strcmp(f.get_cmd, "reboot")) return TR("Reboot node?");
+  if (!strcmp(f.get_cmd, "reboot")) return TR("Restart node?");
   if (!strcmp(f.get_cmd, "start ota")) return TR("Start OTA update?");
   if (!strcmp(f.get_cmd, "start gdfu")) return TR("Start radio update?");
   return nullptr;

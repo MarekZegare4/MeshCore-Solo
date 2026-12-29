@@ -184,7 +184,7 @@ public:
         case R_TRACE:   textfit::copy(left, sizeof(left), r.state() == PathEditor::RUNNING ? TR("Stop") : TR("Trace")); break;
         case R_PROBE:   textfit::copy(left, sizeof(left), TR("Find break")); break;
         case R_TO_NODE: textfit::copy(left, sizeof(left), TR("To node")); textfit::copy(right, sizeof(right), r.toNode() ? TR("ON") : TR("OFF")); break;
-        case R_SAVE:    textfit::copy(left, sizeof(left), n ? TR("Save path") : TR("Save direct")); break;
+        case R_SAVE:    textfit::copy(left, sizeof(left), n ? TR("Save path") : TR("Save: 0 hops")); break;
         case R_KEEP:    textfit::copy(left, sizeof(left), TR("Keep path")); textfit::copy(right, sizeof(right), r.pinned() ? TR("ON") : TR("OFF")); break;
         case R_DISCOVER:
           if (r.discoverWaiting()) textfit::fmt(left, sizeof(left), TR("Discover %d/%d..."), r.discoverTry(), r.discoverTries());
@@ -266,7 +266,7 @@ public:
       case R_TO_NODE: r.setToNode(!r.toNode()); break;
       case R_SAVE:
         if (!r.save()) _task->showAlert(r.tooLong() ? TR("Too long to edit") : TR("Can't save"), 1000);
-        else _task->showAlert(r.count() ? TR("Path saved") : TR("Saved: direct"), 1000);
+        else _task->showAlert(r.count() ? TR("Path saved") : TR("Saved: 0 hops"), 1000);
         break;
       case R_KEEP: toggleKeep(); break;
       case R_DISCOVER:
@@ -715,14 +715,14 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
       buildTelemLabel(contactctl::telemetry(*ci));
       addValue(_telem_label, ACT_TELEM);
     }
-    if (ci) add(TR("Path / trace"), ACT_ROUTE);
+    if (ci) add(TR("Path and trace"), ACT_ROUTE);
     if (ci && contactctl::hasPath(*ci)) add(TR("Reset path"), ACT_RESET_PATH);
     if (ci) add(TR("Share nearby"), ACT_SHARE);
     if (is_admin_target)       add(TR("Admin"), ACT_ADMIN);
     if (is_contact && has_key) add(TR("Delete contact"), ACT_DELETE);
     if (stored) addValue(_sort_label, ACT_SORT);   // sort is meaningless for live-scan rows
     if (stored && !_map && !_detail) add(TR("Find..."), ACT_FIND);
-    add(stored ? TR("Discover scan") : TR("Rescan"), ACT_SCAN);
+    add(stored ? TR("Discover nodes") : TR("Rescan"), ACT_SCAN);
   }
 
   // Flip the selected contact's favourite flag and retitle the open menu row.
@@ -942,8 +942,8 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     fmtAge(age, sizeof(age), e.lastmod);
     // For a live [LOC] row, label the timestamp as a position share and note
     // whether the sender's identity is verified (DM) or name-only (channel).
-    if (e.is_live) textfit::fmt(buf, sizeof(buf), TR("Sharing pos: %s %s"), age, e.live_verified ? TR("(DM)") : TR("(chan)"));
-    else if (e.hops == 0) textfit::fmt(buf, sizeof(buf), TR("Seen: %s, direct"), age);   // its advert's hops
+    if (e.is_live) textfit::fmt(buf, sizeof(buf), TR("Sharing pos: %s %s"), age, e.live_verified ? TR("(direct)") : TR("(chan)"));
+    else if (e.hops == 0) textfit::fmt(buf, sizeof(buf), TR("Seen: %s, 0 hops"), age);   // its advert's hops
     else if (e.hops > 0)  textfit::fmt(buf, sizeof(buf), TRP("Seen: %s, %d hop", "Seen: %s, %d hops", e.hops), age, e.hops);
     else                  textfit::fmt(buf, sizeof(buf), TR("Seen: %s"), age);
     display.drawTextEllipsized(tx, top + step * (4 + r0), w - 4, buf);
@@ -972,7 +972,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
           if (k == 0 || k == shown + 1) display.fillRect(x + 1, cy - r + 1, 2 * r - 1, 2 * r - 1);
           x += 2 * r + 1 + gap;
         }
-        if (hops == 0) textfit::copy(buf, sizeof(buf), TR("direct"));
+        if (hops == 0) textfit::copy(buf, sizeof(buf), TR("0 hops"));
         else textfit::fmt(buf, sizeof(buf), TRP("%d hop", "%d hops", hops), hops);
         display.setCursor(x, y);
         display.print(buf);
@@ -1277,7 +1277,7 @@ class NearbyScreen : public UIScreen, protected NearbyModel {
     ContactInfo ci;
     if (e.contact_idx >= 0 && the_mesh.getContactByIdx(e.contact_idx, ci)) {
       if (ci.out_path_len == 0xFF) textfit::copy(buf, sizeof(buf), TR("Path: flood"));
-      else if ((ci.out_path_len & 63) == 0) textfit::copy(buf, sizeof(buf), TR("Path: direct"));
+      else if ((ci.out_path_len & 63) == 0) textfit::copy(buf, sizeof(buf), TR("Path: 0 hops"));
       else textfit::fmt(buf, sizeof(buf), TRP("Path: %d hop", "Path: %d hops", ci.out_path_len & 63), ci.out_path_len & 63);
       d.drawTextEllipsized(px, y, pw, buf); y += step;
     }
@@ -1579,7 +1579,7 @@ public:
             geo::fmtAgeShort(right, sizeof(right), rtc_clock.getCurrentTime(), e.lastmod);
             if (!right[0]) snprintf(right, sizeof(right), "?");   // unknown / RTC not synced
           } else if (_sort == SORT_HOPS) {
-            if (e.away == 0)     textfit::copy(right, sizeof(right), TR("direct"));
+            if (e.away == 0)     textfit::copy(right, sizeof(right), TR("0 hops"));
             else if (e.away > 0) textfit::fmt(right, sizeof(right), TRP("%d hop", "%d hops", e.away), e.away);
             else                 strcpy(right, "-");
             // In words that leave the name its room, or the number alone.

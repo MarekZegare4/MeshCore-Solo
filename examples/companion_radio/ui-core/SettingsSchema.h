@@ -241,7 +241,7 @@ static void optHour(uint8_t v, char* b, int n, const NodePrefs& p) {   // "22:00
 }
 static void optSound(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, i18n::tr(soundctl::soundLabel(v))); }
 static void optAdvertScope(uint8_t v, char* b, int n, const NodePrefs&) {
-  textfit::copy(b, n, v == ADVERT_SOUND_SCOPE_ZERO_HOP ? TR("Direct") : TRC("adverts", "All"));
+  textfit::copy(b, n, v == ADVERT_SOUND_SCOPE_ZERO_HOP ? TR("0 hops") : TRC("adverts", "All"));
 }
 
 static void optLocPrec(uint8_t v, char* b, int n, const NodePrefs&) {
@@ -258,7 +258,7 @@ static const int32_t MAX_HOPS[] = { 0, 1, 2, 3, 4, 6, 9 };
 static void optMaxHops(uint8_t v, char* b, int n, const NodePrefs&) {
   int32_t h = at(MAX_HOPS, v);
   if (h == 0) textfit::copy(b, n, TR("Any"));
-  else if (h == 1) textfit::copy(b, n, TR("Direct"));
+  else if (h == 1) textfit::copy(b, n, TR("0 hops"));
   else textfit::fmt(b, n, TRP("%ld hop", "%ld hops", h - 1), (long)(h - 1));
 }
 static void optHashSize(uint8_t v, char* b, int n, const NodePrefs&) { textfit::fmt(b, n, TRP("%d byte", "%d bytes", v + 1), v + 1); }
@@ -529,7 +529,7 @@ static const Setting ALL[] = {
       optMsgExpire, nullptr),
 #endif
 
-  IDX("Contact expiry", "Prune after inactivity", SEC_CONTACTS, contact_expiry_idx,
+  IDX("Contact expiry", "Remove after inactivity", SEC_CONTACTS, contact_expiry_idx,
       NodePrefs::CONTACT_EXPIRY_COUNT, optExpiry, nullptr),
   SW("Favourites first", "In contact and node lists", SEC_CONTACTS, fav_sort, nullptr),
   IDX("Channel order", "Slots, newest message or name", SEC_CONTACTS, ch_sort,
@@ -556,7 +556,7 @@ static const Setting ALL[] = {
   IDX("Direct messages", nullptr, SEC_SOUND_FOR, notif_melody_dm, soundctl::SOUND_COUNT, optSound, nullptr),
   IDX("Channels", nullptr, SEC_SOUND_FOR, notif_melody_ch, soundctl::SOUND_COUNT, optSound, nullptr),
   IDX("Adverts", "A node announcing itself", SEC_SOUND_FOR, notif_melody_ad, soundctl::SOUND_COUNT, optSound, nullptr),
-  IDX("Advert sound for", "Direct: no repeaters", SEC_SOUND_FOR, advert_sound_scope, 2, optAdvertScope, nullptr),
+  IDX("Advert sound for", "0 hops: no repeaters", SEC_SOUND_FOR, advert_sound_scope, 2, optAdvertScope, nullptr),
 #endif
 
   SW("Position in adverts", "Your adverts carry your location", SEC_PRIVACY, advert_loc_policy, nullptr),
@@ -594,7 +594,7 @@ static const Setting ALL[] = {
   SW("Enable", "Answer on its channel", SEC_BOT_CH2, bot_ch2_enabled, nullptr),
   SW("Commands", "!ping, !help, ...", SEC_BOT_CH2, bot_commands_ch2, nullptr),
   SW("Actions", "!gps, !gpio (this device)", SEC_BOT_CH2, bot_actions_ch2, nullptr),
-  SW("Enable", "Answer in one room server", SEC_BOT_ROOM, bot_room_enabled, nullptr),
+  SW("Enable", "Answer in one room", SEC_BOT_ROOM, bot_room_enabled, nullptr),
   SW("Commands", "!ping, !help, ...", SEC_BOT_ROOM, bot_commands_room, nullptr),
   SW("Actions", "!gps, !gpio (this device)", SEC_BOT_ROOM, bot_actions_room, nullptr),
   SW("Enable", "Answer direct messages", SEC_BOT_DM, bot_enabled, nullptr),
@@ -706,7 +706,6 @@ static const struct { uint16_t offset; const char* text; } SHORT_LABELS[] = {
   { NP_OFF(clock_hide_seconds), TRN("Seconds") },     { NP_OFF(gps_time_off), TRN("GPS time") },     { NP_OFF(units_imperial), TRN("Imperial") },
   { NP_OFF(dm_resend_count), TRN("Resend") },         { NP_OFF(contact_expiry_idx), TRN("Expire") },
   { NP_OFF(fav_sort), TRN("Favs top") },              { NP_OFF(ch_sort), TRN("Ch order") },
-  { NP_OFF(buzzer_volume), TRN("Buzzer vol") },
   { NP_OFF(quiet_hours), TRN("Quiet hrs") },          { NP_OFF(quiet_from), TRN(" from") },
   { NP_OFF(quiet_to), TRN(" until") },                { NP_OFF(notif_melody_dm), TRN("DM sound") },
   { NP_OFF(notif_melody_ch), TRN("Ch sound") },       { NP_OFF(notif_melody_ad), TRN("AD sound") },

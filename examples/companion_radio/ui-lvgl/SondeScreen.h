@@ -235,8 +235,8 @@ void UITask::showSonde() {
   lv_obj_set_style_pad_ver(body, 3, 0);
   if (h) {
     headerButton(_header, i18n::Join(UI_SYMBOL_MAP " ", TR("Show on the map")), sondeview::onMapBtn, 0, NULL);
-    headerButton(_header, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Navigate to it")), onGo, 0, NULL);
-    headerButton(_header, i18n::Join(UI_SYMBOL_FLAG " ", TR("Save the place")), onSave, 0, NULL);
+    headerButton(_header, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Navigate")), onGo, 0, NULL);
+    headerButton(_header, i18n::Join(UI_SYMBOL_FLAG " ", TR("Save as waypoint")), onSave, 0, NULL);
     headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Look for others")), onOthers, 0, NULL);
   }
   sdrOption(body, sdrGainOpts(), s_gain / 3, TR("Gain"), onGain);

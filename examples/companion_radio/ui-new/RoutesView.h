@@ -116,7 +116,7 @@ class RoutesView {
     _ctx_kind = CTX_ROUTE;
     if (r.slot == guide().slot()) {
       _ctx.begin(TR("Route"), 2);
-      _ctx.addItem(TR("Guide"));
+      _ctx.addItem(TR("Show guide"));
       _ctx.addItem(TR("Stop"));
     } else {
       _ctx.begin(TR("Route"), 3);

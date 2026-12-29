@@ -136,7 +136,7 @@ public:
         // With the GPS off nothing would go out: asked first, as Trail does.
         if (!_prefs->loc_share_enabled && _task->hasGPS() && !_task->getGPSState()) {
           _gps_ask.begin(TR("GPS is off"), 2);   // the action first, as Trail's: nothing is lost
-          _gps_ask.addItem(TR("Enable GPS & share"));
+          _gps_ask.addItem(TR("Turn on GPS & share"));
           _gps_ask.addItem(TR("Cancel"));
           return;
         }

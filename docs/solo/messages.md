@@ -42,19 +42,19 @@ older and newer one.
   contains a location (see [Navigation](./navigation.md)).
 - **Path** on a received message: the repeaters it came through.
   **Relayed by** on your own channel post: the repeaters heard repeating it.
-- **Show route**: when the message has a route written in it, such as a
-  bot's `!path` reply (`3f:a1:c8`, see [Remote bot](./tools.md#remote-bot)).
-  It draws the route on a small map: you, each repeater numbered in order,
+- **Show path**: when the message has a path written in it, such as a
+  bot's `!path` reply (`3f:a1:c8`, see [Bot](./tools.md#bot)).
+  It draws the path on a small map: you, each repeater numbered in order,
   and the sender, with how many of the hops could be placed (a repeater
-  needs a position). In a direct message the route starts from you, because
+  needs a position). In a direct message the path starts from you, because
   it's the way your message went; on a channel it's someone else's, so it
   doesn't. **Back** closes it.
 
 > [!NOTE]
 > **Wio Tracker L2:** hold a bubble. The card shows when it was sent, the hop
 > count, the path as a diagram (on your own DM whether it was delivered), and
-> **Reply** / **Set target**, or **Send again** / **Edit** on your own, plus **Route**
-> when the message has a route in it: the nodes map opens with the route drawn
+> **Reply** / **Set as target**, or **Send again** / **Edit** on your own, plus **Path**
+> when the message has a path in it: the nodes map opens with the path drawn
 > and its hops numbered, and the names along the bottom; **Done** goes back to
 > the conversation.
 
@@ -87,7 +87,7 @@ haven't read, its unread count gets a **+** (for example `48+`).
 >
 > Messages are saved within a minute of arriving, or sooner in a burst.
 > Cutting the power (the L1's switch, a pulled cable) can lose that last
-> minute; hibernating and the low-battery shutdown save first.
+> minute; powering off and the low-battery shutdown save first.
 >
 > The other boards have no room for it: an nRF52 without a flash chip has
 > only the 28 KB that holds its contacts.

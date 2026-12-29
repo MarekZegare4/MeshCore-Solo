@@ -549,7 +549,7 @@ static void mapHints() {
   s_root = lv_screen_active();
   hints(true);
   const char* name = areas::s_sel ? nullptr : s_ui->mapCrossName();
-  hintSet(0, "OK", wheel ? name ? name : mapkeys::bar() ? TR("bar") : TR("places") : s_ui->mapPicksRoute() && name ? name : TR("zoom, tools"));
+  hintSet(0, "OK", wheel ? name ? name : mapkeys::bar() ? TR("bar") : TR("waypoints") : s_ui->mapPicksRoute() && name ? name : TR("zoom, tools"));
   if (wheel) hintSet(1, "", nullptr); else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_UP LV_SYMBOL_DOWN LV_SYMBOL_RIGHT, TR("move"));
   hintSet(2, LV_SYMBOL_NEW_LINE, wheel ? TR("close") : TR("back"));
   hintsShow();

@@ -75,7 +75,7 @@ build flag it needs.
 | Contact details | yes | + compass rose, path hops | + compass rose, path hops | + compass rose, path hops | card with actions |
 | Asking a node for its status (battery, uptime, sensors, position) | Nodes › options | same | same | same | Node card |
 | Finding a node or contact by a part of its name | Nodes, contact list › options | same | same | same | Magnifier on Nodes and New message |
-| Contact expiry / prune | yes | yes | yes | yes | yes |
+| Contact expiry / removal | yes | yes | yes | yes | yes |
 | Remote admin | yes | yes | yes | yes | yes |
 | A repeater's neighbours | yes, dB or age | yes, dB or age | yes, dB or age | dB and age | in the node's card and Admin, coloured bars |
 | Adding contacts (auto-add by type, hops, replace oldest) | Settings › Contacts | same | same | same | Messages & contacts |
@@ -106,14 +106,14 @@ build flag it needs.
 | Feature | Small | E-ink L | E-ink P | E-ink 4.2" | L2 |
 | --- | --- | --- | --- | --- | --- |
 | Clock set by hand, Time from GPS | Settings › Display, field by field | same | same | same | Time & units, on wheels |
-| Clock tools (3 alarms with snooze, timer, stopwatch) | yes, tenths on the stopwatch | no tenths | no tenths | wide layout | Clock app |
-| Daylight (sunrise, sunset, twilight) | Clock tools: the sky, the times a page further; clock fields | as OLED | the sky and the times together | the sky and the times together | tab of the Clock app; clock fields |
-| Calendar | Clock tools (tight grid) | Clock tools (tight grid) | + under the clock, on the lock screen | + under the clock | in the Clock app |
-| Remote bot, repeater, auto-advert | yes | yes | yes | yes | yes |
+| Clock (3 alarms with snooze, timer, stopwatch) | yes, tenths on the stopwatch | no tenths | no tenths | wide layout | Clock app |
+| Daylight (sunrise, sunset, twilight) | Clock: the sky, the times a page further; clock fields | as OLED | the sky and the times together | the sky and the times together | tab of the Clock app; clock fields |
+| Calendar | Clock (tight grid) | Clock (tight grid) | + under the clock, on the lock screen | + under the clock | in the Clock app |
+| Bot, repeater, auto-advert | yes | yes | yes | yes | yes |
 | SOS (experimental) | Tools › SOS, hold Back | same | same | same | SOS app, hold the top button, then a slider |
 | Test SOS: a trial that alarms nobody | Tools › SOS | same | same | same | SOS app |
 | Others' SOS: rings as an alarm, Receive Off / Known / Everyone | Tools › SOS | same | same | same | SOS app |
-| Melodies (`PIN_BUZZER`) | Ringtones tool | same | same | wide editor | Settings › Sound |
+| Melodies (`PIN_BUZZER`) | Melodies tool | same | same | wide editor | Settings › Sound |
 | Status: Radio, GPS, Power, Mesh | yes, 32 min history | yes, 8 h charts | yes, 8 h charts | tiles with charts | Diagnostics app (+ noise chart) |
 | Sky view (`GPS_SKYVIEW`) | Status › Sky, [some boards](../hardware.md#features-only-some-boards-have) | same | + signal bars under the plot | + signal bars beside the plot | GPS app: Sky, Signal, Details |
 | Advanced radio (hash size, double ACK, CAD, interference, RX boost, RX delay, airtime) | end of Settings › Radio | same | same | same | Radio › Advanced |
@@ -132,7 +132,7 @@ build flag it needs.
 | Magnetic cover (`PIN_HALL_SENSOR`) | yes | yes | yes | yes | — |
 | Brightness | yes (OLED, TFT) | — | — | — | yes |
 | Rotation, joystick rotation, full refresh | — (T-Echo Lite: rotation and full refresh) | yes | yes | yes | — |
-| Power off | Shutdown page (hibernate) | same | same | same | Settings › System |
+| Power off | Shutdown page | same | same | same | Settings › System |
 | Firmware update | over USB | same | same | same | over WiFi from GitHub |
 | Screenshot (`ENABLE_SCREENSHOT`) | from the configurator | same | same | same | side + top button to SD, or from the configurator |
 | SD card, USB drive | — | — | — | — | yes |

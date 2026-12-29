@@ -55,7 +55,7 @@ static void whenText(char* when, size_t n, uint32_t ts, uint8_t packed, bool own
     uint8_t hops = contactctl::hopCount(packed);
     size_t o = strlen(when);
     if (hops > 0) textfit::fmt(when + o, n - o, TRP("  -  %u hop", "  -  %u hops", hops), hops);
-    else textfit::copy(when + o, n - o, TR("  -  direct"));
+    else textfit::copy(when + o, n - o, TR("  -  0 hops"));
   }
 }
 
@@ -438,8 +438,8 @@ void UITask::messageMenu(int idx) {
     barButton(acts, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Send again")), onMsgAction, M_RESEND, false);
     barButton(acts, i18n::Join(LV_SYMBOL_EDIT " ", TR("Edit")), onMsgAction, M_EDIT, false);
   }
-  if (m.loc >= 0) barButton(acts, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Set target")), onMsgAction, M_TARGET, false);
-  if (route) barButton(acts, i18n::Join(UI_SYMBOL_MAP " ", TR("Route")), onMsgAction, M_ROUTE, false);
+  if (m.loc >= 0) barButton(acts, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Set as target")), onMsgAction, M_TARGET, false);
+  if (route) barButton(acts, i18n::Join(UI_SYMBOL_MAP " ", TR("Path")), onMsgAction, M_ROUTE, false);
 }
 
 // The row the popup's message is in now, by its key: with the page full, a

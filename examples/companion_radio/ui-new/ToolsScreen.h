@@ -30,6 +30,7 @@ public:
   static Action s_recent[RECENT_MAX];
 
   static const char* labelOf(Action a) {
+    if (a == ACT_LIVESHARE) return TRC("quick panel", "Live share");   // short: On / Off stands beside it
     for (int i = 0; i < SECTION_COUNT; i++)
       for (int j = 0; j < SECTIONS[i].count; j++)
         if (SECTIONS[i].tools[j].action == a) return i18n::tr(SECTIONS[i].tools[j].label);
@@ -132,21 +133,21 @@ ToolsScreen::Action ToolsScreen::s_recent[ToolsScreen::RECENT_MAX] = {
 
 const ToolsScreen::Tool ToolsScreen::LOCATION_TOOLS[] = {
   { TRN("Nodes"),           ACT_NEARBY },
-  { TRN("Live Share"),      ACT_LIVESHARE },
+  { TRN("Live share"),      ACT_LIVESHARE },
   { TRN("Trail"),           ACT_TRAIL },
   { TRN("Locator"),         ACT_LOCATOR },
   { TRN("Compass"),         ACT_COMPASS },
 };
 const ToolsScreen::Tool ToolsScreen::COMMS_TOOLS[] = {
   { "SOS",             ACT_SOS },
-  { TRN("Remote Bot"),      ACT_BOT },
-  { TRN("Auto-Advert"),     ACT_AUTOADVERT },
+  { TRN("Bot"),      ACT_BOT },
+  { TRN("Auto-advert"),     ACT_AUTOADVERT },
   { TRN("Repeater"),        ACT_REPEATER },
   { TRN("Admin"),           ACT_ADMIN },
 };
 const ToolsScreen::Tool ToolsScreen::SYSTEM_TOOLS[] = {
-  { TRN("Clock Tools"),     ACT_CLOCK },
-  { TRN("Ringtone Editor"), ACT_RINGTONE },
+  { TRN("Clock"),     ACT_CLOCK },
+  { TRN("Melodies"), ACT_RINGTONE },
 #if FEAT_DISPLAY_LIGHT   // not e-ink nor a memory LCD: no light to give
   { TRN("Flashlight"),      ACT_FLASHLIGHT },
 #endif

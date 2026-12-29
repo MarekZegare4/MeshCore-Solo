@@ -502,7 +502,7 @@ void UITask::schemaExtras(int page) {
   if (page == settings::PG_SOUND) buildSoundRows(_body, false);   // the melodies
   if (page == settings::PG_MESSAGES) {
     lv_obj_t* c = s_sec_card[settings::SEC_CONTACTS];   // the action that goes with "Contact expiry"
-    if (c) _prune_lbl = actionRow(c, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Remove inactive contacts now")), onPruneContacts, NULL, theme::FAIL);
+    if (c) _prune_lbl = actionRow(c, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Remove inactive contacts")), onPruneContacts, NULL, theme::FAIL);
     char sub[80];
     textfit::fmt(sub, sizeof(sub), TR("%d of %d set  -  sent with one press"), msgtext::quickUsed(_prefs), msgtext::QUICK_COUNT);
     if (lv_obj_t* m = s_sec_card[settings::SEC_MESSAGES]) listRow(m, TR("Quick messages"), sub, onOpenQuickMsgs, NULL);
@@ -844,7 +844,7 @@ void UITask::settingsGroup(int i) {
 
   case 5:
     g = group(body, nullptr);
-    actionRow(g, i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Reboot")), onPowerRow, (void*)(uintptr_t)1);
+    actionRow(g, i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Restart")), onPowerRow, (void*)(uintptr_t)1);
     actionRow(g, i18n::Join(LV_SYMBOL_POWER "  ", TR("Power off")), onPowerRow, (void*)(uintptr_t)0, theme::FAIL);
     actionRow(g, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Factory reset")), onFactoryReset, (void*)(uintptr_t)1, theme::FAIL);
     break;

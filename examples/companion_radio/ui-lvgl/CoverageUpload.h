@@ -378,7 +378,7 @@ void UITask::coverageHomePopup() {
     const Waypoint& w = wp.at(i);
     listRow(list, w.label[0] ? w.label : TR("(unnamed)"), nullptr, onCovHomePick, (void*)(uintptr_t)(COVHOME_WP0 + i));
   }
-  if (wp.count() == 0) noteLabel(list, TR("No waypoints yet: the map's pin button (Places) marks one."));
+  if (wp.count() == 0) noteLabel(list, TR("No waypoints yet: the map's pin button (Waypoints) marks one."));
   if (_prefs && (_prefs->cov_home_lat || _prefs->cov_home_lon)) actionRow(list, TR("Clear"), onCovHomePick, (void*)(uintptr_t)COVHOME_CLEAR);
 }
 

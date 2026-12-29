@@ -159,8 +159,8 @@ static void nodeVizSet(int bearing, int hops) {
     s_hops = hops;
     lv_obj_invalidate(s_chain);
     char t[24];
-    if (hops == 0xFF) textfit::copy(t, sizeof(t), TR("Flood, no route yet"));
-    else if (hops == 0) textfit::copy(t, sizeof(t), TR("Direct"));
+    if (hops == 0xFF) textfit::copy(t, sizeof(t), TR("Flood, no path yet"));
+    else if (hops == 0) textfit::copy(t, sizeof(t), TR("0 hops"));
     else textfit::fmt(t, sizeof(t), TRP("%d hop", "%d hops", hops), hops);
     setText(s_path_txt, t);
     if (hops == 0xFF) lv_obj_set_hidden(s_chain, true); else lv_obj_set_hidden(s_chain, false);

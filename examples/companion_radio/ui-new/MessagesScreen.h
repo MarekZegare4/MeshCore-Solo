@@ -424,7 +424,7 @@ class MessagesScreen : public UIScreen {
       _ctx_menu.addItem(_fs_path_item);
       _fs_act[_fs_act_n++] = FS_PATH;
     }
-    if (has_route) { _ctx_menu.addItem(TR("Show route")); _fs_act[_fs_act_n++] = FS_ROUTE; }
+    if (has_route) { _ctx_menu.addItem(TR("Show path")); _fs_act[_fs_act_n++] = FS_ROUTE; }
   }
 
   // The route in the message stashed by buildFsMenu(), placed: the way our
@@ -452,7 +452,7 @@ class MessagesScreen : public UIScreen {
   // you, each hop's number, the sender; under it how many hops are placed.
   void renderRoute(DisplayDriver& d) {
     const HopRoute& R = _task->core().hop_route;
-    drawScreenHeader(d, TR("Route"));
+    drawScreenHeader(d, TR("Path"));
     const int W = d.width(), H = d.height(), lh = d.getLineHeight(), s = miniIconScale(d);
     const int top = d.listStart(), bar_y = H - lh - 1;
     const int ax = 1, ay = top, aw = W - 2, ah = bar_y - top - 2;

@@ -301,7 +301,7 @@ void UITask::botRow(int row) {
         n++;
       }
     }
-    if (n == 0) label(list, r.kind == botcfg::CHANNEL ? TR("No channels.") : TR("No room servers in your contacts."),
+    if (n == 0) label(list, r.kind == botcfg::CHANNEL ? TR("No channels.") : TR("No rooms in your contacts."),
                       THEME_FONT_SMALL, theme::TEXT_MUTED);
     return;
   }

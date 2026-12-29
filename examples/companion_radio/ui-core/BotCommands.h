@@ -26,7 +26,7 @@ static const Cmd CMDS[COUNT] = {
   { "time",    "!time",         TRN("Clock") },
   { "loc",     "!loc position", TRN("Off: hidden in !status, !dist, !gps fix too") },
   { "hops",    "!hops",         TRN("Hops the command took") },
-  { "path",    "!path",         TRN("The route it came by") },
+  { "path",    "!path",         TRN("The path it came by") },
   { "snr",     "!snr",          TRN("How its last hop was heard") },
   { "dist",    "!dist",         TRN("How far the sender is, and which way") },
   { "status",  "!status",       TRN("Battery, position and time") },

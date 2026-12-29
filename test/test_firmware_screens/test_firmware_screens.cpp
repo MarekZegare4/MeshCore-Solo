@@ -322,7 +322,7 @@ TEST_F(Order, FromTheOptions) {
   EXPECT_TRUE(shows("Hops"));
   key("cancel");
   EXPECT_TRUE(shows("2 hops"));
-  EXPECT_TRUE(shows("direct"));
+  EXPECT_TRUE(shows("0 hops"));
   key("menu"); key("up", 3);
   key("right");
   EXPECT_TRUE(shows("Dist"));
@@ -461,7 +461,7 @@ TEST_F(Finding, InARepeaterPick) {
   type("joanna"); submit();
   key("enter");
   key("menu");
-  pickRow("Path / trace");
+  pickRow("Path and trace");
   for (int i = 0; i < 16 && !shows("+ Add repeater"); i++) key("down");
   key("down");                     // the node, then Add
   key("enter");
@@ -934,7 +934,7 @@ TEST_F(TrailScreens, TheMapsLabelsAreWholeLetters) {
 
 TEST_F(TrailScreens, RecordedLookedAtSavedAndReset) {
   cli("fakegps off");
-  menu(0, "Start tracking");
+  menu(0, "Start recording");
   if (shows("GPS is off")) key("enter");
   EXPECT_TRUE(startsWith(hook("trail"), "1,"));
   for (int i = 0; i < 15; i++) { gpsAt(i * 60, i % 2 * 60); pass(6000, 200); }   // a bend at each
@@ -942,9 +942,9 @@ TEST_F(TrailScreens, RecordedLookedAtSavedAndReset) {
   cli("screen on");
   ASSERT_EQ(cli("open trail"), "OK");
   key("right"); key("left");
-  EXPECT_TRUE(shows("tracking"));
+  EXPECT_TRUE(shows("recording"));
   EXPECT_TRUE(shows("Points"));
-  menu(0, "Stop tracking");
+  menu(0, "Stop recording");
   EXPECT_TRUE(startsWith(hook("trail"), "0,"));
   key("right");
   EXPECT_TRUE(shows("Trail map"));

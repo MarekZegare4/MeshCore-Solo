@@ -50,7 +50,7 @@ static const Row CHANNEL_ROWS[] = {
   { REPLY_CH,    TRN("Reply"),    TRN("{name} {loc} {time} ...") },
 };
 static const Row ROOM_ROWS[] = {
-  { ENABLE_ROOM,   TRN("Enable"),   TRN("Answer in one room server") },
+  { ENABLE_ROOM,   TRN("Enable"),   TRN("Answer in one room") },
   { ROOM,          TRN("Room"),     nullptr },
   { COMMANDS_ROOM, TRN("Commands"), TRN("!ping, !help, ...") },
   { ALLOWED_ROOM,  TRN("Allowed"),  TRN("Which ones it answers") },

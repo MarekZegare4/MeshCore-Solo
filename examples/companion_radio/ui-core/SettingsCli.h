@@ -833,6 +833,7 @@ static bool parse(const NodePrefs& p, const settings::Setting& st, const char* v
     if (sameText(v, "off") || !strcmp(v, "0")) { index = 0; return true; }
     return false;
   }
+  if (sameText(v, "Direct")) v = "0 hops";   // its name before 2.7, in backups and scripts
   char buf[24];
   for (int i = 0; i < settings::choices(p, st); i++) {
     settings::option(p, st, (uint8_t)i, buf, sizeof(buf));

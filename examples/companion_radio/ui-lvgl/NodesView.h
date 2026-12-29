@@ -39,7 +39,7 @@ void UITask::buildNearby() {
   lv_obj_set_style_pad_row(body, 4, 0);
   if (_header) {   // where they are, then who answers now (the advert: the quick panel)
     headerButton(_header, UI_SYMBOL_MAP, onOpenNodesMap, 0, NULL, TR("Map"));
-    headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Scan")), onNearbyScan, 0, NULL);
+    headerButton(_header, LV_SYMBOL_REFRESH, onNearbyScan, 0, NULL, TR("Discover nodes"));
   }
 
   // One line over the list: how many, then which and in what order -- or, by a
@@ -192,7 +192,7 @@ static void nearbyText(const NearbyModel::Entry& e, uint32_t now, bool imperial,
   geo::fmtAgeShort(age, sizeof(age), now, e.lastmod);
   t.right[0] = 0;
   if (by_hops) {
-    if (e.away == 0)     textfit::copy(t.right, sizeof(t.right), TR("direct"));
+    if (e.away == 0)     textfit::copy(t.right, sizeof(t.right), TR("0 hops"));
     else if (e.away > 0) textfit::fmt(t.right, sizeof(t.right), TRP("%d hop", "%d hops", e.away), e.away);
     else                 snprintf(t.right, sizeof(t.right), "-");
   } else if (e.dist_km >= 0.0f) geo::fmtDist(t.right, sizeof(t.right), e.dist_km, imperial);
@@ -389,7 +389,7 @@ void UITask::buildNode() {
     nodeFavText();
     if (contact && e.has_key) actionRow(g, i18n::Join(UI_SYMBOL_TACK "  ", TR("Pin to Home")), onNodeAction, (void*)(uintptr_t)NODE_PIN);
     ContactInfo* ci = (contact && e.has_key) ? the_mesh.lookupContactByPubKey(e.pub_key, PUB_KEY_SIZE) : nullptr;
-    if (ci) actionRow(g, i18n::Join(UI_SYMBOL_HOPS "  ", TR("Route and trace")), onNodeAction, (void*)(uintptr_t)NODE_ROUTE);
+    if (ci) actionRow(g, i18n::Join(UI_SYMBOL_HOPS "  ", TR("Path and trace")), onNodeAction, (void*)(uintptr_t)NODE_ROUTE);
     if (ci && contactctl::hasPath(*ci))
       _node_path_lbl = actionRow(g, i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Reset path")), onNodeAction, (void*)(uintptr_t)NODE_RESET_PATH);
     if (ci) actionRow(g, i18n::Join(LV_SYMBOL_UPLOAD "  ", TR("Share with nodes in range")), onNodeAction, (void*)(uintptr_t)NODE_SHARE);
@@ -456,7 +456,7 @@ void UITask::refreshNode() {
   char age[8];
   geo::fmtAgeShort(age, sizeof(age), rtc_clock.getCurrentTime(), e.lastmod);
   // With its advert's hops: how far it is, with no position too.
-  if (age[0] && e.hops == 0)     textfit::fmt(heard, sizeof(heard), TR("%s ago, direct"), age);
+  if (age[0] && e.hops == 0)     textfit::fmt(heard, sizeof(heard), TR("%s ago, 0 hops"), age);
   else if (age[0] && e.hops > 0) textfit::fmt(heard, sizeof(heard), TRP("%s ago, %d hop", "%s ago, %d hops", e.hops), age, e.hops);
   else if (age[0])               textfit::fmt(heard, sizeof(heard), TR("%s ago"), age);
   if (_node_from_scan)

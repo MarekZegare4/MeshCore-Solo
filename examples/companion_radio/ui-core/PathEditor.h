@@ -313,7 +313,7 @@ public:
     const bool rev = back && as_route;
     size_t o = 0;
     out[0] = '\0';
-    if (hops == 0) { textfit::copy(out, n, TR("direct")); return; }
+    if (hops == 0) { textfit::copy(out, n, TR("0 hops")); return; }
     for (int h = 0; h < kept && o + 4 < n; h++) {
       char nm[NAME_LEN];
       hashName(&p[(rev ? kept - 1 - h : h) * size], size, nm, sizeof(nm));
@@ -351,7 +351,7 @@ public:
   }
 
   // ── save ────────────────────────────────────────────────────────────────────
-  // The list as the contact's stored route; an empty list stores "direct"
+  // The list as the contact's stored route; an empty list stores "0 hops"
   // (no repeaters, sent straight to the node). False when the hops share no
   // usable width.
   // A stored route longer than MAX_HOPS loads only its first hops; saving it

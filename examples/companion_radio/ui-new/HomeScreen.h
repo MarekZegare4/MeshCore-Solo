@@ -334,7 +334,7 @@ class HomeScreen : public UIScreen {
       if (n < fit) {
         static const char* modes[] = { TRN("On"), TRN("Off"), TRN("Auto") };
         const int m = _task->getBuzzerMode();
-        add(TR("Buzzer"), Q_VALUE, QA_BUZZER, 0);
+        add(TR("Sound"), Q_VALUE, QA_BUZZER, 0);
         textfit::copy(rows[n - 1].value, sizeof(rows[0].value), i18n::tr(modes[m < 3 ? m : 0]));
       }
 #endif
@@ -387,7 +387,7 @@ class HomeScreen : public UIScreen {
     } else if (page == SHUTDOWN) {
       add(TR("Lock screen"), Q_VALUE, QA_LOCK, 0);
 #ifndef UI_NO_HIBERNATE   // a board with a power switch (the L1): a pocket can't hibernate it by mistake
-      add(TR("Hibernate"), Q_VALUE, QA_HIBERNATE, 0);
+      add(TR("Power off"), Q_VALUE, QA_HIBERNATE, 0);
       // The charge left, which is what you weigh before switching off.
       const int mv = _task->getBattMilliVolts();
       snprintf(rows[n - 1].value, sizeof(rows[0].value), "%d%%%s",
@@ -1520,7 +1520,7 @@ public:
         display.setTextSize(1);
         int mid_y = display.height() / 2 - step;
         display.drawTextCentered(display.width() / 2, mid_y, TR("! No time sync"));
-        display.drawTextCentered(display.width() / 2, mid_y + step, TR("Enable GPS or"));
+        display.drawTextCentered(display.width() / 2, mid_y + step, TR("Turn on GPS or"));
         display.drawTextCentered(display.width() / 2, mid_y + step * 2, TR("connect app"));
       } else {
         drawClockPage(display, unix_ts);
@@ -1715,7 +1715,7 @@ public:
     } else if (_page == HomePage::SHUTDOWN) {
       display.setColor(UIColor::primary_txt);
       display.setTextSize(1);
-      display.drawTextCentered(display.width() / 2, content_y + step, TR("hibernating..."));   // the panel's Hibernate row
+      display.drawTextCentered(display.width() / 2, content_y + step, TR("powering off..."));   // the panel's Hibernate row
     }
     if (_page == HomePage::MAP && _tile_menu.active) _tile_menu.render(display);   // "GPS is off"
     if (slide >= 0) {   // page turn: the page left behind slides out, this one in
@@ -1898,7 +1898,7 @@ public:
     if (c == KEY_CONTEXT_MENU && _page == HomePage::MAP) {
       if (_task->hasGPS() && !_task->getGPSState()) {   // its last fix may be stale: asked first
         _tile_menu.begin(TR("GPS is off"), 2);
-        _tile_menu.addItem(TR("Enable GPS"));
+        _tile_menu.addItem(TR("Turn on GPS"));
         _tile_menu.addItem(TR("Cancel"));
         return true;
       }

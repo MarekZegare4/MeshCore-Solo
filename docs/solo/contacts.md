@@ -21,7 +21,7 @@ position too; the **Path** under it is the route your messages take.
 > [!NOTE]
 > **Wio Tracker L2:** the line over the list holds the count and two choices,
 > which nodes to show and in what order, and the magnifier, which finds nodes
-> by a part of the name (a tap on **×** or Back ends it); **Scan** and the map
+> by a part of the name (a tap on **×** or Back ends it); the arrows (**Discover nodes**) and the map
 > are in the title bar.
 
 **Enter** shows a node's details. **Hold Enter**, in the list or the details,
@@ -37,12 +37,12 @@ for what you can do with it:
 | Save waypoint, Set as target | Its position as a waypoint, or as the [Locator](./navigation.md#locator) target |
 | Fav, Pin to dial | Favourite, or a place on the Favourites page |
 | Telem | What this contact may ask for: None, Status, Stat+loc, Stat+sens, All. Shown when a [Privacy](./settings.md#privacy) setting is **Allowed** |
-| Path / trace | The route to the node: edit it, trace it, save it (below) |
+| Path and trace | The path to the node: edit it, trace it, save it (below) |
 | Reset path | Forgets the learned route; the next message floods and finds a new one. Shown when there is a route |
 | Share nearby | Sends the contact's last advert to the nodes in direct range, so they can add it |
 | Admin | Remote admin, for a repeater or room (below) |
 | Find… | The nodes with a part of a name, of every type (below) |
-| Discover scan | Asks the repeaters, rooms and sensors in direct range to answer, with their signal |
+| Discover nodes | Asks the repeaters, rooms and sensors in direct range to answer, with their signal |
 
 **Find…** asks for a part of a name and lists only the nodes with it, of every
 type, in any case and with or without accents ("zolw" finds "Żółw"). It looks
@@ -136,12 +136,12 @@ started.
 
 ## Path and trace
 
-**Path / trace** in a contact's options shows the repeaters its messages go
+**Path and trace** in a contact's options shows the repeaters its messages go
 through, in order, and the node at the end. **+ Add repeater** picks one from
 the Nodes list, **Enter** on a hop moves or removes it, and **Left / Right**
 moves it up or down.
 
-**Trace** sends a trace along the route and back the same way. Each node
+**Trace** sends a trace along the path and back the same way. Each node
 answers with how well it heard the one before it, so every hop shows two
 numbers in dB: the way out and the way back. Only a node that repeats can
 answer: repeaters do, companions only with repeat on. **To node** off traces
@@ -151,15 +151,15 @@ With no reply, **Find break** traces to the first repeater, then the second,
 and so on, and shows where it stops. If every repeater answers, the node
 itself didn't.
 
-**Discover** finds the route for you. It asks the node by flood, and the
+**Discover** finds the path for you. It asks the node by flood, and the
 reply says which repeaters the flood went through to reach it, and which the
 reply took back. These come from the mesh itself, not from anyone's position
 on the map. On the **Discover** row, **Left / Right** sets 1, 3 or 5 tries
 and **Enter** starts it (or stops it). Each try waits for its reply or its
 timeout, then 20 seconds more, so the floods don't come all at once. Each
-route found is listed under it with how many times it came; **Enter** on one
+path found is listed under it with how many times it came; **Enter** on one
 puts it in the list, ready to **Trace** and save. When the reply came back
-another way, a **Back** row follows it: that way turned round, as a route to
+another way, a **Back** row follows it: that way turned round, as a path to
 the node, so a trace checks it too (a trace goes there and back on the same
 repeaters). A repeater you don't have
 as a contact shows as its hash (`?8D`). Nothing is saved until you save it.
@@ -168,24 +168,24 @@ Only a node that answers requests can be asked: a companion whose
 Settings › Privacy › **Ask status** lets you (**Everyone**, or **Allowed**
 with Telem given to you), or a repeater or room you're logged in to (a guest
 login is enough). Your own Ask status decides the same for others finding a
-route to you. Not to be confused with **Discover scan** in the node options,
+path to you. Not to be confused with **Discover nodes** in the node options,
 which looks for nodes in direct range.
 
-**Save path** makes the list the contact's route; saved empty, messages go
-straight to the node. The route a node sends back usually replaces it again;
-**Keep path** stops that, and keeps the route after failed sends too.
+**Save path** makes the list the contact's path; saved empty, messages go
+straight to the node. The path a node sends back usually replaces it again;
+**Keep path** stops that, and keeps the path after failed sends too.
 **Reset path** forgets it, keep included.
 
 > [!NOTE]
-> **Wio Tracker L2:** **Route** in a node's card. Each repeater and the node
+> **Wio Tracker L2:** **Path and trace** in a node's card. Each repeater and the node
 > take one line, with the link's out / back dB on the right: green when good,
 > amber when fair, red when weak. Tap a repeater to move or remove it, tap
 > the node to trace to it or stop at the last repeater. **Keep** is in the
 > header, **Find where** appears next to a "No reply". The repeaters can also
 > be tapped on the map, in order (**Map**); **Undo** takes the last one out.
-> **Discover** is under the route, in **Find the route**, with the number of
+> **Discover** is under the path, in **Find the path**, with the number of
 > tries beside it and where it is (the try waiting for its reply, or the
-> seconds to the next one). Tap a route found to use it; the way back is under
+> seconds to the next one). Tap a path found to use it; the way back is under
 > it. When the way back is another one, **There** and **Back** put either in
 > the list to trace.
 
@@ -214,13 +214,13 @@ filters in Settings › Contacts.
 ## Cleaning up
 
 Settings › Contacts › **Expire** (7, 30 or 90 days) sets when a contact you
-haven't heard from counts as inactive, and **Prune now** removes those after
+haven't heard from counts as inactive, and **Remove inactive** removes those after
 showing how many it will delete. Favourites are always kept, and nothing is
-removed without **Prune now**.
+removed without **Remove inactive**.
 
 ## Remote admin
 
-**Tools › Admin** manages a repeater or room server you are an admin on, the
+**Tools › Admin** manages a repeater or room you are an admin on, the
 same way the phone app does. Pick the node, type its admin password (saved for
 next time), then choose a field:
 
@@ -228,11 +228,11 @@ next time), then choose a field:
 - **Radio**: frequency, bandwidth, spreading factor, coding rate, TX power.
 - **Routing**: repeat on/off, advert intervals, max hops, and a repeater's neighbours
   (above).
-- **Actions**: send an advert, sync its clock, reboot, start OTA, or any
+- **Actions**: send an advert, sync its clock, restart, start OTA, or any
   [CLI command](../cli_commands.md).
 
 Name and owner info are read from the node first, so you edit the current
-value. Reboot and OTA ask before sending.
+value. Restart and OTA ask before sending.
 
 > [!WARNING]
 > Admin commands change the remote node. Check the node and the value before

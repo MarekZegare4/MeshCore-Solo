@@ -228,7 +228,7 @@ red; hold the top button again, or tap **Send SOS** in the app, to come back.
 **Slide to stop** ends it. A received SOS shows as a short message at the bottom
 of the screen and on the map.
 
-## Remote bot
+## Bot
 
 **Tools › Bot** answers messages for you. It watches your direct messages, two
 channels and one room, each switched on separately. The Channel tab's first
@@ -310,9 +310,9 @@ maximum hop count, **Yield** (let fixed repeaters go first), a minimum SNR,
 drop duplicates already relayed by someone else, and relay only your
 **scopes**. The Status screen's **Mesh** tab shows how much it forwards.
 
-## Ringtones
+## Melodies
 
-**Tools › Ringtone** composes two melodies of up to 32 notes (pitch, octave,
+**Tools › Melodies** composes two melodies of up to 32 notes (pitch, octave,
 length, tempo). Use them for notifications in Settings › Sound, or for a
 single contact or channel from its options. The
 [configurator](./configurator.md#melodies) edits the same two melodies on a

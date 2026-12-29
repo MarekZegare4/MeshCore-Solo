@@ -185,7 +185,7 @@ void UITask::advertPopup() {
   lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_row(list, theme::GAP, 0);
   lv_obj_t* g = group(list, TR("SEND NOW"));
-  listRow(g, TR("Zero hop"), TR("Direct range only"), onAdvertGo, (void*)(uintptr_t)0);
+  listRow(g, TR("Zero hop"), TR("Only nodes in range"), onAdvertGo, (void*)(uintptr_t)0);
   listRow(g, TR("Flood"), TR("Across the mesh"), onAdvertGo, (void*)(uintptr_t)1);
   schemaRows(list, settings::PG_ADVERT);
 }

@@ -106,7 +106,7 @@ TEST(LvglKeys, PowerMenu) {
   with("power menu", [] {
     power(1500);
     EXPECT_TRUE(there("Power off"));
-    EXPECT_TRUE(there("Reboot"));
+    EXPECT_TRUE(there("Restart"));
     shot("x2-power-menu");
     pass(1000, 20);
     EXPECT_TRUE(there("Power off")) << "stays once the button is let go";
@@ -539,7 +539,7 @@ TEST(LvglKeysUi, Map) {
       shot((pre + "map-tools").c_str());
       key(RETURN);
       key(OK); key(OK);
-      EXPECT_TRUE(there(polish ? "Miejsca" : "Places"));
+      EXPECT_TRUE(there(polish ? "Punkty" : "Waypoints"));
       shot((pre + "map-places").c_str());
       key(RETURN);
       key(RETURN);
@@ -1567,7 +1567,7 @@ TEST(LvglKeysUi, RecentPacketsFromTheWheel) {
     pass(600, 20);
     EXPECT_FALSE(there("TRAIL"));
     EXPECT_TRUE(there("Recent packets"));
-    EXPECT_TRUE(there("direct") || there("hop"));
+    EXPECT_TRUE(there("0 hops") || there("hop"));
     shot("recent-list");
     lv_obj_t* dot = litIn(lv_screen_active());
     ASSERT_TRUE(dot);

@@ -16,7 +16,7 @@ from draw import wrap
 
 MAX_BYTES = 140   # fits the console's frame and a channel post with the sender's name
 MAX_CONVS = 40
-KINDS = {"dm": "direct message", "ch": "channel", "rm": "room server"}
+KINDS = {"dm": "direct message", "ch": "channel", "rm": "room"}
 
 
 def conv_id(v):
@@ -86,7 +86,7 @@ def send(cli, v, text):
 
 
 def places(dev):
-    """Whom one can write to: the channels, then the people and room servers among the contacts."""
+    """Whom one can write to: the channels, then the people and rooms among the contacts."""
     out = []
     for i in range(256):
         try:

@@ -211,7 +211,7 @@ void UITask::showAir() {
   lv_obj_set_style_pad_row(body, 2, 0);
   lv_obj_set_style_pad_ver(body, 3, 0);
   headerButton(_header, i18n::Join(UI_SYMBOL_MAP " ", TR("Show on the map")), airview::onMapBtn, 0, NULL);
-  headerButton(_header, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Navigate to it")), airview::onGo, 0, NULL);
+  headerButton(_header, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Navigate")), airview::onGo, 0, NULL);
   static char ranges[64];
   textfit::copy(ranges, sizeof(ranges), TR("Auto"));
   int k = (int)strlen(ranges);

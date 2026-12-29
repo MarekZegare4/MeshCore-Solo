@@ -49,11 +49,11 @@ TEST(I18n, Plurals) {
   EXPECT_STREQ(TRP("%ld hop", "%ld hops", 1), "%ld hop");
   EXPECT_STREQ(TRP("%ld hop", "%ld hops", 2), "%ld hops");
   Lang pl(PL);
-  EXPECT_STREQ(TRP("%ld hop", "%ld hops", 1), "%ld przeskok");
-  EXPECT_STREQ(TRP("%ld hop", "%ld hops", 3), "%ld przeskoki");
-  EXPECT_STREQ(TRP("%ld hop", "%ld hops", 5), "%ld przeskoków");
-  EXPECT_STREQ(TRP("%ld hop", "%ld hops", 12), "%ld przeskoków");
-  EXPECT_STREQ(TRP("%ld hop", "%ld hops", 22), "%ld przeskoki");
+  EXPECT_STREQ(TRP("%ld hop", "%ld hops", 1), "%ld hop");
+  EXPECT_STREQ(TRP("%ld hop", "%ld hops", 3), "%ld hopy");
+  EXPECT_STREQ(TRP("%ld hop", "%ld hops", 5), "%ld hopów");
+  EXPECT_STREQ(TRP("%ld hop", "%ld hops", 12), "%ld hopów");
+  EXPECT_STREQ(TRP("%ld hop", "%ld hops", 22), "%ld hopy");
 }
 
 TEST(I18n, PluralRules) {

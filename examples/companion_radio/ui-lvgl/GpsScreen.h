@@ -425,7 +425,7 @@ void UITask::buildGps() {
     sectionTitle(body, TR("POSITION"));
     g = infoCard(body);
     s_pos = infoRow(g, TR("Coordinates"), "");
-    s_grid = infoRow(g, TR("Locator"), "");
+    s_grid = infoRow(g, TR("Grid"), "");
     s_alt = infoRow(g, TR("Altitude"), "");
     s_speed = infoRow(g, TR("Speed"), "");
     s_course = infoRow(g, TR("Course"), "");

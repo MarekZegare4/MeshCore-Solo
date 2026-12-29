@@ -250,7 +250,7 @@ void UITask::fillChatTabs() {
         vlist::add(s_list, &ROW, argOf(ROOM, nrooms++));
       }
     }
-    if (!nrooms) note(rooms_fav ? TR("No favourite rooms") : TR("No room servers known"));
+    if (!nrooms) note(rooms_fav ? TR("No favourite rooms") : TR("No rooms known"));
   }
   vlist::end(s_list);
 }

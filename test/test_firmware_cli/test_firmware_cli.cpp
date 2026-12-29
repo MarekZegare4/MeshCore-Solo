@@ -319,6 +319,16 @@ TEST(SettingsCli, TableTakesItsStoredValues) {
   cli("set display.off " + was);
 }
 
+// "Direct" until 2.7: as backups and people's scripts still have it.
+TEST(SettingsCli, ZeroHopsByItsOldName) {
+  for (const char* k : { "autoadd.max.hops", "advert.sound" }) {
+    const std::string was = get(k);
+    EXPECT_EQ(cli(std::string("set ") + k + " Direct").substr(0, 2), "OK") << k;
+    EXPECT_EQ(get(k), "0 hops") << k;
+    cli(std::string("set ") + k + " " + was);
+  }
+}
+
 TEST(SettingsCli, ErrorsForNoKeyOrNoValue) {
   EXPECT_EQ(cli("get no.such.key"), "Unknown command");
   EXPECT_EQ(cli("set no.such.key 1"), "Unknown command");

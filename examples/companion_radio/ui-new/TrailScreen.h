@@ -228,15 +228,15 @@ public:
       if (res == PopupMenu::SELECTED) {
         // GPS-off confirmation popup: rows aren't ActionIds, route by level.
         if (_menu_level == ML_CONFIRM_GPS) {
-          if (_action_menu.selectedIndex() == 0) {   // "Enable GPS & start"
+          if (_action_menu.selectedIndex() == 0) {   // "Turn on GPS & start"
             _task->toggleGPS();                       // off → on (persists, shows GPS alert)
             _store->setActive(true);
-            _task->showAlert(TR("GPS on, tracking started"), 1200);
+            _task->showAlert(TR("GPS on, recording the trail"), 1200);
           }
           _menu_level = ML_MAIN;   // popup already closed by handleInput()
           return true;
         }
-        if (_menu_level == ML_CONFIRM_GPS_SHARE) {   // "Enable GPS": a fix takes a while, so no send yet
+        if (_menu_level == ML_CONFIRM_GPS_SHARE) {   // "Turn on GPS": a fix takes a while, so no send yet
           if (_action_menu.selectedIndex() == 0) { _task->toggleGPS(false); _task->showAlert(TR("GPS on, share once it has a fix"), 1500); }
           _menu_level = ML_MAIN;
           return true;
@@ -359,8 +359,8 @@ private:
       _summary_scroll = 0;
       return;
     }
-    _task->showAlert(was ? TR("Tracking stopped")
-                         : (gpsHasFix() ? TR("Tracking started") : TR("Waiting for GPS fix")),
+    _task->showAlert(was ? TR("Trail stopped")
+                         : (gpsHasFix() ? TR("Recording the trail") : TR("Waiting for GPS fix")),
                       was ? 800 : 1000);
   }
   void handleReset() {
@@ -429,7 +429,7 @@ private:
     textfit::fmt(_act_autosave_label, sizeof(_act_autosave_label),
               TR("Auto-save: %s"), (p && p->trail_autosave_lowbatt) ? TR("ON") : TR("OFF"));
     textfit::fmt(_act_toggle_label, sizeof(_act_toggle_label),
-              TR("%s tracking"),  _store->isActive() ? TR("Stop") : TR("Start"));
+              TR("%s recording"),  _store->isActive() ? TR("Stop") : TR("Start"));
   }
 
   // Append an action row, guarding both the id map and the popup capacity so
@@ -461,7 +461,7 @@ private:
 #if FEAT_ROUTES
     // Following a route: its guide first, the way back to it from anywhere.
     const bool tb = _task->core().guide.trackBack();
-    if (_task->core().guide.slot() >= 0) pushAction(ACT_ROUTE_GUIDE, tb ? TR("Track back guide") : TR("Route guide"));
+    if (_task->core().guide.slot() >= 0) pushAction(ACT_ROUTE_GUIDE, TR("Show guide"));
 #else
     const bool tb = false;
 #endif
@@ -492,7 +492,7 @@ private:
     _menu_level = share ? ML_CONFIRM_GPS_SHARE : ML_CONFIRM_GPS;
     _act_count  = 0;
     _action_menu.begin(TR("GPS is off"), 2);
-    _action_menu.addItem(share ? TR("Enable GPS") : TR("Enable GPS & start"));
+    _action_menu.addItem(share ? TR("Turn on GPS") : TR("Turn on GPS & start"));
     _action_menu.addItem(TR("Cancel"));
   }
 
@@ -645,7 +645,7 @@ private:
       fmtTime(a, _store->elapsedSeconds());
       d.drawTextRightAlign(right, f.at, a);
       const char* st = !_store->isActive() ? TR("stopped") : _store->isPaused() ? TR("paused")
-                     : _store->empty() ? TR("waiting fix") : TR("tracking");
+                     : _store->empty() ? TR("waiting fix") : TR("recording");
       d.drawTextRightAlign(right, f.at + lh + 1, st);
     }
     if (f.place(d.lineStep())) {

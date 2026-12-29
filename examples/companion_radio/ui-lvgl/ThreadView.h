@@ -438,7 +438,7 @@ static lv_obj_t* bubble(lv_obj_t* list, const char* from, const char* text, bool
     lv_obj_t* acts = flexBox(b, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(acts, 6, 0);
     lv_obj_set_style_pad_top(acts, 2, 0);
-    msgLocButton(acts, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Go")), false, true, own);
+    msgLocButton(acts, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Navigate")), false, true, own);
     msgLocButton(acts, i18n::Join(UI_SYMBOL_FLAG " ", TR("Save")), true, false, own);
   }
 

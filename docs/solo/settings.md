@@ -8,12 +8,12 @@ board supports are shown.
 | Section | What's there |
 | ------- | ------------ |
 | **Display** | Brightness, auto-off, wake on message, the message alert (banner, corner envelope or off), lock screen, the lock clock's look and the [PIN](./lock.md), battery as icon / % / volts, the signal bars, the clock set by hand, time zone and summer time, clock format and seconds, time from GPS; on e-ink also rotation and full refresh, on a 4.26" panel the text and icon size, and on the Heltec T1 the text size |
-| **Sound** | Buzzer on / off / auto (quiet while the app is connected), volume, quiet hours, the melody for messages, channels and adverts |
+| **Sound** | On / off / auto (quiet while the app is connected), volume, quiet hours, the melody for messages, channels and adverts |
 | **Home Pages** | Order of the home pages, and which are shown |
 | **Radio** | TX power, preset, frequency, SF / BW / CR, saved presets, Auto pwr, Power save, the scope list, then the advanced options (below) |
-| **System** | Device name, low-battery shutdown, GPS power saving, units, the battery curve, reboot, factory reset |
+| **System** | Device name, low-battery shutdown, GPS power saving, units, the battery curve, restart, factory reset |
 | **Keyboard** | ABC or T9 layout, the two scripts, CardKB mode, what Latin keys type in Cyrillic, the letters of your language on the Cardputer's Alt or the CardKB's Fn |
-| **Contacts** | Show all or favourites only (DMs, channels, rooms), favourites on top, the order of the channel list, contact expiry and prune, which heard nodes are added |
+| **Contacts** | Show all or favourites only (direct, channels, rooms), favourites on top, the order of the channel list, contact expiry and removal, which heard nodes are added |
 | **Privacy** | Whether your adverts carry your position and which position, who may ask for your status, location and sensor readings, the Bluetooth PIN |
 | **Messages** | Automatic resend of direct messages, on [some boards](./hardware.md#features-only-some-boards-have) the messages kept on flash (below), the ten quick messages |
 
@@ -44,7 +44,7 @@ A few notes:
   WiFi). Putting it more than 5 minutes back asks first, because other
   nodes keep the newest time they had from this one: until the clock is past
   it again they ignore its adverts (a new name or position) and its logins
-  to repeaters and room servers. Messages are not affected. The phone app
+  to repeaters and rooms. Messages are not affected. The phone app
   may put the clock back by up to an hour (to correct a clock that ran
   ahead); further back is done here. A date more than ten years after this
   firmware was made is taken from nowhere (a contact, the GPS, a clock chip),
@@ -108,7 +108,7 @@ A node you hear is added to your contacts according to **Auto-add**:
   rooms, sensors). With none on, nodes are added only by hand (Nodes ›
   **Add contact**: the nodes heard but not added are listed there).
 
-**Up to** limits how far away an added node may be: **Direct** (heard with
+**Up to** limits how far away an added node may be: **0 hops** (heard with
 no repeater) or a number of hops. **Replace old** makes room when the list is
 full by dropping the oldest contact that isn't a favourite; without it, new
 nodes aren't added until you make room.
@@ -132,7 +132,7 @@ nodes aren't added until you make room.
   options in [Nodes](./contacts.md#nearby-nodes), or the phone app) or
   **Everyone**. Status is the battery; a request for location or
   sensors is answered only where status is allowed too. Status also lets
-  others find a route to you (**Discover** in
+  others find a path to you (**Discover** in
   [Path and trace](./contacts.md#path-and-trace), or the phone app's path
   discovery). With GPS power saving on, a location request while the GPS
   sleeps gets the last fix from the GPS, as long as it is younger than two
@@ -179,7 +179,7 @@ if your mesh agrees on it.
 >   recording, voluntary, off by default).
 > - **System**: Firmware update, **Backup** (the whole device to the SD card
 >   and back, the configurator's file: see
->   [Configurator › Backup](./configurator.md#backup)), About; then Reboot,
+>   [Configurator › Backup](./configurator.md#backup)), About; then Restart,
 >   Power off and Factory reset.
 
 ## Console
@@ -276,7 +276,7 @@ it in one go. And since Solo 2.3, what has no settings key:
 | Command | Does |
 | --- | --- |
 | `msgs`, `get msg.3`, `set msg.3 …`, `set msg.3` | The quick messages, numbered from 1; the last empties one |
-| `get melody.1`, `set melody.1 120 292a2b` | A melody of the Ringtone editor: BPM and a hex byte a note |
+| `get melody.1`, `set melody.1 120 292a2b` | A melody of **Tools › Melodies**: BPM and a hex byte a note |
 | `get batt.curve`, `set batt.curve 3400,3690,3720,3750,3780,3820,3860,3920,3990,4060,4170`, `set batt.curve builtin` | The battery curve: the voltage in mV at 0, 10, ... 100 %, rising, or `builtin` for the built-in curve -- a whole curve at once, e.g. one measured on another device. A curve set this way counts as set by hand (learning leaves it), unless it is the one already in use |
 | `get batt.curve.src` | Where the curve came from: `builtin`, `manual` or `learned <runs>` |
 | `get batt.learn`, `set batt.learn 0` | Learning the battery curve from a run down to the shutdown (1 = on) |

@@ -133,7 +133,7 @@ public:
         break;
       }
       case K_MODE:
-        snprintf(buf, n, "%s", NodePrefs::locatorModeLabel(_prefs ? _prefs->locator_mode : 0));
+        textfit::copy(buf, n, i18n::tr(NodePrefs::locatorModeLabel(_prefs ? _prefs->locator_mode : 0)));
         break;
       case K_BEEPER:
         snprintf(buf, n, "%s", (_prefs && _prefs->locator_beeper) ? "ON" : "OFF");

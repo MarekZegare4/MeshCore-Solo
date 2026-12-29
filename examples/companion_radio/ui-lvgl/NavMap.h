@@ -926,13 +926,14 @@ void UITask::navWaypointMenu(int idx) {
 
   lv_obj_t* acts = buttonBar(panel);
   struct { const char* sym; const char* text; uint8_t act; bool accent; } btns[] = {
-    { UI_SYMBOL_COMPASS " ", TR("Go"), navmap::WP_NAV, true },
+    { UI_SYMBOL_COMPASS " ", TR("Navigate"), navmap::WP_NAV, true },
     { LV_SYMBOL_EDIT " ", TR("Name"), navmap::WP_RENAME, false },
     { LV_SYMBOL_UPLOAD " ", TR("Share"), navmap::WP_SHARE, false },
     { LV_SYMBOL_TRASH, "", navmap::WP_DELETE, false },
   };
   for (auto& b : btns) {
     lv_obj_t* bt = barButton(acts, i18n::Join(b.sym, b.text), onNavWpAction, b.act, b.accent);
+    if (!keysUi()) lv_obj_set_flex_grow(bt, b.accent ? 5 : 4);   // the longest word
     if (b.act == navmap::WP_DELETE) _nav_del_lbl = lv_obj_get_child(bt, 0);
   }
 }
@@ -1796,7 +1797,7 @@ static void onNavCoordsKb(lv_event_t* e) { s_ui->navCoordsDone(lv_event_get_code
 // coordinates, or by holding the map). From the pin button and the target bar.
 void UITask::navTargetsPopup() {
   const WaypointModel& wp = _core->waypoints;
-  lv_obj_t* panel = navPopupPanel(TR("Places"), true);
+  lv_obj_t* panel = navPopupPanel(TR("Waypoints"), true);
   lv_obj_t* r = buttonBar(panel);
   toolButton(r, i18n::Join(UI_SYMBOL_FLAG " ", TR("Mark here")), navmap::TL_WP_HERE, true);
   toolButton(r, i18n::Join(LV_SYMBOL_KEYBOARD " ", TR("Coordinates")), navmap::TL_WP_COORDS, false);
@@ -1925,5 +1926,5 @@ void UITask::navSpotPopup(int32_t lat, int32_t lon) {
   placeCard(panel, lat, lon);
   lv_obj_t* r = buttonBar(panel);
   toolButton(r, i18n::Join(UI_SYMBOL_FLAG " ", TR("Add waypoint")), navmap::TL_SPOT_ADD, true);
-  toolButton(r, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Go here")), navmap::TL_SPOT_GO, false);
+  toolButton(r, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Navigate here")), navmap::TL_SPOT_GO, false);
 }

@@ -356,7 +356,7 @@ void UITask::fillChats() {
     }
   }
   if (nrooms == 0 && !chatFolded(FOLD_ROOMS)) {
-    label(body, room_fav_only ? TR("No favourite rooms") : TR("No room servers known"), THEME_FONT_SMALL, theme::TEXT_MUTED);
+    label(body, room_fav_only ? TR("No favourite rooms") : TR("No rooms known"), THEME_FONT_SMALL, theme::TEXT_MUTED);
     own();
   }
   vlist::end(body);

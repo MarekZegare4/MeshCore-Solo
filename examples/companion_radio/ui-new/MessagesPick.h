@@ -15,7 +15,7 @@ inline int MessagesScreen::renderModeSelect(DisplayDriver& display) {
   if (_pick_fav_slot >= 0) textfit::fmt(hdr, sizeof(hdr), TR("Pin slot %d"), _pick_fav_slot + 1);
   else                     textfit::copy(hdr, sizeof(hdr), TR("Messages"));
   drawScreenHeader(display, hdr, -1, 0, true, _ctx_menu.active);
-  const char* opts[] = { TR("Direct message"), TR("Channels"), TR("Room Servers") };
+  const char* opts[] = { TR("Direct"), TR("Channels"), TR("Rooms") };
   int badges[3] = {
     getDMUnreadTotal(),
     _task->getChannelUnreadCount(),
@@ -42,14 +42,14 @@ inline int MessagesScreen::renderContactPick(DisplayDriver& display) {
   if (_find.typing) return _task->keyboard().render(display);
   char hdr[40];
   if (_find.on()) _find.title(hdr, sizeof(hdr), _num_contacts);
-  else            textfit::copy(hdr, sizeof(hdr), _room_mode ? TR("Rooms") : TR("Contacts"));
+  else            textfit::copy(hdr, sizeof(hdr), _room_mode ? TR("Rooms") : TR("Direct"));
   drawScreenHeader(display, hdr, -1, 0, true, _ctx_menu.active);
 
   if (_num_contacts == 0) {
     const int mid = display.height() / 2, half = display.lineStep() / 2;
     if (_find.on()) display.drawTextCentered(display.width()/2, mid, TR("No such name"));
     else {   // the menu with Find in it needs a row: Hold Enter is Find itself
-      display.drawTextCentered(display.width()/2, mid - half, _room_mode ? TR("No room servers") : TR("No favourites"));
+      display.drawTextCentered(display.width()/2, mid - half, _room_mode ? TR("No rooms") : TR("No favourites"));
       display.drawTextCentered(display.width()/2, mid + half, _task->oneButtonUi() ? TR("2 s: find") : TR("Hold Enter: find"));
     }
     return 5000;
@@ -161,7 +161,7 @@ inline bool MessagesScreen::inputModeSelect(char c) {
   if (c == KEY_DOWN) { _mode_sel = (_mode_sel < 2) ? _mode_sel + 1 : 0; return true; }
   if (c == KEY_CONTEXT_MENU) {
     // PopupMenu stores the title pointer verbatim — use static strings.
-    static const char* MODE_TITLES[] = { TRN("DM options"), TRN("Channel options"), TRN("Room options") };
+    static const char* MODE_TITLES[] = { TRN("Options"), TRN("Channel options"), TRN("Room options") };
     _ctx_menu.begin(i18n::tr(MODE_TITLES[_mode_sel < 3 ? _mode_sel : 0]), 1);
     _ctx_menu.addItem(TR("Mark all read"));
     return true;

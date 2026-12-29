@@ -97,13 +97,13 @@ on `OK` when done.
   a click walks the list, then the next tab.
 - **A message opened full screen**: a click scrolls it, then on to the next
   message.
-- **Ringtone editor**: a click moves to the next note (round to the first);
+- **Melodies**: a click moves to the next note (round to the first);
   a hold edits it: click a step up the scale (a rest, then C4 to B6), double
   click a step down, hold done. A hold on the `+` adds a note. A double click
   opens the menu, with the length, the tempo, **Save & Exit** and
   **Discard**; a hold on Duration or BPM changes it. Or write the melody in
   the configurator.
-- **Clock tools**: an alarm's time and the timer are digit editors (above); a
+- **Clock**: an alarm's time and the timer are digit editors (above); a
   ringing alarm with **Snooze** on: a click puts it off, a double click or a hold
   stops it, on a locked device too; the
   stopwatch starts and stops with a hold, a click resets it.

@@ -1789,7 +1789,7 @@ void UITask::flowHistoryPopup() {
     const uint32_t t = h.ts + (int32_t)tzMinAt(_prefs, h.ts) * 60;
     int o = snprintf(sub, sizeof(sub), "%02u:%02u:%02u  ", (unsigned)(t / 3600 % 24), (unsigned)(t / 60 % 60), (unsigned)(t % 60));
     if (h.routed)         o += textfit::fmt(sub + o, sizeof(sub) - o, TRP("passing by, %u hop to go", "passing by, %u hops to go", h.hops), (unsigned)h.hops);
-    else if (h.hops == 0) o += textfit::copy(sub + o, sizeof(sub) - o, TR("direct"));
+    else if (h.hops == 0) o += textfit::copy(sub + o, sizeof(sub) - o, TR("0 hops"));
     else                  o += textfit::fmt(sub + o, sizeof(sub) - o, TRP("%u hop", "%u hops", h.hops), (unsigned)h.hops);
     if (h.heard > 1) textfit::fmt(sub + o, sizeof(sub) - o, TR(", heard %u times"), (unsigned)h.heard);
     lv_obj_t* row = groupLine(g, true);

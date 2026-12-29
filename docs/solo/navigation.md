@@ -99,7 +99,7 @@ Hold Enter on one: **Follow**, **Follow reversed** (the way back) or
 - The Map home page draws it and shows how much is left; the Compass marks
   the next bend.
 
-Hold Enter on the route you follow for **Guide** (the navigation view) or
+Hold Enter on the route you follow for **Show guide** (the navigation view) or
 **Stop**. One route at a time: following another, or Track back, stops it.
 
 Routes are kept on the flash, beside the messages, so only
@@ -125,7 +125,7 @@ contact or channel) and **Set as target**.
 
 > [!NOTE]
 > **Wio Tracker L2:** up to 64 waypoints. The flag button on the map opens
-> **Places**: mark where you are, type coordinates, or tap a waypoint, the
+> **Waypoints**: mark where you are, type coordinates, or tap a waypoint, the
 > trail start or someone sharing live to navigate there. Hold a spot on the
 > map to make it a waypoint or the target.
 
@@ -165,12 +165,12 @@ at a known bearing; `set compass.decl auto` takes that back.
 - **Once**: **Share my pos** in the trail menu sends your position to a
   contact or channel you pick.
 - **A waypoint**: **Send** in the waypoint menu.
-- **Live**: **Tools › Live Share** sends your position while you move, to one
+- **Live**: **Tools › Live share** sends your position while you move, to one
   contact or channel, for 1 to 12 hours. It only sends after you've moved
   (50–500 m) and never more often than you set; an optional heartbeat repeats
   it while you stand still.
 
-With **Track loc** on in Live Share, other people's shares show on the map
+With **Track loc** on in Live share, other people's shares show on the map
 and in Nodes, with live distance and bearing.
 
 Locations travel as ordinary text (`[LOC]lat,lon` for a live share,
@@ -188,7 +188,7 @@ arriving at a waypoint, leaving it, or a person coming near or moving away.
   share, else their last known position).
 - **Radius**: 50 m to 1 km.
 - **Mode**: alert on arriving, leaving, or both.
-- **Beeper**: ticks faster as you get closer, even when the sound is muted.
+- **Proximity beeper**: ticks faster as you get closer, even when the sound is muted.
 
 **Set as target** in Nodes, the waypoint list or a message sets the target
 in one step. The target shows as a flag on the map and the compass;

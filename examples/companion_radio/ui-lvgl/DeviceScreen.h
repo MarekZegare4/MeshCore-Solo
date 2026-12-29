@@ -137,10 +137,10 @@ void UITask::nodeNameDone(bool ok) {
 }
 
 void UITask::powerPopup(bool restart) {
-  confirmBody(navPopupPanel(restart ? TR("Reboot?") : TR("Power off?"), false),
+  confirmBody(navPopupPanel(restart ? TR("Restart?") : TR("Power off?"), false),
               restart ? TR("Restarts the device. Messages and settings are kept.")
                       : TR("Turns the device off. Messages and settings are kept; no messages arrive while it is off."),
-              restart ? i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Reboot")) : i18n::Join(LV_SYMBOL_POWER "  ", TR("Power off")), onPowerGo, restart ? 1 : 0);
+              restart ? i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Restart")) : i18n::Join(LV_SYMBOL_POWER "  ", TR("Power off")), onPowerGo, restart ? 1 : 0);
 }
 
 // ── Lock screen ───────────────────────────────────────────────────────────────

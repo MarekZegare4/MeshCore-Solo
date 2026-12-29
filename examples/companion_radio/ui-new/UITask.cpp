@@ -2465,7 +2465,7 @@ void UITask::applyGpsState(bool on, bool announce) {
   }
   if (!_core->setGpsEnabled(on)) return;   // no GPS on this board
   notify(UIEventType::ack);
-  if (announce) showAlert(on ? TR("GPS: Enabled") : TR("GPS: Disabled"), 800);
+  if (announce) showAlert(on ? TR("GPS: On") : TR("GPS: Off"), 800);
   _next_refresh = 0;
 }
 
@@ -3046,7 +3046,7 @@ void UITask::toggleBuzzer() {
     soundctl::toggle(_node_prefs, buzzer, isClientConnected());   // out of Auto and back to it
     if (!buzzer.isQuiet()) notify(UIEventType::ack);
     the_mesh.savePrefs();
-    showAlert(soundctl::mode(_node_prefs) == soundctl::MODE_AUTO ? TR("Buzzer: Auto") : buzzer.isQuiet() ? TR("Buzzer: Off") : TR("Buzzer: On"), 800);
+    showAlert(soundctl::mode(_node_prefs) == soundctl::MODE_AUTO ? TR("Sound: Auto") : buzzer.isQuiet() ? TR("Sound: Off") : TR("Sound: On"), 800);
     _next_refresh = 0;
   #endif
 }
@@ -3066,7 +3066,7 @@ void UITask::cycleBuzzerMode() {
   mode = (mode + 1) % soundctl::MODE_COUNT;  // ON → OFF → Auto → ON
   soundctl::setMode(_node_prefs, buzzer, (uint8_t)mode, isClientConnected());
   if (mode == soundctl::MODE_ON) notify(UIEventType::ack);
-  static const char* labels[] = { TRN("Buzzer: On"), TRN("Buzzer: Off"), TRN("Buzzer: Auto") };
+  static const char* labels[] = { TRN("Sound: On"), TRN("Sound: Off"), TRN("Sound: Auto") };
   showAlert(i18n::tr(labels[mode]), 800);
   _next_refresh = 0;
 #endif

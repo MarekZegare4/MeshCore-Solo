@@ -27,7 +27,7 @@ a change goes to the device straight away.
 | **Tools** | Since Solo 2.4: each tool's settings on a card of its own -- Trail, Live share, Locator, SOS, Repeater, Bot, the alarms, coverage (L2) and the GPIO pins (L1) -- so a device with one button is set up here |
 | **Home screen** | The pages Home turns through: drag them into order, untick the ones to hide. Not on the Wio Tracker L2, which arranges its home screen itself |
 | **Quick messages** | The ten messages a conversation offers to send with one press; `{loc}`, `{time}` and `{batt}` fill in when sent |
-| **Melodies** | The two melodies of the Ringtone editor, on a piano roll; play them, or start from a ringtone in RTTTL |
+| **Melodies** | The two melodies of **Tools › Melodies**, on a piano roll; play them, or start from a ringtone in RTTTL |
 | **Routes & trail** | A GPX to follow on the device, its waypoints, and the trails recorded on it ([Navigation](./navigation.md#planned-routes)) |
 | **Screenshots** | What's on the screen, as a PNG; and the **Live view** button at the top (below) |
 | **Console** | The same text commands as the phone app's console ([Settings](./settings.md)) |

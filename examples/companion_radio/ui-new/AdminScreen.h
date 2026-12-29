@@ -25,7 +25,7 @@
 #include "FullscreenMsgView.h"
 #include "TabBar.h"
 #include "NeighboursView.h"
-#include "PopupMenu.h"           // "Start OTA" / "Reboot" confirmation
+#include "PopupMenu.h"           // "Start OTA" / "Restart" confirmation
 #include "RadioParamsEditor.h"   // DigitEditor + stepSF/stepBW/stepCR -- same widgets Settings/Repeater use locally
 
 class AdminScreen : public UIScreen {

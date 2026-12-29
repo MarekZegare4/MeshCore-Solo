@@ -259,9 +259,9 @@ The e-ink screens show more than the OLED, the portrait one most:
   arrows in the node list;
 - under a saved trail (portrait), its map and elevation profile.
 
-Hibernating leaves **Powered off** on the screen, and it stays there even if
+Powering off leaves **Powered off** on the screen, and it stays there even if
 you then use the power switch. The switch alone cuts the board with no warning,
-so the screen goes grey or dark soon after: hibernate first to keep it clean.
+so the screen goes grey or dark soon after: power off first to keep it clean.
 
 Settings › Display has a few settings of its own:
 
@@ -302,12 +302,12 @@ build is `solo-<version>-GAT562-Mesh-Tracker-Pro.uf2`.
   quick panels (more rows on each Home page) and whole message bubbles.
 - **Buttons**: the five-way joystick, as on the Wio Tracker L1; its centre
   is Enter, the separate key is Back. Five quick clicks don't turn it off
-  here (the stock firmware's habit): Hibernate on the Shutdown page does, and
+  here (the stock firmware's habit): Power off on the Shutdown page does, and
   the joystick's centre wakes it.
 - **Compass**: the Super IO's magnetometer gives a heading standing still
   ([Navigation](./navigation.md)); calibrate it once first.
 - **GPS** and the **buzzer** are on switched power: GPS off in Settings and
-  Hibernate cut them.
+  Power off cut them.
 
 ## Heltec Mesh Node T1
 
@@ -392,7 +392,7 @@ In development. No touch panel; seven buttons:
   OK held on one opens its settings) with the brightness under them, and then,
   by the screen's name, its own options. **OK** held goes straight to the options. Back held goes home.
 - **Side button**: a short press turns the screen off and locks, 1 second
-  brings Power off, Reboot and SOS, 5 seconds switches off. To unlock, hold OK.
+  brings Power off, Restart and SOS, 5 seconds switches off. To unlock, hold OK.
   The screen gone off by itself locks too, unless Settings › Display ›
   **Lock screen** is off.
 - **Writing**: a QWERTY grid the arrows move over. OK writes the letter, OK

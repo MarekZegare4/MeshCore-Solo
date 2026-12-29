@@ -80,7 +80,7 @@ void UITask::powerMenu() {
     lv_obj_t* bar = buttonBar(s_menu);
     lv_obj_set_width(bar, 220);
     barButton(bar, LV_SYMBOL_POWER, onPowerTile, T_OFF, false, TR("Power off"));
-    barButton(bar, LV_SYMBOL_REFRESH, onPowerTile, T_RESTART, false, TR("Reboot"));
+    barButton(bar, LV_SYMBOL_REFRESH, onPowerTile, T_RESTART, false, TR("Restart"));
     if (sos) barButton(bar, LV_SYMBOL_WARNING, onPowerTile, T_SOS, false, "SOS");
   } else {
     lv_obj_t* row = lv_obj_create(s_menu);
@@ -92,7 +92,7 @@ void UITask::powerMenu() {
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_style_pad_column(row, 10, 0);
     powerTile(row, LV_SYMBOL_POWER, TR("Power off"), theme::FAIL, 0xFFFFFF, T_OFF);
-    powerTile(row, LV_SYMBOL_REFRESH, TR("Reboot"), theme::SURFACE_2, theme::TEXT, T_RESTART);
+    powerTile(row, LV_SYMBOL_REFRESH, TR("Restart"), theme::SURFACE_2, theme::TEXT, T_RESTART);
     if (sos) powerTile(row, LV_SYMBOL_WARNING, "SOS", theme::SURFACE_2, theme::FAIL, T_SOS);
   }
 

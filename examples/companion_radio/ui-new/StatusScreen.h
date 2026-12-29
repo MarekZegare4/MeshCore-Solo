@@ -336,7 +336,7 @@ private:
         uicore::spanText(_env.spanMinutes(s), t, sizeof(t));
         textfit::fmt(span, sizeof(span), TR("%s ago"), t);
         chartBlock(d, f, rsv, name, now, h, Log::minSpan(s), false, span, AXIS[s], n);
-        if (!info::chartAxisFits(d, d.width() - rsv - 3, 3 * d.getLineHeight())) row(d, f, rsv, TR("Range"), range);
+        if (!info::chartAxisFits(d, d.width() - rsv - 3, 3 * d.getLineHeight())) row(d, f, rsv, TRC("chart", "Range"), range);
       } else {
         row(d, f, rsv, name, now);
         if (f.place(d.lineStep())) {

@@ -70,7 +70,7 @@ class Views:
         if got is None:
             return None
         rows, of = [], []
-        for kind, title in (("ch", "Channels"), ("dm", "People"), ("rm", "Room servers")):
+        for kind, title in (("ch", "Channels"), ("dm", "Direct"), ("rm", "Rooms")):
             some = [v for v in got if v["kind"] == kind]
             if some:
                 rows += [title, *((f"{paint(*SIGNS[kind])} {clean(v['name'])}", "") for v in some)]

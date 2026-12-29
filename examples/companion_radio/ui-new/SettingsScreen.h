@@ -174,7 +174,7 @@ class SettingsScreen : public UIScreen {
   const char* sectionName(int item) const {
     if (item == SECTION_DISPLAY)    return TR("Display");
     if (item == SECTION_SOUND)      return TR("Sound");
-    if (item == SECTION_HOME_PAGES) return TR("Home Pages");
+    if (item == SECTION_HOME_PAGES) return TR("Home pages");
     if (item == SECTION_RADIO)      return TR("Radio");
     if (item == SECTION_SYSTEM)     return TR("System");
     if (item == SECTION_KEYBOARD)   return TR("Keyboard");
@@ -446,9 +446,9 @@ class SettingsScreen : public UIScreen {
 #ifdef PIN_BUZZER
       static const char* labels[] = { TRN("On"), TRN("Off"), TRN("Auto") };
       int m = _task->getBuzzerMode();
-      val(TR("Buzzer"), i18n::tr(labels[m < 3 ? m : 0]));
+      val(TR("Sound"), i18n::tr(labels[m < 3 ? m : 0]));
 #else
-      val(TR("Buzzer"), "N/A");
+      val(TR("Sound"), "N/A");
 #endif
     } else if (isHomePage(item)) {
       if (p) ensurePageOrderInit(p);
@@ -495,7 +495,7 @@ class SettingsScreen : public UIScreen {
       const ScopeList& sl = the_mesh.scopeList();
       val(TR("Scope"), sl.name(sl.default_idx));
     } else if (item == LOCK_PIN) {
-      sw(TR("Lock PIN"), _task->passwordLockEnabled());
+      sw(TR("Screen PIN"), _task->passwordLockEnabled());
     } else if (item == SET_CLOCK) {
       struct tm t;
       if (sel && _clock_ed.active) _clock_ed.render(display, 2, y);   // the whole row: 16 characters
@@ -510,7 +510,7 @@ class SettingsScreen : public UIScreen {
       static const char* SRC[] = { TRN("Built in"), TRN("Manual"), TRN("Learned") };
       val(TR("Batt curve"), i18n::tr(p ? SRC[battlearn::source(p->batt_curve_mv, p->batt_curve_src)] : SRC[0]));
     } else if (item == REBOOT) {
-      display.print(TR("Reboot"));   // action row: Enter reboots this device
+      display.print(TR("Restart"));   // action row: Enter reboots this device
 #if defined(GDFU_PROXY) && defined(NRF52_PLATFORM)
     } else if (item == GDFU_PROXY_MODE) {
       display.print(TR("GDFU proxy"));   // action row: Enter restarts as a radio update proxy
@@ -568,13 +568,13 @@ class SettingsScreen : public UIScreen {
       val(TR("Panel sleep"), (p && p->eink_panel_sleep) ? TR("On") : TR("Off"));
 #endif
     } else if (item == DM_FILTER) {
-      val(TR("DMs"), (p && p->dm_show_all) ? TR("All") : TR("Fav"));
+      val(TR("Direct"), (p && p->dm_show_all) ? TR("All") : TR("Fav"));
     } else if (item == CH_FILTER) {
       val(TR("Channels"), (p && p->ch_fav_only) ? TR("Fav") : TR("All"));
     } else if (item == ROOM_FILTER) {
       val(TR("Rooms"), (p && p->room_fav_only) ? TR("Fav") : TR("All"));
     } else if (item == PRUNE_NOW) {
-      display.print(TR("Prune now"));   // action row: Enter counts + confirms + removes
+      display.print(TR("Remove inactive"));   // action row: Enter counts + confirms + removes
 #ifdef HIST_FLASH
     } else if (item == DELETE_HISTORY) {
       display.print(TR("Delete history"));   // action row: Enter confirms + erases
@@ -616,7 +616,7 @@ class SettingsScreen : public UIScreen {
   int      _scope_rename_idx = -2;
   bool     _scope_delete_confirm_active = false;
 
-  // Contacts > "Prune now" confirm -- a separate PopupMenu from
+  // Contacts > "Remove inactive" confirm -- a separate PopupMenu from
   // _scope_action_menu since this one pops up directly over the flat
   // Settings list (PRUNE_NOW's own row), not nested inside a sub-screen.
   PopupMenu _prune_confirm;
@@ -1044,7 +1044,7 @@ public:
       return true;
     }
 
-    // Contacts > "Prune now" confirm
+    // Contacts > "Remove inactive" confirm
     if (_prune_confirm.active) {
       auto res = _prune_confirm.handleInput(c);
 #ifdef HIST_FLASH
@@ -1197,7 +1197,7 @@ public:
       return true;
     }
     if (_selected == REBOOT && enter) {
-      _task->showAlert(TR("Rebooting..."), 800);
+      _task->showAlert(TR("Restarting..."), 800);
       _task->shutdown(true);   // flushes prefs/RTC/contacts/trail, then reboots -- single choke point
       return true;
     }

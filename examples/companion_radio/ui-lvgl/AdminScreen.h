@@ -107,12 +107,12 @@ void UITask::buildAdminPick() {
       }
       char name[48];
       textfit::fmt(name, sizeof(name), "%s%s", contactctl::favourite(c) ? UI_SYMBOL_STAR "  " : "", c.name);
-      rowSet(row, name, c.type == ADV_TYPE_ROOM ? TR("Room server") : TR("Repeater"));
+      rowSet(row, name, c.type == ADV_TYPE_ROOM ? TR("Room") : TR("Repeater"));
     },
   };
   for (int i = 0; i < rows; i++) vlist::add(body, &ROW, i);
   if (!rows) {
-    vlist::own(body, noteLabel(body, TR("No repeaters or room servers yet. They show up here once their advert is heard."),
+    vlist::own(body, noteLabel(body, TR("No repeaters or rooms yet. They show up here once their advert is heard."),
                                THEME_FONT_BODY, theme::TEXT_MUTED));
   }
   vlist::end(body);

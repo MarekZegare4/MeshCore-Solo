@@ -142,7 +142,7 @@ class ClockToolsScreen : public UIScreen {
 
   // ── Sub-renders ───────────────────────────────────────────────────────────
   int renderMenu(DisplayDriver& d) {
-    drawScreenHeader(d, TR("Clock tools"));
+    drawScreenHeader(d, TR("Clock"));
     static const char* items[MENU_N] = { TRN("Alarm"), TRN("Timer"), TRN("Stopwatch"), TRN("Calendar"), TRN("Daylight") };
     if (_sel > MENU_N - 1) _sel = MENU_N - 1;
     drawList(d, MENU_N, _sel, _scroll, [&](int i, int y, bool sel, int reserve) {

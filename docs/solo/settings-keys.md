@@ -49,7 +49,7 @@ take language packs](./hardware.md#features-only-some-boards-have).
 | `autoadd.room` | Rooms | on / off |  |
 | `autoadd.sensor` | Sensors | on / off |  |
 | `autoadd.overwrite` | Replace oldest | on / off |  |
-| `autoadd.max.hops` | Up to | `Any`, `Direct`, `1 hop`, `2 hops`, `3 hops`, `5 hops`, `8 hops` |  |
+| `autoadd.max.hops` | Up to | `Any`, `0 hops`, `1 hop`, `2 hops`, `3 hops`, `5 hops`, `8 hops` |  |
 | `contacts.expiry` | Contact expiry | `Off`, `7d`, `30d`, `90d` |  |
 | `contacts.fav.first` | Favourites first | on / off |  |
 | `contacts.channel.order` | Channel order | `Slots`, `Newest`, `Name` |  |
@@ -69,7 +69,7 @@ take language packs](./hardware.md#features-only-some-boards-have).
 | `melody.dm` | Direct messages | `Built-in`, `Melody 1`, `Melody 2`, `None` | with a buzzer or speaker |
 | `melody.channel` | Channels | `Built-in`, `Melody 1`, `Melody 2`, `None` | with a buzzer or speaker |
 | `melody.advert` | Adverts | `Built-in`, `Melody 1`, `Melody 2`, `None` | with a buzzer or speaker |
-| `advert.sound` | Advert sound for | `All`, `Direct` | with a buzzer or speaker |
+| `advert.sound` | Advert sound for | `All`, `0 hops` | with a buzzer or speaker |
 | `channels.muted` | Muted channels | channel names, or `none` | with a buzzer or speaker |
 | `channels.always` | Channels always heard | channel names, or `none` | with a buzzer or speaker |
 | `channels.untilread` | Channels heard until read | channel names, or `none` | with a buzzer or speaker |

@@ -81,9 +81,9 @@ TEST(LvglScreens, ARouteBuiltTracedAndSaved) {
     FakeNode ann(431, "Ann");
     ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
     open(ann, "Ann");
-    tap("Route and trace");
+    tap("Path and trace");
     ASSERT_EQ(screen(), "route");
-    EXPECT_TRUE(there("No route stored"));
+    EXPECT_TRUE(there("No path stored"));
     for (const char* r : { "Tower", "Hill" }) {
       tap(" Add");
       ASSERT_EQ(screen(), "route-pick");
@@ -118,10 +118,10 @@ TEST(LvglScreens, ARouteBuiltTracedAndSaved) {
     shot("route-traced");
 
     tap(" Save");
-    EXPECT_TRUE(there("Route saved"));
+    EXPECT_TRUE(there("Path saved"));
     EXPECT_EQ(contact(ann.key()).path, (Frame{ HILL, TOWER }));
     tap(" Keep");
-    EXPECT_TRUE(there("Route kept"));
+    EXPECT_TRUE(there("Path kept"));
     EXPECT_TRUE(contact(ann.key()).flags & 0x80);
     // A hop taken out, and back to the node: not saved, not changed.
     tap("Tower");
@@ -139,7 +139,7 @@ TEST(LvglScreens, WhereARouteStopsAndTheWayFound) {
     FakeNode ann(431, "Ann");
     ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
     open(ann, "Ann");
-    tap("Route and trace");
+    tap("Path and trace");
     tap(" Add"); tap("Hill");
     tap(" Add"); tap("Tower");
     sent();
@@ -448,15 +448,15 @@ TEST(LvglScreens, ARepeaterAdministered) {
 
     // Asked first; a tap beside it changes nothing.
     tap("Actions");
-    tap("Reboot");
-    ASSERT_TRUE(there("Reboot node?"));
+    tap("Restart");
+    ASSERT_TRUE(there("Restart node?"));
     const size_t before = hill.commands.size();
     tap(LV_SYMBOL_CLOSE);
     hill.serve(1000);
     EXPECT_EQ(hill.commands.size(), before);
-    tap("Reboot");
+    tap("Restart");
     ASSERT_TRUE(where("It's offline", x, y));
-    tap("Reboot");   // the popup's own
+    tap("Restart");   // the popup's own
     served("Reply");
     EXPECT_EQ(hill.commands.back(), "reboot");
     tap("OK");
@@ -1526,12 +1526,12 @@ TEST(LvglScreens, NodesInEveryOrder) {
     shot("orders-name" + lang);
     whole();
     tap(polish ? "Nazwa" : "Name");
-    tap(polish ? "Przeskoki" : "Hops");
+    tap(polish ? "Hopy" : "Hops");
     EXPECT_TRUE(there("Zakopane"));
     shot("orders-hops" + lang);
     sim_scroll(100);
     pass(400, 20);
-    EXPECT_TRUE(there(polish ? "12 przeskoków" : "12 hops"));
+    EXPECT_TRUE(there(polish ? "12 hopów" : "12 hops"));
     whole();
   });
 }

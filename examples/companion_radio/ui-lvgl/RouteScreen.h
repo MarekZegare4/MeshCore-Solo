@@ -116,7 +116,7 @@ void UITask::routeKeep() {
   PathEditor& R = _core->route;
   bool on = !R.pinned();
   bool now = R.setPinned(on);
-  showToast(!on ? TR("The route is learned again") : now ? TR("Route kept") : TR("Kept once you save it"));
+  showToast(!on ? TR("The path is learned again") : now ? TR("Path kept") : TR("Kept once you save it"));
   if (_route_keep_btn) styleSelected(_route_keep_btn, R.pinned());
   routeRebuild();
 }
@@ -133,7 +133,7 @@ void UITask::showRoute(const uint8_t* pub_key) {
 // goes), the actions at the foot.
 void UITask::buildRoute() {
   PathEditor& R = _core->route;
-  lv_obj_t* body = newScreen(TR("Route"), true);
+  lv_obj_t* body = newScreen(TR("Path"), true);
   _route_keep_btn = _header ? headerButton(_header, i18n::Join(UI_SYMBOL_TACK " ", TR("Keep")), onRouteKeep, 4, NULL) : nullptr;
   if (_route_keep_btn) styleSelected(_route_keep_btn, R.pinned());
   routeview::s_sel = -1;
@@ -229,7 +229,7 @@ void UITask::routeRebuild() {
   const char* note = "";
   if (n == 0)
     note = R.hasStoredPath() && !R.edited()
-               ? TR("Direct: sent straight to the node. Add the repeaters to route through them.")
+               ? TR("0 hops: sent straight to the node. Add the repeaters to go through them.")
                : TR("Add the repeaters the node is reached through, in order (Add, or pick them on the Map). "
                  "Saved empty, messages go straight to the node.");
   else if (R.state() == PathEditor::IDLE && R.links() == 0)
@@ -281,8 +281,8 @@ void UITask::routeStatus() {
       break;
     default:
       if (R.edited()) textfit::fmt(t, sizeof(t), TRP("%d repeater, not saved yet", "%d repeaters, not saved yet", n), n);
-      else if (!R.hasStoredPath()) textfit::copy(t, sizeof(t), TR("No route stored: messages are flooded"));
-      else textfit::fmt(t, sizeof(t), TRP("Stored route: %d repeater%s", "Stored route: %d repeaters%s", n), n, R.pinned() ? TR(", kept") : "");
+      else if (!R.hasStoredPath()) textfit::copy(t, sizeof(t), TR("No path stored: messages are flooded"));
+      else textfit::fmt(t, sizeof(t), TRP("Stored path: %d repeater%s", "Stored path: %d repeaters%s", n), n, R.pinned() ? TR(", kept") : "");
   }
   setText(_route_status, t);
   if (_route_trace_btn) setText(lv_obj_get_child(_route_trace_btn, 0), R.state() == PathEditor::RUNNING ? i18n::Join(LV_SYMBOL_CLOSE " ", TR("Stop")) : i18n::Join(UI_SYMBOL_HOPS " ", TR("Trace")));
@@ -328,7 +328,7 @@ void UITask::routeDiscRebuild() {
   PathEditor& R = _core->route;
   s_next_lbl = nullptr;
   lv_obj_clean(_route_disc);
-  lv_obj_t* g = group(_route_disc, TR("FIND THE ROUTE"));
+  lv_obj_t* g = group(_route_disc, TR("FIND THE PATH"));
   lv_obj_t* row = groupLine(g, false);
   groupText(row, TR("Discover"), TR("Ask the node which way it's reached: a flood each try, 20 s apart"));
   lv_obj_t* seg = segmented(row, TRIES_MAP, s_tries, 84, 30);
@@ -410,7 +410,7 @@ void UITask::routeAct(uint8_t act) {
   switch (act) {
     case routeview::RT_ADD:
       R.cancelTrace();
-      if (R.full()) { showToast(TR("The route is full")); break; }
+      if (R.full()) { showToast(TR("The path is full")); break; }
       showRoutePick();
       break;
     case routeview::RT_MAP:
@@ -432,8 +432,8 @@ void UITask::routeAct(uint8_t act) {
       routeKeep();
       break;
     case routeview::RT_SAVE:
-      if (!R.save()) { showToast(R.tooLong() ? TR("Too long to edit - remove all hops first") : TR("Can't save this route")); break; }
-      showToast(R.count() ? (R.pinned() ? TR("Route saved and kept") : TR("Route saved")) : TR("Saved: direct to the node"));
+      if (!R.save()) { showToast(R.tooLong() ? TR("Too long to edit - remove all hops first") : TR("Can't save this path")); break; }
+      showToast(R.count() ? (R.pinned() ? TR("Path saved and kept") : TR("Path saved")) : TR("Saved: straight to the node"));
       routeRebuild();
       break;
   }
@@ -508,7 +508,7 @@ void UITask::routePick(int row) {
   ContactInfo c;
   if (!routeview::pickContact(row, c)) return;
   PathEditor& R = _core->route;
-  if (R.full()) { showToast(TR("The route is full")); return; }
+  if (R.full()) { showToast(TR("The path is full")); return; }
   if (!R.addRepeater(c.id.pub_key)) { showToast(TR("Already the last hop, or the node itself")); return; }
   _screen = SCR_ROUTE;
   _nav_back = true;
@@ -525,7 +525,7 @@ void UITask::routeMapTap(const uint8_t* pub_key, uint8_t type) {
   if (type != ADV_TYPE_REPEATER) { showToast(TR("Pick repeaters")); return; }
   int at = R.indexOf(pub_key);
   if (at >= 0) R.remove(at);
-  else if (R.full()) { showToast(TR("The route is full")); return; }
+  else if (R.full()) { showToast(TR("The path is full")); return; }
   else if (!R.addRepeater(pub_key)) { showToast(TR("Already the last hop, or the node itself")); return; }
   routeMapRefresh();
 }

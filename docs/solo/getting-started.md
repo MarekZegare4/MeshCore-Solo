@@ -47,12 +47,12 @@ order:
 | **Map** | Your position, the trail, people sharing theirs and the target ([Navigation](./navigation.md#map)) |
 | **Tools** | All tools, then the two you used last with their state |
 | **Messages** | All messages, then the two latest conversations with their unread counts |
-| **Shutdown** | Lock the screen, or hibernate (with the battery level). The Wio Tracker L1 (OLED) has a power switch instead, so it has no Hibernate row. The joystick's centre wakes a hibernating Muzi Base; the T-Echo and T-Echo Lite wake with the reset button (their bootloader reads the user button held at reset as "start OTA") |
+| **Shutdown** | Lock the screen, or power off (with the battery level). The Wio Tracker L1 (OLED) has a power switch instead, so it has no Power off row. The joystick's centre wakes a Muzi Base that is off; the T-Echo and T-Echo Lite wake with the reset button (their bootloader reads the user button held at reset as "start OTA") |
 
 Most pages are **quick panels**: a few rows, the first of which opens the
 full screen, the rest shortcuts. **Up / Down** picks a row and **Enter** acts
 on it. A taller screen (the MuziWorks Super IO's 128 × 128) fits more rows:
-more recent tools, and on Settings also the buzzer, auto-off, the message
+more recent tools, and on Settings also the sound, auto-off, the message
 alert and auto-lock, each switched or changed right there. A value row
 (brightness, auto-advert) goes into editing: **Left / Right** change it while
 you watch, **Enter** or **Back** keeps it.
@@ -119,7 +119,7 @@ Turning Bluetooth off on the device leaves USB on.
 
 The Bluetooth pairing PIN is shown on the Bluetooth home page until the phone
 is paired. Switching Bluetooth off keeps it off after a restart or
-hibernation, until you switch it on again.
+power-off, until you switch it on again.
 
 > [!NOTE]
 > **Wio Tracker L2:** the PIN is under Settings › Bluetooth.
