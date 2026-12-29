@@ -1308,7 +1308,8 @@ STACK_FLOOR = 350   # bytes no task may come nearer to its stack's end than
 @test("memory-floor")
 def t_memory_floor(d, out):
     """(Color boards) Internal RAM left on the home page, with WiFi up, with
-    the FM radio on and with both, and what every task's stack has to spare."""
+    the FM radio on and with both (WiFi leaving its sound whole), and what
+    every task's stack has to spare."""
     need_hooks(d)
     if not d.knows("tasks 0") or not d.knows("psram"):
         raise Skip("not a color board")
@@ -1340,7 +1341,11 @@ def t_memory_floor(d, out):
                     d.cli.run("screen on")
                     check(d.cli.run("idle fm") == "OK", "the radio refused with WiFi on")
                     time.sleep(3)
-                    check(receiver_state(d)["state"] == 1, "the radio didn't start with WiFi on")
+                    a = receiver_state(d)
+                    check(a["state"] == 1, "the radio didn't start with WiFi on")
+                    time.sleep(4)
+                    b = receiver_state(d)
+                    check(b["breaks"] - a["breaks"] <= 1 and b["late"] == a["late"], f"WiFi breaks the radio up: {a} then {b}")
                     look("radio+wifi")
         tasks = task_list(d)
     finally:

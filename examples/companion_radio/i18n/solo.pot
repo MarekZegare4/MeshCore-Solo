@@ -4111,7 +4111,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/CompassCal.h:164
 #: examples/companion_radio/ui-lvgl/SdrScreen.h:576
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:658
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:659
 msgid "Not enough memory"
 msgstr ""
 
@@ -8114,15 +8114,15 @@ msgstr ""
 msgid "Squelch"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:638
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:639
 msgid "The radio didn't start: restarting"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:658
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:659
 msgid "The receiver didn't start"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:658
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:659
 msgid "The radio is busy"
 msgstr ""
 
@@ -9140,11 +9140,11 @@ msgstr ""
 msgid "Connecting to %s..."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/WifiScreen.h:379
+#: examples/companion_radio/ui-lvgl/WifiScreen.h:380
 msgid "Clock set from the network"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/WifiScreen.h:379
+#: examples/companion_radio/ui-lvgl/WifiScreen.h:380
 msgid "Clock checked: on time"
 msgstr ""
 

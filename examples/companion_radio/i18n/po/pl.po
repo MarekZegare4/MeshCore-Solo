@@ -4134,7 +4134,7 @@ msgstr "Kalibruj kompas"
 
 #: examples/companion_radio/ui-lvgl/CompassCal.h:164
 #: examples/companion_radio/ui-lvgl/SdrScreen.h:576
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:658
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:659
 msgid "Not enough memory"
 msgstr "Za mało pamięci"
 
@@ -8196,15 +8196,15 @@ msgstr "Krok"
 msgid "Squelch"
 msgstr "Blokada szumów"
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:638
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:639
 msgid "The radio didn't start: restarting"
 msgstr "Radio nie ruszyło: restart"
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:658
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:659
 msgid "The receiver didn't start"
 msgstr "Odbiornik nie ruszył"
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:658
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:659
 msgid "The radio is busy"
 msgstr "Radio jest zajęte"
 
@@ -9236,11 +9236,11 @@ msgstr "Wpisz nazwę sieci."
 msgid "Connecting to %s..."
 msgstr "Łączenie z %s..."
 
-#: examples/companion_radio/ui-lvgl/WifiScreen.h:379
+#: examples/companion_radio/ui-lvgl/WifiScreen.h:380
 msgid "Clock set from the network"
 msgstr "Zegar ustawiony z sieci"
 
-#: examples/companion_radio/ui-lvgl/WifiScreen.h:379
+#: examples/companion_radio/ui-lvgl/WifiScreen.h:380
 msgid "Clock checked: on time"
 msgstr "Zegar sprawdzony: zgodny"
 

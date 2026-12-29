@@ -3,16 +3,19 @@
 #include "SdrReceiver.h"
 #include <Arduino.h>
 #include <driver/gpio.h>
+#include <driver/gptimer.h>
 #include <driver/spi_master.h>
 #include <esp_heap_caps.h>
 #include <esp_timer.h>
 #include <freertos/semphr.h>
 #include <new>
 
-// Two tasks on core 0. The reader has to be at the chip's 1 KB FIFO within a
-// millisecond, every time, so it outranks all but the radio stacks and does
-// little: SPI by DMA into a ring in PSRAM. What the samples are for is the
-// other's, below everything that has a deadline. Sweeps and scans have no
+// Two tasks. The reader has to be at the chip's 1 KB FIFO within a
+// millisecond, every time. WiFi and Bluetooth outrank everything on core 0 and
+// hold it longer than that, so it's on core 1 with its timer and its
+// interrupts, over the main loop, and does little: SPI by DMA into a ring in
+// PSRAM. What the samples are for is the other's, on core 0 below everything
+// that has a deadline. Sweeps and scans have no
 // stream to keep up with, and the reader does those alone.
 //
 // Everything on the chip while the tasks run is the reader's. Its reset is on
@@ -50,7 +53,7 @@ struct Receiver::Work {
   uint8_t *tx, *rx;                    // DMA
   uint32_t at_us;                      // when the FIFO was looked at last ...
   int left;                            // ... and what was left in it
-  esp_timer_handle_t timer;
+  gptimer_handle_t timer;               // the reader's own, a microsecond a count
   TaskHandle_t reader, worker;
   SemaphoreHandle_t lock, done;        // `done`: given by each task as it leaves
   volatile bool quit, want_scan;
@@ -117,7 +120,7 @@ static int chipOpen(Work* w, uint32_t hz, uint8_t gain) {
   c.sclk_io_num = w->chip.sck;
   c.quadwp_io_num = c.quadhd_io_num = -1;
   c.max_transfer_sz = 1024;
-  c.isr_cpu_id = ESP_INTR_CPU_AFFINITY_0;
+  c.isr_cpu_id = ESP_INTR_CPU_AFFINITY_1;
   if (int e = spi_bus_initialize((spi_host_device_t)w->chip.host, &c, SPI_DMA_CH_AUTO)) return 1000 + e;
   spi_device_interface_config_t d = {};
   d.clock_speed_hz = 16000000;
@@ -175,7 +178,12 @@ static int hop(Work* w, uint32_t hz) {
 
 static void sleepUs(Work* w, uint32_t us) {   // finer than a tick
   if (us < 40) { delayMicroseconds(us); return; }
-  esp_timer_start_once(w->timer, us);
+  uint64_t now;
+  gptimer_get_raw_count(w->timer, &now);
+  gptimer_alarm_config_t a = {};
+  a.alarm_count = now + us;
+  ulTaskNotifyTake(pdTRUE, 0);
+  gptimer_set_alarm_action(w->timer, &a);
   ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(5));
 }
 
@@ -493,10 +501,39 @@ static int scanFm(Work* w) {
   return 0;
 }
 
+static bool wake(gptimer_handle_t, const gptimer_alarm_event_data_t*, void* task) {
+  BaseType_t woken = pdFALSE;
+  vTaskNotifyGiveFromISR((TaskHandle_t)task, &woken);
+  return woken == pdTRUE;
+}
+static bool timerStart(Work* w) {   // from the reader: the interrupt comes to the core it's made on
+  gptimer_config_t c = {};
+  c.clk_src = GPTIMER_CLK_SRC_DEFAULT;
+  c.direction = GPTIMER_COUNT_UP;
+  c.resolution_hz = 1000000;
+  if (gptimer_new_timer(&c, &w->timer)) { w->timer = nullptr; return false; }
+  gptimer_event_callbacks_t cb = {};
+  cb.on_alarm = wake;
+  if (!gptimer_register_event_callbacks(w->timer, &cb, xTaskGetCurrentTaskHandle()) && !gptimer_enable(w->timer)) {
+    if (!gptimer_start(w->timer)) return true;
+    gptimer_disable(w->timer);
+  }
+  gptimer_del_timer(w->timer);
+  w->timer = nullptr;
+  return false;
+}
+static void timerStop(Work* w) {
+  if (!w->timer) return;
+  gptimer_stop(w->timer);
+  gptimer_disable(w->timer);
+  gptimer_del_timer(w->timer);
+}
+
 static void read(void* arg) {
   Work* w = (Work*)arg;
   spi_device_acquire_bus(w->spi, portMAX_DELAY);
   int failed = 0;
+  if (!timerStart(w)) { w->r->markError(Receiver::NO_MEMORY); w->r->markState(FAILED); while (!w->quit) vTaskDelay(pdMS_TO_TICKS(20)); }
   while (!w->quit) {
     xSemaphoreTake(w->lock, portMAX_DELAY);
     const Config c = w->cfg;
@@ -522,6 +559,7 @@ static void read(void* arg) {
     w->r->markState(FAILED);
     while (!w->quit) vTaskDelay(pdMS_TO_TICKS(20));
   }
+  timerStop(w);
   w->dev.hal.standby(&w->dev);
   spi_device_release_bus(w->spi);
   xSemaphoreGive(w->done);
@@ -532,8 +570,6 @@ static void read(void* arg) {
 static const uint32_t WORK_STACK = 4608, READ_STACK = 3072;
 
 // ── From the main loop ──────────────────────────────────────────────────────
-static void wake(void* arg) { xTaskNotifyGive(((Work*)arg)->reader); }
-
 // In pieces: the internal RAM is in pieces too. What's worked on all the time
 // is there if it fits and leaves KEEP_FREE to the rest of the firmware (the
 // player's DMA, Bluetooth), in PSRAM if not.
@@ -551,7 +587,6 @@ static void release(Work* w) {
     spi_bus_remove_device(w->spi);
     spi_bus_free((spi_host_device_t)w->chip.host);
   }
-  if (w->timer) esp_timer_delete(w->timer);
   if (w->lock) vSemaphoreDelete(w->lock);
   if (w->done) vSemaphoreDelete(w->done);
   heap_caps_free(w->tx);
@@ -590,11 +625,7 @@ bool Receiver::begin(const Config& c) {
   w->fft = make<Spectrum>();
   const bool fits = room[0] && room[1];
   for (void* p : room) heap_caps_free(p);
-  esp_timer_create_args_t t = {};
-  t.callback = wake;
-  t.arg = w;
-  t.name = "sdr";
-  if (!fits || !w->demod || !w->rds || !w->fft || !w->slow || !w->tx || !w->rx || !w->ring || !w->audio || !w->lock || !w->done || esp_timer_create(&t, &w->timer)) {
+  if (!fits || !w->demod || !w->rds || !w->fft || !w->slow || !w->tx || !w->rx || !w->ring || !w->audio || !w->lock || !w->done) {
     release(w);
     _stats.err = NO_MEMORY;
     return false;
@@ -611,7 +642,7 @@ bool Receiver::begin(const Config& c) {
   int tasks = 0;
   if (!_stats.err && xTaskCreatePinnedToCore(work, "sdr_work", WORK_STACK, w, 3, &w->worker, 0) == pdPASS) {
     tasks++;
-    if (xTaskCreatePinnedToCore(read, "sdr_read", READ_STACK, w, 19, &w->reader, 0) == pdPASS) tasks++;
+    if (xTaskCreatePinnedToCore(read, "sdr_read", READ_STACK, w, 19, &w->reader, 1) == pdPASS) tasks++;
   }
   if (tasks == 2) { _w = w; return true; }
   if (!_stats.err) _stats.err = NO_MEMORY;   // for a stack

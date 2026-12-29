@@ -334,7 +334,8 @@ void UITask::wifiSave() {
 // with WiFi allowed and a network saved: joined for the clock alone, held
 // the same way, the join included (WIFI_CLOCK_JOIN_MS). WiFi off then (or
 // no network saved yet): tried when it's switched on. Once per boot,
-// answered or not -- the radio isn't kept trying.
+// answered or not -- the radio isn't kept trying. Not while the receiver is on
+// (SdrScreen.h): WiFi starting makes a gap in its sound.
 static const uint32_t WIFI_CLOCK_HOLD_MS = 30000;
 static const uint32_t WIFI_CLOCK_JOIN_MS = 50000;
 static const uint32_t WIFI_CLOCK_BOOT_MS = 15000;
@@ -349,7 +350,7 @@ void UITask::wifiClockTick() {
   static bool first = false;
   if (!next.due(1000)) return;
   const bool idle = !wifiInUse() && !mapview::s_dl.liveNet() && !_wifi_scanning && !s_wifi_test_ms;
-  if (!s_ntp_boot_done && !_ntp_hold_ms && millis() > WIFI_CLOCK_BOOT_MS && lvport::wifiAllowed() && idle &&
+  if (!s_ntp_boot_done && !_ntp_hold_ms && !sdrOn() && millis() > WIFI_CLOCK_BOOT_MS && lvport::wifiAllowed() && idle &&
       lvport::netRadio() != lvport::NET_UP) {
     char ssid[33], pass[65];
     if (lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) {

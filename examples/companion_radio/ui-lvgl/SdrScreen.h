@@ -628,6 +628,7 @@ void UITask::showSpectrum() {
 
 // ── Every pass of the loop ──────────────────────────────────────────────────
 bool UITask::sdrPlaying() const { return tuner::audible(); }
+bool UITask::sdrOn() const { return tuner::wanted(); }
 
 void UITask::sdrTick() {
   using namespace tuner;

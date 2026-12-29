@@ -557,7 +557,7 @@ class Terminal:
         self.pid, self.fd = pty.fork()
         if not self.pid:
             os.chdir(cwd or ROOT)
-            env = {**{k: v for k, v in os.environ.items() if k not in ("COLUMNS", "LINES", "NO_COLOR")}, "TERM": "xterm-256color", **(env or {})}
+            env = {**{k: v for k, v in os.environ.items() if k not in ("COLUMNS", "LINES", "NO_COLOR")}, "TERM": "xterm-256color", "SOLO_PORTS": "", **(env or {})}
             time.sleep(0.1)   # the size is set first
             os.execve(sys.executable, [sys.executable, SOLO, *args], env)
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", size[1], size[0], 0, 0))

@@ -53,18 +53,20 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
   }
 #endif
 #if UI_KEYS || defined(SIM_PLATFORM)
-  // "keys <mask> <ms>": these keys held so long (Board.h's KeyBit); alone: the
-  // glides (Glide.h) since the last ask, "> <frames>,<ms>,<longest ms>".
+  // "keys <mask> <ms>": these keys held so long (Board.h's KeyBit); "glides":
+  // Glide.h's since the last ask, "> <frames>,<ms>,<longest ms>". ("keys"
+  // alone and "keys <page>" are the settings', a backup reads them.)
   if (!strncmp(command, "keys ", 5)) {
     unsigned mask = 0, ms = 0;
-    if (sscanf(command + 5, "%u %u", &mask, &ms) != 2 || mask > 63 || ms > 20000) { snprintf(reply, n, "Error, keys <mask> <ms>"); return true; }
+    if (sscanf(command + 5, "%u %u", &mask, &ms) != 2) return false;
+    if (mask > 63 || ms > 20000) { snprintf(reply, n, "Error, keys <mask> <ms>"); return true; }
     keynav::s_test_keys = (uint8_t)mask;
     keynav::s_test_from = millis();
     keynav::s_test_ms = ms;
     snprintf(reply, n, "OK");
     return true;
   }
-  if (!strcmp(command, "keys")) {
+  if (!strcmp(command, "glides")) {
     snprintf(reply, n, "> %lu,%lu,%lu", (unsigned long)glide::s_t_n, (unsigned long)glide::s_t_ms, (unsigned long)glide::s_t_max);
     glide::s_t_n = glide::s_t_ms = glide::s_t_max = 0;
     return true;

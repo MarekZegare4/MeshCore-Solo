@@ -729,8 +729,11 @@ private:
   void sdrStop();
   bool sdrReturn();
   bool sdrPlaying() const;
+  bool sdrOn() const;
   void sdrKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now);
   bool sdrKeysOn(lv_obj_t* root) const;
+#else
+  bool sdrOn() const { return false; }
 #endif
   void mapWheel(bool open);
   void keyArrow(uint8_t key, bool fresh);

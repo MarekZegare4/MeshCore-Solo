@@ -286,7 +286,7 @@ void UITask::coverageTick() {
     s_next_auto.in(s_state == FAILED ? COV_AUTO_RETRY_MS : 60000);
     s_state = IDLE;   // the page's status line below says how it went
   } else if (s_state == IDLE && _prefs->cov_auto && s_next_auto.due(60000)) {   // looked again in a minute (a file finished meanwhile)
-    if (_core->coverage.pending(nullptr, 0) > 0 && !wifiInUse() && !_wifi_scanning) coverageUpload(false);
+    if (_core->coverage.pending(nullptr, 0) > 0 && !sdrOn() && !wifiInUse() && !_wifi_scanning) coverageUpload(false);
   }
   // The page's live line while it's open.
   if (_screen == SCR_SETTINGS_NAV && _settings_page == PG_COVERAGE && _cov_status) {

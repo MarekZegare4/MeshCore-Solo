@@ -72,7 +72,10 @@ def cli_frame(cmd):
 
 def find_ports():
     """The ports a Solo device may be on, [(port, what it calls itself)]: first those that look like
-    one (Seeed / Espressif / M5 USB), then any ACM/usbmodem."""
+    one (Seeed / Espressif / M5 USB), then any ACM/usbmodem. SOLO_PORTS names them instead (the
+    tests: what is plugged in is none of theirs), "" for none."""
+    if (named := os.environ.get("SOLO_PORTS")) is not None:
+        return [(p, "") for p in named.split(",") if p]
     likely, others = [], []
     for p in serial.tools.list_ports.comports():
         desc = f"{p.description} {p.manufacturer or ''}".lower()
