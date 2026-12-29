@@ -482,6 +482,7 @@ static void sanitize(NodePrefs& p) {
     if (p.favourite_kinds[i] > NodePrefs::FAV_KIND_MAX) p.favourite_kinds[i] = NodePrefs::FAV_KIND_CONTACT;
   flag(p.fav_sort, 1);
   flag(p.msg_wake, 1);
+  flag(p.usb_ask, 1);
   if (p.msg_keep >= NodePrefs::MSG_KEEP_COUNT) p.msg_keep = 0;
   if (p.msg_expire >= NodePrefs::CONTACT_EXPIRY_COUNT) p.msg_expire = 0;
   if (p.sos_countdown_idx >= NodePrefs::SOS_COUNTDOWN_COUNT) p.sos_countdown_idx = 1;

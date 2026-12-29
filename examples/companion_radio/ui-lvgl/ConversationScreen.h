@@ -298,14 +298,16 @@ static void pathStop(lv_obj_t* parent, const char* name, const char* role, bool 
   lv_obj_t* row = lv_obj_create(parent);
   lv_obj_remove_style_all(row);
   lv_obj_set_clickable(row, false);
-  lv_obj_set_size(row, LV_PCT(100), 22);
+  const int32_t h = LV_MAX(22, lv_font_get_line_height(THEME_FONT_BODY));
+  lv_obj_set_size(row, LV_PCT(100), h);
+  lv_obj_set_scrollable(row, false);
   if (!first || !last) {
     lv_obj_t* line = lv_obj_create(row);
     lv_obj_remove_style_all(line);
     lv_obj_set_style_bg_color(line, lv_color_hex(theme::TEXT_MUTED), 0);
     lv_obj_set_style_bg_opa(line, LV_OPA_50, 0);
-    lv_obj_set_size(line, 2, first || last ? 11 : 22);
-    lv_obj_set_pos(line, 6, first ? 11 : 0);
+    lv_obj_set_size(line, 2, first || last ? h / 2 : h);
+    lv_obj_set_pos(line, 6, first ? h / 2 : 0);
   }
   lv_obj_t* dot = lv_obj_create(row);
   lv_obj_remove_style_all(dot);

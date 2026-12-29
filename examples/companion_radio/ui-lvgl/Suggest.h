@@ -23,6 +23,27 @@ static SugRow* sugOf(lv_obj_t* kbd) {
 }
 static bool sugShown(lv_obj_t* kbd) { SugRow* s = sugOf(kbd); return s && s->shown; }
 
+// Each word as wide a button as it needs; those that wouldn't fit beside the
+// likelier ones aren't offered.
+static void sugLayOut(lv_obj_t* row) {
+  int32_t w[suggest::OFFERED], widest = 1, total = 0;
+  int n = 0;
+  for (; n < s_offer.n; n++) {
+    lv_point_t t;
+    lv_text_get_size(&t, s_offer.w[n], THEME_FONT_SMALL, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    w[n] = t.x + 12;
+    if (n && total + w[n] > lv_display_get_horizontal_resolution(NULL) - 8) break;
+    total += w[n];
+    widest = LV_MAX(widest, w[n]);
+  }
+  s_offer.n = n;
+  for (int i = 0; i < n; i++) s_sug_map[i] = s_offer.w[i];
+  s_sug_map[n] = "";
+  lv_buttonmatrix_set_map(row, s_sug_map);
+  for (int i = 0; i < n; i++) lv_buttonmatrix_set_button_width(row, i, (w[i] * 15 + widest - 1) / widest);   // of 15
+  lv_obj_invalidate(row);
+}
+
 // What the field's text before the cursor brings.
 static void sugRefresh(lv_obj_t* kbd) {
   SugRow* s = sugOf(kbd);
@@ -45,12 +66,7 @@ static void sugRefresh(lv_obj_t* kbd) {
     suggest::Finder::find(b, suggest::dictFor(s_prefs->keyboard_words, ui && ui->id ? ui->code : "en"), &s_own, s_offer);
   }
   s->shown = s_offer.n > 0;
-  if (s->shown) {
-    for (int i = 0; i < s_offer.n; i++) s_sug_map[i] = s_offer.w[i];
-    s_sug_map[s_offer.n] = "";
-    lv_buttonmatrix_set_map(s->row, s_sug_map);
-    lv_obj_invalidate(s->row);
-  }
+  if (s->shown) sugLayOut(s->row);
   if (lv_obj_is_hidden(s->row) == s->shown) lv_obj_set_hidden(s->row, !s->shown);
   if (keysUi()) gridPlace(kbd);
 }

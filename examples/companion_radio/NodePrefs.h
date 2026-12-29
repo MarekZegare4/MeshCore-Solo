@@ -342,6 +342,9 @@ struct NodePrefsFields {
   // Words offered while writing (ui-core/WordSuggest.h, kbd::WORDS_*):
   // 0 = in the interface's language, 1 = off, 2 = English, 3 = Polish.
   uint8_t  keyboard_words;
+  // Plugged into a computer, the device asks whether to lend it the SD card
+  // (ui-lvgl/StorageScreen.h): 1 = asks (default), 0 = only from Storage.
+  uint8_t  usb_ask;
   // Settings > Keyboard's "Alt letters" / "Fn letters" row (a physical
   // keyboard): which language's letters Alt+<letter>, or the CardKB's
   // Fn+<letter>, types --
@@ -1075,7 +1078,7 @@ class NodePrefs : public NodePrefsFields, public ConfigSerializer {
     s.def("ch_sort", ch_sort); s.def("flow", flow_show); s.def("signal", signal_show); s.def("map_view", map_view);
     s.def("kb", keyboard_type); s.def("kb_alt", keyboard_alt_alphabet);
     s.def("kb_main", keyboard_main_alphabet); s.def("kb_cardkb", keyboard_cardkb_compact);
-    s.def("kb_altl", keyboard_alt_letters); s.def("kb_words", keyboard_words); s.def("kb_cyr", keyboard_cyrillic);
+    s.def("kb_altl", keyboard_alt_letters); s.def("kb_words", keyboard_words); s.def("usb_ask", usb_ask); s.def("kb_cyr", keyboard_cyrillic);
   }
   void clockSolo(Section& s) {
     s.def("hide_sec", clock_hide_seconds); s.def("h12", clock_12h); s.def("dst", dst_rule);

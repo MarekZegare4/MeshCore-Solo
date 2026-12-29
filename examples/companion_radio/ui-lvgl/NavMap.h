@@ -1580,7 +1580,7 @@ void UITask::savedTrailPopup(int idx) {
   label(panel, info, THEME_FONT_BODY, theme::TEXT);
   if (!_core->trail.store().empty())
     label(panel, TR("Loading replaces the trail on the map."), THEME_FONT_SMALL, theme::TEXT_MUTED);
-  lv_obj_t* r = buttonBar(panel);
+  lv_obj_t* r = buttonBar(panel, true);
   lv_obj_t* lb = toolButton(r, i18n::Join(LV_SYMBOL_DIRECTORY " ", TR("Load")), navmap::TL_ST_LOAD, true);
   stylePrimary(lv_obj_get_parent(lb));
   if (idx >= 0) toolButton(r, i18n::Join(LV_SYMBOL_SD_CARD " ", TR("GPX")), navmap::TL_ST_GPX, false);

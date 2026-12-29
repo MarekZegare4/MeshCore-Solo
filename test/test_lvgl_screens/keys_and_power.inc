@@ -68,6 +68,11 @@ void goTo(const std::string& what, bool matrix = false) {
   FAIL() << "the frame doesn't reach '" << what << "' on " << screen();
 }
 void goToKey(const std::string& k) { goTo(k, true); }
+// The same on a page whose first rows only say something: down to one to be on.
+void goDownTo(const std::string& what) {
+  for (int i = 0; i < 10 && !frame(); i++) key(DOWN);
+  goTo(what);
+}
 }  // namespace
 
 TEST(LvglKeys, PowerButtonLocksAndWakes) {
@@ -509,6 +514,16 @@ TEST(LvglKeysUi, Home) {
       shot((pre + "home-news").c_str());
       ASSERT_TRUE(there("By the hut, waiting for you"));
       EXPECT_TRUE(on("Ann")) << "the newest first";
+      FakeNode bob(432, "Bob");
+      ASSERT_EQ(bob.add(ADV_CHAT), RESP_OK);
+      bob.dm("On my way");
+      pass(8000, 50);
+      shot((pre + "home-news-two").c_str());
+      whole();
+      bob.remove();
+      ann.dm("By the hut, waiting for you");
+      pass(8000, 50);
+      goTo("Ann");
       key(OK);
       EXPECT_EQ(screen(), "thread");
       key(RETURN);
@@ -1234,6 +1249,140 @@ TEST(LvglKeys, BackClosesTheUsbQuestion) {
     EXPECT_FALSE(there("Keep card"));
     EXPECT_EQ(screen(), "map");
     hook("usb 0");
+  });
+}
+
+// A window's panel with nothing of it scrolled away: the keys start on a button at
+// its bottom, and in one a little too tall that pulls the title off the top.
+bool fits(lv_obj_t* layer) {
+  for (int i = (int)lv_obj_get_child_count(layer) - 1; i >= 0; i--) {
+    lv_obj_t* o = lv_obj_get_child(layer, i);
+    if (lv_obj_is_hidden(o) || lv_obj_get_height(o) != lv_display_get_vertical_resolution(NULL) || !lv_obj_get_child_count(o)) continue;
+    lv_obj_t* panel = lv_obj_get_child(o, -1);
+    return lv_obj_get_scroll_top(panel) <= 0 && lv_obj_get_scroll_bottom(panel) <= 0;
+  }
+  ADD_FAILURE() << "no window";
+  return false;
+}
+TEST(LvglKeys, ShortWindowsAreWhole) {
+  with("short windows", [] {
+    for (int keys = 1; keys >= 0; keys--) for (int pl = 0; pl < 2; pl++) {
+      sim_keys_ui(keys);
+      inPolish(pl);
+      const std::string tag = std::string(keys ? "keys-" : "touch-") + (pl ? "pl" : "en");
+      openScreen("home");
+      hook("usb 1");
+      pass(900, 20);
+      EXPECT_TRUE(fits(lv_layer_top())) << "the USB question, " << tag;
+      shot("window-usb-" + tag);
+      if (keys) { key(RIGHT); shot("window-usb-drive-" + tag); }
+      tap(pl ? "Dysk USB" : "USB drive");
+      pass(900, 20);
+      EXPECT_TRUE(fits(lv_layer_top())) << "the card lent, " << tag;
+      shot("window-usb-lent-" + tag);
+      hook("usb 0");   // the cable out: the card is back
+      pass(3000, 50);
+      openScreen("storage");
+      pass(900, 20);
+      if (keys) { goDownTo(pl ? "Formatuj kartę" : "Format card"); key(OK); }
+      else { swipe(160, 200, 160, 40); swipe(160, 200, 160, 40); pass(600, 20); tap(pl ? "Formatuj kartę" : "Format card"); }
+      pass(900, 20);
+      EXPECT_TRUE(fits(lv_screen_active())) << "Format card, " << tag;
+      shot("window-format-" + tag);
+    }
+    openScreen("home");
+    inPolish(0);
+    sim_keys_ui(1);
+  });
+}
+
+// A saved trail's, a route's and a map area's own popup, the map above it: whole,
+// their buttons two to a row.
+TEST(LvglKeys, MapSheets) {
+  with("map sheets", [] {
+    cli("fakegps 50.061430,19.936580,219");
+    sim_server() = [&](const char*, std::vector<uint8_t>& body) { body = tilePng(90, 120, 90); return 200; };
+    cli("trail on");
+    for (int i = 0; i < 12; i++) { gpsAt(i * 60, i * 30); pass(6000, 200); }
+    cli("trail off");
+    openScreen("map");
+    openScreen("trailsave");
+    sendRoute({ { 0, 0 }, { 500, 300 }, { 900, 1200 }, { 1500, 1300 } }, "Over the ridge");
+    sim_wifi_save("home", "secret");
+    pass(4000, 50);
+    openScreen("map@50.06143,19.93658,13");
+    openScreen("areasel");
+    tap(LV_SYMBOL_MINUS);
+    tap(LV_SYMBOL_MINUS);
+    tap(LV_SYMBOL_DOWNLOAD " Get");
+    pass(60000, 50);
+    sim_keys_ui(1);
+    auto sheet = [](const std::string& name) {
+      pass(900, 20);
+      whole();
+      lv_area_t a;
+      lv_obj_get_coords(lv_obj_get_child(lv_obj_get_child(lv_screen_active(), -1), -1), &a);
+      EXPECT_GE(a.y1, 22) << name << ": under the status bar";
+      shot("sheet-" + name);
+    };
+    for (int pl = 0; pl < 2; pl++) {
+      inPolish(pl);
+      const std::string to = pl ? "-pl" : "-en";
+      openScreen("map");
+      openScreen("gallery@1");
+      tap(pl ? "punkt" : "points");
+      ASSERT_EQ(screen(), "map");
+      sheet("trail" + to);
+      openScreen("map");
+      openScreen("routes");
+      tap("Over the ridge");
+      sheet("route" + to);
+      openScreen("map");
+      openScreen("areas");
+      tap("Area 1");
+      sheet("area" + to);
+    }
+    inPolish(0);
+    sim_server() = nullptr;
+  });
+}
+
+// The question turned off: nothing on the cable going in, the card lent from Storage.
+TEST(LvglKeys, CardLentFromStorage) {
+  with("lend the card", [] {
+    sim_keys_ui(1);
+    EXPECT_EQ(cli("set storage.usb.ask off").substr(0, 2), "OK");
+    openScreen("storage");
+    pass(600, 20);
+    goDownTo("Lend to a computer");
+    for (const char* n : { "window-storage-en", "window-storage-pl" }) {
+      inPolish(n[15] == 'p');
+      openScreen("home");
+      openScreen("storage");
+      pass(600, 20);
+      goDownTo(n[15] == 'p' ? "Pytaj po podłączeniu" : "Ask when plugged in");
+      shot(n);
+    }
+    inPolish(0);
+    openScreen("home");
+    openScreen("storage");
+    pass(600, 20);
+    goDownTo("Lend to a computer");
+    key(OK);
+    EXPECT_TRUE(there("Plug the device into a computer first"));
+    hook("usb 1");
+    pass(900, 20);
+    EXPECT_FALSE(there("Keep card"));
+    goDownTo("Lend to a computer");
+    key(OK);
+    pass(600, 20);
+    EXPECT_TRUE(there("USB drive"));
+    key(RETURN);                      // Back doesn't take the card from the computer
+    EXPECT_TRUE(there("USB drive"));
+    hook("usb 0");
+    pass(3000, 50);
+    EXPECT_FALSE(there("USB drive"));
+    EXPECT_EQ(cli("set storage.usb.ask on").substr(0, 2), "OK");
   });
 }
 

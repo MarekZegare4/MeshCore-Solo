@@ -300,6 +300,7 @@ static void onLiveCap(lv_event_t* e) {
   s_ui->storageLiveCap((int)choiceSelected((lv_obj_t*)lv_event_get_target(e)));
 }
 static void onLiveClear(lv_event_t* e) { (void)e; s_ui->storageClearLive(); }
+static void onUsbLend(lv_event_t* e) { (void)e; s_ui->usbLend(); }
 static void onFormatAsk(lv_event_t* e) { (void)e; s_ui->storageFormatAsk(); }
 static void onFormatTap(lv_event_t* e) { s_ui->storageFormatTap(lv_event_get_user_data(e) != nullptr); }
 
@@ -336,7 +337,9 @@ void UITask::buildStorage() {
     s_status = infoRow(g, TR("Files"), "");
     s_sd_read = false;   // read in pollStorage(): the first read of a big card takes a moment
     startWalk();
+    actionRow(g, i18n::Join(LV_SYMBOL_USB "  ", TR("Lend to a computer")), onUsbLend, NULL);
   }
+  schemaRow(g, SETTING(usb_ask));
   actionRow(g, i18n::Join(LV_SYMBOL_WARNING "  ", TR("Format card")), onFormatAsk, NULL, theme::FAIL);   // also one the device can't read
 
   g = group(body, TR("DEVICE"));
@@ -432,19 +435,6 @@ void UITask::storageClearLive() {
 // Format card, confirmed twice: the popup says what goes, then its Format
 // button wants a second tap. The card is formatted there and then (the loop
 // blocks: a big card takes a while), and the device restarts.
-static lv_obj_t* fmtButton(lv_obj_t* row, const char* text, uint32_t bg, bool go) {
-  lv_obj_t* b = lv_button_create(row);
-  lv_obj_set_height(b, 38);
-  lv_obj_set_flex_grow(b, 1);
-  lv_obj_set_style_shadow_width(b, 0, 0);
-  lv_obj_set_style_radius(b, theme::RADIUS, 0);
-  lv_obj_set_style_bg_color(b, lv_color_hex(bg), 0);
-  lv_obj_add_event_cb(b, onFormatTap, LV_EVENT_CLICKED, go ? (void*)1 : nullptr);
-  lv_obj_t* l = label(b, text, THEME_FONT_BODY, theme::TEXT);
-  lv_obj_center(l);
-  return l;
-}
-
 void UITask::storageFormatAsk() {
   using namespace storeview;
   if (s_fmt_overlay) return;
@@ -456,8 +446,8 @@ void UITask::storageFormatAsk() {
   lv_obj_t* row = flexBox(panel, LV_FLEX_FLOW_ROW);
   lv_obj_set_width(row, LV_PCT(100));
   lv_obj_set_style_pad_column(row, theme::GAP, 0);
-  fmtButton(row, TR("Cancel"), theme::SURFACE_2, false);
-  s_fmt_go_lbl = fmtButton(row, TR("Format"), theme::FAIL, true);
+  popupButton(row, TR("Cancel"), B_PLAIN, onFormatTap, nullptr);
+  s_fmt_go_lbl = popupButton(row, TR("Format"), B_DANGER, onFormatTap, (void*)1);
 }
 
 // Before the card goes from under the firmware (formatted, or lent to a
@@ -505,9 +495,10 @@ void UITask::storageFormatTap(bool go) {
 
 // ── The card as a USB drive ──
 // Plugged into a computer, the device asks whether to lend it the SD card
-// (only the card: charging and USB serial carry on either way). Lent, a panel stays up over every screen until the computer ejects
-// the drive (or the cable comes out); then the device restarts to reload what
-// it keeps from the card. lvport's usbDrive*() do the USB side.
+// (only the card: charging and USB serial carry on either way), unless
+// NodePrefs::usb_ask is off: then it is lent from Storage alone. Lent, a panel
+// stays up over every screen until the computer ejects the drive (or the cable
+// comes out); then the device restarts to reload what it keeps from the card. lvport's usbDrive*() do the USB side.
 namespace usbview {
 static lv_obj_t* s_overlay = nullptr;
 static bool s_host = false;   // a computer seen on USB
@@ -530,16 +521,8 @@ static void usbPanel(const char* title, const char* text, bool buttons) {
   lv_obj_t* br = flexBox(panel, LV_FLEX_FLOW_ROW);
   lv_obj_set_width(br, LV_PCT(100));
   lv_obj_set_style_pad_column(br, theme::GAP, 0);
-  for (int i = 0; i < 2; i++) {
-    lv_obj_t* b = lv_button_create(br);
-    lv_obj_set_height(b, 38);
-    lv_obj_set_flex_grow(b, 1);
-    lv_obj_set_style_shadow_width(b, 0, 0);
-    lv_obj_set_style_radius(b, theme::RADIUS, 0);
-    lv_obj_set_style_bg_color(b, lv_color_hex(i ? theme::ACCENT : theme::SURFACE_2), 0);
-    lv_obj_add_event_cb(b, onUsbTap, LV_EVENT_CLICKED, i ? (void*)1 : nullptr);
-    lv_obj_center(label(b, i ? TR("USB drive") : TR("Keep card"), THEME_FONT_BODY, i ? theme::ON_ACCENT : theme::TEXT));
-  }
+  popupButton(br, TR("Keep card"), B_PLAIN, onUsbTap, nullptr);
+  popupButton(br, TR("USB drive"), B_PRIMARY, onUsbTap, (void*)1);
 }
 
 namespace splash { static bool up(); }   // Splash.h
@@ -565,14 +548,20 @@ void UITask::usbPoll() {
   if (host == s_host) return;
   s_host = host;
   if (host) {   // just plugged into a computer
+    if (_prefs && !_prefs->usb_ask) return;
+    if (!lvport::mountStorage()) return;   // no card: nothing to lend
     wake();
     usbPanel(TR("Connected to a computer"),
-             TR("Lend the SD card to the computer as a USB drive? Until you eject it there, the device "
-             "can't use the card (maps, message history). Charging and USB work either way."), true);
+             TR("Lend it the SD card as a USB drive? Maps and message history are back here once you eject it."), true);
   } else if (s_overlay) {   // unplugged before choosing
     lv_obj_delete(s_overlay);
     s_overlay = nullptr;
   }
+}
+
+void UITask::usbLend() {
+  if (!lvport::usbHost()) { showToast(TR("Plug the device into a computer first"), 3000); return; }
+  usbTap(true);
 }
 
 bool UITask::usbPanelUp() const { return usbview::s_overlay != nullptr; }
@@ -584,6 +573,6 @@ void UITask::usbTap(bool drive) {
   cardRelease();
   if (!lvport::usbDriveStart()) { showToast(TR("No SD card to share"), 3000); return; }
   usbPanel(TR("USB drive"),
-           TR("The computer has the SD card now. Eject it there (or unplug the cable) when you're done - "
-           "the device then restarts."), false);
+           TR("The computer has the SD card now. When you're done, eject it there or unplug the cable: "
+           "the device restarts."), false);
 }

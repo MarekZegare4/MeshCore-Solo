@@ -495,6 +495,7 @@ public:
   void storageFormatTap(bool go);   // its buttons: Format twice (the second confirmation), or Cancel
   void usbPoll();              // a computer plugged in: offer the SD card as a USB drive
   void usbTap(bool drive);
+  void usbLend();              // Storage > Lend to a computer
   bool usbPanelUp() const;     // that popup's buttons
   bool locked() const;
   void pinKey(const char* key);        // the lock screen's keypad

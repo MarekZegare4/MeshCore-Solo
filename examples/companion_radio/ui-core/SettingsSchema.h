@@ -52,7 +52,7 @@ enum Section : uint8_t { SEC_TRAIL, SEC_LIVE_SHARE, SEC_LOCATOR, SEC_MAP_VIEW, S
                          SEC_BOT_CH1, SEC_BOT_CH2, SEC_BOT_ROOM, SEC_BOT_DM, SEC_BOT_OTHER,
                          SEC_SOS_START, SEC_SOS_TO, SEC_SOS_RUN, SEC_SOS_RX,
                          SEC_ALARM, SEC_COVERAGE, SEC_GPIO,
-                         SEC_SCREEN, SEC_KEYBOARD, SEC_CHATS, SEC_RX, SEC_FEATURES, SEC_HOME, SEC_WIFI, SEC_COUNT };
+                         SEC_SCREEN, SEC_KEYBOARD, SEC_CHATS, SEC_RX, SEC_FEATURES, SEC_HOME, SEC_WIFI, SEC_CARD, SEC_COUNT };
 
 static const char* pageTitle(uint8_t p) {
   static const char* T[PG_COUNT] = { TRN("Map options"), TRN("Advert"), TRN("Display & power"), TRN("Messages & contacts"), TRN("Sound"),
@@ -70,7 +70,7 @@ static const char* sectionTitle(uint8_t s) {
                                       TRN("CHANNEL BOT 1"), TRN("CHANNEL BOT 2"), TRN("ROOM"), TRN("DIRECT MESSAGES"), TRN("OTHER"),
                                       TRN("START"), TRN("SENT TO"), TRN("WHILE IT RUNS"), TRN("OTHERS' SOS"),
                                       TRN("ALARM"), TRN("COVERAGE"), TRN("GPIO"),
-                                      TRN("SCREEN"), TRN("KEYBOARD"), TRN("IN THE CHAT LIST"), TRN("RADIO"), TRN("ON / OFF"), TRN("HOME"), TRN("WIFI") };
+                                      TRN("SCREEN"), TRN("KEYBOARD"), TRN("IN THE CHAT LIST"), TRN("RADIO"), TRN("ON / OFF"), TRN("HOME"), TRN("WIFI"), TRN("SD CARD") };
   return s < SEC_COUNT ? i18n::tr(T[s]) : "";
 }
 static uint8_t sectionPage(uint8_t s) {
@@ -83,7 +83,7 @@ static uint8_t sectionPage(uint8_t s) {
                                         PG_BOT, PG_BOT, PG_BOT, PG_BOT, PG_BOT,
                                         PG_SOS, PG_SOS, PG_SOS, PG_SOS,
                                         PG_TOOLS, PG_TOOLS, PG_TOOLS,
-                                        PG_MORE, PG_MORE, PG_MORE, PG_MORE, PG_MORE, PG_MORE, PG_MORE };
+                                        PG_MORE, PG_MORE, PG_MORE, PG_MORE, PG_MORE, PG_MORE, PG_MORE, PG_MORE };
   return s < SEC_COUNT ? P[s] : PG_DEVICE;
 }
 
@@ -681,6 +681,9 @@ static const Setting ALL[] = {
       optPowerSave, applyPowerSave),
 #endif
   SW("Auto power", "Lowers power on good links", SEC_RX, tx_apc, applyAutoPower),
+#if defined(LV_CONF_INCLUDE_SIMPLE)
+  SW("Ask when plugged in", "Lend a computer the card?", SEC_CARD, usb_ask, nullptr),
+#endif
 };
 static const int COUNT = (int)(sizeof(ALL) / sizeof(ALL[0]));
 

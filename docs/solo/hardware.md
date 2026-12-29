@@ -372,7 +372,9 @@ Symbols opens the keyboard's symbols page while a text field is open.
   SD card or lend it to the computer. Charging and the USB connection (the
   configurator, the app) work either way. While lent, the device can't use
   the card; eject it on the computer and the device restarts. With a screen
-  PIN set, it doesn't ask until the screen is unlocked.
+  PIN set, it doesn't ask until the screen is unlocked. Settings › Storage ›
+  **Ask when plugged in** turns the question off; **Lend to a computer** there
+  lends the card at any time.
 - **WiFi**: used only for map downloads, live tiles, updates, the
   [coverage map](./coverage-map.md)'s uploads and setting the clock after a
   start, and off the rest of the time. While it's connected the clock is set from the internet

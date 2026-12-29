@@ -532,6 +532,7 @@ static void hints(bool on) {
     else hintSet(2, LV_SYMBOL_NEW_LINE, TR("clock"));
     return;
   }
+  if (s_ui->usbPanelUp() && lvport::usbDriveOn()) { hintSet(2, "", nullptr); return; }   // till the computer gives the card back
   hintSet(2, LV_SYMBOL_NEW_LINE, s_given ? TR("done") : s_root == lv_screen_active() ? TR("back") : TR("close"));
 }
 

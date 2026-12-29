@@ -175,7 +175,7 @@ void UITask::routePopup(int slot) {
   geo::fmtDist(d, sizeof(d), ri.length_m / 1000.0f, _prefs && _prefs->units_imperial);
   textfit::fmt(info, sizeof(info), TR("%s  -  %u points"), d, (unsigned)ri.count);
   label(panel, info, THEME_FONT_BODY, theme::TEXT);
-  lv_obj_t* r = buttonBar(panel);
+  lv_obj_t* r = buttonBar(panel, true);
   if (slot == _core->guide.slot()) {
     stylePrimary(lv_obj_get_parent(toolButton(r, i18n::Join(LV_SYMBOL_STOP " ", TR("Stop")), routemap::RT_STOP, true)));
   } else {

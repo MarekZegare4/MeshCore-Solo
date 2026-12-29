@@ -146,5 +146,8 @@ static void trailFacts(lv_obj_t* parent, uint32_t secs, bool imperial) {
     snprintf(t, sizeof(t), imperial ? "%.1f mph" : "%.1f km/h", s_prof.speed() * (imperial ? 0.621371f : 1.0f));
     numberCell(c, TR("Average"), t);
   }
-  profileChart(parent, 101, imperial);
+  // What is left of the popup (POP_FIT), so that nothing of it scrolls.
+  layoutNow(parent);
+  const int32_t left = lv_obj_get_style_max_height(parent, LV_PART_MAIN) - lv_obj_get_height(parent) - lv_obj_get_style_pad_row(parent, LV_PART_MAIN);
+  profileChart(parent, LV_CLAMP(60, left, 101), imperial);
 }

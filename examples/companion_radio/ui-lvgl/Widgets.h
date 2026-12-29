@@ -1234,17 +1234,17 @@ static lv_obj_t* segmentedRow(lv_obj_t* card, const char* text, const char* hint
   return seg;
 }
 
-// A one-line text field, full width. The theme's padding leaves less than one
-// line inside 34 px, which makes the field scroll vertically (text jumps as
-// it's typed), so it's padded to fit exactly one body line: 34 = 2*1 border +
-// 2*6 pad + 20. The theme draws the cursor only while FOCUSED.
+// A one-line text field, full width. With less than one line inside, it would
+// scroll vertically (text jumps as it's typed), so its padding is what one body
+// line leaves of its 34 px. The theme draws the cursor only while FOCUSED.
 static lv_obj_t* textField(lv_obj_t* parent, const char* placeholder = NULL) {
   lv_obj_t* ta = lv_textarea_create(parent);
   lv_textarea_set_one_line(ta, true);
   if (placeholder) lv_textarea_set_placeholder_text(ta, placeholder);
   lv_obj_set_size(ta, LV_PCT(100), 34);
   lv_obj_set_style_border_width(ta, 1, 0);
-  lv_obj_set_style_pad_ver(ta, 6, 0);
+  lv_obj_set_style_text_font(ta, THEME_FONT_BODY, 0);
+  lv_obj_set_style_pad_ver(ta, (34 - 2 * 1 - lv_font_get_line_height(THEME_FONT_BODY)) / 2, 0);
   lv_obj_set_style_pad_hor(ta, 10, 0);
   lv_obj_set_scrollbar_mode(ta, LV_SCROLLBAR_MODE_OFF);
   lv_obj_set_style_border_color(ta, lv_color_hex(theme::ACCENT), theme::partState(LV_PART_CURSOR, LV_STATE_FOCUSED));
@@ -1277,6 +1277,25 @@ static void stylePrimary(lv_obj_t* b) {
   lv_obj_set_style_bg_color(b, lv_color_hex(theme::PRI_BG), 0);
   for (uint32_t i = 0; i < lv_obj_get_child_count(b); i++)
     lv_obj_set_style_text_color(lv_obj_get_child(b, i), lv_color_hex(theme::PRI_FG), 0);
+}
+
+// One of a popup's buttons, side by side in a row: the way out (B_PLAIN), what
+// the popup is for (B_PRIMARY), what can't be undone (B_DANGER; with keys red by
+// its text alone, as dangerButton()). Returns its label.
+enum PopupButton : uint8_t { B_PLAIN, B_PRIMARY, B_DANGER };
+static lv_obj_t* popupButton(lv_obj_t* row, const char* text, PopupButton kind, lv_event_cb_t cb, void* user) {
+  const bool red = kind == B_DANGER, keys = keysUi();
+  lv_obj_t* b = lv_button_create(row);
+  lv_obj_set_height(b, 38);
+  lv_obj_set_flex_grow(b, 1);
+  lv_obj_set_style_shadow_width(b, 0, 0);
+  lv_obj_set_style_radius(b, theme::RADIUS, 0);
+  lv_obj_set_style_bg_color(b, lv_color_hex(red && !keys ? theme::FAIL : theme::SURFACE_2), 0);
+  lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, user);
+  lv_obj_t* l = label(b, text, THEME_FONT_BODY, red && keys ? theme::FAIL : theme::TEXT);
+  lv_obj_center(l);
+  if (kind == B_PRIMARY) stylePrimary(b);
+  return l;
 }
 
 // The one main action under a form or a list, full width (Save, Measure ...).
@@ -1331,16 +1350,18 @@ static void collapseLabel(lv_obj_t* l, const lv_font_t* font, bool on) {
 // barButton() for each -- `accent` for the main action, in the full accent
 // (barButtonOn() flips it later; a button that is on, as Fav, takes
 // styleSelected() instead). Returns the button; its label is child 0.
-// With keys they are rows of one card, one under the other, as any menu's.
+// With keys they are rows of one card, one under the other, as any menu's; on a
+// `sheet`, a popup at the bottom with the map in sight above it, two to a row.
 static const uint32_t FLAG_MENU = 2;   // on such a card
-static lv_obj_t* buttonBar(lv_obj_t* parent) {
+static lv_obj_t* buttonBar(lv_obj_t* parent, bool sheet = false) {
   lv_obj_t* bar = lv_obj_create(parent);
   styleSurface(bar, keysUi() ? theme::SURFACE : theme::BG);
   lv_obj_set_scrollable(bar, false);
   lv_obj_set_size(bar, LV_PCT(100), LV_SIZE_CONTENT);
-  lv_obj_set_flex_flow(bar, keysUi() ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_flow(bar, !keysUi() ? LV_FLEX_FLOW_ROW : sheet ? LV_FLEX_FLOW_ROW_WRAP : LV_FLEX_FLOW_COLUMN);
   if (keysUi()) {
     lv_obj_set_clickable(bar, false);
+    lv_obj_set_style_pad_column(bar, 0, 0);
     lv_obj_set_style_radius(bar, theme::RADIUS, 0);
     lv_obj_set_style_pad_row(bar, 0, 0);
     lv_obj_set_user_flag(bar, FLAG_MENU, true);
@@ -1356,7 +1377,8 @@ static void barButtonOn(lv_obj_t* b, bool on) {
 static lv_obj_t* barButton(lv_obj_t* bar, const char* text, lv_event_cb_t cb, uintptr_t user, bool accent = false, const char* name = nullptr) {
   lv_obj_t* b = lv_button_create(bar);
   if (keysUi() && lv_obj_get_user_flag(bar, FLAG_MENU)) {
-    lv_obj_set_size(b, LV_PCT(100), 34);
+    const bool sheet = lv_obj_get_style_flex_flow(bar, LV_PART_MAIN) == LV_FLEX_FLOW_ROW_WRAP;
+    lv_obj_set_size(b, sheet ? LV_PCT(50) : LV_PCT(100), sheet ? 30 : 34);
     lv_obj_set_style_pad_hor(b, theme::PAD, 0);
     lv_obj_set_style_pad_ver(b, 0, 0);
     lv_obj_set_style_radius(b, theme::RADIUS, 0);

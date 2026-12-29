@@ -479,17 +479,8 @@ void UITask::backupTap(int act) {
   lv_obj_t* row = flexBox(panel, LV_FLEX_FLOW_ROW);
   lv_obj_set_width(row, LV_PCT(100));
   lv_obj_set_style_pad_column(row, theme::GAP, 0);
-  for (int k = 0; k < 2; k++) {
-    lv_obj_t* b = lv_button_create(row);
-    lv_obj_set_height(b, 38);
-    lv_obj_set_flex_grow(b, 1);
-    lv_obj_set_style_shadow_width(b, 0, 0);
-    lv_obj_set_style_radius(b, theme::RADIUS, 0);
-    lv_obj_set_style_bg_color(b, lv_color_hex(k ? theme::ACCENT : theme::SURFACE_2), 0);
-    lv_obj_add_event_cb(b, onBackupTap, LV_EVENT_CLICKED, (void*)(intptr_t)(k ? 2 : 0));
-    lv_obj_t* l = label(b, k ? TR("Restart") : TR("Later"), THEME_FONT_BODY, k ? theme::ON_ACCENT : theme::TEXT);
-    lv_obj_center(l);
-  }
+  popupButton(row, TR("Later"), B_PLAIN, onBackupTap, nullptr);
+  popupButton(row, TR("Restart"), B_PRIMARY, onBackupTap, (void*)2);
 }
 
 void UITask::backupBack() {

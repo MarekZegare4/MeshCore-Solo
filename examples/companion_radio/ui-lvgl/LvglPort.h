@@ -1392,10 +1392,11 @@ static void rmTree(const char* path) {
 static bool formatCard() { rmTree(SD_ROOT); return true; }   // the MEMFS card: emptied
 static bool s_sim_usb = false;   // `usb 1`: a computer on the cable (TestCommands.h)
 static bool usbHost() { return s_sim_usb; }
-static bool usbDriveOn() { return false; }
-static bool usbDriveStart() { return false; }
-static bool usbDriveDone() { return false; }
-static void usbDriveStop() {}
+static bool s_sim_lent = false;
+static bool usbDriveOn() { return s_sim_lent; }
+static bool usbDriveStart() { return s_sim_lent = true; }
+static bool usbDriveDone() { return s_sim_lent && !s_sim_usb; }
+static void usbDriveStop() { s_sim_lent = false; }
 #ifdef SIM_SERIAL
 static void restart() { board.reboot(); }
 #else

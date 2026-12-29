@@ -183,6 +183,7 @@ static const Key KEYS[] = {
   KX("channels.muted", XN_MUTED), KX("channels.always", XN_ALWAYS), KX("channels.untilread", XN_UNTIL),
   KX("channels.melody1", XN_MEL1), KX("channels.melody2", XN_MEL2),
 #endif
+  K("storage.usb.ask", usb_ask),
   K("home.field1", dashboard_fields[0]), K("home.field2", dashboard_fields[1]), K("home.field3", dashboard_fields[2]),
   KX("home.fav1", XH_FAV1), KX("home.fav2", XH_FAV1 + 1), KX("home.fav3", XH_FAV1 + 2),
   KX("home.fav4", XH_FAV1 + 3), KX("home.fav5", XH_FAV1 + 4), KX("home.fav6", XH_FAV1 + 5),

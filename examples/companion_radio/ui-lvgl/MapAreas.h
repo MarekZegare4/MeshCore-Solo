@@ -148,6 +148,7 @@ static lv_obj_t* barButton(lv_obj_t* row, const char* text, lv_event_cb_t cb, in
 
 // A sheet button: its icon over a short word.
 static lv_obj_t* actButton(lv_obj_t* row, const char* icon, const char* text, uint8_t act) {
+  if (keysUi()) return lv_obj_get_child(::barButton(row, icon, onAct, act, false, text), 0);
   lv_obj_t* b = lv_button_create(row);
   lv_obj_set_height(b, 46);
   lv_obj_set_flex_grow(b, 1);
@@ -407,7 +408,7 @@ void UITask::mapAreaPopup(int idx) {
            (m.flags & mapview::AreaStore::F_TRAILS) ? TR(", trails") : "", date[0] ? "  -  " : "", date,
            (m.flags & mapview::AreaStore::F_COMPLETE) ? "" : TR("\nUnfinished - Fill gaps completes it"));
   noteLabel(panel, info);
-  lv_obj_t* r = buttonBar(panel);
+  lv_obj_t* r = buttonBar(panel, true);
   actButton(r, LV_SYMBOL_EDIT, TR("Rename"), A_RENAME);
   actButton(r, LV_SYMBOL_DOWNLOAD, TR("Fill"), A_FILL);
   actButton(r, LV_SYMBOL_REFRESH, TR("Refresh"), A_REFRESH);

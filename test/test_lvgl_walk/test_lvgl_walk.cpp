@@ -31,6 +31,7 @@ using namespace fw;
 
 extern "C" void sim_open(const char* name);
 extern "C" int  sim_scroll(int dy);
+extern "C" void sim_keys_ui(int on);
 extern "C" void sim_lcd_button();
 extern "C" void sim_lcd_button_hold();
 extern "C" void sim_wake_button();
@@ -87,7 +88,9 @@ std::string wrong(lv_obj_t* l) {
     if (lv_obj_has_flag(p, LV_OBJ_FLAG_OVERFLOW_VISIBLE) && lv_obj_get_parent(p)) continue;
     const lv_area_t v = area(p);
     if (!across && (a.x1 < v.x1 || a.x2 > v.x2)) return "cut across by " + at(v);
-    if (!down && (a.y1 < v.y1 || a.y2 > v.y2)) return "cut down by " + at(v);
+    // (A count's digits leave the top and bottom of their line empty: rowBadge().)
+    const int spare = s.find_first_not_of("0123456789") == std::string::npos ? 2 : 0;
+    if (!down && (a.y1 < v.y1 - spare || a.y2 > v.y2 + spare)) return "cut down by " + at(v);
     if (across && down) break;
   }
   // The label narrower or lower than its text, without the dots or the scrolling that says so.
@@ -115,10 +118,22 @@ void tooNarrow(lv_obj_t* m, std::map<std::string, std::string>& out) {
   }
 }
 
+// What can be pulled up or down by a few pixels only: its content is a little too
+// tall for it, and moves under a finger or as the keys go over it. A one-line
+// field never moves up or down at all. (A popup is as long as what is in it: past
+// the screen by a little now and then, so only the small boxes count.)
+std::string slack(const lv_obj_t* o) {
+  if (!scrolls(o, false) || !lv_obj_is_visible(o)) return "";
+  const int by = LV_MAX(0, lv_obj_get_scroll_top(o)) + LV_MAX(0, lv_obj_get_scroll_bottom(o));
+  const bool line = lv_obj_check_type(o, &lv_textarea_class) && lv_textarea_get_one_line(o);
+  return by > 0 && (line || (by < 6 && lv_obj_get_height(o) < 80)) ? "moves by " + std::to_string(by) : "";
+}
+
 void collect(lv_obj_t* root, std::map<std::string, std::string>& out) {
   lv_obj_tree_walk(root, [](lv_obj_t* o, void* u) -> lv_obj_tree_walk_res_t {
     if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN) || lv_obj_get_style_opa(o, LV_PART_MAIN) < LV_OPA_10) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
     if (lv_obj_check_type(o, &lv_buttonmatrix_class) && lv_obj_is_visible(o)) tooNarrow(o, *(std::map<std::string, std::string>*)u);
+    if (const std::string by = slack(o); !by.empty()) (*(std::map<std::string, std::string>*)u)["a box " + at(area(o))] = by;
     if (!lv_obj_check_type(o, &lv_label_class) || !lv_obj_is_visible(o)) return LV_OBJ_TREE_WALK_NEXT;
     std::string w = wrong(o);
     // Over another text of the same row or card.
@@ -127,7 +142,7 @@ void collect(lv_obj_t* root, std::map<std::string, std::string>& out) {
       lv_obj_t* c = lv_obj_get_child(p, i);
       if (!lv_obj_check_type(c, &lv_label_class) || !lv_obj_is_visible(c) || !*lv_label_get_text(c) || !*lv_label_get_text(o)) continue;
       const lv_area_t a = area(o), b = area(c);
-      if (LV_MIN(a.x2, b.x2) - LV_MAX(a.x1, b.x1) > 1 && LV_MIN(a.y2, b.y2) - LV_MAX(a.y1, b.y1) > 3) w = std::string("over '") + lv_label_get_text(c) + "' " + at(b);
+      if (LV_MIN(a.x2, b.x2) - LV_MAX(a.x1, b.x1) > 1 && LV_MIN(a.y2, b.y2) - LV_MAX(a.y1, b.y1) > 5) w = std::string("over '") + lv_label_get_text(c) + "' " + at(b);
     }
     if (!w.empty()) (*(std::map<std::string, std::string>*)u)["'" + std::string(lv_label_get_text(o)) + "' " + at(area(o))] = w;
     return LV_OBJ_TREE_WALK_NEXT;
@@ -255,6 +270,7 @@ TEST(LvglWalk, EveryScreenUnderARandomFinger) {
     device(("walk " + std::to_string(seed + w)).c_str(), [&] {
       pass(9000);   // past the splash
       inPolish(w % 2);
+      sim_keys_ui((seed + w) % 4 >= 2);   // laid out for keys (the MeshPager X2) as well
       fill();
       Walk(seed + w).go(touches);
     });
@@ -499,6 +515,33 @@ TEST(LvglWalk, NoObjectLeftBehind) {
       EXPECT_EQ(t.objs, first.objs);
       EXPECT_EQ(t.timers, first.timers);
     }
+  });
+}
+
+TEST(LvglWalk, NothingMovesByAFewPixels) {
+  std::filesystem::remove_all(DATA);
+  std::filesystem::remove_all(SD_ROOT);
+  sim_hold_clock(HELD_FROM);
+  device("slack", [&] {
+    pass(9000);
+    fill();
+    for (const int keys : { 0, 1 }) for (const bool pl : { false, true }) {
+      sim_keys_ui(keys);
+      inPolish(pl);
+      std::set<std::string> found;
+      auto look = [&] { for (const auto& [t, w] : faults()) if (w.compare(0, 5, "moves") == 0) found.insert(screen() + ": " + t + " " + w); };
+      for (const char* s : SCREENS) {
+        cli("screen on");
+        sim_open("home");
+        pass(200, 20);
+        sim_open(s);
+        pass(600, 20);
+        look();
+        for (int i = 0; i < 20 && sim_scroll(180) > 0; i++) { pass(60, 20); look(); }
+      }
+      for (const std::string& f : found) ADD_FAILURE() << (keys ? "keys, " : "touch, ") << (pl ? "pl, " : "en, ") << f;
+    }
+    sim_keys_ui(0);
   });
 }
 

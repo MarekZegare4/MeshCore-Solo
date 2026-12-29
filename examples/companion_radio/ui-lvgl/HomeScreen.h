@@ -706,6 +706,15 @@ bool UITask::homeNews(lv_obj_t* box) {
     rowBadge(row, w[i].unread, false);
     if (!i) { s_news_row = row; s_news_new = true; }
   }
+  if (n > 1) for (int i = 1; i <= 2; i++) {   // as tall as what the clock leaves them
+    lv_obj_t* row = lv_obj_get_child(box, i);
+    lv_obj_set_style_max_height(row, theme::rowH(), 0);
+    lv_obj_set_flex_grow(row, 1);
+    lv_obj_set_style_margin_top(row, 0, 0);   // LVGL shares out the room without counting it: the gap is the box's
+    lv_obj_set_style_pad_row(box, 4, 0);
+    lv_obj_set_y(lv_obj_get_child(row, 0), 1);    // the title, and the text under it, closer to the edges
+    lv_obj_set_y(lv_obj_get_child(row, 1), -1);
+  }
   return n > 0;
 }
 
@@ -722,9 +731,13 @@ void UITask::buildHomeClock(lv_obj_t* box) {
   lv_obj_add_event_cb(clk, onClockTap, LV_EVENT_CLICKED, NULL);
   _home_clock = clockFace(clk, nullptr, THEME_FONT_TITLE);
   _home_date = label(clk, "", THEME_FONT_BODY, theme::TEXT_MUTED);
-  label(clk, the_mesh.getNodeName(), THEME_FONT_BODY, theme::ACCENT);
+  lv_obj_t* name = label(clk, the_mesh.getNodeName(), THEME_FONT_BODY, theme::ACCENT);
 
-  if (keysUi() && homeNews(box)) return;   // what's new first, the fields once it is read
+  if (keysUi()) {   // what's new first, the fields once it is read
+    home::News two[2];
+    lv_obj_set_hidden(name, homeNewest(two, 2) > 1);   // two of them take its line
+    if (homeNews(box)) return;
+  }
   if (keysUi()) lv_obj_set_clickable(clk, false);   // OK is the apps, the Clock is one of them (KeyNav.h)
   lv_obj_t* row = flexBox(box, LV_FLEX_FLOW_ROW);
   lv_obj_set_width(row, LV_PCT(100));
