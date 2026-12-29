@@ -1304,7 +1304,8 @@ static void rmTree(const char* path) {
   }
 }
 static bool formatCard() { rmTree(SD_ROOT); return true; }   // the MEMFS card: emptied
-static bool usbHost() { return false; }   // no USB in a browser
+static bool s_sim_usb = false;   // `usb 1`: a computer on the cable (TestCommands.h)
+static bool usbHost() { return s_sim_usb; }
 static bool usbDriveOn() { return false; }
 static bool usbDriveStart() { return false; }
 static bool usbDriveDone() { return false; }
@@ -1499,6 +1500,9 @@ static void setLiveTiles(bool on) { nvs::putBool("mc_wifi", "live", on); }
 // Map tools > Hiking trails: the Waymarked Trails overlay over the map.
 static bool trailsOn() { return nvs::getBool("mc_ui", "trails", false); }
 static void setTrailsOn(bool on) { nvs::putBool("mc_ui", "trails", on); }
+// Map tools > Heading up: the map turned so that the way you face is up.
+static bool headingUp() { return nvs::getBool("mc_ui", "turn", false); }
+static void setHeadingUp(bool on) { nvs::putBool("mc_ui", "turn", on); }
 // Map tools > Map: the base layer (map/MapLayers.h).
 static int  mapLayer() { return nvs::getU8("mc_ui", "layer", 0); }
 static void setMapLayer(int i) { nvs::putU8("mc_ui", "layer", i); }

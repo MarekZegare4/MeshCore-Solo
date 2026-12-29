@@ -73,8 +73,10 @@ static int layoutLine(const float* nx, const float* ny, int n, double ox, double
                       lv_point_precise_t* pts, int cap) {
   int pn = 0;
   const float fs = (float)scale;
-  const float fx = (float)(ox * scale - mapview::s_left) + a.x1;
-  const float fy = (float)(oy * scale - mapview::s_top) + a.y1;
+  double sx = ox * scale - mapview::s_left, sy = oy * scale - mapview::s_top;
+  mapview::turn::to(sx, sy);
+  const float fx = (float)sx + a.x1, fy = (float)sy + a.y1;
+  const float fc = fs * mapview::turn::s_c, fn = fs * mapview::turn::s_s;   // heading up: turned (MapTurn.h)
   const float M = 8, L = a.x1 - M, R = a.x2 + M, T = a.y1 - M, B = a.y2 + M;
   bool open = false, held = false;
   float px = 0, py = 0, lx = 0, ly = 0, hx = 0, hy = 0;
@@ -91,7 +93,7 @@ static int layoutLine(const float* nx, const float* ny, int n, double ox, double
     open = held = false;
   };
   for (int i = 0; i < n; i++) {
-    const float x = nx[i] * fs + fx, y = ny[i] * fs + fy;
+    const float x = nx[i] * fc + ny[i] * fn + fx, y = ny[i] * fc - nx[i] * fn + fy;
     if (i > 0) {
       const bool vis = fminf(px, x) <= R && fmaxf(px, x) >= L && fminf(py, y) <= B && fmaxf(py, y) >= T;
       if (!vis) {
@@ -457,11 +459,11 @@ static void layoutNavTrail(double scale) {
   s_pts_n = 0;
   if (!s_trail) return;
   {   // redrawn when the view or the trail changed, not on every map refresh
-    static double v_left = NAN, v_top, v_scale;
+    static double v_left = NAN, v_top, v_scale, v_turn;
     static int v_n;
     static uint32_t v_gen, v_seq;
-    if (v_left != mapview::s_left || v_top != mapview::s_top || v_scale != scale || v_n != s_sync_n || v_gen != s_sync_gen || v_seq != s_sync_seq) {
-      v_left = mapview::s_left; v_top = mapview::s_top; v_scale = scale;
+    if (v_left != mapview::s_left || v_top != mapview::s_top || v_scale != scale || v_n != s_sync_n || v_gen != s_sync_gen || v_seq != s_sync_seq || v_turn != mapview::turn::s_deg) {
+      v_left = mapview::s_left; v_top = mapview::s_top; v_scale = scale; v_turn = mapview::turn::s_deg;
       v_n = s_sync_n; v_gen = s_sync_gen; v_seq = s_sync_seq;
       lv_obj_invalidate(s_trail);
     }
@@ -473,10 +475,13 @@ static void layoutNavTrail(double scale) {
   s_pts_x0 = a.x1; s_pts_y0 = a.y1;
   const double M = 8;   // past the edge: the line's width, rounded caps
   float fs = (float)scale;
-  float ox = (float)(s_ox * scale - mapview::s_left) + a.x1;
-  float oy = (float)(s_oy * scale - mapview::s_top) + a.y1;
-  float vx0 = (float)((mapview::s_left - M) / scale - s_ox), vx1 = (float)((mapview::s_left + lv_area_get_width(&a) + M) / scale - s_ox);
-  float vy0 = (float)((mapview::s_top - M) / scale - s_oy),  vy1 = (float)((mapview::s_top + lv_area_get_height(&a) + M) / scale - s_oy);
+  double sx = s_ox * scale - mapview::s_left, sy = s_oy * scale - mapview::s_top;
+  mapview::turn::to(sx, sy);
+  const float ox = (float)sx + a.x1, oy = (float)sy + a.y1;
+  const float fc = fs * mapview::turn::s_c, fn = fs * mapview::turn::s_s;   // heading up: turned (MapTurn.h)
+  const mapview::turn::Box vb = mapview::turn::box(lv_area_get_width(&a), lv_area_get_height(&a));
+  float vx0 = (float)((mapview::s_left + vb.x0 - M) / scale - s_ox), vx1 = (float)((mapview::s_left + vb.x1 + M) / scale - s_ox);
+  float vy0 = (float)((mapview::s_top + vb.y0 - M) / scale - s_oy),  vy1 = (float)((mapview::s_top + vb.y1 + M) / scale - s_oy);
 
   bool open = false, held = false;   // a stretch is being drawn; a thinned-out point is owed at its end
   lv_point_precise_t hold = {0, 0}, last = {0, 0};
@@ -487,8 +492,8 @@ static void layoutNavTrail(double scale) {
     open = held = false;
   };
   auto emit = [&](int i) {
-    lv_value_precise_t x = (lv_value_precise_t)lroundf(s_nx[i] * fs + ox);
-    lv_value_precise_t y = (lv_value_precise_t)lroundf(s_ny[i] * fs + oy);
+    lv_value_precise_t x = (lv_value_precise_t)lroundf(s_nx[i] * fc + s_ny[i] * fn + ox);
+    lv_value_precise_t y = (lv_value_precise_t)lroundf(s_ny[i] * fc - s_nx[i] * fn + oy);
     if (open && fabsf((float)(x - last.x)) < 2 && fabsf((float)(y - last.y)) < 2) { hold.x = x; hold.y = y; held = true; return; }
     push(x, y);
     last.x = x; last.y = y;
@@ -533,8 +538,9 @@ void UITask::layoutNav() {
       lv_obj_set_style_bg_color(navmap::s_target_dot, lv_color_hex(col), 0);
       lv_obj_invalidate(navmap::s_target_line);
     }
-    int tx = (int)lround(navmap::normX(tlon) * scale - mapview::s_left);
-    int ty = (int)lround(navmap::normY(tlat) * scale - mapview::s_top);
+    double px = navmap::normX(tlon) * scale - mapview::s_left, py = navmap::normY(tlat) * scale - mapview::s_top;
+    mapview::turn::to(px, py);
+    const int tx = (int)lround(px), ty = (int)lround(py);
     lv_obj_set_pos(navmap::s_target_ring, tx - navmap::RING_D / 2, ty - navmap::RING_D / 2);
     lv_obj_set_hidden(navmap::s_target_ring, false);
     bool marked = false;   // a waypoint / live marker already sits on the target
@@ -545,8 +551,10 @@ void UITask::layoutNav() {
     if (marked) lv_obj_set_hidden(navmap::s_target_dot, true);
     else lv_obj_set_hidden(navmap::s_target_dot, false);
     if (_core->course.currentLocation(mlat, mlon)) {
-      navmap::s_target_pts[0].x = (lv_value_precise_t)lround(navmap::normX(mlon) * scale - mapview::s_left);
-      navmap::s_target_pts[0].y = (lv_value_precise_t)lround(navmap::normY(mlat) * scale - mapview::s_top);
+      double mx = navmap::normX(mlon) * scale - mapview::s_left, my = navmap::normY(mlat) * scale - mapview::s_top;
+      mapview::turn::to(mx, my);
+      navmap::s_target_pts[0].x = (lv_value_precise_t)lround(mx);
+      navmap::s_target_pts[0].y = (lv_value_precise_t)lround(my);
       navmap::s_target_pts[1].x = tx;
       navmap::s_target_pts[1].y = ty;
       lv_obj_invalidate(navmap::s_target_line);
@@ -674,7 +682,7 @@ void UITask::navFrameTarget() {
   if (_core->course.currentLocation(lat, lon)) {
     double mx = navmap::normX(lon), my = navmap::normY(lat);
     cx = (tx + mx) / 2; cy = (ty + my) / 2;
-    z = mapview::fitZoom(fabs(tx - mx), fabs(ty - my), w - 150, h - 110, mapview::MAX_Z - 1);   // clear of the buttons
+    z = mapview::fitView(fabs(tx - mx), fabs(ty - my), w - 150, h - 110, mapview::MAX_Z - 1);   // clear of the buttons
   }
   mapShowWorld(cx, cy, z, navmap::BAR_H / 2.0 / mapview::TILE_PX);   // keep it clear of the bar
 }
@@ -725,7 +733,7 @@ void UITask::navFrameTrail() {
   int w = _map_area ? lv_obj_get_width(_map_area) : 320;
   int h = (_map_area ? lv_obj_get_height(_map_area) : 218) - mapBottomH();
   mapShowWorld((x0 + x1) / 2, (y0 + y1) / 2,
-               mapview::fitZoom(x1 - x0, y1 - y0, w - 110, h - 60, mapview::MAX_Z - 1), mapCenterBias());   // clear of the buttons
+               mapview::fitView(x1 - x0, y1 - y0, w - 110, h - 60, mapview::MAX_Z - 1), mapCenterBias());   // clear of the buttons
 }
 
 // The preview's points (navmap::pv) framed above its card `panel`, the view
@@ -1236,6 +1244,8 @@ void UITask::navToolsPopup(bool back) {
   // What the map shows, right under the trail: used more than what follows.
   lv_obj_t* g = group(list, TR("LAYERS"));
   choiceRow(g, TR("Map"), TR("The list: layers.txt on the card"), mapview::layerOpts(), mapview::s_layer, onMapLayer);
+  switchRow(g, TR("Heading up"), TR("The map turns with you; else north is up"), mapview::turn::s_want,
+            [](lv_event_t* e) { s_ui->setHeadingUp(lv_obj_has_state((lv_obj_t*)lv_event_get_target(e), LV_STATE_CHECKED)); });
   switchRow(g, TR("Hiking trails"), TR("Marked routes in their colours"), lvport::trailsOn(), onTrails);
   schemaRow(g, SETTING(flow_show));
   if (keysUi()) listRow(g, TR("Recent packets"), nullptr, [](lv_event_t*) { s_ui->flowHistoryPopup(); }, nullptr);   // a tap on the flow's pill

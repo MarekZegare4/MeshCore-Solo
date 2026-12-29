@@ -1136,6 +1136,28 @@ std::vector<uint8_t> tilePng(uint8_t r, uint8_t g, uint8_t b) {
 
 }  // namespace
 
+// A server that refuses the live tiles: asked twice, told, and left alone --
+// the WiFi stays as it was. One that's busy: a pause, with the WiFi up.
+TEST(LvglScreens, AServerThatRefusesIsLeftAlone) {
+  for (int code : { 403, 503 }) with(code == 403 ? "refused" : "busy", [&] {
+    std::filesystem::create_directories(TILES);
+    sim_wifi_save("home", "secret");
+    int asked = 0;
+    sim_server() = [&](const char*, std::vector<uint8_t>&) { asked++; return code; };
+    openScreen("map@50.06143,19.93658,13");
+    pass(6000, 50);
+    EXPECT_EQ(asked, code == 403 ? 2 : 3);
+    if (code == 403) EXPECT_TRUE(there("won't send its tiles here"));
+    shot(code == 403 ? "map-refused" : "map-busy");
+    int up = 0;
+    for (int i = 0; i < 25; i++) { pass(1000, 50); const int st = atoi(hook("net live").c_str()); up += st == 2 || st == 3; }
+    EXPECT_EQ(up, 25) << "the WiFi goes up and down";
+    if (code == 403) { pass(20000, 50); EXPECT_EQ(asked, 2); }
+    else { pass(90000, 100); EXPECT_GT(asked, 3) << "asked again after the pause"; }
+    sim_server() = nullptr;
+  });
+}
+
 TEST(LvglScreens, AMapAreaFetchedNamedShownAndDeleted) {
   with("areas", [] {
     cli("fakegps 50.061430,19.936580,219");

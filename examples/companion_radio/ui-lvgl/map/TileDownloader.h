@@ -198,6 +198,17 @@ public:
     snprintf(_lv_pass, sizeof(_lv_pass), "%s", pass);
     if (!_live) { loadSource(); writeAttribution(); }   // also creates <root> for the provider
     _live = true;
+    _lv_refused[0] = _lv_refused[1] = 0;   // asked again each time the map opens
+    _lv_refused_told = false;
+  }
+  // The base map's server turned us away (403): its name, else nullptr. Nothing
+  // more is asked of it until the map is opened again.
+  const char* liveRefused() const { return _live && _lv_refused[0] >= LV_REFUSALS ? _host : nullptr; }
+  // The same, once.
+  const char* liveRefusedNews() {
+    if (_lv_refused_told || !liveRefused()) return nullptr;
+    _lv_refused_told = true;
+    return _host;
   }
   void liveEnd() {
     if (!_live) return;
@@ -210,12 +221,19 @@ public:
   bool liveOn() const { return _live; }
   bool liveNet() const { return _live && _lv_state != LV_IDLE; }   // live tiles hold the WiFi
   bool liveConnecting() const { return _live && _lv_state == LV_CONNECTING; }
+#ifdef SOLO_TEST_HOOKS
+  void liveStats(char* out, size_t n) const {   // `net live`
+    snprintf(out, n, "> %d,%d,%d,%lu,%lu|%s, %s, own %d", _live ? _lv_state : -1, _lv_n, _lv_consec_fail, (unsigned long)_t_ok, (unsigned long)_t_failed, _t_why, _host,
+             strcmp(_url_tpl, mapview::layer(_layer_id).url) != 0);   // own: the card's source.txt
+  }
+#endif
   int  liveQueued() const { return _live ? _lv_n + (_lv_fetching ? 1 : 0) : 0; }
   // A tile the map is missing (duplicates, recent failures and a full queue ignored).
   // `trails`: the tile's trails overlay (its base is on the card already).
   void liveRequest(int z, int x, int y, bool trails = false) {
     if (!_live || active() || z > (trails ? TRAILS_MAX_Z : _src_zmax)) return;   // past the server's zoom: the map magnifies
     uint8_t layer = trails ? 1 : 0;
+    if (_lv_refused[layer] >= LV_REFUSALS) return;
     auto same = [&](const LiveTile& t) { return t.z == z && t.x == x && t.y == y && t.layer == layer; };
     if (_lv_fetching && same(_lv_cur)) return;
     for (int i = 0; i < _lv_n; i++) if (same(_lv_q[i])) return;
@@ -397,7 +415,10 @@ private:
 
   // Live tiles
   struct LiveTile { int16_t z = -1; uint8_t layer = 0; int32_t x = 0, y = 0; uint32_t at = 0; };   // layer: 0 base, 1 trails; at: when it failed
-  enum LiveState : uint8_t { LV_IDLE, LV_CONNECTING, LV_UP, LV_BACKOFF };
+  enum LiveState : uint8_t { LV_IDLE, LV_CONNECTING, LV_UP, LV_PAUSE, LV_BACKOFF };   // PAUSE: with the WiFi up
+  static const uint8_t LV_REFUSALS = 2;
+  uint8_t   _lv_refused[2] = { 0, 0 };   // 403s in a row: the base map's server, the trails'
+  bool      _lv_refused_told = false;
   static const int LV_QUEUE = 8, LV_FAILED = 16, LV_DONE = 8;
   static const uint32_t LV_IDLE_MS = 60000;
   static const uint32_t LV_AGAIN_MS = 5 * 60000;   // a tile that failed is asked for again after this
@@ -410,12 +431,31 @@ private:
   uint8_t   _lv_consec_fail = 0;
   uint32_t  _lv_since = 0;   // connect start / back-off end / last activity while up
 
-  void liveFailed(const LiveTile& t) {
+#ifdef SOLO_TEST_HOOKS
+  uint32_t _t_ok = 0, _t_failed = 0;
+  char _t_why[64] = "";
+#endif
+  void liveFailed(const LiveTile& t, int code, size_t len) {
+#ifdef SOLO_TEST_HOOKS
+    _t_failed++;
+    snprintf(_t_why, sizeof(_t_why), "%d/%d/%d.%d code %d, %u B, %s", t.z, (int)t.x, (int)t.y, t.layer, code, (unsigned)len, lvport::fetchError());
+#endif
     LiveTile& f = _lv_failed[_lv_failed_next++ % LV_FAILED];
     f = t;
     f.at = millis();
-    if (++_lv_consec_fail >= 3) {   // the server or the network is down: pause
-      _lv_consec_fail = 0;
+    if (code == -403 || code == -401) {   // refused: asking again gets the same
+      if (++_lv_refused[t.layer] < LV_REFUSALS) return;
+      int k = 0;
+      for (int i = 0; i < _lv_n; i++) if (_lv_q[i].layer != t.layer) _lv_q[k++] = _lv_q[i];
+      _lv_n = k;
+      return;
+    }
+    if (++_lv_consec_fail < 3) return;
+    _lv_consec_fail = 0;
+    if (code < -1) {   // it answers, but not with tiles (busy, none there): later, the WiFi left alone
+      _lv_state = LV_PAUSE;
+      _lv_since = millis() + 30000;
+    } else {   // no answer: the server or the network is down
       _lv_state = LV_BACKOFF;
       _lv_since = millis() + 30000;
       lvport::netEnd();
@@ -444,6 +484,11 @@ private:
         }
         return;
       }
+      case LV_PAUSE:
+        if ((int32_t)(millis() - _lv_since) < 0) return;
+        _lv_state = LV_UP;
+        _lv_since = millis();
+        break;
       case LV_UP:
         break;
     }
@@ -454,7 +499,7 @@ private:
         if (millis() - _last_start < 30000) return;
         lvport::fetchAbandon();
         _lv_fetching = false;
-        liveFailed(_lv_cur);
+        liveFailed(_lv_cur, 0, 0);
         return;
       }
       _lv_fetching = false;
@@ -466,19 +511,24 @@ private:
         const int ink = r > 0 && looksLikeImage(data, len) ? pngHasInk(data, len) : -1;
         if (ink >= 0 && writeTrails(_lv_cur.z, _lv_cur.x, _lv_cur.y, data, ink ? len : 0)) {
           _lv_consec_fail = 0;
+          _lv_refused[1] = 0;
           if (_lv_done_n < LV_DONE) _lv_done[_lv_done_n++] = _lv_cur;
         } else {
-          liveFailed(_lv_cur);
+          liveFailed(_lv_cur, r, len);
         }
       } else if (r > 0 && looksLikeImage(data, len) && !isNoTilePicture(data, len) && writeFile(lpath, data, len)) {
         s_live_cache.add(_lv_cur.z, _lv_cur.x, _lv_cur.y, (uint32_t)len, _layer_id);   // kept apart, within the Storage limit
         _lv_consec_fail = 0;
+        _lv_refused[0] = 0;
+#ifdef SOLO_TEST_HOOKS
+        _t_ok++;
+#endif
         if (_lv_done_n < LV_DONE) _lv_done[_lv_done_n++] = _lv_cur;
       } else {
-        liveFailed(_lv_cur);
+        liveFailed(_lv_cur, r, len);
       }
       lvport::fetchRelease();
-      _lv_since = millis();
+      if (_lv_state == LV_UP) _lv_since = millis();   // else when the pause it now makes ends
       return;
     }
     // Nothing missing for a minute: the WiFi goes (the next miss reconnects).

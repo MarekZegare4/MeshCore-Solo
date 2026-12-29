@@ -26,6 +26,7 @@ public:
     if (currentLocation(lat, lon)) {
       _fix_lat = lat; _fix_lon = lon; _fix_ms = millis(); _had_fix = true;
       pushFix(lat, lon);
+      gpsCourse();   // kept as you walk, for whoever asks once you've stopped
 #if HAS_BAROMETER
       float hpa;
       if (board_pressure(hpa)) {
@@ -80,6 +81,14 @@ public:
   // while standing still.
   bool currentCourse(int& deg_out) const {
     if (_compass && _compass->heading(deg_out)) return true;
+    if (_deg < 0) return false;
+    deg_out = _deg;   // not far enough lately (standing still): the last good one held
+    return true;
+  }
+
+private:
+  // The way walked lately into _deg, when it's far enough to tell.
+  void gpsCourse() {
     // GPS noise is a few metres: over 12 m it turns the heading by ~15° at most.
     static const float MIN_MOVE_M = 12.0f;
     if (_count >= 2) {
@@ -92,12 +101,8 @@ public:
         break;
       }
     }
-    if (_deg < 0) return false;
-    deg_out = _deg;   // not far enough lately (standing still): the last good one held
-    return true;
   }
 
-private:
   float gpsAltitude() const { return _sensors->getLocationProvider()->getAltitude() / 1000.0f; }   // in millimetres there
 #if HAS_BAROMETER
   BaroAltitude _baro;
@@ -150,6 +155,6 @@ private:
   SensorManager* _sensors = nullptr;
   Fix      _ring[RING];
   uint8_t  _head = 0, _count = 0;
-  mutable int _deg = -1;         // last good heading (cached by currentCourse), -1 = none yet
+  int _deg = -1;                 // the last good course over ground, -1 = none yet
   Every _next_sample;
 };

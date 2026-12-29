@@ -125,8 +125,9 @@ static void layout(double left, double top, int w, int h, int z, bool on, int bo
   }
   int dz = z >= 14 ? 14 : z >= 12 ? 12 : 10, k = z - dz;
   double span = (double)(TILE_PX << k);   // a data tile, in px at zoom z
-  int x0 = (int)floor(left / span), x1 = (int)floor((left + w) / span);
-  int y0 = (int)floor(top / span), y1 = (int)floor((top + h) / span);
+  const turn::Box vb = turn::box(w, h);
+  int x0 = (int)floor((left + vb.x0) / span), x1 = (int)floor((left + vb.x1) / span);
+  int y0 = (int)floor((top + vb.y0) / span), y1 = (int)floor((top + vb.y1) / span);
   int nc = 0;
   for (int ty = y0; ty <= y1; ty++)
     for (int tx = x0; tx <= x1; tx++) {
@@ -138,6 +139,7 @@ static void layout(double left, double top, int w, int h, int z, bool on, int bo
       for (int i = 0; i < t->n && nc < MAX_CAND; i++) {
         const Poi& p = t->p[i];
         double px = (tx + p.u / 4096.0) * span - left, py = (ty + p.v / 4096.0) * span - top;
+        turn::to(px, py);
         if (px < 0 || py < 0 || px >= w || py >= h) continue;
         s_cand[nc++] = { &p, (int16_t)lround(px), (int16_t)lround(py) };
       }
@@ -145,18 +147,9 @@ static void layout(double left, double top, int w, int h, int z, bool on, int bo
   qsort(s_cand, nc, sizeof(Cand), cmpCand);
 
   // Greedy placement: the icon, then the text right / left / above / below it.
-  struct Box { int16_t x1, y1, x2, y2; };
+  typedef Edge Box;
   static PSRAM_BSS Box used[MAX_PLACED * 2 + 8];
-  int nu = 0;
-  // The map's controls: button columns, the zoom pill between them, scale /
-  // credit and the centre button above the bottom bar, the bar.
-  const int16_t W = (int16_t)w, H = (int16_t)(h - bottom);
-  used[nu++] = { 0, 0, 50, 144 };
-  used[nu++] = { (int16_t)(W - 50), 0, W, 144 };
-  used[nu++] = { 0, 0, W, 36 };
-  used[nu++] = { 0, (int16_t)(H - 34), 180, (int16_t)h };
-  used[nu++] = { (int16_t)(W - 50), (int16_t)(H - 50), W, (int16_t)h };
-  if (bottom) used[nu++] = { 0, H, W, (int16_t)h };
+  int nu = edges(used, w, h, bottom);
   auto clearOf = [&](const Box& b) {
     if (b.x1 < 2 || b.y1 < 2 || b.x2 > w - 2 || b.y2 > h - 2) return false;
     for (int i = 0; i < nu; i++)

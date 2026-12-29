@@ -70,6 +70,31 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     return true;
   }
 #endif
+#ifdef SIM_PLATFORM
+  if (!strncmp(command, "usb ", 4)) { lvport::s_sim_usb = command[4] == '1'; snprintf(reply, n, "OK"); return true; }   // a computer on the cable, or not
+#endif
+  // "net live": the map's live tiles, "> <state: 2 the WiFi up, 3 the same but pausing>,<queued>,<failed in a row>,<came>,<failed>|<why
+  // the last one failed>".
+  if (!strcmp(command, "net live")) { mapview::s_dl.liveStats(reply, n); return true; }
+  // "map turn <deg> [rough]": the map (opened if need be) with that up, held there until
+  // the next heading; "> <layout us>,<redraw us>". Alone: what is up now.
+  if (!strncmp(command, "map turn ", 9)) {
+    if (_screen != SCR_MAP) openMap(true);
+    styleBatchEnd();
+    mapview::turn::set((float)atof(command + 9));
+    mapview::turn::s_rough = strstr(command, " rough") != nullptr;
+    const uint32_t t0 = micros();
+    layoutMap();
+    lv_obj_invalidate(_map_area);
+    const uint32_t t1 = micros();
+    lv_refr_now(NULL);
+    snprintf(reply, n, "> %lu,%lu", (unsigned long)(t1 - t0), (unsigned long)(micros() - t1));
+    return true;
+  }
+  if (!strcmp(command, "map turn")) {   // what is up, degrees from north
+    snprintf(reply, n, "> %.1f", mapview::turn::s_deg);
+    return true;
+  }
   // "map": where it looks and how close, "> <z>,<x>,<y>" (tiles).
   if (!strcmp(command, "map")) {
     snprintf(reply, n, "> %d,%.4f,%.4f", _map_z, _map_cx, _map_cy);
@@ -284,6 +309,7 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     return true;
   }
   // The map layers (map/MapLayers.h): "> <from the card 0/1>,<count>,<shown>,<name|name|...>".
+  if (!strncmp(command, "layers ", 7)) { setMapLayer(atoi(command + 7)); snprintf(reply, n, "OK"); return true; }   // that one, kept
   if (!strcmp(command, "layers")) {
     const int k = mapview::layerCount();
     int o = snprintf(reply, n, "> %d,%d,%d,", mapview::s_layers_read ? 1 : 0, k, (int)mapview::s_layer);

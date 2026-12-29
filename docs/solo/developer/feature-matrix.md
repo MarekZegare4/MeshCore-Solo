@@ -98,7 +98,7 @@ build flag it needs.
 | Track back | as a route; without routes, breadcrumbs | same | same | same | as a route |
 | Target, navigation view | yes, + flag on the Compass | yes | yes | wide layout | on the map + Compass app |
 | Live sharing, locator | yes | yes | yes | yes | yes |
-| Map | position, trail, target | same | same | same | offline tiles on SD, download over WiFi |
+| Map | position, trail, target | same | same | same | offline tiles on SD, download over WiFi, north up or heading up |
 
 ### Tools and status
 

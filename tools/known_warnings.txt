@@ -17,6 +17,7 @@
 1 examples/companion_radio/ui-lvgl/UITask.cpp unused-const-variable
 1 examples/companion_radio/ui-lvgl/UITask.h shadow
 3 examples/companion_radio/ui-lvgl/UITask.h unused-private-field
+3 examples/companion_radio/ui-lvgl/map/MapTurn.h unknown-attributes
 2 examples/companion_radio/ui-new/AdminScreen.h shadow
 1 examples/companion_radio/ui-new/AutoAdvertScreen.h shadow
 1 examples/companion_radio/ui-new/BatteryCurveScreen.h shadow

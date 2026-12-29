@@ -252,6 +252,9 @@ public:
   void mapDownloadDiscard();
   void setLiveTiles(bool on);
   void setTrails(bool on);
+  void setHeadingUp(bool on);
+  void mapTurnTick();
+  bool mapFramed() const;
   void setVectorMap(bool on);
   void setMapLayer(int i);
   void simMapAt(const char* spec);      // "lat,lon,z" (the simulator)
@@ -488,7 +491,8 @@ public:
   void storageFormatAsk();    // Storage > Format card: the popup (first confirmation)
   void storageFormatTap(bool go);   // its buttons: Format twice (the second confirmation), or Cancel
   void usbPoll();              // a computer plugged in: offer the SD card as a USB drive
-  void usbTap(bool drive);     // that popup's buttons
+  void usbTap(bool drive);
+  bool usbPanelUp() const;     // that popup's buttons
   bool locked() const;
   void pinKey(const char* key);        // the lock screen's keypad
   bool pinReturn();                    // arrow keys: Return deletes a digit

@@ -744,7 +744,8 @@ struct NodePrefsFields {
   // The compass, on a board with a magnetometer (ui-core/Compass.h): its
   // calibration (MagCal.h: A row by row, b, the field in uT; field 0 = not
   // calibrated), and the magnetic declination in tenths of a degree, east
-  // positive, added to turn magnetic north into true (Poland: about +60).
+  // positive, added to turn magnetic north into true; 0 = worked out for where
+  // you are (ui-core/MagModel.h).
   float    compass_cal[13];
   int16_t  compass_decl_x10;
 

@@ -4,7 +4,7 @@
 // touch map has its buttons:
 //
 //   Up / Down   closer / further out (the wheel stays)
-//   Left        to where you are
+//   Left        to where you are; there already: heading up / north up
 //   Right       Map tools; with a bar along the bottom (a route being picked,
 //               an area to download) the frame goes to the bar's buttons
 //   OK          what the cross stands on, else the list of places
@@ -118,7 +118,8 @@ void UITask::mapWheel(bool open) {
   lv_obj_add_event_cb(s_wheel, gone, LV_EVENT_DELETE, NULL);
   slot(LV_SYMBOL_PLUS, TR("closer"), LV_ALIGN_TOP_MID, 0, 7);
   slot(LV_SYMBOL_MINUS, TR("further"), LV_ALIGN_BOTTOM_MID, 0, -7);
-  slot(LV_SYMBOL_GPS, TR("me"), LV_ALIGN_LEFT_MID, -2, 0);
+  if (_map_follow) slot(LV_SYMBOL_REFRESH, mapview::turn::s_want ? TR("north up") : TR("heading"), LV_ALIGN_LEFT_MID, -2, 0);
+  else             slot(LV_SYMBOL_GPS, TR("me"), LV_ALIGN_LEFT_MID, -2, 0);
   if (bar()) slot(LV_SYMBOL_DOWN, TR("bar"), LV_ALIGN_RIGHT_MID, 2, 0);
   else       slot(LV_SYMBOL_BARS, TR("tools"), LV_ALIGN_RIGHT_MID, 2, 0);
   lv_obj_t* mid = lv_obj_create(s_wheel);
@@ -180,7 +181,7 @@ void UITask::mapKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
       setText(s_spot_icon, mapview::hitMark(x, y) >= 0 ? LV_SYMBOL_EYE_OPEN : UI_SYMBOL_PIN);
     } else if (down & PAD_LEFT) {
       mapWheel(false);
-      mapCenterOnMe();
+      if (_map_follow) setHeadingUp(!mapview::turn::s_want); else mapCenterOnMe();
     } else if (down & PAD_RIGHT) {
       mapWheel(false);
       if (bar()) s_on_bar = true; else navToolsPopup();

@@ -102,6 +102,7 @@ public:
     if (!clock.isRinging() && until_read.due(millis())) soundUnread();
     compass.loop(millis());
     course.loop();
+    compassPlace();
     live_share.loop();
     node_status.loop();
     neighbours.loop();
@@ -674,6 +675,14 @@ public:
 #endif
     return _host->cliCommand(command, reply, n);
   }
+  // The place the declination is for: the fix, else the position saved.
+  void compassPlace() {
+#if HAS_COMPASS
+    if (!_next_place.due(5000)) return;
+    int32_t lat = _sensors ? (int32_t)(_sensors->node_lat * 1e6) : 0, lon = _sensors ? (int32_t)(_sensors->node_lon * 1e6) : 0;
+    if (course.currentLocation(lat, lon) || lat || lon) compass.place(lat, lon, rtc_clock.getCurrentTime());
+#endif
+  }
 #if HAS_COMPASS
   // The compass's console (until its screen; ui-core/Compass.h):
   //   compass                 heading, calibration, the latest readings
@@ -681,7 +690,7 @@ public:
   //   compass.cal             how far it's got (readings, cells of the sphere)
   //   compass.cal done        fit, and keep it when it's good
   //   compass.cal cancel | forget
-  //   get / set compass.decl  the declination, degrees east (Poland ~6.5)
+  //   get / set compass.decl  the declination, degrees east, or "auto": from the position
   //   compass.align <deg>     the device points this way now: the correction
   //                           (compass.decl) set to make it so
   bool compassCli(const char* c, char* r, int n) {
@@ -742,17 +751,17 @@ public:
     if (!strncmp(c, "compass.align ", 14)) {   // the device points this way (degrees from true north): the rest follows
       int h;
       if (!compass.heading(h)) { snprintf(r, n, "Error, no heading (calibrated?)"); return true; }
-      int d = _prefs->compass_decl_x10 + (atoi(c + 14) - h) * 10;
+      int d = (int)lroundf(compass.declination() * 10) + (atoi(c + 14) - h) * 10;
       while (d > 1800) d -= 3600;
       while (d < -1800) d += 3600;
-      _prefs->compass_decl_x10 = (int16_t)d;
+      _prefs->compass_decl_x10 = (int16_t)(d ? d : 1);   // 0 is "auto"
       the_mesh.savePrefs();
       snprintf(r, n, "OK, correction now %.1f", d / 10.0f);
       return true;
     }
-    if (!strcmp(c, "get compass.decl")) { snprintf(r, n, "> %.1f", _prefs->compass_decl_x10 / 10.0f); return true; }
+    if (!strcmp(c, "get compass.decl")) { snprintf(r, n, compass.declinationSet() ? "> %.1f" : "> auto (%.1f)", compass.declination()); return true; }
     if (!strncmp(c, "set compass.decl ", 17)) {
-      const float d = atof(c + 17);
+      const float d = strcmp(c + 17, "auto") ? atof(c + 17) : 0;
       if (d < -180 || d > 180) { snprintf(r, n, "Error, -180 to 180"); return true; }
       _prefs->compass_decl_x10 = (int16_t)lroundf(d * 10);
       the_mesh.savePrefs();
@@ -861,6 +870,7 @@ private:
   }
 #endif
 
+  Every _next_place;       // compassPlace()
   Every _next_reconcile;   // loop(): dm_unread against the ring, once a second
   void sosLoop() {
     if (sos.trialOver(millis())) {

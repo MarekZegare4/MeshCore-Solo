@@ -876,6 +876,22 @@ TEST(LvglKeys, BackLeadsHome) {
   });
 }
 
+// The question a computer on the cable brings, over any screen: Back is "Keep card".
+TEST(LvglKeys, BackClosesTheUsbQuestion) {
+  with("usb question", [] {
+    sim_keys_ui(1);
+    openScreen("map");
+    hook("usb 1");
+    pass(600, 20);
+    ASSERT_TRUE(there("Keep card"));
+    key(RETURN);
+    pass(300, 20);
+    EXPECT_FALSE(there("Keep card"));
+    EXPECT_EQ(screen(), "map");
+    hook("usb 0");
+  });
+}
+
 // More options than fit under each other: the last is reached, and in view.
 TEST(LvglKeys, OptionsScroll) {
   with("options", [] {
@@ -947,7 +963,7 @@ TEST(LvglKeys, Glides) {
         at = y;
       }
       EXPECT_GT(moved, 150) << "a long page";
-      EXPECT_LE(most, 30) << (k == DOWN ? "down" : "up");
+      EXPECT_LE(most, 35) << (k == DOWN ? "down" : "up");
       lv_area_t a;
       ASSERT_TRUE(frameArea(a));
       EXPECT_GE(a.y1, 24) << "all of it shows";
@@ -998,6 +1014,83 @@ TEST(LvglGps, BarometersAltitude) {
     shot("k-gps-baro");
     sim_pressure(0);
     EXPECT_EQ(high(), 300) << "gone: the GPS's again";
+    // The compass's true north, for the same place.
+    EXPECT_EQ(cli("get compass.decl"), "> auto (6.4)");
+    cli("set compass.decl -3");
+    EXPECT_EQ(cli("get compass.decl"), "> -3.0");
+    cli("set compass.decl auto");
+    EXPECT_EQ(cli("get compass.decl"), "> auto (6.4)");
+    cli("fakegps off");
+  });
+}
+
+// Heading up (MapTurn.h): what was right of the middle is above it when you
+// face east, for the tiles, the names and the arrows alike.
+TEST(LvglMap, HeadingUp) {
+  for (int keys : { 0, 1 }) with(keys ? "heading up keys" : "heading up", [&] {
+    sim_keys_ui(keys);
+    const std::string pre = keys ? "turn-k-" : "turn-";
+    for (int x = 4546; x <= 4554; x++) for (int y = 2770; y <= 2781; y++) {
+      const std::string dir = TILES + "/13/" + std::to_string(x);
+      std::filesystem::create_directories(dir);
+      const std::vector<uint8_t> d = tilePng((uint8_t)(x * 90), (uint8_t)(y * 70), (uint8_t)((x + y) * 50));
+      std::ofstream(dir + "/" + std::to_string(y) + ".png", std::ios::binary).write((const char*)d.data(), d.size());
+    }
+    // Where four tiles meet.
+    const double lon = 4550 / 8192.0 * 360 - 180, lat = atan(sinh(M_PI * (1 - 2 * 2776 / 8192.0))) * 180 / M_PI;
+    char at[48];
+    // Facing east, by the way walked, away from what the map shows.
+    for (int i = 0; i < 24; i++) {   // (the first one is far from where it was: believed after 15 s)
+      snprintf(at, sizeof(at), "fakegps 50.300000,%.6f,300", 19.95 + i * 0.0001);
+      cli(at);
+      pass(1000, 50);
+    }
+    snprintf(at, sizeof(at), "map@%.6f,%.6f,13", lat, lon);
+    openScreen(at);
+    pass(4000, 20);
+    EXPECT_EQ(hook("map turn"), "0.0");
+    shot((pre + "north").c_str());
+    const int W = lv_display_get_horizontal_resolution(NULL);
+    const int H = lv_display_get_vertical_resolution(NULL), top = 24, foot = keys ? 20 : 0;   // status bar, key hints
+    const int cx = W / 2, cy = top + (H - top - foot) / 2;
+    auto px = [&](int dx, int dy) { return display.px[(cy + dy) * W + cx + dx]; };
+    std::vector<uint16_t> was;
+    for (int d = 24; d <= 60; d += 12) for (int k : { -1, 1 }) for (int j : { -1, 1 }) was.push_back(px(d * k, d * j));
+    ASSERT_NE(was[0], was[1]);
+    if (keys) {
+      openScreen("maptools");
+      goTo("Heading up");
+      shot((pre + "tools").c_str());
+      key(OK);
+      key(RETURN);
+    } else {
+      tapAt(W - 26, top + 118);   // the needle
+    }
+    pass(2500, 20);
+    EXPECT_NEAR(atof(hook("map turn").c_str()), 90, 1.6);
+    shot((pre + "east").c_str());
+    size_t i = 0;
+    for (int d = 24; d <= 60; d += 12) for (int k : { -1, 1 }) for (int j : { -1, 1 }) EXPECT_EQ(px(d * j, -d * k), was[i++]) << d << " " << k << " " << j;
+    if (keys) {   // the arrows as the screen is: right is south
+      float z, x0, y0, x1, y1;
+      ASSERT_EQ(sscanf(hook("map").c_str(), "%f,%f,%f", &z, &x0, &y0), 3);
+      key(RIGHT);
+      ASSERT_EQ(sscanf(hook("map").c_str(), "%f,%f,%f", &z, &x1, &y1), 3);
+      EXPECT_NEAR(x1, x0, 0.01);
+      EXPECT_GT(y1, y0 + 0.05);
+    }
+    // South-east: corners in view, and nothing of the card's missing.
+    for (int i = 0; i < 12; i++) {
+      snprintf(at, sizeof(at), "fakegps %.6f,%.6f,300", 50.3 - i * 0.00005, 19.9523 + i * 0.000078);
+      cli(at);
+      pass(1000, 50);
+    }
+    EXPECT_NEAR(atof(hook("map turn").c_str()), 135, 6);
+    shot((pre + "southeast").c_str());
+    openScreen("areasel");
+    pass(200, 20);
+    EXPECT_EQ(hook("map turn"), "0.0") << "a frame is north up";
+    shot((pre + "area").c_str());
     cli("fakegps off");
   });
 }

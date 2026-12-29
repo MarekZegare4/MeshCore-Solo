@@ -646,7 +646,8 @@ void UITask::homeCarry(int by) {
 }
 
 void UITask::keyReturn() {
-  if (keynav::s_given) { keynav::look(_screen); keynav::give(false); }
+  if (usbPanelUp()) { if (!lvport::usbDriveOn()) usbTap(false); }   // over every screen; lent, it stays till the card is back
+  else if (keynav::s_given) { keynav::look(_screen); keynav::give(false); }
   else if (gallery::s_view && gallery::s_view_bar && !lv_obj_is_hidden(gallery::s_view_bar)) lv_obj_set_hidden(gallery::s_view_bar, true);
   else if (mapWheelOpen()) mapWheel(false);
   else if (mapkeys::s_on_bar && mapkeys::bar()) mapkeys::s_on_bar = false;

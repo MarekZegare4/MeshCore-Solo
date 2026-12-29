@@ -567,6 +567,7 @@ void UITask::usbPoll() {
   }
 }
 
+bool UITask::usbPanelUp() const { return usbview::s_overlay != nullptr; }
 void UITask::usbTap(bool drive) {
   using namespace usbview;
   if (s_overlay) { lvport::deleteLater(s_overlay); s_overlay = nullptr; }

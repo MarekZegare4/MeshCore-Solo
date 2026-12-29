@@ -148,9 +148,10 @@ Locator target) is a flag on the tape: turn until it's in the middle.
 On the **MuziWorks Super IO** and the **MeshPager X2** the heading comes from the
 magnetometer instead, so it follows where the device points, standing still too. Calibrate
 it once first: **Enter** on the Compass (the X2: **Calibrate** in its options, OK),
-then turn the device slowly every way until the ball is covered with dots; the result is kept when the fit is good. The
+then turn the device slowly every way until the ball is covered with dots; the result is kept when the fit is good. True
+north is worked out from where you are (the magnetic declination, NOAA's WMM2025). The
 console's `compass.align <degrees>` corrects what's left, pointing the device
-at a known bearing.
+at a known bearing; `set compass.decl auto` takes that back.
 
 > [!NOTE]
 > **Wio Tracker L2:** the target is drawn on the map with a line to it, and a
@@ -213,6 +214,11 @@ It is framed by the trail map's View. **Enter** opens the trail map;
 >   Downloaded areas can be renamed, refreshed or deleted.
 > - **Live tiles**: with WiFi on, tiles for where you look are fetched and
 >   cached, up to the size set in Settings › Storage.
+> - **Heading up** (Map tools › Layers, or the needle on the map): the map
+>   turns so that the way you face is up: by the compass where there is one,
+>   else by the way you walk. The names stay upright, the needle shows where
+>   north is. On the MeshPager X2: OK, then Left, once more when the map is
+>   already on you.
 > - **Map** (Map tools › Layers): what the map is drawn from. **Topo**
 >   (OpenTopoMap, the default), **Light** and **Dark** (Esri's grey
 >   canvases, no labels, up to zoom 16), **Satellite** (Esri World Imagery)

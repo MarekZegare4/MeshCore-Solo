@@ -1896,6 +1896,7 @@ bool UITask::cpuNeeded() {
   if (wifiInUse() || mapview::s_dl.liveQueued() > 0) return true;
   if (_screen == SCR_MAP && _map_pending) return true;
   if (_screen == SCR_MAP && millis() - mapview::s_flow_drawn_ms < 300) return true;   // packet flows moving
+  if (_screen == SCR_MAP && millis() - mapview::turn::s_ms < 300) return true;   // heading up, turning
   if (_screen == SCR_HOME && home::mini::s_area && home::mini::s_pending) return true;
   return false;
 }

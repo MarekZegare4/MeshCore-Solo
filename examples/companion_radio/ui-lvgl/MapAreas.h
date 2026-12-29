@@ -266,6 +266,8 @@ void UITask::areaSelectEnd() {
 }
 
 bool UITask::areaSelecting() const { return areas::s_sel; }
+// Something framed on the map, laid out north up: an area, a preview.
+bool UITask::mapFramed() const { return areas::s_sel || areas::s_show >= 0 || navmap::pv::s_on; }
 
 void UITask::areaSelectZmax(int d) {
   using namespace areas;

@@ -17,7 +17,9 @@
 // Calibration: start() collects the readings (4.8 KB, only meanwhile) while
 // the device is turned every way; finish() fits them and, when the fit is good,
 // keeps it in the prefs (NodePrefs::compass_cal). The declination
-// (compass_decl_x10) turns magnetic north into true, as the maps are.
+// turns magnetic north into true, as the maps are: from the world's magnetic
+// model where the device is (place(), MagModel.h), or as set by hand
+// (compass_decl_x10, 0: from the model).
 
 #include <math.h>
 #include <new>
@@ -25,6 +27,7 @@
 #include <string.h>
 #include "Attitude.h"
 #include "MagCal.h"
+#include "MagModel.h"
 
 #ifndef HAS_COMPASS
   #define HAS_COMPASS 0
@@ -121,11 +124,24 @@ public:
   // no heading (not calibrated, no reading lately).
   bool heading(int& deg) const {
     if (!calibrated() || !_head_ms || millis() - _head_ms > 1000) return false;
-    float h = atan2f(_sy, _sx) * 57.2957795f + (_decl_x10 ? *_decl_x10 / 10.0f : 0);
+    float h = atan2f(_sy, _sx) * 57.2957795f + declination();
     while (h < 0) h += 360;
     while (h >= 360) h -= 360;
     deg = (int)(h + 0.5f) % 360;
     return true;
+  }
+
+  // Degrees added to magnetic north, east positive.
+  bool declinationSet() const { return _decl_x10 && *_decl_x10; }
+  float declination() const { return declinationSet() ? *_decl_x10 / 10.0f : _model_decl; }
+  // Where the device is, for the model: worked out again once it has moved some
+  // 20 km (a few ms). `unix`: any clock before the model's day is taken as that.
+  void place(int32_t lat, int32_t lon, uint32_t unix) {
+    if (_placed && labs((long)lat - _place_lat) < 200000 && labs((long)lon - _place_lon) < 200000) return;
+    _placed = true;
+    _place_lat = lat; _place_lon = lon;
+    const float year = 1970 + unix / 31556952.0f;
+    _model_decl = magmodel::declination(lat / 1e6f, lon / 1e6f, year < 2025 ? 2025 : year > 2035 ? 2035 : year);
   }
 
   // The latest readings: raw field, corrected field (uT), acceleration.
@@ -197,6 +213,9 @@ public:
 private:
   float* _cal_f = nullptr;
   int16_t* _decl_x10 = nullptr;
+  float _model_decl = 0;
+  bool _placed = false;
+  int32_t _place_lat = 0, _place_lon = 0;
   magcal::Cal _cal;
   magcal::Collector* _col = nullptr;
   magcal::Vec _raw = { 0, 0, 0 }, _mag = { 0, 0, 0 }, _acc = { 0, 0, 0 };

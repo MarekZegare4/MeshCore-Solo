@@ -285,7 +285,7 @@ void UITask::navFrameRoute() {
   int w = _map_area ? lv_obj_get_width(_map_area) : 320;
   int h = (_map_area ? lv_obj_get_height(_map_area) : 218) - mapBottomH();
   mapShowWorld((x0 + x1) / 2, (y0 + y1) / 2,
-               mapview::fitZoom(x1 - x0, y1 - y0, w - 110, h - 60, mapview::MAX_Z - 1), mapCenterBias());
+               mapview::fitView(x1 - x0, y1 - y0, w - 110, h - 60, mapview::MAX_Z - 1), mapCenterBias());
 }
 
 // From loop(), once a second: the map and bar follow the guide's target.

@@ -17,9 +17,11 @@
 #include "map/TileProvider.h"
 #include "map/VectorPacks.h"
 #include "map/VectorTileProvider.h"
+#include "../ui-core/CompassView.h"
 #include "../TextFit.h"   // a name on the map cut on a whole character
-#include "map/VectorLabels.h"
 #include "map/TileCache.h"
+#include "map/MapTurn.h"
+#include "map/VectorLabels.h"
 #include "map/LiveCache.h"
 #include "map/TileDownloader.h"
 #include "map/AreaStore.h"
@@ -49,6 +51,7 @@ static bool applyLayer(int i) {
 // The map as set (Map tools), before any view of it: the map, Home's minimap.
 static void applySettings() {
   s_trails_on = lvport::trailsOn();
+  turn::s_want = lvport::headingUp();
   applyLayer(lvport::mapLayer());   // (a download running in another: that one, until it's done)
   s_provider = lvport::vectorOn() ? (TileProvider*)&s_vector : &s_raster;
 }
@@ -77,6 +80,12 @@ static int fitZoom(double ww, double wh, double w, double h, int max_z = MAX_Z) 
     if (ww * s <= w && wh * s <= h) return z;
   }
   return MIN_Z;
+}
+// The same for the main map, which may be turned: all of it in view whichever way is up.
+static int fitView(double ww, double wh, double w, double h, int max_z = MAX_Z) {
+  if (!turn::s_want) return fitZoom(ww, wh, w, h, max_z);
+  const double across = hypot(ww, wh), room = fmin(w, h);
+  return fitZoom(across, across, room, room, max_z);
 }
 static const int GRID_COLS = 3, GRID_ROWS = 2;   // covers 320x218 at any offset
 
@@ -146,6 +155,18 @@ static void drawGrid(lv_event_t* e) {
   d.width = 1;
   lv_layer_t* layer = lv_event_get_layer(e);
   int w = lv_area_get_width(&a), h = lv_area_get_height(&a);
+  if (g == &s_grid && turn::on()) {   // heading up: the same lines, turned with the map
+    const turn::Box b = turn::box(w, h);
+    auto line = [&](double x1, double y1, double x2, double y2) {
+      turn::to(x1, y1); turn::to(x2, y2);
+      d.p1.x = a.x1 + (lv_value_precise_t)lround(x1); d.p1.y = a.y1 + (lv_value_precise_t)lround(y1);
+      d.p2.x = a.x1 + (lv_value_precise_t)lround(x2); d.p2.y = a.y1 + (lv_value_precise_t)lround(y2);
+      lv_draw_line(layer, &d);
+    };
+    for (double x = ceil((g->left + b.x0) / g->step_px) * g->step_px - g->left; x < b.x1; x += g->step_px) line(x, b.y0, x, b.y1);
+    for (double y = ceil((g->top + b.y0) / g->step_px) * g->step_px - g->top; y < b.y1; y += g->step_px) line(b.x0, y, b.x1, y);
+    return;
+  }
   for (double x = ceil(g->left / g->step_px) * g->step_px - g->left; x < w; x += g->step_px) {
     d.p1.x = d.p2.x = a.x1 + (lv_value_precise_t)lround(x);
     d.p1.y = a.y1; d.p2.y = a.y2;
@@ -281,17 +302,21 @@ static uint32_t s_last_pan_ms = 0;
 static const uint32_t PAN_SETTLE_MS = 150, PREFETCH_IDLE_MS = 400;
 
 // Idle read-ahead: decode the nearest not-yet-looked-up tile in the ring just
-// outside the view (one per call). False when the ring is complete.
+// outside the view (one per call). False when the ring is complete. Heading up,
+// what a turn or a short pan would reveal: the tiles in a circle round it.
 static bool prefetchOne(double left, double top, int w, int h, int z) {
-  int tx0 = (int)floor(left / TILE_PX), ty0 = (int)floor(top / TILE_PX);
+  const double reach = hypot(w, h) / 2 + 48;
+  const turn::Span sp = turn::on() ? turn::span(left, top, { turn::s_px - reach, turn::s_py - reach, turn::s_px + reach, turn::s_py + reach })
+                                   : turn::Span{ (int)floor(left / TILE_PX) - 1, (int)floor(top / TILE_PX) - 1,
+                                                 (int)floor(left / TILE_PX) + GRID_COLS, (int)floor(top / TILE_PX) + GRID_ROWS };
   int n = 1 << z;
   int bx = 0, by = 0;
   double best = 1e18;
-  for (int j = -1; j <= GRID_ROWS; j++) {
-    for (int i = -1; i <= GRID_COLS; i++) {
-      int tx = tx0 + i, ty = ty0 + j;
+  for (int ty = sp.y0; ty <= sp.y1; ty++) {
+    for (int tx = sp.x0; tx <= sp.x1; tx++) {
       double px = tx * (double)TILE_PX - left, py = ty * (double)TILE_PX - top;
-      if (px < w && py < h && px + TILE_PX > 0 && py + TILE_PX > 0) continue;   // on screen: not ours
+      if (turn::shows(px, py, w, h)) continue;   // on screen: not ours
+      if (turn::on() && hypot(px + TILE_PX / 2 - turn::s_px, py + TILE_PX / 2 - turn::s_py) > reach + TILE_PX * 0.5) continue;   // a corner of the square
       if (ty < 0 || ty >= n) continue;
       int wx = ((tx % n) + n) % n;
       if (s_cache.find(z, wx, ty)) continue;   // also keeps a decoded neighbour from being evicted
@@ -313,6 +338,7 @@ static bool prefetchOne(double left, double top, int w, int h, int z) {
 static PacketFlow* s_flow = nullptr;
 static double s_view_left = 0, s_view_top = 0;   // the view, from the last layout
 static int s_view_z = 0;
+static float s_view_turn = 0;
 static bool s_view_ok = false;
 static const uint32_t FLOW_LIFE = 7000;     // ms a flow stays on the map
 static const uint32_t FLOW_TRAVEL = 1500;   // ms the dot takes from end to end
@@ -382,6 +408,7 @@ static void flowPt(const PacketFlow::Flow& f, int k, int32_t& x, int32_t& y) {
 static void flowPx(int32_t lat, int32_t lon, int32_t& x, int32_t& y) {
   double fx = lonToTileX(lon / 1e6, s_view_z) * TILE_PX - s_view_left;
   double fy = latToTileY(lat / 1e6, s_view_z) * TILE_PX - s_view_top;
+  turn::to(fx, fy);
   x = (int32_t)lround(fx < -30000 ? -30000 : fx > 30000 ? 30000 : fx);
   y = (int32_t)lround(fy < -30000 ? -30000 : fy > 30000 ? 30000 : fy);
 }
@@ -686,6 +713,38 @@ static void drawMarks(lv_event_t* e) {
   }
 }
 
+// Heading up: the arrowhead over your own dot, and the needle that tells
+// where north went (LV_EVENT_DRAW_*).
+static lv_obj_t* s_ahead = nullptr;
+static lv_obj_t* s_north = nullptr;
+static void tri(lv_layer_t* layer, uint32_t col, float x0, float y0, float x1, float y1, float x2, float y2) {
+  lv_draw_triangle_dsc_t t;
+  lv_draw_triangle_dsc_init(&t);
+  t.color = lv_color_hex(col);
+  t.opa = LV_OPA_COVER;
+  t.p[0] = { (lv_value_precise_t)x0, (lv_value_precise_t)y0 };
+  t.p[1] = { (lv_value_precise_t)x1, (lv_value_precise_t)y1 };
+  t.p[2] = { (lv_value_precise_t)x2, (lv_value_precise_t)y2 };
+  lv_draw_triangle(layer, &t);
+}
+static void drawAhead(lv_event_t* e) {
+  lv_area_t a;
+  lv_obj_get_coords(lv_event_get_target_obj(e), &a);
+  const float x = a.x1 + 9, y = a.y1;
+  tri(lv_event_get_layer(e), 0xFFFFFF, x, y, x - 9, y + 11, x + 9, y + 11);
+  tri(lv_event_get_layer(e), theme::ACCENT, x, y + 3, x - 6, y + 11, x + 6, y + 11);
+}
+static void drawNorth(lv_event_t* e) {
+  lv_area_t a;
+  lv_obj_get_coords(lv_event_get_target_obj(e), &a);
+  const float cx = (a.x1 + a.x2 + 1) / 2.0f, cy = (a.y1 + a.y2 + 1) / 2.0f, L = 13, W = 5;
+  const float ux = -turn::s_s, uy = -turn::s_c;   // north on the screen
+  lv_layer_t* layer = lv_event_get_layer(e);
+  const float wx = -uy * W, wy = ux * W;
+  tri(layer, theme::TEXT_MUTED, cx - ux * L, cy - uy * L, cx + wx, cy + wy, cx - wx, cy - wy);
+  tri(layer, theme::FAIL, cx + ux * L, cy + uy * L, cx + wx, cy + wy, cx - wx, cy - wy);
+}
+
 // The marker at a point of the map area (px relative to it): a name pill under
 // the point, else the nearest dot within a finger's reach; -1 if none.
 static int hitMark(int px, int py) {
@@ -780,6 +839,8 @@ static lv_obj_t* mapButton(lv_obj_t* parent, const char* text, lv_event_cb_t cb)
   lv_obj_center(label(b, text, THEME_FONT_TITLE, theme::TEXT));
   return b;
 }
+
+static void onNorth(lv_event_t* e) { (void)e; s_ui->setHeadingUp(!mapview::turn::s_want); }
 
 static lv_obj_t* mapPill(lv_obj_t* parent, const char* text) {
   lv_obj_t* l = label(parent, text, THEME_FONT_SMALL, theme::TEXT);
@@ -918,6 +979,14 @@ void UITask::buildMapLayers(lv_obj_t* body) {
     lv_image_set_pivot(_map_tiles[i], 0, 0);   // magnify from the top-left (overzoom)
   }
 
+  mapview::turn::s_obj = lv_obj_create(body);   // the same tiles, turned (MapTurn.h)
+  lv_obj_remove_style_all(mapview::turn::s_obj);
+  lv_obj_set_size(mapview::turn::s_obj, LV_PCT(100), LV_PCT(100));
+  lv_obj_set_clickable(mapview::turn::s_obj, false);
+  lv_obj_set_scrollable(mapview::turn::s_obj, false);
+  lv_obj_add_event_cb(mapview::turn::s_obj, mapview::turn::draw, LV_EVENT_DRAW_MAIN, NULL);
+  lv_obj_set_hidden(mapview::turn::s_obj, true);
+
   mapview::labels::buildLayer(body);   // vector map names, over the tiles, under the markers
 
   // Marker layer: same size as the map, lets presses through to it.
@@ -935,6 +1004,13 @@ void UITask::buildMapLayers(lv_obj_t* body) {
   mapstyle::styleDot(_map_me, 17, theme::ACCENT, 3);   // odd: its middle on the pixel a route line starts from
   lv_obj_set_clickable(_map_me, false);
   lv_obj_set_hidden(_map_me, true);
+
+  mapview::s_ahead = lv_obj_create(_map_marks);   // heading up: an arrowhead on it, ahead
+  lv_obj_remove_style_all(mapview::s_ahead);
+  lv_obj_set_size(mapview::s_ahead, 19, 11);
+  lv_obj_set_clickable(mapview::s_ahead, false);
+  lv_obj_set_hidden(mapview::s_ahead, true);
+  lv_obj_add_event_cb(mapview::s_ahead, mapview::drawAhead, LV_EVENT_DRAW_MAIN, NULL);
 
   mapview::s_mark_layer = lv_obj_create(_map_marks);   // markers over the trail, target and own position
   lv_obj_remove_style_all(mapview::s_mark_layer);
@@ -976,6 +1052,22 @@ void UITask::buildMapControls(lv_obj_t* body) {
     lv_obj_align(mapButton(body, LV_SYMBOL_BARS, onNavTools), LV_ALIGN_TOP_LEFT, 6, 98);
     _map_center_btn = mapButton(body, LV_SYMBOL_GPS, onMapCenter);   // bottom right (mapPlaceBottom)
   }
+  // Which way north is. With a finger, a button: heading up / north up; with
+  // keys, there while the map is heading up.
+  lv_obj_t* north = keysUi() ? lv_obj_create(body) : mapButton(body, "", onNorth);
+  if (keysUi()) {
+    lv_obj_remove_style_all(north);
+    lv_obj_set_clickable(north, false);
+    lv_obj_set_size(north, 36, 36);
+    lv_obj_set_style_radius(north, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(north, lv_color_hex(theme::BG), 0);
+    lv_obj_set_style_bg_opa(north, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(north, lv_color_hex(theme::SURFACE_2), 0);
+    lv_obj_set_style_border_width(north, 1, 0);
+  }
+  lv_obj_align(north, LV_ALIGN_TOP_RIGHT, -6, keysUi() ? 6 : 98);
+  lv_obj_add_event_cb(north, mapview::drawNorth, LV_EVENT_DRAW_MAIN_END, NULL);
+  mapview::s_north = north;
   navmap::s_ready = false;
   // Top centre: what's going on, one pill under another -- the trail /
   // live share (NavMap.h), the download. Empty most of the time.
@@ -1054,6 +1146,8 @@ void UITask::layoutMap() {
   double left = _map_cx * mapview::TILE_PX - w / 2.0;   // world px of the view's top-left
   double top  = _map_cy * mapview::TILE_PX - h / 2.0;
   mapview::s_left = left; mapview::s_top = top;
+  mapview::turn::s_px = w / 2.0f;   // the middle of what shows: where you are, followed
+  mapview::turn::s_py = (h - mapBottomH()) / 2.0f;
   {   // the grid under the tiles, the scale bar
     char sl[16];
     double lat = atan(sinh(M_PI * (1 - 2 * _map_cy / (double)(1 << _map_z)))) * 180.0 / M_PI;
@@ -1063,7 +1157,7 @@ void UITask::layoutMap() {
       lv_obj_set_width(mapview::s_scale_bar, (int)lround(mapview::s_grid.step_px));
     }
   }
-  int tx0 = (int)floor(left / mapview::TILE_PX), ty0 = (int)floor(top / mapview::TILE_PX);
+  const mapview::turn::Span sp = mapview::turn::span(left, top, mapview::turn::box(w, h));
   int n = 1 << _map_z;
   bool have_provider = mapview::s_available;
   mapview::s_cache.markView();   // what this layout looks up stays cached ahead of the read-ahead
@@ -1071,14 +1165,21 @@ void UITask::layoutMap() {
   bool tiled = true;
   _map_pending = false;
 
-  for (int j = 0; j < mapview::GRID_ROWS; j++) {
-    for (int i = 0; i < mapview::GRID_COLS; i++) {
-      lv_obj_t* cell = mapview::s_cells[j * mapview::GRID_COLS + i];
-      lv_obj_t* img = _map_tiles[j * mapview::GRID_COLS + i];
-      int tx = tx0 + i, ty = ty0 + j, wx = ((tx % n) + n) % n;
-      int px = (int)lround(tx * (double)mapview::TILE_PX - left);
-      int py = (int)lround(ty * (double)mapview::TILE_PX - top);
-      bool on_screen = px < w && py < h && px + mapview::TILE_PX > 0 && py + mapview::TILE_PX > 0;
+  const bool turned = mapview::turn::on();   // one object draws them all then
+  lv_obj_set_hidden(mapview::turn::s_obj, !turned);
+  for (int c = 0; c < mapview::GRID_COLS * mapview::GRID_ROWS; c++)
+    if (turned || c % mapview::GRID_COLS > sp.x1 - sp.x0 || c / mapview::GRID_COLS > sp.y1 - sp.y0) lv_obj_set_hidden(mapview::s_cells[c], true);
+  if (turned) {
+    for (mapview::turn::Tile& t : mapview::turn::s_tiles) t.s = nullptr;
+    mapview::turn::s_u0 = sp.x0 * (double)mapview::TILE_PX - left;
+    mapview::turn::s_v0 = sp.y0 * (double)mapview::TILE_PX - top;
+  }
+  const int cols = turned ? mapview::turn::SIDE : mapview::GRID_COLS, rows = turned ? mapview::turn::SIDE : mapview::GRID_ROWS;
+  for (int ty = sp.y0; ty <= sp.y1 && ty < sp.y0 + rows; ty++) {
+    for (int tx = sp.x0; tx <= sp.x1 && tx < sp.x0 + cols; tx++) {
+      const int at = (ty - sp.y0) * cols + tx - sp.x0, wx = ((tx % n) + n) % n;
+      const double px = tx * (double)mapview::TILE_PX - left, py = ty * (double)mapview::TILE_PX - top;
+      const bool on_screen = mapview::turn::shows(px, py, w, h);
       mapview::TileCache::Slot* s = nullptr;
       if (have_provider && on_screen && ty >= 0 && ty < n) {
         s = mapview::s_cache.find(_map_z, wx, ty);
@@ -1097,19 +1198,25 @@ void UITask::layoutMap() {
         show = mapview::cachedAncestor(_map_z, wx, ty, k);
         stand_in = show != nullptr;
       }
+      const int m = (1 << k) - 1;   // which part of the magnified tile this one is
       if (show) {
-        if (lv_image_get_src(img) != &show->dsc) lv_image_set_src(img, &show->dsc);
-        lv_image_set_scale(img, LV_SCALE_NONE << k);
-        int m = (1 << k) - 1;   // which part of the magnified tile this cell is
-        lv_obj_set_pos(img, -(wx & m) * mapview::TILE_PX, -(ty & m) * mapview::TILE_PX);
-        lv_obj_set_pos(cell, px, py);
-        lv_obj_set_hidden(cell, false);
         shown++;
         if (k > over && !stand_in) over = k;
-      } else {
-        lv_obj_set_hidden(cell, true);
-        if (on_screen) tiled = false;
+      } else if (on_screen) {
+        tiled = false;
       }
+      if (turned) {
+        if (show) mapview::turn::s_tiles[at] = { show, (uint8_t)k, (uint8_t)(wx & m), (uint8_t)(ty & m) };
+        continue;
+      }
+      lv_obj_t* cell = mapview::s_cells[at];
+      lv_obj_set_hidden(cell, !show);
+      if (!show) continue;
+      lv_obj_t* img = _map_tiles[at];
+      if (lv_image_get_src(img) != &show->dsc) lv_image_set_src(img, &show->dsc);
+      lv_image_set_scale(img, LV_SCALE_NONE << k);
+      lv_obj_set_pos(img, -(wx & m) * mapview::TILE_PX, -(ty & m) * mapview::TILE_PX);
+      lv_obj_set_pos(cell, (int)lround(px), (int)lround(py));
     }
   }
   mapview::showTiled(_map_area, mapview::s_grid, tiled);
@@ -1122,12 +1229,17 @@ void UITask::layoutMap() {
   if (_core->course.currentLocation(lat, lon)) {
     double x = mapview::lonToTileX(lon / 1e6, _map_z) * mapview::TILE_PX - left;
     double y = mapview::latToTileY(lat / 1e6, _map_z) * mapview::TILE_PX - top;
+    mapview::turn::to(x, y);
     lv_obj_set_pos(_map_me, (int)lround(x) - 8, (int)lround(y) - 8);
     lv_obj_set_hidden(_map_me, false);
+    lv_obj_set_pos(mapview::s_ahead, (int)lround(x) - 9, (int)lround(y) - 20);
+    lv_obj_set_hidden(mapview::s_ahead, !turned);
   } else {
     lv_obj_set_hidden(_map_me, true);
+    lv_obj_set_hidden(mapview::s_ahead, true);
   }
   followShown(_map_center_btn, _map_follow);
+  if (keysUi()) lv_obj_set_hidden(mapview::s_north, mapFramed() || !mapview::turn::s_want);
   layoutMapMarks(left, top, w, h);
   layoutNav();
 
@@ -1146,13 +1258,69 @@ void UITask::layoutMap() {
                    : (!_map_pending && shown == 0 && missing > 0)
                        ? TR("No map here at this zoom -\nzoom out or download the area") : nullptr;
   const bool averaging = _nav_avg_pill && !lv_obj_is_hidden(_nav_avg_pill);   // its pill has the place (navAvgPill())
+  char refused[120];
+  if (hint && have_provider && mapview::s_dl.liveRefused()) {
+    textfit::fmt(refused, sizeof(refused), TR("%s won't send its tiles here.\nPick another map in Map tools."), mapview::s_dl.liveRefused());
+    hint = refused;
+  }
   if (hint && !areaSelecting() && !averaging) { setText(_map_hint, hint); lv_obj_set_hidden(_map_hint, false); }
   else lv_obj_set_hidden(_map_hint, true);
   areaLayout();
 }
 
+// Map tools > Heading up. No heading yet: why, in a word.
+void UITask::setHeadingUp(bool on) {
+  lvport::setHeadingUp(on);
+  mapview::turn::s_want = on;
+  if (_screen == SCR_MAP && _map_area) { lv_obj_invalidate(mapview::s_north); layoutMap(); }
+  const compassview::State st = compassview::read(*_core);
+  if (on && st.status != compassview::OK) showToast(compassview::statusText(st.status), 3000);
+  else showToast(on ? TR("Heading up") : TR("North up"));
+}
+
+// The map turned after the way you face, easing (it isn't chased for the
+// last degree: a compass in a hand is never quite still). North up at once
+// where a frame is drawn on the map, and left alone under a panel.
+void UITask::mapTurnTick() {
+  namespace turn = mapview::turn;
+  static uint32_t last = 0;
+  const uint32_t now = millis(), dt = now - last;
+  if (dt < 30) return;
+  last = now;
+  float to = turn::s_deg;
+  if (mapFramed()) {
+    if (!turn::on()) return;
+    to = 0;
+  } else {
+    if (turn::s_rough && !turn::s_moving && now - mapview::s_last_pan_ms > mapview::PAN_SETTLE_MS) {   // at rest: drawn finely
+      turn::s_rough = false;
+      lv_obj_invalidate(turn::s_obj);
+    }
+    if (_nav_overlay || _dl_overlay) return;
+    int h;
+    if (!turn::s_want) to = 0;
+    else if (_core->course.currentCourse(h)) to = (float)h;
+    const float d = remainderf(to - turn::s_deg, 360);
+    if (fabsf(d) < (turn::s_moving || !turn::s_want ? 0.01f : 1.5f)) { turn::s_moving = false; return; }
+    turn::s_moving = fabsf(d) > 0.4f;
+    if (turn::s_moving) to = fmodf(turn::s_deg + d * (1 - expf(-(float)(dt > 100 ? 100 : dt) / 150)) + 360, 360);
+  }
+  turn::s_ms = now;
+  turn::s_rough = turn::s_moving;
+  turn::set(to);
+  lv_obj_invalidate(_map_area);
+  layoutMap();
+}
+
 // One tile decode per call, nearest to the centre first.
 void UITask::mapLoop() {
+  if (_map_area) mapTurnTick();
+  if (const char* host = mapview::s_dl.liveRefusedNews()) {
+    char t[100];
+    textfit::fmt(t, sizeof(t), TR("%s refuses to send map tiles"), host);
+    showToast(t, 4000);
+    layoutMap();
+  }
   mapFlowTick();
   if (_map_follow && _next_follow.due(1000)) {   // following you: every fix
     int32_t lat, lon;
@@ -1191,15 +1359,14 @@ void UITask::mapLoop() {
       mapview::prefetchOne(left, top, w, h, _map_z);
     return;
   }
-  int tx0 = (int)floor(left / mapview::TILE_PX), ty0 = (int)floor(top / mapview::TILE_PX);
+  const mapview::turn::Span sp = mapview::turn::span(left, top, mapview::turn::box(w, h));
   int n = 1 << _map_z;
   int best_x = 0, best_y = 0;
   double best_d = 1e18;
-  for (int j = 0; j < mapview::GRID_ROWS; j++) {
-    for (int i = 0; i < mapview::GRID_COLS; i++) {
-      int tx = tx0 + i, ty = ty0 + j;
+  for (int ty = sp.y0; ty <= sp.y1; ty++) {
+    for (int tx = sp.x0; tx <= sp.x1; tx++) {
       double px = tx * (double)mapview::TILE_PX - left, py = ty * (double)mapview::TILE_PX - top;
-      if (px >= w || py >= h || px + mapview::TILE_PX <= 0 || py + mapview::TILE_PX <= 0) continue;
+      if (!mapview::turn::shows(px, py, w, h)) continue;
       if (ty < 0 || ty >= n) continue;
       int wx = ((tx % n) + n) % n;
       if (mapview::s_cache.find(_map_z, wx, ty)) continue;
@@ -1212,11 +1379,10 @@ void UITask::mapLoop() {
   } else {   // every tile at this zoom looked up: decode a coarser one for a missing tile
     best_d = 1e18;
     int bz = -1;
-    for (int j = 0; j < mapview::GRID_ROWS; j++) {
-      for (int i = 0; i < mapview::GRID_COLS; i++) {
-        int tx = tx0 + i, ty = ty0 + j;
+    for (int ty = sp.y0; ty <= sp.y1; ty++) {
+      for (int tx = sp.x0; tx <= sp.x1; tx++) {
         double px = tx * (double)mapview::TILE_PX - left, py = ty * (double)mapview::TILE_PX - top;
-        if (px >= w || py >= h || px + mapview::TILE_PX <= 0 || py + mapview::TILE_PX <= 0) continue;
+        if (!mapview::turn::shows(px, py, w, h)) continue;
         if (ty < 0 || ty >= n) continue;
         int wx = ((tx % n) + n) % n;
         mapview::TileCache::Slot* s = mapview::s_cache.find(_map_z, wx, ty);
@@ -1290,28 +1456,20 @@ void UITask::addMapMark(uint8_t kind, int idx, int32_t lat_e6, int32_t lon_e6, u
 void UITask::layoutMapMarks(double left, double top, int w, int h) {
   using namespace mapview;
   if (!s_mark_layer) return;
-  if (s_view_ok && (s_view_left != left || s_view_top != top || s_view_z != _map_z) && flowArea(s_flow_area))
+  if (s_view_ok && (s_view_left != left || s_view_top != top || s_view_z != _map_z || s_view_turn != turn::s_deg) && flowArea(s_flow_area))
     lv_obj_invalidate(s_mark_layer);   // the view moved under live flows
-  if (s_view_left != left || s_view_top != top || s_view_z != _map_z) s_seen_n = s_fpx_n = 0;   // (mapFlowTick: all new again)
-  s_view_left = left; s_view_top = top; s_view_z = _map_z; s_view_ok = true;
+  if (s_view_left != left || s_view_top != top || s_view_z != _map_z || s_view_turn != turn::s_deg) s_seen_n = s_fpx_n = 0;   // (mapFlowTick: all new again)
+  s_view_left = left; s_view_top = top; s_view_z = _map_z; s_view_turn = turn::s_deg; s_view_ok = true;
   const int half = MARK_D / 2;
   const int lh = lv_font_get_line_height(THEME_FONT_SMALL) + 2;
-  struct Box { int16_t x1, y1, x2, y2; };
-  static PSRAM_BSS Box used[6 + MAX_MARKS + MARK_LABELS_MAX];   // the map's controls, the dots, the names
-  int nu = 0;
-  const int bottom = mapBottomH();   // the target's bar, or the route's
-  const int16_t W = (int16_t)w, H = (int16_t)(h - bottom);
-  used[nu++] = { 0, 0, 50, 144 };                                      // button columns
-  used[nu++] = { (int16_t)(W - 50), 0, W, 144 };
-  used[nu++] = { 0, 0, W, 36 };                                        // the going pills
-  used[nu++] = { 0, (int16_t)(H - 34), 180, (int16_t)h };              // credit / scale
-  used[nu++] = { (int16_t)(W - 50), (int16_t)(H - 50), W, (int16_t)h };   // centre button
-  if (bottom) used[nu++] = { 0, H, W, (int16_t)h };
+  static PSRAM_BSS Edge used[6 + MAX_MARKS + MARK_LABELS_MAX];   // the map's controls, the dots, the names
+  int nu = edges(used, w, h, mapBottomH());   // the target's bar, or the route's
 
   for (int k = 0; k < s_mark_count; k++) {
     Mark& m = s_marks[k];
     double x = lonToTileX(m.lon_e6 / 1e6, _map_z) * TILE_PX - left;
     double y = latToTileY(m.lat_e6 / 1e6, _map_z) * TILE_PX - top;
+    turn::to(x, y);
     m.vis = x > -half - 4 && x < w + half + 4 && y > -half - 4 && y < h + half + 4;
     m.lw = 0;
     m.order = 0;
@@ -1366,6 +1524,7 @@ void UITask::layoutMapMarks(double left, double top, int w, int h) {
     for (int i = 0; i < s_route_n; i++) {
       double rx = lonToTileX(s_route_lon[i] / 1e6, _map_z) * TILE_PX - left;
       double ry = latToTileY(s_route_lat[i] / 1e6, _map_z) * TILE_PX - top;
+      turn::to(rx, ry);
       s_route_px[i] = { (lv_value_precise_t)lround(max(-30000.0, min(30000.0, rx))), (lv_value_precise_t)lround(max(-30000.0, min(30000.0, ry))) };
     }
     lv_obj_invalidate(s_mark_layer);   // the line may have moved: a pan repaints it anyway
@@ -1412,8 +1571,11 @@ void UITask::layoutMapMarks(double left, double top, int w, int h) {
 }
 
 void UITask::mapPan(int dx, int dy) {
-  _map_cx -= dx / (double)mapview::TILE_PX;
-  _map_cy -= dy / (double)mapview::TILE_PX;
+  double x = dx, y = dy;
+  mapview::turn::back(x, y);   // as the map lies on the screen
+  mapview::turn::s_rough = mapview::turn::on();
+  _map_cx -= x / mapview::TILE_PX;
+  _map_cy -= y / mapview::TILE_PX;
   double n = (double)(1 << _map_z);
   if (_map_cy < 0) _map_cy = 0;
   if (_map_cy > n) _map_cy = n;
@@ -1460,7 +1622,9 @@ void UITask::mapOpenMarker(int idx) {
 // Screen point (relative to the map area) -> lat/lon at the current view.
 void UITask::mapPointToLatLon(int x, int y, int32_t& lat_e6, int32_t& lon_e6) const {
   double n = (double)(1 << _map_z);
-  double tx = (mapview::s_left + x) / mapview::TILE_PX, ty = (mapview::s_top + y) / mapview::TILE_PX;
+  double px = x, py = y;
+  mapview::turn::from(px, py);
+  double tx = (mapview::s_left + px) / mapview::TILE_PX, ty = (mapview::s_top + py) / mapview::TILE_PX;
   double lon = tx / n * 360.0 - 180.0;
   double lat = atan(sinh(M_PI * (1.0 - 2.0 * ty / n))) * 180.0 / M_PI;
   lat_e6 = (int32_t)lround(lat * 1e6);
@@ -1813,7 +1977,7 @@ void UITask::mapFit(int32_t la0, int32_t la1, int32_t lo0, int32_t lo1) {
   const double ww = fabs(lonToTileX(lo1 / 1e6, 0) - lonToTileX(lo0 / 1e6, 0));
   const double wh = fabs(latToTileY(la0 / 1e6, 0) - latToTileY(la1 / 1e6, 0));
   mapShowWorld(lonToTileX((lo0 + lo1) / 2e6, 0), latToTileY((la0 + la1) / 2e6, 0),
-               fitZoom(ww, wh, w * 0.7, h * 0.6), mapCenterBias());
+               fitView(ww, wh, w * 0.7, h * 0.6), mapCenterBias());
 }
 
 // The map centred on world point (wx, wy) at zoom z, `bias` tiles down (to
