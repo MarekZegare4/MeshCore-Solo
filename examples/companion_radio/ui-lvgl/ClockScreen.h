@@ -417,13 +417,12 @@ void UITask::buildClock() {
 
   // Tabs
   static const char* TABS[TAB_COUNT + 1] = { TRN("Alarm"), TRN("Timer"), TRN("Stopwatch"), TRN("Calendar"), TRN("Daylight"), "" };
-  lv_obj_t* tabs = segmented(body, TABS, s_tab, LV_PCT(100), theme::TAB_H, theme::SURFACE);
-  for (int i = 0; i < TAB_COUNT; i++) {   // five in the width: each as wide as its word
+  lv_obj_t* tabs = pageTabs(body, TABS, s_tab, onClockTab);
+  for (int i = 0; i < TAB_COUNT && !keysUi(); i++) {   // five in the width: each as wide as its word
     lv_point_t sz;
     lv_text_get_size(&sz, i18n::tr(TABS[i]), THEME_FONT_SMALL, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     lv_buttonmatrix_set_button_width(tabs, i, 1 + (sz.x + 12) / 10);
   }
-  lv_obj_add_event_cb(tabs, onClockTab, LV_EVENT_VALUE_CHANGED, NULL);
 
   if (s_tab == TAB_ALARM) {
     const NodePrefs::Alarm& a = _prefs->alarms[s_alarm];

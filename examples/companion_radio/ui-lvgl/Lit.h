@@ -88,6 +88,14 @@ static void segLit(lv_obj_t* m, bool on) {
   lv_obj_set_style_bg_color(m, lv_color_hex(theme::SEL_BG), theme::partState(LV_PART_ITEMS, LV_STATE_CHECKED));
 }
 
+// A box on the lit thing with a surface of its own, which would cut a hole in
+// it. A mark isn't one: a dot in its line's colour, a count, a round badge.
+static bool surface(lv_obj_t* o) {
+  if (lv_obj_get_style_radius(o, LV_PART_MAIN) == LV_RADIUS_CIRCLE) return false;
+  const uint32_t c = lv_color_to_u32(lv_obj_get_style_bg_color(o, LV_PART_MAIN)) & 0xFFFFFF;
+  return c == theme::BG || c == theme::SURFACE || c == theme::SURFACE_2;
+}
+
 static void dress(lv_obj_t* o, bool root) {
   if (!lv_obj_has_state(o, STATE)) {
     if (s_level == SOFT) { if (root) put(o, &s_soft); }
@@ -97,7 +105,7 @@ static void dress(lv_obj_t* o, bool root) {
       else if (lv_obj_check_type(o, &lv_buttonmatrix_class)) segLit(o, true);
       else if (lv_obj_has_class(o, &lv_image_class)) put(o, &s_plain);
       else if (root) { if (!lv_obj_get_style_radius(o, LV_PART_MAIN)) put(o, &s_round); put(o, &s_box); }
-      else if (lv_color_to_u32(lv_obj_get_style_bg_color(o, LV_PART_MAIN)) != lv_color_to_u32(lv_color_hex(theme::ACCENT))) put(o, &s_in);   // but a count, a mark
+      else if (surface(o)) put(o, &s_in);
     }
     lv_obj_add_state(o, STATE);
   }

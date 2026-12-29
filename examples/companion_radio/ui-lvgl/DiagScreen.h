@@ -471,9 +471,7 @@ void UITask::buildDiag() {
   if (s_tab == TAB_LIVE && _header) headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Reset")), onDiagReset, 4, NULL);
 
   static const char* TABS[] = { TRN("Live"), TRN("History"), TRN("System"), TRN("Font"), TRN("Noise"), "" };
-  lv_obj_t* tabs = segmented(body, TABS, s_tab, lv_pct(100), theme::TAB_H);
-  lv_obj_set_style_bg_color(tabs, lv_color_hex(theme::SURFACE), LV_PART_ITEMS);
-  lv_obj_add_event_cb(tabs, onDiagTab, LV_EVENT_VALUE_CHANGED, NULL);
+  pageTabs(body, TABS, s_tab, onDiagTab);
 
   s_list = scrollList(body);
   lv_obj_set_style_pad_row(s_list, 4, 0);

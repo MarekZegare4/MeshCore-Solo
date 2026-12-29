@@ -1127,6 +1127,28 @@ static bool s_opts_from_map = false;                // Map options opened from t
 static int s_nav_section = -1;                      // Map options: one section of them (from the map), -1 all
 static int32_t s_settings_y = 0;                    // Settings' scroll, kept while a page of it is open
 
+// The line under the open tab. Moved there (`glides`) when another is opened.
+static void tabLineW(void* o, int32_t v) { lv_obj_set_width((lv_obj_t*)o, v); }
+static void tabLineX(void* o, int32_t v) { lv_obj_set_x((lv_obj_t*)o, v); }
+static void tabLine(lv_obj_t* m, bool glides = false) {
+  lv_obj_t* line = lv_obj_get_child(m, 0);
+  const lv_buttonmatrix_t* b = (const lv_buttonmatrix_t*)m;
+  if (!line) return;
+  uint32_t i = 0;
+  while (i < b->btn_cnt && !lv_buttonmatrix_has_button_ctrl(m, i, LV_BUTTONMATRIX_CTRL_CHECKED)) i++;
+  if (i >= b->btn_cnt) return;
+  const lv_area_t& a = b->button_areas[i];
+  const int32_t w = lv_area_get_width(&a);
+  lv_obj_set_y(line, a.y2 - 1);
+  if ((glides || lv_anim_get(line, tabLineX)) && lv_obj_get_style_width(line, LV_PART_MAIN) > 0) {
+    anim::run(line, tabLineX, lv_obj_get_style_x(line, LV_PART_MAIN), a.x1, anim::PAGE_MS);
+    anim::run(line, tabLineW, lv_obj_get_style_width(line, LV_PART_MAIN), w, anim::PAGE_MS);
+  } else {
+    lv_obj_set_x(line, a.x1);
+    lv_obj_set_width(line, w);
+  }
+}
+
 // A screen's tabs with keys: a line of words, each as wide as it needs, the one
 // open in the accent over a line. A size down where they'd not fit.
 static void tabsLook(lv_obj_t* m) {
@@ -1154,9 +1176,16 @@ static void tabsLook(lv_obj_t* m) {
   const uint32_t C = theme::partState(LV_PART_ITEMS, LV_STATE_CHECKED);
   lv_obj_set_style_radius(m, 0, C);
   lv_obj_set_style_bg_opa(m, LV_OPA_TRANSP, C);
-  lv_obj_set_style_border_color(m, lv_color_hex(theme::SEL_FG), C);
-  lv_obj_set_style_border_width(m, 2, C);
-  lv_obj_set_style_border_side(m, LV_BORDER_SIDE_BOTTOM, C);
+  if (!lv_obj_get_child_count(m)) {
+    lv_obj_t* line = lv_obj_create(m);
+    lv_obj_remove_style_all(line);
+    lv_obj_set_clickable(line, false);
+    lv_obj_set_size(line, 0, 2);
+    lv_obj_set_style_bg_color(line, lv_color_hex(theme::SEL_FG), 0);
+    lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
+    lv_obj_add_event_cb(m, [](lv_event_t* e) { tabLine(lv_event_get_current_target_obj(e)); }, LV_EVENT_SIZE_CHANGED, NULL);
+  }
+  tabLine(m);
 }
 
 // A one-of-N choice: a row (or grid, with "\n" in the map) of checkable
@@ -1218,6 +1247,64 @@ static lv_obj_t* segmented(lv_obj_t* parent, const char** map, int sel, int w, i
     else lv_obj_set_style_bg_opa(m, LV_OPA_COVER, theme::partState(LV_PART_ITEMS, LV_STATE_CHECKED));
   }
   return m;
+}
+
+// ── A screen's tabs ──
+// Another tab builds its screen again (newScreen()), but the tabs themselves
+// go over to it as they are: the line under them glides to the one opened, and
+// what it holds comes in from that side, instead of all of it swapped at once.
+static lv_obj_t* s_page_tabs = nullptr;   // the shown screen's
+static lv_obj_t* s_kept_tabs = nullptr;   // ... for the same screen built again (newScreen())
+static uint32_t s_tabs_accent = 0;        // the color they were made with
+static int s_tab_slide = 0;               // the side the page comes from, -1 / 1, until its first frame
+static const int TAB_SLIDE_PX = 24;
+
+static lv_obj_t* pageTabs(lv_obj_t* body, const char** map, int sel, lv_event_cb_t cb) {
+  lv_obj_t* m = s_kept_tabs;
+  s_kept_tabs = nullptr;
+  if (m && s_tabs_accent == theme::ACCENT && (lv_obj_get_child_count(m) > 0) == keysUi()) {
+    int n = 0;   // the language may be another
+    while (map[n] && map[n][0] && lv_buttonmatrix_get_button_text(m, n) && !strcmp(i18n::tr(map[n]), lv_buttonmatrix_get_button_text(m, n))) n++;
+    if ((!map[n] || !map[n][0]) && n == (int)((lv_buttonmatrix_t*)m)->btn_cnt) {
+      const int was = (int)(intptr_t)lv_obj_get_user_data(m);
+      lv_obj_set_parent(m, body);
+      if (!lv_buttonmatrix_has_button_ctrl(m, sel, LV_BUTTONMATRIX_CTRL_CHECKED)) lv_buttonmatrix_set_button_ctrl(m, sel, LV_BUTTONMATRIX_CTRL_CHECKED);
+      lv_obj_set_user_data(m, (void*)(intptr_t)sel);
+      if (sel != was) s_tab_slide = sel > was ? 1 : -1;
+      tabLine(m, sel != was);
+      return m;
+    }
+  }
+  m = segmented(body, map, sel, LV_PCT(100), theme::TAB_H, theme::SURFACE);
+  lv_obj_set_user_data(m, (void*)(intptr_t)sel);
+  lv_obj_add_event_cb(m, cb, LV_EVENT_VALUE_CHANGED, NULL);
+  lv_obj_add_event_cb(m, [](lv_event_t* e) {
+    if (s_page_tabs == lv_event_get_current_target_obj(e)) s_page_tabs = nullptr;
+    if (s_kept_tabs == lv_event_get_current_target_obj(e)) s_kept_tabs = nullptr;
+  }, LV_EVENT_DELETE, NULL);
+  s_page_tabs = m;
+  s_tabs_accent = theme::ACCENT;
+  return m;
+}
+
+// Everything on the page but its tabs, `x` px off its place. No fade: dimmed
+// for a moment, the page looked as if it blinked.
+static void pageShift(void* body, int32_t x) {
+  const uint32_t n = lv_obj_get_child_count((lv_obj_t*)body);
+  for (uint32_t i = 0; i < n; i++) {
+    lv_obj_t* o = lv_obj_get_child((lv_obj_t*)body, i);
+    if (o == s_page_tabs) continue;
+    if (x) anim::setTx(o, x);
+    else lv_obj_remove_local_style_prop(o, LV_STYLE_TRANSLATE_X, 0);
+  }
+}
+// Before the first frame of the page a tab brought.
+static void pageSlide(lv_obj_t* body) {
+  const int side = s_tab_slide;
+  s_tab_slide = 0;
+  if (!side || !body || !s_page_tabs || lv_obj_get_parent(s_page_tabs) != body) return;
+  lv_obj_set_scroll_dir(body, LV_DIR_VER);   // not a page wider than it is
+  anim::run(body, pageShift, side * TAB_SLIDE_PX, 0, anim::PAGE_MS);
 }
 
 // A setting of a group with choices too wide to sit beside its hint: the title

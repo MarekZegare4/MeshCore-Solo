@@ -585,6 +585,10 @@ private:
   void refreshStatusBar();
   void fitHeader();
   lv_obj_t* newScreen(const char* title, bool with_back);
+  void firstFrame();
+  void keysFirstLook();   // KeyNav.h
+  bool hintsWanted();
+  bool _first_frame = false;
   void showSplash();   // Splash.h
   // The screen being shown: newScreen()'s, already while it slides in (popups
   // and keyboards go on it, not on the one sliding out).

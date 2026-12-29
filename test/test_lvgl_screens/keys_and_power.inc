@@ -1494,6 +1494,54 @@ TEST(LvglKeysUi, ButtonsKeepTheirShape) {
 }
 
 // What the map has heard, from its wheel: right, OK.
+// Another tab: the tabs stay as they are, the page comes in from its side, and
+// no frame shows it before what is lit in it is lit.
+TEST(LvglKeysUi, TabsGoOver) {
+  with("tabs go over", [] {
+    sim_keys_ui(1);
+    auto tabs = []() -> lv_obj_t* {
+      struct F { lv_obj_t* o; } f = { nullptr };
+      lv_obj_tree_walk(lv_screen_active(), [](lv_obj_t* o, void* u) -> lv_obj_tree_walk_res_t {
+        if (!lv_obj_check_type(o, &lv_buttonmatrix_class) || !lv_obj_get_child_count(o)) return LV_OBJ_TREE_WALK_NEXT;
+        ((F*)u)->o = o;
+        return LV_OBJ_TREE_WALK_END;
+      }, &f);
+      return f.o;
+    };
+    for (const char* s : { "bot", "chats", "clock", "gallery", "diag", "gps" }) {
+      SCOPED_TRACE(s);
+      openScreen(s);
+      pass(20, 20);
+      const bool first = litIn(lv_screen_active()) != nullptr;
+      pass(600, 20);
+      EXPECT_EQ(first, litIn(lv_screen_active()) != nullptr) << "in the first frame";
+      lv_obj_t* t = tabs();
+      ASSERT_TRUE(t);
+      const bool stands = litIn(lv_screen_active()) != nullptr;   // an empty page has nothing to stand on
+      for (int i = 0; stands && i < 8 && litIn(lv_screen_active()) != t; i++) key(UP);
+      for (int k : { RIGHT, LEFT }) {
+        lv_obj_t* line = lv_obj_get_child(t, 0);
+        lv_area_t from, a;
+        lv_obj_get_coords(line, &from);
+        sim_keys(k);
+        pass(40, 20);
+        sim_keys(0);
+        ASSERT_EQ(tabs(), t) << "the same ones";
+        lv_obj_t* body = lv_obj_get_parent(t);
+        ASSERT_GT(lv_obj_get_child_count(body), 1u);
+        const int x = lv_obj_get_style_translate_x(lv_obj_get_child(body, 1), LV_PART_MAIN);
+        EXPECT_TRUE(k == RIGHT ? x > 0 : x < 0) << x;
+        shot((std::string("tabs-") + s + (k == RIGHT ? "-on" : "-back")).c_str());
+        pass(400, 20);
+        EXPECT_EQ(lv_obj_get_style_translate_x(lv_obj_get_child(body, 1), LV_PART_MAIN), 0);
+        lv_obj_get_coords(line, &a);
+        EXPECT_TRUE(k == RIGHT ? a.x1 > from.x1 : a.x1 < from.x1);
+        if (stands) EXPECT_EQ(litIn(lv_screen_active()), t) << "still on them";
+      }
+    }
+  });
+}
+
 TEST(LvglKeysUi, RecentPacketsFromTheWheel) {
   with("recent packets", [] {
     sim_keys_ui(1);
@@ -1504,6 +1552,10 @@ TEST(LvglKeysUi, RecentPacketsFromTheWheel) {
     talk.setUp();
     talk.say("Marek", "anyone hearing this from the ridge?");
     pass(9000, 50);
+    FakeNode ann(431, "Ann");
+    ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+    ann.dm("Yes, loud and clear");   // the newest: green
+    pass(5000, 50);
     shot("recent-map");
     key(OK);
     shot("recent-wheel");
@@ -1517,6 +1569,12 @@ TEST(LvglKeysUi, RecentPacketsFromTheWheel) {
     EXPECT_TRUE(there("Recent packets"));
     EXPECT_TRUE(there("direct") || there("hop"));
     shot("recent-list");
+    lv_obj_t* dot = litIn(lv_screen_active());
+    ASSERT_TRUE(dot);
+    if (lv_obj_check_type(dot, &lv_label_class)) dot = lv_obj_get_parent(dot);
+    dot = lv_obj_get_child(dot, 0);
+    EXPECT_EQ(lv_obj_get_width(dot), 11);
+    EXPECT_EQ(lv_obj_get_style_bg_opa(dot, LV_PART_MAIN), LV_OPA_COVER) << "its line's colour stays on the row lit";
     key(OK);   // nobody's position known
     EXPECT_TRUE(there("not on the map"));
     shot("recent-nowhere");

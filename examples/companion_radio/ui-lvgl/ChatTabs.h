@@ -148,11 +148,11 @@ void UITask::chatRow(lv_obj_t* row, intptr_t a) {
 void UITask::chatTabs(lv_obj_t* body) {
   using namespace chattabs;
   lv_obj_set_style_pad_row(body, 4, 0);
-  const char* map[] = { TRC("chat tabs", "All"), TRC("chat tabs", "Channels"), TRC("chat tabs", "Direct"), TRC("chat tabs", "Rooms"), TRC("chat tabs", "New"), "" };   // copied by segmented()
-  s_tabs = segmented(body, map, s_tab, LV_PCT(100), theme::TAB_H, theme::SURFACE);
+  const char* map[] = { TRC("chat tabs", "All"), TRC("chat tabs", "Channels"), TRC("chat tabs", "Direct"), TRC("chat tabs", "Rooms"), s_new[0] ? s_new : TRC("chat tabs", "New"), "" };   // copied by segmented()
+  lv_obj_t* was = s_tabs;
+  s_tabs = pageTabs(body, map, s_tab, onTab);
   ((const char**)lv_buttonmatrix_get_map(s_tabs))[FRESH] = s_new;   // its text changes as messages come
-  s_new[0] = '\0';
-  lv_obj_add_event_cb(s_tabs, onTab, LV_EVENT_VALUE_CHANGED, NULL);
+  if (s_tabs != was) s_new[0] = '\0';
   s_list = scrollList(body);
   lv_obj_set_style_pad_row(s_list, GAP, 0);
   vlist::attach(s_list);

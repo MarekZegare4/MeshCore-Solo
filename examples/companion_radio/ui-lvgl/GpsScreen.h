@@ -316,8 +316,7 @@ void UITask::buildGps() {
   lv_obj_set_style_pad_row(body, 6, 0);
   {   // the tabs first under the title bar, as on every screen with tabs
     static const char* TABS[] = { TRN("Sky"), TRN("Signal"), TRN("Details"), TRN("Options"), "" };
-    lv_obj_t* tabs = segmented(body, TABS, s_tab, LV_PCT(100), theme::TAB_H, theme::SURFACE);
-    lv_obj_add_event_cb(tabs, onGpsTab, LV_EVENT_VALUE_CHANGED, NULL);
+    pageTabs(body, TABS, s_tab, onGpsTab);
   }
 
   if (s_tab == TAB_SKY) {   // the plot left, the fix right

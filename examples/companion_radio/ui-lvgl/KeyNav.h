@@ -692,6 +692,26 @@ void UITask::keyReturn() {
   else back();
 }
 
+bool UITask::hintsWanted() {
+  return (_header || _screen == SCR_MAP || _screen == SCR_HOME) && !(gallery::s_view && lv_obj_is_hidden(gallery::s_view_bar)) && !locked() && !powerMenuOpen() &&
+         !sosViewOpen() && !flashlightOn() && !quickPanelOpen() && !(_header && lv_obj_is_hidden(_header)) && !splash::up();
+}
+
+// What pollKeys() does now and then, for a screen's first frame (firstFrame()).
+void UITask::keysFirstLook() {
+  using namespace keynav;
+  if (!keysUi() || !s_shown || s_pressing) return;
+  lv_obj_t* root = findRoot();
+  if (kb::writing(root) || mapKeysOn(root)) return;
+#if HAS_SDR
+  if (sdrKeysOn(root)) return;
+#endif
+  look(_screen);
+  hints(hintsWanted());
+  hintsShow();
+  if (s_cur.obj && inView(s_cur.at)) framePlace(); else frameHide();
+}
+
 void UITask::pollKeys() {
   using namespace keynav;
   static bool swallow = false;       // held since the screen was off
@@ -763,7 +783,7 @@ void UITask::pollKeys() {
       home::s_news_new = false;
     }
     look(_screen);
-    hints((_header || _screen == SCR_MAP || _screen == SCR_HOME) && !(gallery::s_view && lv_obj_is_hidden(gallery::s_view_bar)) && !locked() && !powerMenuOpen() && !sosViewOpen() && !flashlightOn() && !quickPanelOpen() && !(_header && lv_obj_is_hidden(_header)) && !splash::up());
+    hints(hintsWanted());
     hintsShow();
   }
 
@@ -885,4 +905,5 @@ void UITask::pollKeys() {
 #else
 
 void UITask::pollKeys() {}
+void UITask::keysFirstLook() {}
 #endif

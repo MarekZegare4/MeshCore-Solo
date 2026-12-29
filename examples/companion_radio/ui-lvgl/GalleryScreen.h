@@ -278,9 +278,7 @@ void UITask::buildGallery() {
   lv_obj_t* body = newScreen(TR("Gallery"), true);
   lv_obj_set_style_pad_row(body, 4, 0);
   static const char* TABS[] = { TRN("Screenshots"), TRN("Trails"), TRN("Routes"), "" };
-  lv_obj_t* tabs = segmented(body, TABS, s_tab, lv_pct(100), theme::TAB_H);
-  lv_obj_set_style_bg_color(tabs, lv_color_hex(theme::SURFACE), LV_PART_ITEMS);
-  lv_obj_add_event_cb(tabs, onGalleryTab, LV_EVENT_VALUE_CHANGED, NULL);
+  pageTabs(body, TABS, s_tab, onGalleryTab);
   lv_obj_t* list = scrollList(body);
   const bool card = lvport::mountStorage();
 

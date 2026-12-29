@@ -290,6 +290,7 @@ void UITask::begin(DisplayDriver* display_drv, SensorManager* sensors, NodePrefs
     styleBatchEnd();   // a screen just built: its styles in place before the frame (Widgets.h)
     rowsFitPending();
     if (s_hdr_fit && s_ui) { s_hdr_fit = false; s_ui->fitHeader(); }
+    if (s_ui) s_ui->firstFrame();
   }, LV_EVENT_REFR_START, NULL);
 
   buildStatusBar();
@@ -1515,6 +1516,10 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   for (lv_obj_t*& t : _map_tiles) t = nullptr;
   lv_obj_t* prev = _scr;
   if (prev) popupsForget(prev);
+  const bool same = _screen == _shown_screen && strncmp(title ? title : "", _shown_title, sizeof(_shown_title) - 1) == 0;
+  s_kept_tabs = same && prev && s_page_tabs && lv_obj_get_screen(s_page_tabs) == prev ? s_page_tabs : nullptr;   // pageTabs()
+  s_tab_slide = 0;
+  _first_frame = true;
   lv_obj_t* scr = lv_obj_create(NULL);
   s_fit_screen = scr;   // rowsFit()
   s_fit_pending = true;
@@ -1612,7 +1617,6 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   _body = body;
   // The new screen emerges from the middle (Anim.h); a screen rebuilt in
   // place (same screen, same title) swaps without motion.
-  bool same = _screen == _shown_screen && strncmp(title ? title : "", _shown_title, sizeof(_shown_title) - 1) == 0;
   bool backward = _nav_back || screenDepth(_screen) < screenDepth(_shown_screen);
   if (screenDepth(_screen) <= 1) _direct = SCR_HOME;
   else if (!same && !_nav_back && jumped(_shown_screen, _screen)) _direct = _screen;
@@ -1636,6 +1640,16 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   statusBarSync();
   refreshStatusBar();   // the title bar's time and battery
   return body;
+}
+
+// Just before a new screen's first frame: what the keys stand on is lit in it
+// already (it came a frame or three later, and the note it unfolds moved the
+// page), and the page of another tab starts on its way in.
+void UITask::firstFrame() {
+  if (!_first_frame || _asleep || !_scr || _scr != lv_screen_active()) return;
+  _first_frame = false;
+  keysFirstLook();
+  pageSlide(_body);
 }
 
 // A conversation or a settings page opened not from its list, but from Home (a

@@ -131,9 +131,7 @@ void UITask::buildBot() {
   static const char* TABS[botcfg::TAB_COUNT + 1];
   for (int i = 0; i < botcfg::TAB_COUNT; i++) TABS[i] = botcfg::TAB_LABELS[i];
   TABS[botcfg::TAB_COUNT] = "";
-  lv_obj_t* tabs = segmented(body, TABS, s_tab, lv_pct(100), theme::TAB_H);
-  lv_obj_set_style_bg_color(tabs, lv_color_hex(theme::SURFACE), LV_PART_ITEMS);
-  lv_obj_add_event_cb(tabs, onBotTab, LV_EVENT_VALUE_CHANGED, NULL);
+  pageTabs(body, TABS, s_tab, onBotTab);
 
   lv_obj_t* list = scrollList(body);
   lv_obj_t* g = group(list, nullptr);
