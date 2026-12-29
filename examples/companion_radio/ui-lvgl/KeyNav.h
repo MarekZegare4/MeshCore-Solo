@@ -271,7 +271,7 @@ static void light() {
   if (!s_looked || !s_cur.obj) return;
   lv_obj_t* o = s_cur.btn < 0 ? rowOf(s_cur.obj) : s_cur.obj;
   const int w = lv_area_get_width(&s_cur.at), h = lv_area_get_height(&s_cur.at);
-  const bool page = w * h > lv_display_get_horizontal_resolution(NULL) * lv_display_get_vertical_resolution(NULL) * 45 / 100;
+  const bool page = w * h > lv_display_get_horizontal_resolution(NULL) * lv_display_get_vertical_resolution(NULL) / 2;
   const bool own = takesArrows(s_cur.obj);   // a wheel, a chart: the accent once it has the arrows
   lit::at(o, s_cur.btn, (page && !own) || slideBarSpot(s_cur) ? lit::NONE : o == s_tabs ? lit::SOFT : own ? (s_given && w < 120 ? lit::FULL : lit::SOFT) : s_cur.btn >= 0 || plainBox(o) ? lit::FULL : lit::SOFT);
 }
@@ -460,20 +460,76 @@ static bool taps(lv_obj_t* o) {   // OK let go does something
   return false;
 }
 // What the keys do here, in the order they lie on the device: OK at the left
-// end, the arrows, Return at the right.
+// end, the arrows in the middle of the screen, Return at the right. Each a
+// small key with the word beside it, on one line with the key's own. A key that
+// does more when held has a line of the accent under it; held, it fills, as the
+// lock screen's field does: how long is left, and the word is by then what
+// holding it does.
 static lv_obj_t* s_hints = nullptr;
-static lv_obj_t* s_hint_lbl[6];
+struct Hint { lv_obj_t *cell, *cap, *key, *what, *mark; int held; };   // `held`: %
+static Hint s_hint[3];
 // Said first, shown together: a hint said twice in a pass isn't drawn twice.
-static struct { const char *key, *what; } s_hint_say[3];
-static void hintSet(int i, const char* key, const char* what) { s_hint_say[i] = { key, what }; }
-static void hintShow(int i, const char* key, const char* what) {
-  lv_obj_t* cell = lv_obj_get_parent(s_hint_lbl[i * 2]);
-  show(cell, i != 1 || what);   // the ends keep their places
-  setText(s_hint_lbl[i * 2], what ? key : "");
-  setText(s_hint_lbl[i * 2 + 1], what ? what : "");
+static struct { const char *key, *what, *hold; } s_hint_say[3];
+static int s_hint_down = -1;       // the one whose key is down ...
+static uint32_t s_hint_ms = 0;     // ... since
+static const uint32_t OK_HOLD_MS = 500, RETURN_HOLD_MS = 800, HOLD_SAYS_MS = 150;
+static void hintSet(int i, const char* key, const char* what, const char* hold = nullptr) { s_hint_say[i] = { key, what, hold }; }
+
+// The held key's way to what holding it does, in %; 0 when it is not on one.
+static int hintHeld(int i, uint32_t now) {
+  if (i != s_hint_down || !s_hint_say[i].what || !s_hint_say[i].hold) return 0;
+  const uint32_t ms = now - s_hint_ms, whole = i == 2 ? RETURN_HOLD_MS : OK_HOLD_MS;
+  return ms < HOLD_SAYS_MS || ms >= whole ? 0 : (int)(ms * 100 / whole);
+}
+static bool hintText(lv_obj_t* l, const char* t) {
+  if (labelShows(l, t)) return false;
+  lv_label_set_text(l, t);
+  return true;
+}
+// The ends keep their places, the middle one the middle of the screen, unless
+// a neighbour's words reach that far.
+static void hintsPlace() {
+  static const int GAP = 10;
+  lv_obj_update_layout(s_hints);
+  const int all = lv_obj_get_content_width(s_hints), w = lv_obj_get_width(s_hint[1].cell);
+  const int from = lv_obj_is_hidden(s_hint[0].cell) ? 0 : lv_obj_get_width(s_hint[0].cell) + GAP;
+  const int to = all - (lv_obj_is_hidden(s_hint[2].cell) ? 0 : lv_obj_get_width(s_hint[2].cell) + GAP) - w;
+  int x = (all - w) / 2;
+  if (x > to) x = to;
+  if (x < from) x = from;
+  lv_obj_align(s_hint[1].cell, LV_ALIGN_LEFT_MID, x, 0);
 }
 static void hintsShow() {
-  if (s_hints && !lv_obj_is_hidden(s_hints)) for (int i = 0; i < 3; i++) hintShow(i, s_hint_say[i].key, s_hint_say[i].what);
+  if (!s_hints || lv_obj_is_hidden(s_hints)) return;
+  const uint32_t now = millis();
+  bool moved = false;
+  for (int i = 0; i < 3; i++) {
+    const Hint& h = s_hint[i];
+    const auto& say = s_hint_say[i];
+    const int held = hintHeld(i, now);
+    if (lv_obj_is_hidden(h.cell) == (say.what != nullptr)) { lv_obj_set_hidden(h.cell, !say.what); moved = true; }
+    if (!say.what) continue;
+    if (hintText(h.key, say.key)) {
+      moved = true;
+      lv_obj_set_style_text_letter_space(h.key, (uint8_t)say.key[0] >= 0x80 ? 3 : 0, 0);   // arrows apart
+    }
+    if (hintText(h.what, held ? say.hold : say.what)) moved = true;
+    setBgColor(h.cap, i == s_hint_down ? theme::LIT : theme::SURFACE_2);
+    show(h.mark, say.hold && i == 0);   // Return's (Home, from anywhere) shows only as it is held
+    if (h.held != held) { s_hint[i].held = held; lv_obj_invalidate(h.cap); }
+  }
+  if (moved) hintsPlace();
+}
+static void onCapDraw(lv_event_t* e) {
+  const Hint* h = (const Hint*)lv_event_get_user_data(e);
+  drawHeld(lv_event_get_layer(e), h->cap, h->held, theme::ACCENT, 4);
+}
+// Which key is down, every pass: its cap lights up at once.
+static void hintsPress(uint8_t held, uint32_t now) {
+  const int i = held & PAD_OK ? 0 : held & PAD_RETURN ? 2 : held ? 1 : -1;
+  const bool same = i == s_hint_down;
+  if (!same) { s_hint_down = i; s_hint_ms = now; }
+  if (!same || (i >= 0 && s_hint_say[i].hold && now - s_hint_ms < RETURN_HOLD_MS + 100)) hintsShow();
 }
 static void hints(bool on) {
   if (!keysUi()) on = false;
@@ -482,61 +538,91 @@ static void hints(bool on) {
     s_hints = lv_obj_create(lv_layer_sys());
     lv_obj_remove_style_all(s_hints);
     lv_obj_set_clickable(s_hints, false);
+    lv_obj_set_scrollable(s_hints, false);
     lv_obj_set_size(s_hints, LV_PCT(100), theme::hintsH());
     lv_obj_align(s_hints, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_set_style_bg_opa(s_hints, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(s_hints, lv_color_hex(theme::SURFACE), 0);
-    lv_obj_set_style_pad_hor(s_hints, theme::PAD, 0);
-    lv_obj_set_flex_flow(s_hints, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(s_hints, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_hor(s_hints, 4, 0);
     for (int i = 0; i < 3; i++) {
-      lv_obj_t* c = lv_obj_create(s_hints);
-      lv_obj_remove_style_all(c);
-      lv_obj_set_clickable(c, false);
-      lv_obj_set_size(c, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-      lv_obj_set_flex_flow(c, LV_FLEX_FLOW_ROW);
-      lv_obj_set_style_pad_column(c, 5, 0);
-      s_hint_lbl[i * 2] = label(c, "", THEME_FONT_SMALL, theme::ACCENT);
-      s_hint_lbl[i * 2 + 1] = label(c, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
+      Hint& h = s_hint[i];
+      h.cell = lv_obj_create(s_hints);
+      lv_obj_remove_style_all(h.cell);
+      lv_obj_set_clickable(h.cell, false);
+      lv_obj_set_size(h.cell, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+      lv_obj_set_flex_flow(h.cell, LV_FLEX_FLOW_ROW);
+      lv_obj_set_flex_align(h.cell, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+      lv_obj_set_style_pad_column(h.cell, 5, 0);
+      lv_obj_align(h.cell, i == 0 ? LV_ALIGN_LEFT_MID : i == 1 ? LV_ALIGN_CENTER : LV_ALIGN_RIGHT_MID, 0, 0);
+      h.cap = lv_obj_create(h.cell);
+      lv_obj_remove_style_all(h.cap);
+      lv_obj_set_clickable(h.cap, false);
+      lv_obj_set_scrollable(h.cap, false);
+      lv_obj_set_size(h.cap, LV_SIZE_CONTENT, theme::hintsH() - 2);
+      lv_obj_set_style_radius(h.cap, 4, 0);
+      lv_obj_set_style_pad_hor(h.cap, 5, 0);
+      lv_obj_set_style_bg_opa(h.cap, LV_OPA_COVER, 0);
+      lv_obj_set_style_bg_color(h.cap, lv_color_hex(theme::SURFACE_2), 0);
+      lv_obj_add_event_cb(h.cap, onCapDraw, LV_EVENT_DRAW_POST, (void*)&h);
+      h.key = label(h.cap, "", &ui_font_12, theme::TEXT);
+      lv_obj_align(h.key, LV_ALIGN_LEFT_MID, 0, -1);
+      h.mark = lv_obj_create(h.cap);
+      lv_obj_remove_style_all(h.mark);
+      lv_obj_set_clickable(h.mark, false);
+      lv_obj_set_ignore_layout(h.mark, true);
+      lv_obj_set_size(h.mark, LV_PCT(100), 2);   // as wide as the word on it
+      lv_obj_set_style_radius(h.mark, 1, 0);
+      lv_obj_set_style_bg_opa(h.mark, LV_OPA_COVER, 0);
+      lv_obj_set_style_bg_color(h.mark, lv_color_hex(theme::ACCENT), 0);
+      lv_obj_align(h.mark, LV_ALIGN_BOTTOM_MID, 0, -1);
+      h.what = label(h.cell, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
+      lv_obj_set_style_translate_y(h.what, -2, 0);   // on the line of the key's own
+      lv_obj_set_hidden(h.cell, true);
     }
   }
   show(s_hints, on);
   if (!on) return;
-  for (int i = 0; i < 3; i++) setTextColor(s_hint_lbl[i * 2], theme::ACCENT);
+  for (Hint& h : s_hint) if (!lv_color_eq(lv_obj_get_style_bg_color(h.mark, LV_PART_MAIN), lv_color_hex(theme::ACCENT))) setBgColor(h.mark, theme::ACCENT);
   lv_obj_t* o = s_cur.obj;
   lv_obj_t* v = valueIn(o);
   const bool wide = o && lv_area_get_width(&s_cur.at) > 200;
   const bool more = s_root == lv_screen_active() && options::any();   // Up at the top, or OK held where nothing else is
-  if (s_hdr_grip) show(s_hdr_grip, s_root == lv_screen_active());
-  const char* ok = nullptr;
+  if (s_hdr_grip) {
+    const lv_color_t c = lv_color_hex(more ? theme::ACCENT : theme::LIT);
+    if (!lv_color_eq(lv_obj_get_style_bg_color(s_hdr_grip, LV_PART_MAIN), c)) lv_obj_set_style_bg_color(s_hdr_grip, c, 0);
+    show(s_hdr_grip, s_root == lv_screen_active());
+  }
+  const char *ok = nullptr, *hold = nullptr;
   const bool sw = qpanel::stripAt(o);
   if (o && slides(s_cur)) ok = nullptr;
   else if (o && o == s_tabs) ok = nullptr;
   else if (takesArrows(o)) ok = s_given ? TR("done") : TR("change");
   else if (o && lv_obj_has_class(o, &lv_textarea_class)) ok = TR("write");
   else if (o && v == o) ok = isChoice(o) ? TR("list") : isPick(o) ? TR("next") : TR("on / off");
-  else if (sw) ok = TR("switch, hold: settings");
-  else if (o) ok = !wide ? TR("select") : holds(o) && taps(o) ? TR("open, hold: options") : TR("open");
+  else if (sw) ok = TR("switch"), hold = TR("settings");
+  else if (o) ok = wide ? TR("open") : TR("select");
   else if (more) ok = TR("options");
-  hintSet(0, "OK", ok);
+  if (o && ok && !hold && !takesArrows(o) && !(v == o && isPick(o)) && ((holds(o) && taps(o)) || (more && (s_cur.btn >= 0 || !holds(o))))) hold = TR("options");   // as pollKeys() has it
+  hintSet(0, "OK", ok, hold);
   if (s_given) hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_UP LV_SYMBOL_DOWN LV_SYMBOL_RIGHT, TR("change"));
   else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, v || (o && slides(s_cur)) ? TR("change") : s_tabs && (!o || o == s_tabs || !towards(PAD_LEFT) || !towards(PAD_RIGHT)) ? TR("tabs") : nullptr);
   if (more && o && !s_given && !v && !(o && slides(s_cur)) && !s_tabs) hintSet(1, LV_SYMBOL_UP, TR("options"));
   if (s_ui->onHome() && s_root == lv_screen_active()) {
     if (home::s_edit) {
-      hintSet(0, "OK", home::s_carry >= 0 ? TR("put down") : ok && home::editPos(o) >= 0 ? TR("show / hide, hold: move") : ok);
+      hintSet(0, "OK", home::s_carry >= 0 ? TR("put down") : ok && home::editPos(o) >= 0 ? TR("show / hide") : ok, home::s_carry < 0 && ok && home::editPos(o) >= 0 ? TR("move") : nullptr);
       hintSet(1, "", nullptr);
       hintSet(2, LV_SYMBOL_NEW_LINE, TR("done"));
       return;
     }
-    if (home::s_page == home::CLOCK && !o) hintSet(0, "OK", TR("apps"));
+    if (home::s_page == home::CLOCK && !o) hintSet(0, "OK", TR("apps"), TR("options"));
     hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, TR("pages"));
-    if (home::s_page == home::CLOCK) hintSet(2, LV_SYMBOL_UP, TR("switches"));
+    if (home::s_page == home::CLOCK && !o && millis() / 3000 & 1) hintSet(2, LV_SYMBOL_DOWN, TR("clock"));   // room for one at a time
+    else if (home::s_page == home::CLOCK) hintSet(2, LV_SYMBOL_UP, TR("switches"));
     else hintSet(2, LV_SYMBOL_NEW_LINE, TR("clock"));
     return;
   }
   if (s_ui->usbPanelUp() && lvport::usbDriveOn()) { hintSet(2, "", nullptr); return; }   // till the computer gives the card back
-  hintSet(2, LV_SYMBOL_NEW_LINE, s_given ? TR("done") : s_root == lv_screen_active() ? TR("back") : TR("close"));
+  hintSet(2, LV_SYMBOL_NEW_LINE, s_given ? TR("done") : s_root == lv_screen_active() ? TR("back") : TR("close"), TR("home"));
 }
 
 // On the map (MapKeys.h).
@@ -549,9 +635,9 @@ static void mapHints() {
   s_root = lv_screen_active();
   hints(true);
   const char* name = areas::s_sel ? nullptr : s_ui->mapCrossName();
-  hintSet(0, "OK", wheel ? name ? name : mapkeys::bar() ? TR("bar") : TR("waypoints") : s_ui->mapPicksRoute() && name ? name : TR("zoom, tools"));
+  hintSet(0, "OK", wheel ? name ? name : mapkeys::bar() ? TR("bar") : TR("waypoints") : s_ui->mapPicksRoute() && name ? name : TR("zoom, tools"), wheel || areas::s_sel || s_ui->mapPicksRoute() ? nullptr : TR("waypoint"));
   if (wheel) hintSet(1, "", nullptr); else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_UP LV_SYMBOL_DOWN LV_SYMBOL_RIGHT, TR("move"));
-  hintSet(2, LV_SYMBOL_NEW_LINE, wheel ? TR("close") : TR("back"));
+  hintSet(2, LV_SYMBOL_NEW_LINE, wheel ? TR("close") : TR("back"), TR("home"));
   hintsShow();
 }
 
@@ -566,33 +652,33 @@ static void sdrHints(bool fm, bool balloon, bool scan, bool aircraft) {
   hints(true);
   if (scan) {
     const bool heard = scanview::s_scan.heard();
-    hintSet(0, "OK", !heard ? TR("options") : scanview::s_scan.holding() ? TR("go on") : TR("stay"));
+    hintSet(0, "OK", !heard ? TR("options") : scanview::s_scan.holding() ? TR("go on") : TR("stay"), heard ? TR("options") : nullptr);
     if (now / 3000 & 1) hintSet(1, LV_SYMBOL_UP LV_SYMBOL_DOWN, TR("volume"));
     else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, heard ? TR("next one") : TR("band"));
-    hintSet(2, LV_SYMBOL_NEW_LINE, TR("back"));
+    hintSet(2, LV_SYMBOL_NEW_LINE, TR("back"), TR("home"));
     hintsShow();
     return;
   }
   if (aircraft) {
-    hintSet(0, "OK", airview::picked() ? TR("map") : TR("options"));
+    hintSet(0, "OK", airview::picked() ? TR("map") : TR("options"), airview::picked() ? TR("options") : nullptr);
     if (now / 3000 & 1) hintSet(1, LV_SYMBOL_UP LV_SYMBOL_DOWN, TR("zoom"));
     else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, TR("others"));
-    hintSet(2, LV_SYMBOL_NEW_LINE, TR("back"));
+    hintSet(2, LV_SYMBOL_NEW_LINE, TR("back"), TR("home"));
     hintsShow();
     return;
   }
   if (balloon) {
-    hintSet(0, "OK", sondeview::shown() ? TR("map") : TR("options"));
+    hintSet(0, "OK", sondeview::shown() ? TR("map") : TR("options"), sondeview::shown() ? TR("options") : nullptr);
     if (sondeview::s_n) hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, TR("others")); else hintSet(1, "", nullptr);
-    hintSet(2, LV_SYMBOL_NEW_LINE, TR("back"));
+    hintSet(2, LV_SYMBOL_NEW_LINE, TR("back"), TR("home"));
     hintsShow();
     return;
   }
   const bool sweep = !fm && specview::SPANS[specview::s_span];
-  hintSet(0, "OK", sweep ? TR("listen") : tuner::s_muted ? TR("sound on") : TR("mute"));
+  hintSet(0, "OK", sweep ? TR("listen") : tuner::s_muted ? TR("sound on") : TR("mute"), TR("options"));
   if (now / 3000 & 1) hintSet(1, LV_SYMBOL_UP LV_SYMBOL_DOWN, fm ? TR("volume") : TR("zoom"));   // room for one pair at a time
   else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, TR("tune"));
-  hintSet(2, LV_SYMBOL_NEW_LINE, TR("back"));
+  hintSet(2, LV_SYMBOL_NEW_LINE, TR("back"), TR("home"));
   hintsShow();
 }
 #endif
@@ -614,8 +700,9 @@ void UITask::keyArrow(uint8_t key, bool fresh) {
   // A slider with a value: sideways changes it.
   if ((key == PAD_LEFT || key == PAD_RIGHT) && slides(s_cur) && !slideBarSpot(s_cur)) {
     const int32_t lo = lv_slider_get_min_value(s_cur.obj), hi = lv_slider_get_max_value(s_cur.obj);
-    const int32_t step = (hi - lo) / 20 > 0 ? (hi - lo) / 20 : 1;
-    lv_slider_set_value(s_cur.obj, lv_slider_get_value(s_cur.obj) + (key == PAD_RIGHT ? step : -step), LV_ANIM_OFF);
+    const int32_t v = lv_slider_get_value(s_cur.obj), big = (hi - lo) / 20;
+    const int32_t step = big < 2 || v - lo < 2 * big + (key != PAD_RIGHT) ? 1 : big;   // finer at the low end: there each one shows
+    lv_slider_set_value(s_cur.obj, v + (key == PAD_RIGHT ? step : -step), LV_ANIM_OFF);
     lv_obj_t* o = s_cur.obj;
     bool gone = false;   // the value may build the screen again
     auto note = [](lv_event_t* e) { *(bool*)lv_event_get_user_data(e) = true; };
@@ -728,6 +815,8 @@ void UITask::pollKeys() {
   s_looked = false;
   const uint8_t held = keys(), down = held & ~s_keys, up = s_keys & ~held;
   s_keys = held;
+  if (_asleep || swallow) hintsPress(0, now);
+  else hintsPress(held, now);
   if (_asleep) { hints(false); swallow = held != 0; if (s_pressing) { s_pressing = false; lvport::ledTouchUp(); } return; }   // a pocket's: only the power button wakes it
   if (swallow) { swallow = held != 0; return; }
   if (splash::up() && (down & (uint8_t)~PAD_RETURN)) { splash::dismiss(); swallow = true; return; }   // as a tap; Return may be the CLI rescue's

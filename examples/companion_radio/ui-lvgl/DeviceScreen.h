@@ -153,6 +153,11 @@ static void flexFill(lv_obj_t* parent) {
   lv_obj_set_flex_grow(f, 1);
 }
 
+static void onHoldDraw(lv_event_t* e) {
+  lv_obj_t* s = lv_event_get_target_obj(e);
+  drawHeld(lv_event_get_layer(e), s, lv_slider_get_value(s), (uint32_t)(uintptr_t)lv_event_get_user_data(e), theme::RADIUS);
+}
+
 static const int SLIDE_W = 264;
 // A slide to confirm: a round knob in a track, `text` on it. Not clickable:
 // slidePoll() drives it, so that a tap on the track doesn't jump to the end.
@@ -174,12 +179,10 @@ static lv_obj_t* slideBar(lv_obj_t* parent, const char* text, uint32_t knob) {
   lv_obj_set_style_text_color(s, lv_color_hex(0xFFFFFF), LV_PART_KNOB);
   lv_obj_set_clickable(s, false);
   if (keysUi()) {   // no knob to take: a field that fills while OK is held
-    lv_obj_set_height(s, 40);
+    lv_obj_set_size(s, lv_display_get_horizontal_resolution(NULL) - 2 * theme::PAD, 40);   // as wide as the cards
     lv_obj_set_style_radius(s, theme::RADIUS, LV_PART_MAIN);
-    lv_obj_set_style_radius(s, theme::RADIUS, LV_PART_INDICATOR);
     lv_obj_set_style_pad_hor(s, 0, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(s, lv_color_hex(theme::mix(knob, theme::BG, 55)), LV_PART_INDICATOR);
-    lv_obj_set_style_bg_opa(s, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_obj_add_event_cb(s, onHoldDraw, LV_EVENT_DRAW_POST, (void*)(uintptr_t)knob);
     lv_obj_set_style_bg_opa(s, LV_OPA_TRANSP, LV_PART_KNOB);
     lv_obj_set_style_bg_image_src(s, NULL, LV_PART_KNOB);
     lv_obj_center(label(s, text, THEME_FONT_BODY, theme::TEXT));
@@ -230,6 +233,19 @@ static bool slidePoll(lv_obj_t* s, SlideDrag& d) {
   return false;
 }
 
+// The date and the unread, or the unread and the receiver: in one line, centred.
+static lv_obj_t* lockRow(lv_obj_t* parent) {
+  lv_obj_t* r = lv_obj_create(parent);
+  lv_obj_remove_style_all(r);
+  lv_obj_set_clickable(r, false);
+  lv_obj_set_size(r, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+  lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(r, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_column(r, 14, 0);
+  lv_obj_set_style_pad_row(r, 4, 0);
+  return r;
+}
+
 // From sleep() when the lock is on. Built while the screen is dark, so waking
 // shows it straight away.
 void UITask::lockScreen() {
@@ -262,8 +278,10 @@ void UITask::lockScreen() {
     lv_obj_set_style_pad_column(top, 14, 0);
     if (keysUi()) lv_obj_set_flex_flow(top, LV_FLEX_FLOW_COLUMN);
     s_lock_clock = keysUi() ? clockFace(top, nullptr, THEME_FONT_TITLE) : clockFace(top, THEME_FONT_LARGE, THEME_FONT_SMALL);
-    s_lock_unread = label(top, "", THEME_FONT_BODY, theme::ACCENT);
+    lv_obj_t* say = keysUi() ? lockRow(top) : top;
+    s_lock_unread = label(say, "", THEME_FONT_BODY, theme::ACCENT);
     s_lock_date = nullptr;
+    lockcard::make(say, true);
     _pin_entry[0] = '\0';
     if (keysUi()) { flexFill(s_lock); lv_obj_set_style_pad_bottom(s_lock, 6, 0); lv_obj_set_style_pad_hor(s_lock, 4, 0); }
     pinPad(s_lock, false, 228, 124);
@@ -273,13 +291,16 @@ void UITask::lockScreen() {
     return;
   }
   s_lock_clock = clockFace(s_lock, nullptr, THEME_FONT_TITLE);
-  s_lock_date = label(s_lock, "", THEME_FONT_BODY, theme::TEXT_MUTED);
-  s_lock_unread = label(s_lock, "", THEME_FONT_BODY, theme::ACCENT);
-  lv_obj_set_style_pad_top(s_lock_unread, 8, 0);
-
+  lv_obj_t* say = lockRow(s_lock);
+  if (!keysUi()) lv_obj_set_flex_flow(say, LV_FLEX_FLOW_COLUMN);
+  s_lock_date = label(say, "", THEME_FONT_BODY, theme::TEXT_MUTED);
+  s_lock_unread = label(say, "", THEME_FONT_BODY, theme::ACCENT);
+  if (!keysUi()) lv_obj_set_style_pad_top(s_lock_unread, 8, 0);
+  flexFill(s_lock);
+  lockcard::make(s_lock, false);
   flexFill(s_lock);
   s_lock_slider = slideBar(s_lock, keysUi() ? i18n::Join(UI_SYMBOL_LOCK "  ", TR("Hold OK to unlock")) : (const char*)TR("slide to unlock"), theme::ACCENT);
-  lv_obj_set_style_margin_bottom(s_lock_slider, 44, 0);   // clear of the toast below
+  lv_obj_set_style_margin_bottom(s_lock_slider, keysUi() ? 12 : 44, 0);   // under a finger: clear of the toast below
 
   if (_toast) lv_obj_move_foreground(_toast);   // new-message toasts still show
   refreshLock();
@@ -338,6 +359,7 @@ void UITask::refreshLock() {
     if (s_lock_date) setText(s_lock_date, date);
   }
   int unread = unreadTotal();
+  lockCardShow();
   if (!s_lock_date) {   // PIN card: the count next to the clock, the keypad's line
     if (unread > 0) setTextFmt(s_lock_unread, LV_SYMBOL_ENVELOPE " %d", unread);
     else setText(s_lock_unread, "");
@@ -348,8 +370,15 @@ void UITask::refreshLock() {
     else if (!lv_label_get_text(s_pin_msg)[0]) setText(s_pin_msg, TR("Enter PIN"));
     return;
   }
-  if (unread > 0) setTextFmt(s_lock_unread, i18n::Join(LV_SYMBOL_ENVELOPE "  ", TRP("%d new message", "%d new messages", unread)), unread);
+  if (keysUi()) {   // with the receiver's card under it, the count beside the date
+    const lv_flex_flow_t flow = lockcard::up() ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN;
+    lv_obj_t* say = lv_obj_get_parent(s_lock_date);
+    if (lv_obj_get_style_flex_flow(say, LV_PART_MAIN) != flow) lv_obj_set_flex_flow(say, flow);
+  }
+  if (unread > 0 && lockcard::up()) setTextFmt(s_lock_unread, LV_SYMBOL_ENVELOPE " %d", unread);
+  else if (unread > 0) setTextFmt(s_lock_unread, i18n::Join(LV_SYMBOL_ENVELOPE "  ", TRP("%d new message", "%d new messages", unread)), unread);
   else setText(s_lock_unread, "");
+  if (lv_obj_is_hidden(s_lock_unread) != (unread <= 0)) lv_obj_set_hidden(s_lock_unread, unread <= 0);   // its line to the others
 }
 
 // ── Screen PIN ────────────────────────────────────────────────────────────────

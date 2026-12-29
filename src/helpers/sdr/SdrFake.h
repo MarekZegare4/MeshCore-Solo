@@ -12,7 +12,7 @@ struct Tx { uint32_t hz; uint32_t width; uint8_t snr; const char* name; const ch
 static const Tx ON_AIR[] = {
   { 88300000, 150000, 24, "DWOJKA", "" }, { 91000000, 150000, 21, "", "" },
   { 95200000, 150000, 34, "RADIO 4", "News at the top of the hour" },
-  { 100300000, 150000, 35, "ZLOTE", "Golden hits all day long" }, { 102300000, 150000, 38, "ESKA", "Summer in the city - Hot 20" },
+  { 100300000, 150000, 35, "ZLOTE", "Golden hits all day long, news on the hour, weather after that" }, { 102300000, 150000, 38, "ESKA", "Summer in the city - Hot 20" },
   { 104900000, 150000, 18, "", "" }, { 106700000, 150000, 36, "RADIO ZET", "Now playing: The Mesh Players - Long Way Home" },
   { 121500000, 6000, 20, nullptr, nullptr }, { 145500000, 11000, 26, nullptr, nullptr }, { 145600000, 11000, 18, nullptr, nullptr },
   { 401100000, 9000, 17, nullptr, nullptr }, { 402500000, 6000, 26, nullptr, nullptr }, { 404300000, 6000, 15, nullptr, nullptr },   // the last two are balloons, below

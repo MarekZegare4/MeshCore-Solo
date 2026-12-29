@@ -732,14 +732,17 @@ void UITask::buildHomeClock(lv_obj_t* box) {
 
   if (keysUi()) {   // what's new first, the fields once it is read
     home::News two[2];
-    lv_obj_set_hidden(name, homeNewest(two, 2) > 1);   // two of them take its line
+    const int news = homeNewest(two, 2);
+    lv_obj_set_hidden(name, news > 1);   // two of them take its line
+    lv_obj_set_width(clk, LV_PCT(100));   // lit, it has room round it
+    lv_obj_set_style_pad_ver(clk, news > 1 ? 0 : news ? 4 : 7, 0);
     if (homeNews(box)) return;
+    for (int i = 0; _prefs && i < FIELDS; i++) if (_prefs->dashboard_fields[i]) lv_obj_set_style_pad_ver(clk, 2, 0);   // the fields take the room
   }
-  if (keysUi()) lv_obj_set_clickable(clk, false);   // OK is the apps, the Clock is one of them (KeyNav.h)
   lv_obj_t* row = flexBox(box, LV_FLEX_FLOW_ROW);
   lv_obj_set_width(row, LV_PCT(100));
   lv_obj_set_style_pad_column(row, theme::GAP, 0);
-  lv_obj_set_style_pad_top(row, 12, 0);
+  lv_obj_set_style_pad_top(row, keysUi() ? 5 : 12, 0);
   char opts[320];
   int o = 0;
   for (int k = 0; k < telemetry::COUNT && o < (int)sizeof(opts) - 24; k++)

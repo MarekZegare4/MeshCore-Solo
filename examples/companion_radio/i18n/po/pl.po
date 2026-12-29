@@ -95,8 +95,8 @@ msgstr "Oba"
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:448
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:433
 #: examples/companion_radio/ui-lvgl/QuickScreen.h:50
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:324
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:669
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:325
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:670
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:227
 #: examples/companion_radio/ui-lvgl/SosScreen.h:40
 #: examples/companion_radio/ui-lvgl/SosScreen.h:41
@@ -1099,9 +1099,11 @@ msgstr "Nieznany"
 #: examples/companion_radio/ui-core/Neighbours.h:22
 #: examples/companion_radio/ui-core/SettingsSchema.h:700
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:318
+#: examples/companion_radio/ui-lvgl/LockCard.h:128
+#: examples/companion_radio/ui-lvgl/LockCard.h:135
 #: examples/companion_radio/ui-lvgl/NodesView.h:371
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:245
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:578
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:246
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:579
 #: examples/companion_radio/ui-lvgl/SondeScreen.h:324
 #: examples/companion_radio/ui-new/NeighboursView.h:32
 #: examples/companion_radio/ui-new/TrailScreen.h:739
@@ -1140,6 +1142,7 @@ msgid "Packets out"
 msgstr "Pakiety wysłane"
 
 #: examples/companion_radio/ui-core/NodeStatus.h:62
+#: examples/companion_radio/ui-lvgl/LockCard.h:148
 #: examples/companion_radio/ui-lvgl/ScanScreen.h:117
 msgid "On the air"
 msgstr "Czas nadawania"
@@ -1597,7 +1600,7 @@ msgstr "Kompaktowy"
 #: examples/companion_radio/ui-core/SoundControl.h:49
 #: examples/companion_radio/ui-lvgl/AirScreen.h:216
 #: examples/companion_radio/ui-lvgl/QuickPanel.h:374
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:311
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:312
 #: examples/companion_radio/ui-lvgl/SoundScreen.h:256
 #: examples/companion_radio/ui-lvgl/UITask.cpp:321
 #: examples/companion_radio/ui-new/HomeScreen.h:335
@@ -1653,16 +1656,16 @@ msgid "Loudest"
 msgstr "Najgłośniej"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:240
-#: examples/companion_radio/ui-lvgl/Widgets.h:1594
-#: examples/companion_radio/ui-lvgl/Widgets.h:1779
+#: examples/companion_radio/ui-lvgl/Widgets.h:1623
+#: examples/companion_radio/ui-lvgl/Widgets.h:1808
 #: examples/companion_radio/ui-new/HomeScreen.h:16
 #: examples/companion_radio/ui-new/HomeScreen.h:58
 msgid "AM"
 msgstr "AM"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:240
-#: examples/companion_radio/ui-lvgl/Widgets.h:1594
-#: examples/companion_radio/ui-lvgl/Widgets.h:1779
+#: examples/companion_radio/ui-lvgl/Widgets.h:1623
+#: examples/companion_radio/ui-lvgl/Widgets.h:1808
 #: examples/companion_radio/ui-new/HomeScreen.h:16
 #: examples/companion_radio/ui-new/HomeScreen.h:58
 msgid "PM"
@@ -2212,7 +2215,7 @@ msgid "When the list is full; not favourites"
 msgstr "Gdy lista pełna; nie ulubione"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:549
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:671
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:672
 msgid "Volume"
 msgstr "Głośność"
 
@@ -2669,7 +2672,7 @@ msgid "What the CardKB types with Fn held"
 msgstr "Co pisze CardKB z klawiszem Fn"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:677
-#: examples/companion_radio/ui-lvgl/HomeScreen.h:768
+#: examples/companion_radio/ui-lvgl/HomeScreen.h:771
 #: examples/companion_radio/ui-new/DashboardConfigScreen.h:36
 msgid "Field 1"
 msgstr "Pole 1"
@@ -2679,13 +2682,13 @@ msgid "Beside the clock"
 msgstr "Obok zegara"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:678
-#: examples/companion_radio/ui-lvgl/HomeScreen.h:768
+#: examples/companion_radio/ui-lvgl/HomeScreen.h:771
 #: examples/companion_radio/ui-new/DashboardConfigScreen.h:36
 msgid "Field 2"
 msgstr "Pole 2"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:679
-#: examples/companion_radio/ui-lvgl/HomeScreen.h:768
+#: examples/companion_radio/ui-lvgl/HomeScreen.h:771
 #: examples/companion_radio/ui-new/DashboardConfigScreen.h:36
 msgid "Field 3"
 msgstr "Pole 3"
@@ -3435,6 +3438,7 @@ msgid "Paramotor"
 msgstr "Motoparalotnia"
 
 #: examples/companion_radio/ui-lvgl/AirScreen.h:56
+#: examples/companion_radio/ui-lvgl/LockCard.h:163
 #: examples/companion_radio/ui-lvgl/SondeScreen.h:342
 msgid "On the ground"
 msgstr "Na ziemi"
@@ -3444,6 +3448,7 @@ msgid "Weather station"
 msgstr "Stacja pogodowa"
 
 #: examples/companion_radio/ui-lvgl/AirScreen.h:209
+#: examples/companion_radio/ui-lvgl/LockCard.h:188
 #: examples/companion_radio/ui-lvgl/ReceiverScreen.h:26
 msgid "Air traffic"
 msgstr "Ruch w powietrzu"
@@ -3474,9 +3479,10 @@ msgid "Listen to"
 msgstr "Nasłuch"
 
 #: examples/companion_radio/ui-lvgl/AirScreen.h:286
+#: examples/companion_radio/ui-lvgl/LockCard.h:208
 #: examples/companion_radio/ui-lvgl/ScanScreen.h:116
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:243
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:576
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:244
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:577
 #: examples/companion_radio/ui-lvgl/SondeScreen.h:319
 msgid "The receiver doesn't answer"
 msgstr "Odbiornik nie odpowiada"
@@ -3492,6 +3498,8 @@ msgid "Listening"
 msgstr "Nasłuch"
 
 #: examples/companion_radio/ui-lvgl/AirScreen.h:296
+#: examples/companion_radio/ui-lvgl/LockCard.h:144
+#: examples/companion_radio/ui-lvgl/LockCard.h:188
 #: examples/companion_radio/ui-lvgl/ScanScreen.h:122
 #: examples/companion_radio/ui-lvgl/ScanScreen.h:150
 msgid "Nobody so far"
@@ -3503,10 +3511,12 @@ msgid "No GPS position"
 msgstr "Brak pozycji GPS"
 
 #: examples/companion_radio/ui-lvgl/AirScreen.h:305
+#: examples/companion_radio/ui-lvgl/LockCard.h:204
 msgid "Calls for help"
 msgstr "Wzywa pomocy"
 
 #: examples/companion_radio/ui-lvgl/AirScreen.h:305
+#: examples/companion_radio/ui-lvgl/LockCard.h:204
 msgid "Needs a doctor"
 msgstr "Potrzebny lekarz"
 
@@ -4092,7 +4102,7 @@ msgid "New message"
 msgstr "Nowa wiadomość"
 
 #: examples/companion_radio/ui-lvgl/ChatList.h:255
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:603
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:632
 msgid "CHANNELS"
 msgstr "KANAŁY"
 
@@ -4371,8 +4381,8 @@ msgid "Calibrate compass"
 msgstr "Kalibruj kompas"
 
 #: examples/companion_radio/ui-lvgl/CompassCal.h:164
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:650
-#: examples/companion_radio/ui-lvgl/SdrTick.h:42
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:651
+#: examples/companion_radio/ui-lvgl/SdrTick.h:49
 #: examples/companion_radio/ui-lvgl/SondeScreen.h:210
 msgid "Not enough memory"
 msgstr "Za mało pamięci"
@@ -4835,7 +4845,7 @@ msgstr "Tam, gdzie teraz jesteś"
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:374
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:392
 #: examples/companion_radio/ui-lvgl/UITask.cpp:1199
-#: examples/companion_radio/ui-new/UITask.cpp:2463
+#: examples/companion_radio/ui-new/UITask.cpp:2468
 msgid "No GPS on this device"
 msgstr "To urządzenie nie ma GPS"
 
@@ -5002,26 +5012,26 @@ msgstr "Wyłącza urządzenie. Wiadomości i ustawienia zostają; gdy jest wył�
 msgid "Power off"
 msgstr "Wyłącz"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:281
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:302
 msgid "Hold OK to unlock"
 msgstr "Przytrzymaj OK: odblokuj"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:281
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:302
 msgid "slide to unlock"
 msgstr "przesuń, by odblokować"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:346
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:368
 #, c-format
 msgid "Too many tries - wait %lu s"
 msgstr "Za dużo prób - odczekaj %lu s"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:347
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:348
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:368
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:369
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:370
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:397
 msgid "Enter PIN"
 msgstr "Wpisz PIN"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:351
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:379
 #, c-format
 msgid "%d new message"
 msgid_plural "%d new messages"
@@ -5029,7 +5039,7 @@ msgstr[0] "%d nowa wiadomość"
 msgstr[1] "%d nowe wiadomości"
 msgstr[2] "%d nowych wiadomości"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:378
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:407
 #, c-format
 msgid "Wrong PIN - %d try left"
 msgid_plural "Wrong PIN - %d tries left"
@@ -5037,99 +5047,99 @@ msgstr[0] "Zły PIN - została %d próba"
 msgstr[1] "Zły PIN - zostały %d próby"
 msgstr[2] "Zły PIN - zostało %d prób"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:387
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:416
 msgid "Change PIN"
 msgstr "Zmień PIN"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:387
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:416
 msgid "Set screen PIN"
 msgstr "Ustaw PIN ekranu"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:392
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:547
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:421
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:576
 #: examples/companion_radio/ui-new/NearbyScreen.h:70
 #: examples/companion_radio/ui-new/SettingsScreen.h:1340
 msgid "Remove"
 msgstr "Usuń"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:396
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:425
 msgid "New PIN, 4 to 8 digits, then"
 msgstr "Nowy PIN, 4 do 8 cyfr, potem"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:411
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:440
 msgid "At least 4 digits"
 msgstr "Co najmniej 4 cyfry"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:416
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:445
 msgid "Once more to confirm, then"
 msgstr "Jeszcze raz, by potwierdzić, potem"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:422
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:451
 msgid "Didn't match - new PIN again"
 msgstr "Nie zgadza się - wpisz nowy PIN od nowa"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:431
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:460
 msgid "PIN set - asked each time the screen wakes"
 msgstr "PIN ustawiony - pytany przy każdym wybudzeniu"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:441
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:470
 msgid "PIN removed"
 msgstr "PIN usunięty"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:461
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:490
 msgid "Accent colour"
 msgstr "Kolor wyróżnień"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:517
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:546
 #: examples/companion_radio/ui-lvgl/NodesView.h:356
 #: examples/companion_radio/ui-lvgl/RadioExtras.h:156
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:163
 msgid "Add"
 msgstr "Dodaj"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:546
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:575
 msgid "Change"
 msgstr "Zmień"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:577
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:606
 msgid "  (room)"
 msgstr "  (pokój)"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:585
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:614
 #, c-format
 msgid "Only the first %d are shown: favourites come first"
 msgstr "Widać tylko pierwsze %d: ulubione są na początku"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:595
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:624
 #, c-format
 msgid "Slot %d"
 msgstr "Slot %d"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:609
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:638
 msgid "CONTACTS AND ROOMS"
 msgstr "KONTAKTY I POKOJE"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:628
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:657
 msgid "Pin to favourites"
 msgstr "Przypnij do ulubionych"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:640
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:669
 msgid "empty"
 msgstr "pusty"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:654
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:683
 msgid "Press its slot again to unpin."
 msgstr "Naciśnij jego slot ponownie, by odpiąć."
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:654
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:683
 msgid "A taken slot is replaced."
 msgstr "Zajęty slot zostanie zastąpiony."
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:663
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:692
 msgid "Unpinned"
 msgstr "Odpięto"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:667
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:696
 #: examples/companion_radio/ui-new/MessagesScreen.h:868
 #: examples/companion_radio/ui-new/MessagesScreen.h:908
 #: examples/companion_radio/ui-new/NearbyScreen.h:509
@@ -5919,31 +5929,31 @@ msgstr "Odbiornik"
 msgid "Drag to move, tap to hide or show"
 msgstr "Przeciągnij, by przesunąć, dotknij, by ukryć lub pokazać"
 
-#: examples/companion_radio/ui-lvgl/HomeScreen.h:764
+#: examples/companion_radio/ui-lvgl/HomeScreen.h:767
 msgid "Field on the clock page"
 msgstr "Pole na stronie zegara"
 
-#: examples/companion_radio/ui-lvgl/HomeScreen.h:925
+#: examples/companion_radio/ui-lvgl/HomeScreen.h:928
 msgid "You"
 msgstr "Ty"
 
-#: examples/companion_radio/ui-lvgl/HomeScreen.h:925
+#: examples/companion_radio/ui-lvgl/HomeScreen.h:928
 msgid "Last position"
 msgstr "Ostatnia pozycja"
 
-#: examples/companion_radio/ui-lvgl/HomeScreen.h:925
+#: examples/companion_radio/ui-lvgl/HomeScreen.h:928
 msgid "No position yet"
 msgstr "Brak pozycji"
 
-#: examples/companion_radio/ui-lvgl/HomeScreen.h:1055
+#: examples/companion_radio/ui-lvgl/HomeScreen.h:1058
 msgid "No map on the SD card"
 msgstr "Brak mapy na karcie SD"
 
-#: examples/companion_radio/ui-lvgl/HomeScreen.h:1056
+#: examples/companion_radio/ui-lvgl/HomeScreen.h:1059
 msgid "No map tiles for this area"
 msgstr "Brak kafelków mapy dla tego obszaru"
 
-#: examples/companion_radio/ui-lvgl/HomeScreen.h:1141
+#: examples/companion_radio/ui-lvgl/HomeScreen.h:1144
 msgid "time not synced"
 msgstr "czas niezsynchronizowany"
 
@@ -5953,12 +5963,12 @@ msgid "hold OK"
 msgstr "OK długo"
 
 #: examples/companion_radio/ui-lvgl/KeyGrid.h:129
-#: examples/companion_radio/ui-lvgl/KeyNav.h:539
-#: examples/companion_radio/ui-lvgl/KeyNav.h:554
-#: examples/companion_radio/ui-lvgl/KeyNav.h:572
-#: examples/companion_radio/ui-lvgl/KeyNav.h:580
-#: examples/companion_radio/ui-lvgl/KeyNav.h:587
-#: examples/companion_radio/ui-lvgl/KeyNav.h:595
+#: examples/companion_radio/ui-lvgl/KeyNav.h:625
+#: examples/companion_radio/ui-lvgl/KeyNav.h:640
+#: examples/companion_radio/ui-lvgl/KeyNav.h:658
+#: examples/companion_radio/ui-lvgl/KeyNav.h:666
+#: examples/companion_radio/ui-lvgl/KeyNav.h:673
+#: examples/companion_radio/ui-lvgl/KeyNav.h:681
 msgid "back"
 msgstr "wstecz"
 
@@ -5966,162 +5976,183 @@ msgstr "wstecz"
 msgid "hold: close"
 msgstr "przytrzymaj: zamknij"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:515
-#: examples/companion_radio/ui-lvgl/KeyNav.h:529
-#: examples/companion_radio/ui-lvgl/KeyNav.h:539
+#: examples/companion_radio/ui-lvgl/KeyNav.h:599
+#: examples/companion_radio/ui-lvgl/KeyNav.h:614
+#: examples/companion_radio/ui-lvgl/KeyNav.h:625
 #: examples/companion_radio/ui-lvgl/KeyPad.h:147
 msgid "done"
 msgstr "gotowe"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:515
-#: examples/companion_radio/ui-lvgl/KeyNav.h:522
-#: examples/companion_radio/ui-lvgl/KeyNav.h:523
+#: examples/companion_radio/ui-lvgl/KeyNav.h:599
+#: examples/companion_radio/ui-lvgl/KeyNav.h:607
+#: examples/companion_radio/ui-lvgl/KeyNav.h:608
 msgid "change"
 msgstr "zmień"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:516
+#: examples/companion_radio/ui-lvgl/KeyNav.h:600
 msgid "write"
 msgstr "pisz"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:517
+#: examples/companion_radio/ui-lvgl/KeyNav.h:601
 msgid "list"
 msgstr "lista"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:517
+#: examples/companion_radio/ui-lvgl/KeyNav.h:601
 msgid "next"
 msgstr "następna"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:517
+#: examples/companion_radio/ui-lvgl/KeyNav.h:601
 msgid "on / off"
 msgstr "wł. / wył."
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:518
-msgid "switch, hold: settings"
-msgstr "przełącz, długo: ustawienia"
+#: examples/companion_radio/ui-lvgl/KeyNav.h:602
+msgid "switch"
+msgstr "przełącz"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:519
-msgid "select"
-msgstr "wybierz"
+#: examples/companion_radio/ui-lvgl/KeyNav.h:602
+msgid "settings"
+msgstr "ustawienia"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:519
-msgid "open, hold: options"
-msgstr "otwórz, długo: opcje"
-
-#: examples/companion_radio/ui-lvgl/KeyNav.h:519
+#: examples/companion_radio/ui-lvgl/KeyNav.h:603
 msgid "open"
 msgstr "otwórz"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:520
-#: examples/companion_radio/ui-lvgl/KeyNav.h:524
-#: examples/companion_radio/ui-lvgl/KeyNav.h:569
-#: examples/companion_radio/ui-lvgl/KeyNav.h:577
-#: examples/companion_radio/ui-lvgl/KeyNav.h:585
+#: examples/companion_radio/ui-lvgl/KeyNav.h:603
+msgid "select"
+msgstr "wybierz"
+
+#: examples/companion_radio/ui-lvgl/KeyNav.h:604
+#: examples/companion_radio/ui-lvgl/KeyNav.h:605
+#: examples/companion_radio/ui-lvgl/KeyNav.h:609
+#: examples/companion_radio/ui-lvgl/KeyNav.h:617
+#: examples/companion_radio/ui-lvgl/KeyNav.h:655
+#: examples/companion_radio/ui-lvgl/KeyNav.h:655
+#: examples/companion_radio/ui-lvgl/KeyNav.h:663
+#: examples/companion_radio/ui-lvgl/KeyNav.h:663
+#: examples/companion_radio/ui-lvgl/KeyNav.h:671
+#: examples/companion_radio/ui-lvgl/KeyNav.h:671
+#: examples/companion_radio/ui-lvgl/KeyNav.h:678
 msgid "options"
 msgstr "opcje"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:523
+#: examples/companion_radio/ui-lvgl/KeyNav.h:608
 msgid "tabs"
 msgstr "karty"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:527
+#: examples/companion_radio/ui-lvgl/KeyNav.h:612
 msgid "put down"
 msgstr "odłóż"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:527
-msgid "show / hide, hold: move"
-msgstr "pokaż / ukryj, długo: przesuń"
+#: examples/companion_radio/ui-lvgl/KeyNav.h:612
+msgid "show / hide"
+msgstr "pokaż / ukryj"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:532
+#: examples/companion_radio/ui-lvgl/KeyNav.h:612
+#: examples/companion_radio/ui-lvgl/KeyNav.h:639
+msgid "move"
+msgstr "przesuń"
+
+#: examples/companion_radio/ui-lvgl/KeyNav.h:617
 msgid "apps"
 msgstr "aplikacje"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:533
+#: examples/companion_radio/ui-lvgl/KeyNav.h:618
 msgid "pages"
 msgstr "strony"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:534
-msgid "switches"
-msgstr "przełączniki"
-
-#: examples/companion_radio/ui-lvgl/KeyNav.h:535
+#: examples/companion_radio/ui-lvgl/KeyNav.h:619
+#: examples/companion_radio/ui-lvgl/KeyNav.h:621
 msgid "clock"
 msgstr "zegar"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:539
-#: examples/companion_radio/ui-lvgl/KeyNav.h:554
+#: examples/companion_radio/ui-lvgl/KeyNav.h:620
+msgid "switches"
+msgstr "przełączniki"
+
+#: examples/companion_radio/ui-lvgl/KeyNav.h:625
+#: examples/companion_radio/ui-lvgl/KeyNav.h:640
 msgid "close"
 msgstr "zamknij"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:552
+#: examples/companion_radio/ui-lvgl/KeyNav.h:625
+#: examples/companion_radio/ui-lvgl/KeyNav.h:640
+#: examples/companion_radio/ui-lvgl/KeyNav.h:658
+#: examples/companion_radio/ui-lvgl/KeyNav.h:666
+#: examples/companion_radio/ui-lvgl/KeyNav.h:673
+#: examples/companion_radio/ui-lvgl/KeyNav.h:681
+msgid "home"
+msgstr "ekran główny"
+
+#: examples/companion_radio/ui-lvgl/KeyNav.h:638
 #: examples/companion_radio/ui-lvgl/MapKeys.h:123
 msgid "bar"
 msgstr "pasek"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:552
+#: examples/companion_radio/ui-lvgl/KeyNav.h:638
 msgid "waypoints"
 msgstr "punkty"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:552
+#: examples/companion_radio/ui-lvgl/KeyNav.h:638
 msgid "zoom, tools"
-msgstr "zoom, menu"
+msgstr "menu"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:553
-msgid "move"
-msgstr "przesuń"
+#: examples/companion_radio/ui-lvgl/KeyNav.h:638
+msgid "waypoint"
+msgstr "punkt"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:569
+#: examples/companion_radio/ui-lvgl/KeyNav.h:655
 msgid "go on"
 msgstr "dalej"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:569
+#: examples/companion_radio/ui-lvgl/KeyNav.h:655
 msgid "stay"
 msgstr "zostań"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:570
-#: examples/companion_radio/ui-lvgl/KeyNav.h:593
+#: examples/companion_radio/ui-lvgl/KeyNav.h:656
+#: examples/companion_radio/ui-lvgl/KeyNav.h:679
 msgid "volume"
 msgstr "głośność"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:571
+#: examples/companion_radio/ui-lvgl/KeyNav.h:657
 msgid "next one"
 msgstr "następny"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:571
+#: examples/companion_radio/ui-lvgl/KeyNav.h:657
 msgid "band"
 msgstr "pasmo"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:577
-#: examples/companion_radio/ui-lvgl/KeyNav.h:585
+#: examples/companion_radio/ui-lvgl/KeyNav.h:663
+#: examples/companion_radio/ui-lvgl/KeyNav.h:671
 msgid "map"
 msgstr "mapa"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:578
-#: examples/companion_radio/ui-lvgl/KeyNav.h:593
+#: examples/companion_radio/ui-lvgl/KeyNav.h:664
+#: examples/companion_radio/ui-lvgl/KeyNav.h:679
 msgid "zoom"
 msgstr "zoom"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:579
-#: examples/companion_radio/ui-lvgl/KeyNav.h:586
+#: examples/companion_radio/ui-lvgl/KeyNav.h:665
+#: examples/companion_radio/ui-lvgl/KeyNav.h:672
 msgid "others"
 msgstr "inne"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:592
+#: examples/companion_radio/ui-lvgl/KeyNav.h:678
 msgid "listen"
 msgstr "słuchaj"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:592
+#: examples/companion_radio/ui-lvgl/KeyNav.h:678
 msgid "sound on"
 msgstr "włącz dźwięk"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:592
+#: examples/companion_radio/ui-lvgl/KeyNav.h:678
 msgid "mute"
 msgstr "wycisz"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:594
+#: examples/companion_radio/ui-lvgl/KeyNav.h:680
 msgid "tune"
 msgstr "strojenie"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:797
+#: examples/companion_radio/ui-lvgl/KeyNav.h:886
 #: examples/companion_radio/ui-lvgl/UITask.cpp:468
 msgid "CLI rescue on the USB serial"
 msgstr "Ratunkowe CLI na porcie USB"
@@ -6146,6 +6177,39 @@ msgstr "akcenty"
 #: examples/companion_radio/ui-lvgl/KeyPad.h:155
 msgid "more"
 msgstr "więcej"
+
+#: examples/companion_radio/ui-lvgl/LockCard.h:126
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:240
+msgid "Looking for stations"
+msgstr "Szukanie stacji"
+
+#: examples/companion_radio/ui-lvgl/LockCard.h:152
+#: examples/companion_radio/ui-lvgl/SondeScreen.h:332
+#, c-format
+msgid "Last heard: %s"
+msgstr "Ostatnio: %s"
+
+#: examples/companion_radio/ui-lvgl/LockCard.h:152
+#: examples/companion_radio/ui-lvgl/SondeScreen.h:332
+msgid "under a minute ago"
+msgstr "przed chwilą"
+
+#: examples/companion_radio/ui-lvgl/LockCard.h:159
+#: examples/companion_radio/ui-lvgl/ReceiverScreen.h:25
+#: examples/companion_radio/ui-lvgl/SondeScreen.h:231
+msgid "Weather balloons"
+msgstr "Sondy pogodowe"
+
+#: examples/companion_radio/ui-lvgl/LockCard.h:159
+#: examples/companion_radio/ui-lvgl/SondeScreen.h:322
+msgid "Looking for balloons"
+msgstr "Szukanie sond"
+
+#: examples/companion_radio/ui-lvgl/LockCard.h:177
+#: examples/companion_radio/ui-lvgl/SondeScreen.h:375
+#, c-format
+msgid "Lands about %s"
+msgstr "Ląduje około %s"
 
 #: examples/companion_radio/ui-lvgl/LvglPort.h:861
 #: examples/companion_radio/ui-lvgl/LvglPort.h:1421
@@ -6760,7 +6824,7 @@ msgstr "Uśrednianie...  %d s  (%lu poz.)"
 #: examples/companion_radio/ui-lvgl/SosScreen.h:227
 #: examples/companion_radio/ui-new/NavView.h:39
 #: examples/companion_radio/ui-new/SosScreen.h:308
-#: examples/companion_radio/ui-new/UITask.cpp:2264
+#: examples/companion_radio/ui-new/UITask.cpp:2269
 #: examples/companion_radio/ui-new/WaypointsView.h:321
 #: examples/companion_radio/ui-new/WaypointsView.h:356
 msgid "No GPS fix"
@@ -7990,12 +8054,12 @@ msgid "Out of the radio's range"
 msgstr "Poza zakresem radia"
 
 #: examples/companion_radio/ui-lvgl/ReceiverScreen.h:22
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:400
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:401
 msgid "FM radio"
 msgstr "Radio FM"
 
 #: examples/companion_radio/ui-lvgl/ReceiverScreen.h:23
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:652
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:653
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:609
 msgid "Spectrum"
 msgstr "Widmo"
@@ -8003,11 +8067,6 @@ msgstr "Widmo"
 #: examples/companion_radio/ui-lvgl/ReceiverScreen.h:24
 msgid "Scanner"
 msgstr "Skaner"
-
-#: examples/companion_radio/ui-lvgl/ReceiverScreen.h:25
-#: examples/companion_radio/ui-lvgl/SondeScreen.h:231
-msgid "Weather balloons"
-msgstr "Sondy pogodowe"
 
 #: examples/companion_radio/ui-lvgl/RepeaterScreen.h:42
 msgid "No scopes set up (Settings > Radio)"
@@ -8407,27 +8466,27 @@ msgid "Already the last hop, or the node itself"
 msgstr "To już ostatni hop albo sam węzeł"
 
 #: examples/companion_radio/ui-lvgl/ScanScreen.h:20
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:459
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:460
 msgid "PMR446"
 msgstr "PMR446"
 
 #: examples/companion_radio/ui-lvgl/ScanScreen.h:21
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:456
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:457
 msgid "2 m amateur"
 msgstr "Amatorskie 2 m"
 
 #: examples/companion_radio/ui-lvgl/ScanScreen.h:22
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:458
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:459
 msgid "70 cm amateur"
 msgstr "Amatorskie 70 cm"
 
 #: examples/companion_radio/ui-lvgl/ScanScreen.h:23
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:457
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:458
 msgid "Marine"
 msgstr "Morskie"
 
 #: examples/companion_radio/ui-lvgl/ScanScreen.h:24
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:455
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:456
 msgid "Airband"
 msgstr "Pasmo lotnicze"
 
@@ -8459,7 +8518,7 @@ msgid "Nothing is left out now"
 msgstr "Nic już nie jest pomijane"
 
 #: examples/companion_radio/ui-lvgl/ScanScreen.h:189
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:665
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:666
 msgid "Band"
 msgstr "Pasmo"
 
@@ -8473,60 +8532,56 @@ msgid "Forget those left out (%d)"
 msgstr "Zapomnij pominięte (%d)"
 
 #: examples/companion_radio/ui-lvgl/ScanScreen.h:196
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:670
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:671
 msgid "Squelch"
 msgstr "Blokada szumów"
 
 #: examples/companion_radio/ui-lvgl/ScanScreen.h:197
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:407
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:672
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:408
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:673
 #: examples/companion_radio/ui-lvgl/SondeScreen.h:242
 msgid "Gain"
 msgstr "Wzmocnienie"
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:239
-msgid "Looking for stations"
-msgstr "Szukanie stacji"
-
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:325
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:326
 msgid "Sleep timer"
 msgstr "Wyłącznik czasowy"
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:327
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:328
 msgid "Mesh paused"
 msgstr "Mesh wstrzymany"
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:405
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:406
 msgid "Look for stations"
 msgstr "Szukaj stacji"
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:406
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:407
 msgid "Station"
 msgstr "Stacja"
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:453
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:454
 #: examples/companion_radio/ui-new/StatusScreen.h:494
 msgid "Mesh"
 msgstr "Mesh"
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:454
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:455
 msgid "Broadcast FM"
 msgstr "Radio UKF FM"
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:460
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:461
 msgid "868 MHz"
 msgstr "868 MHz"
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:659
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:660
 msgid "To the strongest"
 msgstr "Do najsilniejszego"
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:666
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:667
 #: examples/companion_radio/ui-new/LocatorScreen.h:66
 msgid "Mode"
 msgstr "Tryb"
 
-#: examples/companion_radio/ui-lvgl/SdrScreen.h:667
+#: examples/companion_radio/ui-lvgl/SdrScreen.h:668
 msgid "Step"
 msgstr "Krok"
 
@@ -8534,11 +8589,11 @@ msgstr "Krok"
 msgid "The radio didn't start: restarting"
 msgstr "Radio nie ruszyło: restart"
 
-#: examples/companion_radio/ui-lvgl/SdrTick.h:42
+#: examples/companion_radio/ui-lvgl/SdrTick.h:49
 msgid "The receiver didn't start"
 msgstr "Odbiornik nie ruszył"
 
-#: examples/companion_radio/ui-lvgl/SdrTick.h:42
+#: examples/companion_radio/ui-lvgl/SdrTick.h:49
 msgid "The radio is busy"
 msgstr "Radio jest zajęte"
 
@@ -8934,22 +8989,9 @@ msgstr ""
 "Startują około %s i %s,\n"
 "słychać je około dwóch godzin"
 
-#: examples/companion_radio/ui-lvgl/SondeScreen.h:322
-msgid "Looking for balloons"
-msgstr "Szukanie sond"
-
 #: examples/companion_radio/ui-lvgl/SondeScreen.h:325
 msgid "Nothing so far"
 msgstr "Na razie nic"
-
-#: examples/companion_radio/ui-lvgl/SondeScreen.h:332
-#, c-format
-msgid "Last heard: %s"
-msgstr "Ostatnio: %s"
-
-#: examples/companion_radio/ui-lvgl/SondeScreen.h:332
-msgid "under a minute ago"
-msgstr "przed chwilą"
 
 #: examples/companion_radio/ui-lvgl/SondeScreen.h:336
 msgid "A military one: its position is coded"
@@ -8963,11 +9005,6 @@ msgstr "Jeszcze nie zna swojego położenia"
 #, c-format
 msgid "Lands about %s, %s %s of you"
 msgstr "Ląduje około %s, %s na %s"
-
-#: examples/companion_radio/ui-lvgl/SondeScreen.h:375
-#, c-format
-msgid "Lands about %s"
-msgstr "Ląduje około %s"
 
 #: examples/companion_radio/ui-lvgl/SondeScreen.h:462
 #, c-format
@@ -12156,58 +12193,58 @@ msgstr "Brak GPS. Wyłącz i włącz zasilanie"
 msgid "No GPS found"
 msgstr "Nie znaleziono GPS"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2168
+#: examples/companion_radio/ui-new/UITask.cpp:2173
 msgid "Low Battery"
 msgstr "Słaba bateria"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2169
+#: examples/companion_radio/ui-new/UITask.cpp:2174
 msgid "Shutting down"
 msgstr "Wyłączanie"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2243
+#: examples/companion_radio/ui-new/UITask.cpp:2248
 msgid "Target set"
 msgstr "Cel ustawiony"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2266
+#: examples/companion_radio/ui-new/UITask.cpp:2271
 msgid "Position shared"
 msgstr "Pozycja udostępniona"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2278
 #: examples/companion_radio/ui-new/UITask.cpp:2283
+#: examples/companion_radio/ui-new/UITask.cpp:2288
 #: examples/companion_radio/ui-new/WaypointsView.h:87
 #: examples/companion_radio/ui-new/WaypointsView.h:109
 #: examples/companion_radio/ui-new/WaypointsView.h:322
 msgid "Waypoints full"
 msgstr "Punkty pełne"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2280
+#: examples/companion_radio/ui-new/UITask.cpp:2285
 msgid "Waypoint saved"
 msgstr "Punkt zapisany"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2462
+#: examples/companion_radio/ui-new/UITask.cpp:2467
 msgid "Looking for the GPS..."
 msgstr "Szukam GPS..."
 
-#: examples/companion_radio/ui-new/UITask.cpp:2468
+#: examples/companion_radio/ui-new/UITask.cpp:2473
 msgid "GPS: On"
 msgstr "GPS: włączony"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2468
+#: examples/companion_radio/ui-new/UITask.cpp:2473
 msgid "GPS: Off"
 msgstr "GPS: wyłączony"
 
-#: examples/companion_radio/ui-new/UITask.cpp:3049
-#: examples/companion_radio/ui-new/UITask.cpp:3069
+#: examples/companion_radio/ui-new/UITask.cpp:3054
+#: examples/companion_radio/ui-new/UITask.cpp:3074
 msgid "Sound: Auto"
 msgstr "Dźwięk: auto"
 
-#: examples/companion_radio/ui-new/UITask.cpp:3049
-#: examples/companion_radio/ui-new/UITask.cpp:3069
+#: examples/companion_radio/ui-new/UITask.cpp:3054
+#: examples/companion_radio/ui-new/UITask.cpp:3074
 msgid "Sound: Off"
 msgstr "Dźwięk: wył."
 
-#: examples/companion_radio/ui-new/UITask.cpp:3049
-#: examples/companion_radio/ui-new/UITask.cpp:3069
+#: examples/companion_radio/ui-new/UITask.cpp:3054
+#: examples/companion_radio/ui-new/UITask.cpp:3074
 msgid "Sound: On"
 msgstr "Dźwięk: wł."
 
@@ -12257,6 +12294,15 @@ msgstr "+ Dodaj po współrz."
 #: examples/companion_radio/ui-new/WaypointsView.h:366
 msgid "Back at start"
 msgstr "Znów na starcie"
+
+#~ msgid "switch, hold: settings"
+#~ msgstr "przełącz, długo: ustawienia"
+
+#~ msgid "open, hold: options"
+#~ msgstr "otwórz, długo: opcje"
+
+#~ msgid "show / hide, hold: move"
+#~ msgstr "pokaż / ukryj, długo: przesuń"
 
 #~ msgid "Reboot"
 #~ msgstr "Restart"

@@ -739,6 +739,8 @@ private:
   void roomPoll();
   void lockScreen();
   void refreshLock();
+  bool lockCardNow(void* out);   // LockCard.h
+  void lockCardShow();
   void lockPoll();
   bool sosViewOpen() const;
   void sosViewClose();

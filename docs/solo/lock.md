@@ -30,6 +30,11 @@ for a few seconds; it counts the presses. On e-ink the hint stays up.
 > the screen shows a clock card with **slide to unlock**. Settings › Display
 > › **Tap to wake** decides whether a tap wakes it or only the top button.
 
+> [!NOTE]
+> **MeshPager X2:** hold **OK** to unlock; the field fills while you do. With
+> the [Receiver](./tools.md#fm-radio-spectrum-scanner-weather-balloons-and-air-traffic)
+> on, a card says what it hears.
+
 ## PIN
 
 **Settings › Display › Screen PIN** adds a PIN to unlocking, asked also right

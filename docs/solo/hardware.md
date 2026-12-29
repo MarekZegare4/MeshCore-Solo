@@ -391,6 +391,8 @@ In development. No touch panel; seven buttons:
   same panel on every screen: the switches (Bluetooth, WiFi, GPS and the rest;
   OK held on one opens its settings) with the brightness under them, and then,
   by the screen's name, its own options. **OK** held goes straight to the options. Back held goes home.
+  A key underlined in that line does more when held, and fills while it is.
+  On the home screen's clock page, Down goes to the clock and OK opens it.
 - **Side button**: a short press turns the screen off and locks, 1 second
   brings Power off, Restart and SOS, 5 seconds switches off. To unlock, hold OK.
   The screen gone off by itself locks too, unless Settings › Display ›

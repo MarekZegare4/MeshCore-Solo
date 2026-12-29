@@ -666,7 +666,7 @@ void UITask::schemaRow(lv_obj_t* card, int i) {
     return;
   }
   if (st.offset == offsetof(NodePrefsFields, display_brightness)) {   // a slider here instead of five steps
-    lv_obj_t* sl = rowSlider(settingRow(card, settings::label(st), NULL), 5, 100, brightnessPct());
+    lv_obj_t* sl = rowSlider(settingRow(card, settings::label(st), NULL), 1, 100, brightnessPct());
     lv_obj_add_event_cb(sl, onBrightnessSlider, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(sl, onBrightnessSlider, LV_EVENT_RELEASED, NULL);
     return;

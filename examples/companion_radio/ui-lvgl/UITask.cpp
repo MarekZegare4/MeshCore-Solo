@@ -158,7 +158,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int sim_buzzer_get_volume() { return s_ui ? (int
 #include <src/widgets/buttonmatrix/lv_buttonmatrix_private.h>   // its keys, for tabsLook() and KeyNav.h
 #include "Widgets.h"
 #include "Options.h"
-static lv_obj_t* s_hdr_grip = nullptr;   // on a title bar with options under it
+static lv_obj_t* s_hdr_grip = nullptr;   // the title bar's handle of the panel over it: in the accent when the screen has options there (KeyNav.h)
 static void toOptions(lv_obj_t* o, bool choice, const char* name) { options::add(o, choice, name); }
 #include "../ui-core/OwnWords.h"
 #include "Suggest.h"
@@ -1595,9 +1595,9 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
       lv_obj_set_ignore_layout(s_hdr_grip, true);
       lv_obj_set_clickable(s_hdr_grip, false);
       lv_obj_set_size(s_hdr_grip, 36, 3);
-      lv_obj_align(s_hdr_grip, LV_ALIGN_TOP_MID, 0, 1);
+      lv_obj_set_pos(s_hdr_grip, (lv_display_get_horizontal_resolution(NULL) - 36) / 2 - theme::PAD, 1);   // the screen's middle, not of what the clock leaves
       lv_obj_set_style_radius(s_hdr_grip, LV_RADIUS_CIRCLE, 0);
-      lv_obj_set_style_bg_color(s_hdr_grip, lv_color_hex(theme::ACCENT), 0);
+      lv_obj_set_style_bg_color(s_hdr_grip, lv_color_hex(theme::LIT), 0);
       lv_obj_set_style_bg_opa(s_hdr_grip, LV_OPA_COVER, 0);
       lv_obj_set_hidden(s_hdr_grip, true);
     }
@@ -1876,6 +1876,7 @@ bool UITask::showScreenNamed(const char* name) {
 #include "SettingsPages.h"
 
 #include "ConversationScreen.h"
+#include "LockCard.h"
 #include "DeviceScreen.h"
 #include "DiagScreen.h"
 #if HAS_COMPASS

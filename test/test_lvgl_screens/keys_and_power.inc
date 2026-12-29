@@ -47,6 +47,16 @@ bool frameArea(lv_area_t& a) {
   a = { a.x1 + k.x1, a.y1 + k.y1, a.x1 + k.x2, a.y1 + k.y2 };
   return true;
 }
+// The value of the slider the keys are on, -1 without one.
+int sliderAt() {
+  lv_obj_t* o = litIn(lv_layer_top());
+  if (!o) o = litIn(lv_screen_active());
+  if (!o) return -1;
+  if (lv_obj_check_type(o, &lv_slider_class)) return lv_slider_get_value(o);
+  for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++)
+    if (lv_obj_check_type(lv_obj_get_child(o, i), &lv_slider_class)) return lv_slider_get_value(lv_obj_get_child(o, i));
+  return -1;
+}
 bool frame() { lv_area_t a; return frameArea(a); }
 bool on(const std::string& what) {
   int x, y;
@@ -219,7 +229,7 @@ TEST(LvglKeysUi, OnePanelFromTheTop) {
         openScreen("home");
         openScreen(s);
         pass(600, 20);
-        const auto name = [] { return hinted("switch, hold: settings") || hinted("przełącz, długo: ustawienia"); };   // what OK does there
+        const auto name = [] { return hinted("switch") || hinted("przełącz"); };   // what OK does there
         for (int i = 0; i < 8 && !name(); i++) key(UP);
         EXPECT_TRUE(name()) << s << ": on the first switch";
         pass(400, 20);
@@ -251,6 +261,15 @@ TEST(LvglKeysUi, OnePanelFromTheTop) {
     shot("panel-bright");
     for (int i = 0; i < 12; i++) key(LEFT);
     EXPECT_NE(cli("get display.brightness"), bright);
+    key(LEFT, 9000);
+    EXPECT_EQ(sliderAt(), 1) << "as dark as it goes";
+    shot("panel-bright-min");
+    key(RIGHT, 9000);
+    EXPECT_EQ(sliderAt(), 100);
+    shot("panel-bright-max");
+    key(LEFT, 9000);
+    key(RIGHT);
+    EXPECT_EQ(sliderAt(), 2) << "a little at a time there";
     EXPECT_EQ(screen(), "gps");
     key(RETURN);
     // A switch switches, and stays in place; held, it opens its settings.
@@ -982,7 +1001,121 @@ TEST(LvglKeysUi, FmAndSpectrum) {
       key(OK);                        // muted
       power(200);
       EXPECT_EQ(sdr(0), "0");
+      auto wakes = [&] {              // it left for Home, as if it had started again
+        pass(3000, 20);
+        EXPECT_EQ(sdr(0), "0") << "the mesh has its radio while nobody looks";
+        power(200);
+        key(OK, 1300);
+        pass(1500, 20);
+        EXPECT_EQ(screen(), "spectrum") << "where it was";
+      };
+      wakes();
+      EXPECT_EQ(sdr(0), "1");
+      hook("sdr at 98000 2 0");
+      pass(1000, 20);
+      EXPECT_EQ(sdr(0), "2");
+      power(200);
+      EXPECT_EQ(sdr(0), "0") << "a sweep is only to be seen";
+      wakes();
+      EXPECT_EQ(sdr(0), "2") << "swept on";
+      whole();
+      power(200);
+      pass(500, 20);
+      openScreen("home");
+      pass(500, 20);
+      EXPECT_EQ(sdr(0), "0") << "left meanwhile, it stays stopped";
       sim_sdr(0);
+    });
+  }
+}
+
+// The line of keys: the middle one in the middle, a held key says what holding it does.
+TEST(LvglKeysUi, HintsLine) {
+  for (bool polish : { false, true }) {
+    with(polish ? "keys ui hints pl" : "keys ui hints", [&] {
+      const std::string pre = polish ? "h-pl-" : "h-";
+      inPolish(polish);
+      sim_keys_ui(1);
+      auto hold = [&](int k, int ms, const char* name) {
+        sim_keys(k);
+        pass(ms, 10);
+        shot((pre + name).c_str());
+      };
+      openScreen("home");
+      pass(500, 20);
+      shot((pre + "clock").c_str());
+      hold(OK, 350, "clock-hold");
+      EXPECT_TRUE(hinted(polish ? "opcje" : "options"));
+      sim_keys(0);
+      pass(300, 20);
+      key(RETURN);                    // let go too soon: the apps
+      pass(400, 20);
+      EXPECT_FALSE(frame()) << "it rests";
+      key(DOWN);                      // the clock, with nothing new too
+      pass(300, 20);
+      EXPECT_TRUE(frame());
+      shot((pre + "clock-lit").c_str());
+      whole();
+      key(OK);
+      EXPECT_EQ(screen(), "clock");
+      key(RETURN);
+      pass(300, 20);
+      EXPECT_EQ(screen(), "home");
+      cli("set home.field1 1");
+      cli("set home.field2 2");
+      cli("set home.field3 3");
+      openScreen("chats");
+      openScreen("home");
+      pass(300, 20);
+      key(DOWN);
+      pass(300, 20);
+      shot((pre + "clock-fields").c_str());
+      whole();
+      FakeNode ann(433, "Ann");
+      ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+      ann.dm("Are you there?");
+      pass(6000, 50);
+      openScreen("home");
+      key(UP);
+      pass(300, 20);
+      shot((pre + "clock-news").c_str());
+      whole();
+      FakeNode bob(434, "Bob");
+      ASSERT_EQ(bob.add(ADV_CHAT), RESP_OK);
+      bob.dm("Hello");
+      pass(6000, 50);
+      openScreen("home");
+      key(UP);
+      pass(300, 20);
+      shot((pre + "clock-news-two").c_str());
+      whole();
+      key(RETURN);
+      key(RIGHT);
+      pass(400, 20);
+      shot((pre + "apps").c_str());
+      for (const char* name : { "messages", "bot", "settings", "gps", "nodes", "map", "trail" }) {
+        openScreen(name);
+        pass(600, 20);
+        key(DOWN);
+        pass(500, 20);
+        shot((pre + name).c_str());
+        whole();
+      }
+      openScreen("bot");
+      pass(500, 20);
+      key(DOWN);
+      hold(RETURN, 500, "return-hold");
+      EXPECT_TRUE(hinted(polish ? "ekran główny" : "home"));
+      pass(500, 10);
+      EXPECT_EQ(screen(), "home");
+      EXPECT_FALSE(hinted(polish ? "ekran główny" : "home")) << "done: not said on";
+      sim_keys(0);
+      cli("set lock on");
+      power(200);
+      pass(300, 20);
+      power(200);
+      hold(OK, 450, "unlock");
+      sim_keys(0);
     });
   }
 }
@@ -1494,6 +1627,33 @@ TEST(LvglKeysUi, ButtonsKeepTheirShape) {
 }
 
 // What the map has heard, from its wheel: right, OK.
+// The panel's handle on the title bar: in the middle of the screen, in the
+// accent only where the screen has options of its own.
+TEST(LvglKeysUi, PanelHandle) {
+  with("panel handle", [] {
+    sim_keys_ui(1);
+    for (const char* s : { "chats", "clock", "diag", "gps" }) {
+      SCOPED_TRACE(s);
+      openScreen(s);
+      pass(600, 20);
+      struct F { lv_obj_t* o; } f = { nullptr };
+      lv_obj_tree_walk(lv_screen_active(), [](lv_obj_t* o, void* u) -> lv_obj_tree_walk_res_t {
+        if (lv_obj_get_width(o) != 36 || lv_obj_get_height(o) != 3) return LV_OBJ_TREE_WALK_NEXT;
+        ((F*)u)->o = o;
+        return LV_OBJ_TREE_WALK_END;
+      }, &f);
+      ASSERT_TRUE(f.o);
+      EXPECT_FALSE(lv_obj_is_hidden(f.o));
+      lv_area_t a;
+      lv_obj_get_coords(f.o, &a);
+      EXPECT_EQ(a.x1 + a.x2 + 1, lv_display_get_horizontal_resolution(NULL));
+      const lv_color_t c = lv_obj_get_style_bg_color(f.o, LV_PART_MAIN);
+      const bool options = !strcmp(s, "chats") || !strcmp(s, "diag");
+      EXPECT_EQ(c.red > c.blue + 60, options) << "amber or grey";
+    }
+  });
+}
+
 // Another tab: the tabs stay as they are, the line under them glides, and no
 // frame shows it before what is lit in it is lit.
 TEST(LvglKeysUi, TabsGoOver) {
@@ -1869,6 +2029,75 @@ TEST(LvglScreens, WordsOffered) {
         EXPECT_NE(hook("words"), "");
         shot((pre + page).c_str());
       }
+    });
+  }
+}
+
+// What the receiver hears, on the lock screen (ui-lvgl/LockCard.h).
+TEST(LvglKeysUi, LockShowsTheReceiver) {
+  for (bool polish : { false, true }) {
+    with(polish ? "lock card pl" : "lock card", [&] {
+      const std::string pre = polish ? "lock-pl-" : "lock-";
+      inPolish(polish);
+      sim_keys_ui(1);
+      hook("fakegps 50.061430,19.936580,219");
+      cli("set lock on");
+      sim_sdr(1);
+      auto look = [&](const char* name) {
+        if (lit()) power(200);
+        pass(1500, 50);
+        power(200);
+        pass(1500, 50);
+        ASSERT_TRUE(isLocked());
+        shot((pre + name).c_str());
+        whole();
+      };
+      auto open = [&] { key(OK, 1300); EXPECT_FALSE(isLocked()); };
+      openScreen("home");
+      look("none");
+      open();
+      openScreen("fm");
+      pass(4000, 20);
+      look("fm");
+      EXPECT_TRUE(there("102.3  ESKA"));
+      open();
+      EXPECT_EQ(screen(), "fm") << "still there";
+      FakeNode ann(431, "Ann");
+      ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+      key(OK);   // muted
+      look("fm-muted");
+      open();
+      key(LEFT, 1300);                // to a station that says more than fits a line
+      look("fm-long");
+      bool first = false, last = false;
+      for (int i = 0; i < 10; i++) { first |= hinted(lv_layer_top(), "Golden hits all day long, news"); last |= hinted(lv_layer_top(), "on the hour, weather after that"); pass(1000, 50); if (!lit()) power(200); }
+      EXPECT_TRUE(first && last) << "a line of it at a time";
+      open();
+      openScreen("scan");
+      pass(6000, 20);
+      look("scan");
+      open();
+      openScreen("sonde");
+      for (int i = 0; i < 50 && !there("S1234567"); i++) pass(200, 20);
+      for (int i = 0; i < 20; i++) { pass(9000, 50); key(DOWN); }
+      look("sonde");
+      open();
+      openScreen("air");
+      pass(9000, 50);
+      look("air");
+      EXPECT_TRUE(there("+36 m"));
+      ann.dm("Are you there?");
+      pass(6000, 50);
+      if (!lit()) power(200);
+      shot((pre + "unread").c_str());
+      whole();
+      cli("set lock.pin 4826");
+      pass(2500, 50);
+      if (!lit()) power(200);
+      whole();
+      shot((pre + "pin").c_str());
+      cli("set lock.pin ");
+      sim_sdr(0);
     });
   }
 }

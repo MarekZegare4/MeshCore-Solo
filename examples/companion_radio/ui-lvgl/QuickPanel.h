@@ -161,7 +161,7 @@ static void brightRow(lv_obj_t* parent, int32_t h) {
   lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   label(row, UI_SYMBOL_SUN, THEME_FONT_TITLE, theme::TEXT_MUTED);
   s_slider = lv_slider_create(row);
-  lv_slider_set_range(s_slider, 5, 100);
+  lv_slider_set_range(s_slider, 1, 100);
   lv_obj_set_height(s_slider, 8);
   lv_obj_set_flex_grow(s_slider, 1);
   lv_obj_set_style_margin_right(s_slider, 8, 0);
