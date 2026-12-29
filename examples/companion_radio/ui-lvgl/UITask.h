@@ -488,6 +488,7 @@ public:
   void buildGps();
   void refreshGps();
   void buildStorage();
+  void storageGroup(int part);
   void pollStorage();
   void storageKeep(int idx);
   void storageClearHistory();
@@ -600,6 +601,7 @@ private:
   bool homeMapFit();
 #ifdef UI_PERF_TEST
   void perfMap(bool reset = false);
+  void perfLayers();
   void perfWalk();   // PerfTest.h: loop()'s self-driving walk through the screens
   void perfNearbyAgain() { _nearby_sig = 0; refreshNearbyList(); }
 #endif
@@ -854,7 +856,6 @@ private:
   Screen    _shown_screen = SCR_HOME;
   char      _shown_title[32] = "";
   bool      _nav_back = false;       // set by back() around the screen it shows
-  bool      _fade_next = false;      // newScreen() cross-fades the next screen in (the side button)
   lv_obj_t* _scr = nullptr;          // the screen newScreen() built (active once its slide starts)
   static int screenDepth(Screen s);
   Screen   _direct = SCR_HOME;       // the page opened from outside its list (jumped()): Back leads Home; SCR_HOME: none

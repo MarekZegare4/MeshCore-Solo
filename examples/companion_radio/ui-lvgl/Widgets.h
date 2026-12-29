@@ -254,8 +254,7 @@ namespace freeze {
     s_owner = s_strip = nullptr;
     if (s_img) lv_obj_delete(s_img);
   }
-  static bool moving(lv_obj_t* scr) {   // a screen still sliding / fading in
-    if (lv_display_get_screen_prev(NULL)) return true;
+  static bool moving(lv_obj_t* scr) {   // a screen still moving in
     for (uint32_t i = 0; i < lv_obj_get_child_count(scr); i++)
       if (lv_anim_get(lv_obj_get_child(scr, i), NULL)) return true;
     return false;

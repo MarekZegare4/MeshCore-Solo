@@ -118,6 +118,7 @@ void UITask::showSplash() {
   lv_obj_t* logo = letters(s_root, nullptr, LOGO_SCALE, 0, theme::ACCENT, THEME_FONT_LARGE);
   lv_obj_align(logo, LV_ALIGN_CENTER, 0, -50);
   anim::rise(logo, 10, 400);
+  anim::run(logo, anim::setOpa, LV_OPA_TRANSP, LV_OPA_COVER, 400);
   lv_obj_t* solo = letters(s_root, "solo", LOGO_SCALE, 3, theme::TEXT, THEME_FONT_LARGE);
   lv_obj_align(solo, LV_ALIGN_CENTER, 0, -14);
 

@@ -324,7 +324,7 @@ void UITask::buildStorage() {
   using namespace storeview;
   lv_obj_t* body = newScreen(TR("Storage"), true);
   s_sd_bar = s_sd_lbl = s_status = s_clear_lbl = s_live_lbl = s_live_info = nullptr;
-  s_fmt_overlay = s_fmt_go_lbl = nullptr;   // went with the old screen
+  s_fmt_overlay = s_fmt_go_lbl = s_flash_bar = s_flash_lbl = nullptr;   // went with the old screen
   memset(s_cat_val, 0, sizeof(s_cat_val));
 
   lv_obj_t* g = group(body, TR("SD CARD"));
@@ -342,30 +342,38 @@ void UITask::buildStorage() {
   schemaRow(g, SETTING(usb_ask));
   actionRow(g, i18n::Join(LV_SYMBOL_WARNING "  ", TR("Format card")), onFormatAsk, NULL, theme::FAIL);   // also one the device can't read
 
-  g = group(body, TR("DEVICE"));
-  s_flash_bar = usageBar(g, &s_flash_lbl);
-  lvport::flashAsk();
-  showFlash();
-  groupNote(body, TR("Contacts, channels, settings, saved trail, waypoints."));
-
-  g = group(body, TR("MESSAGES"));
-  int keep_idx = histstore::KEEP_DEFAULT;
-  for (int i = 0; i < histstore::KEEP_COUNT; i++) if (histstore::KEEP[i] == s_archive.keep()) keep_idx = i;
-  char hint[48];
-  textfit::fmt(hint, sizeof(hint), TR("Newest on the card, %u KB per 100"),
-           (unsigned)((sizeof(ChHistEntry) * 100 + 512) / 1024));
-  choiceRow(g, TR("Kept per chat"), hint, histstore::KEEP_OPTS, keep_idx, onHistKeep);
-  s_clear_lbl = actionRow(g, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Delete message history")), onHistClear, NULL, theme::FAIL);
-
-  g = group(body, TR("LIVE MAP TILES"));
-  int cap_idx = mapview::LIVE_CAP_DEFAULT;
-  for (int i = 0; i < mapview::LIVE_CAP_COUNT; i++)
-    if (((uint64_t)mapview::LIVE_CAP_MB[i] << 20) == mapview::s_live_cache.limit()) cap_idx = i;
-  s_live_info = infoRow(g, TR("Fetched while browsing"), "");
-  choiceRow(g, TR("Keep up to"), TR("Past it, the oldest go first"), mapview::LIVE_CAP_OPTS, cap_idx, onLiveCap);
-  s_live_lbl = actionRow(g, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Delete live map tiles")), onLiveClear, NULL, theme::FAIL);
-  groupNote(body, TR("Downloaded areas stay."));
   s_shown_ms = 0;
+  fill(&UITask::storageGroup, 1, 4);   // the rest as the loop goes
+}
+
+void UITask::storageGroup(int part) {
+  using namespace storeview;
+  if (part == 1) {
+    lv_obj_t* g = group(_body, TR("DEVICE"));
+    s_flash_bar = usageBar(g, &s_flash_lbl);
+    lvport::flashAsk();
+    showFlash();
+    groupNote(_body, TR("Contacts, channels, settings, saved trail, waypoints."));
+  } else if (part == 2) {
+    lv_obj_t* g = group(_body, TR("MESSAGES"));
+    int keep_idx = histstore::KEEP_DEFAULT;
+    for (int i = 0; i < histstore::KEEP_COUNT; i++) if (histstore::KEEP[i] == s_archive.keep()) keep_idx = i;
+    char hint[48];
+    textfit::fmt(hint, sizeof(hint), TR("Newest on the card, %u KB per 100"),
+             (unsigned)((sizeof(ChHistEntry) * 100 + 512) / 1024));
+    choiceRow(g, TR("Kept per chat"), hint, histstore::KEEP_OPTS, keep_idx, onHistKeep);
+    s_clear_lbl = actionRow(g, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Delete message history")), onHistClear, NULL, theme::FAIL);
+  } else {
+    lv_obj_t* g = group(_body, TR("LIVE MAP TILES"));
+    int cap_idx = mapview::LIVE_CAP_DEFAULT;
+    for (int i = 0; i < mapview::LIVE_CAP_COUNT; i++)
+      if (((uint64_t)mapview::LIVE_CAP_MB[i] << 20) == mapview::s_live_cache.limit()) cap_idx = i;
+    s_live_info = infoRow(g, TR("Fetched while browsing"), "");
+    choiceRow(g, TR("Keep up to"), TR("Past it, the oldest go first"), mapview::LIVE_CAP_OPTS, cap_idx, onLiveCap);
+    s_live_lbl = actionRow(g, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Delete live map tiles")), onLiveClear, NULL, theme::FAIL);
+    groupNote(_body, TR("Downloaded areas stay."));
+  }
+  s_shown_ms = 0;   // its numbers at once
 }
 
 void UITask::pollStorage() {

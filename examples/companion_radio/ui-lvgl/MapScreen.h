@@ -122,6 +122,7 @@ static void setGrid(lv_obj_t* area, Grid& g, double left, double top, double ste
 static lv_obj_t* s_scale_bar = nullptr;
 static lv_obj_t* s_scale_lbl = nullptr;
 static lv_obj_t* s_going = nullptr;   // what's going on (recording, download): a column, top centre
+static const int GOING_W = 212;       // between the button columns, clear of the north arrow
 
 // The step for zoom `z` at latitude `lat`: at least `min_px` apart. Label out.
 static double gridStep(int z, double lat, bool imperial, int min_px, char* lbl, size_t n) {
@@ -1076,7 +1077,7 @@ void UITask::buildMapControls(lv_obj_t* body) {
   lv_obj_remove_style_all(mapview::s_going);
   lv_obj_set_clickable(mapview::s_going, false);
   lv_obj_set_scrollable(mapview::s_going, false);
-  lv_obj_set_size(mapview::s_going, 212, LV_SIZE_CONTENT);   // between the button columns
+  lv_obj_set_size(mapview::s_going, mapview::GOING_W, LV_SIZE_CONTENT);
   lv_obj_set_flex_flow(mapview::s_going, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(mapview::s_going, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_row(mapview::s_going, 4, 0);
@@ -1089,7 +1090,7 @@ void UITask::buildMapControls(lv_obj_t* body) {
   lv_obj_set_hidden(_map_dl_pill, true);
   mapview::s_flow_legend = mapPill(mapview::s_going, "");   // packet flow: what's been heard
   lv_label_set_recolor(mapview::s_flow_legend, true);
-  lv_obj_set_style_max_width(mapview::s_flow_legend, 212, 0);   // a busy minute wraps to a second line
+  lv_obj_set_style_max_width(mapview::s_flow_legend, mapview::GOING_W, 0);   // a busy minute wraps to a second line
   lv_obj_set_style_text_align(mapview::s_flow_legend, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_radius(mapview::s_flow_legend, 8, 0);
   lv_obj_set_hidden(mapview::s_flow_legend, true);
@@ -1127,12 +1128,11 @@ void UITask::buildMapControls(lv_obj_t* body) {
   mapview::s_scale_lbl = label(sc, "", THEME_FONT_SMALL, theme::TEXT);
   _map_zoom_lbl = label(sc, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
   navmap::s_scale_pill = sc;   // bottom left (mapPlaceBottom)
-  _map_hint = mapPill(body, "");
+  _map_hint = mapPill(mapview::s_going, "");   // under what is going on, clear of own position, mid-map
   lv_label_set_long_mode(_map_hint, LV_LABEL_LONG_MODE_WRAP);
   lv_obj_set_width(_map_hint, 200);
   lv_obj_set_style_text_align(_map_hint, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_radius(_map_hint, 8, 0);   // may wrap
-  lv_obj_align(_map_hint, LV_ALIGN_TOP_MID, 0, keysUi() ? 14 : 50);   // clear of own position, mid-map
   lv_obj_set_hidden(_map_hint, true);
   buildNavControls(body);
   _route_bar = _route_lbl = nullptr;

@@ -59,6 +59,7 @@ extern uint32_t g_loop_idle_us;   // main.cpp: tools/hwtest.py's "loops", the ti
 
 #ifdef UI_FLUSH_SCAN
 #include <src/display/lv_display_private.h>   // ScanFlush.h: the areas of a frame about to be drawn
+#include "BoxCut.h"
 #endif
 
 namespace lvport {
@@ -249,14 +250,19 @@ static bool fakeFinger(lv_indev_data_t* data) {
 
 static lgfx::LGFX_Device* s_gfx = nullptr;
 static lv_display_t* s_disp = nullptr;
+#ifdef UI_PERF_TEST
+static uint32_t s_flush_us = 0;  // time spent in flushCb (and waiting for it)
+static uint32_t s_copy_us = 0;   // UI_FLUSH_SCAN: putting the picture together, not in s_flush_us
+struct PerfAdd { uint32_t& to; uint32_t t = micros(); ~PerfAdd() { to += micros() - t; } };
+  #define PERF_ADD(to) PerfAdd perf_add{ to }
+#else
+  #define PERF_ADD(to)
+#endif
 #ifdef UI_FLUSH_SCAN
 #include "ScanFlush.h"
 #endif
 #if UI_TOUCH
 static bool s_swallow = false;   // ignore the touch that woke the display until it lifts
-#endif
-#ifdef UI_PERF_TEST
-static uint32_t s_flush_us = 0;  // time spent in flushCb (and waiting for it)
 #endif
 static uint32_t s_flush_n = 0, s_flush_px = 0;   // SOLO_TEST_HOOKS `idle`: areas and pixels sent to the panel
 // -D UI_FLUSH_DMA: the panel fed by DMA in the background from buffers in

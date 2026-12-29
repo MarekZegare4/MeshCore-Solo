@@ -112,7 +112,7 @@ void UITask::mapWheel(bool open) {
   lv_obj_set_pos(s_wheel, x - D / 2, LV_CLAMP(1, y - D / 2, lv_obj_get_height(_map_area) - D - 1));   // whole, over a tall bar too
   lv_obj_set_style_radius(s_wheel, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_bg_color(s_wheel, lv_color_hex(theme::BG), 0);
-  lv_obj_set_style_bg_opa(s_wheel, LV_OPA_90, 0);
+  lv_obj_set_style_bg_opa(s_wheel, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_wheel, 1, 0);
   lv_obj_set_style_border_color(s_wheel, lv_color_hex(theme::ACCENT), 0);
   lv_obj_add_event_cb(s_wheel, gone, LV_EVENT_DELETE, NULL);

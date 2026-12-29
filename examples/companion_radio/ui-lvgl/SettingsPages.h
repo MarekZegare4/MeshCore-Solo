@@ -736,7 +736,7 @@ void UITask::rebuildSoon(void (UITask::*fn)()) {
   if (s_rebuild_t) lv_timer_delete(s_rebuild_t);
   s_rebuild_t = lv_timer_create([](lv_timer_t*) {
     s_rebuild_t = nullptr;
-    if ((uint8_t)s_ui->_screen == s_scr && !lv_display_get_screen_prev(NULL)) (s_ui->*s_fn)();
+    if ((uint8_t)s_ui->_screen == s_scr) (s_ui->*s_fn)();
   }, 150, nullptr);
   lv_timer_set_repeat_count(s_rebuild_t, 1);
 }

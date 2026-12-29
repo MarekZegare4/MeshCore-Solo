@@ -185,6 +185,28 @@ static int s_lp_trail = 0, s_lp_n = 0;
 static bool s_lp_dashed = false;
 static int32_t s_lp_x0 = 0, s_lp_y0 = 0;   // the object's screen origin s_lp was made for
 
+// The corners rounded over the tiles, a page-coloured rim round the map drawn
+// inside it: cut out of the tiles instead (clip_corner), they went through a
+// layer, a third of what the page cost to draw.
+static void onCornersDraw(lv_event_t* e) {
+  static const int W = theme::RADIUS / 2;   // the corner's tip is 0.42 of the radius from its arc
+  lv_layer_t* layer = lv_event_get_layer(e);
+  lv_area_t a;
+  lv_obj_get_coords((lv_obj_t*)lv_event_get_target(e), &a);
+  const lv_area_t was = layer->_clip_area;
+  if (lv_area_intersect(&layer->_clip_area, &was, &a)) {
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.bg_opa = LV_OPA_TRANSP;
+    d.border_color = lv_color_hex(theme::BG);
+    d.border_width = W;
+    d.radius = theme::RADIUS + W;
+    lv_area_increase(&a, W, W);
+    lv_draw_rect(layer, &d, &a);
+  }
+  layer->_clip_area = was;
+}
+
 static void onLinesDraw(lv_event_t* e) {
   if (s_lp_n < 2) return;
   mapstyle::followObj(lv_event_get_current_target_obj(e), s_lp, s_lp_n, s_lp_x0, s_lp_y0);
@@ -479,7 +501,7 @@ void UITask::homeEdit(bool on) {
     if (s_page >= pageCount()) s_page = pageCount() - 1;
   }
   if (_screen == SCR_HOME) buildHome();   // in place
-  else { _fade_next = true; showHome(); }
+  else showHome();
   if (on) { if (!keysUi()) showToast(TR("Drag to move, tap to hide or show")); }   // with keys the line at the bottom says it
 }
 
@@ -526,7 +548,6 @@ void UITask::goHome() {
     if (home::s_page_box) anim::fadeIn(home::s_page_box);
     return;
   }
-  _fade_next = true;   // from a screen: Home dissolves in over it
   showHome();
 }
 
@@ -836,7 +857,7 @@ void UITask::buildHomeMap(lv_obj_t* box) {
   styleSurface(s_area, theme::SURFACE);   // unloaded / missing tiles
   lv_obj_set_size(s_area, LV_PCT(100), LV_PCT(100));
   lv_obj_set_style_radius(s_area, theme::RADIUS, 0);
-  lv_obj_set_style_clip_corner(s_area, true, 0);
+  lv_obj_add_event_cb(s_area, onCornersDraw, LV_EVENT_DRAW_POST_END, nullptr);
   lv_obj_set_scrollable(s_area, false);
   lv_obj_set_style_bg_color(s_area, lv_color_hex(theme::SURFACE_2), LV_STATE_PRESSED);
   lv_obj_add_event_cb(s_area, onTap, LV_EVENT_CLICKED, NULL);

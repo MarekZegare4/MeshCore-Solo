@@ -1,6 +1,6 @@
 #pragma once
 // Light motion for ui-lvgl: screens emerge from the middle, popups and toasts
-// rise and fade in, Home pages slide after a swipe (buttons giving under the
+// rise, Home pages slide after a swipe (buttons giving under the
 // finger is a Theme.h style). Short (under 200 ms) and eased, so nothing waits
 // on them.
 
@@ -11,7 +11,7 @@ namespace anim {
   static const uint32_t PAGE_MS   = 160;   // Home page after a swipe
   static const uint32_t UNLOCK_MS = 260;   // lock screen away
   static const uint32_t SPRING_MS = 200;   // a let-go slider knob back home
-  static const uint32_t FADE_MS   = 280;   // the side button's cross-fade to Home
+  static const uint32_t FADE_MS   = 280;   // content fading up in place (Home's clock, by the side button)
 
   static void setTy(void* o, int32_t v)  { lv_obj_set_style_translate_y((lv_obj_t*)o, v, 0); }
   static void setTx(void* o, int32_t v)  { lv_obj_set_style_translate_x((lv_obj_t*)o, v, 0); }
@@ -33,11 +33,9 @@ namespace anim {
     cb(o, from);   // no frame of the end state before the first tick
   }
 
-  // Rise by dy and fade in (a popup's panel, a toast).
-  static void rise(lv_obj_t* o, int32_t dy = 16, uint32_t ms = POP_MS) {
-    run(o, setTy, dy, 0, ms);
-    run(o, setOpa, LV_OPA_TRANSP, LV_OPA_COVER, ms);
-  }
+  // A popup's panel rises into place. No fade: seen through, it is drawn into a
+  // layer of its own first (3-4 ms a frame on the X2, and the frame late).
+  static void rise(lv_obj_t* o, int32_t dy = 16, uint32_t ms = POP_MS) { run(o, setTy, dy, 0, ms); }
 
   // A popup: the dimmed backdrop fades up to `dim`, its first child (the
   // panel) rises; `done` runs once it's up.

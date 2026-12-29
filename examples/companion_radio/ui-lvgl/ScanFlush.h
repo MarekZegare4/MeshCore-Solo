@@ -22,7 +22,7 @@ static uint16_t* s_pic[2] = {};                  // the panel's memory, line by 
 static uint8_t* s_out[2] = {};                   // what the DMA reads
 static int s_draw = 0;                           // the picture being drawn
 static int s_w = 0, s_h = 0;                     // the screen as held: s_w lines of s_h px
-struct Box { int16_t x1, y1, x2, y2; };          // as held
+using boxcut::Box;                               // as held
 struct Boxes {
   Box b[12];
   int n = 0;
@@ -106,6 +106,7 @@ static bool begin(int w, int h) {
 
 // What was drawn, turned into the picture: two px at a time where they lie so.
 __attribute__((optimize("O2"))) static void take(const lv_area_t* a, const uint8_t* px) {
+  PERF_ADD(s_copy_us);
   const int w = a->x2 - a->x1 + 1, h = a->y2 - a->y1 + 1;
   const uint16_t* src = (const uint16_t*)px + (h - 1) * w;
   uint16_t* line = s_pic[s_draw] + a->x1 * s_h + (s_h - 1 - a->y2);
@@ -121,22 +122,24 @@ __attribute__((optimize("O2"))) static void take(const lv_area_t* a, const uint8
 
 // A frame is about to be drawn: into the picture sent last but one.
 static void frameStart() {
-  for (int i = 0; i < s_going.n; i++) {
-    const Box& b = s_going.b[i];
-    bool again = false;
-    for (uint32_t k = 0; k < s_disp->inv_p && !again; k++) {
-      const lv_area_t& a = s_disp->inv_areas[k];
-      again = !s_disp->inv_area_joined[k] && a.x1 <= b.x1 && a.y1 <= b.y1 && a.x2 >= b.x2 && a.y2 >= b.y2;
-    }
-    if (again) continue;
+  PERF_ADD(s_copy_us);
+  Box drawn[LV_INV_BUF_SIZE];
+  int n = 0;
+  for (uint32_t k = 0; k < s_disp->inv_p; k++) {
+    const lv_area_t& a = s_disp->inv_areas[k];
+    if (!s_disp->inv_area_joined[k]) drawn[n++] = { (int16_t)a.x1, (int16_t)a.y1, (int16_t)a.x2, (int16_t)a.y2 };
+  }
+  auto bring = [](const Box& b) {
     const int x = s_h - 1 - b.y2, w = b.y2 - b.y1 + 1;
     if (w == s_h) memcpy(s_pic[s_draw] + b.x1 * s_h, s_pic[!s_draw] + b.x1 * s_h, (size_t)(b.x2 - b.x1 + 1) * w * 2);
     else for (int y = b.x1; y <= b.x2; y++) memcpy(s_pic[s_draw] + y * s_h + x, s_pic[!s_draw] + y * s_h + x, w * 2);
-  }
+  };
+  for (int i = 0; i < s_going.n; i++) boxcut::outside(s_going.b[i], drawn, n, bring);
 }
 // Drawn: handed over, once the one before has gone.
 static void frameEnd() {
   if (!s_new.n) return;
+  PERF_ADD(s_flush_us);
   xSemaphoreTake(s_free, portMAX_DELAY);
   s_going = s_new;
   s_new.n = 0;

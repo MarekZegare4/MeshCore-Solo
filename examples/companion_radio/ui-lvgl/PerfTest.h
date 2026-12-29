@@ -102,6 +102,7 @@ extern "C" void __wrap_lv_draw_sw_blend(lv_draw_task_t* t, const lv_draw_sw_blen
 // walk through the screens. -D PERF_LISTS times the long lists (opened until
 // all is in, scrolled, refreshed); -D PERF_LIST_MUL fills New message's
 // with the few contacts there are, repeated up to 256.
+// -D PERF_LAYERS: only what see-through and clipped things cost (PerfLayers.h).
 // -D PERF_KEEP_USB leaves the USB popup up;
 // -D PERF_WRAP_TEXT plus -Wl,--wrap= of lv_text_get_size_attributes,
 // lv_layout_apply, lv_obj_get_style_prop_internal and lv_obj_send_event adds
@@ -329,6 +330,17 @@ static void perfControls(const char* tag, void (*fill_flush)()) {
 // From loop(): walks through the screens by itself and prints how long each
 // display refresh took during the transition that followed (render+flush).
 void UITask::perfWalk() {
+#ifdef PERF_LAYERS
+  static uint32_t again = 20000;
+  if (millis() < again) return;
+  again = millis() + 15000;
+  lv_display_trigger_activity(NULL);
+  unlockScreen();
+  usbTap(false);
+  lv_timer_handler();
+  perfLayers();
+  return;
+#endif
   {
     static uint32_t next = 15000, sum_us = 0, max_us = 0, frames = 0, t0 = 0;
     static uint32_t last_pass_us = 0, max_gap_us = 0;   // the longest the loop was away (a blocked UI)

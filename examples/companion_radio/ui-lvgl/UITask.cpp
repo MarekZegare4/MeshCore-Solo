@@ -1464,7 +1464,7 @@ void UITask::fillStep() {
 void UITask::fillTick() {
   // Not while the screen moves in: its frames came a budget apart (Nodes,
   // 57 rows: 33 ms a frame, up to 65). What it shows first is built already.
-  if (!s_fill_n || (_body && lv_anim_get(_body, NULL)) || lv_display_get_screen_prev(NULL)) return;
+  if (!s_fill_n || (_body && lv_anim_get(_body, NULL))) return;
   uint32_t t0 = micros();
   while (s_fill_n) {
     fillStep();
@@ -1627,15 +1627,9 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   textfit::copy(_shown_title, sizeof(_shown_title), title ? title : "");
   _scr = scr;
   if (!same) crashlog::note("scr %d %.14s", (int)_screen, title ? title : "");
-  if (_fade_next && prev && !_asleep && prev == lv_screen_active()) {
-    // A cross-fade: the new screen dissolves in over the old one, deleted after.
-    lv_screen_load_anim(scr, LV_SCREEN_LOAD_ANIM_FADE_IN, anim::FADE_MS, 0, true);
-  } else {
-    lv_screen_load(scr);
-    if (prev) lvport::deleteLater(prev);   // this usually runs from one of its own widgets
-    if (prev && !same && !_asleep) anim::screenIn(body, backward);
-  }
-  _fade_next = false;
+  lv_screen_load(scr);
+  if (prev) lvport::deleteLater(prev);   // this usually runs from one of its own widgets
+  if (prev && !same && !_asleep) anim::screenIn(body, backward);
   statusBarSync();
   refreshStatusBar();   // the title bar's time and battery
   return body;
@@ -1711,9 +1705,8 @@ void UITask::back() {
     case SCR_SETTINGS_NAV:   // the map's options go back to the map
       if (_settings_page == settings::PG_NAV && s_opts_from_map) {
         // The map as it was left -- its mode and view, Map tools over it,
-        // scrolled where it was -- dissolving in over the page.
+        // scrolled where it was.
         const bool tools = s_nav_section >= 0;
-        _fade_next = true;
         showMap(false);
         if (tools) navToolsPopup(true);
       } else if (_settings_page == settings::PG_RADIO) {
@@ -1901,6 +1894,7 @@ bool UITask::showScreenNamed(const char* name) {
 #include "OtaScreen.h"
 #include "CoverageUpload.h"
 #include "StorageScreen.h"
+#include "PerfLayers.h"   // -D PERF_LAYERS only
 #if FEAT_SD_BACKUP
 #include "BackupScreen.h"
 #endif

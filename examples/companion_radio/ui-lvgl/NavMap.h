@@ -381,6 +381,8 @@ void UITask::buildNavControls(lv_obj_t* body) {
   lv_obj_set_hidden(_nav_avg_pill, true);
   _nav_rec = mapPill(mapview::s_going, "");   // trail recording / live share running, over the download
   lv_label_set_recolor(_nav_rec, true);
+  lv_obj_set_style_max_width(_nav_rec, mapview::GOING_W, 0);   // both at once, in Polish: a second line
+  lv_obj_set_style_text_align(_nav_rec, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_move_to_index(_nav_rec, 0);
   lv_obj_set_hidden(_nav_rec, true);
   _next_nav_bar.in(0);
