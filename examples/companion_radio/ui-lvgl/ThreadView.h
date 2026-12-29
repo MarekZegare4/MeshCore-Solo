@@ -207,6 +207,7 @@ void UITask::buildThread() {
     _keyboard = kb::create(body, _prefs);   // phone-style, scripts from prefs, hold for accents (Keyboard.h)
     lv_obj_set_size(_keyboard, LV_PCT(100), kb::height());
     lv_keyboard_set_textarea(_keyboard, _compose_ta);
+    kb::suggestIn(_keyboard);
     fieldFocus(_compose_ta, false);   // until the keyboard is up
     if (keysUi()) msgtext::placeholders(&sensors, board.getMCUTemperature(), [](const char* ph, void* ta) { kb::padWord((lv_obj_t*)ta, ph); }, _compose_ta);
     lv_obj_add_event_cb(_keyboard, onKeyboard, LV_EVENT_READY, _keyboard);
@@ -826,7 +827,8 @@ void UITask::sendFromCompose() {
   char text[MSG_TEXT_BUF];
   msgtext::expandOutgoing(typed, text, sizeof(text), _prefs);   // {loc}, {time}, ... (MessageText.h)
   if (composeLen(typed) > composeLimit()) { showToast(TR("Too long")); return; }   // the count beside the field says by how much
-  if (!sendThreadText(text)) return;
+  for (size_t k = strlen(text); k && text[k - 1] == ' '; ) text[--k] = '\0';   // the one a word offered came with
+  if (!text[0] || !sendThreadText(text)) return;
   lv_textarea_set_text(_compose_ta, "");
   setKeyboardVisible(false);
   refreshThread();

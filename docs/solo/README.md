@@ -89,6 +89,9 @@ The FM radio and the Spectrum read the LR2021's raw samples the way
 The weather balloons' frames are read after
 [bazjo's description of the RS41](https://github.com/bazjo/RS41_Decoding).
 
+The words the keyboard offers are counted from the sentences of
+[Tatoeba](https://tatoeba.org)'s contributors ([CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/)).
+
 The coverage map is [MatterMap](https://mattermeshos.com/coverage/) by Andrea
 Quartararo ([MatterMesh OS](https://mattermeshos.com)).
 

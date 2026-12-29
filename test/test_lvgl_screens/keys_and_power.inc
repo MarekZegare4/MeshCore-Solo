@@ -670,6 +670,56 @@ TEST(LvglKeysUi, FieldsAboveTheLetters) {
   });
 }
 
+// The words offered over the keys (ui-lvgl/Suggest.h): Up from the top row to
+// them, OK puts one in with a space.
+TEST(LvglKeysUi, WordsOffered) {
+  for (bool polish : { false, true }) {
+    with(polish ? "keys ui words pl" : "keys ui words", [&] {
+      const std::string pre = polish ? "k-pl-" : "k-";
+      inPolish(polish);
+      sim_keys_ui(1);
+      FakeNode ann(431, "Grzegorz");
+      ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+      openScreen("contacts");
+      goTo("Grzegorz");
+      key(OK);
+      ASSERT_EQ(screen(), "thread");
+      pass(300, 20);
+      key(OK);
+      pass(300, 20);
+      auto is = [](const std::string& t) { EXPECT_EQ(cli("compose"), "> " + t); };
+      auto type = [](const char* letters) { for (const char* c = letters; *c; c++) { goToKey(std::string(1, *c).c_str()); key(OK); } };
+      type(polish ? "bard" : "wai");
+      pass(200, 20);
+      shot((pre + "words").c_str());
+      const std::string first = polish ? "bardzo" : "waiting";
+      EXPECT_EQ(split(hook("words"), '|')[0], first);
+      key(UP);
+      if (polish) key(UP);                      // from the second row
+      key(RIGHT); key(LEFT);
+      shot((pre + "words-on").c_str());
+      key(OK);
+      is(polish ? "bardzo " : "waiting ");
+      goToKey(".");
+      key(OK);
+      is(polish ? "bardzo." : "waiting.");      // the space goes where it belongs
+      EXPECT_EQ(hook("words"), "");
+      cli("compose ");
+      type("grz");                              // a name, with its capital
+      pass(200, 20);
+      EXPECT_NE(hook("words").find("Grzegorz"), std::string::npos) << hook("words");
+      shot((pre + "words-name").c_str());
+      cli(polish ? "compose dzien" : "compose the wea");
+      pass(200, 20);
+      shot((pre + "words-more").c_str());
+      goToKey("n"); key(OK, 700);               // the accents, over the words
+      shot((pre + "words-accents").c_str());
+      key(RETURN);
+      cli("set keyboard.words Off");
+    });
+  }
+}
+
 // Messages in tabs (ui-lvgl/ChatTabs.h): the newest first, what is new apart.
 TEST(LvglKeysUi, MessageTabs) {
   for (bool polish : { false, true }) {
@@ -1388,4 +1438,52 @@ TEST(LvglMap, HeadingUp) {
     shot((pre + "area").c_str());
     cli("fakegps off");
   });
+}
+
+// The same under a finger: the row over the keys, a tap puts the word in.
+TEST(LvglScreens, WordsOffered) {
+  for (bool polish : { false, true }) {
+    with(polish ? "words pl" : "words", [&] {
+      const std::string pre = polish ? "w-pl-" : "w-";
+      inPolish(polish);
+      sim_keys_ui(0);
+      FakeNode ann(431, "Ann");
+      ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+      ann.dm("Are you coming?");
+      pass(3000, 50);
+      openScreen("chats");
+      tap("Ann");
+      pass(400, 20);
+      ASSERT_EQ(screen(), "thread");
+      tapAt(180, 222);                         // the field
+      pass(600, 20);
+      shot((pre + "empty").c_str());
+      cli(polish ? "compose juz prz" : "compose I am wai");
+      pass(200, 20);
+      shot((pre + "offered").c_str());
+      const std::string word = split(hook("words"), '|')[0];
+      tapKey(word.c_str());
+      pass(200, 20);
+      EXPECT_EQ(cli("compose"), std::string(polish ? "> juz " : "> I am ") + word + " ");
+      shot((pre + "in").c_str());
+      openScreen("quick");
+      pass(300, 20);
+      tap("OK");
+      pass(600, 20);
+      tapKey(LV_SYMBOL_BACKSPACE); tapKey(LV_SYMBOL_BACKSPACE);
+      tapKey("w"); tapKey("i");
+      pass(200, 20);
+      shot((pre + "quick").c_str());
+      for (const char* page : { "bot", "sos" }) {   // a field in a titled popup, its placeholders under it
+        openScreen(page);
+        pass(300, 20);
+        tap(page[0] == 'b' ? polish ? "Odpowiedź" : "Reply" : polish ? "Wiadomość" : "Message");
+        pass(600, 20);
+        tapKey("w"); tapKey("i");
+        pass(200, 20);
+        EXPECT_NE(hook("words"), "");
+        shot((pre + page).c_str());
+      }
+    });
+  }
 }

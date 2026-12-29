@@ -160,6 +160,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE int sim_buzzer_get_volume() { return s_ui ? (int
 #include "Options.h"
 static lv_obj_t* s_hdr_grip = nullptr;   // on a title bar with options under it
 static void toOptions(lv_obj_t* o, bool choice, const char* name) { options::add(o, choice, name); }
+#include "../ui-core/OwnWords.h"
+#include "Suggest.h"
 #include "KeyPad.h"
 #include "KeyGrid.h"
 

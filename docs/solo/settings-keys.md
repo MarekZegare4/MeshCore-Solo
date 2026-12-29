@@ -242,6 +242,7 @@ take language packs](./hardware.md#features-only-some-boards-have).
 | `display.theme` | Theme | `Dark`, `Light`; restarts the device | Wio Tracker L2 |
 | `display.accent` | Accent colour | `Amber`, `Orange`, `Coral`, `Violet`, `Cyan`, `Lime` | Wio Tracker L2 |
 | `keyboard.type` | Type | `ABC`, `T9` | not the Wio Tracker L2; on the MeshPager X2 `QWERTY`, `Two presses` |
+| `keyboard.words` | Suggestions | `Auto`, `Off`, `English`, `Polski` | Wio Tracker L2, MeshPager X2 |
 | `keyboard.alphabet` | Alphabet | `Latin`, `Cyrillic`, `Greek` |  |
 | `keyboard.additional` | Additional | `Latin`, `Cyrillic`, `Greek` |  |
 | `keyboard.cardkb` | CardKB | `Full`, `Compact` | with a CardKB connector |

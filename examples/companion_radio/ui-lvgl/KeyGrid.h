@@ -22,13 +22,15 @@ static const char* const GRID_ROWS[L_COUNT][3] = {   // the letters' ends filled
   { "", "?", ",." }, { "", "?", ",." }, { "", "", "." }, { "", "", "." }, { "?", "!", ",." }, { "?", "!", ",." }, { "", "", "" }, { "", "", "" },
 };
 static const char* const GRID_SYM3[2][10] = { { ".",",","?","!","'","#","%","+","=","_" }, { "*","…","«","»","–",".",",","?","!","'" } };
-static const int GRID_HINT_H = 18;
+static const int GRID_HINT_H = 20;
 static const uint32_t GRID_HOLD_MS = 450, GRID_REPEAT_AFTER_MS = 320, GRID_REPEAT_MS = 85;
 
 struct Grid { lv_obj_t *kbd, *hint, *side, *space, *lock; };   // the last two: a line on the space bar, one under shift while it is locked
 static PSRAM_BSS Grid s_grids[4];              // a page's own and a popup's over it
 static Grid* s_g = &s_grids[0];
 static int s_grid_row = 1, s_grid_x = 9;       // where the arrows are: the row, the middle of the key in half columns
+static const int GRID_SUGGEST = -1;            // ... the row over the keys: the words offered (Suggest.h)
+static int s_grid_from_row = 1, s_grid_from_x = 9;   // the key they came there from
 static lv_obj_t* s_grid_pop = nullptr;         // the accents, or the field's words
 static bool s_grid_words = false;
 static int s_grid_pop_n = 0, s_grid_pop_cols = 0, s_grid_pop_at = 0;
@@ -80,9 +82,21 @@ static void gridMap(uint8_t l) {
   m[n] = "";
 }
 
+// The word offered under the arrows.
+static int gridWord() { return LV_CLAMP(0, s_grid_x * s_offer.n / 20, s_offer.n - 1); }
+
 // The key the arrows are on lit, and what holding OK there brings.
 static void gridPlace(lv_obj_t* kbd) {
   GridKey k;
+  const bool offered = sugShown(kbd);
+  if (s_grid_row == GRID_SUGGEST && !offered) { s_grid_row = s_grid_from_row; s_grid_x = s_grid_from_x; }
+  if (offered) {
+    const bool there = s_grid_row == GRID_SUGGEST;
+    lv_buttonmatrix_set_selected_button(sugOf(kbd)->row, there ? gridWord() : LV_BUTTONMATRIX_BUTTON_NONE);
+    lv_obj_set_hidden(sugOf(kbd)->row, s_grid_pop != nullptr);   // the accents say how to leave them
+    if (s_g->hint && s_g->kbd == kbd) for (lv_obj_t* l : { s_g->hint, s_g->side }) lv_obj_set_hidden(l, !s_grid_pop);
+    if (there) { lv_buttonmatrix_set_selected_button(kbd, LV_BUTTONMATRIX_BUTTON_NONE); return; }
+  } else if (s_g->hint && s_g->kbd == kbd) for (lv_obj_t* l : { s_g->hint, s_g->side }) lv_obj_set_hidden(l, false);
   if (!gridKey(s_grid_row, s_grid_x, -1, k) && !gridKey(s_grid_row, 1, -1, k)) return;
   lv_buttonmatrix_set_selected_button(kbd, k.id);
   if (!s_g->hint || s_g->kbd != kbd) return;
@@ -131,6 +145,11 @@ static void gridLook(lv_obj_t* m) {
   lv_obj_set_style_radius(m, theme::RADIUS_SM, LV_PART_ITEMS);
   lv_obj_set_style_shadow_width(m, 0, LV_PART_ITEMS);
   lv_obj_add_state(m, LV_STATE_FOCUS_KEY);
+}
+
+static void gridSuggest(lv_obj_t* row) {
+  gridLook(row);
+  lv_obj_set_style_bg_color(row, lv_color_hex(theme::mix(theme::TEXT, theme::SURFACE_2, 32)), theme::partState(LV_PART_ITEMS, LV_STATE_FOCUS_KEY));
 }
 
 static void gridBuild(lv_obj_t* kbd) {
@@ -274,6 +293,14 @@ static void gridMove(uint8_t key) {
     return;
   }
   const int rows = gridRows();
+  if (s_grid_row == GRID_SUGGEST) {
+    if (key & (PAD_LEFT | PAD_RIGHT)) {
+      const int i = (gridWord() + (key == PAD_LEFT ? s_offer.n - 1 : 1)) % s_offer.n;
+      s_grid_x = (2 * i + 1) * 10 / s_offer.n;
+    } else s_grid_row = key == PAD_UP ? rows - 1 : 0;
+    gridPlace(s_g->kbd);
+    return;
+  }
   GridKey k;
   if (!gridKey(s_grid_row, s_grid_x, -1, k)) return;
   if (key & (PAD_LEFT | PAD_RIGHT)) {
@@ -287,6 +314,11 @@ static void gridMove(uint8_t key) {
       gridKey(0, 0, key == PAD_LEFT ? last : first, to);
     }
     s_grid_x = 2 * to.from + to.width;
+  } else if (sugShown(s_g->kbd) && s_grid_row == (key == PAD_UP ? 0 : rows - 1)) {
+    s_grid_from_row = s_grid_row;
+    s_grid_from_x = s_grid_x;
+    s_grid_row = GRID_SUGGEST;
+    s_grid_x = 0;   // the likeliest
   } else s_grid_row = (s_grid_row + (key == PAD_UP ? rows - 1 : 1)) % rows;   // the column stays, through a wide key too
   gridPlace(s_g->kbd);
 }
@@ -331,7 +363,7 @@ static void gridKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now, bool 
       key = 0;
       return;
     }
-    if (s_grid_pop) return;
+    if (s_grid_pop || s_grid_row == GRID_SUGGEST) { done = s_grid_pop; return; }   // a word is typed when let go of
     const char* t = on ? keyText(s_layout, k.id) : "";
     if (!strcmp(t, KB_SH)) { if (!isUpper(s_layout)) apply(kbd, s_layout ^ 1); s_caps = true; gridPlace(kbd); }
     else if (on && !gridOffer(k)) {
@@ -344,6 +376,7 @@ static void gridKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now, bool 
   const uint8_t was = key;
   key = 0;
   if (done) return;
+  if (was == PAD_OK && !s_grid_pop && s_grid_row == GRID_SUGGEST) { sugPick(kbd, gridWord()); return; }
   if (was == PAD_OK) {
     if (s_grid_pop) gridPopPick();
     else if (on) gridPress(k);

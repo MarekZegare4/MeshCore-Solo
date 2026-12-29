@@ -448,6 +448,7 @@ static void sanitize(NodePrefs& p) {
   if (p.keyboard_alt_alphabet >= NodePrefs::KB_ALPHABET_COUNT) p.keyboard_alt_alphabet = 0;
   if (p.keyboard_main_alphabet >= NodePrefs::KB_ALPHABET_COUNT) p.keyboard_main_alphabet = 0;
   flag(p.keyboard_cardkb_compact, 0);
+  if (p.keyboard_words >= kbd::WORDS_SETTINGS) p.keyboard_words = kbd::WORDS_AUTO;
   if (p.keyboard_alt_letters >= kbd::ALT_SETTING_COUNT) p.keyboard_alt_letters = kbd::ALT_AUTO;
   if (p.keyboard_cyrillic >= kbd::CYR_LAYOUT_COUNT) p.keyboard_cyrillic = kbd::CYR_RUSSIAN;
   flag(p.bot_commands_enabled, 0);

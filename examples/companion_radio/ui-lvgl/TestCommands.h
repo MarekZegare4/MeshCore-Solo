@@ -228,6 +228,12 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "> %s", lv_textarea_get_text(_compose_ta));
     return true;
   }
+  // "words": those offered over the keyboard, "> <one>|<two>|<three>".
+  if (!strcmp(command, "words")) {
+    size_t at = snprintf(reply, n, "> ");
+    for (int i = 0; i < kb::s_offer.n && at < n; i++) at += snprintf(reply + at, n - at, "%s%s", i ? "|" : "", kb::s_offer.w[i]);
+    return true;
+  }
   // "shot": a screenshot to the card, as the quick panel's; "> <the toast it left>".
   if (!strcmp(command, "shot")) {
     takeScreenshot();

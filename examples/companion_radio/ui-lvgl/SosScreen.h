@@ -402,6 +402,7 @@ void UITask::sosRow(int row) {
   if (row == R_ACK || row == R_MSG) {
     TextEntry te = { row == R_ACK ? TR("ACK word") : TR("Message"), onSosTextKb };
     te.text = row == R_ACK ? p->sos_ack : p->sos_msg;
+    te.words = row == R_MSG;
     te.max_bytes = (row == R_ACK ? sizeof(p->sos_ack) : sizeof(p->sos_msg)) - 1;
     te.hint = row == R_ACK ? TR("e.g. ACK") : TR("{loc} {alt} {time} blood group 0+");
     lv_obj_t* panel = navTextEntry(te);

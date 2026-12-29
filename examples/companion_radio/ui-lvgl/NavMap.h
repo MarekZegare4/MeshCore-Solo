@@ -878,7 +878,7 @@ lv_obj_t* UITask::navTextEntry(const TextEntry& t) {
     _nav_ta = textField(panel, t.hint);
   } else {
     panel = navPopupPanel(t.title, false);
-    lv_obj_align(panel, LV_ALIGN_TOP_MID, 0, theme::STATUS_H + 4);   // above the keyboard
+    lv_obj_align(panel, LV_ALIGN_TOP_MID, 0, t.words ? 4 : theme::STATUS_H + 4);   // above the keyboard, taller by the words offered
     _nav_ta = textField(panel, t.hint);
   }
   if (t.password) lv_textarea_set_password_mode(_nav_ta, true);
@@ -889,6 +889,7 @@ lv_obj_t* UITask::navTextEntry(const TextEntry& t) {
   lv_obj_set_size(_nav_kb, LV_PCT(100), kb::height());
   lv_obj_align(_nav_kb, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_keyboard_set_textarea(_nav_kb, _nav_ta);   // focuses the field: the cursor
+  if (t.words) kb::suggestIn(_nav_kb);
   if (t.symbols) kb::apply(_nav_kb, kb::L_SYM);
   lv_obj_add_event_cb(_nav_kb, t.done, LV_EVENT_READY, NULL);
   lv_obj_add_event_cb(_nav_kb, t.done, LV_EVENT_CANCEL, NULL);

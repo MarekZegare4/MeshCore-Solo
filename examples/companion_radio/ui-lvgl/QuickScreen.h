@@ -141,6 +141,7 @@ void UITask::quickEdit(int slot) {
   t.hint = ph;
   t.text = msgtext::quick(_prefs, slot);
   t.max_bytes = msgtext::QUICK_LEN - 1;
+  t.words = true;
   t.bare = true;
   lv_obj_t* overlay = navTextEntry(t);
   if (keysUi()) { for (int i = 0; i < s_ph_n; i++) kb::padWord(_nav_ta, s_ph[i]); return; }

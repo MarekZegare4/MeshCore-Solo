@@ -55,6 +55,7 @@ build flag it needs.
 | Path of a message | Path list | same | same | same | path diagram on the card |
 | Quick messages, placeholders | yes | yes | yes | yes | yes |
 | Bytes left while typing | yes | yes | yes | yes | yes |
+| Words offered while typing (`ui-core/WordSuggest.h`) | not yet | not yet | not yet | not yet | yes |
 | Keyboard | letter grid or T9 | same | same, taller keys | same, taller keys | phone-style touch |
 | Cursor mode | yes | yes | yes | yes | — (touch places the cursor) |
 | Accents | Hold Enter on the letter | same | same | same | hold the key |

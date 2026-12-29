@@ -344,6 +344,12 @@ static void optKbType(uint8_t v, char* b, int n, const NodePrefs&) { textfit::co
 #else
 static void optKbType(uint8_t v, char* b, int n, const NodePrefs&) { snprintf(b, n, "%s", v ? "T9" : "ABC"); }
 #endif
+#if defined(LV_CONF_INCLUDE_SIMPLE)
+static void optWords(uint8_t v, char* b, int n, const NodePrefs&) {
+  static const char* const L[kbd::WORDS_SETTINGS] = { TRN("Auto"), TRN("Off"), "English", "Polski" };
+  textfit::copy(b, n, i18n::tr(L[v < kbd::WORDS_SETTINGS ? v : 0]));
+}
+#endif
 static void optAlphabet(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, i18n::tr(NodePrefs::keyboardAlphabetLabel(v))); }
 #if defined(CARDKB_I2C)   // the CardKB only: a built-in keyboard is always Compact (KB_BUILTIN_KEYBOARD)
 static void optCardKb(uint8_t v, char* b, int n, const NodePrefs&) { textfit::copy(b, n, v ? TR("Compact") : TR("Full")); }
@@ -640,6 +646,9 @@ static const Setting ALL[] = {
   IDX("Type", "Every letter, or a group and a letter in it", SEC_KEYBOARD, keyboard_type, 2, optKbType, nullptr),
 #elif !defined(LV_CONF_INCLUDE_SIMPLE)   // a touch keyboard has no T9
   IDX("Type", "Letters in a row, or T9", SEC_KEYBOARD, keyboard_type, 2, optKbType, nullptr),
+#endif
+#if defined(LV_CONF_INCLUDE_SIMPLE)
+  IDX("Suggestions", "Words offered as you write a message; Auto: in the menus' language", SEC_KEYBOARD, keyboard_words, kbd::WORDS_SETTINGS, optWords, nullptr),
 #endif
   IDX("Alphabet", nullptr, SEC_KEYBOARD, keyboard_main_alphabet, NodePrefs::KB_ALPHABET_COUNT, optAlphabet, nullptr),
   IDX("Additional", "The same as Alphabet: none", SEC_KEYBOARD, keyboard_alt_alphabet, NodePrefs::KB_ALPHABET_COUNT,

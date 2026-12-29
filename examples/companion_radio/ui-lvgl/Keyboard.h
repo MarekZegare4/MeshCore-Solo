@@ -178,6 +178,9 @@ static void padUse(lv_obj_t* kbd, uint8_t page);
 static void gridBuild(lv_obj_t* kbd);  // KeyGrid.h: the other way, this keyboard's keys walked over
 static void gridMap(uint8_t layout);
 static void gridPlace(lv_obj_t* kbd);
+static void gridSuggest(lv_obj_t* row);
+static void sugRefresh(lv_obj_t* kbd);   // Suggest.h: words offered over the keys
+static void sugBeforeKey(lv_obj_t* kbd, const char* key);
 static bool padWanted() { return keysUi() && s_prefs && s_prefs->keyboard_type; }   // Settings > Keyboard > Type
 static int height() { return keysUi() ? 146 : 124; }
 
@@ -478,12 +481,14 @@ static void onEvent(lv_event_t* e) {
     apply(kbd, s_script * 2);
     return;
   }
+  sugBeforeKey(kbd, t);
   lv_keyboard_def_event_cb(e);    // type the character / backspace / OK
   // OK and hide put the keyboard (and the field's cursor) away themselves
   const bool closes = strcmp(t, KB_OK) == 0 || strcmp(t, KB_HIDE) == 0;
   lv_obj_t* ta = lv_keyboard_get_textarea(kbd);
   if (ta && !closes && !lv_obj_is_hidden(kbd)) keepCursor(ta);
   if (strcmp(t, KB_BS) != 0) releaseShift(kbd);
+  if (!closes) sugRefresh(kbd);   // the cursor moved, too
 }
 
 static void onDelete(lv_event_t* e) { (void)e; closePopup(); s_popup_kbd = nullptr; }

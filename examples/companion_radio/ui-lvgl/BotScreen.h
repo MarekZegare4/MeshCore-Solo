@@ -254,6 +254,7 @@ void UITask::botRow(int row) {
     TextEntry te = { i18n::tr(r.label), onBotTextKb };
     te.text = t;
     te.max_bytes = cap - 1;
+    te.words = reply;
     te.hint = botcfg::isTrigger(r.kind) ? TR("e.g. !hi, or * for any message") : TR("Reply text");
     lv_obj_t* panel = navTextEntry(te);
     if (reply) {

@@ -166,6 +166,15 @@ types them too: [Cyrillic and Greek on Latin keys](./hardware.md#cyrillic-and-gr
 > symbols; **#+=** there opens a second page with brackets `[ ] { } < >`,
 > `` \ | ~ ^ ` $ `` and a few more (`£ ¥ § ° ± × ÷ • … « » –`).
 
+On the Wio Tracker L2 and the MeshPager X2 up to three **words are offered**
+over the keys as you write a message, a quick message or a reply of the bot's:
+tap one, or on the X2 go **Up** from the top row and press **OK**. Plain
+letters are enough: "dzie" offers "dzień". The words are the common ones of
+the menus' language, English or Polish (another: Settings › Keyboard ›
+Suggestions, where they can also be turned off), and your own: names of
+contacts and channels, and words from messages you sent that are still in
+memory. Nothing is stored for it, and nothing leaves the device.
+
 ## Channels
 
 **Hold Enter** on a channel for its options:

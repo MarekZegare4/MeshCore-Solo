@@ -169,6 +169,9 @@ static inline void altLetters(uint8_t resolved, char key, char* out, size_t out_
   }
 }
 
+// NodePrefs::keyboard_words: the words offered while writing (WordSuggest.h).
+enum : uint8_t { WORDS_AUTO, WORDS_OFF, WORDS_ENGLISH, WORDS_POLISH, WORDS_SETTINGS };   // auto: the interface's language
+
 // ── UTF-8 ────────────────────────────────────────────────────────────────────
 static inline uint32_t decode(const uint8_t*& p) {
   uint32_t c = *p++;

@@ -49,6 +49,7 @@ struct TextEntry {
   size_t max_bytes = 0;             // UTF-8 bytes the field takes; 0 = no limit
   bool password = false;
   const char* accepted = nullptr;   // only these characters (lv_textarea_set_accepted_chars)
+  bool words = false;               // a message: words are offered (Suggest.h)
   bool symbols = false;             // open on the digits / symbols page
   bool bare = false;                // no titled panel: the field straight on the dim, for the caller to add rows under it (returns the overlay)
 };
@@ -566,6 +567,7 @@ public:
   void statusBarSync();   // up or hidden, by the screen's title bar (UITask.cpp)
 
   void keepTrail();   // before the device goes off or restarts
+  void ownWords();    // gathered for the words offered (Suggest.h)
 #if HAS_SDR
   void sdrStop();     // the receiver's screens give the radio back (SdrScreen.h)
 #endif
