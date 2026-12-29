@@ -109,6 +109,7 @@ void UITask::quickInsert(int ph) {
 
 void UITask::showQuickMsgs() {
   navClosePopup();
+  _quick_from_thread = _screen == SCR_THREAD;
   _screen = SCR_QUICK;
   buildQuickMsgs();
 }

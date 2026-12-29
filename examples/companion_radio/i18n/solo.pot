@@ -146,7 +146,7 @@ msgid "0-hop"
 msgstr ""
 
 #: examples/companion_radio/NodePrefs.h:835
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:187
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:188
 #: examples/companion_radio/ui-lvgl/SosScreen.h:42
 msgid "Flood"
 msgstr ""
@@ -362,7 +362,7 @@ msgid "Home pages"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BackupFile.h:46
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:118
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:119
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:503
 msgid "Quick messages"
 msgstr ""
@@ -2405,7 +2405,7 @@ msgstr ""
 #: examples/companion_radio/ui-core/SettingsSchema.h:58
 #: examples/companion_radio/ui-lvgl/MapScreen.h:351
 #: examples/companion_radio/ui-lvgl/QuickPanel.h:322
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:178
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:179
 #: examples/companion_radio/ui-lvgl/SosScreen.h:361
 #: examples/companion_radio/ui-new/NearbyScreen.h:1293
 #: examples/companion_radio/ui-new/SosScreen.h:43
@@ -3255,7 +3255,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/NavMap.h:1212
 #: examples/companion_radio/ui-lvgl/NavMap.h:1521
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:166
-#: examples/companion_radio/ui-lvgl/ThreadView.h:437
+#: examples/companion_radio/ui-lvgl/ThreadView.h:441
 #: examples/companion_radio/ui-lvgl/WifiScreen.h:132
 #: examples/companion_radio/ui-new/ChannelsView.h:139
 #: examples/companion_radio/ui-new/ChannelsView.h:139
@@ -3280,7 +3280,7 @@ msgid "Frequency out of range"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:379
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:123
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:124
 #: examples/companion_radio/ui-new/SettingsScreen.h:588
 msgid "(empty)"
 msgstr ""
@@ -3309,7 +3309,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/AdminScreen.h:394
 #: examples/companion_radio/ui-lvgl/NeighboursView.h:85
 #: examples/companion_radio/ui-lvgl/NodesView.h:290
-#: examples/companion_radio/ui-lvgl/ThreadView.h:812
+#: examples/companion_radio/ui-lvgl/ThreadView.h:816
 #: examples/companion_radio/ui-new/AdminScreen.h:152
 #: examples/companion_radio/ui-new/MessagesScreen.h:807
 #: examples/companion_radio/ui-new/NearbyScreen.h:109
@@ -4274,7 +4274,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/NodesView.h:354
 #: examples/companion_radio/ui-lvgl/SosScreen.h:356
 #: examples/companion_radio/ui-lvgl/SosScreen.h:403
-#: examples/companion_radio/ui-lvgl/ThreadView.h:187
+#: examples/companion_radio/ui-lvgl/ThreadView.h:191
 #: examples/companion_radio/ui-new/SosScreen.h:41
 #: examples/companion_radio/ui-new/SosScreen.h:169
 msgid "Message"
@@ -4913,6 +4913,14 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:245
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:530
 msgid "battery"
+msgstr ""
+
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:245
+msgid "USB, charging"
+msgstr ""
+
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:245
+msgid "USB, charged"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:254
@@ -5789,7 +5797,7 @@ msgstr ""
 msgid "tune"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:733
+#: examples/companion_radio/ui-lvgl/KeyNav.h:736
 #: examples/companion_radio/ui-lvgl/UITask.cpp:464
 msgid "CLI rescue on the USB serial"
 msgstr ""
@@ -6351,7 +6359,7 @@ msgid "Waypoint"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:910
-#: examples/companion_radio/ui-lvgl/ThreadView.h:436
+#: examples/companion_radio/ui-lvgl/ThreadView.h:440
 msgid "Go"
 msgstr ""
 
@@ -6366,7 +6374,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/NavMap.h:982
 #: examples/companion_radio/ui-lvgl/NavMap.h:1888
 #: examples/companion_radio/ui-lvgl/NodesView.h:562
-#: examples/companion_radio/ui-lvgl/ThreadView.h:481
+#: examples/companion_radio/ui-lvgl/ThreadView.h:485
 #: examples/companion_radio/ui-lvgl/WifiScreen.h:309
 #, c-format
 msgid "Saved %s"
@@ -7268,7 +7276,7 @@ msgid "Connected"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/QuickPanel.h:309
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:206
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:207
 #: examples/companion_radio/ui-new/HomeScreen.h:358
 msgid "Bluetooth"
 msgstr ""
@@ -7352,57 +7360,57 @@ msgstr ""
 msgid "Edit quick messages"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:127
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:128
 msgid "Sent from a chat's \"+\"; placeholders are filled in."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:138
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:139
 #, c-format
 msgid "Quick message %d (empty clears it)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:161
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:162
 msgid "Quick message saved"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:161
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:162
 msgid "Quick message cleared"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:185
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:186
 msgid "SEND NOW"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:186
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:187
 msgid "Zero hop"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:186
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:187
 msgid "Direct range only"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:187
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:188
 msgid "Across the mesh"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:195
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:196
 #: examples/companion_radio/ui-new/HomeScreen.h:482
 msgid "Advert failed"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:195
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:196
 msgid "Flood advert sent"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:195
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:196
 msgid "Zero-hop advert sent"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:216
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:217
 msgid "Bluetooth off - USB still works"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/QuickScreen.h:224
+#: examples/companion_radio/ui-lvgl/QuickScreen.h:225
 msgid "All marked read"
 msgstr ""
 
@@ -8905,32 +8913,32 @@ msgstr ""
 msgid "Lime"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ThreadView.h:138
+#: examples/companion_radio/ui-lvgl/ThreadView.h:142
 #, c-format
 msgid "Channel %d"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ThreadView.h:148
+#: examples/companion_radio/ui-lvgl/ThreadView.h:152
 msgid "Conversation options"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ThreadView.h:282
+#: examples/companion_radio/ui-lvgl/ThreadView.h:286
 #: examples/companion_radio/ui-new/MessagesScreen.h:1429
 msgid "New"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ThreadView.h:470
+#: examples/companion_radio/ui-lvgl/ThreadView.h:474
 #: examples/companion_radio/ui-new/MessagesScreen.h:567
 #: examples/companion_radio/ui-new/MessagesScreen.h:601
 msgid "Msg loc"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ThreadView.h:796
+#: examples/companion_radio/ui-lvgl/ThreadView.h:800
 #: examples/companion_radio/ui-new/MessagesScreen.h:1402
 msgid "No messages yet"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/ThreadView.h:824
+#: examples/companion_radio/ui-lvgl/ThreadView.h:828
 #: examples/companion_radio/ui-new/NearbyScreen.h:280
 msgid "Too long"
 msgstr ""

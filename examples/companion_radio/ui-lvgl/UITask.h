@@ -668,6 +668,7 @@ private:
   void buildThread();
   void threadOpenAt(int first);
   void reopenThreadIfUnread();
+  void reopenThread();
   bool threadInView() const;   // a thread on a lit, unlocked screen
   void refreshThread();
   uint32_t threadRowKey(int i) const;     // ThreadView.h: refreshThread()'s pieces
@@ -802,6 +803,9 @@ private:
   bool      _fade_next = false;      // newScreen() cross-fades the next screen in (the side button)
   lv_obj_t* _scr = nullptr;          // the screen newScreen() built (active once its slide starts)
   static int screenDepth(Screen s);
+  Screen   _direct = SCR_HOME;       // the page opened from outside its list (jumped()): Back leads Home; SCR_HOME: none
+  static bool jumped(Screen from, Screen to);
+  bool     _quick_from_thread = false;   // Quick messages opened from a conversation: Back returns there
   bool     _asleep = false;
   Every _next_status;
   Every _next_thread_check;

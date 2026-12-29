@@ -1112,7 +1112,7 @@ void UITask::refreshStatusBar() {
     setTextColor(_hdr_batt, chg ? theme::OK : theme::TEXT_MUTED);
   }
   lv_obj_t* left_of = _status_batt;   // the icons pack up to this
-  if (chg) {
+  if (chg && (!_board->hasChargerState() || _board->isChargerActive())) {   // the bolt goes once it's full
     lv_obj_set_hidden(_status_chg, false);
     placeLeftOf(_status_chg, _status_batt, -2);
     left_of = _status_chg;
@@ -1606,6 +1606,8 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   // place (same screen, same title) swaps without motion.
   bool same = _screen == _shown_screen && strncmp(title ? title : "", _shown_title, sizeof(_shown_title) - 1) == 0;
   bool backward = _nav_back || screenDepth(_screen) < screenDepth(_shown_screen);
+  if (screenDepth(_screen) <= 1) _direct = SCR_HOME;
+  else if (!same && !_nav_back && jumped(_shown_screen, _screen)) _direct = _screen;
   _nav_back = false;
   if (!same) options::close();
   if (!same) prefsSaveSoon(anim::FADE_MS + 60);   // left the screen they were changed on
@@ -1628,6 +1630,15 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   return body;
 }
 
+// A conversation or a settings page opened not from its list, but from Home (a
+// favourite, the news), a banner or the quick panel: Back leads Home, not
+// through a list nobody opened.
+bool UITask::jumped(Screen from, Screen to) {
+  auto settings = [](Screen s) { return s == SCR_SETTINGS || s == SCR_SETTINGS_NAV || s == SCR_WIFI || s == SCR_RADIO || screenDepth(s) == 3; };
+  if (to == SCR_THREAD) return from != SCR_CHATS && from != SCR_CONTACTS && from != SCR_NODE && from != SCR_THREAD;
+  return (to == SCR_WIFI || to == SCR_SETTINGS_NAV) && !settings(from);
+}
+
 // How deep a screen sits below Home, for the slide direction.
 int UITask::screenDepth(Screen s) {
   switch (s) {
@@ -1647,7 +1658,7 @@ void UITask::back() {
   if (options::isOpen()) { options::close(); return; }
   _nav_back = true;   // the screen shown from here slides back
   switch (_screen) {
-    case SCR_THREAD:   if (_nav_overlay) navClosePopup(); else showChats(); break;
+    case SCR_THREAD:   if (_nav_overlay) navClosePopup(); else if (_direct == SCR_THREAD) showHome(); else showChats(); break;
     case SCR_CONTACTS:
       if (_nav_overlay) navClosePopup();
       else if (nameFindOn()) nameFind();   // the whole list again
@@ -1683,12 +1694,15 @@ void UITask::back() {
         if (tools) navToolsPopup(true);
       } else if (_settings_page == settings::PG_RADIO) {
         showRadio();
+      } else if (_direct == SCR_SETTINGS_NAV) {
+        showHome();
       } else {
         showSettings();
       }
       break;
-    case SCR_QUICK:    // back to Messages & contacts' bottom, where the row is
+    case SCR_QUICK:    // back to the conversation, or Messages & contacts' bottom, where the row is
       if (_nav_overlay) { navClosePopup(); break; }
+      if (_quick_from_thread) { reopenThread(); break; }
       showSchemaSettings(settings::PG_MESSAGES);
       if (_body) { layoutNow(_body); lv_obj_scroll_by(_body, 0, -lv_obj_get_scroll_bottom(_body), LV_ANIM_OFF); }
       break;
@@ -1736,7 +1750,7 @@ void UITask::back() {
       else if (_map_nodes) { _screen = SCR_NEARBY; buildNearby(); }   // opened from Nodes
       else showHome();
       break;
-    case SCR_WIFI:     showSettings(); break;
+    case SCR_WIFI:     if (_direct == SCR_WIFI) showHome(); else showSettings(); break;
     case SCR_STORAGE:  storeview::stopWalk(); showSettings(); break;
 #if FEAT_SD_BACKUP
     case SCR_BACKUP:   backupBack(); break;

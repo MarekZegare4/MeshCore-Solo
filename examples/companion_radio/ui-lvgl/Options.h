@@ -90,6 +90,11 @@ static void open() {
   lv_obj_set_style_pad_top(panel, theme::RADIUS + theme::GAP, 0);
   lv_obj_set_style_pad_bottom(panel, theme::GAP, 0);
   lv_obj_set_style_border_side(panel, LV_BORDER_SIDE_BOTTOM, 0);
+  // More of them than fit: they scroll, down to the key hints.
+  lv_obj_set_style_max_height(panel, lv_display_get_vertical_resolution(NULL) - theme::hintsH() - belowStatusBar() + theme::RADIUS, 0);
+  lv_obj_set_scrollable(panel, true);
+  lv_obj_set_scroll_dir(panel, LV_DIR_VER);
+  lv_obj_set_scrollbar_mode(panel, LV_SCROLLBAR_MODE_ACTIVE);
   lv_obj_t* card = group(panel, nullptr);
   styleSurface(card, theme::BG);
   for (int i = 0; i < s_n; i++) {

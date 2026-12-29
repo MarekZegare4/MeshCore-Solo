@@ -84,6 +84,8 @@ public:
   virtual bool isExternalPowered() { return false; }
   // True while a board can identify an active battery-charging source.
   virtual bool isChargerActive() { return false; }
+  // Can isChargerActive() tell a battery being charged from a full one, on USB?
+  virtual bool hasChargerState() const { return false; }
 
   // Optional, source-specific power detection. Boards that can distinguish a USB
   // supply from a solar charger override these; defaults keep every other board

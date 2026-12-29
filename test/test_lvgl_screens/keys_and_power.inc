@@ -511,7 +511,9 @@ TEST(LvglKeysUi, Home) {
       EXPECT_TRUE(on("Ann")) << "the newest first";
       key(OK);
       EXPECT_EQ(screen(), "thread");
-      key(RETURN); key(RETURN);
+      key(RETURN);
+      EXPECT_EQ(screen(), "home") << "opened from Home: not through Messages";
+      key(RETURN);
       pass(1500, 50);
       EXPECT_FALSE(there("By the hut, waiting for you")) << "read: the fields again";
       for (int i = 0; i < 6 && !there(polish ? "Ustawienia" : "Settings"); i++) key(RIGHT);
@@ -842,4 +844,72 @@ TEST(LvglCompass, Calibration) {
       EXPECT_NE(cli("compass").find("heading 70"), std::string::npos) << "the old one stays";
     });
   }
+}
+
+// Back from a page opened out of its list; from the list's, to the list.
+TEST(LvglKeys, BackLeadsHome) {
+  with("back", [] {
+    sim_keys_ui(1);
+    FakeNode ann(431, "Ann");
+    ASSERT_EQ(ann.add(ADV_CHAT), RESP_OK);
+    ann.dm("Hello");
+    pass(500, 20);
+    openScreen("compass");
+    openScreen("wifi");               // as WiFi held in the quick panel
+    key(RETURN);
+    EXPECT_EQ(screen(), "home");
+    openScreen("settings");
+    openScreen("wifi");
+    key(RETURN);
+    EXPECT_EQ(screen(), "settings");
+    openScreen("chats");
+    goTo("Ann");
+    key(OK);
+    ASSERT_EQ(screen(), "thread");
+    openScreen("quick");              // its list of quick messages, to be edited
+    key(RETURN);
+    EXPECT_EQ(screen(), "thread");
+    key(RETURN);
+    EXPECT_EQ(screen(), "chats");
+    key(RETURN);
+    EXPECT_EQ(screen(), "home");
+  });
+}
+
+// More options than fit under each other: the last is reached, and in view.
+TEST(LvglKeys, OptionsScroll) {
+  with("options", [] {
+    sim_keys_ui(1);
+    openScreen("spectrum");
+    pass(500, 20);
+    key(OK, 700);
+    goTo("Gain");
+    pass(400, 20);
+    lv_area_t a;
+    ASSERT_TRUE(frameArea(a));
+    EXPECT_LE(a.y2, lv_display_get_vertical_resolution(NULL) - 20) << "above the key hints";
+    shot("k-options-end");
+  });
+}
+
+// Keys at random, a while: nothing used after it's gone (the sanitizers), and
+// Back leads Home from wherever that got to.
+TEST(LvglKeys, Random) {
+  for (unsigned seed : { 3u, 11u, 47u }) with("random keys", [&] {
+    sim_keys_ui(1);
+    FakeNode ann(431, "Ann");
+    ASSERT_EQ(ann.add(ADV_CHAT, 50070000, 19950000), RESP_OK);
+    ann.dm("Hello");
+    openScreen("home");
+    auto rnd = [&](int n) { seed = seed * 1103515245u + 12345u; return (int)((seed >> 16) % n); };
+    static const int KEYS[] = { DOWN, DOWN, DOWN, DOWN, UP, RIGHT, RIGHT, LEFT, LEFT, OK, OK, OK, RETURN, RETURN, RETURN };
+    for (int i = 0; i < 2000; i++) {
+      key(KEYS[rnd(15)], rnd(12) ? 60 : 600);
+      if (HasFailure()) return;
+    }
+    if (isLocked()) return;
+    key(RETURN, 1000);
+    if (screen() != "home") key(RETURN, 1000);   // a field's keyboard went first
+    EXPECT_EQ(screen(), "home");
+  });
 }

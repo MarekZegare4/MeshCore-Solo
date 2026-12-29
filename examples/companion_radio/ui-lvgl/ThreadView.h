@@ -100,11 +100,15 @@ void UITask::reopenThreadIfUnread() {
   if (!unread || _nav_overlay) { refreshThread(); return; }
   char typed[MSG_TEXT_BUF] = "";
   if (_compose_ta) textfit::copy(typed, sizeof(typed), lv_textarea_get_text(_compose_ta));
+  reopenThread();
+  if (_compose_ta && typed[0]) { lv_textarea_set_text(_compose_ta, typed); composeLeftRefresh(_compose_ta); }
+}
+
+void UITask::reopenThread() {
   uint8_t key[PUB_KEY_SIZE];   // openDM() clears _thread_key before reading its argument
   memcpy(key, _thread_key, sizeof(key));
   if (_thread_is_channel) openChannel(_thread_channel);
   else openDM(key);
-  if (_compose_ta && typed[0]) { lv_textarea_set_text(_compose_ta, typed); composeLeftRefresh(_compose_ta); }
 }
 
 void UITask::openChannel(uint8_t channel_idx) {

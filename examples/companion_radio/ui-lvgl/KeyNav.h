@@ -258,9 +258,9 @@ static bool plainBox(lv_obj_t* o) {   // text and controls only, nothing that dr
   for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) if (!plainBox(lv_obj_get_child(o, i))) return false;
   return true;
 }
-static bool s_looked = false;   // the thing was found in this pass of the loop: it's there
+static bool s_looked = false;   // the thing was found in this pass of the loop, and nothing done since that may build the screen again: it's there
 static void light() {
-  if (!s_looked || !lv_obj_is_valid(s_cur.obj)) return;
+  if (!s_looked || !s_cur.obj) return;
   lv_obj_t* o = s_cur.btn < 0 ? rowOf(s_cur.obj) : s_cur.obj;
   const int w = lv_area_get_width(&s_cur.at), h = lv_area_get_height(&s_cur.at);
   const bool page = w * h > lv_display_get_horizontal_resolution(NULL) * lv_display_get_vertical_resolution(NULL) * 45 / 100;
@@ -578,8 +578,11 @@ void UITask::keyArrow(uint8_t key, bool fresh) {
     const int32_t step = (hi - lo) / 20 > 0 ? (hi - lo) / 20 : 1;
     lv_slider_set_value(s_cur.obj, lv_slider_get_value(s_cur.obj) + (key == PAD_RIGHT ? step : -step), LV_ANIM_OFF);
     lv_obj_t* o = s_cur.obj;
+    bool gone = false;   // the value may build the screen again
+    auto note = [](lv_event_t* e) { *(bool*)lv_event_get_user_data(e) = true; };
+    lv_obj_add_event_cb(o, note, LV_EVENT_DELETE, &gone);
     lv_obj_send_event(o, LV_EVENT_VALUE_CHANGED, NULL);
-    if (lv_obj_is_valid(o)) lv_obj_send_event(o, LV_EVENT_RELEASED, NULL);
+    if (!gone) { lv_obj_remove_event_cb_with_user_data(o, note, &gone); lv_obj_send_event(o, LV_EVENT_RELEASED, NULL); }
     return;
   }
   const bool side = key == PAD_LEFT || key == PAD_RIGHT;
@@ -733,7 +736,7 @@ void UITask::pollKeys() {
       showToast(TR("CLI rescue on the USB serial"), 4000);
     } else if (!locked()) { powerMenuClose(); goHome(); }
   }
-  if ((up & PAD_RETURN) && returning) { returning = powermenu::s_return = false; s_back = true; keyReturn(); }
+  if ((up & PAD_RETURN) && returning) { returning = powermenu::s_return = false; s_back = true; keyReturn(); s_looked = false; }
 
   if (map) {
     s_cur.obj = nullptr;
@@ -833,6 +836,7 @@ void UITask::pollKeys() {
   if (arrow && !(arrow & (arrow - 1)) && !(held & PAD_OK)) {   // one of them
     if (down & arrow) { keyArrow(arrow, true); s_repeat_ms = now + REPEAT_AFTER_MS; }
     else if ((int32_t)(now - s_repeat_ms) >= 0) { look(_screen); keyArrow(arrow, false); s_repeat_ms = now + REPEAT_MS; }
+    s_looked = false;
   }
   if (s_shown && s_cur.obj && inView(s_cur.at)) framePlace(); else frameHide();
 }

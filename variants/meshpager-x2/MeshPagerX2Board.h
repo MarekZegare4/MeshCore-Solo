@@ -24,7 +24,7 @@
 #define EXP_PIN_KEY_LEFT      2
 #define EXP_PIN_KEY_RIGHT     3
 #define EXP_PIN_KEY_OK        4
-#define EXP_PIN_CHARGE_STAT   6   // input
+#define EXP_PIN_CHARGE_STAT   6   // input, low while charging
 #define EXP_PIN_SD_DETECT     7   // input
 #define EXP_PIN_SENSOR_EN    12   // sensors and audio codecs
 #define EXP_PIN_TF_EN        13   // microSD
@@ -45,6 +45,8 @@ public:
   uint16_t getBattMilliVolts() override;
   const char* getManufacturerName() const override { return "Seeed MeshPager X2"; }
   bool isExternalPowered() override;
+  bool hasChargerState() const override { return true; }
+  bool isChargerActive() override;
   void powerOff() override;
 
   uint8_t readKeys();   // a bit for every key held: up, down, left, right, OK, Return (ui-lvgl/Board.h)

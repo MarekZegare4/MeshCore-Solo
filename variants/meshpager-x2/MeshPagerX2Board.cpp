@@ -85,6 +85,10 @@ bool MeshPagerX2Board::isExternalPowered() {
   return (_in[EXP_PIN_USB_IN >> 3] >> (EXP_PIN_USB_IN & 7)) & 1;
 }
 
+bool MeshPagerX2Board::isChargerActive() {
+  return isExternalPowered() && !((_in[EXP_PIN_CHARGE_STAT >> 3] >> (EXP_PIN_CHARGE_STAT & 7)) & 1);
+}
+
 uint16_t MeshPagerX2Board::getBattMilliVolts() {
   if (_batt_mv && millis() - _batt_ms < BATT_REUSE_MS) return _batt_mv;
   if (!expWrite(EXP_PIN_BAT_ADC_EN, true)) return _batt_mv;

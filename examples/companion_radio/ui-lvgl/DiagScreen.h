@@ -242,7 +242,7 @@ static int allRows(diag::Row* rows, bool gps_on, const UiCore& core) {
   if (!gps_on) extraRow(rows, n, "GPS", "%s", TR("off"));
   else if (!data) extraRow(rows, n, "GPS", TR("no data (%lu B)"), (unsigned long)c);
   else extraRow(rows, n, "GPS", TR("%s, %ld sats"), gps.isValid() ? TR("fix") : TR("no fix"), gps.satellitesCount());
-  extraRow(rows, n, "Power", "%s", board.isExternalPowered() ? "USB" : TR("battery"));
+  extraRow(rows, n, "Power", "%s", !board.isExternalPowered() ? TR("battery") : !board.hasChargerState() ? "USB" : board.isChargerActive() ? TR("USB, charging") : TR("USB, charged"));
 #else
   (void)gps_on;
 #endif
