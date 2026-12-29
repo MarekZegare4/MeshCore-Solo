@@ -60,12 +60,15 @@ public:
     load();
   }
 
-  // The screen is lit: the gyro runs, the heading follows the hand.
+  // The screen is lit: the gyro may run, the heading follows the hand. Not
+  // lit, nothing is read but for who still asks.
   void inUse(bool yes) { _in_use = yes; }
 
   // Every pass of the loop; reads the board every PERIOD_MS.
   void loop(uint32_t now) {
 #if HAS_COMPASS
+    if (_asked && now - _asked_ms > ASKED_MS) _asked = false;
+    if (_present && !_in_use && !_asked && !_col && !gyroRuns()) return;   // the screen off: nobody looks
     const uint32_t since = now - _last_ms;
     if (since < (_col ? CAL_PERIOD_MS : _att.on() ? GYRO_PERIOD_MS : PERIOD_MS)) return;
     _last_ms = now;
@@ -243,6 +246,9 @@ private:
   mutable bool _asked = false;
 #if HAS_GYRO
   bool _gyro = false;       // running
+  bool gyroRuns() const { return _gyro; }
+#else
+  bool gyroRuns() const { return false; }
 #endif
   bool _north = false;      // the attitude knows north (it's calibrated, and has been turned to it)
   bool _guessed = false;    // the field guessed, for this calibration
@@ -266,7 +272,6 @@ private:
   void hold(magcal::Vec a, magcal::Vec m, float dt) {
 #if HAS_GYRO
     using namespace magcal;
-    if (_asked && millis() - _asked_ms > ASKED_MS) _asked = false;
     const bool want = (_in_use && _asked) || _col;
     if (want != _gyro) {
       board_gyro_on(want);

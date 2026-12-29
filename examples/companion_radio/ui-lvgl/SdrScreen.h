@@ -109,13 +109,14 @@ static void ask(const sdr::Config& c) {
 bool UITask::sdrStop() {
   using namespace tuner;
   s_ask_ms = 0;
-  if (!s_on) return true;
+  if (!s_on) { lvport::dmaLend(false); return true; }
   s_on = false;
 #if defined(BUZZER_I2S)
   if (_buzzer.isStreaming()) _buzzer.stop();
 #endif
   const bool ok = s_rx.end();
   the_mesh.applyRadioPrefs();
+  lvport::dmaLend(false);
   lvport::cpuKeep(false);
   crashlog::note(ok ? "radio back" : "radio lost");
   return ok;
@@ -632,9 +633,11 @@ void UITask::sdrTick() {
     return;
   }
   if (!s_on) {   // asked for: once no packet is on its way
+    lvport::dmaLend(true);   // its buffers and stacks are internal RAM
     if (!s_rx.begin(s_cfg)) {
       if (now - s_ask_ms < 5000 && !s_rx.stats().err) return;
       s_ask_ms = 0;
+      lvport::dmaLend(false);
       the_mesh.applyRadioPrefs();
       const int err = s_rx.stats().err;
       showToast(err == sdr::Receiver::NO_MEMORY ? TR("Not enough memory") : err ? TR("The receiver didn't start") : TR("The radio is busy"), 3000);

@@ -528,13 +528,19 @@ static void read(void* arg) {
   vTaskDelete(nullptr);
 }
 
+static const uint32_t STACK = 6144;
+
 // ── From the main loop ──────────────────────────────────────────────────────
 static void wake(void* arg) { xTaskNotifyGive(((Work*)arg)->reader); }
 
 // In pieces: the internal RAM is in pieces too. What's worked on all the time
-// is there if it fits, in PSRAM if not.
+// is there if it fits and leaves KEEP_FREE to the rest of the firmware (the
+// player's DMA, Bluetooth), in PSRAM if not.
+static const size_t KEEP_FREE = 12 * 1024;
 template <class T> static T* make() {
-  void* m = heap_caps_malloc(sizeof(T), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  void* m = nullptr;
+  if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= sizeof(T) + KEEP_FREE)
+    m = heap_caps_malloc(sizeof(T), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   if (!m) m = heap_caps_malloc(sizeof(T), MALLOC_CAP_SPIRAM);
   return m ? new (m) T() : nullptr;
 }
@@ -564,9 +570,6 @@ bool Receiver::begin(const Config& c) {
   _stats = {};
   if (!mem) { _stats.err = NO_MEMORY; return false; }
   Work* w = new (mem) Work();
-  w->demod = make<Demod>();
-  w->rds = make<Rds>();
-  w->fft = make<Spectrum>();
   w->slow = (Slow*)heap_caps_calloc(1, sizeof(Slow), MALLOC_CAP_SPIRAM);
   w->r = this;
   w->cfg = c;
@@ -576,11 +579,20 @@ bool Receiver::begin(const Config& c) {
   w->audio = (int16_t*)heap_caps_malloc(AUDIO * 2, MALLOC_CAP_SPIRAM);
   w->lock = xSemaphoreCreateMutex();
   w->done = xSemaphoreCreateCounting(2, 0);
+  // The tasks' stacks can only be internal: their room is held while the rest
+  // takes what it would like.
+  void* room[2];
+  for (void*& p : room) p = heap_caps_malloc(STACK + 64, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  w->demod = make<Demod>();
+  w->rds = make<Rds>();
+  w->fft = make<Spectrum>();
+  const bool fits = room[0] && room[1];
+  for (void* p : room) heap_caps_free(p);
   esp_timer_create_args_t t = {};
   t.callback = wake;
   t.arg = w;
   t.name = "sdr";
-  if (!w->demod || !w->rds || !w->fft || !w->slow || !w->tx || !w->rx || !w->ring || !w->audio || !w->lock || !w->done || esp_timer_create(&t, &w->timer)) {
+  if (!fits || !w->demod || !w->rds || !w->fft || !w->slow || !w->tx || !w->rx || !w->ring || !w->audio || !w->lock || !w->done || esp_timer_create(&t, &w->timer)) {
     release(w);
     _stats.err = NO_MEMORY;
     return false;
@@ -595,9 +607,9 @@ bool Receiver::begin(const Config& c) {
   _progress = 0;
   _stats.err = chipOpen(w, c.hz, c.gain);
   int tasks = 0;
-  if (!_stats.err && xTaskCreatePinnedToCore(work, "sdr_work", 6144, w, 3, &w->worker, 0) == pdPASS) {
+  if (!_stats.err && xTaskCreatePinnedToCore(work, "sdr_work", STACK, w, 3, &w->worker, 0) == pdPASS) {
     tasks++;
-    if (xTaskCreatePinnedToCore(read, "sdr_read", 6144, w, 19, &w->reader, 0) == pdPASS) tasks++;
+    if (xTaskCreatePinnedToCore(read, "sdr_read", STACK, w, 19, &w->reader, 0) == pdPASS) tasks++;
   }
   if (tasks == 2) { _w = w; return true; }
   if (!_stats.err) _stats.err = NO_MEMORY;   // for a stack

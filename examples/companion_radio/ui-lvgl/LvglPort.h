@@ -419,10 +419,13 @@ static void touchCb(lv_indev_t* indev, lv_indev_data_t* data) {
 // 40 again a little after it stops.
 // A picture put together first (ScanFlush.h) takes each area as it's drawn,
 // so there's nothing to draw into meanwhile: one buffer, twice as tall.
+// The receiver (SdrScreen.h) wants some 30 KB of it too: down to 24 lines in
+// all while it runs (dmaLend()).
 static uint8_t* s_dbuf[2] = {};
 static int s_dma_lines = 0;
 static uint32_t s_dma_grow_ms = 0;   // when to try 40 lines (0: not to)
-static const int DMA_LINES = 40, DMA_LINES_WIFI = 24;
+static const int DMA_LINES = 40, DMA_LINES_WIFI = 24, DMA_LINES_LENT = 12;
+static bool s_dma_lent = false;
 static const uint32_t DMA_KEEP_FREE = 52 * 1024;
 static void dmaBufsFree() {
   heap_caps_free(s_dbuf[0]); heap_caps_free(s_dbuf[1]);
@@ -475,17 +478,27 @@ static void dmaForWifi() {
   s_dma_grow_ms = 0;
   if (s_dma && s_dma_lines > DMA_LINES_WIFI) dmaSwap(DMA_LINES_WIFI);
 }
-static void dmaAfterWifi() { if (s_dma) s_dma_grow_ms = millis() + 3000; }
+static void dmaAfterWifi() { if (s_dma && !s_dma_lent) s_dma_grow_ms = millis() + 3000; }
 // From idle(): 40 lines, when it's time and there's room.
 static void dmaGrow() {
   if (!s_dma_grow_ms || (int32_t)(millis() - s_dma_grow_ms) < 0 || s_flushing) return;
   s_dma_grow_ms = 0;
+  if (!s_dma || s_dma_lent) return;
+  if (s_dma_lines < DMA_LINES_WIFI) dmaSwap(DMA_LINES_WIFI);   // lent until now
   if (!s_dma || s_dma_lines >= DMA_LINES || WiFi.getMode() != WIFI_OFF) return;
   const uint32_t more = (uint32_t)s_gfx->width() * (DMA_LINES - s_dma_lines) * 2 * 2;
   if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >= more + DMA_KEEP_FREE) dmaSwap(DMA_LINES);
   if (s_dma && s_dma_lines < DMA_LINES) s_dma_grow_ms = millis() + 10000;   // no room yet (WiFi still letting go, say)
 }
+// For the receiver: the least that will do. Given back, they grow again.
+static void dmaLend(bool on) {
+  if (!s_dma || on == s_dma_lent) return;
+  s_dma_lent = on;
+  if (on) { s_dma_grow_ms = 0; dmaSwap(DMA_LINES_LENT); }
+  else s_dma_grow_ms = (millis() + 500) | 1;
+}
 #else
+static void dmaLend(bool) {}
 static void dmaForWifi() {}
 static void dmaAfterWifi() {}
 static void dmaGrow() {}
@@ -1288,6 +1301,7 @@ static void swallowTouch() { s_swallow = true; }
 static void powerSave(bool, bool) {}   // the browser's page loop runs the sim
 static void cpuSlow(bool) {}
 static void panelSettle() {}
+static void dmaLend(bool) {}
 static void cpuKeep(bool) {}
 static void cpuDoze(bool) {}
 static void idle(uint32_t) {}

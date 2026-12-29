@@ -91,7 +91,11 @@ public:
     // Background delivery: resend pending on-device DMs whose ACK timed out,
     // and finalise the ✗ marker; free DM unread slots the ring no longer backs.
     history.tickDmResends();
-    if (_next_reconcile.due(1000)) {   // a scan of the DM ring per unread sender: not every pass
+    // A scan of the DM ring per unread sender (13 ms on a full one in PSRAM):
+    // once the ring has changed, and now and then whatever it did.
+    const uint32_t ring = (uint32_t)history.dmHistCount() << 16 | (uint16_t)(history.dmHistCount() ? history.dmHistPosNewest(0) : 0);
+    if (_next_reconcile.due(ring != _reconciled ? 1000 : 60000)) {
+      _reconciled = ring;
       dm_unread.reconcile(history);
     }
 #ifdef HIST_FLASH
@@ -871,7 +875,8 @@ private:
 #endif
 
   Every _next_place;       // compassPlace()
-  Every _next_reconcile;   // loop(): dm_unread against the ring, once a second
+  Every _next_reconcile;   // loop(): dm_unread against the ring
+  uint32_t _reconciled = 0;   // the ring as it was then: how many, the newest where
   void sosLoop() {
     if (sos.trialOver(millis())) {
       if (!sos.acked()) events.push(UiEventType::SosTrialOver);
