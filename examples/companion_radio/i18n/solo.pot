@@ -1648,16 +1648,16 @@ msgid "Loudest"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:240
-#: examples/companion_radio/ui-lvgl/Widgets.h:1614
-#: examples/companion_radio/ui-lvgl/Widgets.h:1799
+#: examples/companion_radio/ui-lvgl/Widgets.h:1594
+#: examples/companion_radio/ui-lvgl/Widgets.h:1779
 #: examples/companion_radio/ui-new/HomeScreen.h:16
 #: examples/companion_radio/ui-new/HomeScreen.h:58
 msgid "AM"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:240
-#: examples/companion_radio/ui-lvgl/Widgets.h:1614
-#: examples/companion_radio/ui-lvgl/Widgets.h:1799
+#: examples/companion_radio/ui-lvgl/Widgets.h:1594
+#: examples/companion_radio/ui-lvgl/Widgets.h:1779
 #: examples/companion_radio/ui-new/HomeScreen.h:16
 #: examples/companion_radio/ui-new/HomeScreen.h:58
 msgid "PM"

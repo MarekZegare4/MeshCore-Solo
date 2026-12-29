@@ -1494,8 +1494,8 @@ TEST(LvglKeysUi, ButtonsKeepTheirShape) {
 }
 
 // What the map has heard, from its wheel: right, OK.
-// Another tab: the tabs stay as they are, the page comes in from its side, and
-// no frame shows it before what is lit in it is lit.
+// Another tab: the tabs stay as they are, the line under them glides, and no
+// frame shows it before what is lit in it is lit.
 TEST(LvglKeysUi, TabsGoOver) {
   with("tabs go over", [] {
     sim_keys_ui(1);
@@ -1529,13 +1529,13 @@ TEST(LvglKeysUi, TabsGoOver) {
         ASSERT_EQ(tabs(), t) << "the same ones";
         lv_obj_t* body = lv_obj_get_parent(t);
         ASSERT_GT(lv_obj_get_child_count(body), 1u);
-        const int x = lv_obj_get_style_translate_x(lv_obj_get_child(body, 1), LV_PART_MAIN);
-        EXPECT_TRUE(k == RIGHT ? x > 0 : x < 0) << x;
+        EXPECT_EQ(lv_obj_get_style_translate_x(lv_obj_get_child(body, 1), LV_PART_MAIN), 0) << "the page at once in its place";
+        lv_obj_get_coords(line, &a);
+        const int on_way = a.x1;
         shot((std::string("tabs-") + s + (k == RIGHT ? "-on" : "-back")).c_str());
         pass(400, 20);
-        EXPECT_EQ(lv_obj_get_style_translate_x(lv_obj_get_child(body, 1), LV_PART_MAIN), 0);
         lv_obj_get_coords(line, &a);
-        EXPECT_TRUE(k == RIGHT ? a.x1 > from.x1 : a.x1 < from.x1);
+        EXPECT_TRUE(k == RIGHT ? a.x1 > on_way && on_way >= from.x1 : a.x1 < on_way && on_way <= from.x1) << "the line glides";
         if (stands) EXPECT_EQ(litIn(lv_screen_active()), t) << "still on them";
       }
     }

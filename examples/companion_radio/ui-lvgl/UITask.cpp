@@ -1518,7 +1518,6 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   if (prev) popupsForget(prev);
   const bool same = _screen == _shown_screen && strncmp(title ? title : "", _shown_title, sizeof(_shown_title) - 1) == 0;
   s_kept_tabs = same && prev && s_page_tabs && lv_obj_get_screen(s_page_tabs) == prev ? s_page_tabs : nullptr;   // pageTabs()
-  s_tab_slide = 0;
   _first_frame = true;
   lv_obj_t* scr = lv_obj_create(NULL);
   s_fit_screen = scr;   // rowsFit()
@@ -1644,12 +1643,11 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
 
 // Just before a new screen's first frame: what the keys stand on is lit in it
 // already (it came a frame or three later, and the note it unfolds moved the
-// page), and the page of another tab starts on its way in.
+// page).
 void UITask::firstFrame() {
   if (!_first_frame || _asleep || !_scr || _scr != lv_screen_active()) return;
   _first_frame = false;
   keysFirstLook();
-  pageSlide(_body);
 }
 
 // A conversation or a settings page opened not from its list, but from Home (a

@@ -1127,7 +1127,8 @@ static bool s_opts_from_map = false;                // Map options opened from t
 static int s_nav_section = -1;                      // Map options: one section of them (from the map), -1 all
 static int32_t s_settings_y = 0;                    // Settings' scroll, kept while a page of it is open
 
-// The line under the open tab. Moved there (`glides`) when another is opened.
+// The line under the open tab, as wide as its word and clear of the edge: the
+// tabs lit have round corners it would stick out of. Moved there (`glides`) when another is opened.
 static void tabLineW(void* o, int32_t v) { lv_obj_set_width((lv_obj_t*)o, v); }
 static void tabLineX(void* o, int32_t v) { lv_obj_set_x((lv_obj_t*)o, v); }
 static void tabLine(lv_obj_t* m, bool glides = false) {
@@ -1138,13 +1139,15 @@ static void tabLine(lv_obj_t* m, bool glides = false) {
   while (i < b->btn_cnt && !lv_buttonmatrix_has_button_ctrl(m, i, LV_BUTTONMATRIX_CTRL_CHECKED)) i++;
   if (i >= b->btn_cnt) return;
   const lv_area_t& a = b->button_areas[i];
-  const int32_t w = lv_area_get_width(&a);
-  lv_obj_set_y(line, a.y2 - 1);
+  lv_point_t sz;
+  lv_text_get_size(&sz, lv_buttonmatrix_get_button_text(m, i), lv_obj_get_style_text_font(m, LV_PART_ITEMS), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+  const int32_t w = LV_MIN(sz.x, lv_area_get_width(&a)), x = a.x1 + (lv_area_get_width(&a) - w) / 2;
+  lv_obj_set_y(line, a.y2 - 2);
   if ((glides || lv_anim_get(line, tabLineX)) && lv_obj_get_style_width(line, LV_PART_MAIN) > 0) {
-    anim::run(line, tabLineX, lv_obj_get_style_x(line, LV_PART_MAIN), a.x1, anim::PAGE_MS);
+    anim::run(line, tabLineX, lv_obj_get_style_x(line, LV_PART_MAIN), x, anim::PAGE_MS);
     anim::run(line, tabLineW, lv_obj_get_style_width(line, LV_PART_MAIN), w, anim::PAGE_MS);
   } else {
-    lv_obj_set_x(line, a.x1);
+    lv_obj_set_x(line, x);
     lv_obj_set_width(line, w);
   }
 }
@@ -1251,13 +1254,11 @@ static lv_obj_t* segmented(lv_obj_t* parent, const char** map, int sel, int w, i
 
 // ── A screen's tabs ──
 // Another tab builds its screen again (newScreen()), but the tabs themselves
-// go over to it as they are: the line under them glides to the one opened, and
-// what it holds comes in from that side, instead of all of it swapped at once.
+// go over to it as they are: the line under them glides to the one opened.
+// The page under them is there at once: sliding in, it looked like a spring.
 static lv_obj_t* s_page_tabs = nullptr;   // the shown screen's
 static lv_obj_t* s_kept_tabs = nullptr;   // ... for the same screen built again (newScreen())
 static uint32_t s_tabs_accent = 0;        // the color they were made with
-static int s_tab_slide = 0;               // the side the page comes from, -1 / 1, until its first frame
-static const int TAB_SLIDE_PX = 24;
 
 static lv_obj_t* pageTabs(lv_obj_t* body, const char** map, int sel, lv_event_cb_t cb) {
   lv_obj_t* m = s_kept_tabs;
@@ -1270,7 +1271,6 @@ static lv_obj_t* pageTabs(lv_obj_t* body, const char** map, int sel, lv_event_cb
       lv_obj_set_parent(m, body);
       if (!lv_buttonmatrix_has_button_ctrl(m, sel, LV_BUTTONMATRIX_CTRL_CHECKED)) lv_buttonmatrix_set_button_ctrl(m, sel, LV_BUTTONMATRIX_CTRL_CHECKED);
       lv_obj_set_user_data(m, (void*)(intptr_t)sel);
-      if (sel != was) s_tab_slide = sel > was ? 1 : -1;
       tabLine(m, sel != was);
       return m;
     }
@@ -1285,26 +1285,6 @@ static lv_obj_t* pageTabs(lv_obj_t* body, const char** map, int sel, lv_event_cb
   s_page_tabs = m;
   s_tabs_accent = theme::ACCENT;
   return m;
-}
-
-// Everything on the page but its tabs, `x` px off its place. No fade: dimmed
-// for a moment, the page looked as if it blinked.
-static void pageShift(void* body, int32_t x) {
-  const uint32_t n = lv_obj_get_child_count((lv_obj_t*)body);
-  for (uint32_t i = 0; i < n; i++) {
-    lv_obj_t* o = lv_obj_get_child((lv_obj_t*)body, i);
-    if (o == s_page_tabs) continue;
-    if (x) anim::setTx(o, x);
-    else lv_obj_remove_local_style_prop(o, LV_STYLE_TRANSLATE_X, 0);
-  }
-}
-// Before the first frame of the page a tab brought.
-static void pageSlide(lv_obj_t* body) {
-  const int side = s_tab_slide;
-  s_tab_slide = 0;
-  if (!side || !body || !s_page_tabs || lv_obj_get_parent(s_page_tabs) != body) return;
-  lv_obj_set_scroll_dir(body, LV_DIR_VER);   // not a page wider than it is
-  anim::run(body, pageShift, side * TAB_SLIDE_PX, 0, anim::PAGE_MS);
 }
 
 // A setting of a group with choices too wide to sit beside its hint: the title
