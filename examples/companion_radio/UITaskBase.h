@@ -15,6 +15,7 @@
 
 #include "NodePrefs.h"
 #include "MyMesh.h"
+#include "ui-core/Battery.h"
 
 enum class UIEventType {
     none,
@@ -71,11 +72,9 @@ protected:
     }
     _board->powerOff();
   }
-  // Settings > Power > Battery shutdown: `mv` smoothed with battEma() every
+  // Settings > Power > Battery shutdown: `mv` from _batt_smooth, read every
   // 8 s, under the threshold and not on USB power (charging would loop).
-  static uint16_t battEma(uint16_t prev, uint16_t raw) {
-    return prev == 0 ? raw : (uint16_t)((prev * 4u + raw) / 5u);   // alpha 0.2: the ADC jitters under load
-  }
+  battery::Smooth _batt_smooth;
   bool lowBatteryShutdownDue(uint16_t mv, const NodePrefs* prefs) const {
     uint16_t low = prefs ? prefs->low_batt_mv : 0;
     return low > 0 && mv > 0 && mv < low && !_board->isExternalPowered();

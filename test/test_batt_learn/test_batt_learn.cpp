@@ -297,6 +297,29 @@ TEST(LowWarn, NotWhileChargingAndAnewAfterIt) {
   EXPECT_TRUE(w.tick(15, false));
 }
 
+// One reading gone wrong isn't an empty battery.
+TEST(BattSmooth, OneBadReading) {
+  for (int at = 0; at < 8; at++) for (uint16_t bad : { 1, 900, 4900 }) {
+    battery::Smooth b;
+    for (int i = 0; i < 12; i++) {
+      const uint16_t v = b.add(i == at ? bad : 4000);
+      if (b.settled()) EXPECT_NEAR(v, 4000, bad > 4000 && at < 2 ? 900 : 1) << at << " " << bad << " " << i;
+    }
+  }
+}
+TEST(BattSmooth, FollowsARealFall) {
+  battery::Smooth b;
+  EXPECT_EQ(b.add(0), 0);
+  EXPECT_EQ(b.add(3900), 3900);
+  EXPECT_FALSE(b.settled());
+  b.add(3900); b.add(3900);
+  EXPECT_TRUE(b.settled());
+  EXPECT_EQ(b.add(0), 3900);
+  uint16_t v = 0;
+  for (int i = 0; i < 25; i++) v = b.add(3300);
+  EXPECT_LT(v, 3310);
+}
+
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();

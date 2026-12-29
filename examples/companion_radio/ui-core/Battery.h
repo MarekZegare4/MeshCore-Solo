@@ -108,6 +108,25 @@ inline int percent(int mv, int low_mv) {
   return pct;
 }
 
+// The voltage as shown and acted on, a reading every few seconds. The middle
+// one of the last three, then smoothed (an ADC jitters under load): one reading
+// that went wrong, far off, never gets in -- it would switch a full device off.
+class Smooth {
+public:
+  uint16_t add(uint16_t raw) {
+    if (!raw) return _mv;            // not read
+    _last[_n % 3] = raw;
+    if (++_n == 6) _n = 3;
+    const uint16_t a = _last[0], b = _last[1], c = _last[2];
+    const uint16_t v = _n == 1 ? a : _n == 2 ? (a > b ? a : b) : a > b ? (b > c ? b : a < c ? a : c) : (a > c ? a : b < c ? b : c);
+    return _mv = !_mv || _n < 3 ? v : (uint16_t)((_mv * 4u + v) / 5u);
+  }
+  bool settled() const { return _n >= 3; }   // enough of them to switch off by
+private:
+  uint16_t _last[3] = {}, _mv = 0;
+  uint8_t _n = 0;                    // readings taken; 3..5 once there were three
+};
+
 // The warnings before the low-battery shutdown: one at each level passed on
 // the way down. Told again only after charging, or once the reading is back
 // well above it (a load gone, the curve changed), so one that sways doesn't

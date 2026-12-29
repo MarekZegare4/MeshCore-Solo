@@ -2142,7 +2142,7 @@ void UITask::loop() {
       // laggy for no benefit the sim actually needs.
       _batt_mv = raw;
 #else
-      _batt_mv = battEma(_batt_mv, raw);
+      _batt_mv = _batt_smooth.add(raw);
 #endif
     }
 #if BATT_LEARN
@@ -2155,7 +2155,12 @@ void UITask::loop() {
       showAlert(note, 3000);
     }
 #endif
-    if (lowBatteryShutdownDue(_batt_mv, _node_prefs)) {
+#ifdef SIM_PLATFORM
+    const bool sure = true;
+#else
+    const bool sure = _batt_smooth.settled();
+#endif
+    if (sure && lowBatteryShutdownDue(_batt_mv, _node_prefs)) {
 #if BATT_LEARN
       _core->battLearnOnShutdown();   // saved with the prefs by shutdown()
 #endif

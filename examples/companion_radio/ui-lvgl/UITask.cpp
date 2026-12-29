@@ -648,7 +648,7 @@ void UITask::checkLowBattery() {
   if (!_board->isBattReadSafe(millis())) return;   // a transmit's sag isn't the charge: next pass
   _next_batt.in(8000);
   uint16_t raw = getBattMilliVolts();
-  if (raw > 0) _batt_mv = battEma(_batt_mv, raw);
+  if (raw > 0) _batt_mv = _batt_smooth.add(raw);
 #if BATT_LEARN
   _core->battLearnTick(millis(), _batt_mv, _board->isExternalPowered(), !_asleep);
   if (_prefs && _prefs->batt_learn_note) {   // what the last run came to
@@ -658,7 +658,7 @@ void UITask::checkLowBattery() {
     showToast(note, 3000);
   }
 #endif
-  if (!lowBatteryShutdownDue(_batt_mv, _prefs)) { _core->batteryTick(_batt_mv, _board->isExternalPowered()); return; }
+  if (!_batt_smooth.settled() || !lowBatteryShutdownDue(_batt_mv, _prefs)) { _core->batteryTick(_batt_mv, _board->isExternalPowered()); return; }
 #if BATT_LEARN
   _core->battLearnOnShutdown();   // saved with the prefs by shutdown()
 #endif
