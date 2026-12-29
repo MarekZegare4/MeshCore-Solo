@@ -480,7 +480,11 @@ static const Setting ALL[] = {
 #endif
   SW("Wake on message", "Screen on for new messages", SEC_DISPLAY, msg_wake, nullptr),
   IDX("Message alert", "Banner, corner envelope or none", SEC_DISPLAY, msg_alert, 3, optMsgAlert, nullptr),
+#if UI_POWER_BUTTON
+  SW("Lock screen", "Also when it goes off by itself; the side button always locks", SEC_DISPLAY, auto_lock, nullptr),
+#else
   SW("Lock screen", "Slide to unlock after sleep", SEC_DISPLAY, auto_lock, nullptr),
+#endif
 #ifndef LV_CONF_INCLUDE_SIMPLE   // ui-new's lock screen; ui-lvgl's slide card has its own
   IDX("Lock clock", "Big, or compact with the clock fields", SEC_DISPLAY, lock_compact, 2, optLockLook, nullptr),
 #endif

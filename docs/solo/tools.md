@@ -346,7 +346,8 @@ when you leave. Not on e-ink, which gives no light.
 > **MeshPager X2 only.** Its radio can also be listened with. There is one
 > radio, so **the mesh hears and sends nothing meanwhile** (the screen says
 > *Mesh paused*); leaving the app, an SOS or the sleep timer gives it back.
-> These apps only receive.
+> These apps only receive. They are together under **Receiver** on the home
+> screen.
 
 **FM radio** looks for stations the first time and keeps them. Left / Right
 tunes by 0.1 MHz, held goes to the next station; Up / Down is the volume, OK

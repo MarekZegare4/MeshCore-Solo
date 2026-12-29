@@ -36,6 +36,15 @@ public:
     return NONE;
   }
 
+  // How long the loop may sleep, `most` ms: while the button has just moved, no
+  // longer than till it counts. With the screen off the loop looks four times a
+  // second, and a quick press would be over by the next look.
+  uint32_t nap(uint32_t now, uint32_t most) const {
+    if (_raw == _down) return most;
+    const uint32_t t = now - _raw_ms, left = t >= DEBOUNCE_MS ? 1 : DEBOUNCE_MS - t;
+    return left < most ? left : most;
+  }
+
   bool held() const { return _down && _armed; }
   // How far a hold past the menu is on its way to OFF, 0-100.
   int offPercent(uint32_t now) const {

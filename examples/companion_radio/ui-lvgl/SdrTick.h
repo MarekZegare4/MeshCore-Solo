@@ -40,7 +40,7 @@ void UITask::sdrTick() {
       the_mesh.applyRadioPrefs();
       const int err = s_rx.stats().err;
       showToast(err == sdr::Receiver::NO_MEMORY ? TR("Not enough memory") : err ? TR("The receiver didn't start") : TR("The radio is busy"), 3000);
-      showHome();
+      showReceiver();
       return;
     }
     s_on = true;

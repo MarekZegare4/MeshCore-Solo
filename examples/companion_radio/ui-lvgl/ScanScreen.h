@@ -1,5 +1,5 @@
 #pragma once
-// Home > Scanner: a band gone round by the mesh's LR2021, stopping where
+// Receiver > Scanner: a band gone round by the mesh's LR2021, stopping where
 // somebody talks (helpers/sdr/ChannelScan.h). The mesh waits meanwhile, as
 // with the FM radio. The band as it is on the air, what is heard over it, and
 // who was heard last under it.

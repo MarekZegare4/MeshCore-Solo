@@ -195,7 +195,7 @@ void UITask::conversationMenu(const uint8_t* pub_key) {
   if (!room && _core->dmUnread(ci.id.pub_key) > 0) barButton(acts, i18n::Join(LV_SYMBOL_OK " ", TR("Read")), onConvAction, A_READ, false);
   barButton(acts, UI_SYMBOL_TACK, onConvAction, A_PIN, favslots::findContact(_prefs, ci.id.pub_key) >= 0, TR("Pin to Home"));
   if (room) {
-    barButton(acts, i18n::Join(LV_SYMBOL_EDIT " ", TR("Login")), onConvAction, A_LOGIN, false);
+    barButton(acts, i18n::Join(UI_SYMBOL_KEY " ", TR("Login")), onConvAction, A_LOGIN, false);
     if (_core->rooms.isLoggedIn(ci.id.pub_key)) barButton(acts, i18n::Join(LV_SYMBOL_CLOSE " ", TR("Logout")), onConvAction, A_LOGOUT, false);
   }
   barButton(acts, LV_SYMBOL_TRASH, onConvAction, A_DELETE, false, TR("Delete"));
@@ -411,7 +411,7 @@ void UITask::messageMenu(int idx) {
       for (uint8_t i = 0; i < hops; i++) {
         char nm[33];
         contactctl::hopName(packed, path, i, nm, sizeof(nm));
-        pathStop(diag, nm, UI_SYMBOL_RADIO, false, i == hops - 1, theme::OK, false);
+        pathStop(diag, nm, LV_SYMBOL_LOOP, false, i == hops - 1, theme::OK, false);
       }
     }
   } else {   // incoming: sender, each hop, then us

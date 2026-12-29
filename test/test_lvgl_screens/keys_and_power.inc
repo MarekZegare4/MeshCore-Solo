@@ -54,6 +54,14 @@ bool on(const std::string& what) {
   if (!frameArea(a) || !where(what, x, y)) return false;
   return x >= a.x1 && x <= a.x2 && y >= a.y1 && y <= a.y2;
 }
+// What the line at the bottom says the keys do.
+bool hinted(lv_obj_t* o, const char* what) {
+  if (lv_obj_is_hidden(o)) return false;
+  if (lv_obj_check_type(o, &lv_label_class) && !strcmp(lv_label_get_text(o), what)) return true;
+  for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) if (hinted(lv_obj_get_child(o, i), what)) return true;
+  return false;
+}
+bool hinted(const char* what) { return hinted(lv_layer_sys(), what); }
 // The frame led to it: towards it while it's in view, else on down the page.
 // `matrix`: a key of a keyboard, not a label.
 void goTo(const std::string& what, bool matrix = false) {
@@ -191,11 +199,75 @@ TEST(LvglKeys, HomePagesAndQuickPanel) {
     key(RETURN);
     EXPECT_EQ(screen(), "home");
     EXPECT_TRUE(on("Settings"));
-    for (int i = 0; i < 6 && !there("Lock"); i++) key(UP);
-    goTo("Lock");
+    for (int i = 0; i < 6 && !there("Bluetooth"); i++) key(UP);
+    for (int i = 0; i < 8 && !there("Lock"); i++) key(RIGHT);
+    EXPECT_TRUE(there("Lock"));
     shot("x2-quick");
     key(RETURN);
     EXPECT_FALSE(there("Lock"));
+  });
+}
+
+// One panel from the top of every screen: the switches, the screen's options, the brightness.
+TEST(LvglKeysUi, OnePanelFromTheTop) {
+  with("one panel", [] {
+    sim_keys_ui(1);
+    for (int pl = 0; pl < 2; pl++) {
+      inPolish(pl);
+      const std::string to = pl ? "-pl" : "-en";
+      for (const char* s : { "home", "chats", "nearby", "settings", "gps", "clock", "diag" }) {
+        openScreen("home");
+        openScreen(s);
+        pass(600, 20);
+        const auto name = [] { return hinted("switch, hold: settings") || hinted("przełącz, długo: ustawienia"); };   // what OK does there
+        for (int i = 0; i < 8 && !name(); i++) key(UP);
+        EXPECT_TRUE(name()) << s << ": on the first switch";
+        pass(400, 20);
+        whole();
+        shot("panel-" + std::string(s) + to);
+        key(RETURN);
+        EXPECT_FALSE(name()) << s;
+        EXPECT_EQ(screen(), s);
+      }
+      // OK held: on the first option.
+      openScreen("settings");
+      key(OK, 700);
+      openScreen("nearby");
+      pass(600, 20);
+      key(OK, 700);
+      pass(400, 20);
+      EXPECT_FALSE(there("Bluetooth"));
+      shot("panel-held" + to);
+      key(UP);
+      shot("panel-up" + to);
+      key(RETURN);
+    }
+    // Down from the switches: the brightness, changed where it is.
+    inPolish(0);
+    openScreen("gps");
+    for (int i = 0; i < 8 && !there("Bluetooth"); i++) key(UP);
+    const std::string bright = cli("get display.brightness");
+    key(DOWN);
+    shot("panel-bright");
+    for (int i = 0; i < 12; i++) key(LEFT);
+    EXPECT_NE(cli("get display.brightness"), bright);
+    EXPECT_EQ(screen(), "gps");
+    key(RETURN);
+    // A switch switches, and stays in place; held, it opens its settings.
+    openScreen("gps");
+    for (int i = 0; i < 8 && !there("Bluetooth"); i++) key(UP);
+    key(RIGHT);
+    EXPECT_TRUE(there("WiFi"));
+    key(RIGHT);
+    const std::string was = cli("get gps");
+    key(OK);
+    pass(500, 20);
+    EXPECT_NE(cli("get gps"), was);
+    EXPECT_EQ(screen(), "gps");
+    key(LEFT);
+    key(OK, 900);
+    pass(500, 20);
+    EXPECT_EQ(screen(), "wifi");
   });
 }
 
@@ -835,6 +907,7 @@ TEST(LvglKeysUi, MessageTabs) {
       for (int i = 0; i < 8 && !there(polish ? "Nowa wiadomość" : "New message"); i++) key(UP);
       pass(300, 20);
       shot((pre + "chats-options").c_str());
+      for (int i = 0; i < 4; i++) key(DOWN);   // past the switches and the first options: the tab behind is called that too
       goTo(polish ? "Pokoje" : "Rooms");
       key(OK);
       pass(300, 20);
@@ -887,7 +960,7 @@ TEST(LvglKeysUi, FmAndSpectrum) {
       EXPECT_EQ(screen(), "fm");
       key(RETURN);
       EXPECT_EQ(sdr(0), "0") << "left: the mesh has its radio back";
-      EXPECT_EQ(screen(), "home");
+      EXPECT_EQ(screen(), "receiver") << "the list it's opened from";
       openScreen("spectrum");
       pass(3000, 20);
       shot((pre + "spectrum").c_str());
@@ -909,6 +982,51 @@ TEST(LvglKeysUi, FmAndSpectrum) {
       key(OK);                        // muted
       power(200);
       EXPECT_EQ(sdr(0), "0");
+      sim_sdr(0);
+    });
+  }
+}
+
+// One app on Home for all of them (ui-lvgl/ReceiverScreen.h).
+TEST(LvglKeysUi, Receiver) {
+  for (bool polish : { false, true }) {
+    with(polish ? "keys ui rx pl" : "keys ui rx", [&] {
+      const std::string pre = polish ? "k-pl-" : "k-";
+      inPolish(polish);
+      sim_keys_ui(1);
+      openScreen("home");
+      const char* const app = polish ? "Odbiornik" : "Receiver";
+      auto look = [&] {   // along Home's pages of apps
+        openScreen("home");
+        key(DOWN);
+        for (int i = 0; i < 6 && !there(app); i++) key(RIGHT);
+        return there(app);
+      };
+      EXPECT_FALSE(look()) << "not without it";
+      sim_sdr(1);
+      ASSERT_TRUE(look());
+      pass(400, 20);
+      shot((pre + "receiver-home").c_str());
+      goTo(app);
+      key(OK);
+      EXPECT_EQ(screen(), "receiver");
+      pass(400, 20);
+      shot((pre + "receiver").c_str());
+      whole();
+      static const char* const APPS[5][3] = { { "FM radio", "Radio FM", "fm" }, { "Spectrum", "Widmo", "spectrum" }, { "Scanner", "Skaner", "scan" },
+                                              { "Weather balloons", "Sondy pogodowe", "sonde" }, { "Air traffic", "Ruch w powietrzu", "air" } };
+      for (const auto& a : APPS) {
+        goTo(a[polish]);
+        key(OK);
+        EXPECT_EQ(screen(), a[2]);
+        key(RETURN);
+        EXPECT_EQ(screen(), "receiver");
+        pass(400, 20);
+        EXPECT_TRUE(on(a[polish])) << "on the tile it was opened with";
+      }
+      shot((pre + "receiver-last").c_str());
+      key(RETURN);
+      EXPECT_EQ(screen(), "home");
       sim_sdr(0);
     });
   }
@@ -966,7 +1084,7 @@ TEST(LvglKeysUi, Balloons) {
       power(200);
       key(OK, 1300);                  // unlocked
       key(RETURN);
-      EXPECT_EQ(screen(), "home");
+      EXPECT_EQ(screen(), "receiver");
       EXPECT_EQ(sdr(0), "0") << "left: the mesh has its radio back";
       openScreen("map");
       pass(1000, 20);
@@ -1016,14 +1134,15 @@ TEST(LvglKeysUi, Scanner) {
       pass(500, 20);
       openScreen("scan");
       key(OK, 700);
-      EXPECT_TRUE(there("(1)"));
+      EXPECT_TRUE(on(polish ? "Pasmo" : "Band")) << "held: on the first option";
+      goTo("(1)");
       key(RETURN);
       key(RIGHT);
       pass(500, 20);
       shot((pre + "-2m").c_str());
       ASSERT_TRUE(until(true));
       key(RETURN);
-      EXPECT_EQ(screen(), "home");
+      EXPECT_EQ(screen(), "receiver");
       EXPECT_EQ(split(hook("sdr"), ',')[0], "0");
       sim_sdr(0);
     });
@@ -1090,7 +1209,7 @@ TEST(LvglKeysUi, AirTraffic) {
       pass(1000, 20);
       shot((pre + "-nogps").c_str());
       key(RETURN);
-      EXPECT_EQ(screen(), "home");
+      EXPECT_EQ(screen(), "receiver");
       EXPECT_EQ(split(hook("sdr"), ',')[0].back(), '0');
       sim_sdr(0);
     });
@@ -1344,6 +1463,65 @@ TEST(LvglKeys, MapSheets) {
     }
     inPolish(0);
     sim_server() = nullptr;
+  });
+}
+
+// A button lit or pressed keeps its shape.
+TEST(LvglKeysUi, ButtonsKeepTheirShape) {
+  with("shapes", [] {
+    sim_keys_ui(1);
+    openScreen("home");
+    key(DOWN);
+    for (int i = 0; i < 6 && !there("Messages"); i++) key(RIGHT);
+    pass(400, 20);
+    goTo("Messages");
+    for (int i = 0; i < 2; i++) {   // a tile of Home, a switch of the panel
+      if (i) for (int k = 0; k < 8 && !litIn(lv_layer_top()); k++) key(UP);
+      pass(400, 20);
+      lv_obj_t* lit = litIn(lv_layer_top());
+      if (!lit) lit = litIn(lv_screen_active());
+      ASSERT_TRUE(lit && lv_obj_check_type(lit, &lv_button_class));
+      const int32_t was = lv_obj_get_style_radius(lit, LV_PART_MAIN);
+      EXPECT_EQ(was, lv_obj_get_style_radius(lv_obj_get_sibling(lit, 1), LV_PART_MAIN)) << "as the one beside it";
+      lv_obj_add_state(lit, LV_STATE_PRESSED);
+      pass(400, 20);
+      EXPECT_EQ(lv_obj_get_style_radius(lit, LV_PART_MAIN), was);
+      EXPECT_EQ(lv_obj_get_style_transform_width(lit, LV_PART_MAIN), 0);
+      EXPECT_EQ(lv_obj_get_style_transform_height(lit, LV_PART_MAIN), 0);
+      lv_obj_remove_state(lit, LV_STATE_PRESSED);
+    }
+  });
+}
+
+// What the map has heard, from its wheel: right, OK.
+TEST(LvglKeysUi, RecentPacketsFromTheWheel) {
+  with("recent packets", [] {
+    sim_keys_ui(1);
+    cli("set gps on");
+    openScreen("map@50.06143,19.93658,13");
+    hook("flowdemo 4");
+    FakeChannel talk(2, "#talk", 0x33);
+    talk.setUp();
+    talk.say("Marek", "anyone hearing this from the ridge?");
+    pass(9000, 50);
+    shot("recent-map");
+    key(OK);
+    shot("recent-wheel");
+    key(RIGHT);
+    pass(600, 20);
+    EXPECT_TRUE(on("Recent packets"));
+    shot("recent-tools");
+    key(OK);
+    pass(600, 20);
+    EXPECT_FALSE(there("TRAIL"));
+    EXPECT_TRUE(there("Recent packets"));
+    EXPECT_TRUE(there("direct") || there("hop"));
+    shot("recent-list");
+    key(OK);   // nobody's position known
+    EXPECT_TRUE(there("not on the map"));
+    shot("recent-nowhere");
+    key(RETURN);
+    EXPECT_EQ(screen(), "map");
   });
 }
 

@@ -1792,7 +1792,7 @@ void UITask::flowHistoryPopup() {
     else if (h.hops == 0) o += textfit::copy(sub + o, sizeof(sub) - o, TR("direct"));
     else                  o += textfit::fmt(sub + o, sizeof(sub) - o, TRP("%u hop", "%u hops", h.hops), (unsigned)h.hops);
     if (h.heard > 1) textfit::fmt(sub + o, sizeof(sub) - o, TR(", heard %u times"), (unsigned)h.heard);
-    lv_obj_t* row = groupLine(g, h.ways > 0);
+    lv_obj_t* row = groupLine(g, true);
     lv_obj_t* dot = lv_obj_create(row);   // its line's colour on the map
     lv_obj_remove_style_all(dot);
     lv_obj_set_size(dot, 11, 11);
@@ -1800,8 +1800,13 @@ void UITask::flowHistoryPopup() {
     lv_obj_set_style_bg_color(dot, lv_color_hex(flowColour(h.kind)), 0);
     lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
     lv_obj_set_clickable(dot, false);
-    groupText(row, title, sub);
-    if (!h.ways) continue;   // nothing of it on the map: nothing to play
+    lv_obj_t* when = lv_obj_get_sibling(groupText(row, title, sub), 1);   // on every row, not only on the lit one
+    lv_obj_set_user_flag(when, FLAG_NOTE, false);
+    lv_obj_set_hidden(when, false);
+    if (!h.ways) {   // nothing of it on the map: nothing to play
+      lv_obj_add_event_cb(row, [](lv_event_t*) { s_ui->showToast(TR("No position known on its way: not on the map")); }, LV_EVENT_CLICKED, NULL);
+      continue;
+    }
     label(row, LV_SYMBOL_PLAY, THEME_FONT_SMALL, theme::TEXT_MUTED);
     lv_obj_add_event_cb(row, onFlowReplay, LV_EVENT_CLICKED, (void*)(uintptr_t)h.id);
   }

@@ -30,12 +30,14 @@ TEXT="$TEXT,0x2010-0x2027,0x2030,0x2039-0x203A,0x20A4-0x20BF,0x2116,0x2122"
 # plus 61612 = globe (keyboard script key), 61445 = star (favourite),
 # 62073 = map, 61632 = users (home tiles), 61774 = compass (Navigate),
 # 61476 = flag (waypoint), 62405 = map marker (mark here), 61463 = clock,
-# 62194 = stopwatch, 62745 = broadcast tower (radio), 61568 = bar chart (diagnostics),
+# 62194 = stopwatch, 62745 = broadcast tower (the mesh's radio), 61568 = bar chart (diagnostics),
 # 61572 = key (admin), 62679 = route (trail in the status bar),
 # 63145 = volume-mute (muted, in the status bar), 61581 = thumbtack (pin to the Home dial),
 # 61475 = lock, 61829 = sun (the quick panel's lock and brightness)
-# 61675 = lightbulb (Flashlight)
-SYMS="61675,61475,61829,61581,63145,61572,62679,61568,62745,61463,62194,61612,61445,62073,61632,61774,61476,62405,61441,61448,61451,61452,61453,61457,61459,61461,61465,61468,61473,61478,61479,61480,61502,61507,61512,61515,61516,61517,61521,61522,61523,61524,61543,61544,61550,61552,61553,61556,61559,61560,61561,61563,61587,61589,61636,61637,61639,61641,61664,61671,61674,61683,61724,61732,61787,61931,62016,62017,62018,62019,62020,62087,62099,62212,62189,62810,63426,63650"
+# 61675 = lightbulb (Flashlight), 61477 = headphones (Receiver), 61601 = bullhorn (adverts),
+# 62788 = robot (Bot), 61530 = info (About), 61458 = signal bars (coverage), 61920 = joined dots
+# (a packet's way), 62306 = two arrows (reversed), 61666 = undo (Track back), 61760 = bullseye (ping)
+SYMS="61477,61601,62788,61530,61458,61920,62306,61666,61760,61675,61475,61829,61581,63145,61572,62679,61568,62745,61463,62194,61612,61445,62073,61632,61774,61476,62405,61441,61448,61451,61452,61453,61457,61459,61461,61465,61468,61473,61478,61479,61480,61502,61507,61512,61515,61516,61517,61521,61522,61523,61524,61543,61544,61550,61552,61553,61556,61559,61560,61561,61563,61587,61589,61636,61637,61639,61641,61664,61671,61674,61683,61724,61732,61787,61931,62016,62017,62018,62019,62020,62087,62099,62212,62189,62810,63426,63650"
 
 CONV="npx -y lv_font_conv@1.5.3"
 gen() {   # size weight ranges name
@@ -54,7 +56,7 @@ $CONV --bpp 4 --size 40 --no-compress --font "$CACHE/NotoSans-SemiBold.ttf" -r "
 # Status bar icons: FontAwesome refitted to one size (status_icons.py, needs
 # python3 with fonttools). Line metrics forced to ui_font_12's and text falls
 # back to it, so "<battery> 85%" is one label.
-ICONS="0xF024,0xF079,0xF0E7,0xF0F3,0xF124,0xF1EB,0xF240-0xF244,0xF293,0xF3C5,0xF4D7,0xF519,0xF6A9"
+ICONS="0xF024,0xF079,0xF0A1,0xF0E7,0xF0F3,0xF124,0xF1EB,0xF240-0xF244,0xF293,0xF3C5,0xF4D7,0xF6A9"
 python3 "$HERE/status_icons.py" "$CACHE/fa.woff" "$CACHE/ui-icons.ttf"
 $CONV --bpp 4 --size 14 --no-compress --font "$CACHE/ui-icons.ttf" -r "$ICONS" \
   --format lvgl --lv-include lvgl.h --lv-font-name ui_icons_14 -o "$HERE/ui_icons_14.c"
@@ -62,7 +64,7 @@ sed -i.bak -e 's/\.line_height = [0-9]*,/.line_height = 18,/' -e 's/\.base_line 
   -e 's/\.fallback = NULL,/.fallback = \&ui_font_12,/' "$HERE/ui_icons_14.c" && rm "$HERE/ui_icons_14.c.bak"
 # Home's tiles where they are worked with keys: their icons at twice the text's
 # size; a letter or an icon it lacks falls back to ui_font_20.
-BIG="0xF001,0xF005,0xF011,0xF013,0xF015,0xF017,0xF021,0xF023,0xF03E,0xF067,0xF068,0xF071,0xF072,0xF079,0xF080,0xF084,0xF0C0,0xF0E0,0xF0E7,0xF0EB,0xF124,0xF14E,0xF1FE,0xF4CD,0xF519,0xF7C0"
+BIG="0xF001,0xF005,0xF011,0xF013,0xF015,0xF017,0xF021,0xF023,0xF025,0xF03E,0xF067,0xF068,0xF071,0xF072,0xF079,0xF080,0xF084,0xF0C0,0xF0E0,0xF0EB,0xF124,0xF14E,0xF1FE,0xF4CD,0xF544,0xF7C0"
 $CONV --bpp 4 --size 28 --no-compress --font "$CACHE/fa.woff" -r "$BIG" \
   --format lvgl --lv-include lvgl.h --lv-font-name ui_icons_28 -o "$HERE/ui_icons_28.c"
 sed -i.bak 's/\.fallback = NULL,/.fallback = \&ui_font_20,/' "$HERE/ui_icons_28.c" && rm "$HERE/ui_icons_28.c.bak"

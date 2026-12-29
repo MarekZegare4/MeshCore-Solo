@@ -48,6 +48,7 @@ static int part(float left, float k) {
 static int into(int a, int b, int lo, int hi, int edge, int room_back, int room_on) {
   if (b - a + 2 * edge > hi - lo) edge = 0;
   int d = b - a > hi - lo ? a - lo : b + edge > hi ? b + edge - hi : a - edge < lo ? a - edge - lo : 0;
+  if (a >= lo && b <= hi && abs(d) < 6) d = 0;   // in view: not a few pixels for the next one's sake
   if (room_back < 0) room_back = 0;
   if (room_on < 0) room_on = 0;
   return LV_CLAMP(-room_back, d, room_on);

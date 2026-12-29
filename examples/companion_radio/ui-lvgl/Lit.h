@@ -27,7 +27,7 @@ static int s_btn = -1;
 static Level s_level = NONE;
 static uint32_t s_made_for = 0;    // the grey the styles were made with
 static uint32_t s_item_was = 0;    // a segmented()'s own color of the others, given back after
-static lv_style_t s_box, s_soft, s_in, s_track, s_key, s_plain;
+static lv_style_t s_box, s_round, s_soft, s_in, s_track, s_key, s_plain, s_line;
 
 static bool s_slow = false;        // notes fold and unfold in sight (stand(), KeyNav.h)
 
@@ -61,7 +61,7 @@ static void noteHide(lv_obj_t* o) {
 
 static void styles() {
   if (s_made_for == theme::LIT) return;
-  if (!s_made_for) for (lv_style_t* s : { &s_box, &s_soft, &s_in, &s_track, &s_key, &s_plain }) lv_style_init(s);
+  if (!s_made_for) for (lv_style_t* s : { &s_box, &s_round, &s_soft, &s_in, &s_track, &s_key, &s_plain, &s_line }) lv_style_init(s);
   s_made_for = theme::LIT;
   const lv_color_t lit = lv_color_hex(theme::LIT);
   for (lv_style_t* s : { &s_box, &s_soft, &s_key }) {
@@ -70,10 +70,11 @@ static void styles() {
     lv_style_set_outline_width(s, 0);
   }
   for (lv_style_t* s : { &s_box, &s_soft, &s_in }) lv_style_set_border_opa(s, LV_OPA_TRANSP);   // not its width: that would move what is in it
-  lv_style_set_radius(&s_box, theme::RADIUS_SM);
+  lv_style_set_radius(&s_round, theme::RADIUS_SM);   // what has square corners of its own; a button keeps its shape
   lv_style_set_bg_opa(&s_in, LV_OPA_TRANSP);        // a box in it: its own surface would cut a hole
   lv_style_set_bg_color(&s_track, lv_color_hex(theme::BG));   // a slider, a switch, a bar: it would sink in the grey
   lv_style_set_bg_opa(&s_track, LV_OPA_COVER);
+  lv_style_set_border_opa(&s_line, LV_OPA_TRANSP);
   lv_style_set_outline_width(&s_plain, 0);          // LVGL's own ring round what has the focus
 }
 
@@ -91,11 +92,11 @@ static void dress(lv_obj_t* o, bool root) {
   if (!lv_obj_has_state(o, STATE)) {
     if (s_level == SOFT) { if (root) put(o, &s_soft); }
     else if (s_level == FULL) {
-      if (lv_obj_check_type(o, &lv_label_class)) { if (root) put(o, &s_box); }
+      if (lv_obj_check_type(o, &lv_label_class)) { if (root) { put(o, &s_box); put(o, &s_round); } }
       else if (lv_obj_has_class(o, &lv_bar_class) || lv_obj_has_class(o, &lv_slider_class) || lv_obj_has_class(o, &lv_switch_class)) put(o, &s_track);
       else if (lv_obj_check_type(o, &lv_buttonmatrix_class)) segLit(o, true);
       else if (lv_obj_has_class(o, &lv_image_class)) put(o, &s_plain);
-      else if (root) put(o, &s_box);
+      else if (root) { if (!lv_obj_get_style_radius(o, LV_PART_MAIN)) put(o, &s_round); put(o, &s_box); }
       else if (lv_color_to_u32(lv_obj_get_style_bg_color(o, LV_PART_MAIN)) != lv_color_to_u32(lv_color_hex(theme::ACCENT))) put(o, &s_in);   // but a count, a mark
     }
     lv_obj_add_state(o, STATE);
@@ -108,7 +109,7 @@ static void undress(lv_obj_t* o) {
   if (lv_obj_has_state(o, STATE)) {
     lv_obj_remove_state(o, STATE);
     if (s_level == FULL && lv_obj_check_type(o, &lv_buttonmatrix_class)) segLit(o, false);
-    for (lv_style_t* s : { &s_box, &s_soft, &s_in, &s_track, &s_plain }) lv_obj_remove_style(o, s, LV_PART_ANY | LV_STATE_ANY);
+    for (lv_style_t* s : { &s_box, &s_round, &s_soft, &s_in, &s_track, &s_plain }) lv_obj_remove_style(o, s, LV_PART_ANY | LV_STATE_ANY);
   }
   if (lv_obj_check_type(o, &lv_label_class) && lv_obj_get_user_flag(o, FLAG_NOTE)) noteHide(o);
   for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) undress(lv_obj_get_child(o, i));
@@ -116,7 +117,33 @@ static void undress(lv_obj_t* o) {
 
 static void onDeleted(lv_event_t*) { s_obj = nullptr; }
 
+// The hairline between it and the row below is the row below's: out of sight
+// while it's lit, or it shows under the round corners.
+static const lv_state_t UNDER = LV_STATE_USER_2;
+static lv_obj_t* s_under = nullptr;
+static void onUnderDeleted(lv_event_t*) { s_under = nullptr; }
+static lv_obj_t* below(lv_obj_t* o) {
+  if (s_btn >= 0 || s_level != FULL) return nullptr;
+  for (int i = 1; lv_obj_t* n = lv_obj_get_sibling(o, i); i++)
+    if (!lv_obj_is_hidden(n)) return lv_obj_get_style_border_side(n, LV_PART_MAIN) == LV_BORDER_SIDE_TOP ? n : nullptr;
+  return nullptr;
+}
+static void under(lv_obj_t* n) {
+  if (n == s_under) return;
+  if (s_under) {
+    lv_obj_remove_event_cb(s_under, onUnderDeleted);
+    lv_obj_remove_state(s_under, UNDER);
+    lv_obj_remove_style(s_under, &s_line, theme::partState(LV_PART_MAIN, UNDER));
+  }
+  s_under = n;
+  if (!n) return;
+  lv_obj_add_style(n, &s_line, theme::partState(LV_PART_MAIN, UNDER));
+  lv_obj_add_state(n, UNDER);
+  lv_obj_add_event_cb(n, onUnderDeleted, LV_EVENT_DELETE, NULL);
+}
+
 static void off() {
+  under(nullptr);
   if (!s_obj) return;
   lv_obj_t* o = s_obj;
   s_obj = nullptr;
@@ -144,6 +171,7 @@ static void at(lv_obj_t* o, int btn, Level level) {
     }
   }
   s_btn = btn;
+  under(below(o));
   if (btn < 0) dress(o, true);
   else if (lv_buttonmatrix_get_selected_button(o) != (uint32_t)btn && !lv_obj_has_state(o, LV_STATE_PRESSED)) lv_buttonmatrix_set_selected_button(o, btn);
 }

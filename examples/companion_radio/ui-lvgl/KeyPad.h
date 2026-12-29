@@ -168,7 +168,7 @@ static void padReset(uint8_t page) {
 static void padBuild(lv_obj_t* kbd) {
   // OK at the left end, the arrows, Return at the right: as on the device.
   static const int16_t X[SLOTS5] = { 134, 68, 2, 200, 134 }, Y[SLOTS5] = { 0, 49, 49, 49, 98 };
-  static const int8_t DX[SLOTS5] = { 8, -7, -22, 23, 8 }, DY[SLOTS5] = { -15, 0, 0, 0, 14 };   // a group's five the same way
+  static const int8_t DX[SLOTS5] = { 8, -7, -22, 23, 8 }, DY[SLOTS5] = { -14, 0, 0, 0, 13 };   // a group's five the same way
   static const char* const NONE[] = { "" };
   for (Pad& p : s_pads) if (!p.kbd) { s_p = &p; break; }
   *s_p = Pad{};

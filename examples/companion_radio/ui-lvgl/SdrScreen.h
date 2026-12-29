@@ -1,5 +1,5 @@
 #pragma once
-// Home > FM radio and Spectrum (SondeScreen.h's balloons and ScanScreen.h's scanner too): the mesh's LR2021 as a receiver of other things
+// Receiver > FM radio and Spectrum (SondeScreen.h's balloons and ScanScreen.h's scanner too): the mesh's LR2021 as a receiver of other things
 // (helpers/sdr/SdrReceiver.h). There's one radio, so the mesh waits while either
 // is open: what is to be sent stays in its queue, what others send meanwhile
 // isn't heard. Leaving the screen, whichever way, gives the radio back; an SOS

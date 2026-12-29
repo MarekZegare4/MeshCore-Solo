@@ -291,7 +291,7 @@ void UITask::buildGallery() {
     for (int s = 0; s < PlannedRoutes::SLOTS; s++) {
       if (!PlannedRoutes::info(s, ri)) continue;
       char title[ROUTE_NAME_LEN + 8], sub[48], d[12];
-      textfit::fmt(title, sizeof(title), "%s%s", s == followed ? LV_SYMBOL_GPS " " : "", ri.name[0] ? ri.name : TR("Route"));
+      textfit::fmt(title, sizeof(title), "%s%s", s == followed ? LV_SYMBOL_PLAY " " : "", ri.name[0] ? ri.name : TR("Route"));
       geo::fmtDist(d, sizeof(d), ri.length_m / 1000.0f, imperial);
       textfit::fmt(sub, sizeof(sub), TR("%s  -  %u points%s"), d, (unsigned)ri.count, s == followed ? TR("  -  following") : "");
       listRow(list, title, sub, onGalleryRoute, (void*)(intptr_t)s);

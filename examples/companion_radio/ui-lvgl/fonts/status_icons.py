@@ -39,7 +39,7 @@ ICONS = [   # codepoint, wide (True: wider box, None: tight cell)
     (0xF124, False),   # location arrow (GPS)
     (0xF0F3, False),   # bell (alarm)
     (0xF6A9, False),   # volume mute
-    (0xF519, False),   # broadcast tower (auto-advert)
+    (0xF0A1, False),   # bullhorn (auto-advert)
     (0xF4D7, False),   # route (trail)
     (0xF3C5, False),   # map marker (live share)
     (0xF079, True),    # retweet (repeater)

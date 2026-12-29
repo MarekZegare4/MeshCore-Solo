@@ -1,5 +1,5 @@
 #pragma once
-// Home > Weather balloons: the radiosondes the weather services send up twice
+// Receiver > Weather balloons: the radiosondes the weather services send up twice
 // a day, heard on 400-406 MHz by the mesh's LR2021 (helpers/sdr/Rs41.h reads
 // them, SondeHunt.h finds them). The mesh waits meanwhile, as with the FM radio.
 //
@@ -235,7 +235,7 @@ void UITask::showSonde() {
   lv_obj_set_style_pad_ver(body, 3, 0);
   if (h) {
     headerButton(_header, i18n::Join(UI_SYMBOL_MAP " ", TR("Show on the map")), sondeview::onMapBtn, 0, NULL);
-    headerButton(_header, i18n::Join(LV_SYMBOL_GPS " ", TR("Navigate to it")), onGo, 0, NULL);
+    headerButton(_header, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Navigate to it")), onGo, 0, NULL);
     headerButton(_header, i18n::Join(UI_SYMBOL_FLAG " ", TR("Save the place")), onSave, 0, NULL);
     headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Look for others")), onOthers, 0, NULL);
   }

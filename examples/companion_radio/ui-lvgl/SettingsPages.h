@@ -121,6 +121,11 @@ static void onBrightnessSlider(lv_event_t* e) {
   if (!s_bright_tmr) s_bright_tmr = lv_timer_create(brightApply, BRIGHT_MS, NULL);
 }
 
+uint8_t UITask::brightnessPct() const {
+  if (_prefs->display_brightness_pct) return _prefs->display_brightness_pct;
+  return _prefs->display_brightness ? _prefs->display_brightness * 25 : 5;
+}
+
 void UITask::setBrightnessPct(uint8_t pct, bool save) {
   if (!_prefs) return;
   _prefs->display_brightness_pct = pct;
@@ -661,9 +666,7 @@ void UITask::schemaRow(lv_obj_t* card, int i) {
     return;
   }
   if (st.offset == offsetof(NodePrefsFields, display_brightness)) {   // a slider here instead of five steps
-    uint8_t pct = _prefs->display_brightness_pct ? _prefs->display_brightness_pct
-                                                 : (uint8_t)(_prefs->display_brightness * 25 > 5 ? _prefs->display_brightness * 25 : 5);
-    lv_obj_t* sl = rowSlider(settingRow(card, settings::label(st), NULL), 5, 100, pct);
+    lv_obj_t* sl = rowSlider(settingRow(card, settings::label(st), NULL), 5, 100, brightnessPct());
     lv_obj_add_event_cb(sl, onBrightnessSlider, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(sl, onBrightnessSlider, LV_EVENT_RELEASED, NULL);
     return;
@@ -822,11 +825,11 @@ void UITask::settingsGroup(int i) {
               onOpenSchemaPage, (void*)(uintptr_t)settings::PG_MESSAGES);
       listRow(g, i18n::Join(UI_SYMBOL_MAP "  ", TR("Map")), TR("Trail, live sharing, arrival alert"),
               onOpenSchemaPage, (void*)(uintptr_t)settings::PG_NAV);
-      listRow(g, i18n::Join(LV_SYMBOL_EYE_CLOSE "  ", TR("Adverts & privacy")), TR("Auto-advert, position, telemetry"),
+      listRow(g, i18n::Join(UI_SYMBOL_HORN "  ", TR("Adverts & privacy")), TR("Auto-advert, position, telemetry"),
               onOpenSchemaPage, (void*)(uintptr_t)settings::PG_PRIVACY);
     }
     listRow(g, i18n::Join(LV_SYMBOL_SD_CARD "  ", TR("Storage")), TR("SD card, message history"), onOpenStorage, NULL);
-    if (_prefs) listRow(g, i18n::Join(UI_SYMBOL_MAP "  ", TR("Coverage map")), _prefs->cov_on ? TR("Recording for MatterMap") : TR("Off  -  help map the mesh (MatterMap)"),
+    if (_prefs) listRow(g, i18n::Join(UI_SYMBOL_BARS "  ", TR("Coverage map")), _prefs->cov_on ? TR("Recording for MatterMap") : TR("Off  -  help map the mesh (MatterMap)"),
                         onOpenSchemaPage, (void*)(uintptr_t)PG_COVERAGE);
     break;
 
@@ -836,7 +839,7 @@ void UITask::settingsGroup(int i) {
 #if FEAT_SD_BACKUP
     listRow(g, i18n::Join(LV_SYMBOL_SAVE "  ", TR("Backup")), TR("The whole device to the SD card, and back"), onOpenBackup, NULL);
 #endif
-    listRow(g, i18n::Join(LV_SYMBOL_LIST "  ", TR("About")), TR("Node, your contact QR, manual, credits"), onOpenSchemaPage, (void*)(uintptr_t)PG_ABOUT);
+    listRow(g, i18n::Join(UI_SYMBOL_INFO "  ", TR("About")), TR("Node, your contact QR, manual, credits"), onOpenSchemaPage, (void*)(uintptr_t)PG_ABOUT);
     break;
 
   case 5:

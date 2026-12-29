@@ -1659,6 +1659,9 @@ MyMesh::MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMe
   _prefs.display_rotation = DISPLAY_ROTATION;
 #endif
   _prefs.display_brightness = 2; // medium brightness by default
+#if UI_POWER_BUTTON
+  _prefs.auto_lock = 1;          // as the button does, so the screen gone off is always locked
+#endif
   _prefs.buzzer_volume = 4;      // max volume by default
   _prefs.quiet_from = 22;        // quiet hours (off by default) 22:00-07:00
   _prefs.quiet_to = 7;

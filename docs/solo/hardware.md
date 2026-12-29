@@ -387,16 +387,19 @@ In development. No touch panel; seven buttons:
 
 - **Arrows, OK (left), back (right, the printed arrow)**: the arrows move what
   is lit, Left and Right change a value or the tab, and the line at the bottom
-  says what each key does here. **Up** from the first row, or **OK** held, opens
-  the screen's options. Back held goes home. Up on the home page opens the
-  switches.
+  says what each key does here. **Up** from the first row pulls down the
+  same panel on every screen: the switches (Bluetooth, WiFi, GPS and the rest;
+  OK held on one opens its settings) with the brightness under them, and then,
+  by the screen's name, its own options. **OK** held goes straight to the options. Back held goes home.
 - **Side button**: a short press turns the screen off and locks, 1 second
   brings Power off, Reboot and SOS, 5 seconds switches off. To unlock, hold OK.
+  The screen gone off by itself locks too, unless Settings › Display ›
+  **Lock screen** is off.
 - **Writing**: a QWERTY grid the arrows move over. OK writes the letter, OK
   held shows its accents, back deletes, back held closes the keyboard.
   Settings › Keyboard › **Type** has the other kind, **Two presses**: a group
   of letters, then a letter in it.
-- **FM radio, Spectrum, Scanner, Weather balloons and Air traffic**: see [Tools](./tools.md#fm-radio-spectrum-scanner-weather-balloons-and-air-traffic).
+- **Receiver**: FM radio, Spectrum, Scanner, Weather balloons and Air traffic, see [Tools](./tools.md#fm-radio-spectrum-scanner-weather-balloons-and-air-traffic).
 
 ## Build flags
 

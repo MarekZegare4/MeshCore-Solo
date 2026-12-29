@@ -155,7 +155,7 @@ void UITask::routesPopup() {
   for (int s = 0; s < PlannedRoutes::SLOTS; s++) {
     if (!PlannedRoutes::info(s, ri)) continue;
     char title[ROUTE_NAME_LEN + 8], sub[48], d[12];
-    textfit::fmt(title, sizeof(title), "%s%s", s == g.slot() ? LV_SYMBOL_GPS " " : "", ri.name[0] ? ri.name : TR("Route"));
+    textfit::fmt(title, sizeof(title), "%s%s", s == g.slot() ? LV_SYMBOL_PLAY " " : "", ri.name[0] ? ri.name : TR("Route"));
     geo::fmtDist(d, sizeof(d), ri.length_m / 1000.0f, imperial);
     textfit::fmt(sub, sizeof(sub), TR("%s  -  %u points%s"), d, (unsigned)ri.count, s == g.slot() ? TR("  -  following") : "");
     listRow(list, title, sub, onPlannedRouteRow, (void*)(intptr_t)s);
@@ -180,7 +180,7 @@ void UITask::routePopup(int slot) {
     stylePrimary(lv_obj_get_parent(toolButton(r, i18n::Join(LV_SYMBOL_STOP " ", TR("Stop")), routemap::RT_STOP, true)));
   } else {
     stylePrimary(lv_obj_get_parent(toolButton(r, i18n::Join(LV_SYMBOL_PLAY " ", TR("Follow")), routemap::RT_FOLLOW, true)));
-    toolButton(r, i18n::Join(LV_SYMBOL_LOOP " ", TR("Reversed")), routemap::RT_FOLLOW_REV, false);
+    toolButton(r, i18n::Join(UI_SYMBOL_TURN " ", TR("Reversed")), routemap::RT_FOLLOW_REV, false);
   }
   routemap::s_del_lbl = toolButton(r, i18n::Join(LV_SYMBOL_TRASH " ", TR("Delete")), routemap::RT_DELETE, false);
   if (navmap::pv::begin(mapstyle::ROUTE)) {

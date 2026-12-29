@@ -326,7 +326,7 @@ void UITask::buildNavLayers() {
 
 void UITask::buildNavControls(lv_obj_t* body) {
   // The target list opens from the bar; the left column: back, mark the spot, tools.
-  if (!keysUi()) lv_obj_align(mapButton(body, UI_SYMBOL_PIN, onNavMark), LV_ALIGN_TOP_LEFT, 6, 52);
+  if (!keysUi()) lv_obj_align(mapButton(body, UI_SYMBOL_FLAG, onNavMark), LV_ALIGN_TOP_LEFT, 6, 52);
 
   _nav_bar = lv_button_create(body);   // tap: the target list
   lv_obj_set_size(_nav_bar, LV_PCT(100), navmap::BAR_H);
@@ -597,7 +597,7 @@ void UITask::refreshNavBar() {
     if (_prefs && _prefs->loc_share_enabled) {
       char left[12];
       navmap::fmtDuration(left, sizeof(left), _core->live_share.remainingSecs());
-      o += textfit::fmt(t + o, sizeof(t) - o, "%s#%06lX " LV_SYMBOL_GPS "# %s %s", o ? "   " : "", (unsigned long)theme::ACCENT, TR("LIVE"), left);
+      o += textfit::fmt(t + o, sizeof(t) - o, "%s#%06lX " UI_SYMBOL_PIN "# %s %s", o ? "   " : "", (unsigned long)theme::ACCENT, TR("LIVE"), left);
     }
     setText(_nav_rec, t);
     if (o) lv_obj_set_hidden(_nav_rec, false); else lv_obj_set_hidden(_nav_rec, true);
@@ -616,7 +616,7 @@ void UITask::refreshNavBar() {
   if (!set) return;
   const bool back = _core->guide.trackBack();
   const bool route = _core->guide.active();
-  setTextFmt(_nav_title, "%s %s", back ? LV_SYMBOL_LOOP : route ? LV_SYMBOL_SHUFFLE : person ? UI_SYMBOL_USERS : UI_SYMBOL_FLAG,
+  setTextFmt(_nav_title, "%s %s", back ? UI_SYMBOL_BACK : route ? LV_SYMBOL_SHUFFLE : person ? UI_SYMBOL_USERS : UI_SYMBOL_FLAG,
                         name);
   if (!pos) {
     if (navmap::s_dial) lv_obj_set_hidden(navmap::s_dial, true);
@@ -1036,7 +1036,7 @@ void UITask::navPollAveraging() {
   if (_nav_avg_pill) {
     if (st == GpsAverager::RUNNING) {
       char fmt[96];
-      textfit::fmt(fmt, sizeof(fmt), UI_SYMBOL_PIN "  %s  " LV_SYMBOL_CLOSE, TR("Averaging GPS...  %d s  (%lu fixes)"));
+      textfit::fmt(fmt, sizeof(fmt), UI_SYMBOL_FLAG "  %s  " LV_SYMBOL_CLOSE, TR("Averaging GPS...  %d s  (%lu fixes)"));
       lv_label_set_text_fmt(_nav_avg_pill, fmt, navmap::s_avg.remainingSecs(), (unsigned long)navmap::s_avg.samples());
       navAvgPill(true);
     } else {
@@ -1224,6 +1224,8 @@ void UITask::navToolsPopup(bool back) {
   lv_obj_t* list = scrollList(panel);
   navmap::s_tools_list = list;
 
+  if (keysUi() && _core->flow.enabled())   // first: with a finger it's a tap on the map's own pill
+    listRow(group(list, nullptr), i18n::Join(LV_SYMBOL_LIST "  ", TR("Recent packets")), nullptr, [](lv_event_t*) { s_ui->flowHistoryPopup(); }, nullptr);
   sectionTitle(list, TR("TRAIL"));
   _nav_trail_lbl = label(list, "", THEME_FONT_SMALL, theme::TEXT);
   lv_obj_t* r = buttonBar(list);
@@ -1259,7 +1261,6 @@ void UITask::navToolsPopup(bool back) {
             [](lv_event_t* e) { s_ui->setHeadingUp(lv_obj_has_state((lv_obj_t*)lv_event_get_target(e), LV_STATE_CHECKED)); });
   switchRow(g, TR("Hiking trails"), TR("Marked routes in their colours"), lvport::trailsOn(), onTrails);
   schemaRow(g, SETTING(flow_show));
-  if (keysUi()) listRow(g, TR("Recent packets"), nullptr, [](lv_event_t*) { s_ui->flowHistoryPopup(); }, nullptr);   // a tap on the flow's pill
 #ifdef MAP_VECTOR   // unfinished (LvglPort.h vectorOn)
   switchRow(g, TR("Vector map (test)"), TR("Drawn on the device: trails, contours"), lvport::vectorOn(), onVectorMap);
   char vr[48];
@@ -1797,7 +1798,7 @@ void UITask::navTargetsPopup() {
   const WaypointModel& wp = _core->waypoints;
   lv_obj_t* panel = navPopupPanel(TR("Places"), true);
   lv_obj_t* r = buttonBar(panel);
-  toolButton(r, i18n::Join(UI_SYMBOL_PIN " ", TR("Mark here")), navmap::TL_WP_HERE, true);
+  toolButton(r, i18n::Join(UI_SYMBOL_FLAG " ", TR("Mark here")), navmap::TL_WP_HERE, true);
   toolButton(r, i18n::Join(LV_SYMBOL_KEYBOARD " ", TR("Coordinates")), navmap::TL_WP_COORDS, false);
   lv_obj_t* list = scrollList(panel);
 

@@ -187,7 +187,7 @@ static int32_t belowTopBar() {
 }
 // Home's tiles: `rows` of them fill the page between the status bar and the
 // page dots, less `reserve` px left under them (a hint line).
-static int homeDotsH() { return keysUi() ? 14 : 26; }
+static int homeDotsH() { return keysUi() ? 18 : 26; }
 static int homeGap()   { return keysUi() ? theme::GAP / 2 : theme::GAP; }
 static int homeTileH(int rows, int reserve = 0) {
   const int page = lv_display_get_vertical_resolution(NULL) - theme::STATUS_H - theme::PAD - homeDotsH() - theme::hintsH();

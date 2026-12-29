@@ -124,7 +124,7 @@ start**, so you can always go back to where the trail began.
 contact or channel) and **Set as target**.
 
 > [!NOTE]
-> **Wio Tracker L2:** up to 64 waypoints. The pin button on the map opens
+> **Wio Tracker L2:** up to 64 waypoints. The flag button on the map opens
 > **Places**: mark where you are, type coordinates, or tap a waypoint, the
 > trail start or someone sharing live to navigate there. Hold a spot on the
 > map to make it a waypoint or the target.

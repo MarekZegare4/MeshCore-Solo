@@ -91,15 +91,16 @@ namespace theme {
   #define THEME_FONT_TILE   (keysUi() ? &ui_icons_28 : &ui_font_20)   // the icon of one of Home's tiles
 
   // Extra FontAwesome glyphs baked into ui_font_12..20 beyond LVGL's LV_SYMBOL_*.
+  // An icon stands for one thing everywhere: a new app or action gets its own.
   #define UI_SYMBOL_STAR    "\xEF\x80\x85"   // U+F005, favourite
   #define UI_SYMBOL_MAP     "\xEF\x89\xB9"   // U+F279
   #define UI_SYMBOL_USERS   "\xEF\x83\x80"   // U+F0C0, Nearby
   #define UI_SYMBOL_COMPASS "\xEF\x85\x8E"   // U+F14E, Navigate
-  #define UI_SYMBOL_FLAG    "\xEF\x80\xA4"   // U+F024, waypoint
-  #define UI_SYMBOL_PIN     "\xEF\x8F\x85"   // U+F3C5, mark here (a place on the map)
+  #define UI_SYMBOL_FLAG    "\xEF\x80\xA4"   // U+F024, waypoint, mark here
+  #define UI_SYMBOL_PIN     "\xEF\x8F\x85"   // U+F3C5, live share
   #define UI_SYMBOL_TACK    "\xEF\x82\x8D"   // U+F08D, thumbtack: pin to the Home dial
   #define UI_SYMBOL_CLOCK   "\xEF\x80\x97"   // U+F017, Clock tools
-  #define UI_SYMBOL_RADIO   "\xEF\x94\x99"   // U+F519, broadcast tower
+  #define UI_SYMBOL_RADIO   "\xEF\x94\x99"   // U+F519, the mesh's radio
   #define UI_SYMBOL_CHART   "\xEF\x82\x80"   // U+F080, diagnostics
   #define UI_SYMBOL_KEY     "\xEF\x82\x84"   // U+F084, admin
   #define UI_SYMBOL_ROUTE   "\xEF\x93\x97"   // U+F4D7, trail
@@ -110,6 +111,15 @@ namespace theme {
   #define UI_SYMBOL_CHUTE   "\xEF\x93\x8D"   // U+F4CD, Weather balloons (ui_icons_28 only)
   #define UI_SYMBOL_PLANE   "\xEF\x81\xB2"   // U+F072, Air traffic (ui_icons_28 only)
   #define UI_SYMBOL_DISH    "\xEF\x9F\x80"   // U+F7C0, Scanner (ui_icons_28 only)
+  #define UI_SYMBOL_PHONES  "\xEF\x80\xA5"   // U+F025, Receiver
+  #define UI_SYMBOL_HORN    "\xEF\x82\xA1"   // U+F0A1, adverts
+  #define UI_SYMBOL_ROBOT   "\xEF\x95\x84"   // U+F544, Bot
+  #define UI_SYMBOL_INFO    "\xEF\x81\x9A"   // U+F05A, About
+  #define UI_SYMBOL_BARS    "\xEF\x80\x92"   // U+F012, coverage
+  #define UI_SYMBOL_HOPS    "\xEF\x87\xA0"   // U+F1E0, a packet's way through the mesh (route and trace)
+  #define UI_SYMBOL_TURN    "\xEF\x8D\xA2"   // U+F362, a route the other way round
+  #define UI_SYMBOL_BACK    "\xEF\x83\xA2"   // U+F0E2, Track back
+  #define UI_SYMBOL_PING    "\xEF\x85\x80"   // U+F140, ping
   #define UI_SYMBOL_BULB    "\xEF\x83\xAB"   // U+F0EB, Flashlight
 
   // Accent choices: on the dark theme, and deeper on the light one, to read
@@ -175,17 +185,18 @@ namespace theme {
   // Over LVGL's default theme, for every widget: a checked button is
   // "selected" (SEL_BG, SEL_FG text), buttons
   // have the card radius and give a little under the finger (the default
-  // theme's transitions animate it both ways). Scrollbars are thin and hug
+  // theme's transitions animate it both ways; pressed with a key it keeps its
+  // shape, only darker). Scrollbars are thin and hug
   // the edge, inside the padding every panel and list has, instead of the
   // default's 5 px bar 7 px in, which ran over right-aligned text.
   static lv_theme_t s_theme;
-  static lv_style_t s_btn, s_press, s_checked, s_sbar;
+  static lv_style_t s_btn, s_press, s_still, s_checked, s_sbar;
   static void applyTheme(lv_theme_t* th, lv_obj_t* obj) {
     (void)th;
     lv_obj_add_style(obj, &s_sbar, LV_PART_SCROLLBAR);
     if (lv_obj_check_type(obj, &lv_button_class)) {
       lv_obj_add_style(obj, &s_btn, 0);
-      lv_obj_add_style(obj, &s_press, LV_STATE_PRESSED);
+      lv_obj_add_style(obj, keysUi() ? &s_still : &s_press, LV_STATE_PRESSED);
       lv_obj_add_style(obj, &s_checked, LV_STATE_CHECKED);
     }
   }
@@ -200,6 +211,9 @@ namespace theme {
       lv_style_init(&s_press);
       lv_style_set_transform_width(&s_press, -2);
       lv_style_set_transform_height(&s_press, -2);
+      lv_style_init(&s_still);   // over the default theme's, which grows it
+      lv_style_set_transform_width(&s_still, 0);
+      lv_style_set_transform_height(&s_still, 0);
       lv_style_init(&s_checked);
 
       lv_style_init(&s_sbar);

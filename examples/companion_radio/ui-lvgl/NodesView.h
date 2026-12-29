@@ -352,9 +352,9 @@ void UITask::buildNode() {
   bool admin = contact && (e.type == ADV_TYPE_REPEATER || e.type == ADV_TYPE_ROOM);
   bool pos = e.lat_e6 != 0 || e.lon_e6 != 0;
   if (contact && e.type == ADV_TYPE_CHAT) barButton(acts, i18n::Join(LV_SYMBOL_ENVELOPE " ", TR("Message")), onNodeAction, NODE_MSG, true);
-  if (admin) barButton(acts, i18n::Join(LV_SYMBOL_SETTINGS " ", TR("Admin")), onNodeAction, NODE_ADMIN, true);
+  if (admin) barButton(acts, i18n::Join(UI_SYMBOL_KEY " ", TR("Admin")), onNodeAction, NODE_ADMIN, true);
   if (!contact && e.has_key && !e.is_known) barButton(acts, i18n::Join(LV_SYMBOL_PLUS " ", TR("Add")), onNodeAction, NODE_ADD, true);
-  if (e.has_key) barButton(acts, i18n::Join(LV_SYMBOL_LOOP " ", TR("Ping")), onNodeAction, NODE_PING);
+  if (e.has_key) barButton(acts, i18n::Join(UI_SYMBOL_PING " ", TR("Ping")), onNodeAction, NODE_PING);
   if (pos) barButton(acts, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Navigate")), onNodeAction, NODE_NAV);
   if (!lv_obj_get_child_count(acts)) lv_obj_delete(acts);
   _node_ping = label(info, "", THEME_FONT_BODY, theme::ACCENT);   // under the buttons, once there's a ping
@@ -389,7 +389,7 @@ void UITask::buildNode() {
     nodeFavText();
     if (contact && e.has_key) actionRow(g, i18n::Join(UI_SYMBOL_TACK "  ", TR("Pin to Home")), onNodeAction, (void*)(uintptr_t)NODE_PIN);
     ContactInfo* ci = (contact && e.has_key) ? the_mesh.lookupContactByPubKey(e.pub_key, PUB_KEY_SIZE) : nullptr;
-    if (ci) actionRow(g, i18n::Join(UI_SYMBOL_ROUTE "  ", TR("Route and trace")), onNodeAction, (void*)(uintptr_t)NODE_ROUTE);
+    if (ci) actionRow(g, i18n::Join(UI_SYMBOL_HOPS "  ", TR("Route and trace")), onNodeAction, (void*)(uintptr_t)NODE_ROUTE);
     if (ci && contactctl::hasPath(*ci))
       _node_path_lbl = actionRow(g, i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Reset path")), onNodeAction, (void*)(uintptr_t)NODE_RESET_PATH);
     if (ci) actionRow(g, i18n::Join(LV_SYMBOL_UPLOAD "  ", TR("Share with nodes in range")), onNodeAction, (void*)(uintptr_t)NODE_SHARE);

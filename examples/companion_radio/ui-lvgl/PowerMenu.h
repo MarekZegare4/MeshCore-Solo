@@ -158,8 +158,10 @@ void UITask::pollPowerButton() {
   lv_obj_set_hidden(lv_obj_get_parent(s_bar), !s_button.held());
   if (lv_display_get_inactive_time(NULL) > MENU_MS) powerMenuClose();
 }
+uint32_t UITask::powerButtonNap(uint32_t ms) const { return powermenu::s_button.nap(millis(), ms); }
 #else
 
 void UITask::pollPowerButton() {}
+uint32_t UITask::powerButtonNap(uint32_t ms) const { return ms; }
 bool UITask::powerMenuOpen() const { return false; }
 #endif

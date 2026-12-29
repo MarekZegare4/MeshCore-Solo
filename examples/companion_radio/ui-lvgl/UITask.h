@@ -124,7 +124,9 @@ public:
   bool powerMenuOpen() const;
   void powerMenuPick(int tile);
   // The quick panel, pulled down from the status bar (QuickPanel.h)
+  void schemaRow(lv_obj_t* card, int idx);
   void quickPanelBuild();
+  uint32_t powerButtonNap(uint32_t ms) const;   // PowerMenu.h
   bool quickPanelBegin();
   void quickPanelClose(bool animate);
   bool quickPanelOpen() const;
@@ -169,6 +171,8 @@ public:
   void blePinDone(bool ok);
   void factoryResetStep(int stage);
   void setBrightnessPct(uint8_t pct, bool save);
+  uint8_t brightnessPct() const;
+  const char* shownTitle() const { return _shown_title; }
   void applyDisplayPrefs() override;
   void applyLanguage() override;
   void languagePackChanged() override;
@@ -516,6 +520,7 @@ public:
 #if HAS_COMPASS
   void showCompassCal();   // CompassCal.h
 #if HAS_SDR
+  void showReceiver();     // ReceiverScreen.h
   void showFm();           // SdrScreen.h
   void showSpectrum();
   void showSonde();        // SondeScreen.h
@@ -574,7 +579,7 @@ public:
 #endif
 
 private:
-  enum Screen : uint8_t { SCR_HOME, SCR_CHATS, SCR_CONTACTS, SCR_THREAD, SCR_SETTINGS, SCR_NEARBY, SCR_NODE, SCR_MAP, SCR_WIFI, SCR_SETTINGS_NAV, SCR_CLOCK, SCR_RADIO, SCR_CHANNEL_EDIT, SCR_ADMIN, SCR_BOT, SCR_DIAG, SCR_COMPASS, SCR_SCOPES, SCR_REPEATER, SCR_MELODY, SCR_QUICK, SCR_ADMIN_PICK, SCR_OTA, SCR_STORAGE, SCR_GPS, SCR_BATT, SCR_ROUTE, SCR_ROUTE_PICK, SCR_GALLERY, SCR_SOS, SCR_BACKUP, SCR_COMPASS_CAL, SCR_FM, SCR_SPECTRUM, SCR_SONDE, SCR_SCAN, SCR_AIR };
+  enum Screen : uint8_t { SCR_HOME, SCR_CHATS, SCR_CONTACTS, SCR_THREAD, SCR_SETTINGS, SCR_NEARBY, SCR_NODE, SCR_MAP, SCR_WIFI, SCR_SETTINGS_NAV, SCR_CLOCK, SCR_RADIO, SCR_CHANNEL_EDIT, SCR_ADMIN, SCR_BOT, SCR_DIAG, SCR_COMPASS, SCR_SCOPES, SCR_REPEATER, SCR_MELODY, SCR_QUICK, SCR_ADMIN_PICK, SCR_OTA, SCR_STORAGE, SCR_GPS, SCR_BATT, SCR_ROUTE, SCR_ROUTE_PICK, SCR_GALLERY, SCR_SOS, SCR_BACKUP, SCR_COMPASS_CAL, SCR_FM, SCR_SPECTRUM, SCR_SONDE, SCR_SCAN, SCR_AIR, SCR_RECEIVER };
 
   void buildStatusBar();
   void refreshStatusBar();
@@ -621,7 +626,6 @@ private:
   void schemaSection(int i);
   void schemaExtras(int page);
   void showMapOptions(uint8_t section);
-  void schemaRow(lv_obj_t* card, int idx);
   void msgBannerRow(lv_obj_t* card);
   void buildKeyboardPage(lv_obj_t* body);
   void buildAboutPage(lv_obj_t* body);

@@ -195,6 +195,7 @@ static const Spot* first(bool asked = false) {
   bool best_bar = true;
   for (int i = 0; i < s_n; i++) {
     const Spot& s = s_spots[i];
+    if (options::isOpen() && (s.obj == options::s_start || lv_obj_get_parent(s.obj) == options::s_start)) return &s;   // a button, or a row's value; on its way down yet
     if (!inView(s.at) || s.obj == s_tabs) continue;   // up from the first row
     if (s.btn < 0 && lv_obj_has_class(s.obj, &lv_textarea_class)) return &s;
     if (s.obj == home::s_news_row) return &s;   // Home, the newest message
@@ -506,13 +507,15 @@ static void hints(bool on) {
   lv_obj_t* v = valueIn(o);
   const bool wide = o && lv_area_get_width(&s_cur.at) > 200;
   const bool more = s_root == lv_screen_active() && options::any();   // Up at the top, or OK held where nothing else is
-  if (s_hdr_grip) show(s_hdr_grip, more);
+  if (s_hdr_grip) show(s_hdr_grip, s_root == lv_screen_active());
   const char* ok = nullptr;
+  const bool sw = qpanel::stripAt(o);
   if (o && slides(s_cur)) ok = nullptr;
   else if (o && o == s_tabs) ok = nullptr;
   else if (takesArrows(o)) ok = s_given ? TR("done") : TR("change");
   else if (o && lv_obj_has_class(o, &lv_textarea_class)) ok = TR("write");
   else if (o && v == o) ok = isChoice(o) ? TR("list") : isPick(o) ? TR("next") : TR("on / off");
+  else if (sw) ok = TR("switch, hold: settings");
   else if (o) ok = !wide ? TR("select") : holds(o) && taps(o) ? TR("open, hold: options") : TR("open");
   else if (more) ok = TR("options");
   hintSet(0, "OK", ok);
@@ -649,8 +652,8 @@ void UITask::keyArrow(uint8_t key, bool fresh) {
   if (key == PAD_UP || key == PAD_DOWN) {
     if (scrollOn(key)) return;
     if (key != PAD_UP || !plain || !fresh) return;   // held all the way up, it stops at the top
-    if (options::any() && _screen != SCR_HOME) options::open();
-    else if (_screen == SCR_HOME || (keysUi() && _header)) lvport::fakeTouch(160, 4, 160, 190, 220);   // the quick panel
+    if (keysUi()) { if (_header || _screen == SCR_HOME) options::open(false); }
+    else if (_screen == SCR_HOME) lvport::fakeTouch(160, 4, 160, 190, 220);   // the quick panel
   } else if (plain && _screen == SCR_HOME) {
     s_cur.obj = nullptr;   // another page: its first thing
     s_left[SCR_HOME] = {};
@@ -772,7 +775,7 @@ void UITask::pollKeys() {
     if (now - _ui_started_ms < 8000) {   // in the first seconds: CLI rescue, as the other boards' button
       the_mesh.enterCLIRescue();
       showToast(TR("CLI rescue on the USB serial"), 4000);
-    } else if (!locked()) { powerMenuClose(); goHome(); }
+    } else if (!locked()) { powerMenuClose(); goHome(); s_looked = false; }
   }
   if ((up & PAD_RETURN) && returning) { returning = powermenu::s_return = false; s_back = true; keyReturn(); s_looked = false; }
 

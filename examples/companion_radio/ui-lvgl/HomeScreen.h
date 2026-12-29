@@ -31,24 +31,20 @@ static const App APP_LIST[] = {
   { 'C', UI_SYMBOL_COMPASS,  TRN("Compass"),     onOpenCompass,   false },
   { 'K', UI_SYMBOL_CLOCK,    TRN("Clock"),       onOpenClock,     false },
   { 'G', LV_SYMBOL_GPS,      TRN("GPS"),         onOpenGps,       false },
-  { 'B', LV_SYMBOL_CHARGE,   TRN("Bot"),         onOpenBot,       false },
+  { 'B', UI_SYMBOL_ROBOT,    TRN("Bot"),         onOpenBot,       false },
   { 'R', LV_SYMBOL_LOOP,     TRN("Repeater"),    onOpenRepeater,  false },
   { 'A', UI_SYMBOL_KEY,      TRN("Admin"),       onOpenAdminPick, false },
   { 'D', UI_SYMBOL_CHART,    TRN("Diagnostics"), onOpenDiag,      false },
   { 'L', UI_SYMBOL_BULB,     TRN("Flashlight"),  onOpenFlashlight, false },
   { 'P', LV_SYMBOL_IMAGE,    TRN("Gallery"),     onOpenGallery,   false },
 #if HAS_SDR
-  { 'F', LV_SYMBOL_AUDIO,    TRN("FM radio"),    onOpenFm,        false },
-  { 'W', UI_SYMBOL_AREA,     TRN("Spectrum"),    onOpenSpectrum,  false },
-  { 'Z', UI_SYMBOL_CHUTE,    TRN("Weather balloons"), onOpenSonde, false },
-  { 'Y', UI_SYMBOL_DISH,     TRN("Scanner"),     onOpenScan,      false },
-  { 'T', UI_SYMBOL_PLANE,    TRN("Air traffic"), onOpenAir,       false },
+  { 'V', UI_SYMBOL_PHONES,   TRN("Receiver"),    onOpenReceiver,  false },
 #endif
   { 'O', LV_SYMBOL_WARNING,  TRN("SOS"),         onOpenSos,       false },
 };
 static const int APPS_ALL = sizeof(APP_LIST) / sizeof(APP_LIST[0]);
 #if HAS_SDR && defined(SIM_PLATFORM)   // the simulator's boards don't all have the receiver
-#define APP_COUNT (APPS_ALL - (hasSdr() ? 0 : 5))
+#define APP_COUNT (APPS_ALL - (hasSdr() ? 0 : 1))
 #else
 static const int APP_COUNT = APPS_ALL;
 #endif
@@ -66,7 +62,7 @@ static bool s_edit = false;   // Home's apps being arranged (every app shown, hi
 static int appById(char c) {
   c = toupper((unsigned char)c);
 #if HAS_SDR
-  if (!hasSdr() && (c == 'F' || c == 'W' || c == 'Z' || c == 'Y' || c == 'T')) return -1;
+  if (!hasSdr() && c == 'V') return -1;
 #endif
   for (int i = 0; i < APPS_ALL; i++) if (APP_LIST[i].id == c) return i;
   return -1;
@@ -548,18 +544,19 @@ void UITask::buildHome() {
   home::s_dots = lv_obj_create(body);
   lv_obj_remove_style_all(home::s_dots);
   lv_obj_set_ignore_layout(home::s_dots, true);
-  const int dots_h = homeDotsH() - 4;
+  const int dots_h = homeDotsH() - (keysUi() ? 2 : 4);
   lv_obj_set_size(home::s_dots, LV_SIZE_CONTENT, dots_h);
   lv_obj_align(home::s_dots, LV_ALIGN_BOTTOM_MID, 0, dots_h);
   lv_obj_set_flex_flow(home::s_dots, LV_FLEX_FLOW_ROW);
-  lv_obj_set_flex_align(home::s_dots, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_flex_align(home::s_dots, LV_FLEX_ALIGN_CENTER, keysUi() ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);   // clear of the page over them
   lv_obj_set_style_pad_column(home::s_dots, 12, 0);
   int pages = home::pageCount();
   if (home::s_page >= pages) home::s_page = pages - 1;   // apps hidden since
   for (int p = 0; p < pages; p++) {
     lv_obj_t* d = lv_obj_create(home::s_dots);
     lv_obj_remove_style_all(d);
-    lv_obj_set_size(d, 8, 8);
+    const int dot = keysUi() ? 6 : 8;
+    lv_obj_set_size(d, dot, dot);
     lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
     lv_obj_set_ext_click_area(d, 8);
@@ -935,7 +932,7 @@ bool UITask::homeMapFit() {
     geo::fmtDist(d, sizeof(d), geo::haversineKm(pts[0].lat, pts[0].lon, tlat, tlon), _prefs && _prefs->units_imperial);
     o += textfit::fmt(cap + o, sizeof(cap) - o, "  " UI_SYMBOL_FLAG " %s", d);
   }
-  if (live) snprintf(cap + o, sizeof(cap) - o, "  " LV_SYMBOL_GPS " %d", live);
+  if (live) snprintf(cap + o, sizeof(cap) - o, "  " UI_SYMBOL_PIN " %d", live);
   setText(s_caption, cap);   // the distances move with the dots still
   if (same && s_fitted && !lines) return false;
   s_fitted = true;

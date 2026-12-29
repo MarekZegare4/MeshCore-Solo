@@ -134,7 +134,7 @@ void UITask::mapWheel(bool open) {
   lv_obj_align(label(mid, "OK", THEME_FONT_SMALL, theme::ON_ACCENT), LV_ALIGN_TOP_MID, 0, 6);
   s_spot_icon = label(mid, "", THEME_FONT_BODY, theme::ON_ACCENT);
   lv_obj_align(s_spot_icon, LV_ALIGN_BOTTOM_MID, 0, -5);
-  setText(s_spot_icon, mapview::hitMark(x, y) >= 0 ? LV_SYMBOL_EYE_OPEN : UI_SYMBOL_PIN);
+  setText(s_spot_icon, mapview::hitMark(x, y) >= 0 ? LV_SYMBOL_EYE_OPEN : UI_SYMBOL_FLAG);
   mapCrossPlace();
 }
 
@@ -178,7 +178,7 @@ void UITask::mapKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
       move_ms = now;
       mapZoom(a & PAD_UP ? 1 : -1);
       lv_obj_move_foreground(s_wheel);
-      setText(s_spot_icon, mapview::hitMark(x, y) >= 0 ? LV_SYMBOL_EYE_OPEN : UI_SYMBOL_PIN);
+      setText(s_spot_icon, mapview::hitMark(x, y) >= 0 ? LV_SYMBOL_EYE_OPEN : UI_SYMBOL_FLAG);
     } else if (down & PAD_LEFT) {
       mapWheel(false);
       if (_map_follow) setHeadingUp(!mapview::turn::s_want); else mapCenterOnMe();

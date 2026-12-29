@@ -84,6 +84,22 @@ TEST(PowerButton, BouncesAreOnePress) {
   EXPECT_EQ(r.hold(false, 100), Events{ B::SHORT });
 }
 
+// The screen off: the loop sleeps 250 ms at a time, and the pin's edge wakes it once.
+TEST(PowerButton, AQuickPressWithTheScreenOff) {
+  B b;
+  b.update(false, 0);
+  b.update(false, 100);
+  EXPECT_EQ(b.nap(100, 250), 250u) << "nothing going on: as long as it likes";
+  const uint32_t down = 1000, up = 1060;
+  Events got;
+  for (uint32_t t = down; t < up + 400;) {
+    const B::Event e = b.update(t < up, t);
+    if (e != B::NONE) got.push_back(e);
+    t += b.nap(t, 250);
+  }
+  EXPECT_EQ(got[0], B::PRESS);
+}
+
 // The loop away for a while (a map tile, a save) between two looks.
 TEST(PowerButton, AHoldOverASlowLoop) {
   B b;

@@ -162,7 +162,7 @@ void UITask::buildRoute() {
   lv_obj_t* bar = buttonBar(body);
   barButton(bar, i18n::Join(LV_SYMBOL_PLUS " ", TR("Add")), onRouteAct, routeview::RT_ADD);
   barButton(bar, i18n::Join(UI_SYMBOL_MAP " ", TR("Map")), onRouteAct, routeview::RT_MAP);
-  _route_trace_btn = barButton(bar, i18n::Join(LV_SYMBOL_LOOP " ", TR("Trace")), onRouteAct, routeview::RT_TRACE, true);
+  _route_trace_btn = barButton(bar, i18n::Join(UI_SYMBOL_HOPS " ", TR("Trace")), onRouteAct, routeview::RT_TRACE, true);
   _route_save_btn = barButton(bar, i18n::Join(LV_SYMBOL_SAVE " ", TR("Save")), onRouteAct, routeview::RT_SAVE);
   if (keysUi()) {   // the chain has the page to itself
     for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) toOptions(lv_obj_get_child(bar, i), false, nullptr);
@@ -285,7 +285,7 @@ void UITask::routeStatus() {
       else textfit::fmt(t, sizeof(t), TRP("Stored route: %d repeater%s", "Stored route: %d repeaters%s", n), n, R.pinned() ? TR(", kept") : "");
   }
   setText(_route_status, t);
-  if (_route_trace_btn) setText(lv_obj_get_child(_route_trace_btn, 0), R.state() == PathEditor::RUNNING ? i18n::Join(LV_SYMBOL_CLOSE " ", TR("Stop")) : i18n::Join(LV_SYMBOL_LOOP " ", TR("Trace")));
+  if (_route_trace_btn) setText(lv_obj_get_child(_route_trace_btn, 0), R.state() == PathEditor::RUNNING ? i18n::Join(LV_SYMBOL_CLOSE " ", TR("Stop")) : i18n::Join(UI_SYMBOL_HOPS " ", TR("Trace")));
   if (_route_save_btn) barButtonOn(_route_save_btn, R.edited());
   _route_shown = routeSig();
 }

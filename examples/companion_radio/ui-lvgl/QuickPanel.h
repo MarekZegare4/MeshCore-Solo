@@ -16,6 +16,9 @@
 // at start, so the first pull doesn't stall. ui-new has the same things as Home
 // pages.
 //
+// With keys the tiles are a row of icons in the panel every screen has
+// (strip(), Options.h), the lit one's name under them.
+//
 // Single-TU fragment: included by ui-lvgl/UITask.cpp after QuickScreen.h.
 
 namespace qpanel {
@@ -30,6 +33,12 @@ static lv_obj_t* s_tile[T_COUNT];
 static lv_obj_t* s_icon[T_COUNT];
 static lv_obj_t* s_cap[T_COUNT];
 static lv_obj_t* s_slider = nullptr;
+static lv_obj_t* s_strip = nullptr;   // with keys: the row of icons, and the name under it
+static lv_obj_t* s_strip_name = nullptr;
+static void tilesGone() {
+  for (int t = 0; t < T_COUNT; t++) s_tile[t] = s_icon[t] = s_cap[t] = nullptr;
+  s_slider = s_strip = s_strip_name = nullptr;
+}
 static int32_t s_h = 1;               // how far it moves: up to its bottom edge
 static bool s_open = false;           // down, or on its way down
 static bool s_drag = false;           // following a finger from the status bar
@@ -97,7 +106,7 @@ static void slide(int32_t to, bool away) {
 }
 
 static void onTile(lv_event_t* e) {
-  if (!s_open) return;   // a swipe up that began on it: the panel is going
+  if (!s_open && !s_strip) return;   // a swipe up that began on it: the panel is going
   s_ui->quickPanelTile((int)(uintptr_t)lv_event_get_user_data(e), lv_event_get_code(e) == LV_EVENT_LONG_PRESSED);
 }
 static void onCatch(lv_event_t* e) { (void)e; s_ui->quickPanelClose(true); }
@@ -141,6 +150,71 @@ static void tileSet(int t, const char* icon, const char* cap, bool on, bool dim 
   setText(s_cap[t], cap);
   setTextColor(s_icon[t], fg);
   setTextColor(s_cap[t], fg);
+}
+
+// The brightness, under the tiles.
+static void brightRow(lv_obj_t* parent, int32_t h) {
+  lv_obj_t* row = flexBox(parent, LV_FLEX_FLOW_ROW);
+  lv_obj_set_size(row, LV_PCT(100), h);
+  lv_obj_set_style_pad_hor(row, 6, 0);
+  lv_obj_set_style_pad_column(row, 12, 0);
+  lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  label(row, UI_SYMBOL_SUN, THEME_FONT_TITLE, theme::TEXT_MUTED);
+  s_slider = lv_slider_create(row);
+  lv_slider_set_range(s_slider, 5, 100);
+  lv_obj_set_height(s_slider, 8);
+  lv_obj_set_flex_grow(s_slider, 1);
+  lv_obj_set_style_margin_right(s_slider, 8, 0);
+  lv_obj_set_ext_click_area(s_slider, 14);
+  lv_obj_set_style_anim_duration(s_slider, 0, 0);        // the knob is where the finger is, not on its way
+  lv_obj_set_style_shadow_width(s_slider, 0, LV_PART_KNOB);
+  lv_obj_set_scroll_chain(s_slider, false);
+  lv_obj_set_gesture_bubble(s_slider, false);   // a drag along it isn't a swipe up
+  lv_obj_set_style_bg_color(s_slider, lv_color_hex(theme::mix(theme::ACCENT, theme::SURFACE, 20)), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(s_slider, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_add_event_cb(s_slider, onBrightness, LV_EVENT_VALUE_CHANGED, NULL);
+  lv_obj_add_event_cb(s_slider, onBrightness, LV_EVENT_RELEASED, NULL);
+}
+
+// The switches and the brightness at the top of the keys' panel.
+static void strip(lv_obj_t* panel) {
+  if (s_panel) lv_obj_delete(s_panel);   // the touch layout's (the simulator goes from one to the other)
+  tilesGone();
+  s_strip = flexBox(panel, LV_FLEX_FLOW_ROW);
+  lv_obj_set_width(s_strip, LV_PCT(100));
+  lv_obj_set_style_pad_column(s_strip, theme::GAP / 2, 0);
+  for (int t = 0; t < T_COUNT; t++) {
+    lv_obj_t* b = s_tile[t] = lv_button_create(s_strip);
+    lv_obj_set_height(b, 34);
+    lv_obj_set_flex_grow(b, 1);
+    lv_obj_set_style_pad_all(b, 0, 0);
+    lv_obj_set_style_radius(b, theme::RADIUS_SM, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_add_event_cb(b, onTile, LV_EVENT_SHORT_CLICKED, (void*)(uintptr_t)t);
+    lv_obj_add_event_cb(b, onTile, LV_EVENT_LONG_PRESSED, (void*)(uintptr_t)t);
+    s_icon[t] = label(b, "", THEME_FONT_TITLE, theme::TEXT);
+    lv_obj_center(s_icon[t]);
+    s_cap[t] = label(b, "", THEME_FONT_SMALL, theme::TEXT);   // said under the row
+    lv_obj_set_hidden(s_cap[t], true);
+    s_look[t] = 0;
+  }
+  s_strip_name = label(panel, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
+  lv_obj_set_width(s_strip_name, LV_PCT(100));
+  lv_obj_set_style_text_align(s_strip_name, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_add_event_cb(s_strip, [](lv_event_t* e) { if (lv_event_get_target_obj(e) == s_strip) { tilesGone(); s_sb_panel = false; } }, LV_EVENT_DELETE, NULL);
+  brightRow(panel, 30);
+  s_ui->quickPanelRefresh();
+}
+// What the keys are on, said under the switches (KeyNav.h); true on a switch.
+static bool stripAt(const lv_obj_t* o) {
+  if (!s_strip) return false;
+  const char* name = "";
+  bool on_it = false;
+  for (int t = 0; t < T_COUNT; t++) if (s_tile[t] == o) { name = lv_label_get_text(s_cap[t]); on_it = true; }
+  char t[40];
+  if (o && o == s_slider) { textfit::fmt(t, sizeof(t), "%s  %d%%", TR("Brightness"), (int)s_ui->brightnessPct()); name = t; }
+  setText(s_strip_name, name);
+  return on_it;
 }
 
 }  // namespace qpanel
@@ -188,6 +262,7 @@ void UITask::quickPanelBuild() {
   lv_obj_set_ignore_layout(s_panel, true); lv_obj_set_floating(s_panel, true);
   lv_obj_add_event_cb(s_panel, [](lv_event_t*) {   // a screen deleted with it on (no newScreen()): built again
     qpanel::moverStop();
+    qpanel::tilesGone();
     qpanel::s_panel = nullptr;
     qpanel::s_open = qpanel::s_drag = false;
     s_sb_panel = false;
@@ -220,26 +295,7 @@ void UITask::quickPanelBuild() {
     s_look[t] = 0;
   }
 
-  lv_obj_t* row = flexBox(s_panel, LV_FLEX_FLOW_ROW);
-  lv_obj_set_size(row, LV_PCT(100), 40);
-  lv_obj_set_style_pad_hor(row, 6, 0);
-  lv_obj_set_style_pad_column(row, 12, 0);
-  lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  label(row, UI_SYMBOL_SUN, THEME_FONT_TITLE, theme::TEXT_MUTED);
-  s_slider = lv_slider_create(row);
-  lv_slider_set_range(s_slider, 5, 100);
-  lv_obj_set_height(s_slider, 8);
-  lv_obj_set_flex_grow(s_slider, 1);
-  lv_obj_set_style_margin_right(s_slider, 8, 0);
-  lv_obj_set_ext_click_area(s_slider, 14);
-  lv_obj_set_style_anim_duration(s_slider, 0, 0);        // the knob is where the finger is, not on its way
-  lv_obj_set_style_shadow_width(s_slider, 0, LV_PART_KNOB);
-  lv_obj_set_scroll_chain(s_slider, false);
-  lv_obj_set_gesture_bubble(s_slider, false);   // a drag along it isn't a swipe up
-  lv_obj_set_style_bg_color(s_slider, lv_color_hex(theme::mix(theme::ACCENT, theme::SURFACE, 20)), LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(s_slider, LV_OPA_COVER, LV_PART_MAIN);
-  lv_obj_add_event_cb(s_slider, onBrightness, LV_EVENT_VALUE_CHANGED, NULL);
-  lv_obj_add_event_cb(s_slider, onBrightness, LV_EVENT_RELEASED, NULL);
+  brightRow(s_panel, 40);
 
   lv_obj_t* grip = lv_obj_create(s_panel);   // the handle: it goes back up
   lv_obj_remove_style_all(grip);
@@ -256,7 +312,7 @@ void UITask::quickPanelBuild() {
 // Ready to come down, up under the status bar: false when it can't (locked).
 bool UITask::quickPanelBegin() {
   using namespace qpanel;
-  if (_asleep || locked()) return false;
+  if (_asleep || locked() || keysUi()) return false;
   if (!s_panel) quickPanelBuild();
   if (_nav_overlay) navClosePopup();
   pickerClose();
@@ -305,7 +361,7 @@ bool UITask::quickPanelOpen() const { return qpanel::s_open; }
 // The tiles as things are now: on its way down, after a tap, and every second.
 void UITask::quickPanelRefresh() {
   using namespace qpanel;
-  if (!s_panel) return;
+  if (!s_tile[0]) return;
   tileSet(T_BT, LV_SYMBOL_BLUETOOTH, hasConnection() ? TR("Connected") : TR("Bluetooth"), isBluetoothEnabled());
   tileSet(T_WIFI, LV_SYMBOL_WIFI, lvport::netRadio() == lvport::NET_UP ? TR("Online") : TR("WiFi"), lvport::wifiAllowed());
   int32_t lat, lon;
@@ -319,14 +375,13 @@ void UITask::quickPanelRefresh() {
 #else
   tileSet(T_SOUND, UI_SYMBOL_MUTE, TR("No sound"), false, true);
 #endif
-  tileSet(T_ADVERT, UI_SYMBOL_RADIO, TR("Advert"), _prefs && _prefs->advert_auto_interval_sec > 0);
+  tileSet(T_ADVERT, UI_SYMBOL_HORN, TR("Advert"), _prefs && _prefs->advert_auto_interval_sec > 0);
   tileSet(T_TRAIL, UI_SYMBOL_ROUTE, TR("Trail"), _core->trail.isActive());
   tileSet(T_SHARE, UI_SYMBOL_PIN, TRC("quick panel", "Live share"), _prefs && _prefs->loc_share_enabled);
   tileSet(T_LOCK, UI_SYMBOL_LOCK, TR("Lock"), false);
   if (_prefs) {
-    const int pct = _prefs->display_brightness_pct ? _prefs->display_brightness_pct
-                                                   : (_prefs->display_brightness * 25 > 5 ? _prefs->display_brightness * 25 : 5);
-    if (!lv_obj_has_state(s_slider, LV_STATE_PRESSED)) lv_slider_set_value(s_slider, pct, LV_ANIM_OFF);
+    const int pct = brightnessPct();
+    if (s_slider && !lv_obj_has_state(s_slider, LV_STATE_PRESSED)) lv_slider_set_value(s_slider, pct, LV_ANIM_OFF);
   }
 }
 
@@ -334,8 +389,9 @@ void UITask::quickPanelRefresh() {
 void UITask::quickPanelTile(int t, bool hold) {
   using namespace qpanel;
   crashlog::note("panel %d%s", t, hold ? " hold" : "");
+  auto away = [this] { if (options::isOpen()) options::close(); else quickPanelClose(false); };
   if (hold || t == T_ADVERT || t == T_LOCK) {
-    quickPanelClose(false);
+    away();
     switch (t) {
       case T_BT:     showSettings(); break;   // Connections, at the top
       case T_WIFI:   showWifi(); break;
@@ -367,14 +423,14 @@ void UITask::quickPanelTile(int t, bool hold) {
       if (!_prefs) break;
       const bool on = t == T_TRAIL ? _core->trail.isActive() : _prefs->loc_share_enabled;
       if (!on && _core->gpsAvailable() && !_core->gpsEnabled()) {   // "GPS is off", over the screen
-        quickPanelClose(false);
+        away();
         gpsAsked(t == T_TRAIL ? GA_TRAIL : GA_SHARE);
         return;
       }
       if (t == T_TRAIL) {
         _core->trail.setActive(!on);
         if (on && _core->trail.store().count() >= 2) {   // what it came to, over the screen
-          quickPanelClose(false);
+          away();
           trailSummaryPopup();
           refreshStatusBar();
           return;

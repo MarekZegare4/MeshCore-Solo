@@ -1,5 +1,5 @@
 #pragma once
-// Home > Air traffic: gliders, paragliders, drones and whoever else says on
+// Receiver > Air traffic: gliders, paragliders, drones and whoever else says on
 // 868.2 MHz where they are (helpers/air/AirTraffic.h: ADS-L and FANET, in
 // turns). By the chip's own modems, not the SDR, but the mesh waits here too.
 //
@@ -211,7 +211,7 @@ void UITask::showAir() {
   lv_obj_set_style_pad_row(body, 2, 0);
   lv_obj_set_style_pad_ver(body, 3, 0);
   headerButton(_header, i18n::Join(UI_SYMBOL_MAP " ", TR("Show on the map")), airview::onMapBtn, 0, NULL);
-  headerButton(_header, i18n::Join(LV_SYMBOL_GPS " ", TR("Navigate to it")), airview::onGo, 0, NULL);
+  headerButton(_header, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Navigate to it")), airview::onGo, 0, NULL);
   static char ranges[64];
   textfit::copy(ranges, sizeof(ranges), TR("Auto"));
   int k = (int)strlen(ranges);

@@ -67,20 +67,26 @@ std::string wrong(lv_obj_t* l) {
   if (s.find_first_not_of(" \n") == std::string::npos) return "";
   if (textfit::wholeChars(s.c_str(), s.size()) != s.size()) return "half a letter";
   const lv_font_t* f = lv_obj_get_style_text_font(l, LV_PART_MAIN);
+  const int line = lv_font_get_line_height(f);
+  int over = line, under = line;   // the empty top and bottom of a line of its own (a count's digits, a key's letter)
   for (uint32_t i = 0; s[i];) {
     const uint32_t cp = lv_text_encoded_next(s.c_str(), &i);
-    lv_font_glyph_dsc_t g;
+    lv_font_glyph_dsc_t g = {};
     if (cp >= 0x20 && cp != 0xFE0F && cp != 0x200D && (!lv_font_get_glyph_dsc(f, &g, cp, 0) || g.is_placeholder)) {
       char b[40];
       snprintf(b, sizeof(b), "no glyph U+%04X", (unsigned)cp);
       return b;
     }
+    if (cp <= 0x20 || !g.box_h) continue;
+    over = std::min(over, line - f->base_line - g.ofs_y - (int)g.box_h);
+    under = std::min(under, f->base_line + g.ofs_y);
   }
   // (A button may be cut down to its icon on purpose: collapseLabel().)
   uint32_t first = 0;
   const uint32_t icon = lv_text_encoded_next(s.c_str(), &first);
   if (icon >= 0xF000 && icon <= 0xF8FF && lv_label_get_long_mode(l) == LV_LABEL_LONG_MODE_CLIP) return "";
   const lv_area_t a = area(l);
+  if (lv_area_get_height(&a) != line) over = under = 0;
   bool across = false, down = false;   // cut by an ancestor that can't be scrolled to it
   for (lv_obj_t* p = lv_obj_get_parent(l); p; p = lv_obj_get_parent(p)) {
     if (scrolls(p, true)) across = true;
@@ -88,9 +94,7 @@ std::string wrong(lv_obj_t* l) {
     if (lv_obj_has_flag(p, LV_OBJ_FLAG_OVERFLOW_VISIBLE) && lv_obj_get_parent(p)) continue;
     const lv_area_t v = area(p);
     if (!across && (a.x1 < v.x1 || a.x2 > v.x2)) return "cut across by " + at(v);
-    // (A count's digits leave the top and bottom of their line empty: rowBadge().)
-    const int spare = s.find_first_not_of("0123456789") == std::string::npos ? 2 : 0;
-    if (!down && (a.y1 < v.y1 - spare || a.y2 > v.y2 + spare)) return "cut down by " + at(v);
+    if (!down && (a.y1 + over < v.y1 || a.y2 - under > v.y2)) return "cut down by " + at(v);
     if (across && down) break;
   }
   // The label narrower or lower than its text, without the dots or the scrolling that says so.
