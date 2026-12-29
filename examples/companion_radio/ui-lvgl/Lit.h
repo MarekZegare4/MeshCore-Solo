@@ -45,10 +45,11 @@ static void noteShow(lv_obj_t* o) {
   const bool back = lv_anim_get(o, folding) != nullptr;
   if (!back && !lv_obj_is_hidden(o)) return;   // there, or on its way
   const int from = back ? lv_obj_get_height(o) : 0;
+  int whole = lv_obj_get_height(o);   // hidden, it is laid out as tall as it gets
   noteWhole(o, false);
   if (!s_slow) return;
-  lv_obj_update_layout(o);
-  anim::run(o, unfolding, from, lv_obj_get_height(o), FOLD_MS, [](lv_anim_t* a) { noteWhole((lv_obj_t*)a->var, false); });
+  if (back) { lv_obj_update_layout(o); whole = lv_obj_get_height(o); }
+  anim::run(o, unfolding, from, whole, FOLD_MS, [](lv_anim_t* a) { noteWhole((lv_obj_t*)a->var, false); });
 }
 static void noteHide(lv_obj_t* o) {
   if (lv_obj_is_hidden(o)) return;

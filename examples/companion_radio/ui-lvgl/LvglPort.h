@@ -417,6 +417,8 @@ static void touchCb(lv_indev_t* indev, lv_indev_data_t* data) {
 // internal RAM to start (~25 later), so 40 only while it's off and
 // DMA_KEEP_FREE is left over: back to 24 before it starts (netBegin() &c.),
 // 40 again a little after it stops.
+// A picture put together first (ScanFlush.h) takes each area as it's drawn,
+// so there's nothing to draw into meanwhile: one buffer, twice as tall.
 static uint8_t* s_dbuf[2] = {};
 static int s_dma_lines = 0;
 static uint32_t s_dma_grow_ms = 0;   // when to try 40 lines (0: not to)
@@ -430,10 +432,15 @@ static void dmaBufsFree() {
 // New buffers in, the old ones out after; false (nothing changed) if there
 // isn't room. Between frames only: the last area's sent by then (REFR_READY).
 static bool dmaBufs(int lines) {
-  const uint32_t sz = (uint32_t)s_gfx->width() * lines * 2;
+#ifdef UI_FLUSH_SCAN
+  const bool one = scanfl::on();
+#else
+  const bool one = false;
+#endif
+  const uint32_t sz = (uint32_t)s_gfx->width() * lines * 2 * (one ? 2 : 1);
   uint8_t* a = (uint8_t*)heap_caps_malloc(sz, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
-  uint8_t* b = a ? (uint8_t*)heap_caps_malloc(sz, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) : nullptr;
-  if (!b) { heap_caps_free(a); return false; }
+  uint8_t* b = a && !one ? (uint8_t*)heap_caps_malloc(sz, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) : nullptr;
+  if (!a || (!b && !one)) { heap_caps_free(a); return false; }
   lv_display_set_buffers(s_disp, a, b, sz, LV_DISPLAY_RENDER_MODE_PARTIAL);
   dmaBufsFree();
   s_dbuf[0] = a; s_dbuf[1] = b; s_dma_lines = lines;
@@ -497,6 +504,12 @@ static bool begin() {
   // faster than 40 lines; internal RAM / -O2 made no difference.
   s_disp = disp;
 #if FLUSH_DMA
+#ifdef UI_FLUSH_SCAN
+  if (scanfl::begin(s_gfx->width(), s_gfx->height())) {
+    lv_display_add_event_cb(disp, [](lv_event_t*) { scanfl::frameStart(); }, LV_EVENT_RENDER_START, NULL);
+    lv_display_add_event_cb(disp, [](lv_event_t*) { scanfl::frameEnd(); }, LV_EVENT_REFR_READY, NULL);
+  }
+#endif
   s_dma = dmaBufs(DMA_LINES_WIFI);
   s_dma_grow_ms = millis() + 8000;   // once BLE and the radio have what they take
 #endif
@@ -507,12 +520,6 @@ static bool begin() {
   // frozen screen): an RGB565 one is swapped pixel by pixel as it's drawn.
   lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB565_SWAPPED);
   if (s_dma) lv_display_set_flush_wait_cb(disp, flushWait);
-#ifdef UI_FLUSH_SCAN
-  if (scanfl::begin(s_gfx->width(), s_gfx->height())) {
-    lv_display_add_event_cb(disp, [](lv_event_t*) { scanfl::frameStart(); }, LV_EVENT_RENDER_START, NULL);
-    lv_display_add_event_cb(disp, [](lv_event_t*) { scanfl::frameEnd(); }, LV_EVENT_REFR_READY, NULL);
-  }
-#endif
   lv_display_add_event_cb(disp, [](lv_event_t* e) {   // the frame's last area, done before anything else runs
     if (!s_flushing) return;
     flushWait(nullptr);

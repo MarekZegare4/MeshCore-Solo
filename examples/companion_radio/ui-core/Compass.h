@@ -12,7 +12,8 @@
 // With a gyro too (HAS_GYRO: board_gyro_on(), board_gyro_read()) how the device
 // is held is followed by it, and only kept true by the other two (Attitude.h):
 // the heading turns with the hand at once and stands still when it does. It
-// runs while someone looks (inUse()). Without one the heading is averaged.
+// runs while the screen is lit (inUse()) and something asks for the heading:
+// reading it takes some 3 ms of a frame. Without one the heading is averaged.
 //
 // Calibration: start() collects the readings (4.8 KB, only meanwhile) while
 // the device is turned every way; finish() fits them and, when the fit is good,
@@ -123,6 +124,8 @@ public:
   // Which way the device faces, degrees from true north; false when there's
   // no heading (not calibrated, no reading lately).
   bool heading(int& deg) const {
+    _asked_ms = millis();
+    _asked = true;
     if (!calibrated() || !_head_ms || millis() - _head_ms > 1000) return false;
     float h = atan2f(_sy, _sx) * 57.2957795f + declination();
     while (h < 0) h += 360;
@@ -235,6 +238,9 @@ private:
   magcal::Centre _mid;
   magcal::Vec _slow_acc = { 0, 0, 0 }, _slow_raw = { 0, 0, 0 };
   bool _in_use = true;
+  static const uint32_t ASKED_MS = 3000;   // the gyro runs on this long after the last ask
+  mutable uint32_t _asked_ms = 0;
+  mutable bool _asked = false;
 #if HAS_GYRO
   bool _gyro = false;       // running
 #endif
@@ -260,7 +266,8 @@ private:
   void hold(magcal::Vec a, magcal::Vec m, float dt) {
 #if HAS_GYRO
     using namespace magcal;
-    const bool want = _in_use || _col;
+    if (_asked && millis() - _asked_ms > ASKED_MS) _asked = false;
+    const bool want = (_in_use && _asked) || _col;
     if (want != _gyro) {
       board_gyro_on(want);
       _gyro = want;

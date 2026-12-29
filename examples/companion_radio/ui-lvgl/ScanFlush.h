@@ -77,7 +77,14 @@ static void task(void*) {
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     if (uxSemaphoreGetCount(s_free)) continue;   // a DMA's end told late
-    for (int i = 0; i < s_going.n; i++) sendBox(s_going.b[i], s_pic[!s_draw]);
+    // In one go, with what lies between: each on its own would wait for the
+    // panel's line again, up to a whole picture (16 ms) for every one of them.
+    Box all = s_going.b[0];
+    for (int i = 1; i < s_going.n; i++) {
+      const Box& b = s_going.b[i];
+      all = { LV_MIN(all.x1, b.x1), LV_MIN(all.y1, b.y1), LV_MAX(all.x2, b.x2), LV_MAX(all.y2, b.y2) };
+    }
+    sendBox(all, s_pic[!s_draw]);
     xSemaphoreGive(s_free);
   }
 }

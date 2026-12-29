@@ -83,8 +83,9 @@ static void go() {
   lv_anim_init(&a);
   lv_anim_set_var(&a, &s_clock);
   lv_anim_set_exec_cb(&a, run);
-  lv_anim_set_values(&a, 0, 1000);
-  lv_anim_set_duration(&a, 1000);
+  lv_anim_set_values(&a, 0, 1);
+  lv_anim_set_duration(&a, 3600000);   // starting over leaves a frame out
+  lv_anim_set_path_cb(&a, [](const lv_anim_t*) -> int32_t { static int32_t n = 0; return n = (n + 1) & 0xFFFF; });   // another value, or it isn't called
   lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
   lv_anim_start(&a);
 }

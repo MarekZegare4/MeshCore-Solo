@@ -314,7 +314,7 @@ static void stand(const Spot* s, bool far = false) {
     lit::s_slow = far;
     framePlace();
     lit::s_slow = false;
-    lv_obj_update_layout(s_root);
+    if (!far) lv_obj_update_layout(s_root);   // glided to, it is followed as the frames lay it out
   }
   lv_obj_t* row = rowOf(s->obj);
   if (lv_obj_get_user_flag(s->obj, FLAG_KEYS)) {   // a chart: with its title and note

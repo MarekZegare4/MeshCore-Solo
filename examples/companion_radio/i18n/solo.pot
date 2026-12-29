@@ -549,7 +549,7 @@ msgstr ""
 #: examples/companion_radio/ui-core/BotConfig.h:21
 #: examples/companion_radio/ui-core/BotConfig.h:25
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:271
-#: examples/companion_radio/ui-lvgl/LvglPort.h:833
+#: examples/companion_radio/ui-lvgl/LvglPort.h:840
 #: examples/companion_radio/ui-lvgl/MapScreen.h:376
 #: examples/companion_radio/ui-lvgl/MapScreen.h:377
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:16
@@ -3519,7 +3519,7 @@ msgid "Restart now, so that everything put back takes effect."
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/BackupScreen.h:490
-#: examples/companion_radio/ui-lvgl/LvglPort.h:822
+#: examples/companion_radio/ui-lvgl/LvglPort.h:829
 msgid "Restart"
 msgstr ""
 
@@ -5823,48 +5823,48 @@ msgstr ""
 msgid "more"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:821
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1334
+#: examples/companion_radio/ui-lvgl/LvglPort.h:828
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1341
 msgid "Power on"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:823
+#: examples/companion_radio/ui-lvgl/LvglPort.h:830
 msgid "Crash"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:826
+#: examples/companion_radio/ui-lvgl/LvglPort.h:833
 msgid "Watchdog"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:827
+#: examples/companion_radio/ui-lvgl/LvglPort.h:834
 msgid "Low voltage"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:828
+#: examples/companion_radio/ui-lvgl/LvglPort.h:835
 msgid "Wake from sleep"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:829
+#: examples/companion_radio/ui-lvgl/LvglPort.h:836
 msgid "Reset pin"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1102
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1109
 msgid "too slow (30 s)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1102
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1109
 msgid "read failed / out of memory"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1115
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1122
 msgid "bad URL"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1482
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1489
 msgid "HTTP error"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/LvglPort.h:1482
+#: examples/companion_radio/ui-lvgl/LvglPort.h:1489
 msgid "network / CORS"
 msgstr ""
 
