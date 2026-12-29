@@ -41,7 +41,9 @@ public:
   static const int COLS = 320, STATIONS = 48, NO_MEMORY = 3000;   // the last one: an error
 
   bool begin(const Config& c);         // false: the radio is busy, or didn't start
-  bool end();                          // the chip back at the mesh's driver; false: it didn't start there
+  void end();                          // stopped; the chip starts for the mesh's driver, a third of a second, on a task
+  bool starting() const { return _starting; }
+  bool giveBack();                     // then it's the mesh's again (waits for the start); false: it didn't start there
   void set(const Config& c);
   void scan();                         // broadcast FM, end to end; then listening again
   State state() const { return _state; }
@@ -79,6 +81,8 @@ private:
   volatile bool _open = true, _pilot = false;
   Stats _stats = {};
   Work* _w = nullptr;
+  volatile bool _starting = false, _started = false;
+  static void startTask(void* arg);
 };
 
 #if defined(ESP32)
@@ -95,5 +99,7 @@ struct Chip {
 #if defined(ESP32)
 // The variant's: the bus and the chip off the mesh's driver, and back on it.
 bool sdr_chip_take(sdr::Chip& chip);
-bool sdr_chip_back();
+void sdr_chip_reset();       // done with it
+bool sdr_chip_start();       // set up by the mesh's driver again; on any task: only waiting and the chip's own bus
+void sdr_chip_back();        // ... which has it from here on
 #endif

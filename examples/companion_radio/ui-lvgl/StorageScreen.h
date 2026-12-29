@@ -47,6 +47,8 @@ static lv_obj_t* s_cat_val[C_COUNT];
 static lv_obj_t* s_status = nullptr;
 static lv_obj_t* s_clear_lbl = nullptr;
 static lv_obj_t* s_live_lbl = nullptr;       // "Delete live map tiles" row label
+static lv_obj_t* s_flash_bar = nullptr;      // till its size is known
+static lv_obj_t* s_flash_lbl = nullptr;
 static lv_obj_t* s_live_info = nullptr;      // count / size from the index
 static uint32_t  s_shown_ms = 0;
 static lv_obj_t* s_fmt_overlay = nullptr;    // Format card: the popup
@@ -301,6 +303,17 @@ static void onLiveClear(lv_event_t* e) { (void)e; s_ui->storageClearLive(); }
 static void onFormatAsk(lv_event_t* e) { (void)e; s_ui->storageFormatAsk(); }
 static void onFormatTap(lv_event_t* e) { s_ui->storageFormatTap(lv_event_get_user_data(e) != nullptr); }
 
+// Till the answer is there the bar is empty.
+static void showFlash() {
+  using namespace storeview;
+  uint64_t total = 0, used = 0;
+  if (!s_flash_bar || !lvport::flashInfo(total, used)) return;
+  if (used == 0) used = treeBytes(lvport::FLASH_ROOT);   // the sim only counts files
+  if (total) showUsage(s_flash_bar, s_flash_lbl, total, used);
+  else lv_label_set_text(s_flash_lbl, TR("Not available"));
+  s_flash_bar = nullptr;   // once
+}
+
 void UITask::showStorage() {
   _screen = SCR_STORAGE;
   buildStorage();
@@ -327,15 +340,9 @@ void UITask::buildStorage() {
   actionRow(g, i18n::Join(LV_SYMBOL_WARNING "  ", TR("Format card")), onFormatAsk, NULL, theme::FAIL);   // also one the device can't read
 
   g = group(body, TR("DEVICE"));
-  lv_obj_t* flbl;
-  lv_obj_t* fbar = usageBar(g, &flbl);
-  uint64_t ft = 0, fu = 0;
-  if (lvport::flashInfo(ft, fu)) {
-    if (fu == 0) fu = treeBytes(lvport::FLASH_ROOT);   // the sim only counts files
-    showUsage(fbar, flbl, ft, fu);
-  } else {
-    lv_label_set_text(flbl, TR("Not available"));
-  }
+  s_flash_bar = usageBar(g, &s_flash_lbl);
+  lvport::flashAsk();
+  showFlash();
   groupNote(body, TR("Contacts, channels, settings, saved trail, waypoints."));
 
   g = group(body, TR("MESSAGES"));
@@ -360,6 +367,7 @@ void UITask::buildStorage() {
 
 void UITask::pollStorage() {
   using namespace storeview;
+  showFlash();
   if (s_sd_bar && !s_sd_read) {
     s_sd_read = true;
     s_sd_ok = lvport::sdInfo(s_sd_total, s_sd_used, s_sd_card);

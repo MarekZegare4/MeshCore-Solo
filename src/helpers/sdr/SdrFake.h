@@ -41,7 +41,8 @@ static float at(uint32_t lo, float per, int c) {   // dB over the noise in a col
 struct Receiver::Work {};
 
 inline bool Receiver::begin(const Config& c) { static Work w; _w = &w; set(c); return true; }
-inline bool Receiver::end() { _w = nullptr; _state = OFF; return true; }
+inline void Receiver::end() { _w = nullptr; _state = OFF; }
+inline bool Receiver::giveBack() { return true; }
 inline void Receiver::set(const Config& c) {
   fake::s_cfg = c;
   fake::s_since = millis();

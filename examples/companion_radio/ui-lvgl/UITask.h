@@ -726,7 +726,8 @@ private:
   bool mapWheelOpen() const;
 #if HAS_SDR
   void sdrTick();          // SdrScreen.h
-  bool sdrStop();
+  void sdrStop();
+  bool sdrReturn();
   bool sdrPlaying() const;
   void sdrKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now);
   bool sdrKeysOn(lv_obj_t* root) const;

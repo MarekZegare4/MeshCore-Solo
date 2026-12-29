@@ -13,3 +13,11 @@
   #define ESP32_FS        SPIFFS
   #define ESP32_FS_CLASS  fs::SPIFFSFS
 #endif
+
+// Either size question walks the whole of a LittleFS (0.1 s on the MeshPager
+// X2, 0.4 s on the L2). This one's answer never changes: asked once.
+inline size_t esp32FsTotal() {
+  static size_t total = 0;
+  if (!total) total = ESP32_FS.totalBytes();
+  return total;
+}

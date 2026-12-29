@@ -27,6 +27,7 @@ namespace tuner {
 static sdr::Receiver s_rx;
 static sdr::Config s_cfg;
 static bool s_on = false;                // the chip is ours
+static bool s_returning = false;         // stopped, the chip not back with the mesh yet
 static uint32_t s_ask_ms = 0;            // asked for since: a packet may be going out
 static bool s_muted = false;
 static uint8_t s_vol = 6;                // 0..VOL_MAX
@@ -105,19 +106,29 @@ static void ask(const sdr::Config& c) {
 
 }  // namespace tuner
 
-// The mesh gets its radio back. False: it didn't start, which only a restart cures.
-bool UITask::sdrStop() {
+// The receiver stops. The mesh gets its radio back once the chip has started
+// again, a third of a second the loop doesn't wait for (sdrTick()).
+void UITask::sdrStop() {
   using namespace tuner;
   s_ask_ms = 0;
-  if (!s_on) { lvport::dmaLend(false); return true; }
+  if (!s_on) { lvport::dmaLend(false); return; }
   s_on = false;
 #if defined(BUZZER_I2S)
   if (_buzzer.isStreaming()) _buzzer.stop();
 #endif
-  const bool ok = s_rx.end();
-  the_mesh.applyRadioPrefs();
+  s_rx.end();
+  s_returning = true;
   lvport::dmaLend(false);
   lvport::cpuKeep(false);
+}
+
+// False: it didn't start, which only a restart cures.
+bool UITask::sdrReturn() {
+  using namespace tuner;
+  if (!s_returning) return true;
+  s_returning = false;
+  const bool ok = s_rx.giveBack();
+  the_mesh.applyRadioPrefs();
   crashlog::note(ok ? "radio back" : "radio lost");
   return ok;
 }
@@ -621,14 +632,18 @@ bool UITask::sdrPlaying() const { return tuner::audible(); }
 void UITask::sdrTick() {
   using namespace tuner;
   const bool here = _screen == SCR_FM || _screen == SCR_SPECTRUM;
-  if (!wanted()) return;
   const uint32_t now = millis();
+  if (s_returning) {
+    if (s_rx.starting()) return;
+    if (!sdrReturn()) { showToast(TR("The radio didn't start: restarting"), 3000); shutdown(true); return; }
+  }
+  if (!wanted()) return;
   const bool sos = !_core->sos.idle();
   const bool timer = SLEEP_MIN[s_sleep] && now - s_key_ms > SLEEP_MIN[s_sleep] * 60000UL;
   if (!here || sos || timer || (_asleep && !audible() && !fmview::s_scanning)) {   // nobody's listening, or there's something more urgent
     if (_screen == SCR_FM || fmview::s_loaded) { fmview::save(); }
     specview::save();
-    if (!sdrStop()) { showToast(TR("The radio didn't start: restarting"), 3000); shutdown(true); return; }
+    sdrStop();
     if (here) showHome();
     return;
   }

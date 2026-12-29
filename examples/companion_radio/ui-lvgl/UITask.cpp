@@ -618,7 +618,8 @@ void UITask::keepTrail() {
 
 void UITask::shutdown(bool restart) {
 #if HAS_SDR
-  sdrStop();   // the radio as its driver left it, to be put to sleep
+  sdrStop();
+  sdrReturn();   // the radio as its driver left it, to be put to sleep
 #endif
   s_prefs_dirty_ms = s_prefs_save_at = 0;
   saveBeforeShutdown();

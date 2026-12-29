@@ -899,10 +899,26 @@ static const char* const FLASH_ROOT = "/littlefs";
 #else
 static const char* const FLASH_ROOT = "/spiffs";
 #endif
+// How full it is takes a walk over all of it: on a task, flashInfo() has the
+// answer once it's there.
+static volatile size_t s_flash_used = 0;
+static volatile bool s_flash_asking = false;
+static void flashWalk(void* task) {
+  esp32FsTotal();
+  s_flash_used = ESP32_FS.usedBytes();
+  s_flash_asking = false;
+  if (task) vTaskDelete(nullptr);
+}
+static void flashAsk() {
+  if (s_flash_asking) return;
+  s_flash_asking = true;
+  if (xTaskCreatePinnedToCore(flashWalk, "flash_size", 3072, (void*)1, 1, nullptr, 0) != pdPASS) flashWalk(nullptr);
+}
 static bool flashInfo(uint64_t& total, uint64_t& used) {
-  total = ESP32_FS.totalBytes();
-  used = ESP32_FS.usedBytes();
-  return total > 0;
+  if (s_flash_asking) return false;
+  total = esp32FsTotal();
+  used = s_flash_used;
+  return true;
 }
 
 // Joins the strongest saved network in range: with more than one saved, a
@@ -910,34 +926,56 @@ static bool flashInfo(uint64_t& total, uint64_t& used) {
 // network is joined when none of them shows up -- a hidden one, say -- and
 // straight away when it's the only one.
 static bool s_net_scanning = false;
-static volatile bool s_net_ending = false;   // netEnd() asked for, waiting for the connections to close
 static char s_fb_ssid[33], s_fb_pass[65];
 static void ntpAskDhcp();
+static void netTick();
+
+// The radio itself goes on and off on a task of its own: the driver takes a
+// quarter of a second to start and 0.4 s to stop, which held the loop, the
+// screen and the mesh with it. The loop says what it wants (the last word
+// counts), netTick() starts it once the one before is done; till then the
+// network is neither up nor failed. Nothing else touches WiFi meanwhile.
+enum NetWant : uint8_t { NW_NOTHING, NW_OFF, NW_JOIN, NW_PICK, NW_SCAN };   // PICK: the strongest saved one, by a scan
+static NetWant s_net_want = NW_NOTHING, s_net_job = NW_NOTHING;   // job: the task's, the loop's again once `done`
+static volatile bool s_net_done = false;
+static char s_job_ssid[33], s_job_pass[65];
+static bool netSwitching() { return s_net_want != NW_NOTHING || s_net_job != NW_NOTHING; }
+static void netWork() {
+  if (s_net_job == NW_OFF) {
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_OFF);
+    return;
+  }
+  WiFi.mode(WIFI_STA);
+  if (s_net_job == NW_SCAN) { WiFi.scanNetworks(true /* async */); return; }
+  ntpAskDhcp();
+  if (s_net_job == NW_PICK) s_net_scanning = WiFi.scanNetworks(true /* async */) == WIFI_SCAN_RUNNING;
+  if (!s_net_scanning) WiFi.begin(s_job_ssid, s_job_pass);
+}
+static void netTask(void*) {
+  netWork();
+  s_net_done = true;
+  loopnap::wake();
+  vTaskDelete(nullptr);
+}
+
+static void netWanted(NetWant w, const char* ssid = "", const char* pass = "") {
+  if (ssid != s_fb_ssid) snprintf(s_fb_ssid, sizeof(s_fb_ssid), "%s", ssid);
+  if (pass != s_fb_pass) snprintf(s_fb_pass, sizeof(s_fb_pass), "%s", pass);
+  s_net_want = w;
+  netTick();
+}
 static void netBegin(const char* ssid, const char* pass) {
   crashlog::note("wifi on");
-  s_net_ending = false;
-  dmaForWifi();
-  WiFi.mode(WIFI_STA);
-  ntpAskDhcp();
-  snprintf(s_fb_ssid, sizeof(s_fb_ssid), "%s", ssid);
-  snprintf(s_fb_pass, sizeof(s_fb_pass), "%s", pass);
-  if (wifiSavedCount() <= 1) { WiFi.begin(ssid, pass); return; }
-  s_net_scanning = WiFi.scanNetworks(true /* async */) == WIFI_SCAN_RUNNING;
-  if (!s_net_scanning) WiFi.begin(ssid, pass);
+  netWanted(wifiSavedCount() <= 1 ? NW_JOIN : NW_PICK, ssid, pass);
 }
 // Just this network, no scan (Settings > WiFi checking a password it saved).
-static void netJoin(const char* ssid, const char* pass) {
-  s_net_scanning = false;
-  s_net_ending = false;
-  dmaForWifi();
-  WiFi.mode(WIFI_STA);
-  ntpAskDhcp();
-  WiFi.begin(ssid, pass);
-}
+static void netJoin(const char* ssid, const char* pass) { netWanted(NW_JOIN, ssid, pass); }
 // After NET_FAILED / a timeout: true when the network wasn't there at all
 // (else it answered and turned us away: the password, most likely).
-static bool netNotFound() { return WiFi.status() == WL_NO_SSID_AVAIL; }
+static bool netNotFound() { return !netSwitching() && WiFi.status() == WL_NO_SSID_AVAIL; }
 static int netState() {
+  if (netSwitching()) return NET_CONNECTING;
   if (s_net_scanning) {
     int n = WiFi.scanComplete();
     if (n == WIFI_SCAN_RUNNING) return NET_CONNECTING;
@@ -1000,37 +1038,44 @@ static void netLetGo() { __atomic_sub_fetch(&s_net_users, 1, __ATOMIC_SEQ_CST); 
 static void fetchFreeBuffer();
 static void fetchClose();
 static void netTick() {   // from the loop, asleep or not
-  if (!s_net_ending || s_net_users > 0) return;
-  s_net_ending = false;
-  crashlog::note("wifi off");
-  WiFi.disconnect(true);
-  WiFi.mode(WIFI_OFF);
-  fetchFreeBuffer();
-  dmaAfterWifi();
+  if (s_net_job != NW_NOTHING) {
+    if (!s_net_done) return;
+    if (s_net_job == NW_OFF) { fetchFreeBuffer(); dmaAfterWifi(); }
+    s_net_job = NW_NOTHING;
+  }
+  if (s_net_want == NW_NOTHING || (s_net_want == NW_OFF && s_net_users > 0)) return;
+  if (s_net_want == NW_OFF && WiFi.getMode() == WIFI_OFF) { s_net_want = NW_NOTHING; dmaAfterWifi(); return; }
+  s_net_job = s_net_want;
+  s_net_want = NW_NOTHING;
+  s_net_done = false;
+  if (s_net_job == NW_OFF) crashlog::note("wifi off");
+  else dmaForWifi();
+  s_net_scanning = false;
+  snprintf(s_job_ssid, sizeof(s_job_ssid), "%s", s_fb_ssid);
+  snprintf(s_job_pass, sizeof(s_job_pass), "%s", s_fb_pass);
+  // An internal stack: the driver reads its calibration from the flash. 2.7 KB of it used.
+  if (xTaskCreatePinnedToCore(netTask, "net", 4096, nullptr, 1, nullptr, 0) != pdPASS) { netWork(); s_net_done = true; }
 }
 static void netEnd() {
-  if (s_net_scanning) { s_net_scanning = false; WiFi.scanDelete(); }
-  s_net_ending = true;
+  if (s_net_job == NW_NOTHING) {   // else the task has it: off once it's done
+    if (s_net_scanning) { s_net_scanning = false; WiFi.scanDelete(); }
+    if (s_net_users > 0) WiFi.disconnect(false, false, 0);
+  }
   fetchClose();
-  if (s_net_users > 0) WiFi.disconnect(false, false, 100);
-  netTick();
+  netWanted(NW_OFF);
 }
 // The network joined (Settings > WiFi marks it), "" when not connected.
 static void netSsid(char* out, size_t n) {
-  snprintf(out, n, "%s", WiFi.getMode() != WIFI_OFF && WiFi.status() == WL_CONNECTED ? WiFi.SSID().c_str() : "");
+  snprintf(out, n, "%s", !netSwitching() && WiFi.getMode() != WIFI_OFF && WiFi.status() == WL_CONNECTED ? WiFi.SSID().c_str() : "");
 }
 // For the status bar: NET_UP once connected, else NET_OFF (radio off, a scan,
 // still connecting).
-static int netRadio() { return WiFi.getMode() != WIFI_OFF && WiFi.status() == WL_CONNECTED ? NET_UP : NET_OFF; }
+static int netRadio() { return !netSwitching() && WiFi.getMode() != WIFI_OFF && WiFi.status() == WL_CONNECTED ? NET_UP : NET_OFF; }
 // Async scan: scanStart(), then scanResults() returns -1 while running, else
 // the count, filling `names` (strongest first, as the driver reports them).
-static void scanStart() {
-  s_net_ending = false;
-  dmaForWifi();
-  WiFi.mode(WIFI_STA);
-  WiFi.scanNetworks(true /* async */);
-}
+static void scanStart() { netWanted(NW_SCAN); }
 static int scanResults(char names[][33], int max) {
+  if (netSwitching()) return -1;
   int n = WiFi.scanComplete();
   if (n == WIFI_SCAN_RUNNING) return -1;
   if (n < 0) return 0;
@@ -1374,6 +1419,7 @@ static const char* const FLASH_ROOT = "/sim_data";
 #endif
 static const char* resetReason() { return TRN("Power on"); }
 static bool crashSummary(char*, size_t) { return false; }
+static void flashAsk() {}
 static bool flashInfo(uint64_t& total, uint64_t& used) { total = 1536ULL << 10; used = 0; return true; }
 static bool s_net_on = false;
 static void netBegin(const char*, const char*) { s_net_on = true; }

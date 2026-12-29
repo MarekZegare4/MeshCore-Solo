@@ -148,7 +148,7 @@ uint32_t DataStore::getStorageUsedKb() const {
 
 uint32_t DataStore::getStorageTotalKb() const {
 #if defined(ESP32)
-  return ESP32_FS.totalBytes() / 1024;
+  return esp32FsTotal() / 1024;
 #elif defined(RP2040_PLATFORM)
   FSInfo info;
   info.totalBytes = 0;
@@ -181,10 +181,7 @@ static bool fsGeo(FILESYSTEM* fs, FsGeo& g, bool used = true) {
   if (used) g.used = (uint32_t)_getLfsUsedBlockCount(fs) * c->block_size;
   return true;
 #elif defined(ESP32)
-  // Each a filesystem info call, ~0.4 s on the L2: the size asked once.
-  static uint32_t total = 0;
-  if (!total) total = ESP32_FS.totalBytes();
-  g.total = total;
+  g.total = esp32FsTotal();
   if (used) g.used = ESP32_FS.usedBytes();
   #ifdef ESP32_LITTLEFS
   g.block = 4096; g.prog = 16;

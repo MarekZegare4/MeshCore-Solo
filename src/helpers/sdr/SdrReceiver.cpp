@@ -567,6 +567,7 @@ static void release(Work* w) {
 
 bool Receiver::begin(const Config& c) {
   if (_w) { set(c); return true; }
+  if (_starting) return false;
   void* mem = heap_caps_calloc(1, sizeof(Work), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   _stats = {};
   if (!mem) { _stats.err = NO_MEMORY; return false; }
@@ -617,14 +618,16 @@ bool Receiver::begin(const Config& c) {
   w->quit = true;
   while (tasks--) xSemaphoreTake(w->done, portMAX_DELAY);
   release(w);
-  sdr_chip_back();
+  sdr_chip_reset();
+  _started = false;
+  giveBack();
   _state = OFF;
   return false;
 }
 
-bool Receiver::end() {
+void Receiver::end() {
   Work* w = _w;
-  if (!w) return true;
+  if (!w) return;
   _w = nullptr;                        // audio() is out within a buffer: the player was stopped first
   w->quit = true;
   xSemaphoreTake(w->done, portMAX_DELAY);
@@ -632,7 +635,26 @@ bool Receiver::end() {
   vTaskDelay(pdMS_TO_TICKS(20));
   release(w);
   _state = OFF;
-  return sdr_chip_back();
+  sdr_chip_reset();
+  _started = false;
+  _starting = true;
+  if (xTaskCreatePinnedToCore(startTask, "sdr_back", 4096, this, 1, nullptr, 0) != pdPASS) _starting = false;   // giveBack() does it
+}
+void Receiver::startTask(void* arg) {
+  Receiver* r = (Receiver*)arg;
+  r->_started = sdr_chip_start();
+  r->_starting = false;
+  vTaskDelete(nullptr);
+}
+bool Receiver::giveBack() {
+  while (_starting) vTaskDelay(pdMS_TO_TICKS(5));
+  if (!_started) _started = sdr_chip_start();
+  for (int i = 0; i < 2 && !_started; i++) {
+    sdr_chip_reset();
+    _started = sdr_chip_start();
+  }
+  sdr_chip_back();
+  return _started;
 }
 
 void Receiver::set(const Config& c) {

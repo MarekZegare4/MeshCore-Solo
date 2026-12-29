@@ -1104,6 +1104,7 @@ def t_wifi_off(d, out):
             time.sleep(0.3)
         return None
 
+    held = d.cli.get("slow").split() if d.knows("slow") else None   # how many passes held the loop, then which
     try:
         for turn in range(3):
             r = d.cli.run("net on")
@@ -1121,6 +1122,9 @@ def t_wifi_off(d, out):
             check(d.cli.run("net off") == "OK", "net off")
             off = until("off", lambda s: not s[0], 10)
             check(off and off[4] == 0, f"the radio stayed on: {state()}")
+        if held:
+            now = d.cli.get("slow").split()
+            check(now[0] == held[0], f"the loop stood still while WiFi came or went: {' '.join(now[1:])} (at ms:for ms)")
         return "3 times off and on again"
     finally:
         d.cli.run("net off")

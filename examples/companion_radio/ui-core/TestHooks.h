@@ -152,6 +152,7 @@
 #endif
 
 extern uint32_t g_loop_passes, g_loop_busy_us;   // main.cpp
+extern uint32_t g_loop_slow[8][2], g_loop_slows;
 extern volatile bool g_test_hang;
 inline uint32_t g_test_nap_until = 0;   // "naps <s>": sleep as on battery till then
 #if defined(ESP32) && defined(BLE_PIN_CODE)
@@ -1131,6 +1132,13 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
 #if defined(ESP32) && defined(BLE_PIN_CODE)
   if (!strncmp(cmd, "blegap ", 7)) { g_ble_gap_ms = atoi(cmd + 7); snprintf(reply, n, "OK"); return true; }
 #endif
+  // "slow": how many passes held the loop for 80 ms or more, and the last eight: "> <n> <uptime ms>:<ms> ..."
+  if (!strcmp(cmd, "slow")) {
+    int o = snprintf(reply, n, "> %lu", (unsigned long)g_loop_slows);
+    for (uint32_t i = g_loop_slows > 8 ? g_loop_slows - 8 : 0; i < g_loop_slows && o < n - 20; i++)
+      o += snprintf(reply + o, n - o, " %lu:%lu", (unsigned long)g_loop_slow[i % 8][0], (unsigned long)g_loop_slow[i % 8][1]);
+    return true;
+  }
   if (!strcmp(cmd, "loops")) {
     static uint32_t at_ms = 0, at_passes = 0, at_busy = 0;
     const uint32_t now = millis(), dt = now - at_ms, p = g_loop_passes - at_passes, b = g_loop_busy_us - at_busy;

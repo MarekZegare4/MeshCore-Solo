@@ -551,6 +551,8 @@ void setup() {
 // time spent in them, not asleep (g_loop_idle_us: a frontend idling inside
 // its own loop, the L2's, adds what it slept).
 uint32_t g_loop_passes = 0, g_loop_busy_us = 0, g_loop_idle_us = 0;
+// "slow": the last passes that held the loop for 80 ms or more, {uptime ms, ms}
+uint32_t g_loop_slow[8][2] = {}, g_loop_slows = 0;
 // "hang" / "boot" (ui-core/TestHooks.h): the watchdog's test, the loop stuck
 // from its next pass, and why the device last started.
 volatile bool g_test_hang = false;
@@ -576,7 +578,13 @@ void loop() {
 
 #ifdef SOLO_TEST_HOOKS
   g_loop_passes++;
-  g_loop_busy_us += micros() - loop_t0 - (g_loop_idle_us - loop_idle0);
+  const uint32_t loop_us = micros() - loop_t0 - (g_loop_idle_us - loop_idle0);
+  g_loop_busy_us += loop_us;
+  if (loop_us >= 80000) {
+    uint32_t* s = g_loop_slow[g_loop_slows++ % 8];
+    s[0] = millis();
+    s[1] = loop_us / 1000;
+  }
   while (g_test_hang) { }   // stuck, as a hang would be: the watchdog restarts it
 #endif
   // CPU sleeps until the next interrupt (radio, timer, BLE).

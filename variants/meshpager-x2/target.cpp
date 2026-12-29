@@ -118,19 +118,19 @@ bool sdr_chip_take(sdr::Chip& chip) {
   return true;
 }
 
-bool sdr_chip_back() {
-  bool ok = false;
-  for (int i = 0; i < 3 && !ok; i++) {
-    board.holdRadioReset(true);
-    delay(5);
-    board.holdRadioReset(false);
-    delay(20);
-    ok = radio.std_init(&spi);
-  }
-  if (ok) radio.setRfSwitchTable(RF_SWITCH_PINS, RF_SWITCH);
-  radio_driver.takeBack();
-  return ok;
+void sdr_chip_reset() {
+  board.holdRadioReset(true);
+  delay(5);
+  board.holdRadioReset(false);
 }
+
+bool sdr_chip_start() {
+  if (!radio.std_init(&spi)) return false;
+  radio.setRfSwitchTable(RF_SWITCH_PINS, RF_SWITCH);
+  return true;
+}
+
+void sdr_chip_back() { radio_driver.takeBack(); }
 #endif
 
 mesh::LocalIdentity radio_new_identity() {
