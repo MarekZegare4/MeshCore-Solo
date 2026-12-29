@@ -7,7 +7,7 @@ Helper scripts that run on your computer, not on the device.
 | `solo/` | **a device from the computer**: menus to go through with the arrow keys, or one command at a time -- settings, backup, trails, routes, screen, language, console; or a simulated device, without one |
 | `onefile.py` | makes `solo/` into one file, `solo.py`, attached to each release |
 | `i18n.py` | the UI's texts: extract them, check the translations, make the language packs |
-| `wordlist.py` | makes the list of words the keyboards offer, from Tatoeba's sentences |
+| `wordlist.py` | packs the words the keyboards offer, `examples/companion_radio/words/*.txt` ([how to edit them](../docs/solo/developer/words.md)) |
 | `coverage.py` | which lines of the firmware the tests on the computer run |
 | `hwtest.py` | tests on a device plugged in: builds and flashes a firmware, then drives it over USB and checks what it does |
 | `check.py` | every check a change goes through before a commit: translations, board descriptions, docs, compiler warnings, the native tests ([how a change goes](../docs/solo/developer/workflow.md)) |

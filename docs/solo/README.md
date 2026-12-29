@@ -69,7 +69,7 @@ history on the SD card and updates over WiFi.
 - [Solo in the terminal](../../tools/README.md#solo-on-a-computer): the same without a browser, offline, and a simulated device to try
 - [Coverage map](./coverage-map.md): help draw MatterMap, a map of where the mesh is heard (Wio Tracker L2, voluntary)
 
-For developers: [how a change goes](./developer/workflow.md), [UI Core](./developer/ui-core.md), [UI framework](./developer/ui-framework.md), [build flags](./developer/build-flags.md), [feature matrix](./developer/feature-matrix.md), [RX power save](./developer/rx-power-save.md), [UI translations](./developer/i18n.md), [adding a board](./developer/new-board.md), [location messages](./location-messages.md) (MECP and the `[LOC]` text formats, for other firmware).
+For developers: [how a change goes](./developer/workflow.md), [UI Core](./developer/ui-core.md), [UI framework](./developer/ui-framework.md), [build flags](./developer/build-flags.md), [feature matrix](./developer/feature-matrix.md), [RX power save](./developer/rx-power-save.md), [UI translations](./developer/i18n.md), [the words the keyboard suggests](./developer/words.md), [adding a board](./developer/new-board.md), [location messages](./location-messages.md) (MECP and the `[LOC]` text formats, for other firmware).
 
 ## Contributors
 

@@ -73,6 +73,10 @@ def c_i18n():
     return must(sys.executable, "tools/i18n.py", "check")
 
 
+def c_words():
+    return must(sys.executable, "tools/wordlist.py", "check")
+
+
 def c_boards():
     if sys.version_info < (3, 11):
         raise Skip("needs Python 3.11 (tomllib)")
@@ -301,7 +305,7 @@ def update_sizes(sizes):
         f.writelines(f"{e} {fl} {ra}\n" for e, (fl, ra) in sorted(every.items()))
 
 
-QUICK = {"i18n": c_i18n, "boards": c_boards, "sources": c_sources, "docs": c_docs}
+QUICK = {"i18n": c_i18n, "words": c_words, "boards": c_boards, "sources": c_sources, "docs": c_docs}
 USUAL = {"warnings": c_warnings,
          "native": lambda: tests("-e", "native", "-e", "native_kiss_modem"),
          "firmware": lambda: tests("-e", "native_firmware", "-a", "--gtest_shuffle"),

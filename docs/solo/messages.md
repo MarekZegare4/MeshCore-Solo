@@ -174,6 +174,8 @@ the menus' language, English or Polish (another: Settings › Keyboard ›
 Suggestions, where they can also be turned off), and your own: names of
 contacts and channels, and words from messages you sent that are still in
 memory. Nothing is stored for it, and nothing leaves the device.
+A word missing or wrong? The lists are plain text files
+[anyone can correct](./developer/words.md).
 
 ## Channels
 

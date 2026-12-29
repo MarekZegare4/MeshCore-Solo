@@ -1,79 +1,60 @@
 #!/usr/bin/env python3
-"""The words the keyboards suggest, counted from Tatoeba's sentences.
+"""The words the keyboards suggest: examples/companion_radio/words/*.txt, one a
+line, the most common first, into ui-core/WordLists.gen.h.
 
-    tools/wordlist.py FOLDER    writes examples/companion_radio/ui-core/WordLists.gen.h
+    tools/wordlist.py             writes it, after an edit of the lists
+    tools/wordlist.py check       are the lists right, and is it up to date?
+    tools/wordlist.py count FILE  the words of a Tatoeba export, to start a list
+                                  for another language with
 
-FOLDER holds pol_sentences.tsv.bz2 and eng_sentences.tsv.bz2, from
-https://downloads.tatoeba.org/exports/per_language/ (sentences by Tatoeba's
-contributors, CC BY 2.0 FR, https://tatoeba.org). Only how often each word
-occurs is kept. The words mesh talk needs and everyday sentences lack are in
-EXTRA; UNWANTED are never suggested.
+FILE: XXX_sentences.tsv.bz2 from https://downloads.tatoeba.org/exports/per_language/
+(CC BY 2.0 FR, https://tatoeba.org).
 
-A list is one string, in the order of the words without their accents (as the
-search folds them, ui-core/NameSearch.h). A word: how many bytes it shares
-with the one before (under 0x20, so it ends that one), how common it is
-(0x21..0x7E, a logarithm), its other bytes.
+A list is packed as one string, in the order of the words without their
+accents (as the search folds them, ui-core/NameSearch.h). A word: how many bytes
+it shares with the one before (under 0x20, so it ends that one), how common it
+is (0x21..0x7E, falling with the logarithm of its place), its other bytes.
 """
 import bz2, collections, math, os, re, sys, unicodedata
 
-OUT = os.path.join(os.path.dirname(__file__), '../examples/companion_radio/ui-core/WordLists.gen.h')
-LARGE, SMALL = 4000, 800
-LANGS = [('pl', 'pol', 'Polish'), ('en', 'eng', 'English')]
-
-# About as common here as an everyday word: the first counts as much as the
-# 60th of the language, the last as the 400th.
-EXTRA = {
-    'pl': '''cześć hej dzięki spoko okej jasne odbiór słychać słyszysz słyszę zasięg antena bateria węzeł kanał sygnał
-        repeater wiadomość pozycja mapa trasa szlak szczyt schronisko przełęcz dolina grań parking przystanek dworzec
-        pogoda burza deszcz śnieg wiatr mgła czekam czekamy idę idziemy jadę jedziemy wracam wracamy schodzę schodzimy
-        wychodzę wychodzimy jestem jesteśmy będę będziemy zaraz później wkrótce pomoc pomocy wypadek ranny lekarz
-        ładowarka powerbank telefon namiot obóz ognisko woda jedzenie spotkanie północ południe wschód zachód lewo prawo''',
-    'en': '''hello hey thanks okay sure copy roger over range antenna battery node channel signal repeater message
-        position map route trail summit shelter hut pass valley ridge parking station weather storm rain snow wind fog
-        waiting coming going heading returning leaving arrived soon later help accident injured doctor charger phone
-        tent camp fire water food meeting north south east west left right''',
-}
-UNWANTED = {
-    'pl': 'gówno kurwa kurwy kurwę dupa dupę dupy dupie pieprzyć pieprzony pieprzone pieprzonym cholera cholernie cholerny zabić zabił zabiła zabili zabity zabójca zabójstwo samobójstwo gwałt seks seksu tomie tomowi',
-    'en': 'fuck fucking fucked shit shitty bitch bastard ass asshole damn dick pussy sex sexy sexual rape raped suicide kill killed killing murder murdered murderer pissed butt jerk slut whore nigger naked',
-}
-
-WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
+COMPANION = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../examples/companion_radio')
+OUT = os.path.join(COMPANION, 'ui-core/WordLists.gen.h')
+SMALL, MOST = 800, 6000   # what a board with little flash takes; about 10 bytes of flash a word on the others
+LANGS = [('pl', 'Polish'), ('en', 'English')]
+LETTERS = {'pl': 'a-ząćęłńóśźż', 'en': 'a-z'}
 
 
 def fold(w):
     return ''.join(c for c in unicodedata.normalize('NFD', w.replace('ł', 'l')) if not unicodedata.combining(c))
 
 
-def words(folder, lang, code):
-    low, cap = collections.Counter(), collections.Counter()
-    with bz2.open(os.path.join(folder, code + '_sentences.tsv.bz2'), 'rt') as f:
-        for line in f:
-            for i, w in enumerate(WORD.findall(line.rstrip('\n').split('\t')[2].replace('’', "'"))):
-                if not w[0].isupper():
-                    low[w] += 1
-                elif i:
-                    cap[w.lower()] += 1
-    ok = re.compile(r"[a-ząćęłńóśźż]{2,20}" if lang == 'pl' else r"[a-z]{2,20}(?:'[a-z]{1,3})?")
-    unwanted = set(UNWANTED[lang].split())
-    # Written with a capital inside sentences more often than not: a name.
-    out = {w: n for w, n in low.items() if cap[w] <= n and ok.fullmatch(w) and w not in unwanted}
-    if lang == 'en':
-        for w in ["i'm", "i'll", "i've", "i'd"]:
-            out[w] = cap[w]
-    order = sorted(out.values(), reverse=True)
-    extra = EXTRA[lang].split()
-    for k, w in enumerate(extra):
-        out[w] = max(out.get(w, 0), order[60 + 340 * k // len(extra)])
-    return sorted(out.items(), key=lambda x: (-x[1], x[0]))
+def read(lang):
+    """The words of a list, and what is wrong in it."""
+    path = os.path.join(COMPANION, 'words', lang + '.txt')
+    name = os.path.relpath(path, os.path.join(COMPANION, '../..'))
+    ok = re.compile(rf"[{LETTERS[lang]}]{{2,20}}(?:'[a-z]{{1,3}})?|i'[a-z]{{1,2}}")
+    at, wrong = {}, []
+    with open(path, encoding='utf-8') as f:
+        for n, line in enumerate(f, 1):
+            w = unicodedata.normalize('NFC', line.strip())
+            if not w or w[0] == '#':
+                continue
+            if not ok.fullmatch(w):
+                wrong.append(f'{name}:{n}: "{w}": one word a line, in small letters of the language, 2 to 20 of them')
+            elif w in at:
+                wrong.append(f'{name}:{n}: "{w}" is already in line {at[w]}')
+            else:
+                at[w] = n
+    if not SMALL <= len(at) <= MOST:
+        wrong.append(f'{name}: {len(at)} words, there should be {SMALL} to {MOST}')
+    return list(at), wrong
 
 
 def pack(top):
     """The string, and where each first letter (a..z) starts in it."""
-    most = math.log(top[0][1])
-    least = math.log(min(n for _, n in top))
+    common = {w: 0x7E - round(math.log(i + 1) / math.log(len(top) + 1) * (0x7E - 0x21)) for i, w in enumerate(top)}
     out, at, prev, letter = bytearray(), [0] * 27, b'', 0
-    for w, n in sorted(top, key=lambda x: (fold(x[0]), x[0])):
+    for w in sorted(top, key=lambda w: (fold(w), w)):
         first = ord(fold(w)[0]) - ord('a')
         while letter <= first:
             at[letter] = len(out)
@@ -82,7 +63,7 @@ def pack(top):
         same = 0
         while same < min(len(b), len(prev), 31) and b[same] == prev[same]:
             same += 1
-        out += bytes([same, 0x21 + round((math.log(n) - least) / (most - least) * (0x7E - 0x21))]) + b[same:]
+        out += bytes([same, common[w]]) + b[same:]
         prev = b
     while letter <= 26:
         at[letter] = len(out)
@@ -104,23 +85,57 @@ def c_text(b):
     return '\n'.join('  "%s"' % x for x in lines)
 
 
-def main():
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    out = ['#pragma once', '// Generated by tools/wordlist.py: do not edit. The words the keyboards suggest',
-           '// (WordSuggest.h), counted from the sentences of Tatoeba\'s contributors',
-           '// (https://tatoeba.org, CC BY 2.0 FR).', '#include <stdint.h>', '', 'namespace wordlists {', '']
-    lists = {lang: words(sys.argv[1], lang, code) for lang, code, _ in LANGS}
-    for size, cond in ((SMALL, '#if WORDS_SMALL'), (LARGE, '#else')):
+def generated(lists):
+    out = ['#pragma once', '// Generated by tools/wordlist.py from words/*.txt: do not edit. The words the',
+           "// keyboards suggest (WordSuggest.h), first counted from the sentences of Tatoeba's",
+           '// contributors (https://tatoeba.org, CC BY 2.0 FR).', '#include <stdint.h>', '', 'namespace wordlists {', '']
+    for size, cond in ((SMALL, '#if WORDS_SMALL'), (None, '#else')):
         out.append(cond)
-        for lang, _, name in LANGS:
-            b, at = pack(lists[lang][:size])
-            print(f'{name}: {size} words, {len(b)} bytes')
-            out += [f'// {name}, {size} words', f'static const char {lang.upper()}[] =', c_text(b) + ';',
+        for lang, name in LANGS:
+            top = lists[lang][:size]
+            b, at = pack(top)
+            out += [f'// {name}, {len(top)} words, {len(b)} bytes', f'static const char {lang.upper()}[] =', c_text(b) + ';',
                     f'static const uint16_t {lang.upper()}_AT[27] = {{ {", ".join(map(str, at))} }};']
-    out += ['#endif', '', '}  // namespace wordlists', '']
-    with open(OUT, 'w') as f:
-        f.write('\n'.join(out))
+    return '\n'.join(out + ['#endif', '', '}  // namespace wordlists', ''])
+
+
+def count(path):
+    """The words of the sentences in `path`, the most common first; names left out."""
+    word = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
+    low, cap = collections.Counter(), collections.Counter()
+    with bz2.open(path, 'rt', encoding='utf-8') as f:
+        for line in f:
+            for i, w in enumerate(word.findall(line.rstrip('\n').split('\t')[2].replace('’', "'"))):
+                if not w[0].isupper():
+                    low[w] += 1
+                elif i:
+                    cap[w.lower()] += 1
+    # Written with a capital inside sentences more often than not: a name.
+    return [w for w, n in low.most_common() if cap[w] <= n and 2 <= len(w) <= 20][:4000]
+
+
+def main():
+    args = sys.argv[1:]
+    if len(args) == 2 and args[0] == 'count':
+        print('\n'.join(count(args[1])))
+        return
+    if args not in ([], ['check']):
+        sys.exit(__doc__)
+    lists, wrong = {}, []
+    for lang, _ in LANGS:
+        lists[lang], w = read(lang)
+        wrong += w
+    if wrong:
+        sys.exit('\n'.join(wrong))
+    text = generated(lists)
+    if args:
+        with open(OUT, encoding='utf-8') as f:
+            if f.read() != text:
+                sys.exit('The word lists changed: run python3 tools/wordlist.py and commit WordLists.gen.h too.')
+    else:
+        with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(text)
+    print(', '.join(f'{name}: {len(lists[lang])} words' for lang, name in LANGS))
 
 
 if __name__ == '__main__':
