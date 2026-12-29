@@ -86,6 +86,8 @@ RX power save is timed after [IoTThinks](https://github.com/IoTThinks)'
 
 The FM radio and the Spectrum read the LR2021's raw samples the way
 [lr2021-sdr](https://github.com/SAMS0N1TE/lr2021-sdr) by SAMS0N1TE found.
+The weather balloons' frames are read after
+[bazjo's description of the RS41](https://github.com/bazjo/RS41_Decoding).
 
 The coverage map is [MatterMap](https://mattermeshos.com/coverage/) by Andrea
 Quartararo ([MatterMesh OS](https://mattermeshos.com)).

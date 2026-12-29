@@ -32,10 +32,21 @@ static const int CUSHION = 2400;       // kept ahead of the player: 150 ms
 
 enum { RESTART = 1 };                  // pull(): samples were lost
 
+// What the receiver itself does to noise, dB a bin (learnShape()): the chip's own, kept from one start to the next.
+static EXT_RAM_BSS_ATTR float s_shape[Spectrum::N];
+static bool s_shaped = false;
+
+struct Balloon {                       // RS41's share, in PSRAM but for the receiver
+  Rs255 rs;
+  Rs41Cal cal;
+  uint8_t frame[Rs41Frame::LONG];
+  float keep[Rs41Rx::KEEP];
+  Sonde now;
+  uint32_t frames;
+};
+
 struct Slow {                          // in PSRAM
   float bins[Spectrum::N];
-  float shape[Spectrum::N];            // what the receiver itself does to noise, dB a bin; for sweeps
-  bool shaped;
   // Results
   float cols[Receiver::COLS];
   uint32_t cols_seq;
@@ -73,6 +84,8 @@ struct Receiver::Work {
   Demod* demod;
   Rds* rds;
   Spectrum* fft;
+  Rs41Rx* rs41;
+  Balloon* balloon;
   int16_t iq[2 * CHUNK];
   float mpx[CHUNK];
   int16_t pcm[CHUNK / 15 + 4];
@@ -240,12 +253,32 @@ static void columns(const float* bins, float* cols) {
     cols[c] = 10 * log10f(p / per + 1e-20f);
   }
 }
-static int halfWidth(Mode m) { return m == WFM ? 75000 : m == NFM ? 6000 : 4500; }
+static int halfWidth(Mode m) { return m == WFM ? 75000 : m == NFM ? 6000 : m == RS41 ? 3000 : 4500; }
+
+// A balloon's frame came: put right, taken apart.
+static void sondeFrame(Work* w, int len) {
+  Balloon& b = *w->balloon;
+  Sonde s = b.now;
+  const int fixed = Rs41Frame::correct(b.rs, b.frame, len);
+  if (!Rs41Frame::parse(b.frame, len, s.fix, &b.cal)) return;
+  s.fix.fixed = (uint8_t)(fixed < 0 ? 255 : fixed);
+  if (!b.cal.celsius(s.celsius)) s.celsius = NAN;
+  memcpy(s.model, b.cal.model(), b.cal.model()[0] ? 10 : 1);
+  s.model[10] = '\0';
+  s.set_hz = b.cal.hz();
+  s.off_hz = w->rs41->offset();
+  s.ms = millis();
+  xSemaphoreTake(w->lock, portMAX_DELAY);
+  b.now = s;
+  b.frames++;
+  xSemaphoreGive(w->lock);
+}
 
 static void work(void* arg) {
   Work* w = (Work*)arg;
   uint32_t gen = 0;
   int chunk = 0, squelch = 0;
+  bool balloon = false;
   uint32_t busy_us = 0, since = micros();
   float cols[Receiver::COLS];
   while (!w->quit) {
@@ -257,9 +290,13 @@ static void work(void* arg) {
       xSemaphoreTake(w->lock, portMAX_DELAY);
       const Config c = w->cfg;
       w->slow->name[0] = w->slow->text[0] = '\0';
+      memset(&w->balloon->now, 0, sizeof(Sonde));
+      w->balloon->frames = 0;
       xSemaphoreGive(w->lock);
-      w->demod->begin(c.mode);
-      squelch = c.mode == WFM ? 0 : c.squelch;
+      balloon = c.mode == RS41;
+      if (balloon) w->rs41->begin(w->balloon->keep);
+      else w->demod->begin(c.mode);
+      squelch = c.mode == NFM || c.mode == AM ? c.squelch : 0;
       w->demod->squelch(squelch == 0);
       w->r->markOpen(squelch == 0);
       w->rds->reset();
@@ -269,19 +306,23 @@ static void work(void* arg) {
     const int16_t* src = w->ring + at * BLOCK * 2;
     for (int i = 0; i < BLOCK; i += CHUNK) {
       memcpy(w->iq, src + i * 2, sizeof(w->iq));
-      const bool wide = w->demod->mode() == WFM;
-      const int fill = (int)(w->ahead - w->atail);
-      float t = (fill - CUSHION) / (float)CUSHION;
-      w->demod->trim = 1 + 0.003f * (t > 1 ? 1 : t < -1 ? -1 : t);
-      const int n = w->demod->run(w->iq, CHUNK, w->pcm, wide ? w->mpx : nullptr);
-      for (int k = 0; k < n && (int)(w->ahead - w->atail) < AUDIO; k++) { w->audio[w->ahead % AUDIO] = w->pcm[k]; w->ahead = w->ahead + 1; }
-      if (wide) w->rds->run(w->mpx, CHUNK);
+      const bool wide = !balloon && w->demod->mode() == WFM;
+      if (balloon) { if (const int len = w->rs41->run(w->iq, CHUNK, w->balloon->frame)) sondeFrame(w, len); }
+      else {
+        const int fill = (int)(w->ahead - w->atail);
+        float t = (fill - CUSHION) / (float)CUSHION;
+        w->demod->trim = 1 + 0.003f * (t > 1 ? 1 : t < -1 ? -1 : t);
+        const int n = w->demod->run(w->iq, CHUNK, w->pcm, wide ? w->mpx : nullptr);
+        for (int k = 0; k < n && (int)(w->ahead - w->atail) < AUDIO; k++) { w->audio[w->ahead % AUDIO] = w->pcm[k]; w->ahead = w->ahead + 1; }
+        if (wide) w->rds->run(w->mpx, CHUNK);
+      }
       if (chunk % 3 == 0) w->fft->add(w->iq);
       if (++chunk < 24) continue;           // ~20 pictures a second
       chunk = 0;
       w->fft->take(w->slow->bins);
+      if (!wide && s_shaped) for (int b = 0; b < Spectrum::N; b++) w->slow->bins[b] -= s_shape[b];   // or noise alone would be 13 dB "over the noise"
       columns(w->slow->bins, cols);
-      const float snr = snrDb(w->slow->bins, halfWidth(w->demod->mode()));
+      const float snr = snrDb(w->slow->bins, halfWidth(balloon ? RS41 : w->demod->mode()));
       if (squelch) {
         const bool open = snr > (w->r->open() ? squelch - 2 : squelch);
         w->demod->squelch(open);
@@ -406,16 +447,16 @@ static int learnShape(Work* w) {
     int n = 0;
     const int by = abs(b - N / 2) < 6 ? 0 : 3;         // the offset is a few bins wide: as it is
     for (int k = b - by; k <= b + by; k++) if (k >= 0 && k < N) { s += mid[k]; n++; }
-    w->slow->shape[b] = s / n;
-    if (b >= N / 4 && b < 3 * N / 4) mean += w->slow->shape[b] / (N / 2);
+    s_shape[b] = s / n;
+    if (b >= N / 4 && b < 3 * N / 4) mean += s_shape[b] / (N / 2);
   }
-  for (float& v : w->slow->shape) v -= mean;
-  w->slow->shaped = true;
+  for (float& v : s_shape) v -= mean;
+  s_shaped = true;
   return 0;
 }
 
 static int sweep(Work* w, const Config& c, uint32_t seq) {
-  if (!w->slow->shaped) if (int e = learnShape(w)) return e;
+  if (!s_shaped) if (int e = learnShape(w)) return e;
   if (int e = tune(w, c.hz, c.gain ? c.gain : GAINS[0].step)) return e;
   const int hops = (c.span + HOP - 1) / HOP;
   const float per = (float)c.span / Receiver::COLS;
@@ -433,7 +474,7 @@ static int sweep(Work* w, const Config& c, uint32_t seq) {
         // The strongest bin a column covers: a narrow carrier has to show.
         const float f0 = (k * per - mid) * Spectrum::N / RATE + Spectrum::N / 2, f1 = f0 + per * Spectrum::N / RATE;
         float top = -200;
-        for (int b = (int)f0; b <= (int)f1; b++) if (b >= 0 && b < Spectrum::N && w->slow->bins[b] - w->slow->shape[b] > top) top = w->slow->bins[b] - w->slow->shape[b];
+        for (int b = (int)f0; b <= (int)f1; b++) if (b >= 0 && b < Spectrum::N && w->slow->bins[b] - s_shape[b] > top) top = w->slow->bins[b] - s_shape[b];
         w->slow->cols[k] = top;
       }
       xSemaphoreGive(w->lock);
@@ -550,8 +591,13 @@ static void read(void* arg) {
       w->r->markState(SWEEPING);
       e = sweep(w, c, seq);
     } else {
+      e = 0;
+      if (c.mode != WFM && !s_shaped) {
+        while (w->tail != w->head && !w->quit) vTaskDelay(1);
+        e = learnShape(w);
+      }
       w->r->markState(LISTENING);
-      e = listen(w, c, seq);
+      if (!e) e = listen(w, c, seq);
     }
     if (!e) { failed = 0; continue; }
     w->r->markError(e);
@@ -596,6 +642,8 @@ static void release(Work* w) {
   heap_caps_free(w->demod);            // nothing in them to destruct
   heap_caps_free(w->rds);
   heap_caps_free(w->fft);
+  heap_caps_free(w->rs41);
+  heap_caps_free(w->balloon);
   heap_caps_free(w->slow);
   heap_caps_free(w);
 }
@@ -623,9 +671,12 @@ bool Receiver::begin(const Config& c) {
   w->demod = make<Demod>();
   w->rds = make<Rds>();
   w->fft = make<Spectrum>();
+  w->rs41 = make<Rs41Rx>();
+  void* b = heap_caps_calloc(1, sizeof(Balloon), MALLOC_CAP_SPIRAM);
+  w->balloon = b ? new (b) Balloon() : nullptr;
   const bool fits = room[0] && room[1];
   for (void* p : room) heap_caps_free(p);
-  if (!fits || !w->demod || !w->rds || !w->fft || !w->slow || !w->tx || !w->rx || !w->ring || !w->audio || !w->lock || !w->done) {
+  if (!fits || !w->demod || !w->rds || !w->fft || !w->rs41 || !w->balloon || !w->slow || !w->tx || !w->rx || !w->ring || !w->audio || !w->lock || !w->done) {
     release(w);
     _stats.err = NO_MEMORY;
     return false;
@@ -712,6 +763,14 @@ void Receiver::rds(char name[9], char text[65]) {
   strcpy(name, _w->slow->name);
   strcpy(text, _w->slow->text);
   xSemaphoreGive(_w->lock);
+}
+uint32_t Receiver::sonde(Sonde& out) {
+  if (!_w) return 0;
+  xSemaphoreTake(_w->lock, portMAX_DELAY);
+  out = _w->balloon->now;
+  const uint32_t n = _w->balloon->frames;
+  xSemaphoreGive(_w->lock);
+  return n;
 }
 void Receiver::known(const Station* s, int n) {
   if (!_w) return;

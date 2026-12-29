@@ -2050,7 +2050,8 @@ def receiver_state(d):
 @test("receiver")
 def t_receiver(d, out):
     """The mesh's radio lent to the FM radio and the spectrum (HAS_SDR), three
-    times over: listening keeps up with the samples, a sweep comes round, and
+    times over: listening keeps up with the samples, a sweep comes round (the
+    weather balloons' band too, what stands out in it listened to), and
     on the home page the mesh has its radio back, its settings as they were
     and the noise floor measured anew. Receives only."""
     need_hooks(d)
@@ -2080,6 +2081,24 @@ def t_receiver(d, out):
             check(d.cli.run("idle home") == "OK", "home refused")
             time.sleep(1.5)
             check(receiver_state(d)["state"] == 0, "the radio isn't back")
+        # The balloons: the band swept, and what stands out in it listened to in turn.
+        d.cli.run("screen on")
+        check(d.cli.run("idle sonde") == "OK", "the balloons refused")
+        rounds, phases, end = 0, set(), time.time() + 45
+        while time.time() < end and rounds < 2:
+            d.cli.run("screen on")
+            v = d.cli.get("sdr sonde").split("|")[0].split(",")
+            phases.add(int(v[0]))
+            rounds = int(v[3])
+            if int(v[5]):
+                break                    # one is up there
+            time.sleep(0.3)
+        b = receiver_state(d)
+        check(not b["err"] and b["load"] < 95, f"looking for balloons: {b}")
+        check(0 in phases and (rounds >= 2 or len(phases) > 1), f"400-406 MHz wasn't gone round: {phases}, {rounds}")
+        d.cli.run("idle home")
+        time.sleep(1.5)
+        check(receiver_state(d)["state"] == 0, "the radio isn't back after the balloons")
     finally:
         d.cli.run("idle home")
     check(d.cli.get("get radio") == radio, "the mesh's radio settings changed")

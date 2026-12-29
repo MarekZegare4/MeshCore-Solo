@@ -340,13 +340,13 @@ when you leave. Not on e-ink, which gives no light.
 > previous, tap for its name, **Delete** and close. **Trails** lists the saved
 > trails; tap one to open it on the map with Load, GPX and Delete.
 
-## FM radio and Spectrum
+## FM radio, Spectrum and Weather balloons
 
 > [!NOTE]
 > **MeshPager X2 only.** Its radio can also be listened with. There is one
 > radio, so **the mesh hears and sends nothing meanwhile** (the screen says
 > *Mesh paused*); leaving the app, an SOS or the sleep timer gives it back.
-> Both apps only receive.
+> These apps only receive.
 
 **FM radio** looks for stations the first time and keeps them. Left / Right
 tunes by 0.1 MHz, held goes to the next station; Up / Down is the volume, OK
@@ -359,6 +359,20 @@ seconds. Left / Right moves along, Up / Down shows 1 to 20 MHz or less, OK
 listens to what is in the middle. OK held: go to the strongest signal, pick a
 band (the mesh's, broadcast, air, marine, amateur, PMR446, 868 MHz), the mode
 (FM, narrow FM, AM), the step, squelch, volume and gain.
+
+**Weather balloons** finds and follows the radiosondes the weather services
+send up twice a day (Vaisala RS41, the kind used in most of Europe). It sweeps
+400–406 MHz, listens to what stands out, and once one is heard shows its
+height and climb, how far and which way it is from you, its speed and the
+temperature there, its flight so far, and about when and where it will land:
+worked out from the winds it met on the way up. OK opens the map with the way
+it flew and, dashed, the rest; Left / Right goes round the balloons heard and
+on to looking for others. OK held: navigate to the landing place (it is kept
+up to date while you go), save it as a waypoint, look for others, gain and the
+sleep timer. It listens on with the screen off. High balloons carry a hundred
+kilometres and more to a 400 MHz antenna; the mesh's own hears them less far.
+The height is over the GPS ellipsoid, some 40 m more in Poland than on a map.
+Other makes of sonde aren't read, and a military one hides its position.
 
 What you may listen to depends on your country's law. The antenna is made for
 the mesh's band: elsewhere only strong signals come through.

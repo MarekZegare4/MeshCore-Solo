@@ -737,6 +737,69 @@ TEST(LvglKeysUi, FmAndSpectrum) {
   }
 }
 
+// Weather balloons (ui-lvgl/SondeScreen.h): one going up and one coming down in
+// the made-up air, and something that isn't one.
+TEST(LvglKeysUi, Balloons) {
+  for (bool polish : { false, true }) {
+    with(polish ? "keys ui sonde pl" : "keys ui sonde", [&] {
+      const std::string pre = polish ? "k-pl-sonde" : "k-sonde";
+      auto sdr = [](int k) { return split(hook("sdr"), ',')[k]; };
+      inPolish(polish);
+      sim_keys_ui(1);
+      hook("fakegps 50.061430,19.936580,219");
+      sim_sdr(1);
+      openScreen("sonde");
+      pass(1000, 20);
+      shot((pre + "-start").c_str());
+      whole();
+      pass(1000, 20);
+      EXPECT_EQ(sdr(0), "2") << "swept";
+      shot((pre + "-sweep").c_str());
+      key(DOWN);
+      for (int i = 0; i < 50 && !there("S1234567"); i++) pass(200, 20);
+      EXPECT_TRUE(there("S1234567")) << "the strongest is one";
+      EXPECT_NEAR(std::stoi(sdr(1)), 402500000, 1000);
+      for (int i = 0; i < 20; i++) { pass(9000, 50); key(DOWN); }   // awake
+      shot((pre + "-up").c_str());
+      whole();
+      key(RIGHT);
+      EXPECT_FALSE(there("S1234567")) << "looking for others";
+      shot((pre + "-others").c_str());
+      for (int i = 0; i < 150 && !there("T7654321"); i++) { pass(200, 20); if (i % 30 == 29) key(DOWN); }
+      EXPECT_TRUE(there("T7654321")) << "past the one left and what is none";
+      for (int i = 0; i < 20; i++) { pass(9000, 50); key(DOWN); }
+      shot((pre + "-down").c_str());
+      whole();
+      key(OK);
+      EXPECT_EQ(screen(), "map");
+      pass(3000, 20);
+      shot((pre + "-map").c_str());
+      EXPECT_EQ(sdr(0), "1") << "heard on, behind the map";
+      key(RETURN);
+      EXPECT_EQ(screen(), "sonde");
+      key(OK, 700);
+      shot((pre + "-options").c_str());
+      whole();
+      key(RETURN);
+      key(LEFT);
+      EXPECT_TRUE(there("S1234567"));
+      power(200);
+      pass(3000, 20);
+      EXPECT_EQ(sdr(0), "1") << "with the screen off too";
+      power(200);
+      key(OK, 1300);                  // unlocked
+      key(RETURN);
+      EXPECT_EQ(screen(), "home");
+      EXPECT_EQ(sdr(0), "0") << "left: the mesh has its radio back";
+      openScreen("map");
+      pass(1000, 20);
+      shot((pre + "-map-after").c_str());
+      sim_sdr(0);
+      hook("fakegps off");
+    });
+  }
+}
+
 // With nobody at the keys a still screen isn't drawn over and over.
 TEST(LvglKeysUi, StillScreensRest) {
   with("keys ui still", [] {

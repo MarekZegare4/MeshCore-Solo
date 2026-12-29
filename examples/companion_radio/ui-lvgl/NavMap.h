@@ -297,6 +297,9 @@ void UITask::buildNavLayers() {
   lv_obj_add_event_cb(pl, navmap::pv::onDraw, LV_EVENT_DRAW_MAIN, nullptr);
   navmap::pv::s_line = pl;
   navmap::pv::s_pts_n = 0;
+#if HAS_SDR
+  sondeLayer(_map_marks);
+#endif
   navmap::s_target_line = lv_obj_create(_map_marks);
   lv_obj_remove_style_all(navmap::s_target_line);
   lv_obj_set_size(navmap::s_target_line, LV_PCT(100), LV_PCT(100));
@@ -406,6 +409,9 @@ void UITask::rebuildNavMarkers() {
     addMapMark(mapview::MK_LIVE, i, e.lat_1e6, e.lon_1e6, e.sos ? theme::FAIL : theme::OK, t, e.sos);
   }
 
+#if HAS_SDR
+  sondeMarks();
+#endif
   navTrailSync();
 }
 
@@ -524,6 +530,9 @@ void UITask::layoutNav() {
   layoutRoute(scale);
   layoutNavTrail(scale);
   navmap::pv::layout(scale);
+#if HAS_SDR
+  sondeLayout(scale);
+#endif
 
   int32_t tlat, tlon, mlat, mlon;
   char name[8];

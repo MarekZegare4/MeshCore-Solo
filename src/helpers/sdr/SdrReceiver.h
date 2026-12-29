@@ -9,6 +9,7 @@
 //
 // SdrReceiver.cpp is the real one; the simulator has made-up air (SdrFake.h).
 #include "SdrDsp.h"
+#include "Rs41.h"
 #if defined(ESP32)
 extern "C" {
 #include <lr2021_iq_dev.h>
@@ -34,6 +35,15 @@ struct Station {
   char name[9];            // RDS, "" till heard
 };
 
+struct Sonde {               // a weather balloon's last frame
+  Rs41Fix fix;
+  float celsius;           // NAN till its calibration is in
+  char model[11];
+  uint32_t set_hz;         // what it says it sends on, 0 till heard
+  float off_hz;            // where it does, off the middle
+  uint32_t ms;             // millis()
+};
+
 enum State : uint8_t { OFF, LISTENING, SWEEPING, SCANNING, FAILED };
 
 class Receiver {
@@ -56,6 +66,7 @@ public:
   bool open() const { return _open; }  // heard: the squelch
   bool pilot() const { return _pilot; }
   void rds(char name[9], char text[65]);
+  uint32_t sonde(Sonde& out);          // mode RS41: how many frames came, and the last one
   int stations(Station* out, int max); // the last scan's, by frequency
   void known(const Station* s, int n); // ... or one's before this start
   int audio(int16_t* out, int n);      // for the player (genericBuzzer::stream)

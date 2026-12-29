@@ -16,8 +16,8 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
   if (!strcmp(command, "ui")) {
     static const char* const NAMES[] = { "home", "chats", "contacts", "thread", "settings", "nearby", "node", "map",
       "wifi", "settings-page", "clock", "radio", "channel", "admin", "bot", "diag", "compass", "scopes", "repeater",
-      "melody", "quick", "admin-pick", "ota", "storage", "gps", "battery", "route", "route-pick", "gallery", "sos", "backup", "compass-cal", "fm", "spectrum" };
-    static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == SCR_SPECTRUM + 1, "a name for each Screen");
+      "melody", "quick", "admin-pick", "ota", "storage", "gps", "battery", "route", "route-pick", "gallery", "sos", "backup", "compass-cal", "fm", "spectrum", "sonde" };
+    static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == SCR_SONDE + 1, "a name for each Screen");
     const char* toast = _toast && !lv_obj_is_hidden(_toast) ? lv_label_get_text(lv_obj_get_child(_toast, 0)) : "-";
     snprintf(reply, n, "> %s|%s|%d|%s|%u", _screen < sizeof(NAMES) / sizeof(NAMES[0]) ? NAMES[_screen] : "?", toast,
              locked() ? 1 : 0, _display && _display->isOn() ? "on" : "off", (unsigned)_toast_seq);
@@ -36,6 +36,20 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     specview::s_mode = mode;
     specview::retune(true);
     snprintf(reply, n, "OK");
+    return true;
+  }
+  // "sdr band": the picture as it is, its 16 parts' mean in dB; "sdr sonde": "> <phase>,<Hz>,<to try>,<rounds>,<frames>,<heard>|<serial>...".
+  if (!strcmp(command, "sdr band")) {
+    static PSRAM_BSS float db[sdr::Receiver::COLS];
+    int k = snprintf(reply, n, "> %lu:", (unsigned long)tuner::s_rx.spectrum(db));
+    for (int i = 0; i < 16; i++) { float m = 0; for (int c = 0; c < 20; c++) m += db[i * 20 + c] / 20; k += snprintf(reply + k, n - k, " %.0f", m); }
+    return true;
+  }
+  if (!strcmp(command, "sdr sonde")) {
+    using namespace sondeview;
+    sdr::Sonde x;
+    int k = snprintf(reply, n, "> %d,%lu,%d,%d,%lu,%d", s_hunt.phase(), (unsigned long)s_hunt.hz(), s_hunt.candidates(), s_hunt.rounds(), (unsigned long)tuner::s_rx.sonde(x), s_n);
+    for (int i = 0; i < s_n && k < n - 12; i++) k += snprintf(reply + k, n - k, "|%s", s_h[i].last.fix.serial);
     return true;
   }
   if (!strcmp(command, "sdr st")) {

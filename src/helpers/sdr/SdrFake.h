@@ -14,6 +14,7 @@ static const Tx AIR[] = {
   { 100300000, 150000, 35, "ZLOTE", "Golden hits all day long" }, { 102300000, 150000, 38, "ESKA", "Summer in the city - Hot 20" },
   { 104900000, 150000, 18, "", "" }, { 106700000, 150000, 36, "RADIO ZET", "Now playing: The Mesh Players - Long Way Home" },
   { 121500000, 6000, 20, nullptr, nullptr }, { 145500000, 11000, 26, nullptr, nullptr }, { 145600000, 11000, 18, nullptr, nullptr },
+  { 401100000, 9000, 17, nullptr, nullptr }, { 402500000, 6000, 26, nullptr, nullptr }, { 404300000, 6000, 15, nullptr, nullptr },   // the last two are balloons, below
   { 433920000, 30000, 30, nullptr, nullptr }, { 446018750, 9000, 28, nullptr, nullptr }, { 446056250, 9000, 17, nullptr, nullptr },
   { 868300000, 125000, 22, nullptr, nullptr }, { 869618000, 62500, 27, nullptr, nullptr },
 };
@@ -24,6 +25,35 @@ static uint32_t s_since = 0, s_scan_ms = 0;
 static Station s_found[Receiver::STATIONS];
 static int s_n = 0;
 static const uint32_t SCAN_MS = 1500;
+
+// One on its way up, the other on its way down, a frame a second.
+static uint32_t balloon(Sonde& out) {
+  const uint32_t now = millis();
+  const bool one = labs((long)s_cfg.hz - 402500000) < 3000, two = labs((long)s_cfg.hz - 404300000) < 3000;
+  memset(&out, 0, sizeof(out));
+  if (s_cfg.mode != RS41 || s_cfg.span || !(one || two) || now - s_since < 1500) return 0;
+  const uint32_t n = (now - s_since - 500) / 1000;
+  const float t = now / 1000.0f, h = one ? 12340 + 5.1f * t : 9120 - 11 * t > 200 ? 9120 - 11 * t : 200;
+  Rs41Fix& x = out.fix;
+  strcpy(x.serial, one ? "S1234567" : "T7654321");
+  x.frame = (uint16_t)n;
+  x.battery = 2.9f;
+  x.flying = true;
+  x.falling = two;
+  x.placed = true;
+  x.alt = h;
+  x.up = one ? 5.1f : h > 200 ? -11 : 0;
+  x.east = one ? 14 : -6;
+  x.north = one ? 5 : 9;
+  x.lat = (one ? 50.21 : 49.93) + x.north * t / 111320;
+  x.lon = (one ? 19.71 : 20.24) + x.east * t / 71500;
+  x.sats = 10;
+  out.celsius = one ? -48.3f : -21.5f;
+  strcpy(out.model, "RS41-SG");
+  out.set_hz = one ? 402500000 : 404300000;
+  out.ms = now;
+  return n;
+}
 
 static float at(uint32_t lo, float per, int c) {   // dB over the noise in a column
   const float f = lo + per * (c + 0.5f);
@@ -79,6 +109,7 @@ inline int Receiver::stations(Station* out, int max) {
   memcpy(out, fake::s_found, n * sizeof(Station));
   return n;
 }
+inline uint32_t Receiver::sonde(Sonde& out) { return fake::balloon(out); }
 inline int Receiver::audio(int16_t*, int) { return 0; }
 
 }  // namespace sdr

@@ -62,7 +62,7 @@ sed -i.bak -e 's/\.line_height = [0-9]*,/.line_height = 18,/' -e 's/\.base_line 
   -e 's/\.fallback = NULL,/.fallback = \&ui_font_12,/' "$HERE/ui_icons_14.c" && rm "$HERE/ui_icons_14.c.bak"
 # Home's tiles where they are worked with keys: their icons at twice the text's
 # size; a letter or an icon it lacks falls back to ui_font_20.
-BIG="0xF001,0xF005,0xF011,0xF013,0xF015,0xF017,0xF021,0xF023,0xF03E,0xF067,0xF068,0xF071,0xF079,0xF080,0xF084,0xF0C0,0xF0E0,0xF0E7,0xF0EB,0xF124,0xF14E,0xF1FE,0xF519"
+BIG="0xF001,0xF005,0xF011,0xF013,0xF015,0xF017,0xF021,0xF023,0xF03E,0xF067,0xF068,0xF071,0xF079,0xF080,0xF084,0xF0C0,0xF0E0,0xF0E7,0xF0EB,0xF124,0xF14E,0xF1FE,0xF4CD,0xF519"
 $CONV --bpp 4 --size 28 --no-compress --font "$CACHE/fa.woff" -r "$BIG" \
   --format lvgl --lv-include lvgl.h --lv-font-name ui_icons_28 -o "$HERE/ui_icons_28.c"
 sed -i.bak 's/\.fallback = NULL,/.fallback = \&ui_font_20,/' "$HERE/ui_icons_28.c" && rm "$HERE/ui_icons_28.c.bak"

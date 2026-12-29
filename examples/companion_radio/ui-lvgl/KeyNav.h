@@ -552,14 +552,21 @@ static void mapHints() {
 }
 
 #if HAS_SDR
-// On the FM radio and the spectrum (SdrScreen.h).
-static void sdrHints(bool fm) {
+// On the FM radio, the spectrum (SdrScreen.h) and the balloons (SondeScreen.h).
+static void sdrHints(bool fm, bool balloon) {
   static uint32_t at = 0;
   const uint32_t now = millis();
   if (s_hints && !lv_obj_is_hidden(s_hints) && now - at < 120) return;
   at = now;
   s_root = lv_screen_active();
   hints(true);
+  if (balloon) {
+    hintSet(0, "OK", sondeview::shown() ? TR("map") : TR("options"));
+    if (sondeview::s_n) hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, TR("others")); else hintSet(1, "", nullptr);
+    hintSet(2, LV_SYMBOL_NEW_LINE, TR("back"));
+    hintsShow();
+    return;
+  }
   const bool sweep = !fm && specview::SPANS[specview::s_span];
   hintSet(0, "OK", sweep ? TR("listen") : tuner::s_muted ? TR("sound on") : TR("mute"));
   if (now / 3000 & 1) hintSet(1, LV_SYMBOL_UP LV_SYMBOL_DOWN, fm ? TR("volume") : TR("zoom"));   // room for one pair at a time
@@ -762,7 +769,7 @@ void UITask::pollKeys() {
 #if HAS_SDR
   if (sdr) {
     s_cur.obj = nullptr;
-    keynav::sdrHints(_screen == SCR_FM);
+    keynav::sdrHints(_screen == SCR_FM, _screen == SCR_SONDE);
     frameHide();
     sdrKeys(held, down, up, now);
     swallow = held && !sdrKeysOn(findRoot());

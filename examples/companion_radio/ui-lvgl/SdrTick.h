@@ -1,0 +1,147 @@
+#pragma once
+// The receiver's screens (SdrScreen.h, SondeScreen.h) from the loop: the radio
+// borrowed and given back, what they show kept up, and their keys.
+//
+// Single-TU fragment: included by ui-lvgl/UITask.cpp after SondeScreen.h.
+
+#if HAS_SDR
+// ── Every pass of the loop ──────────────────────────────────────────────────
+bool UITask::sdrPlaying() const { return tuner::audible(); }
+bool UITask::sdrOn() const { return tuner::wanted(); }
+
+void UITask::sdrTick() {
+  using namespace tuner;
+  if (_screen != SCR_MAP && _screen != SCR_SONDE) sondeview::s_map = false;
+  const bool balloon = _screen == SCR_SONDE || sondeview::s_map;   // and on its map
+  const bool here = _screen == SCR_FM || _screen == SCR_SPECTRUM || balloon;
+  const uint32_t now = millis();
+  if (s_returning) {
+    if (s_rx.starting()) return;
+    if (!sdrReturn()) { showToast(TR("The radio didn't start: restarting"), 3000); shutdown(true); return; }
+  }
+  if (!wanted()) return;
+  const bool sos = !_core->sos.idle();
+  const bool timer = SLEEP_MIN[s_sleep] && now - s_key_ms > SLEEP_MIN[s_sleep] * 60000UL;
+  if (!here || sos || timer || (_asleep && !balloon && !audible() && !fmview::s_scanning)) {   // nobody's listening, or there's something more urgent
+    if (_screen == SCR_FM || fmview::s_loaded) { fmview::save(); }
+    specview::save();
+    sdrStop();
+    if (here && _screen != SCR_MAP) showHome();
+    return;
+  }
+  if (!s_on) {   // asked for: once no packet is on its way
+    lvport::dmaLend(true);   // its buffers and stacks are internal RAM
+    if (!s_rx.begin(s_cfg)) {
+      if (now - s_ask_ms < 5000 && !s_rx.stats().err) return;
+      s_ask_ms = 0;
+      lvport::dmaLend(false);
+      the_mesh.applyRadioPrefs();
+      const int err = s_rx.stats().err;
+      showToast(err == sdr::Receiver::NO_MEMORY ? TR("Not enough memory") : err ? TR("The receiver didn't start") : TR("The radio is busy"), 3000);
+      showHome();
+      return;
+    }
+    s_on = true;
+    s_ask_ms = 0;
+    lvport::cpuKeep(true);
+    crashlog::note("radio lent");
+    s_rx.known(s_st, s_st_n);
+    if (_screen == SCR_FM && fmview::s_scanning) s_rx.scan();
+  }
+#if defined(BUZZER_I2S)
+  if (audible()) { if (!_buzzer.isPlaying() && !_core->clock.isRinging()) _buzzer.stream(play); }
+  else if (_buzzer.isStreaming()) _buzzer.stop();
+#endif
+  if (balloon) { sondeTick(); return; }
+  if (_screen == SCR_FM) {
+    using namespace fmview;
+    if (!s_next.due(s_scanning ? 100 : 250)) return;
+    static PSRAM_BSS float db[sdr::Receiver::COLS];
+    if (s_scanning) s_rx.spectrum(db);   // (the simulator's scan goes on in there)
+    if (s_scanning && s_rx.state() == sdr::LISTENING) {
+      s_scanning = false;
+      s_st_n = s_rx.stations(s_st, sdr::Receiver::STATIONS);
+      stationsSave();
+      if (s_st_n && !stationAt(s_hz)) {   // the strongest to begin with
+        int best = 0;
+        for (int i = 1; i < s_st_n; i++) if (s_st[i].snr > s_st[best].snr) best = i;
+        tune(s_st[best].hz);
+      }
+      pickFill();
+      if (s_dial) lv_obj_invalidate(s_dial);
+    } else if (!s_scanning) {   // a name heard: kept with its station
+      char name[9], text[65];
+      s_rx.rds(name, text);
+      trimmed(name);
+      for (int i = 0; name[0] && i < s_st_n; i++) if (s_st[i].hz == s_hz && strcmp(s_st[i].name, name)) { strcpy(s_st[i].name, name); stationsSave(); pickFill(); }
+    }
+    if (!_asleep) show();
+    return;
+  }
+  if (_asleep || !specview::s_next_pic.due(50)) return;
+  using namespace specview;
+  const uint32_t seq = s_rx.spectrum(s_db);
+  const bool fresh = seq != s_seq;
+  if (fresh || SPANS[s_span]) {   // a sweep shows as it goes
+    range(s_seq == 0);
+    drawPlot();
+    lv_obj_invalidate(s_plot);
+  }
+  if (fresh) {
+    s_seq = seq;
+    fallRow();
+    lv_obj_invalidate(s_fall);
+  }
+  if (specview::s_next.due(250)) show();
+}
+
+// ── The keys (KeyNav.h) ─────────────────────────────────────────────────────
+bool UITask::sdrKeysOn(lv_obj_t* root) const { return (_screen == SCR_FM || _screen == SCR_SPECTRUM || _screen == SCR_SONDE) && root == lv_screen_active(); }
+
+void UITask::sdrKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
+  using namespace tuner;
+  static uint32_t ok_ms = 0, since = 0, step_ms = 0;
+  static bool ok = false;
+  const bool fm = _screen == SCR_FM, balloon = _screen == SCR_SONDE;
+  if (down) s_key_ms = now;
+  if (down & PAD_OK) { ok = true; ok_ms = now; }
+  if (ok && (held & PAD_OK) && now - ok_ms >= 500) { ok = false; options::open(); return; }
+  if ((up & PAD_OK) && ok) {
+    ok = false;
+    if (balloon) { if (sondeview::shown()) sondeMap(); else options::open(); return; }
+    if (!fm && specview::SPANS[specview::s_span]) { s_muted = false; specview::setSpan(0); }
+    else s_muted = !s_muted;
+    if (fm) fmview::show(); else specview::show();
+    return;
+  }
+  if (balloon) {
+    if (down & PAD_UP) options::open();
+    else if (down & (PAD_LEFT | PAD_RIGHT)) sondeStep(down & PAD_RIGHT ? 1 : -1);
+    return;
+  }
+  const uint8_t a = held & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT);
+  if (!a || (held & PAD_OK) || (a & (a - 1))) return;
+  const bool side = a & (PAD_LEFT | PAD_RIGHT), first = down & a;
+  if (first) since = step_ms = now;
+  else {
+    if (now - since < 400) return;
+    const uint32_t again = !side ? (fm ? 150 : 600) : fm && s_st_n ? 800 : 70;
+    if (now - step_ms < again) return;
+    step_ms = now;
+  }
+  if (side) {
+    const int dir = a & PAD_RIGHT ? 1 : -1;
+    if (!fm) specview::tune(specview::s_hz + dir * (int32_t)specview::stepHz());
+    else if (fmview::s_scanning) return;
+    else if (first || !s_st_n) fmview::tune(fmview::s_hz + dir * (int32_t)fmview::STEP);
+    else fmview::station(dir);
+    return;
+  }
+  const int dir = a & PAD_UP ? 1 : -1;
+  if (!fm) { specview::setSpan(specview::s_span - dir); return; }
+  s_vol = (uint8_t)LV_CLAMP(0, s_vol + dir, VOL_MAX);
+  s_muted = false;
+  lvport::nvs::putU8("mc_sdr", "vol", s_vol);
+  fmview::show();
+}
+#endif  // HAS_SDR
