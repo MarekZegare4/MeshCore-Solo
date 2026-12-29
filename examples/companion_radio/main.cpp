@@ -277,7 +277,7 @@ void setup() {
   // or card); unwatched, a hang stayed frozen until a reset. From here, so a
   // hang in setup() too (32cbf28b's contacts load on SPIFFS left an ESP32
   // frozen at boot): its long steps are fed below. The loop never idles more
-  // than 50 ms at a time; nothing in it should come near 30 s.
+  // than 250 ms at a time; nothing in it should come near 30 s.
   watchdog::start();
   Serial.begin(115200);
   board.begin();

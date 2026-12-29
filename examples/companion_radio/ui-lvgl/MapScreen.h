@@ -350,7 +350,7 @@ static uint32_t g_flow_ticks = 0, g_flow_rects = 0, g_flow_px = 0, g_flow_tick_u
 #endif
 // Each live flow as the last mapFlowTick() left it: what changes is repainted.
 struct FlowSeen { uint32_t id, t_ms; lv_area_t box; };
-static FlowSeen s_seen[PacketFlow::MAX_FLOWS];
+static PSRAM_BSS FlowSeen s_seen[PacketFlow::MAX_FLOWS];
 static int s_seen_n = 0;
 static uint32_t s_flow_prev_ms = 0;
 static uint32_t s_flow_drawn_ms = 0;   // when mapFlowTick() last had something to repaint (UITask::cpuNeeded())
@@ -358,7 +358,7 @@ static uint32_t s_flow_drawn_ms = 0;   // when mapFlowTick() last had something 
 // drawing (once for each band of the screen) reuses them -- the projection is
 // double maths, in software on this chip.
 struct FlowPx { uint32_t id, t_ms; uint8_t n; int16_t x[PacketFlow::MAX_PTS], y[PacketFlow::MAX_PTS]; };
-static FlowPx s_fpx[PacketFlow::MAX_FLOWS];
+static PSRAM_BSS FlowPx s_fpx[PacketFlow::MAX_FLOWS];
 static int s_fpx_n = 0;   // 0: none kept (the view moved: placed afresh)
 
 // Fixed colours, not the accent: a kind looks the same whatever the theme.

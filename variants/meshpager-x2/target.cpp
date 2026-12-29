@@ -2,6 +2,7 @@
 #include "target.h"
 #include "../../examples/companion_radio/ui-core/MagCal.h"
 #include <helpers/sensors/Spa06.h>
+#include <helpers/esp32/LightSleep.h>
 #if HAS_SDR
 #include <helpers/sdr/SdrReceiver.h>
 #endif
@@ -31,6 +32,7 @@ void buzzerAmpPower(bool on) { board.setSpeakerAmp(on); }
 void X2GpsDriver::begin() {
   if (isActive()) return;     // a power cycle would throw the acquisition away
   board.setGnssPower(true);
+  lightsleep::hold(true);     // asleep the UART hears nothing
   if (!_uart_on) {
     Serial1.setRxBufferSize(4096);   // two bands at 115200, and the loop can stall on tile decodes
     Serial1.begin(GPS_BAUD_RATE, SERIAL_8N1, PIN_GPS_TX, PIN_GPS_RX);
@@ -47,6 +49,7 @@ void X2GpsDriver::stop() {
     _uart_on = false;
   }
   board.setGnssPower(false);
+  lightsleep::hold(false);
 }
 
 bool X2GpsDriver::isActive() const { return _uart_on && board.gnssPowered(); }

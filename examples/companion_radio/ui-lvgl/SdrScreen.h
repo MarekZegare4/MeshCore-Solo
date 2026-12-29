@@ -375,7 +375,7 @@ static uint8_t s_mode = sdr::NFM, s_step = 4, s_span = 1, s_sq = 0, s_gain = 0;
 static const int W = sdr::Receiver::COLS, PLOT_H = 72, FALL_H = 64, AXIS_H = 18;
 static uint16_t* s_px = nullptr;         // the plot and the waterfall under it, in one picture each
 static lv_image_dsc_t s_plot_dsc, s_fall_dsc;
-static float s_db[W];
+static PSRAM_BSS float s_db[W];
 static float s_floor = -100, s_top = -50;
 static uint32_t s_seq = 0;
 static lv_obj_t *s_freq = nullptr, *s_what = nullptr, *s_plot = nullptr, *s_fall = nullptr, *s_axis[3] = {}, *s_sig = nullptr, *s_snd = nullptr, *s_mode_c = nullptr, *s_step_c = nullptr;
@@ -658,7 +658,7 @@ void UITask::sdrTick() {
   if (_screen == SCR_FM) {
     using namespace fmview;
     if (!s_next.due(s_scanning ? 100 : 250)) return;
-    static float db[sdr::Receiver::COLS];
+    static PSRAM_BSS float db[sdr::Receiver::COLS];
     if (s_scanning) s_rx.spectrum(db);   // (the simulator's scan goes on in there)
     if (s_scanning && s_rx.state() == sdr::LISTENING) {
       s_scanning = false;

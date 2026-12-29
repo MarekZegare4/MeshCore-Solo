@@ -35,7 +35,7 @@ static bool s_listed = false;               // s_names read since the gallery op
 // The grid's thumbnails: one buffer per grid, freed with it (a rebuild makes
 // the new grid before the old one goes, so each frees only its own).
 static uint16_t* s_thumbs = nullptr;
-static lv_image_dsc_t s_tdsc[PAGE];
+static PSRAM_BSS lv_image_dsc_t s_tdsc[PAGE];
 static lv_obj_t* s_cell[PAGE];
 static int s_cells = 0, s_next = 0;         // cells on the grid / the next to build
 

@@ -54,7 +54,7 @@ RTC_NOINIT_ATTR static Ring s_ring;
 #else
 static Ring s_ring;
 #endif
-static Ring s_prev;              // the run before, when it ended badly
+static PSRAM_BSS Ring s_prev;              // the run before, when it ended badly
 static bool s_report = false;    // s_prev is to be written out
 static int s_reason = 0;
 

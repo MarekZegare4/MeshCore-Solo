@@ -16,6 +16,9 @@
 #include "../GeoUtils.h"
 #include "NameSearch.h"
 #include <algorithm>
+#ifndef PSRAM_BSS   // ui-lvgl/UITask.h
+#define PSRAM_BSS
+#endif
 
 class NearbyModel {
 public:
@@ -174,7 +177,7 @@ public:
   }
 
   void refreshScan() {
-    static DiscoverResult dr[DISCOVER_RESULTS_MAX];  // scratch -- refresh isn't reentrant
+    static PSRAM_BSS DiscoverResult dr[DISCOVER_RESULTS_MAX];  // scratch -- refresh isn't reentrant
     int n = the_mesh.getDiscoverResults(dr, DISCOVER_RESULTS_MAX);
     _count = 0;
     for (int i = 0; i < n && _count < MAX_NEARBY; i++) {

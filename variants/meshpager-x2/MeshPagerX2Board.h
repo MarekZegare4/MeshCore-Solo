@@ -48,6 +48,7 @@ public:
   bool hasChargerState() const override { return true; }
   bool isChargerActive() override;
   void powerOff() override;
+  void onBootComplete() override;
 
   uint8_t readKeys();   // a bit for every key held: up, down, left, right, OK, Return (ui-lvgl/Board.h)
   bool readPowerButton() const { return digitalRead(PIN_POWER_BTN) == HIGH; }

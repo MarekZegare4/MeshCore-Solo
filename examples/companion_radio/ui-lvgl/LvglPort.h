@@ -8,6 +8,7 @@
 // Single-TU fragment: included by ui-lvgl/UITask.cpp only.
 
 #include <helpers/LoopNap.h>
+#include <helpers/esp32/LightSleep.h>
 
 #ifdef SOLO_TEST_HOOKS
 extern uint32_t g_loop_idle_us;   // main.cpp: tools/hwtest.py's "loops", the time idle() slept
@@ -36,6 +37,7 @@ extern uint32_t g_loop_idle_us;   // main.cpp: tools/hwtest.py's "loops", the ti
     #define LVPORT_USB_DRIVE 1   // the SD card lent to a computer (TinyUSB mass storage)
     #include <USB.h>
     #include <USBMSC.h>
+    #include <tusb.h>   // tud_connect()
   #endif
   #include <mbedtls/platform.h>
   #include <esp_sntp.h>
@@ -272,7 +274,8 @@ static bool s_flushing = false;  // a DMA transfer under way
 // nobody touches it and nothing moves (the loop decides) -- a touch brings
 // the full clock back before the frame it causes is drawn. Dozing (cpuDoze(),
 // the screen off on battery, nothing on WiFi): 80 MHz while there's work,
-// 10 MHz while the core waits for the next interrupt -- the power manager
+// 10 MHz while the core waits for the next interrupt, or light sleep on the
+// boards that can be woken from it (LightSleep.h) -- the power manager
 // (sdkconfig: PM_ENABLE) switches, raising it on any interrupt and while a
 // driver (UART, I2C, the SD card, I2S, WiFi, BLE between its sleeps) holds
 // it up. Fixed clocks otherwise: the panel's SPI is timed off the bus clock,
@@ -281,6 +284,20 @@ enum CpuClock : uint8_t { CLK_FULL, CLK_SLOW, CLK_DOZE };
 static uint32_t s_full_mhz = 0;
 static CpuClock s_clock = CLK_FULL;
 static bool s_clock_kept = false;
+// Off the USB bus while light sleep is allowed: a computer connected to a chip
+// that is mostly asleep gets no answers and gives up on it for good. Back on
+// waking, or within 2 s of the cable (dozeOk()), it is met as a new device.
+static void usbAttached(bool on) {
+#if CONFIG_PM_ENABLE && !ARDUINO_USB_MODE
+  static bool s_attached = true;
+  if (on == s_attached) return;
+  s_attached = on;
+  if (on) tud_connect();
+  else tud_disconnect();
+#else
+  (void)on;
+#endif
+}
 static void cpuClock(CpuClock c) {
   if (c == s_clock || (s_clock_kept && c != CLK_FULL)) return;
   if (!s_full_mhz) s_full_mhz = getCpuFrequencyMhz();
@@ -290,8 +307,11 @@ static void cpuClock(CpuClock c) {
   esp_pm_config_t pm = {};
   pm.max_freq_mhz = mhz;
   pm.min_freq_mhz = c == CLK_DOZE ? 10 : mhz;
-  pm.light_sleep_enable = false;
-  if (esp_pm_configure(&pm) == ESP_OK) return;
+  pm.light_sleep_enable = c == CLK_DOZE && lightsleep::ready();
+  if (pm.light_sleep_enable) usbAttached(false);
+  const bool ok = esp_pm_configure(&pm) == ESP_OK;
+  if (!ok || !pm.light_sleep_enable) usbAttached(true);
+  if (ok) return;
   if (c == CLK_DOZE) { s_clock = CLK_SLOW; return; }   // not allowed: as it was
 #endif
   setCpuFrequencyMhz(mhz);

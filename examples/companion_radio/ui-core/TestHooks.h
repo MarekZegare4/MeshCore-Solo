@@ -140,6 +140,7 @@
 #include <helpers/ArduinoSerialInterface.h>   // g_serial_tx
 #ifdef ESP32
   #include <esp_heap_caps.h>
+  #include <helpers/esp32/LightSleep.h>
 #endif
 
 #include <memory>
@@ -152,6 +153,7 @@
 
 extern uint32_t g_loop_passes, g_loop_busy_us;   // main.cpp
 extern volatile bool g_test_hang;
+inline uint32_t g_test_nap_until = 0;   // "naps <s>": sleep as on battery till then
 #if defined(ESP32) && defined(BLE_PIN_CODE)
 extern uint32_t g_ble_gap_ms;   // esp32/SerialBLEInterface.cpp
 #endif
@@ -1275,6 +1277,51 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
     for (UBaseType_t i = 0; i < got && o < n - 24; i++)
       o += snprintf(reply + o, n - o, "%c%s %lu", i ? ',' : ' ', st[i].pcTaskName,
                     (unsigned long)st[i].usStackHighWaterMark * sizeof(StackType_t));
+    return true;
+  }
+#endif
+#if defined(ESP32) && configUSE_TRACE_FACILITY && configGENERATE_RUN_TIME_STATS
+  // "tasks <from>": six tasks from there on, "> <name> <bytes of its stack never needed>
+  // <permille of a core since the last "tasks 0">,..."; nothing past the last
+  if (!strncmp(cmd, "tasks", 5)) {
+    static PSRAM_BSS TaskStatus_t st[32], was[32];
+    static UBaseType_t got = 0;
+    static uint32_t dt = 0, last = 0;
+    const int from = atoi(cmd + 5);
+    if (from == 0) {
+      static UBaseType_t had = 0;
+      memcpy(was, st, sizeof(was));
+      had = got;
+      configRUN_TIME_COUNTER_TYPE total = 0;
+      got = uxTaskGetSystemState(st, 32, &total);
+      dt = (uint32_t)total - last;
+      last = (uint32_t)total;
+      for (UBaseType_t i = 0; i < got; i++) {   // kept as the time since: ulRunTimeCounter goes on counting
+        uint32_t before = 0;
+        for (UBaseType_t k = 0; k < had; k++) if (was[k].xHandle == st[i].xHandle) before = (uint32_t)was[k].ulRunTimeCounter;
+        st[i].uxBasePriority = dt >= 1000 ? ((uint32_t)st[i].ulRunTimeCounter - before) / (dt / 1000) : 0;
+      }
+    }
+    int o = snprintf(reply, n, ">");
+    for (UBaseType_t i = from; i < got && i < (UBaseType_t)from + 6 && o < n - 24; i++)
+      o += snprintf(reply + o, n - o, "%c%s %lu %lu", i > (UBaseType_t)from ? ',' : ' ', st[i].pcTaskName,
+                    (unsigned long)st[i].usStackHighWaterMark * sizeof(StackType_t), (unsigned long)st[i].uxBasePriority);
+    return true;
+  }
+  // "naps": light sleep since the start: "> <sleeps>,<ended by a pin>,<ms asleep>,<uptime ms>,
+  // <packets received>"
+  // "naps <s>": for that long as if on battery, with the screen off: USB goes quiet meanwhile
+  if (!strncmp(cmd, "naps ", 5) && lightsleep::BUILT) {
+    g_test_nap_until = millis() + atoi(cmd + 5) * 1000UL;
+    snprintf(reply, n, "OK");
+    return true;
+  }
+  if (!strcmp(cmd, "naps") && lightsleep::BUILT) {
+#if CONFIG_PM_LIGHT_SLEEP_CALLBACKS
+    const lightsleep::Stats s = lightsleep::stats();
+    snprintf(reply, n, "> %lu,%lu,%lu,%lu,%lu", (unsigned long)s.sleeps, (unsigned long)s.pin_wakes,
+             (unsigned long)(s.slept_us / 1000), (unsigned long)uptimeMillis(), (unsigned long)radio_driver.getPacketsRecv());
+#endif
     return true;
   }
 #endif

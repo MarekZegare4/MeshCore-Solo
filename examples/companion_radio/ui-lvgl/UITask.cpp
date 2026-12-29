@@ -1,6 +1,7 @@
 #include "../TextFit.h"
 #include "UITask.h"
 #include <helpers/TxtDataHelpers.h>
+#include <helpers/esp32/LightSleep.h>
 #include "../MyMesh.h"
 #include "target.h"
 #if defined(ESP32)
@@ -604,7 +605,9 @@ uint32_t UITask::idleMillis(uint32_t lv_next) {
 #endif
   if (the_mesh.appFramesPending()) return 1;
   if (isClientConnected() && _serial->hasPendingFrames()) return 2;
-  if (_asleep) return 50;   // as often as the buttons and tap to wake are polled
+  // Asleep: as often as the buttons and tap to wake are polled; seldom where the button's own
+  // interrupt ends the nap, but for a packet waiting for its time and the GPS's bytes.
+  if (_asleep) return lightsleep::ready() && !lightsleep::held() && !the_mesh.hasQueuedSends() ? 250 : 50;
   return lv_next < 10 ? lv_next : 10;   // LVGL's next timer: a refresh, an animation, input
 }
 
@@ -1882,6 +1885,9 @@ static constexpr uint32_t CPU_IDLE_MS = 2000;
 // Asleep: may the clock doze (lvport::cpuDoze())? Not on USB power (nothing
 // to save, and USB wants its clock) nor with WiFi at work.
 bool UITask::dozeOk() {
+#ifdef SOLO_TEST_HOOKS
+  if (g_test_nap_until && (int32_t)(g_test_nap_until - millis()) > 0) return !wifiInUse() && !mapview::s_dl.liveNet();
+#endif
   return !wifiInUse() && !mapview::s_dl.liveNet() && !board.isExternalPowered();
 }
 

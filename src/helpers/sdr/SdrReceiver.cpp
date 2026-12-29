@@ -444,7 +444,7 @@ static int sweep(Work* w, const Config& c, uint32_t seq) {
 static const int SCAN_GAIN = 2;            // in GAINS: more, and a strong station shows up where there's none
 static int scanFm(Work* w) {
   static const int CH = (FM_HI - FM_LO) / FM_STEP + 1;
-  static float p[CH];
+  static EXT_RAM_BSS_ATTR float p[CH];
   if (int e = tune(w, FM_LO, GAINS[SCAN_GAIN].step)) return e;
   for (int i = 0; i < CH && !w->quit; i++) {
     if (int e = spectrumAt(w, FM_LO + i * FM_STEP, 3, SCAN_GAIN)) return e;
@@ -528,7 +528,8 @@ static void read(void* arg) {
   vTaskDelete(nullptr);
 }
 
-static const uint32_t STACK = 6144;
+// Measured, FM with RDS and the spectrum: 2.8 KB used of the worker's, 1.8 KB of the reader's.
+static const uint32_t WORK_STACK = 4608, READ_STACK = 3072;
 
 // ── From the main loop ──────────────────────────────────────────────────────
 static void wake(void* arg) { xTaskNotifyGive(((Work*)arg)->reader); }
@@ -582,7 +583,7 @@ bool Receiver::begin(const Config& c) {
   // The tasks' stacks can only be internal: their room is held while the rest
   // takes what it would like.
   void* room[2];
-  for (void*& p : room) p = heap_caps_malloc(STACK + 64, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  for (int i = 0; i < 2; i++) room[i] = heap_caps_malloc((i ? READ_STACK : WORK_STACK) + 64, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   w->demod = make<Demod>();
   w->rds = make<Rds>();
   w->fft = make<Spectrum>();
@@ -607,9 +608,9 @@ bool Receiver::begin(const Config& c) {
   _progress = 0;
   _stats.err = chipOpen(w, c.hz, c.gain);
   int tasks = 0;
-  if (!_stats.err && xTaskCreatePinnedToCore(work, "sdr_work", STACK, w, 3, &w->worker, 0) == pdPASS) {
+  if (!_stats.err && xTaskCreatePinnedToCore(work, "sdr_work", WORK_STACK, w, 3, &w->worker, 0) == pdPASS) {
     tasks++;
-    if (xTaskCreatePinnedToCore(read, "sdr_read", STACK, w, 19, &w->reader, 0) == pdPASS) tasks++;
+    if (xTaskCreatePinnedToCore(read, "sdr_read", READ_STACK, w, 19, &w->reader, 0) == pdPASS) tasks++;
   }
   if (tasks == 2) { _w = w; return true; }
   if (!_stats.err) _stats.err = NO_MEMORY;   // for a stack

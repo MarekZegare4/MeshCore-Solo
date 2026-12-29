@@ -685,6 +685,7 @@ public:
 
   // A send queued or contacts due to be written: not the time to doze.
   bool hasPendingWork() const;
+  bool hasQueuedSends() const { return _mgr->getOutboundTotal() > 0; }   // due or not yet
   // Frames for the app made one a loop() pass -- the contact list, the live
   // view's bands: a frontend that idles between passes keeps them short.
   bool appFramesPending() const;

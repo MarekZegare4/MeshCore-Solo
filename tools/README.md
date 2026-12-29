@@ -346,6 +346,8 @@ failed, so it can stand in a script.
 | `screenshot` | The screen over USB as a PNG, not all black. |
 | `live-view` | The screen as the configurator's live view asks for it (2.6): "nothing changed" while it stays put, a colour screen's frames as what changed since the last; each the same picture as a whole one asked for beside it. |
 | `loops` | How often loop() runs and how busy it is, screen on and off: the firmware's own measure of what it wakes for (no current meter needed). |
+| `memory-floor` | (Color boards) Internal RAM left on the home page, with WiFi up, with the FM radio on and with both, and what every task's stack has to spare. |
+| `light-sleep` | (MeshPager X2) As on battery with the screen off: mostly asleep, off the USB bus meanwhile and back on it after, without a restart. |
 | `keys` | Keys move the UI: Home, its context menu opened and closed. |
 | `hwcheck` | Tools > Hardware test (-D SOLO_HWTEST) run through with nobody at the device: a key answers the first question yes, the rest time out as no; then `hwcheck`'s line, its file written and read back on every filesystem. |
 | `screens` | Home's pages one by one, each opened where it opens a screen, with a screenshot of each; then back to Home. The UI stays up throughout. |

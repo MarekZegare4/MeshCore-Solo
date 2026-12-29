@@ -1,0 +1,16 @@
+# The prebuilt library is made for every USB class there is, and each keeps its
+# buffers whether the firmware has it or not. Ours are the serial port (cdc) and
+# the card as a drive (msc_device); what the others would use goes to PSRAM:
+# 22 KB of internal RAM. usbh, hub and the FIFO-only classes stay: small, and with
+# locks, which PSRAM can't hold.
+[mapping:arduino_tinyusb]
+archive: libarduino_tinyusb.a
+entries:
+    if SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        audio_device (extram_bss)
+        dfu_device (extram_bss)
+        ncm_device (extram_bss)
+        hid_host (extram_bss)
+        cdc_host (extram_bss)
+        msc_host (extram_bss)
+        midi_host (extram_bss)

@@ -1276,6 +1276,115 @@ def t_loops(d, out):
     return "  ".join(f"screen {k}: {v[0]}/s, {v[1]}% busy" for k, v in res.items())
 
 
+def internal_ram(d):
+    """(free, largest block) of the ESP32's internal RAM, in bytes."""
+    f = d.cli.get("psram").split(",")
+    return int(f[6]), int(f[7])
+
+
+def task_list(d):
+    """{task: (bytes of its stack never used, permille of a core since the last look)}."""
+    res, at = {}, 0
+    while True:
+        rows = [r.split() for r in d.cli.get(f"tasks {at}").split(",") if r.strip()]
+        for r in rows:
+            res[" ".join(r[:-2])] = (int(r[-2]), int(r[-1]))
+        at += 6
+        if len(rows) < 6:
+            return res
+
+
+# Bytes of internal RAM that must stay free (color boards), with room to spare
+# below what was measured on a MeshPager X2 (2026-12-29: 75, 49, 49, 23 KB).
+# WiFi takes 25 KB as it joins, a TLS connection 10 more.
+RAM_FLOOR = {"home": 60000, "wifi": 38000, "radio": 38000, "radio+wifi": 15000}
+STACK_FLOOR = 350   # bytes no task may come nearer to its stack's end than
+
+
+@test("memory-floor")
+def t_memory_floor(d, out):
+    """(Color boards) Internal RAM left on the home page, with WiFi up, with
+    the FM radio on and with both, and what every task's stack has to spare."""
+    need_hooks(d)
+    if not d.knows("tasks 0") or not d.knows("psram"):
+        raise Skip("not a color board")
+    left = {}
+
+    def look(state):
+        time.sleep(1)
+        left[state] = internal_ram(d)
+
+    sdr = d.knows("sdr")
+    try:
+        d.cli.run("screen on")
+        d.cli.run("idle home")
+        if d.cli.get("net").split(",")[0] == "1":   # the start's own look at the network's clock
+            d.cli.run("net off")
+            time.sleep(6)
+        look("home")
+        if sdr:
+            check(d.cli.run("idle fm") == "OK", "the radio refused")
+            time.sleep(3)
+            check(receiver_state(d)["state"] == 1, "the radio didn't start")
+            look("radio")
+            d.cli.run("idle home")
+        if not d.cli.run("net on").startswith("Error"):
+            time.sleep(8)
+            if d.cli.get("net").split(",")[1] == "1":
+                look("wifi")
+                if sdr:
+                    d.cli.run("screen on")
+                    check(d.cli.run("idle fm") == "OK", "the radio refused with WiFi on")
+                    time.sleep(3)
+                    check(receiver_state(d)["state"] == 1, "the radio didn't start with WiFi on")
+                    look("radio+wifi")
+        tasks = task_list(d)
+    finally:
+        d.cli.run("idle home")
+        d.cli.run("net off")
+    (out / "memory-floor.json").write_text(json.dumps({"left": left, "tasks": tasks}))
+    for state, (free, big) in left.items():
+        check(free >= RAM_FLOOR[state], f"{state}: {free} bytes of internal RAM left, {RAM_FLOOR[state]} wanted")
+    name, (spare, _) = min(tasks.items(), key=lambda t: t[1][0])
+    check(spare >= STACK_FLOOR, f"the stack of {name} has {spare} bytes to spare")
+    return "  ".join(f"{k} {v[0] // 1024} KB" for k, v in left.items()) + f"  tightest stack {name} {spare}"
+
+
+@test("light-sleep")
+def t_light_sleep(d, out):
+    """(MeshPager X2) As on battery with the screen off: mostly asleep, off the
+    USB bus meanwhile and back on it after, without a restart."""
+    need_hooks(d)
+    r = d.cli.run("naps")
+    if not re.match(r"^> \d", r):
+        raise Skip("no light sleep in this build")
+    if d.cli.get("gps").startswith("on"):
+        raise Skip("the GPS is on: it keeps the chip awake")
+
+    def naps():
+        return [int(x) for x in d.cli.get("naps").split(",")]
+
+    if naps()[3] < 35000:   # Bluetooth advertises fast for 30 s from a start, which leaves no time to sleep
+        time.sleep(35 - naps()[3] / 1000)
+    d.cli.run("net off")
+    d.cli.run("screen off")
+    a, t0, secs = naps(), time.time(), 20
+    check(d.cli.run(f"naps {secs}") == "OK", "naps refused")
+    d.close()
+    time.sleep(secs + 2)
+    p = wait_port(20, board=d.board, prefer=d.port)
+    check(p, "the device didn't come back on USB")
+    d.port = p
+    d.open()
+    b, took = naps(), time.time() - t0
+    d.cli.run("screen on")
+    check(b[3] > a[3], "it restarted")
+    slept = (b[2] - a[2]) / 1000
+    check(abs((b[3] - a[3]) / 1000 - took) < 1, f"its clock counted {(b[3] - a[3]) / 1000:.1f} s of {took:.1f}")
+    check(slept > secs * 0.6, f"asleep {slept:.1f} s of {secs}")
+    return f"asleep {slept:.1f} s of {secs}, {b[0] - a[0]} naps, {b[1] - a[1]} ended by a packet or the button"
+
+
 def need_hooks(d):
     if not d.hooks:
         raise Skip("needs a test build (--flash, not --release)")

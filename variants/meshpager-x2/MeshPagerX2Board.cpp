@@ -1,6 +1,7 @@
 #include "MeshPagerX2Board.h"
 #include <helpers/Watchdog.h>
 #include <helpers/esp32/FreeI2CBus.h>
+#include <helpers/esp32/LightSleep.h>
 
 // TCA6424A: three ports, registers in runs of three; bit 7 of the command
 // steps from one to the next.
@@ -72,6 +73,13 @@ void MeshPagerX2Board::begin() {
   expWrite(EXP_PIN_LCD_RST, true);
   expWrite(EXP_PIN_LORA_RST, true);
   delay(120);                            // the panel takes no commands sooner
+}
+
+// What may end the light sleep with the screen off: a packet and the side button
+// (the keys do nothing then).
+void MeshPagerX2Board::onBootComplete() {
+  lightsleep::wakeOn(P_LORA_DIO_1, true);
+  lightsleep::wakeLoopOn(PIN_POWER_BTN, true);
 }
 
 uint8_t MeshPagerX2Board::readKeys() {

@@ -37,17 +37,30 @@ CONFIG_LWIP_TCP_OOSEQ_MAX_PBUFS=4
 # zero-initialised statics marked EXT_RAM_BSS_ATTR (QR codes, map state,
 # charts...) go to PSRAM instead.
 CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
+# Code that sits in internal RAM for callers we don't have (an interrupt while the
+# flash is being written): the heap's own (6 KB), ring buffers (4 KB), RMT (3 KB).
+CONFIG_HEAP_PLACE_FUNCTION_INTO_FLASH=y
+CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
+# CONFIG_RMT_ENCODER_FUNC_IN_IRAM is not set
+# CONFIG_RMT_TX_ISR_HANDLER_IN_IRAM is not set
+# CONFIG_RMT_RX_ISR_HANDLER_IN_IRAM is not set
 # Its callbacks are short (~0.4 KB of stack used): half the framework's 8 KB.
 CONFIG_ESP_TIMER_TASK_STACK_SIZE=4096
 
 # Power management: the clock scales down by itself while the CPU waits
 # (lvport::cpuClock() sets the range: fixed while the screen is in use, down
-# to 10 MHz with it off on battery). No light sleep: USB, the GPS's UART and
-# the expander-polled buttons would all need waking up for it. BLE's modem
-# sleep (between connection events, the main crystal as its clock, which DFS
-# allows) lets the radio's own clock lock go between them -- without it BLE
-# holds the CPU at 80 MHz all the time.
+# to 10 MHz with it off on battery). BLE's modem sleep (between connection
+# events, the main crystal as its clock, which DFS allows) lets the radio's own
+# clock lock go between them -- without it BLE holds the CPU at 80 MHz all the time.
 CONFIG_PM_ENABLE=y
 CONFIG_BT_CTRL_MODEM_SLEEP=y
 CONFIG_BT_CTRL_MODEM_SLEEP_MODE_1=y
 CONFIG_BT_CTRL_LPCLK_SEL_MAIN_XTAL=y
+# Light sleep, for the boards whose buttons and radio can end it
+# (helpers/esp32/LightSleep.h): the tick stops while every task waits. The
+# crystal stays on for BLE, whose clock it is.
+CONFIG_FREERTOS_USE_TICKLESS_IDLE=y
+# It is entered from the idle task, which had 240 bytes to spare without it.
+CONFIG_FREERTOS_IDLE_TASK_STACKSIZE=2048
+CONFIG_PM_LIGHT_SLEEP_CALLBACKS=y
+CONFIG_BT_CTRL_MAIN_XTAL_PU_DURING_LIGHT_SLEEP=y
