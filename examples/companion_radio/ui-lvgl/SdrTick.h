@@ -1,8 +1,8 @@
 #pragma once
-// The receiver's screens (SdrScreen.h, SondeScreen.h) from the loop: the radio
+// The receiver's screens (SdrScreen.h, SondeScreen.h, ScanScreen.h) from the loop: the radio
 // borrowed and given back, what they show kept up, and their keys.
 //
-// Single-TU fragment: included by ui-lvgl/UITask.cpp after SondeScreen.h.
+// Single-TU fragment: included by ui-lvgl/UITask.cpp after ScanScreen.h.
 
 #if HAS_SDR
 // ── Every pass of the loop ──────────────────────────────────────────────────
@@ -13,7 +13,7 @@ void UITask::sdrTick() {
   using namespace tuner;
   if (_screen != SCR_MAP && _screen != SCR_SONDE) sondeview::s_map = false;
   const bool balloon = _screen == SCR_SONDE || sondeview::s_map;   // and on its map
-  const bool here = _screen == SCR_FM || _screen == SCR_SPECTRUM || balloon;
+  const bool here = _screen == SCR_FM || _screen == SCR_SPECTRUM || _screen == SCR_SCAN || balloon;
   const uint32_t now = millis();
   if (s_returning) {
     if (s_rx.starting()) return;
@@ -22,7 +22,7 @@ void UITask::sdrTick() {
   if (!wanted()) return;
   const bool sos = !_core->sos.idle();
   const bool timer = SLEEP_MIN[s_sleep] && now - s_key_ms > SLEEP_MIN[s_sleep] * 60000UL;
-  if (!here || sos || timer || (_asleep && !balloon && !audible() && !fmview::s_scanning)) {   // nobody's listening, or there's something more urgent
+  if (!here || sos || timer || (_asleep && !balloon && _screen != SCR_SCAN && !audible() && !fmview::s_scanning)) {   // nobody's listening, or there's something more urgent
     if (_screen == SCR_FM || fmview::s_loaded) { fmview::save(); }
     specview::save();
     sdrStop();
@@ -53,6 +53,7 @@ void UITask::sdrTick() {
   else if (_buzzer.isStreaming()) _buzzer.stop();
 #endif
   if (balloon) { sondeTick(); return; }
+  if (_screen == SCR_SCAN) { scanTick(); return; }
   if (_screen == SCR_FM) {
     using namespace fmview;
     if (!s_next.due(s_scanning ? 100 : 250)) return;
@@ -96,19 +97,20 @@ void UITask::sdrTick() {
 }
 
 // ── The keys (KeyNav.h) ─────────────────────────────────────────────────────
-bool UITask::sdrKeysOn(lv_obj_t* root) const { return (_screen == SCR_FM || _screen == SCR_SPECTRUM || _screen == SCR_SONDE) && root == lv_screen_active(); }
+bool UITask::sdrKeysOn(lv_obj_t* root) const { return (_screen == SCR_FM || _screen == SCR_SPECTRUM || _screen == SCR_SONDE || _screen == SCR_SCAN) && root == lv_screen_active(); }
 
 void UITask::sdrKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
   using namespace tuner;
   static uint32_t ok_ms = 0, since = 0, step_ms = 0;
   static bool ok = false;
-  const bool fm = _screen == SCR_FM, balloon = _screen == SCR_SONDE;
+  const bool fm = _screen == SCR_FM, balloon = _screen == SCR_SONDE, scan = _screen == SCR_SCAN;
   if (down) s_key_ms = now;
   if (down & PAD_OK) { ok = true; ok_ms = now; }
   if (ok && (held & PAD_OK) && now - ok_ms >= 500) { ok = false; options::open(); return; }
   if ((up & PAD_OK) && ok) {
     ok = false;
     if (balloon) { if (sondeview::shown()) sondeMap(); else options::open(); return; }
+    if (scan) { scanKey(PAD_OK); return; }
     if (!fm && specview::SPANS[specview::s_span]) { s_muted = false; specview::setSpan(0); }
     else s_muted = !s_muted;
     if (fm) fmview::show(); else specview::show();
@@ -121,11 +123,12 @@ void UITask::sdrKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
   }
   const uint8_t a = held & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT);
   if (!a || (held & PAD_OK) || (a & (a - 1))) return;
+  if (scan && (a & (PAD_LEFT | PAD_RIGHT))) { if (down & a) scanKey(a); return; }
   const bool side = a & (PAD_LEFT | PAD_RIGHT), first = down & a;
   if (first) since = step_ms = now;
   else {
     if (now - since < 400) return;
-    const uint32_t again = !side ? (fm ? 150 : 600) : fm && s_st_n ? 800 : 70;
+    const uint32_t again = !side ? (fm || scan ? 150 : 600) : fm && s_st_n ? 800 : 70;
     if (now - step_ms < again) return;
     step_ms = now;
   }
@@ -138,10 +141,10 @@ void UITask::sdrKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
     return;
   }
   const int dir = a & PAD_UP ? 1 : -1;
-  if (!fm) { specview::setSpan(specview::s_span - dir); return; }
+  if (!fm && !scan) { specview::setSpan(specview::s_span - dir); return; }
   s_vol = (uint8_t)LV_CLAMP(0, s_vol + dir, VOL_MAX);
   s_muted = false;
   lvport::nvs::putU8("mc_sdr", "vol", s_vol);
-  fmview::show();
+  if (scan) scanview::show(); else fmview::show();
 }
 #endif  // HAS_SDR

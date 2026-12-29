@@ -1,5 +1,5 @@
 #pragma once
-// Home > FM radio and Spectrum (and SondeScreen.h's balloons): the mesh's LR2021 as a receiver of other things
+// Home > FM radio and Spectrum (SondeScreen.h's balloons and ScanScreen.h's scanner too): the mesh's LR2021 as a receiver of other things
 // (helpers/sdr/SdrReceiver.h). There's one radio, so the mesh waits while either
 // is open: what is to be sent stays in its queue, what others send meanwhile
 // isn't heard. Leaving the screen, whichever way, gives the radio back; an SOS
@@ -30,6 +30,7 @@ static bool s_on = false;                // the chip is ours
 static bool s_returning = false;         // stopped, the chip not back with the mesh yet
 static uint32_t s_ask_ms = 0;            // asked for since: a packet may be going out
 static bool s_muted = false;
+static bool s_hush = false;              // the scanner, while it hears nobody
 static uint8_t s_vol = 6;                // 0..VOL_MAX
 static const int VOL_MAX = 10;
 static uint8_t s_sleep = 2;              // SLEEP_MIN[]
@@ -40,7 +41,7 @@ static int s_st_n = 0;
 
 static bool on() { return s_on; }
 static bool wanted() { return s_on || s_ask_ms; }
-static bool audible() { return s_on && !s_muted && s_vol && s_rx.state() == sdr::LISTENING; }
+static bool audible() { return s_on && !s_muted && !s_hush && s_vol && s_rx.state() == sdr::LISTENING; }
 
 // The stations as text in the settings' store, with their strength: "1023/54ESKA,1067/61RADIO ZET".
 static void stationsLoad() {
@@ -97,7 +98,16 @@ static int play(int16_t* out, int n) {
 }
 #endif
 
+static const char* fmtMhz(char* b, size_t n, uint32_t hz, int least) {   // no more places than it takes; -1: and no point without one
+  snprintf(b, n, "%u.%05u", (unsigned)(hz / 1000000), (unsigned)(hz % 1000000 / 10));
+  char* dot = strchr(b, '.');
+  for (int i = (int)strlen(b) - 1; b + i > dot + least && b[i] == '0'; i--) b[i] = '\0';
+  if (!least || !dot[1]) *dot = '\0';
+  return b;
+}
+
 static void ask(const sdr::Config& c) {
+  s_hush = false;
   s_cfg = c;
   s_key_ms = millis();
   if (s_on) s_rx.set(c);
@@ -313,6 +323,57 @@ static void sdrSleepOption(lv_obj_t* body) {
 }
 static void sdrPaused(lv_obj_t* row) { label(row, i18n::Join(UI_SYMBOL_RADIO "  ", TR("Mesh paused")), THEME_FONT_SMALL, theme::TEXT_MUTED); }
 
+
+// lo..hi as it was swept: `db` over the noise, Receiver::COLS of them (null:
+// not yet), its scale along the foot, what is tuned to (0: nothing) marked.
+static void sdrStrip(lv_event_t* e, const float* db, uint32_t lo, uint32_t hi, uint32_t tuned) {
+  lv_area_t a;
+  lv_obj_get_coords(lv_event_get_target_obj(e), &a);
+  lv_layer_t* layer = lv_event_get_layer(e);
+  const int lh = lv_font_get_line_height(THEME_FONT_SMALL), base = a.y2 - lh - 3, x0 = a.x1 + 12, w = lv_area_get_width(&a) - 24, top = a.y1 + 9;
+  lv_draw_rect_dsc_t d;
+  lv_draw_rect_dsc_init(&d);
+  auto bar = [&](int x1, int x2, int y1, int y2, uint32_t col) {
+    d.bg_color = lv_color_hex(col);
+    const lv_area_t b = { x1, y1, x2, y2 };
+    lv_draw_rect(layer, &d, &b);
+  };
+  auto at = [&](uint32_t hz) { return x0 + (int)((uint64_t)(hz - lo) * (w - 1) / (hi - lo)); };
+  bar(x0, x0 + w - 1, base, base, theme::SURFACE_2);
+  const uint32_t step = (uint32_t)chart::niceStep((int)((hi - lo) / 1000), 1, 6) * 1000;
+  for (uint32_t hz = (lo + step - 1) / step * step; hz <= hi; hz += step) {
+    const int x = at(hz);
+    bar(x, x, base, base + 3, theme::TEXT_MUTED);
+    char t[12];
+    tuner::fmtMhz(t, sizeof(t), hz, -1);
+    const int tw = chart::textW(t), tx = LV_CLAMP((int)a.x1, x - tw / 2, (int)a.x2 - tw);
+    chart::text(layer, t, tx, base + 4, tx + tw + 1, LV_TEXT_ALIGN_LEFT, theme::TEXT_MUTED);
+  }
+  const bool mark = tuned >= lo && tuned <= hi;
+  if (db) {
+    const int C = sdr::Receiver::COLS;
+    float most = 15;
+    for (int i = 0; i < C; i++) if (db[i] > most) most = db[i];
+    int c = 0;
+    for (int x = 0; x + 1 < w; x += 3) {   // bars of two, a gap of one
+      const int end = (x + 3) * C / w;
+      float v = -200;
+      for (; c < end && c < C; c++) if (db[c] > v) v = db[c];
+      const int h = LV_CLAMP(1, (int)((v - 1) / most * (base - top)), base - top);
+      bar(x0 + x, x0 + x + 1, base - h, base - 1, mark && abs(x0 + x + 1 - at(tuned)) <= 3 ? theme::ACCENT : theme::TEXT_MUTED);
+    }
+  }
+  if (!mark) return;
+  const int x = at(tuned);
+  lv_draw_triangle_dsc_t t;
+  lv_draw_triangle_dsc_init(&t);
+  t.color = lv_color_hex(theme::ACCENT);
+  t.p[0].x = x - 5; t.p[0].y = a.y1;
+  t.p[1].x = x + 5; t.p[1].y = a.y1;
+  t.p[2].x = x;     t.p[2].y = a.y1 + 7;
+  lv_draw_triangle(layer, &t);
+}
+
 static void onOpenFm(lv_event_t*) { s_ui->showFm(); }
 static void onOpenSpectrum(lv_event_t*) { s_ui->showSpectrum(); }
 
@@ -396,13 +457,7 @@ static lv_obj_t *s_freq = nullptr, *s_what = nullptr, *s_plot = nullptr, *s_fall
 static Every s_next, s_next_pic;
 
 static uint32_t span() { return SPANS[s_span] ? SPANS[s_span] : (uint32_t)sdr::RATE; }
-static const char* fmtMhz(char* b, size_t n, uint32_t hz, int least) {   // no more places than it takes
-  snprintf(b, n, "%u.%05u", (unsigned)(hz / 1000000), (unsigned)(hz % 1000000 / 10));
-  char* dot = strchr(b, '.');
-  for (int i = (int)strlen(b) - 1; b + i > dot + least && b[i] == '0'; i--) b[i] = '\0';
-  if (!least) *dot = '\0';
-  return b;
-}
+using tuner::fmtMhz;
 static sdr::Config config() {
   sdr::Config c;
   c.hz = s_hz;

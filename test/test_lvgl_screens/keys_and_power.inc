@@ -800,6 +800,59 @@ TEST(LvglKeysUi, Balloons) {
   }
 }
 
+// The scanner (ui-lvgl/ScanScreen.h) over the made-up air: two talk on PMR446
+// now and then, a carrier with nothing on it stands in the 2 m band.
+TEST(LvglKeysUi, Scanner) {
+  for (bool polish : { false, true }) {
+    with(polish ? "keys ui scan pl" : "keys ui scan", [&] {
+      const std::string pre = polish ? "k-pl-scan" : "k-scan";
+      auto heard = [] { return split(hook("sdr hear"), ',')[2] == "1"; };
+      auto until = [&](bool on) { for (int i = 0; i < 200 && heard() != on; i++) { pass(150, 20); if (i % 40 == 39) { key(UP); key(DOWN); } } return heard() == on; };
+      inPolish(polish);
+      sim_keys_ui(1);
+      sim_sdr(1);
+      openScreen("scan");
+      pass(1000, 20);
+      EXPECT_TRUE(there("PMR446"));
+      shot((pre + "-none").c_str());
+      whole();
+      ASSERT_TRUE(until(true));
+      pass(300, 20);
+      EXPECT_TRUE(there("446.01875") || there("446.05625"));
+      shot((pre + "-heard").c_str());
+      whole();
+      key(OK);
+      pass(9000, 20);
+      EXPECT_TRUE(heard()) << "stays, though it is quiet";
+      shot((pre + "-hold").c_str());
+      whole();
+      key(OK);
+      pass(3500, 20);
+      ASSERT_TRUE(until(true));
+      key(RIGHT);
+      EXPECT_FALSE(heard()) << "left for the next";
+      key(OK, 700);
+      shot((pre + "-options").c_str());
+      whole();
+      goTo(polish ? "Nie zatrzymuj" : "Never stop");
+      key(OK);
+      pass(500, 20);
+      openScreen("scan");
+      key(OK, 700);
+      EXPECT_TRUE(there("(1)"));
+      key(RETURN);
+      key(RIGHT);
+      pass(500, 20);
+      shot((pre + "-2m").c_str());
+      ASSERT_TRUE(until(true));
+      key(RETURN);
+      EXPECT_EQ(screen(), "home");
+      EXPECT_EQ(split(hook("sdr"), ',')[0], "0");
+      sim_sdr(0);
+    });
+  }
+}
+
 // With nobody at the keys a still screen isn't drawn over and over.
 TEST(LvglKeysUi, StillScreensRest) {
   with("keys ui still", [] {

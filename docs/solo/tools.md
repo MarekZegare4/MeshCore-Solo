@@ -340,7 +340,7 @@ when you leave. Not on e-ink, which gives no light.
 > previous, tap for its name, **Delete** and close. **Trails** lists the saved
 > trails; tap one to open it on the map with Load, GPX and Delete.
 
-## FM radio, Spectrum and Weather balloons
+## FM radio, Spectrum, Scanner and Weather balloons
 
 > [!NOTE]
 > **MeshPager X2 only.** Its radio can also be listened with. There is one
@@ -359,6 +359,17 @@ seconds. Left / Right moves along, Up / Down shows 1 to 20 MHz or less, OK
 listens to what is in the middle. OK held: go to the strongest signal, pick a
 band (the mesh's, broadcast, air, marine, amateur, PMR446, 868 MHz), the mode
 (FM, narrow FM, AM), the step, squelch, volume and gain.
+
+**Scanner** goes round a band and stops where somebody talks: PMR446, 2 m and
+70 cm amateur, marine, air (AM), LPD433, or what the Spectrum shows. It stays
+while he talks and 2.5 seconds after, for an answer. The band as it is on the
+air is in the middle, who was heard last under it. With nobody heard, Left /
+Right changes the band; with somebody, it goes on to the next, and OK stays
+there till pressed again. Up / Down is the volume. OK held: never stop on this
+one (kept over a restart, up to 24), the squelch (how much over the noise it
+stops at), gain and the sleep timer. A carrier with nobody on it is left after
+five seconds. It goes on with the screen off. Digital voice (DMR, TETRA)
+isn't decoded.
 
 **Weather balloons** finds and follows the radiosondes the weather services
 send up twice a day (Vaisala RS41, the kind used in most of Europe). It sweeps

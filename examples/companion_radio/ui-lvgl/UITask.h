@@ -515,6 +515,7 @@ public:
   void showFm();           // SdrScreen.h
   void showSpectrum();
   void showSonde();        // SondeScreen.h
+  void showScan();         // ScanScreen.h
   void sondeStep(int by);
   void sondeMap();
   void sondeGo();
@@ -562,7 +563,7 @@ public:
   void keepTrail();   // before the device goes off or restarts
 
 private:
-  enum Screen : uint8_t { SCR_HOME, SCR_CHATS, SCR_CONTACTS, SCR_THREAD, SCR_SETTINGS, SCR_NEARBY, SCR_NODE, SCR_MAP, SCR_WIFI, SCR_SETTINGS_NAV, SCR_CLOCK, SCR_RADIO, SCR_CHANNEL_EDIT, SCR_ADMIN, SCR_BOT, SCR_DIAG, SCR_COMPASS, SCR_SCOPES, SCR_REPEATER, SCR_MELODY, SCR_QUICK, SCR_ADMIN_PICK, SCR_OTA, SCR_STORAGE, SCR_GPS, SCR_BATT, SCR_ROUTE, SCR_ROUTE_PICK, SCR_GALLERY, SCR_SOS, SCR_BACKUP, SCR_COMPASS_CAL, SCR_FM, SCR_SPECTRUM, SCR_SONDE };
+  enum Screen : uint8_t { SCR_HOME, SCR_CHATS, SCR_CONTACTS, SCR_THREAD, SCR_SETTINGS, SCR_NEARBY, SCR_NODE, SCR_MAP, SCR_WIFI, SCR_SETTINGS_NAV, SCR_CLOCK, SCR_RADIO, SCR_CHANNEL_EDIT, SCR_ADMIN, SCR_BOT, SCR_DIAG, SCR_COMPASS, SCR_SCOPES, SCR_REPEATER, SCR_MELODY, SCR_QUICK, SCR_ADMIN_PICK, SCR_OTA, SCR_STORAGE, SCR_GPS, SCR_BATT, SCR_ROUTE, SCR_ROUTE_PICK, SCR_GALLERY, SCR_SOS, SCR_BACKUP, SCR_COMPASS_CAL, SCR_FM, SCR_SPECTRUM, SCR_SONDE, SCR_SCAN };
 
   void buildStatusBar();
   void refreshStatusBar();
@@ -733,6 +734,8 @@ private:
   void sdrTick();          // SdrTick.h
   void sondeTick();        // SondeScreen.h
   void sondeShow();
+  void scanTick();         // ScanScreen.h
+  void scanKey(uint8_t key);
   bool sondeFrom(int32_t& lat, int32_t& lon) const;
   bool sondePlace(int32_t& lat, int32_t& lon) const;
   bool sondeOnMap() const;

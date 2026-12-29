@@ -107,7 +107,7 @@ private:
       if (used[best] < 5) return;
       const uint32_t f = at(best);
       for (int i = best - 2; i <= best + 2; i++) if (i >= 0 && i < COLS) used[i] = -200;
-      bool skip = false;
+      bool skip = ownCarrier(f, 12000);
       for (int k = 0; k < _skip_n; k++) if (f + 25000 > _skip[k] && f < _skip[k] + 25000) skip = true;
       if (!skip) _try[_n++] = f;
     }

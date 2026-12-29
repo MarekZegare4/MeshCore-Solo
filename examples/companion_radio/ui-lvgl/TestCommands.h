@@ -16,8 +16,8 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
   if (!strcmp(command, "ui")) {
     static const char* const NAMES[] = { "home", "chats", "contacts", "thread", "settings", "nearby", "node", "map",
       "wifi", "settings-page", "clock", "radio", "channel", "admin", "bot", "diag", "compass", "scopes", "repeater",
-      "melody", "quick", "admin-pick", "ota", "storage", "gps", "battery", "route", "route-pick", "gallery", "sos", "backup", "compass-cal", "fm", "spectrum", "sonde" };
-    static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == SCR_SONDE + 1, "a name for each Screen");
+      "melody", "quick", "admin-pick", "ota", "storage", "gps", "battery", "route", "route-pick", "gallery", "sos", "backup", "compass-cal", "fm", "spectrum", "sonde", "scan" };
+    static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == SCR_SCAN + 1, "a name for each Screen");
     const char* toast = _toast && !lv_obj_is_hidden(_toast) ? lv_label_get_text(lv_obj_get_child(_toast, 0)) : "-";
     snprintf(reply, n, "> %s|%s|%d|%s|%u", _screen < sizeof(NAMES) / sizeof(NAMES[0]) ? NAMES[_screen] : "?", toast,
              locked() ? 1 : 0, _display && _display->isOn() ? "on" : "off", (unsigned)_toast_seq);
@@ -43,6 +43,20 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     static PSRAM_BSS float db[sdr::Receiver::COLS];
     int k = snprintf(reply, n, "> %lu:", (unsigned long)tuner::s_rx.spectrum(db));
     for (int i = 0; i < 16; i++) { float m = 0; for (int c = 0; c < 20; c++) m += db[i * 20 + c] / 20; k += snprintf(reply + k, n - k, " %.0f", m); }
+    return true;
+  }
+  // "sdr scan at <lo kHz> <hi kHz>": the scanner there; "sdr hear": "> <phase>,<Hz>,<heard>,<sound's level>,<snr>|<Hz heard before>...".
+  unsigned lo = 0, hi = 0;
+  if (sscanf(command, "sdr scan at %u %u", &lo, &hi) == 2) {
+    if (_screen != SCR_SCAN || hi <= lo || hi - lo > 20000 || lo * 1000 < sdr::MIN_HZ || hi * 1000 > sdr::MAX_HZ) { snprintf(reply, n, "Error"); return true; }
+    scanview::s_scan.begin({ lo * 1000, hi * 1000, lo * 1000, 100000, lo < 108000 ? sdr::WFM : sdr::NFM }, millis());
+    snprintf(reply, n, "OK");
+    return true;
+  }
+  if (!strcmp(command, "sdr hear")) {
+    using namespace scanview;
+    int k = snprintf(reply, n, "> %d,%lu,%d,%.3f,%.0f", s_scan.phase(), (unsigned long)s_scan.hz(), s_scan.heard() ? 1 : 0, tuner::s_rx.level(), tuner::s_rx.snr());
+    for (int i = 0; i < s_hit_n && k < n - 12; i++) k += snprintf(reply + k, n - k, "|%lu", (unsigned long)s_hit[i].hz);
     return true;
   }
   if (!strcmp(command, "sdr sonde")) {

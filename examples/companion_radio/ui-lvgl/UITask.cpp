@@ -1651,7 +1651,7 @@ int UITask::screenDepth(Screen s) {
     case SCR_HOME: return 0;
     case SCR_CHATS: case SCR_NEARBY: case SCR_MAP: case SCR_SETTINGS:
     case SCR_COMPASS: case SCR_GALLERY: case SCR_CLOCK: case SCR_BOT: case SCR_SOS: case SCR_REPEATER: case SCR_ADMIN_PICK:
-    case SCR_DIAG: case SCR_GPS: case SCR_FM: case SCR_SPECTRUM: case SCR_SONDE: return 1;
+    case SCR_DIAG: case SCR_GPS: case SCR_FM: case SCR_SPECTRUM: case SCR_SONDE: case SCR_SCAN: return 1;
     case SCR_THREAD: case SCR_CONTACTS: case SCR_CHANNEL_EDIT: case SCR_NODE:
     case SCR_SETTINGS_NAV: case SCR_ADMIN: return 2;
     default: return 3;   // pages under a settings page
@@ -1683,7 +1683,7 @@ void UITask::back() {
       break;
     case SCR_ROUTE_PICK: _screen = SCR_ROUTE; buildRoute(); break;
     case SCR_OTA:      otaLeave(); break;
-    case SCR_COMPASS: case SCR_FM: case SCR_SPECTRUM: case SCR_SONDE: showHome(); break;
+    case SCR_COMPASS: case SCR_FM: case SCR_SPECTRUM: case SCR_SONDE: case SCR_SCAN: showHome(); break;
     case SCR_COMPASS_CAL: showCompass(); break;
     case SCR_GALLERY:  galleryBack(); break;
     case SCR_BATT:     showSchemaSettings(PG_POWER); break;
@@ -1785,6 +1785,7 @@ static void onOpenGallery(lv_event_t* e);   // GalleryScreen.h
 static void onOpenFm(lv_event_t* e);         // SdrScreen.h
 static void onOpenSpectrum(lv_event_t* e);
 static void onOpenSonde(lv_event_t* e);      // SondeScreen.h
+static void onOpenScan(lv_event_t* e);       // ScanScreen.h
 #endif
 static void onOpenFlashlight(lv_event_t* e);   // Flashlight.h
 static void onOpenDiag(lv_event_t* e);      // DiagScreen.h
@@ -1816,6 +1817,7 @@ static void onFactoryReset(lv_event_t* e) { s_ui->factoryResetStep((int)(uintptr
 #include "GalleryScreen.h"
 #include "SdrScreen.h"
 #include "SondeScreen.h"
+#include "ScanScreen.h"
 #include "SdrTick.h"
 #include "MapAreas.h"
 #include "MapRegions.h"
@@ -1839,7 +1841,7 @@ bool UITask::showScreenNamed(const char* name) {
     { "scopes", &UITask::showScopes }, { "repeater", &UITask::showRepeater }, { "bot", &UITask::showBot },
     { "storage", &UITask::showStorage }, { "diag", &UITask::showDiag }, { "compass", &UITask::showCompass },
 #if HAS_SDR
-    { "fm", &UITask::showFm }, { "spectrum", &UITask::showSpectrum }, { "sonde", &UITask::showSonde },
+    { "fm", &UITask::showFm }, { "spectrum", &UITask::showSpectrum }, { "sonde", &UITask::showSonde }, { "scan", &UITask::showScan },
 #endif
     { "gallery", &UITask::showGallery }, { "quick", &UITask::showQuickMsgs }, { "quickmsgs", &UITask::showQuickMsgs },
     { "sos", &UITask::showSos }, { "ota", &UITask::showOta }, { "admin", &UITask::showAdminPick },

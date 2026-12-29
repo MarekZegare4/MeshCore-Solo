@@ -55,10 +55,18 @@ static uint32_t balloon(Sonde& out) {
   return n;
 }
 
+// On PMR446 and in the 2 m band somebody talks now and then; the rest is always there.
+static bool on(const Tx& t) {
+  const uint32_t s = millis() / 1000 % 24;
+  if (t.hz == 446018750) return s >= 4 && s < 9;
+  if (t.hz == 446056250) return s >= 14 && s < 18;
+  return true;
+}
 static float at(uint32_t lo, float per, int c) {   // dB over the noise in a column
   const float f = lo + per * (c + 0.5f);
   float top = 0;
   for (const Tx& t : AIR) {
+    if (!on(t)) continue;
     float d = fabsf(f - t.hz) - per * 0.5f;
     if (d < 0) d = 0;
     const float x = d / (t.width * 0.5f), v = t.snr * (1 - x * x * x) - 2;
@@ -94,6 +102,7 @@ inline uint32_t Receiver::spectrum(float* db) {
   for (int c = 0; c < COLS; c++) db[c] = -96 + at(s_cfg.hz - span / 2, (float)span / COLS, c) + 4 * noise();
   _snr = at(s_cfg.hz - 500, 1000, 0);
   _open = s_cfg.mode == WFM || !s_cfg.squelch || _snr > s_cfg.squelch;
+  _level = _open && s_cfg.hz != 145600000 ? 0.2f : 0;   // one carrier has nothing on it
   _pilot = s_cfg.mode == WFM && _snr > 15;
   return now / 50;
 }

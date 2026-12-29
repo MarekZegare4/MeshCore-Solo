@@ -21,6 +21,13 @@ namespace sdr {
 static const uint32_t MIN_HZ = 85000000, MAX_HZ = 960000000;   // the sub-GHz port's
 static const uint32_t FM_LO = 87500000, FM_HI = 108000000, FM_STEP = 100000;
 
+// The device's own: its clocks are heard at every 16 MHz (144, 400, 432...),
+// on an X2 up to 25 dB over the noise. `within`: Hz to either side.
+static inline bool ownCarrier(uint32_t hz, uint32_t within) {
+  const uint32_t off = hz % 16000000;
+  return off <= within || off >= 16000000 - within;
+}
+
 struct Config {
   uint32_t hz = 100000000;
   uint32_t span = 0;       // 0: listening to hz; else this much round it swept, without sound
@@ -64,6 +71,7 @@ public:
   uint32_t spectrum(float* db);
   float snr() const { return _snr; }
   bool open() const { return _open; }  // heard: the squelch
+  float level() const { return _level; }   // the sound's, 0..1 (RMS), over the last picture
   bool pilot() const { return _pilot; }
   void rds(char name[9], char text[65]);
   uint32_t sonde(Sonde& out);          // mode RS41: how many frames came, and the last one
@@ -79,6 +87,7 @@ public:
   void markState(State s) { _state = s; }
   void markProgress(int percent) { _progress = percent; }
   void markSignal(float snr, bool pilot) { _snr = snr; _pilot = pilot; }
+  void markLevel(float l) { _level = l; }
   void markOpen(bool open) { _open = open; }
   void markLoad(int percent) { _stats.load = percent; }
   void markSweep(uint32_t ms) { _stats.sweep_ms = ms; }
@@ -88,7 +97,7 @@ public:
 private:
   volatile State _state = OFF;
   volatile int _progress = 0;
-  volatile float _snr = 0;
+  volatile float _snr = 0, _level = 0;
   volatile bool _open = true, _pilot = false;
   Stats _stats = {};
   Work* _w = nullptr;

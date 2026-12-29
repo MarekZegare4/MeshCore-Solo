@@ -279,6 +279,8 @@ static void work(void* arg) {
   uint32_t gen = 0;
   int chunk = 0, squelch = 0;
   bool balloon = false;
+  float power = 0;                       // the sound's, since the last picture
+  int sounds = 0;
   uint32_t busy_us = 0, since = micros();
   float cols[Receiver::COLS];
   while (!w->quit) {
@@ -313,12 +315,16 @@ static void work(void* arg) {
         float t = (fill - CUSHION) / (float)CUSHION;
         w->demod->trim = 1 + 0.003f * (t > 1 ? 1 : t < -1 ? -1 : t);
         const int n = w->demod->run(w->iq, CHUNK, w->pcm, wide ? w->mpx : nullptr);
+        for (int k = 0; k < n; k++) power += (float)w->pcm[k] * w->pcm[k];
+        sounds += n;
         for (int k = 0; k < n && (int)(w->ahead - w->atail) < AUDIO; k++) { w->audio[w->ahead % AUDIO] = w->pcm[k]; w->ahead = w->ahead + 1; }
         if (wide) w->rds->run(w->mpx, CHUNK);
       }
       if (chunk % 3 == 0) w->fft->add(w->iq);
       if (++chunk < 24) continue;           // ~20 pictures a second
       chunk = 0;
+      w->r->markLevel(sounds ? sqrtf(power / sounds) / 32768 : 0);
+      power = sounds = 0;
       w->fft->take(w->slow->bins);
       if (!wide && s_shaped) for (int b = 0; b < Spectrum::N; b++) w->slow->bins[b] -= s_shape[b];   // or noise alone would be 13 dB "over the noise"
       columns(w->slow->bins, cols);

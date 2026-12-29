@@ -128,50 +128,7 @@ static int heard(const sdr::Sonde& s, uint32_t now, float ground) {
 
 // ── What is drawn ──
 static void onStrip(lv_event_t* e) {
-  lv_area_t a;
-  lv_obj_get_coords(lv_event_get_target_obj(e), &a);
-  lv_layer_t* layer = lv_event_get_layer(e);
-  const int lh = lv_font_get_line_height(THEME_FONT_SMALL), base = a.y2 - lh - 3, x0 = a.x1 + 12, w = lv_area_get_width(&a) - 24, top = a.y1 + 9;
-  lv_draw_rect_dsc_t d;
-  lv_draw_rect_dsc_init(&d);
-  auto bar = [&](int x1, int x2, int y1, int y2, uint32_t col) {
-    d.bg_color = lv_color_hex(col);
-    const lv_area_t b = { x1, y1, x2, y2 };
-    lv_draw_rect(layer, &d, &b);
-  };
-  auto at = [&](uint32_t hz) { return x0 + (int)((uint64_t)(hz - sdr::SondeHunt::LO) * w / (sdr::SondeHunt::HI - sdr::SondeHunt::LO)); };
-  bar(x0, x0 + w - 1, base, base, theme::SURFACE_2);
-  for (int mhz = 400; mhz <= 406; mhz++) {
-    const int x = LV_MIN(at((uint32_t)mhz * 1000000), x0 + w - 1);
-    bar(x, x, base, base + 3, theme::TEXT_MUTED);
-    char t[4];
-    snprintf(t, sizeof(t), "%d", mhz);
-    chart::text(layer, t, x - 20, base + 4, x + 20, LV_TEXT_ALIGN_CENTER, theme::TEXT_MUTED);
-  }
-  const uint32_t tried = s_hunt.hz();
-  if (s_strip_on) {
-    float hi = 15;
-    for (float v : s_strip) if (v > hi) hi = v;
-    const int C = sdr::Receiver::COLS;
-    int c = 0;
-    for (int x = 0; x + 1 < w; x += 3) {   // bars of two, a gap of one
-      const int end = (x + 3) * C / w;
-      float v = -200;
-      for (; c < end && c < C; c++) if (s_strip[c] > v) v = s_strip[c];
-      const int h = LV_CLAMP(1, (int)((v - 1) / hi * (base - top)), base - top);
-      const bool on = tried && abs(x0 + x + 1 - at(tried)) <= 3;
-      bar(x0 + x, x0 + x + 1, base - h, base - 1, on ? theme::ACCENT : theme::TEXT_MUTED);
-    }
-  }
-  if (!tried || tried < sdr::SondeHunt::LO || tried > sdr::SondeHunt::HI) return;
-  const int x = at(tried);
-  lv_draw_triangle_dsc_t t;
-  lv_draw_triangle_dsc_init(&t);
-  t.color = lv_color_hex(theme::ACCENT);
-  t.p[0].x = x - 5; t.p[0].y = a.y1;
-  t.p[1].x = x + 5; t.p[1].y = a.y1;
-  t.p[2].x = x;     t.p[2].y = a.y1 + 7;
-  lv_draw_triangle(layer, &t);
+  sdrStrip(e, s_strip_on ? s_strip : nullptr, sdr::SondeHunt::LO, sdr::SondeHunt::HI, s_hunt.hz());
 }
 
 static bool s_imp = false;

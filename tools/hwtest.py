@@ -2051,7 +2051,8 @@ def receiver_state(d):
 def t_receiver(d, out):
     """The mesh's radio lent to the FM radio and the spectrum (HAS_SDR), three
     times over: listening keeps up with the samples, a sweep comes round (the
-    weather balloons' band too, what stands out in it listened to), and
+    weather balloons' band too, what stands out in it listened to), the
+    scanner stops at a broadcast station, and
     on the home page the mesh has its radio back, its settings as they were
     and the noise floor measured anew. Receives only."""
     need_hooks(d)
@@ -2081,6 +2082,18 @@ def t_receiver(d, out):
             check(d.cli.run("idle home") == "OK", "home refused")
             time.sleep(1.5)
             check(receiver_state(d)["state"] == 0, "the radio isn't back")
+        # The scanner: over broadcast FM, where somebody always talks.
+        d.cli.run("screen on")
+        check(d.cli.run("idle scan") == "OK", "the scanner refused")
+        time.sleep(1)
+        check(d.cli.run("sdr scan at 88000 108000") == "OK", "sdr scan at refused")
+        end, scan = time.time() + 12, None
+        while time.time() < end:
+            scan = d.cli.get("sdr hear").split("|")[0].split(",")
+            if scan[2] == "1":
+                break
+            time.sleep(0.2)
+        check(scan[2] == "1", f"no station found: {scan}")
         # The balloons: the band swept, and what stands out in it listened to in turn.
         d.cli.run("screen on")
         check(d.cli.run("idle sonde") == "OK", "the balloons refused")
