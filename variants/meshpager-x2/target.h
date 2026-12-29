@@ -17,7 +17,11 @@
 // The AG3335's power is on the expander, out of the NMEA driver's reach. Off
 // keeps its backup supply (GNSS_VRTC), so the next start is a warm one.
 class X2GpsDriver : public NmeaGpsDriver {
+  static const uint8_t ASKS = 10;
   bool _uart_on = false;
+  uint8_t _asked = 0, _acks = 0, _ack_at = 0;   // the satellites' sentences: asked for, answered
+  uint32_t _ask_ms = 0;
+  void askSentences(const uint8_t* buf, int n);
 public:
   X2GpsDriver() : NmeaGpsDriver(Serial1, -1, -1, -1, -1) { }
   void begin() override;

@@ -141,20 +141,26 @@ static void gridBuild(lv_obj_t* kbd) {
   lv_keyboard_set_popovers(kbd, false);
   lv_obj_set_scrollable(kbd, false);
   lv_obj_set_style_pad_all(kbd, 0, 0);
+  lv_obj_set_style_pad_hor(kbd, 2, 0);
+  lv_obj_set_style_pad_bottom(kbd, 2, 0);
   lv_obj_set_style_pad_top(kbd, GRID_HINT_H, 0);
-  lv_obj_set_style_pad_gap(kbd, 2, 0);
+  lv_obj_set_style_pad_gap(kbd, 3, 0);
   lv_obj_set_style_border_width(kbd, 0, 0);
   lv_obj_set_style_bg_color(kbd, lv_color_hex(theme::BG), 0);
-  // The letters on the page itself: with one lit, boxes round the others say nothing.
-  lv_obj_set_style_bg_opa(kbd, LV_OPA_TRANSP, LV_PART_ITEMS);
+  // Every key a key; what isn't a letter a shade darker.
+  lv_obj_set_style_bg_opa(kbd, LV_OPA_COVER, LV_PART_ITEMS);
+  lv_obj_set_style_bg_color(kbd, lv_color_hex(theme::SURFACE_2), LV_PART_ITEMS);
   lv_obj_set_style_text_font(kbd, THEME_FONT_LARGE, LV_PART_ITEMS);
   const uint32_t SPECIAL = theme::partState(LV_PART_ITEMS, LV_STATE_CHECKED);
-  lv_obj_set_style_bg_opa(kbd, LV_OPA_TRANSP, SPECIAL);
+  lv_obj_set_style_bg_opa(kbd, LV_OPA_COVER, SPECIAL);
+  lv_obj_set_style_bg_color(kbd, lv_color_hex(theme::SURFACE), SPECIAL);
   lv_obj_set_style_text_font(kbd, THEME_FONT_SMALL, SPECIAL);
   lv_obj_set_style_text_color(kbd, lv_color_hex(theme::VALUE), SPECIAL);
   const uint32_t BOTH = theme::partState(LV_PART_ITEMS, (lv_state_t)(LV_STATE_CHECKED | LV_STATE_FOCUS_KEY));
   lv_obj_set_style_bg_opa(kbd, LV_OPA_COVER, BOTH);
-  lv_obj_set_style_bg_color(kbd, lv_color_hex(theme::LIT), BOTH);
+  // Among keys with a grey of their own, a lighter one than elsewhere.
+  for (uint32_t at : { BOTH, theme::partState(LV_PART_ITEMS, LV_STATE_FOCUS_KEY) })
+    lv_obj_set_style_bg_color(kbd, lv_color_hex(theme::mix(theme::TEXT, theme::SURFACE_2, 32)), at);
   for (lv_obj_t** l : { &s_g->hint, &s_g->side }) {
     *l = label(kbd, "", &ui_font_12, theme::TEXT_MUTED);
     lv_obj_align(*l, l == &s_g->hint ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT, l == &s_g->hint ? 6 : -6, 1 - GRID_HINT_H);

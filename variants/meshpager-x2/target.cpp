@@ -33,6 +33,7 @@ void X2GpsDriver::begin() {
   if (!_uart_on) {
     Serial1.setRxBufferSize(4096);   // two bands at 115200, and the loop can stall on tile decodes
     Serial1.begin(GPS_BAUD_RATE, SERIAL_8N1, PIN_GPS_TX, PIN_GPS_RX);
+    _asked = _acks = _ack_at = 0;
     _uart_on = true;
   }
 }
@@ -49,9 +50,29 @@ void X2GpsDriver::stop() {
 
 bool X2GpsDriver::isActive() const { return _uart_on && board.gnssPowered(); }
 
+// The module starts with GGA and RMC alone, at every power-up: the satellites in
+// view (GSV) and used, with the precision (GSA), have to be asked for. It takes
+// commands once it talks, and answers each.
+void X2GpsDriver::askSentences(const uint8_t* buf, int n) {
+  static const char ACK[] = "$PAIR001,062,0";   // "command 062: done"
+  if (_acks >= 2 || _asked >= ASKS) return;
+  for (int i = 0; i < n && _acks < 2; i++) {
+    _ack_at = buf[i] == (uint8_t)ACK[_ack_at] ? _ack_at + 1 : buf[i] == '$';
+    if (_ack_at == sizeof(ACK) - 1) { _ack_at = 0; _acks++; }
+  }
+  if (_acks >= 2 || (_asked && millis() - _ask_ms < 1000)) return;
+  _acks = 0;
+  _asked++;
+  _ask_ms = millis();
+  sendNmeaSentence("$PAIR062,2,1");   // GSA with every fix
+  sendNmeaSentence("$PAIR062,3,1");   // GSV
+}
+
 int X2GpsDriver::readChunk(uint8_t* buf, int max) {
   const int k = Serial1.available();
-  return k > 0 ? (int)Serial1.read(buf, (size_t)(k < max ? k : max)) : 0;
+  const int n = k > 0 ? (int)Serial1.read(buf, (size_t)(k < max ? k : max)) : 0;
+  if (n > 0) askSentences(buf, n);
+  return n;
 }
 
 // The module's antenna switch, sub-GHz half (the 2.4 GHz port isn't wired):

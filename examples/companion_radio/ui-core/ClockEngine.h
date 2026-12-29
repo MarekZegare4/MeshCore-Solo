@@ -97,7 +97,8 @@ public:
   }
 
   // ── Countdown ──────────────────────────────────────────────────────────────
-  void startTimer(uint32_t duration_ms) { _timer_running = true; _timer_deadline_ms = millis() + duration_ms; }
+  void startTimer(uint32_t duration_ms) { _timer_running = true; _timer_ms = duration_ms; _timer_deadline_ms = millis() + duration_ms; }
+  uint32_t timerTotalMs() const { return _timer_ms; }   // of the one started last
   void stopTimer() { _timer_running = false; }
   bool isTimerRunning() const { return _timer_running; }
   uint32_t timerRemainingMs() const {
@@ -230,6 +231,7 @@ private:
   uint32_t _alarm_check_ms  = 0;   // throttle the wall-clock read to ~2 Hz
   bool     _timer_running = false;
   uint32_t _timer_deadline_ms = 0;
+  uint32_t _timer_ms = 0;
   bool     _ringing = false;
   Ring     _ring = ALARM;           // what rings
   bool     _snoozed = false;        // the last alarm rings again at _snooze_at_ms

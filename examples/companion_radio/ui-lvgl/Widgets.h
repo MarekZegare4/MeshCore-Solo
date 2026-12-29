@@ -770,6 +770,10 @@ static void rowsFitPending() {
   rowsFit(lv_screen_active());
   rowsFit(lv_layer_top());
 }
+
+// The height a screen with tabs has under them.
+static int underTabs() { return lv_display_get_vertical_resolution(NULL) - theme::appbarH() - theme::hintsH() - theme::TAB_H - 2 * theme::PAD; }
+
 // lv_obj_update_layout() for a screen just built: its rows fitted first.
 static void layoutNow(lv_obj_t* o) {
   // the screen being built: its styles in place before it's measured (the

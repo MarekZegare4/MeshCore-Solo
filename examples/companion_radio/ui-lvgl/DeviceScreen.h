@@ -27,7 +27,7 @@ static lv_obj_t* s_pin_msg = nullptr;     // "Wrong PIN" / "Try again in 30 s" /
 static const uint8_t PIN_MIN = 4, PIN_MAX = 8;
 static const char* const PIN_MAP[] = { "1", "2", "3", "\n", "4", "5", "6", "\n", "7", "8", "9", "\n",
                                        LV_SYMBOL_BACKSPACE, "0", LV_SYMBOL_OK, "" };
-static const char* const PIN_KEYS_MAP[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", LV_SYMBOL_OK, "" };   // for arrow keys: along one row, Return deletes
+static const char* const PIN_KEYS_MAP[] = { "1", "2", "3", "4", "5", LV_SYMBOL_BACKSPACE, "\n", "6", "7", "8", "9", "0", LV_SYMBOL_OK, "" };   // for arrow keys: two rows, few presses apart
 static lv_obj_t* s_pin_keys = nullptr;    // that one, while it's up
 
 static int s_fav_slot = -1;               // slot the hold / pick popup is about
@@ -76,16 +76,15 @@ static lv_obj_t* pinPad(lv_obj_t* parent, bool setup, int w, int h) {
   lv_buttonmatrix_set_map(m, keysUi() ? PIN_KEYS_MAP : PIN_MAP);
   if (keysUi()) {
     w = LV_PCT(100);
-    h = 36;
+    h = 80;
     s_pin_keys = m;
     lv_obj_add_event_cb(m, [](lv_event_t* e) { if (s_pin_keys == lv_event_get_current_target_obj(e)) s_pin_keys = nullptr; }, LV_EVENT_DELETE, NULL);
-    lv_obj_set_style_bg_opa(m, LV_OPA_TRANSP, LV_PART_ITEMS);
   }
   lv_obj_set_size(m, w, h);
   lv_obj_set_style_bg_opa(m, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(m, 0, 0);
   lv_obj_set_style_pad_all(m, 0, 0);
-  lv_obj_set_style_pad_gap(m, keysUi() ? 0 : 6, 0);
+  lv_obj_set_style_pad_gap(m, keysUi() ? 4 : 6, 0);
   lv_obj_set_style_bg_color(m, lv_color_hex(theme::SURFACE), LV_PART_ITEMS);
   lv_obj_set_style_bg_color(m, lv_color_hex(theme::SURFACE_2), theme::partState(LV_PART_ITEMS, LV_STATE_PRESSED));
   lv_obj_set_style_text_font(m, THEME_FONT_LARGE, LV_PART_ITEMS);
@@ -253,7 +252,7 @@ void UITask::lockScreen() {
   lv_obj_set_style_pad_top(s_lock, 18, 0);
   lv_obj_set_style_pad_row(s_lock, 4, 0);
   if (pinSet()) {   // compact card: the time and unread on one line, the keypad below
-    if (!keysUi()) lv_obj_set_style_pad_top(s_lock, 4, 0);
+    lv_obj_set_style_pad_top(s_lock, 4, 0);
     lv_obj_set_style_pad_row(s_lock, 2, 0);
     lv_obj_t* top = lv_obj_create(s_lock);
     lv_obj_remove_style_all(top);
@@ -266,7 +265,7 @@ void UITask::lockScreen() {
     s_lock_unread = label(top, "", THEME_FONT_BODY, theme::ACCENT);
     s_lock_date = nullptr;
     _pin_entry[0] = '\0';
-    if (keysUi()) { flexFill(s_lock); lv_obj_set_style_pad_bottom(s_lock, 24, 0); lv_obj_set_style_pad_hor(s_lock, 4, 0); }
+    if (keysUi()) { flexFill(s_lock); lv_obj_set_style_pad_bottom(s_lock, 6, 0); lv_obj_set_style_pad_hor(s_lock, 4, 0); }
     pinPad(s_lock, false, 228, 124);
     showDots(_pin_entry);
     if (_toast) lv_obj_move_foreground(_toast);

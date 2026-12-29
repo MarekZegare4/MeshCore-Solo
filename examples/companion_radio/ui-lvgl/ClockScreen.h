@@ -20,6 +20,7 @@ static bool      s_sw_running = false;
 static uint32_t  s_sw_start = 0, s_sw_accum = 0;
 static bool      s_shown_running = false;   // timer state the screen was built for
 static lv_obj_t* s_big = nullptr;           // timer remaining / stopwatch reading
+static lv_obj_t* s_left = nullptr;          // the running timer's bar
 static lv_obj_t* s_go_lbl = nullptr;        // Start / Stop
 static lv_obj_t* s_ring = nullptr;          // "Timer done" card on the top layer
 static lv_obj_t* s_ring_lbl = nullptr;
@@ -162,16 +163,14 @@ static void onSkyDraw(lv_event_t* e) {
 
 static uint32_t swElapsed() { return s_sw_accum + (s_sw_running ? millis() - s_sw_start : 0); }
 
-// Countdown: rounds up, so "00:01" shows until it actually fires.
-static void fmtRemaining(char* b, int n, uint32_t ms) {
-  uint32_t t = (ms + 999) / 1000;
-  if (t >= 3600) snprintf(b, n, "%lu:%02lu:%02lu", (unsigned long)(t / 3600), (unsigned long)(t / 60 % 60), (unsigned long)(t % 60));
-  else snprintf(b, n, "%02lu:%02lu", (unsigned long)(t / 60), (unsigned long)(t % 60));
-}
-static void fmtStopwatch(char* b, int n, uint32_t ms) {
-  uint32_t t = ms / 1000;
-  if (t >= 3600) snprintf(b, n, "%lu:%02lu:%02lu", (unsigned long)(t / 3600), (unsigned long)(t / 60 % 60), (unsigned long)(t % 60));
-  else snprintf(b, n, "%02lu:%02lu.%lu", (unsigned long)(t / 60), (unsigned long)(t % 60), (unsigned long)(ms / 100 % 10));
+// In the big clock's digits: minutes and seconds, from an hour on hours and
+// minutes with the seconds small. `tenths`: small ones under an hour.
+static void setBig(lv_obj_t* o, uint32_t t, int tenths) {
+  char hm[8], sec[4] = "";
+  const unsigned h = (unsigned)LV_MIN(t / 3600, 99), m = (unsigned)(t / 60 % 60), s = (unsigned)(t % 60);
+  if (h) { snprintf(hm, sizeof(hm), "%u:%02u", h, m); snprintf(sec, sizeof(sec), "%02u", s); }
+  else { snprintf(hm, sizeof(hm), "%02u:%02u", m, s); if (tenths >= 0) snprintf(sec, sizeof(sec), "%d", tenths % 10); }
+  bigclock::set(o, hm, sec);
 }
 
 // A number wheel, 0..n-1 in a loop with the middle row selected: an infinite
@@ -185,12 +184,15 @@ struct Wheel {
   int32_t drag;    // px the finger has moved since it went down
   int32_t to;      // the row it rolls to
   uint8_t base;    // shown as value + base (a day or month from 1)
+  bool big;        // the selected number as large as the clocks'
 };
 static const int32_t WHEEL_LINE = 4;   // between rows
 static char s_nums[60][3];             // "00".."59"
 
-static int32_t wheelPitch() { return lv_font_get_line_height(THEME_FONT_TITLE) + WHEEL_LINE; }
 static Wheel* wheelOf(lv_obj_t* o) { return (Wheel*)lv_obj_get_user_data(o); }
+static const lv_font_t* wheelFont(const Wheel* w) { return w->big ? THEME_FONT_CLOCK : THEME_FONT_LARGE; }
+static int32_t wheelBand(const Wheel* w) { return (lv_font_get_line_height(THEME_FONT_TITLE) + lv_font_get_line_height(wheelFont(w))) / 2 + WHEEL_LINE; }
+static int32_t wheelPitch(const Wheel* w) { return w->big ? wheelBand(w) : lv_font_get_line_height(THEME_FONT_TITLE) + WHEEL_LINE; }
 static int wheelValue(lv_obj_t* o) {
   const Wheel* w = wheelOf(o);
   int32_t r = (w->pos + 128) >> 8;
@@ -238,9 +240,9 @@ static void wheelDraw(lv_event_t* e) {
   lv_layer_t* layer = lv_event_get_layer(e);
   lv_area_t a;
   lv_obj_get_coords(o, &a);
-  int32_t pitch = wheelPitch(), mid = (a.y1 + a.y2 + 1) / 2;
-  int32_t h_main = lv_font_get_line_height(THEME_FONT_TITLE), h_sel = lv_font_get_line_height(THEME_FONT_LARGE);
-  int32_t band_h = (h_main + h_sel) / 2 + WHEEL_LINE;
+  int32_t pitch = wheelPitch(w), mid = (a.y1 + a.y2 + 1) / 2;
+  int32_t h_main = lv_font_get_line_height(THEME_FONT_TITLE), h_sel = lv_font_get_line_height(wheelFont(w));
+  int32_t band_h = wheelBand(w);
   lv_area_t band = { a.x1, mid - band_h / 2, a.x2, mid - band_h / 2 + band_h - 1 };
 
   lv_draw_rect_dsc_t rd;
@@ -258,13 +260,14 @@ static void wheelDraw(lv_event_t* e) {
     bool sel = c == 1;
     lv_draw_label_dsc_t td;
     lv_draw_label_dsc_init(&td);
-    td.font = sel ? THEME_FONT_LARGE : THEME_FONT_TITLE;
+    td.font = sel ? wheelFont(w) : THEME_FONT_TITLE;
     td.color = lv_color_hex(sel ? theme::ACCENT : theme::TEXT_MUTED);
     td.align = LV_TEXT_ALIGN_CENTER;
     int32_t fh = sel ? h_sel : h_main;
     for (int32_t k = -span; k <= span; k++) {
       int32_t y = mid + (k * 256 - frac) * pitch / 256;   // the row's middle
       if (y + fh < layer->_clip_area.y1 || y - fh > layer->_clip_area.y2) continue;
+      if (w->big && (y < a.y1 || y > a.y2)) continue;   // a sliver of the next one
       td.text = s_nums[(((base + k) % w->n) + w->n) % w->n + w->base];
       lv_area_t ta = { a.x1, y - fh / 2, a.x2, y - fh / 2 + fh - 1 };
       lv_draw_label(layer, &td, &ta);
@@ -288,14 +291,14 @@ static void wheelEvent(lv_event_t* e) {
       w->vel = (w->vel + v.y) / 2;
       w->drag += LV_ABS(v.y);
       if (v.y) {
-        w->pos -= v.y * 256 / wheelPitch();
+        w->pos -= v.y * 256 / wheelPitch(w);
         lv_obj_invalidate(o);
       }
       break;
     }
     case LV_EVENT_RELEASED:
     case LV_EVENT_PRESS_LOST: {
-      int32_t pitch = wheelPitch(), to;
+      int32_t pitch = wheelPitch(w), to;
       if (w->drag > 4) {   // a throw carries on for ~10 reads' worth (as lv_roller's), then the nearest row
         to = (w->pos - w->vel * 10 * 256 / pitch + 128) >> 8;
       } else {             // a tap: that row to the middle
@@ -325,17 +328,19 @@ static void wheelEvent(lv_event_t* e) {
 }
 
 // `base`: the rows read base..base+n-1 (n + base at most 60); the value is still 0..n-1.
-static lv_obj_t* wheel(lv_obj_t* parent, uint8_t n, int sel, lv_event_cb_t cb, uintptr_t which, uint8_t base = 0) {
+// `h`: its height, for one in large numbers.
+static lv_obj_t* wheel(lv_obj_t* parent, uint8_t n, int sel, lv_event_cb_t cb, uintptr_t which, uint8_t base = 0, int32_t h = 0) {
   if (!s_nums[0][0]) for (int i = 0; i < 60; i++) snprintf(s_nums[i], sizeof(s_nums[i]), "%02d", i);
   Wheel* w = (Wheel*)lv_malloc(sizeof(Wheel));
   LV_ASSERT_MALLOC(w);   // as LVGL's own widgets (LV_USE_ASSERT_MALLOC)
-  *w = { n, (int32_t)(sel % n) * 256, 0, 0, 0, base };
+  *w = { n, (int32_t)(sel % n) * 256, 0, 0, 0, base, h != 0 };
   lv_obj_t* o = lv_obj_create(parent);
   styleSurface(o, theme::SURFACE);
   lv_obj_set_style_radius(o, theme::RADIUS, 0);
   lv_obj_set_scrollable(o, false); lv_obj_set_scroll_chain(o, false);
   lv_obj_set_user_flag(o, FLAG_KEYS, true);
-  lv_obj_set_size(o, 60, keysUi() ? 72 : 84);   // three rows; leaves room for the button below
+  if (h) lv_obj_set_size(o, 84, h);
+  else lv_obj_set_size(o, 60, keysUi() ? 72 : 84);   // three rows; leaves room for the button below
   lv_obj_set_user_data(o, w);
   lv_obj_add_event_cb(o, wheelDraw, LV_EVENT_DRAW_MAIN, NULL);
   lv_obj_add_event_cb(o, wheelEvent, LV_EVENT_ALL, NULL);
@@ -408,7 +413,7 @@ void UITask::buildClock() {
   lv_obj_t* body = newScreen(TR("Clock"), true);
   lv_obj_set_style_pad_row(body, 6, 0);
   lv_obj_set_scrollable(body, false);
-  s_big = s_go_lbl = s_alarm_sw = s_alarm_pick = s_cal = s_sky = nullptr;
+  s_big = s_left = s_go_lbl = s_alarm_sw = s_alarm_pick = s_cal = s_sky = nullptr;
 
   // Tabs
   static const char* TABS[TAB_COUNT + 1] = { TRN("Alarm"), TRN("Timer"), TRN("Stopwatch"), TRN("Calendar"), TRN("Daylight"), "" };
@@ -446,9 +451,10 @@ void UITask::buildClock() {
     s_snoozed = _core->clock.snoozed();
     const bool set = rtc_clock.getCurrentTime() > 1000000000UL;
     lv_obj_t* r = centerRow(body);
-    wheel(r, 24, a.hour % 24, onAlarmWheel, 0);
+    const int32_t wheel_h = keysUi() ? 86 : 0;
+    wheel(r, 24, a.hour % 24, onAlarmWheel, 0, 0, wheel_h);
     colon(r);
-    wheel(r, 60, a.min % 60, onAlarmWheel, 1);
+    wheel(r, 60, a.min % 60, onAlarmWheel, 1, 0, wheel_h);
     if (keysUi()) {   // the rest as any settings', under the time
       lv_obj_set_scrollable(body, true);
       lv_obj_t* g = group(body, nullptr);
@@ -532,44 +538,43 @@ void UITask::buildClock() {
 
   if (s_tab == TAB_SUN) { buildSun(body); return; }
 
-  if (s_tab == TAB_TIMER) {
-    s_shown_running = _core->clock.isTimerRunning();
-    if (s_shown_running) {
-      s_big = label(body, "", THEME_FONT_CLOCK, theme::TEXT);
-      lv_obj_set_width(s_big, LV_PCT(100));
-      lv_obj_set_style_text_align(s_big, LV_TEXT_ALIGN_CENTER, 0);
-      lv_obj_set_style_pad_ver(s_big, 18, 0);
-    } else {
-      lv_obj_t* r = centerRow(body);
-      wheel(r, 24, s_timer_h, onTimerWheel, 0);
-      colon(r);
-      wheel(r, 60, s_timer_m, onTimerWheel, 1);
-      colon(r);
-      wheel(r, 60, s_timer_s, onTimerWheel, 2);
-    }
-  } else {   // stopwatch
-    s_big = label(body, "", THEME_FONT_CLOCK, theme::TEXT);
-    lv_obj_set_width(s_big, LV_PCT(100));
-    lv_obj_set_style_text_align(s_big, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_pad_ver(s_big, 18, 0);
+  // The time has all the height there is, what to do with it stands under it.
+  lv_obj_t* r = centerRow(body);
+  lv_obj_set_flex_grow(r, 1);
+  s_shown_running = s_tab == TAB_TIMER && _core->clock.isTimerRunning();
+  if (s_tab == TAB_TIMER && !s_shown_running) {
+    wheel(r, 24, s_timer_h, onTimerWheel, 0, 0, LV_PCT(100));
+    colon(r);
+    wheel(r, 60, s_timer_m, onTimerWheel, 1, 0, LV_PCT(100));
+    colon(r);
+    wheel(r, 60, s_timer_s, onTimerWheel, 2, 0, LV_PCT(100));
+  } else s_big = bigclock::create(r);
+  if (s_shown_running) {   // how much of it is left
+    s_left = lv_bar_create(body);
+    lv_obj_set_size(s_left, LV_PCT(100), 6);
+    lv_bar_set_range(s_left, 0, 1000);
+    lv_obj_set_style_bg_color(s_left, lv_color_hex(theme::SURFACE_2), 0);
+    lv_obj_set_style_bg_opa(s_left, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(s_left, lv_color_hex(theme::ACCENT), LV_PART_INDICATOR);
   }
 
   lv_obj_t* acts = centerRow(body);
-  lv_obj_t* go = lv_button_create(acts);
-  lv_obj_set_size(go, 150, 40);
-  lv_obj_set_style_shadow_width(go, 0, 0);
-  lv_obj_set_style_radius(go, theme::RADIUS, 0);
-  lv_obj_add_event_cb(go, onClockAct, LV_EVENT_CLICKED, (void*)(uintptr_t)ACT_START_STOP);
+  auto button = [&](uint8_t act) {
+    lv_obj_t* b = lv_button_create(acts);
+    lv_obj_set_height(b, keysUi() ? 34 : 40);
+    lv_obj_set_flex_grow(b, 1);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_radius(b, theme::RADIUS, 0);
+    lv_obj_add_event_cb(b, onClockAct, LV_EVENT_CLICKED, (void*)(uintptr_t)act);
+    return b;
+  };
+  lv_obj_t* go = button(ACT_START_STOP);
   s_go_lbl = label(go, "", THEME_FONT_BODY, theme::TEXT);
   lv_obj_center(s_go_lbl);
   stylePrimary(go);
   if (s_tab == TAB_STOPWATCH) {
-    lv_obj_t* rs = lv_button_create(acts);
-    lv_obj_set_size(rs, 100, 40);
-    lv_obj_set_style_shadow_width(rs, 0, 0);
-    lv_obj_set_style_radius(rs, theme::RADIUS, 0);
+    lv_obj_t* rs = button(ACT_RESET);
     lv_obj_set_style_bg_color(rs, lv_color_hex(theme::SURFACE), 0);
-    lv_obj_add_event_cb(rs, onClockAct, LV_EVENT_CLICKED, (void*)(uintptr_t)ACT_RESET);
     lv_obj_center(label(rs, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Reset")), THEME_FONT_BODY, theme::TEXT));
   }
   refreshClock();
@@ -709,16 +714,15 @@ void UITask::refreshClock() {
     bool running = _core->clock.isTimerRunning();
     if (running != s_shown_running) { buildClock(); return; }   // started elsewhere / just fired
     if (s_big) {
-      char b[16];
-      fmtRemaining(b, sizeof(b), _core->clock.timerRemainingMs());
-      setText(s_big, b);
+      const uint32_t left = _core->clock.timerRemainingMs(), all = _core->clock.timerTotalMs();
+      setBig(s_big, (left + 999) / 1000, -1);   // rounded up: 00:01 until it rings
+      if (s_left && all) lv_bar_set_value(s_left, (int32_t)((uint64_t)left * 1000 / all), LV_ANIM_OFF);
     }
     if (s_go_lbl) setText(s_go_lbl, running ? i18n::Join(LV_SYMBOL_STOP "  ", TR("Stop")) : i18n::Join(LV_SYMBOL_PLAY "  ", TR("Start")));
   } else if (s_tab == TAB_STOPWATCH) {
     if (s_big) {
-      char b[16];
-      fmtStopwatch(b, sizeof(b), swElapsed());
-      setText(s_big, b);
+      const uint32_t ms = swElapsed();
+      setBig(s_big, ms / 1000, (int)(ms / 100 % 10));
     }
     if (s_go_lbl) setText(s_go_lbl, s_sw_running ? i18n::Join(LV_SYMBOL_PAUSE "  ", TR("Stop")) : i18n::Join(LV_SYMBOL_PLAY "  ", TR("Start")));
   }

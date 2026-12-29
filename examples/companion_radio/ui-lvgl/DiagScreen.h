@@ -211,7 +211,8 @@ static void chartCard(lv_obj_t* parent, int k, const char* title) {
   lv_obj_align(label(r, title, THEME_FONT_SMALL, theme::TEXT_MUTED), LV_ALIGN_LEFT_MID, 0, 0);
   s_ch_now[k] = label(r, "", THEME_FONT_BODY, theme::TEXT);
   lv_obj_align(s_ch_now[k], LV_ALIGN_RIGHT_MID, 0, 0);
-  s_ch_obj[k] = chart::create(card, s_charts[k], 96);
+  const bool note = k == 0 || k == CH_ENV + uicore::SensorLog::PRES || k == 4;
+  s_ch_obj[k] = chart::create(card, s_charts[k], underTabs() - 45 - (note ? lv_font_get_line_height(THEME_FONT_SMALL) + 4 : 0));   // a card a screenful
   if (k == 0) s_batt_est = label(card, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
   if (k == CH_ENV + uicore::SensorLog::PRES) s_env_trend = label(card, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
   if (k == 4) s_mem_note = label(card, "", THEME_FONT_SMALL, theme::TEXT_MUTED);

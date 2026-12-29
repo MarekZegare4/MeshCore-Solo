@@ -60,7 +60,11 @@ void MeshPagerX2Board::begin() {
   expWrite(EXP_PIN_SENSOR_EN, true);
   expWrite(EXP_PIN_TF_EN, true);
   expWrite(EXP_PIN_GNSS_VRTC, true);
-  expWrite(EXP_PIN_GNSS_EN, false);      // the GPS driver's
+  // The GPS driver's. GPIO 43 starts as the ROM's console, idling high: into the
+  // module's RX it would keep it half alive with its power off, and one in a few
+  // starts then came up silent.
+  pinMode(PIN_GPS_RX, INPUT_PULLDOWN);
+  expWrite(EXP_PIN_GNSS_EN, false);
   expWrite(EXP_PIN_LCD_EN, true);
   expWrite(EXP_PIN_LCD_RST, false);
   expWrite(EXP_PIN_LORA_RST, false);

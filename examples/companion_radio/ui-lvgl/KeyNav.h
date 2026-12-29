@@ -21,6 +21,8 @@
 
 #include <src/misc/lv_event_private.h>
 
+namespace splash { static bool up(); static void dismiss(); }   // Splash.h
+
 namespace keynav {
 
 static const uint32_t REPEAT_AFTER_MS = 400, REPEAT_MS = 110;
@@ -304,7 +306,12 @@ static void stand(const Spot* s) {
     framePlace();
     lv_obj_update_layout(s_root);
   }
-  if (s->btn < 0) lv_obj_scroll_to_view_recursive(rowOf(s->obj), inView(s->at) ? LV_ANIM_ON : LV_ANIM_OFF);
+  lv_obj_t* row = rowOf(s->obj);
+  if (lv_obj_get_user_flag(s->obj, FLAG_KEYS)) {   // a chart: with its title and note
+    lv_obj_t *card = lv_obj_get_parent(s->obj), *page = lv_obj_get_parent(card);
+    if (page && lv_obj_get_height(card) <= lv_obj_get_content_height(page)) row = card;
+  }
+  if (s->btn < 0) lv_obj_scroll_to_view_recursive(row, inView(s->at) ? LV_ANIM_ON : LV_ANIM_OFF);
 }
 
 // What the frame moves in, and where in it the frame is, as they are now. Back
@@ -660,6 +667,7 @@ void UITask::pollKeys() {
   s_keys = held;
   if (_asleep) { hints(false); swallow = held != 0; if (s_pressing) { s_pressing = false; lvport::ledTouchUp(); } return; }   // a pocket's: only the power button wakes it
   if (swallow) { swallow = held != 0; return; }
+  if (splash::up() && (down & (uint8_t)~PAD_RETURN)) { splash::dismiss(); swallow = true; return; }   // as a tap; Return may be the CLI rescue's
   if (keysUi() && !s_shown) { s_shown = true; s_cur.obj = nullptr; }   // there's no finger to wait for
 
   if (down) {
@@ -711,7 +719,7 @@ void UITask::pollKeys() {
       home::s_news_new = false;
     }
     look(_screen);
-    hints((_header || _screen == SCR_MAP || _screen == SCR_HOME) && !(gallery::s_view && lv_obj_is_hidden(gallery::s_view_bar)) && !locked() && !powerMenuOpen() && !sosViewOpen() && !flashlightOn() && !quickPanelOpen() && !(_header && lv_obj_is_hidden(_header)));
+    hints((_header || _screen == SCR_MAP || _screen == SCR_HOME) && !(gallery::s_view && lv_obj_is_hidden(gallery::s_view_bar)) && !locked() && !powerMenuOpen() && !sosViewOpen() && !flashlightOn() && !quickPanelOpen() && !(_header && lv_obj_is_hidden(_header)) && !splash::up());
     hintsShow();
   }
 
