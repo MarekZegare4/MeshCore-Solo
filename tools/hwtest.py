@@ -1394,6 +1394,41 @@ def t_light_sleep(d, out):
     return f"asleep {slept:.1f} s of {secs}, {b[0] - a[0]} naps, {b[1] - a[1]} ended by a packet or the button"
 
 
+@test("gps-restart", needs_reboot=True)
+def t_gps_restart(d, out):
+    """The GPS switched on goes on talking after a restart, which takes its power
+    for a moment, and after being switched off and on again at once."""
+    def heard():
+        m = re.search(r"\bub:(\d+)", d.cli.run("gps diag"))
+        if not m:
+            raise Skip("no GPS on this board")
+        return int(m[1])
+
+    def talks(when):
+        time.sleep(3)      # its start-up lines are over
+        a = heard()
+        time.sleep(2.5)
+        n = heard() - a
+        check(n > 0, f"the GPS is silent {when}")
+        return n
+
+    heard()
+    was = d.cli.get("gps").startswith("on")
+    try:
+        d.cli.put("gps on")
+        n = [talks("once on")]
+        d.cli.put("gps off")
+        d.cli.put("gps on")
+        n.append(talks("after off and on"))
+        for _ in range(2):
+            d.reboot()
+            n.append(talks("after a restart"))
+    finally:
+        if not was:
+            d.cli.put("gps off")
+    return "bytes in 2.5 s: " + ", ".join(map(str, n))
+
+
 def need_hooks(d):
     if not d.hooks:
         raise Skip("needs a test build (--flash, not --release)")

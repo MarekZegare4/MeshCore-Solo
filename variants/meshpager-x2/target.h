@@ -18,16 +18,19 @@
 // keeps its backup supply (GNSS_VRTC), so the next start is a warm one.
 class X2GpsDriver : public NmeaGpsDriver {
   static const uint8_t ASKS = 10;
+  bool _on = false;        // asked for; the power follows once the module has been off long enough
   bool _uart_on = false;
   uint8_t _asked = 0, _acks = 0, _ack_at = 0;   // the satellites' sentences: asked for, answered
   uint32_t _ask_ms = 0;
+  void powerUp();
   void askSentences(const uint8_t* buf, int n);
 public:
   X2GpsDriver() : NmeaGpsDriver(Serial1, -1, -1, -1, -1) { }
   void begin() override;
   void stop() override;
   void reset() override { }
-  bool isActive() const override;
+  bool isActive() const override { return _on; }
+  bool detect(uint32_t timeout_ms) override;
   int readChunk(uint8_t* buf, int max) override;   // the UART's run in one read
 };
 

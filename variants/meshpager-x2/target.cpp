@@ -30,18 +30,29 @@ void buzzerAmpPower(bool on) { board.setSpeakerAmp(on); }
 #endif
 
 void X2GpsDriver::begin() {
-  if (isActive()) return;     // a power cycle would throw the acquisition away
-  board.setGnssPower(true);
+  if (_on) return;            // a power cycle would throw the acquisition away
+  _on = true;
   lightsleep::hold(true);     // asleep the UART hears nothing
-  if (!_uart_on) {
-    Serial1.setRxBufferSize(4096);   // two bands at 115200, and the loop can stall on tile decodes
-    Serial1.begin(GPS_BAUD_RATE, SERIAL_8N1, PIN_GPS_TX, PIN_GPS_RX);
-    _asked = _acks = _ack_at = 0;
-    _uart_on = true;
-  }
+  powerUp();
+}
+
+// Tried again with every read until the module has been off long enough.
+void X2GpsDriver::powerUp() {
+  if (!_on || _uart_on || !board.gnssRested()) return;
+  board.setGnssPower(true);
+  Serial1.setRxBufferSize(4096);   // two bands at 115200, and the loop can stall on tile decodes
+  Serial1.begin(GPS_BAUD_RATE, SERIAL_8N1, PIN_GPS_TX, PIN_GPS_RX);
+  _asked = _acks = _ack_at = 0;
+  _uart_on = true;
+}
+
+bool X2GpsDriver::detect(uint32_t timeout_ms) {
+  while (_on && !_uart_on) { delay(5); powerUp(); }
+  return NmeaGpsDriver::detect(timeout_ms);
 }
 
 void X2GpsDriver::stop() {
+  _on = false;
   if (_uart_on) {
     // The UART's TX idling high would feed the unpowered module through its pin.
     Serial1.end();
@@ -51,8 +62,6 @@ void X2GpsDriver::stop() {
   board.setGnssPower(false);
   lightsleep::hold(false);
 }
-
-bool X2GpsDriver::isActive() const { return _uart_on && board.gnssPowered(); }
 
 // The module starts with GGA and RMC alone, at every power-up: the satellites in
 // view (GSV) and used, with the precision (GSA), have to be asked for. It takes
@@ -73,6 +82,7 @@ void X2GpsDriver::askSentences(const uint8_t* buf, int n) {
 }
 
 int X2GpsDriver::readChunk(uint8_t* buf, int max) {
+  powerUp();
   const int k = Serial1.available();
   const int n = k > 0 ? (int)Serial1.read(buf, (size_t)(k < max ? k : max)) : 0;
   if (n > 0) askSentences(buf, n);

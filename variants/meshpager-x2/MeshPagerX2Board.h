@@ -55,8 +55,11 @@ public:
 
   void setSpeakerAmp(bool on) { expWrite(EXP_PIN_PA_EN, on); }
   void holdRadioReset(bool on) { expWrite(EXP_PIN_LORA_RST, !on); }
-  void setGnssPower(bool on) { expWrite(EXP_PIN_GNSS_EN, on); }
-  bool gnssPowered() const { return (_out[EXP_PIN_GNSS_EN >> 3] >> (EXP_PIN_GNSS_EN & 7)) & 1; }
+  // Off for a moment only, the GPS module doesn't start again: it stays silent
+  // until its next real power-up. 0.1 s is enough on a unit; gnssRested() says
+  // when it has been off for longer than that.
+  void setGnssPower(bool on);
+  bool gnssRested() const { return millis() - _gnss_off_ms >= 300; }
 
 private:
   uint8_t _out[3] = { 0, 0, 0 };            // the output registers as written
@@ -64,6 +67,8 @@ private:
   uint8_t _in[3] = { 0xFF, 0xFF, 0 };       // the inputs last read
   bool _expander_ok = false;
   uint32_t _in_ms = 0;
+  bool _gnss_on = true;                     // a restart may have left it on
+  uint32_t _gnss_off_ms = 0;
   uint16_t _batt_mv = 0;                    // the last reading, used again for a while
   uint32_t _batt_ms = 0;
 

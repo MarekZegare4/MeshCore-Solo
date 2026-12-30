@@ -29,6 +29,12 @@ bool MeshPagerX2Board::expWrite(uint8_t pin, bool level) {
   return expReg(TCA_CONFIG + port, _cfg[port]);
 }
 
+void MeshPagerX2Board::setGnssPower(bool on) {
+  expWrite(EXP_PIN_GNSS_EN, on);
+  if (_gnss_on && !on) _gnss_off_ms = millis();
+  _gnss_on = on;
+}
+
 void MeshPagerX2Board::expRead() {
   if (!_expander_ok) return;
   if (_in_ms && digitalRead(PIN_EXP_INT) == HIGH && millis() - _in_ms < INPUTS_MS) return;
@@ -65,7 +71,7 @@ void MeshPagerX2Board::begin() {
   // module's RX it would keep it half alive with its power off, and one in a few
   // starts then came up silent.
   pinMode(PIN_GPS_RX, INPUT_PULLDOWN);
-  expWrite(EXP_PIN_GNSS_EN, false);
+  setGnssPower(false);
   expWrite(EXP_PIN_LCD_EN, true);
   expWrite(EXP_PIN_LCD_RST, false);
   expWrite(EXP_PIN_LORA_RST, false);
