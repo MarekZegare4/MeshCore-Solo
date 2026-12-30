@@ -39,6 +39,7 @@
 | Seeed Wio Tracker L1 (E-ink 4.2") | nRF52840 | 400 × 300 | `solo-<version>-WioTrackerL1Eink42.uf2` |
 | Seeed Wio Tracker L1 (E-ink 4.26") | nRF52840 | 800 × 480 | `solo-<version>-WioTrackerL1Eink426.uf2` |
 | Seeed Wio Tracker L2 | ESP32-S3 | 320 × 240 touch LCD | `solo-<version>-Wio-Tracker-L2-merged.bin` |
+| Seeed MeshPager X2 *(experimental, [keys instead of touch](./docs/solo/hardware.md#meshpager-x2))* | ESP32-S3 | 320 × 240 LCD | `solo-<version>-MeshPager-X2-merged.bin` |
 | GAT562 30S Mesh Kit | nRF52840 | SSD1306 128 × 64 | `solo-<version>-GAT562-30S-Mesh-Kit.uf2` |
 | GAT562 Mesh Tracker Pro *(experimental)* | nRF52840 | SSD1306 128 × 64 | `solo-<version>-GAT562-Mesh-Tracker-Pro.uf2` |
 | GAT562 Mesh Watch13 *(experimental)* | nRF52840 | SSD1306 128 × 64 | `solo-<version>-GAT562-Mesh-Watch13.uf2` |
@@ -65,7 +66,7 @@ Heltec V3/V4 run either from their own button ([one button](./docs/solo/one-butt
 
 **nRF52840 boards** — press reset twice quickly; the device shows up as a USB drive. Copy the `.uf2` onto it.
 
-**ESP32-S3 boards** — flash the `-merged.bin` at offset `0x0` with the [MeshCore Flasher](https://meshcore.io/flasher) or `esptool.py --chip esp32s3 write_flash 0x0 <file>-merged.bin`. The Wio Tracker L2 then updates itself over WiFi (Settings › Firmware update).
+**ESP32-S3 boards** — flash the `-merged.bin` at offset `0x0` with the [MeshCore Flasher](https://meshcore.io/flasher) or `esptool.py --chip esp32s3 write_flash 0x0 <file>-merged.bin`. The Wio Tracker L2 and the MeshPager X2 then update themselves over WiFi (Settings › Firmware update).
 
 ---
 
@@ -121,7 +122,7 @@ pio run -e <env> -t upload                                  # build and flash ov
 FIRMWARE_VERSION=v1.0.0 bash build.sh build-firmware <env>  # release artifacts into out/
 ```
 
-Environments are the `*_solo_dual` (OLED / e-ink) and `*_solo_lvgl` (touch) entries in `solo/<board>/platformio.ini`. The Wio Tracker L2 needs `pio run -e Wio_Tracker_L2_idf_libs` once before its first build (it rebuilds the framework libs for its ESP-IDF options). Optional hardware (CardKB, joystick, GPIO, buzzer…) is enabled with [build flags](./docs/solo/developer/build-flags.md). Releasing: [RELEASE.md](./RELEASE.md).
+Environments are the `*_solo_dual` (OLED / e-ink) and `*_solo_lvgl` (color) entries in `solo/<board>/platformio.ini`. The Wio Tracker L2 and the MeshPager X2 need `pio run -e Wio_Tracker_L2_idf_libs` once before their first build (it rebuilds the framework libs for its ESP-IDF options). Optional hardware (CardKB, joystick, GPIO, buzzer…) is enabled with [build flags](./docs/solo/developer/build-flags.md). Releasing: [RELEASE.md](./RELEASE.md).
 
 This README and [CONTRIBUTING.md](./CONTRIBUTING.md) are protected from upstream merges via `.gitattributes`; after cloning run once `git config merge.ours.driver true`.
 

@@ -1,3 +1,39 @@
+## Solo v2.6.0-rc2
+
+> [!NOTE]
+> **This is a release candidate.** Please report anything that looks wrong before the final 2.6.0: an [issue](https://github.com/MarekZegare4/MeshCore-Solo/issues) with your board and what you did helps most. You can update straight from any Solo 2.x, and no settings are reset.
+
+> [!WARNING]
+> **Make a full backup first if you might go back to an older version.** On the nRF52 boards (e.g. the L1), 2.4.1 and older erase contacts, channels and settings.
+
+What changed since rc1. Everything new in 2.6 is in the [rc1 notes](https://github.com/MarekZegare4/MeshCore-Solo/releases/tag/v2.6.0-rc1).
+
+**All boards**
+- **Unread messages stay unread after a restart**, on boards that keep messages.
+- **Nodes sorted by name or by hops.**
+- **One bad battery reading no longer switches the device off**, and the level jumps about less.
+- **The same names everywhere**: one thing has one name in the menus, the docs and the computer program.
+
+**Wio Tracker L2**
+- **Word suggestions** over the keyboard as you write a message, in English or Polish: Settings > Keyboard > Suggestions.
+- **The map can turn with the direction you walk**: Map tools > Heading up.
+- **All contacts in Nodes**, not just the first 64.
+- **Smoother**: tabs change without a jump and lists scroll more evenly.
+- **More free memory** for WiFi, Bluetooth and maps.
+- **A map server that refuses a tile** no longer makes the device drop WiFi; the map says which server it was.
+- **Brightness goes down to 1 %.**
+- **The "Connected to a computer" question** can be turned off; the card can also be lent from Settings > Storage.
+- **Back** goes Home from a conversation opened from Home, not to the list.
+
+**New board (experimental): Seeed MeshPager X2**
+- The L2's color interface made for keys: the line at the bottom always says what each key does.
+- **A receiver**: FM radio with station names, spectrum, channel scanner, weather balloons, air traffic, and SDR over USB for your computer's browser or SDR++. It only receives, and the mesh waits while it is on.
+- A compass steadied by the gyro, altitude from the barometer, and light sleep between packets on battery.
+- **Not tried yet**: a weather balloon, an aircraft or a walkie-talkie on the air, and the phone app over Bluetooth. If you have the board, please tell me how it goes.
+
+**Good to know**
+- **L2 and X2: install this version by hand.** Settings > Firmware update offers only final releases.
+
 ## Solo v2.6.0-rc1
 
 > [!NOTE]

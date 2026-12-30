@@ -383,7 +383,7 @@ Symbols opens the keyboard's symbols page while a text field is open.
 
 ## MeshPager X2
 
-In development. No touch panel; seven buttons:
+Experimental. No touch panel; seven buttons:
 
 - **Arrows, OK (left), back (right, the printed arrow)**: the arrows move what
   is lit, Left and Right change a value or the tab, and the line at the bottom
