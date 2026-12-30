@@ -74,7 +74,8 @@ int main() {
 //
 // SIM_WALK=lat,lon,altitude,radius in its environment (tools/solo/sim.py): its
 // GPS has a fix, a walk round that point, that many metres from it, over and
-// over. Without it, no fix.
+// over. Without it, no fix. SIM_BOARD=x2: a MeshPager X2, laid out for its keys
+// and with its receiver (the L2's program only).
 #include <fcntl.h>
 #include <signal.h>
 #include <unistd.h>
@@ -94,6 +95,10 @@ static void walk() {
   sim_location_apply(lat + r * cos(a) / 111195.0, lon + r * sin(a) / (111195.0 * cos(lat * M_PI / 180)), alt + 6 * sin(2 * a));
 }
 
+#if HAS_SDR
+extern "C" void sim_sdr(int on);
+extern "C" void sim_keys_ui(int on);
+#endif
 extern "C" int sim_frame_send(const uint8_t* f, int len);
 extern "C" int sim_frame_recv(uint8_t* out, int cap);
 
@@ -106,6 +111,10 @@ int main() {
   usb.begin(Serial);
   usb.enable();
 
+#if HAS_SDR
+  const char* const as = getenv("SIM_BOARD");
+  if (as && !strcmp(as, "x2")) { sim_sdr(1); sim_keys_ui(1); }
+#endif
   setup();
   for (;;) {
     static uint8_t in[MAX_FRAME_SIZE], out[65536];

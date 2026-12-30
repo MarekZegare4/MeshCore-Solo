@@ -404,7 +404,7 @@ In development. No touch panel; seven buttons:
   is held on it.
   Settings › Keyboard › **Type** has the other kind, **Two presses**: a group
   of letters, then a letter in it.
-- **Receiver**: FM radio, Spectrum, Scanner, Weather balloons and Air traffic, see [Tools](./tools.md#fm-radio-spectrum-scanner-weather-balloons-and-air-traffic).
+- **Receiver**: FM radio, Spectrum, Scanner, Weather balloons, Air traffic and SDR over USB, see [Tools](./tools.md#fm-radio-spectrum-scanner-weather-balloons-and-air-traffic).
 
 ## Build flags
 

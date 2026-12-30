@@ -74,6 +74,7 @@ first time. That needs one more package, `bleak`, which uv brings.
 - **Save a backup, Restore a backup.**
 - **Live screen**: the device's own screen here, and its keys (or the mouse, on a touch screen).
 - **Console.**
+- **Radio**: a MeshPager X2's receiver, in the browser ([below](#a-radio-on-the-computer)).
 - **Try a device**: no device needed. The firmware itself runs on this computer, with the
   screen and buttons (or the touch screen) of the one you choose, and all of the above works on it ([below](#a-simulated-device)).
 - **Open a GPX**: any trail or route file drawn, with no device at all.
@@ -119,14 +120,46 @@ uv run tools/solo screenshot -o screen.png   # the screen as a PNG; --scale 3 la
 uv run tools/solo show walk.gpx              # a GPX drawn here, no device needed
 ```
 
+### A radio on the computer
+
+A MeshPager X2's radio can listen to more than the mesh, and over the cable its
+raw samples come to the computer: 250 kHz at a time, from 85 to 960 MHz.
+
+```sh
+uv run tools/solo radio                      # a radio in the browser
+uv run tools/solo radio 145.5                # beginning there, in MHz
+uv run tools/solo radio 446 --record --seconds 60    # no page: the raw samples to a WAV
+```
+
+<img src="../docs/solo/img/radio-page.png" alt="The radio's page: the frequency, the spectrum and the waterfall" width="640">
+
+- **The page** has the spectrum, the waterfall and the sound: broadcast FM,
+  narrow FM and AM, with squelch, volume and gain. A click tunes there, the
+  wheel goes by a step, over a digit of the frequency by that digit; a number
+  typed goes to it. Left / Right tune, Up / Down is the volume, Space mutes. It
+  needs no internet: the program itself serves it, to this computer only.
+- **SDR++, GQRX, SDR# and others**: source *rtl_tcp* (*RTL-TCP*), address
+  `127.0.0.1`, port `1234`, **sample rate 250 kHz**: the receiver has no other.
+  Both can run together; whoever tuned last decides where. `--rtl-tcp PORT` takes
+  another port, `--rtl-tcp 0` none.
+- **Record I/Q** on the page, or `--record`, saves the samples as those programs
+  do: a WAV with I on the left, Q on the right, 16 bits. It takes 1 MB a second
+  and holds up to 71 minutes, on one frequency.
+
+The mesh waits meanwhile; ending the program (Ctrl-C) or Back on the device gives
+it its radio again, and so does an SOS. It needs the cable: Bluetooth is too
+slow. A sample has 8 bits, scaled block by block. *Gaps* counts the places
+where some were lost on the way. It only receives; what you may listen to
+depends on your country's law.
+
 ### A simulated device
 
 **Try a device** in the menus runs the whole Solo firmware as a program: the
 OLED of the Wio Tracker L1, the one-button Heltecs, the Muzi Base's square
 OLED, the Heltec T1's LCD, the L1's e-ink panels (2.13", 4.2", 4.26"), the
-T-Echo's and the Wio Tracker L2's colour touch screen. Its screen opens live,
+T-Echo's, the Wio Tracker L2's colour touch screen and the MeshPager X2's. Its screen opens live,
 driven by the arrow keys or, on a one-button one, by Space (click) and Enter
-(held); the L2's by the mouse, best in a terminal that shows [real pictures](#solo-on-a-computer). Settings, melodies, backups, routes: the menus work on it as
+(held); the L2's and the X2's by the mouse, best in a terminal that shows [real pictures](#solo-on-a-computer). Settings, melodies, backups, routes: the menus work on it as
 on a real one, so a backup can be looked into here before it goes on a device.
 The radio hears nobody. With its GPS on it walks round the main square of
 Kraków, for trails, the compass and the L2's map, whose tiles come over this
@@ -250,7 +283,8 @@ uv run tools/solo lang delete          # English again
 and route editors), `term.py` the keys and the screen, `window.py` the same as a window, `draw.py` the pictures
 in characters, `image.py` the real ones, `say.py` what a long job says meanwhile. The work is in
 `config.py` (backup, settings, melodies, waypoints), `route.py`, `trail.py`,
-`chats.py`, `langpack.py`, `screenshot.py`, `sound.py` (a melody played here) and
+`chats.py`, `langpack.py`, `screenshot.py`, `sound.py` (a melody played here),
+`radio.py` (the receiver's samples, rtl_tcp, recordings; its page and that page's arithmetic are in `radiopage.py`) and
 `console.py`, over `companion.py` (and `ble.py`, the same over Bluetooth): the
 companion protocol's frames and the console on them, which the device tests use too.
 `place.py` knows whether it runs from here or from the one file [`onefile.py`](./onefile.py)

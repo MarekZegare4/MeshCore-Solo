@@ -24,6 +24,7 @@ with the arrow keys; with a command it does that one thing.
     uv run tools/solo pages Clock Messages Tools Settings
     uv run tools/solo screenshot -o screen.png     the screen as a PNG; --show: here
     uv run tools/solo lang put pl                  a language pack; lang info, lang delete
+    uv run tools/solo radio 100.3                  a MeshPager X2's receiver: a radio in the browser, and for SDR++
     uv run tools/solo sim eink                     a device without one: the firmware running here, and its --port
 
 Over Bluetooth instead of USB: --port ble (the only device around) or
@@ -50,6 +51,7 @@ import console
 import draw
 import langpack
 import place
+import radio
 import route
 import screenshot
 import sim
@@ -158,6 +160,14 @@ def parser():
     p = add(sub, "lang", langpack.cmd_lang, "the device's language pack")
     p.add_argument("what", choices=["info", "put", "delete"])
     p.add_argument("pack", nargs="?", help="a language code (made from po/<code>.po) or a pack file")
+
+    p = add(sub, "radio", radio.cmd_radio, "a MeshPager X2's receiver on this computer: a radio in the browser, rtl_tcp for SDR++, recordings")
+    p.add_argument("mhz", nargs="?", help="where to begin, in MHz (85 to 960)")
+    p.add_argument("--gain", type=int, default=0, choices=range(radio.GAINS + 1), metavar=f"0-{radio.GAINS}", help="the receiver's gain (default: 0, by itself)")
+    p.add_argument("--rtl-tcp", type=int, default=radio.RTL_PORT, metavar="PORT", help=f"the port SDR programs connect to (default: {radio.RTL_PORT}; 0: none)")
+    p.add_argument("--no-browser", action="store_true", help="only print the page's address")
+    p.add_argument("--record", nargs="?", const="", metavar="FILE", help="no page: the raw samples to a WAV (I and Q, 16 bits, 250 kHz)")
+    p.add_argument("--seconds", type=float, help="how long to record (default: until Ctrl-C)")
 
     p = add(sub, "sim", sim.cmd_sim, "a simulated device: its port, for the other commands", port=False)
     p.add_argument("kind", nargs="?", choices=[k.key for k in sim.KINDS], help="which (without it: what there is)")

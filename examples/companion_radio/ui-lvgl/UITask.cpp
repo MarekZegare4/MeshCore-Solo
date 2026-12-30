@@ -1661,7 +1661,7 @@ int UITask::screenDepth(Screen s) {
     case SCR_COMPASS: case SCR_GALLERY: case SCR_CLOCK: case SCR_BOT: case SCR_SOS: case SCR_REPEATER: case SCR_ADMIN_PICK:
     case SCR_DIAG: case SCR_GPS: case SCR_RECEIVER: return 1;
     case SCR_THREAD: case SCR_CONTACTS: case SCR_CHANNEL_EDIT: case SCR_NODE:
-    case SCR_FM: case SCR_SPECTRUM: case SCR_SONDE: case SCR_SCAN: case SCR_AIR:
+    case SCR_FM: case SCR_SPECTRUM: case SCR_SONDE: case SCR_SCAN: case SCR_AIR: case SCR_USB_RX:
     case SCR_SETTINGS_NAV: case SCR_ADMIN: return 2;
     default: return 3;   // pages under a settings page
   }
@@ -1694,7 +1694,7 @@ void UITask::back() {
     case SCR_OTA:      otaLeave(); break;
     case SCR_COMPASS: case SCR_RECEIVER: showHome(); break;
 #if HAS_SDR
-    case SCR_FM: case SCR_SPECTRUM: case SCR_SONDE: case SCR_SCAN: case SCR_AIR: showReceiver(); break;
+    case SCR_FM: case SCR_SPECTRUM: case SCR_SONDE: case SCR_SCAN: case SCR_AIR: case SCR_USB_RX: showReceiver(); break;
 #endif
     case SCR_COMPASS_CAL: showCompass(); break;
     case SCR_GALLERY:  galleryBack(); break;
@@ -1829,6 +1829,7 @@ static void onFactoryReset(lv_event_t* e) { s_ui->factoryResetStep((int)(uintptr
 #include "SondeScreen.h"
 #include "ScanScreen.h"
 #include "AirScreen.h"
+#include "UsbRxScreen.h"
 #include "SdrTick.h"
 #include "MapAreas.h"
 #include "MapRegions.h"
@@ -1853,7 +1854,7 @@ bool UITask::showScreenNamed(const char* name) {
     { "scopes", &UITask::showScopes }, { "repeater", &UITask::showRepeater }, { "bot", &UITask::showBot },
     { "storage", &UITask::showStorage }, { "diag", &UITask::showDiag }, { "compass", &UITask::showCompass },
 #if HAS_SDR
-    { "receiver", &UITask::showReceiver }, { "fm", &UITask::showFm }, { "spectrum", &UITask::showSpectrum }, { "sonde", &UITask::showSonde }, { "scan", &UITask::showScan }, { "air", &UITask::showAir },
+    { "receiver", &UITask::showReceiver }, { "fm", &UITask::showFm }, { "spectrum", &UITask::showSpectrum }, { "sonde", &UITask::showSonde }, { "scan", &UITask::showScan }, { "air", &UITask::showAir }, { "usbrx", &UITask::showUsbRx },
 #endif
     { "gallery", &UITask::showGallery }, { "quick", &UITask::showQuickMsgs }, { "quickmsgs", &UITask::showQuickMsgs },
     { "sos", &UITask::showSos }, { "ota", &UITask::showOta }, { "admin", &UITask::showAdminPick },

@@ -214,6 +214,7 @@ so its documentation applies:
 | `get lat`, `set lat …`, `get lon`, `set lon …` | The fixed position |
 | `get room.pw`, `get room.pw.1`, `set room.pw 1a2b3c4d,password` | The passwords kept for rooms and repeaters: how many, one of them (over USB only) as the first 4 bytes of its key and the password, one put back for a contact on the device. A backup uses them (Solo 2.6) |
 | `ver`, `board` | Firmware version, hardware |
+| `iq`, `iq on 100300000`, `iq on 100300000 7`, `iq off`, `iq test` | MeshPager X2, over USB only: the receiver's raw samples to the computer, from 85 to 960 MHz, with a gain of 1 to 13 (`0` by itself); for [`solo radio`](../../tools/README.md#a-radio-on-the-computer), which has to ask at least every 10 seconds |
 | `reboot`, `poweroff` (or `shutdown`) | Restart or turn off |
 
 Every other setting has a key: `keys` lists the ones this device has, a page

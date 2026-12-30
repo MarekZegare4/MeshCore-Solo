@@ -40,12 +40,14 @@ class Kind(NamedTuple):
     control: str
     paper: bool = False   # e-ink: black on white
     files: int = 75       # about how many a build compiles, for the bar
+    board: str = ""       # its SIM_BOARD: one program, laid out for another board (sim_main.cpp)
 
 
 JOYSTICK, BUTTON, TOUCH = "joystick", "one button", "touch"
 KINDS = [Kind("oled", "sim_device", "OLED", "Wio Tracker L1", 128, 64, JOYSTICK),
          Kind("button", "sim_device_button", "OLED, one button", "Heltec V3 and V4, ProMicro", 128, 64, BUTTON),
          Kind("l2", "sim_device_l2", "Colour touch screen", "Wio Tracker L2", 320, 240, TOUCH, files=590),
+         Kind("x2", "sim_device_l2", "Colour screen, larger letters", "MeshPager X2", 320, 240, TOUCH, files=590, board="x2"),
          Kind("square", "sim_device_square", "Square OLED", "Muzi Base", 128, 128, JOYSTICK),
          Kind("t1", "sim_device_t1", "Small LCD, one button", "Heltec T1", 160, 80, BUTTON),
          Kind("eink", "sim_device_eink", 'E-ink 2.13"', "Wio Tracker L1 E-ink, landscape", 250, 122, JOYSTICK, True),
@@ -140,7 +142,7 @@ def afresh(kind):
 
 
 def start(kind):
-    return SimDevice(folder(kind), program=build(kind), env={"SIM_WALK": WALK})
+    return SimDevice(folder(kind), program=build(kind), env={"SIM_WALK": WALK, "SIM_BOARD": kind.board})
 
 
 class SimDevice:

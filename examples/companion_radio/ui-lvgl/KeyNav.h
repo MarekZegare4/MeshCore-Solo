@@ -740,6 +740,7 @@ static void sdrHints(bool fm, bool balloon, bool scan, bool aircraft) {
 #ifdef SIM_PLATFORM
 extern "C" EMSCRIPTEN_KEEPALIVE void sim_keys_ui(int on) {   // the screens laid out for them, from the next one on
   if (s_keys_ui == (on != 0)) return;
+  if (!lv_display_get_default()) { s_keys_ui = on != 0; return; }   // before setup(): from the first one
   keynav::frameHide();
   s_keys_ui = on != 0;
   theme::setAccent(theme::s_accent);

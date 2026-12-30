@@ -1279,8 +1279,8 @@ TEST(LvglKeysUi, Receiver) {
       pass(400, 20);
       shot((pre + "receiver").c_str());
       whole();
-      static const char* const APPS[5][3] = { { "FM radio", "Radio FM", "fm" }, { "Spectrum", "Widmo", "spectrum" }, { "Scanner", "Skaner", "scan" },
-                                              { "Weather balloons", "Sondy pogodowe", "sonde" }, { "Air traffic", "Ruch w powietrzu", "air" } };
+      static const char* const APPS[6][3] = { { "FM radio", "Radio FM", "fm" }, { "Spectrum", "Widmo", "spectrum" }, { "Scanner", "Skaner", "scan" },
+                                              { "Weather balloons", "Sondy pogodowe", "sonde" }, { "Air traffic", "Ruch w powietrzu", "air" }, { "SDR over USB", "SDR przez USB", "usbrx" } };
       for (const auto& a : APPS) {
         goTo(a[polish]);
         key(OK);
@@ -2230,6 +2230,57 @@ TEST(LvglKeysUi, LockShowsTheReceiver) {
       whole();
       shot((pre + "pin").c_str());
       cli("set lock.pin ");
+      sim_sdr(0);
+    });
+  }
+}
+
+// The receiver lent to a computer (UsbRxScreen.h): asked for over USB, from any screen, till it is asked no more.
+TEST(LvglKeysUi, SamplesForAComputer) {
+  for (bool polish : { false, true }) {
+    const std::string pre = polish ? "k-pl-usbrx" : "k-usbrx";
+    with(pre.c_str(), [&] {
+      EXPECT_EQ(cli("iq"), "Unknown command") << "a board without the receiver";
+      sim_sdr(1);
+      sim_keys_ui(1);
+      inPolish(polish);
+      openScreen("usbrx");
+      pass(400, 20);
+      EXPECT_TRUE(there(polish ? "Czeka na komputer" : "Waiting for the computer"));
+      EXPECT_FALSE(there(polish ? "Mesh wstrzymany" : "Mesh paused")) << "not yet";
+      shot((pre + "-waits").c_str());
+      openScreen("chats");
+      EXPECT_EQ(cli("iq"), "> 0,100000000,0,0,0,0,0,0,0");
+      EXPECT_EQ(cli("iq on 50000000").substr(0, 5), "Error") << "below what it hears";
+      EXPECT_EQ(cli("iq on 100300000 14").substr(0, 5), "Error");
+      EXPECT_EQ(cli("iq on 100300000"), "> 100300000,250000");
+      EXPECT_EQ(screen(), "usbrx");
+      auto field = [](int i) { auto f = split(hook("iq"), ','); return (int)f.size() > i ? atol(f[i].c_str()) : -1; };
+      for (int i = 0; i < 20; i++) { pass(1000, 20); field(0); }
+      EXPECT_EQ(field(0), 1) << "as long as it is asked";
+      EXPECT_NEAR(field(4), 20 * 250000 / 512, 1200);
+      EXPECT_EQ(cli("iq on 446018750 7"), "> 446018750,250000");
+      pass(600, 20);
+      EXPECT_EQ(field(1), 446018750);
+      EXPECT_EQ(field(2), 7);
+      EXPECT_TRUE(there("446.01875"));
+      if (!lit()) { power(200); pass(1000, 20); }
+      shot((pre + "-on").c_str());
+      EXPECT_EQ(cli("iq test").substr(0, 5), "Error") << "not in the middle of it";
+      pass(12000, 50);
+      EXPECT_EQ(field(0), 0) << "the program went without a word";
+      EXPECT_TRUE(there(polish ? "Czeka na komputer" : "Waiting for the computer"));
+      EXPECT_EQ(cli("iq on 100300000"), "> 100300000,250000");
+      pass(600, 20);
+      EXPECT_EQ(cli("iq off"), "OK");
+      EXPECT_EQ(field(0), 0);
+      EXPECT_EQ(cli("iq on 100300000"), "> 100300000,250000");
+      pass(600, 20);
+      if (!lit()) power(200);
+      key(RETURN);
+      EXPECT_EQ(screen(), "receiver") << "taken back on the device";
+      pass(600, 20);
+      EXPECT_EQ(field(0), 0);
       sim_sdr(0);
     });
   }

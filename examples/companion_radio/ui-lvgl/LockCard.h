@@ -204,6 +204,10 @@ bool UITask::lockCardNow(void* out) {
       int k = textfit::fmt(w.sub, sizeof(w.sub), "%s%s%s", r.trouble == air::DISTRESS ? TR("Calls for help") : r.trouble == air::MEDICAL ? TR("Needs a doctor") : kindName(r.kind), a[0] ? ", " : "", a);
       if (n > 1 && !w.alarm) textfit::fmt(w.sub + k, sizeof(w.sub) - k, "  +%d", n - 1);
     }
+  } else if (_screen == SCR_USB_RX) {
+    w.icon = LV_SYMBOL_USB;
+    snprintf(w.main, sizeof(w.main), "%s MHz", tuner::fmtMhz(a, sizeof(a), tuner::s_cfg.hz, 3));
+    textfit::copy(w.sub, sizeof(w.sub), TR("SDR over USB"));
   } else return false;
   if (failed) textfit::copy(w.sub, sizeof(w.sub), TR("The receiver doesn't answer"));
   return true;

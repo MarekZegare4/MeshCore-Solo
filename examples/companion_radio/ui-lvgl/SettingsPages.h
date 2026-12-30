@@ -491,6 +491,9 @@ bool UITask::cliCommand(const char* command, char* reply, int n) {
 #ifdef SOLO_TEST_HOOKS
   if (testCommand(command, reply, n)) return true;   // TestCommands.h
 #endif
+#if HAS_SDR
+  if (iqCommand(command, reply, n)) return true;   // UsbRxScreen.h
+#endif
   if (!settingscli::handle(*_core, command, reply, n)) return false;
   // The open page shows the new value; a read ("get", "keys") changes nothing.
   if (_screen == SCR_SETTINGS_NAV && !strncmp(command, "set ", 4)) rebuildSchemaSettings();

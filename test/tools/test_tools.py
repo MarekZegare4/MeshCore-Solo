@@ -16,6 +16,7 @@ import pty
 import re
 import select
 import shutil
+import socket
 import struct
 import subprocess
 import sys
@@ -24,6 +25,9 @@ import termios
 import time
 import types
 import unittest
+import urllib.error
+import urllib.request
+import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
@@ -36,6 +40,8 @@ import companion
 import config
 import draw
 import image
+import radio
+import radiopage
 import route
 import screenshot
 import sim
@@ -883,7 +889,7 @@ class Menus(ToolsTest):
         t.wait("Q quit")
         self.assertNotIn("Próba", t.text)
         t.choose("Try a device")
-        t.keys("up", "up", "up", "up", "enter")
+        t.keys("up", "up", "up", "up", "up", "enter")
         t.wait("■ Próba", 60)   # as it was left
         t.keys("q")
         t.choose("Try a device")
@@ -1049,6 +1055,198 @@ class Parts(unittest.TestCase):
         self.assertEqual(out[0].split(), ["▌", "Ania"])
         self.assertTrue(all(draw.width(s) <= 40 for s in out), out)
         self.assertRegex(out[-1], r"^ {10,}repeated ✓ ▐$")
+
+
+def block(number, hz=100_000_000, shift=2, gap=False, data=None):
+    return radio.HEAD.pack(0x3E, radio.SIZE - 3, 0x7A, shift | (0x80 if gap else 0), number, hz) + (data or bytes(range(256)) * 4)
+
+
+class Samples(unittest.TestCase):
+    """The receiver's samples on their way: taken apart, scaled, heard."""
+
+    def test_taken_apart(self):
+        reply = b">\x04\x00\x1dabc"
+        line = b"log text\r\n" + block(1) + reply + block(2, shift=8, gap=True) + block(3)
+        for cut in (1, 7, 1000, len(line)):   # however it comes
+            sp, got = radio.Splitter(), []
+            for i in range(0, len(line), cut):
+                got += sp.feed(line[i:i + cut])
+            self.assertEqual([x if isinstance(x, bytes) else (x.number, x.shift, x.gap, x.hz) for x in got],
+                             [(1, 2, False, 100_000_000), b"\x1dabc", (2, 8, True, 100_000_000), (3, 2, False, 100_000_000)])
+            self.assertEqual(got[0].data, bytes(range(256)) * 4)
+
+    def test_bytes_lost(self):
+        sp = radio.Splitter()
+        got = sp.feed(block(1) + block(2)[:500] + block(3) + block(4)[300:] + block(5) + b">\x03\x00\x1dok" + block(6))
+        self.assertEqual([x if isinstance(x, bytes) else x.number for x in got if isinstance(x, bytes) or x.number in range(1, 7)], [1, 3, 5, b"\x1dok", 6])
+
+    def test_one_scale_for_all(self):
+        sc = radio.Scale()
+        b = lambda shift, hz=1: radio.Block(shift, False, 0, hz, bytes([0, 64, 192, 127]) * 256)
+        self.assertEqual(sc.bytes(b(2))[:4], bytes([128, 192, 64, 255]))
+        self.assertEqual(sc.bytes(b(4))[:4], bytes([128, 192, 64, 255]))   # louder: up at once
+        self.assertEqual(sc.bytes(b(2))[:4], bytes([128, 144, 112, 160]))  # the quiet one keeps its proportion
+        self.assertEqual(sc.bytes(b(2, hz=2))[:4], bytes([128, 192, 64, 255]))
+        sc.bytes(b(6, hz=2))
+        for _ in range(2 * sc.HOLD):
+            last = sc.bytes(b(2, hz=2))
+        self.assertEqual(last[:4], bytes([128, 192, 64, 255]))   # and down again after a while
+
+    def test_frequencies(self):
+        for s, hz in (("100.3", 100_300_000), ("100,3", 100_300_000), ("446006.25k", 446_006_250), ("145.5 MHz", 145_500_000), ("433920000", 433_920_000)):
+            self.assertEqual(radio.mhz(s), hz)
+        for s in ("", "x", "50", "1090", "1.2.3"):
+            with self.assertRaises(ValueError):
+                radio.mhz(s)
+
+    @unittest.skipUnless(shutil.which("node"), "no node")
+    def test_heard(self):
+        """The page's own arithmetic: a 1 kHz tone sent each way comes out as 1 kHz, in the middle and beside it."""
+        js = radiopage.DSP + """
+        const out = {};
+        for (const [mode, off, dev] of [["wfm", 0, 60000], ["nfm", 0, 3000], ["nfm", -80000, 3000], ["am", 45000, 0]]) {
+          const d = new Demod(mode, off), s = new Spectrum(5), pcm = [];
+          let ph = 0, db = null;
+          for (let b = 0, t = 0; b < 480; b++) {
+            const iq = new Float32Array(2 * PAIRS);
+            for (let i = 0; i < PAIRS; i++, t++) {
+              const tone = Math.sin(2 * Math.PI * 1000 * t / RATE), a = 0.1 * (dev ? 1 : 1 + 0.5 * tone);
+              ph += 2 * Math.PI * (off + dev * tone) / RATE;
+              iq[2 * i] = a * Math.cos(ph) + 1e-4 * (Math.random() - 0.5); iq[2 * i + 1] = a * Math.sin(ph) + 1e-4 * (Math.random() - 0.5);
+            }
+            db = s.push(iq) || db;
+            pcm.push(...d.run(iq));
+          }
+          const tail = pcm.slice(-Math.floor(d.rate / 2)), at = (hz) => { let c = 0, q = 0; tail.forEach((v, i) => { c += v * Math.cos(2 * Math.PI * hz * i / d.rate); q += v * Math.sin(2 * Math.PI * hz * i / d.rate); }); return 2 * Math.hypot(c, q) / tail.length; };
+          const all = Math.sqrt(2 * tail.reduce((a, v) => a + v * v, 0) / tail.length);
+          out[mode + off] = { rate: pcm.length / (480 * PAIRS / RATE), tone: at(1000), all, off: (db.indexOf(Math.max(...db)) - BINS / 2) / BINS * RATE, above: above(db, off, 10000), beside: above(db, off ? 0 : 60000, 5000) };
+        }
+        console.log(JSON.stringify(out));"""
+        got = json.loads(subprocess.run(["node", "-"], input=js, capture_output=True, text=True, check=True, timeout=60).stdout)
+        for name, rate, loud, off in (("wfm0", 50000, 0.65, 0), ("nfm0", 31250, 0.33, 0), ("nfm-80000", 31250, 0.33, -80000), ("am45000", 31250, 0.35, 45000)):
+            g = got[name]
+            self.assertAlmostEqual(g["rate"], rate, delta=60, msg=name)
+            self.assertAlmostEqual(g["tone"], loud, delta=0.06, msg=name)
+            self.assertLess(g["all"], g["tone"] * 1.03, name)   # that and nothing else
+            self.assertLess(abs(g["off"] - off), 62000 if name == "wfm0" else 3500, name)
+            self.assertGreater(g["above"], 20, name)
+            if name != "wfm0":
+                self.assertLess(g["beside"], 5, name)
+
+
+class Receiver(ToolsTest):
+    """The MeshPager X2's receiver on the computer (radio.py), its samples made up by the simulator."""
+
+    def x2(self):
+        return self.device(program=ROOT / ".pio/build/sim_device_l2/program", env={"SIM_BOARD": "x2"})
+
+    def ask(self, d, cmd):
+        with companion.Companion(d.port) as dev:
+            return companion.Cli(dev).run(cmd)
+
+    def until(self, true, what, timeout=10):
+        end = time.time() + timeout
+        while time.time() < end:
+            if got := true():
+                return got
+            time.sleep(0.05)
+        self.fail(what)
+
+    def test_a_radio(self):
+        d = self.x2()
+        dev, _ = companion.connect(d.port)
+        with dev:
+            st = radio.Station(dev, "X2", 100_300_000, port=0)
+            try:
+                url = st.page.url
+                get = lambda what, post=None: urllib.request.urlopen(urllib.request.Request(url + what, None if post is None else json.dumps(post).encode()), timeout=5).read()
+                self.assertIn(b"<title>Solo radio</title>", get(""))
+                with urllib.request.urlopen(url + "iq", timeout=5) as r:   # as the page takes them
+                    seen = [struct.unpack("<BBHI", r.read(1032)[:8]) for _ in range(200)]
+                self.assertEqual({x[3] for x in seen}, {100_300_000})
+                self.assertEqual([x[2] - seen[0][2] & 0xFFFF for x in seen], list(range(200)))
+
+                self.assertEqual(json.loads(get("tune", {"hz": 145_470_000}))["hz"], 145_470_000)
+                self.until(lambda: self.hz(st) == 145_470_000, "never tuned")
+                for bad in (("tune", {"hz": "x"}), ("record", {}), ("else", {}), ("tune", [])):
+                    with self.assertRaises(urllib.error.HTTPError):
+                        get(*bad)
+                for other in (f"http://127.0.0.1:{st.page.port}/", f"http://127.0.0.1:{st.page.port}/x/state", url.replace("127.0.0.1", "localhost")):
+                    with self.assertRaises(urllib.error.HTTPError):   # another page in the same browser
+                        urllib.request.urlopen(other, timeout=5)
+
+                with socket.create_connection(("127.0.0.1", st.rtl.port), 5) as s:   # as SDR++ does
+                    self.assertEqual(s.recv(12, socket.MSG_WAITALL), b"RTL0" + struct.pack(">II", 5, 29))
+                    for what, v in ((0x02, 2_400_000), (0x01, 446_000_000), (0x03, 1), (0x0D, 28)):
+                        s.sendall(struct.pack(">BI", what, v))
+                    since = time.time()
+                    n = 0
+                    while time.time() - since < 2:
+                        n += len(s.recv(65536))
+                    self.assertAlmostEqual(n / 2, 500_000, delta=100_000)
+                    self.until(lambda: (self.hz(st), st.radio.gain) == (446_000_000, 13), "SDR++ didn't tune it")
+                    self.assertRegex("\n".join(st.lines()), "446.000 MHz, gain 13[^$]*connected. It asks for 2.4 MHz")
+                self.until(lambda: not st.rtl.client, "still connected")
+
+                st.radio._ask("iq off")   # Back on the device
+                self.until(lambda: not st.radio.on, "never noticed")
+                self.assertIn("The device stopped it", json.loads(get("state"))["error"])
+                get("tune", {})
+                self.until(lambda: st.radio.on and not st.radio.error, "never came back")
+            finally:
+                st.close()
+            self.assertEqual(st.radio.gaps, 0)
+            self.assertRegex(companion.Cli(dev).run("iq"), "^> 0,")   # the port as it was, the device stopped
+            self.assertTrue(companion.Cli(dev).get("get radio"))
+
+    def hz(self, st):
+        with radio.Tap(st.radio) as tap:
+            got = tap.get(1)
+        return got and got[-1].hz
+
+    def test_recorded(self):
+        d = self.x2()
+        f = self.tmp / "a.wav"
+        out = self.ok("radio", "446.0", "--record", str(f), "--seconds", "1.5", port=d.port)
+        self.assertIn("without a gap", out)
+        with wave.open(str(f)) as w:
+            self.assertEqual(w.getparams()[:3], (2, 2, 250_000))
+            self.assertAlmostEqual(w.getnframes() / 250_000, 1.5, delta=0.3)
+            self.assertGreater(max(struct.unpack("<2000h", w.readframes(1000))), 20)
+        self.refused("85 to 960 MHz", "radio", "50", port=d.port)
+        self.refused("Can't write", "radio", "--record", str(self.tmp / "no/a.wav"), port=d.port)
+
+    def test_the_program_killed(self):
+        """What it left coming on the port is passed over; ten seconds on, the device stops."""
+        d = self.x2()
+        p = subprocess.Popen([sys.executable, SOLO, "--port", d.port, "radio", "--no-browser", "--rtl-tcp", "0"], stdout=subprocess.PIPE, text=True)
+        self.assertIn("http://127.0.0.1:", p.stdout.readline())
+        time.sleep(1)
+        p.kill()
+        p.wait()
+        p.stdout.close()
+        self.assertRegex(self.ask(d, "iq"), "^> 1,")
+        self.assertEqual(self.ask(d, "iq off"), "OK")
+
+    def test_a_device_without_it(self):
+        self.refused("only the MeshPager X2", "radio", port=self.device().port)
+
+    def test_from_the_menus(self):
+        d = self.x2()
+        t = Terminal("--port", d.port, cwd=self.tmp, env={"BROWSER": "true"})
+        self.addCleanup(t.close)
+        t.wait("Settings +every")
+        t.choose("Radio")
+        t.wait("http://127.0.0.1:")
+        t.keys("r")
+        t.wait("Recording [1-9]")
+        t.keys("r")
+        t.wait("Recorded")
+        t.keys("esc")
+        t.wait("Q quit")
+        self.assertEqual(len(list(self.tmp.glob("solo_*Hz_IQ.wav"))), 1)
+        t.choose("Clock")
+        t.wait("Set the time from")
 
 
 class Drawn(unittest.TestCase):

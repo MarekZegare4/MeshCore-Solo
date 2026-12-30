@@ -115,6 +115,41 @@ static float at(uint32_t lo, float per, int c) {   // dB over the noise in a col
   }
   return top;
 }
+
+// RAW: the samples themselves. A station plays a slow run of notes, a talker
+// hums, the amateur one's carrier is bare; the noise is everywhere.
+static float sine(float turns) {
+  static float t[1024];
+  if (t[256] == 0) for (int i = 0; i < 1024; i++) t[i] = sinf(2 * (float)M_PI * i / 1024);
+  return t[(int)((turns - floorf(turns)) * 1024) & 1023];
+}
+static void samples(int16_t* iq, int n) {
+  static const float NOTES[] = { 262, 330, 392, 523, 392, 330 };
+  static uint64_t at = 0;                // since the start, in samples
+  struct Voice { float turns, sound; };
+  static Voice v[sizeof(ON_AIR) / sizeof(ON_AIR[0])];
+  static float x[2 * IqPack::PAIRS];
+  for (int i = 0; i < 2 * n; i++) x[i] = 40 * (noise() + noise() + noise() - 1.5f);
+  for (size_t k = 0; k < sizeof(ON_AIR) / sizeof(ON_AIR[0]); k++) {
+    const Tx& t = ON_AIR[k];
+    const float off = ((float)t.hz - (float)s_cfg.hz) / RATE;
+    if (fabsf(off) > 0.5f || !on(t)) continue;
+    const float loud = 6 * powf(10, t.snr / 20.0f), pitch = (t.name ? NOTES[(at / (RATE / 3) + k) % 6] : 180 + 40 * k) / RATE;
+    const float swing = t.hz == 145600000 ? 0 : (t.name ? 50000.0f : t.width >= 30000 ? 10000.0f : 2200.0f) / RATE;
+    const bool am = t.hz == 121500000;
+    for (int i = 0; i < n; i++) {
+      v[k].sound += pitch;
+      const float s = sine(v[k].sound), a = am ? loud * (1 + 0.6f * s) : loud;
+      v[k].turns += off + (am ? 0 : swing * s);
+      x[2 * i] += a * sine(v[k].turns + 0.25f);
+      x[2 * i + 1] += a * sine(v[k].turns);
+    }
+    v[k].turns -= floorf(v[k].turns);
+    v[k].sound -= floorf(v[k].sound);
+  }
+  at += n;
+  for (int i = 0; i < 2 * n; i++) iq[i] = (int16_t)(x[i] > 32767 ? 32767 : x[i] < -32768 ? -32768 : x[i]);
+}
 }  // namespace fake
 
 struct Receiver::Work {};
@@ -131,6 +166,19 @@ inline void Receiver::scan() { fake::s_scan_ms = millis() | 1; _state = SCANNING
 inline uint32_t Receiver::spectrum(float* db) {
   using namespace fake;
   const uint32_t now = millis();
+  if (s_cfg.mode == RAW && _state == LISTENING) {   // what the receiver's task does on a board: all that is due
+    static uint32_t from = 0;
+    static uint64_t given = 0;
+    if (from != s_air_ms) { from = s_air_ms; given = 0; }
+    uint64_t due = (int32_t)(now - from) < 0 ? 0 : (uint64_t)(now - from) * (RATE / 1000);   // (s_air_ms is odd: it may be a millisecond ahead)
+    if (due > given + RATE / 4) { given = due - RATE / 4; _stats.late++; }
+    for (; given + IqPack::PAIRS <= due; given += IqPack::PAIRS) {
+      static int16_t iq[2 * IqPack::PAIRS];
+      static uint8_t frame[IqPack::SIZE];
+      samples(iq, IqPack::PAIRS);
+      raw(iq, s_cfg.hz, frame);
+    }
+  }
   if (_state == SCANNING) {
     _progress = (int)((now - s_scan_ms) * 100 / SCAN_MS);
     if (now - s_scan_ms >= SCAN_MS) {

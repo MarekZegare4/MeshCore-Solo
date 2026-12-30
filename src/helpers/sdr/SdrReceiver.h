@@ -10,6 +10,7 @@
 // SdrReceiver.cpp is the real one; the simulator has made-up air (SdrFake.h).
 #include "SdrDsp.h"
 #include "Rs41.h"
+#include "IqPack.h"
 #include <helpers/air/AirTraffic.h>
 #if defined(ESP32)
 extern "C" {
@@ -78,11 +79,13 @@ public:
   void rds(char name[9], char text[65]);
   uint32_t sonde(Sonde& out);          // mode RS41: how many frames came, and the last one
   bool aircraft(air::Report& out, float& rssi);   // mode AIR: one more packet, on every pass of the loop
+  // Mode RAW: where the frames go (IqUsb.h), from the receiver's own task; false: it didn't take one.
+  void rawTo(bool (*out)(const uint8_t* frame, size_t n)) { _raw = out; }
   int stations(Station* out, int max); // the last scan's, by frequency
   void known(const Station* s, int n); // ... or one's before this start
   int audio(int16_t* out, int n);      // for the player (genericBuzzer::stream)
 
-  struct Stats { uint32_t lost, late; uint16_t sweep_ms; uint8_t load; int err; };
+  struct Stats { uint32_t lost, late, sent, cut; uint16_t sweep_ms; uint8_t load; int err; };
   Stats stats() const { return _stats; }
 
   // The tasks' own, and what they report.
@@ -97,6 +100,12 @@ public:
   void markError(int e) { _stats.err = e; }
   void countLost() { _stats.lost++; }
   void countLate() { _stats.late++; }
+  // RAW's next block; a gap before it said when any was lost on the way here.
+  void raw(const int16_t* iq, uint32_t hz, uint8_t* frame) {
+    const uint32_t missing = _stats.lost + _stats.late + _stats.cut;
+    IqPack::pack(iq, hz, _number++, missing != _missing, frame);
+    if (_raw && _raw(frame, IqPack::SIZE)) { _stats.sent++; _missing = missing; } else _stats.cut++;
+  }
 private:
   volatile State _state = OFF;
   volatile int _progress = 0;
@@ -104,6 +113,9 @@ private:
   volatile bool _open = true, _pilot = false;
   Stats _stats = {};
   Work* _w = nullptr;
+  bool (*_raw)(const uint8_t*, size_t) = nullptr;
+  uint16_t _number = 0;
+  uint32_t _missing = 0;
   volatile bool _starting = false, _started = false;
   static void startTask(void* arg);
   bool _adsl = true;

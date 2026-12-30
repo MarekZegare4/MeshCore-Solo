@@ -46,6 +46,7 @@ struct Balloon {                       // RS41's share, in PSRAM but for the rec
 };
 
 struct Slow {                          // in PSRAM
+  uint8_t frame[IqPack::SIZE];         // RAW's
   float bins[Spectrum::N];
   // Results
   float cols[Receiver::COLS];
@@ -278,7 +279,8 @@ static void work(void* arg) {
   Work* w = (Work*)arg;
   uint32_t gen = 0;
   int chunk = 0, squelch = 0;
-  bool balloon = false;
+  bool balloon = false, raw = false;
+  uint32_t hz = 0;
   float power = 0;                       // the sound's, since the last picture
   int sounds = 0;
   uint32_t busy_us = 0, since = micros();
@@ -296,7 +298,10 @@ static void work(void* arg) {
       w->balloon->frames = 0;
       xSemaphoreGive(w->lock);
       balloon = c.mode == RS41;
-      if (balloon) w->rs41->begin(w->balloon->keep);
+      raw = c.mode == RAW;
+      hz = c.hz;
+      if (raw) {}
+      else if (balloon) w->rs41->begin(w->balloon->keep);
       else w->demod->begin(c.mode);
       squelch = c.mode == NFM || c.mode == AM ? c.squelch : 0;
       w->demod->squelch(squelch == 0);
@@ -308,8 +313,9 @@ static void work(void* arg) {
     const int16_t* src = w->ring + at * BLOCK * 2;
     for (int i = 0; i < BLOCK; i += CHUNK) {
       memcpy(w->iq, src + i * 2, sizeof(w->iq));
-      const bool wide = !balloon && w->demod->mode() == WFM;
-      if (balloon) { if (const int len = w->rs41->run(w->iq, CHUNK, w->balloon->frame)) sondeFrame(w, len); }
+      const bool wide = !balloon && !raw && w->demod->mode() == WFM;
+      if (raw) w->r->raw(w->iq, hz, w->slow->frame);
+      else if (balloon) { if (const int len = w->rs41->run(w->iq, CHUNK, w->balloon->frame)) sondeFrame(w, len); }
       else {
         const int fill = (int)(w->ahead - w->atail);
         float t = (fill - CUSHION) / (float)CUSHION;
@@ -320,15 +326,18 @@ static void work(void* arg) {
         for (int k = 0; k < n && (int)(w->ahead - w->atail) < AUDIO; k++) { w->audio[w->ahead % AUDIO] = w->pcm[k]; w->ahead = w->ahead + 1; }
         if (wide) w->rds->run(w->mpx, CHUNK);
       }
-      if (chunk % 3 == 0) w->fft->add(w->iq);
-      if (++chunk < 24) continue;           // ~20 pictures a second
+      // ~20 pictures a second. RAW: 5, as many as its screen draws -- the blocks
+      // go out by this task's hand, 488 a second of the 600 the port can take.
+      const int slower = raw ? 4 : 1;
+      if (chunk % (3 * slower) == 0) w->fft->add(w->iq);
+      if (++chunk < 24 * slower) continue;
       chunk = 0;
       w->r->markLevel(sounds ? sqrtf(power / sounds) / 32768 : 0);
       power = sounds = 0;
       w->fft->take(w->slow->bins);
       if (!wide && s_shaped) for (int b = 0; b < Spectrum::N; b++) w->slow->bins[b] -= s_shape[b];   // or noise alone would be 13 dB "over the noise"
       columns(w->slow->bins, cols);
-      const float snr = snrDb(w->slow->bins, halfWidth(balloon ? RS41 : w->demod->mode()));
+      const float snr = snrDb(w->slow->bins, halfWidth(raw ? RAW : balloon ? RS41 : w->demod->mode()));
       if (squelch) {
         const bool open = snr > (w->r->open() ? squelch - 2 : squelch);
         w->demod->squelch(open);
@@ -598,7 +607,7 @@ static void read(void* arg) {
       e = sweep(w, c, seq);
     } else {
       e = 0;
-      if (c.mode != WFM && !s_shaped) {
+      if (c.mode != WFM && c.mode != RAW && !s_shaped) {
         while (w->tail != w->head && !w->quit) vTaskDelay(1);
         e = learnShape(w);
       }

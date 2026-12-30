@@ -17,6 +17,7 @@ import shlex
 import struct
 import sys
 import time
+import webbrowser
 from argparse import Namespace
 from datetime import datetime
 from pathlib import Path
@@ -27,6 +28,7 @@ import config
 import draw
 import langpack
 import place
+import radio
 import route
 import say
 import screenshot
@@ -388,6 +390,7 @@ class App(Views):
             ("Routes", "to follow on the device", "routes"), ("Waypoints", "", "waypoints"),
             "Backup", ("Save a backup", "the whole device to a file", "backup"), ("Restore a backup", "all of it or a part", "restore"),
             "Look inside", ("Live screen", "and its keys, from here", "live"), ("Console", "its commands", "console"),
+            ("Radio", "MeshPager X2: its receiver, in the browser", "radio"),
             "Without a device", ("Try a device", "the firmware, simulated here", "try_device"), ("Open a GPX", "drawn, edited, sent", "gpx")]
     ALONE = ("gpx", "try_device")   # no device needed
 
@@ -1135,6 +1138,30 @@ class App(Views):
                 text = ""
             elif isinstance(k, str) and len(k) == 1:
                 text += k
+
+    def radio(self):
+        self.draw("Radio", ["", "  " + paint("Starting the receiver", DIM)], [("", "please wait")])
+        station = radio.Station(self.dev, self.info["board"])
+        try:
+            webbrowser.open(station.page.url)
+            while not station.radio.gone:
+                cols, _ = self.body_size()
+                rec = station.page.rec
+                going = bool(rec and rec.going)
+                sdr = f"SDR++, GQRX, SDR#: source rtl_tcp, 127.0.0.1, port {station.rtl.port}, sample rate 250 kHz." if station.rtl else station.rtl_error
+                text = ["The radio is open in the browser: " + station.page.url, "", sdr, "", "The mesh waits meanwhile; back here gives it its radio again.", "", *station.lines()]
+                self.draw("Radio", ["", *("  " + s for t in text for s in wrap(t, cols - 4) or [""])],
+                          [("Enter", "open the page"), ("R", "stop recording" if going else "record I/Q"), ("Esc", "back")])
+                k = self.t.key(0.5)
+                if k == "enter":
+                    webbrowser.open(station.page.url)
+                elif k == "r":
+                    station.page.do("record", {"on": not going})
+                elif k in ("esc", "q"):
+                    return
+            raise station.radio.gone
+        finally:
+            station.close()
 
 
 # ── Small things ──────────────────────────────────────────────────────────────

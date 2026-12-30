@@ -325,7 +325,7 @@ static void sdrSleepOption(lv_obj_t* body) {
   textfit::fmt(opts, sizeof(opts), "%s\n15 min\n30 min\n60 min", TR("Off"));
   sdrOption(body, opts, tuner::s_sleep, TR("Sleep timer"), fmview::onSleepTimer);
 }
-static void sdrPaused(lv_obj_t* row) { label(row, i18n::Join(UI_SYMBOL_RADIO "  ", TR("Mesh paused")), THEME_FONT_SMALL, theme::TEXT_MUTED); }
+static lv_obj_t* sdrPaused(lv_obj_t* row) { return label(row, i18n::Join(UI_SYMBOL_RADIO "  ", TR("Mesh paused")), THEME_FONT_SMALL, theme::TEXT_MUTED); }
 
 
 // What the GPS says the sea's level is over the ellipsoid here (some 40 m in

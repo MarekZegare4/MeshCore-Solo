@@ -406,6 +406,18 @@ It needs your position (GPS) for the radar. **It isn't a collision warning**,
 and an empty radar isn't an empty sky: FLARM's own protocol is encrypted and
 isn't read, and neither are the transponders of airliners (1090 MHz).
 
+**SDR over USB** lends the receiver to a computer: a radio with a waterfall in
+its browser, and a receiver for SDR++, GQRX, SDR# and the like. On the
+computer, with the cable in:
+
+```sh
+uv run solo.py radio 100.3
+```
+
+(also **Radio** in that program's menus; [how to get it](../../tools/README.md#solo-on-a-computer)).
+The device goes to this screen by itself, the computer does the tuning, and
+Back on the device ends it. [More about it](../../tools/README.md#a-radio-on-the-computer).
+
 **On the lock screen** a card says what the receiver hears: the station and its
 text, who was on the air last, how high the balloon is and when it lands, who
 flies nearest. With a PIN it is one line.

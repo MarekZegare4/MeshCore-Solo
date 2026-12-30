@@ -1,5 +1,6 @@
 #include "ArduinoSerialInterface.h"
 #include "StreamUtils.h"
+#include "SerialGate.h"
 
 // Worst-case time we'll let writeFrame() block waiting for the host to drain
 // the link, before giving up on the rest of the frame. See StreamUtils.h.
@@ -65,6 +66,7 @@ size_t ArduinoSerialInterface::writeFrame(const uint8_t src[], size_t len) {
   memcpy(buf + 3, src, len);
   const size_t total = 3 + len;
 
+  SerialGate gate;   // whole, not in the middle of the receiver's samples
   // One deadline for the whole frame, so a stalled host costs at most
   // SERIAL_WRITE_TIMEOUT_MS. See StreamUtils.h.
   uint32_t deadline = millis() + SERIAL_WRITE_TIMEOUT_MS;

@@ -1,6 +1,6 @@
 #pragma once
 // Home > Receiver: everything the LR2021 can listen to besides the mesh
-// (SdrScreen.h, ScanScreen.h, SondeScreen.h, AirScreen.h) under one app, as
+// (SdrScreen.h, ScanScreen.h, SondeScreen.h, AirScreen.h, UsbRxScreen.h) under one app, as
 // tiles like Home's own. Back from any of them comes here, onto its tile.
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp after HomeScreen.h.
@@ -24,6 +24,7 @@ void UITask::showReceiver() {
     { UI_SYMBOL_DISH,  TRN("Scanner"),          onOpenScan },
     { UI_SYMBOL_CHUTE, TRN("Weather balloons"), onOpenSonde },
     { UI_SYMBOL_PLANE, TRN("Air traffic"),      onOpenAir },
+    { LV_SYMBOL_USB,   TRN("SDR over USB"),     onOpenUsbRx },
   };
   for (const auto& t : TILES) lv_obj_set_height(homeTile(body, t.icon, i18n::tr(t.text), t.cb, 0), h);
 }

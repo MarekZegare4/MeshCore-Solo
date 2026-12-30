@@ -527,6 +527,8 @@ public:
   void showSonde();        // SondeScreen.h
   void showScan();         // ScanScreen.h
   void showAir();          // AirScreen.h
+  void showUsbRx();        // UsbRxScreen.h
+  bool iqCommand(const char* command, char* reply, int n);
   void airMap();
   void airGo();
   void sondeStep(int by);
@@ -580,7 +582,7 @@ public:
 #endif
 
 private:
-  enum Screen : uint8_t { SCR_HOME, SCR_CHATS, SCR_CONTACTS, SCR_THREAD, SCR_SETTINGS, SCR_NEARBY, SCR_NODE, SCR_MAP, SCR_WIFI, SCR_SETTINGS_NAV, SCR_CLOCK, SCR_RADIO, SCR_CHANNEL_EDIT, SCR_ADMIN, SCR_BOT, SCR_DIAG, SCR_COMPASS, SCR_SCOPES, SCR_REPEATER, SCR_MELODY, SCR_QUICK, SCR_ADMIN_PICK, SCR_OTA, SCR_STORAGE, SCR_GPS, SCR_BATT, SCR_ROUTE, SCR_ROUTE_PICK, SCR_GALLERY, SCR_SOS, SCR_BACKUP, SCR_COMPASS_CAL, SCR_FM, SCR_SPECTRUM, SCR_SONDE, SCR_SCAN, SCR_AIR, SCR_RECEIVER };
+  enum Screen : uint8_t { SCR_HOME, SCR_CHATS, SCR_CONTACTS, SCR_THREAD, SCR_SETTINGS, SCR_NEARBY, SCR_NODE, SCR_MAP, SCR_WIFI, SCR_SETTINGS_NAV, SCR_CLOCK, SCR_RADIO, SCR_CHANNEL_EDIT, SCR_ADMIN, SCR_BOT, SCR_DIAG, SCR_COMPASS, SCR_SCOPES, SCR_REPEATER, SCR_MELODY, SCR_QUICK, SCR_ADMIN_PICK, SCR_OTA, SCR_STORAGE, SCR_GPS, SCR_BATT, SCR_ROUTE, SCR_ROUTE_PICK, SCR_GALLERY, SCR_SOS, SCR_BACKUP, SCR_COMPASS_CAL, SCR_FM, SCR_SPECTRUM, SCR_SONDE, SCR_SCAN, SCR_AIR, SCR_USB_RX, SCR_RECEIVER };
 
   void buildStatusBar();
   void refreshStatusBar();
@@ -763,6 +765,8 @@ private:
   void scanTick();         // ScanScreen.h
   void scanKey(uint8_t key);
   void airTick();          // AirScreen.h
+  void usbRxTick();        // UsbRxScreen.h
+  bool usbRxAlive();
   void airShow();
   void airKey(uint8_t key);
   void airMarks();

@@ -84,7 +84,7 @@ RX power save is timed after [IoTThinks](https://github.com/IoTThinks)'
 [PowerSaving firmware](https://github.com/IoTThinks/MeshCore/tree/PowerSaving-v18)
 (see [RX power save](./developer/rx-power-save.md#credits)).
 
-The FM radio and the Spectrum read the LR2021's raw samples the way
+The FM radio, the Spectrum and SDR over USB read the LR2021's raw samples the way
 [lr2021-sdr](https://github.com/SAMS0N1TE/lr2021-sdr) by SAMS0N1TE found.
 The weather balloons' frames are read after
 [bazjo's description of the RS41](https://github.com/bazjo/RS41_Decoding).

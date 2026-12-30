@@ -161,6 +161,12 @@ class Companion:
                 del self._rx[:i]
                 if len(self._rx) >= 3:
                     n = self._rx[1] | (self._rx[2] << 8)
+                    if n == 1032 and self._rx[3:4] in (b"", b"\x7a"):   # a receiver's samples (radio.py), its program gone: passed over whole
+                        if len(self._rx) >= 3 + n:
+                            del self._rx[:3 + n]
+                        else:
+                            self._rx.extend(self.ser.read(max(1, self.ser.in_waiting)))
+                        continue
                     if n == 0 or n > 300:
                         del self._rx[:1]
                         continue

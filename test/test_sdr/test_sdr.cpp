@@ -2,6 +2,7 @@
 // a tone through each demodulator, a carrier in the spectrum, a station's name
 // through its RDS.
 #include <gtest/gtest.h>
+#include <helpers/sdr/IqPack.h>
 #include <helpers/sdr/SdrDsp.h>
 #include <functional>
 #include <memory>
@@ -78,6 +79,27 @@ struct RdsMaker {
 };
 
 }  // namespace
+
+// For a computer: 8 bits a sample and a shift for the block, within half a step of what they were.
+TEST(Sdr, PackedForAComputer) {
+  int16_t iq[2 * IqPack::PAIRS];
+  uint8_t f[IqPack::SIZE];
+  for (int top : { 0, 1, 90, 127, 128, 1000, 20000, 32767 }) {
+    for (int i = 0; i < 2 * IqPack::PAIRS; i++) iq[i] = (int16_t)lround(top * sin(i * 0.37));
+    iq[5] = (int16_t)-top;
+    iq[6] = (int16_t)(top == 32767 ? -32768 : top);
+    IqPack::pack(iq, 100300000, 0xABCD, top == 90, f);
+    ASSERT_EQ(f[0], '>');
+    ASSERT_EQ(f[1] | f[2] << 8, IqPack::SIZE - 3);
+    ASSERT_EQ(f[3], (int)IqPack::CODE);
+    EXPECT_EQ(f[4] & IqPack::GAP, top == 90 ? 0x80 : 0);
+    EXPECT_EQ(f[5] | f[6] << 8, 0xABCD);
+    EXPECT_EQ(f[7] | f[8] << 8 | f[9] << 16 | f[10] << 24, 100300000);
+    const int shift = f[4] & 15;
+    EXPECT_EQ(shift, top <= 127 ? 0 : top == 128 ? 1 : top == 1000 ? 3 : 8) << top;
+    for (int i = 0; i < 2 * IqPack::PAIRS; i++) ASSERT_LE(abs((int8_t)f[IqPack::HEAD + i] * (1 << shift) - iq[i]), shift ? 1 << shift : 0) << top << " at " << i;
+  }
+}
 
 TEST(Sdr, BroadcastFm) {
   Demod d;

@@ -1,8 +1,8 @@
 #pragma once
-// The receiver's screens (SdrScreen.h, SondeScreen.h, ScanScreen.h, AirScreen.h) from the loop: the radio
+// The receiver's screens (SdrScreen.h, SondeScreen.h, ScanScreen.h, AirScreen.h, UsbRxScreen.h) from the loop: the radio
 // borrowed and given back, what they show kept up, and their keys.
 //
-// Single-TU fragment: included by ui-lvgl/UITask.cpp after AirScreen.h.
+// Single-TU fragment: included by ui-lvgl/UITask.cpp after UsbRxScreen.h.
 
 #if HAS_SDR
 // ── Every pass of the loop ──────────────────────────────────────────────────
@@ -15,7 +15,7 @@ void UITask::sdrTick() {
   if (_screen != SCR_MAP && _screen != SCR_AIR) airview::s_map = false;
   const bool balloon = _screen == SCR_SONDE || sondeview::s_map;   // and on its map
   const bool aircraft = _screen == SCR_AIR || airview::s_map;
-  const bool here = _screen == SCR_FM || _screen == SCR_SPECTRUM || _screen == SCR_SCAN || balloon || aircraft;
+  const bool here = _screen == SCR_FM || _screen == SCR_SPECTRUM || _screen == SCR_SCAN || _screen == SCR_USB_RX || balloon || aircraft;
   const uint32_t now = millis();
   if (s_returning) {
     if (s_rx.starting()) return;
@@ -27,9 +27,10 @@ void UITask::sdrTick() {
     if (_screen == SCR_SPECTRUM || _screen == SCR_FM) ask(s_cfg);
   }
   if (!wanted()) return;
+  if (_screen == SCR_USB_RX && !usbRxAlive()) return;
   const bool sos = !_core->sos.idle();
   const bool timer = SLEEP_MIN[s_sleep] && now - s_key_ms > SLEEP_MIN[s_sleep] * 60000UL;
-  const bool unseen = _asleep && !balloon && !aircraft && _screen != SCR_SCAN && !audible() && !fmview::s_scanning;
+  const bool unseen = _asleep && !balloon && !aircraft && _screen != SCR_SCAN && _screen != SCR_USB_RX && !audible() && !fmview::s_scanning;
   if (!here || sos || timer || unseen) {   // nobody's listening, or there's something more urgent
     if (_screen == SCR_FM || fmview::s_loaded) { fmview::save(); }
     specview::save();
@@ -47,7 +48,7 @@ void UITask::sdrTick() {
       the_mesh.applyRadioPrefs();
       const int err = s_rx.stats().err;
       showToast(err == sdr::Receiver::NO_MEMORY ? TR("Not enough memory") : err ? TR("The receiver didn't start") : TR("The radio is busy"), 3000);
-      showReceiver();
+      if (_screen == SCR_USB_RX) usbrx::show(); else showReceiver();
       return;
     }
     s_on = true;
@@ -64,6 +65,7 @@ void UITask::sdrTick() {
   if (balloon) { sondeTick(); return; }
   if (aircraft) { airTick(); return; }
   if (_screen == SCR_SCAN) { scanTick(); return; }
+  if (_screen == SCR_USB_RX) { usbRxTick(); return; }
   if (_screen == SCR_FM) {
     using namespace fmview;
     if (!s_next.due(s_scanning ? 100 : 250)) return;
