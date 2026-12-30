@@ -23,6 +23,15 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
              locked() ? 1 : 0, _display && _display->isOn() ? "on" : "off", (unsigned)_toast_seq);
     return true;
   }
+#ifdef BUZZER_I2S
+  // "loud on|off": a test build's speaker stays off, whatever plays; this lets it be heard, from the next sound on.
+  if (!strcmp(command, "loud on") || !strcmp(command, "loud off")) {
+    extern bool g_test_loud;   // buzzer.cpp
+    g_test_loud = command[6] == 'n';
+    snprintf(reply, n, "OK");
+    return true;
+  }
+#endif
 #if HAS_SDR
   // The receiver (SdrScreen.h): "> <state>,<Hz>,<snr dB>,<pilot>,<load %>,<breaks>,<blocks late>,<sweep ms>,<error>,<stations>|<name>|<text>".
   // "sdr scan": the FM radio looks for stations.
@@ -168,6 +177,49 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
              (unsigned long)c.screens, (unsigned long)timers, (unsigned)lv_anim_count_running(), (unsigned long)(uptimeMillis() / 1000));
     return true;
   }
+#ifdef ESP32
+  // "blocks": what the internal RAM's heap holds, "> <bytes>,<blocks>,<of them under 512 bytes>,<their
+  // blocks>"; "blocks <from>": the largest of them as found then, four at a time, "<address> <bytes>
+  // <task whose stack it is, or the first word in it>" (addresses in hex).
+  if (!strcmp(command, "blocks") || !strncmp(command, "blocks ", 7)) {
+    struct Found { uint32_t at, size, word; };
+    struct All { Found top[96]; int n; uint32_t bytes, count, small, smalls; };
+    static PSRAM_BSS All all;
+    if (!command[6]) {
+      all.n = 0;
+      all.bytes = all.count = all.small = all.smalls = 0;
+      heap_caps_walk(MALLOC_CAP_INTERNAL, [](walker_heap_into_t, walker_block_info_t b, void* u) -> bool {   // nothing here may allocate
+        All* a = (All*)u;
+        if (!b.used) return true;
+        a->bytes += b.size; a->count++;
+        if (b.size < 512) { a->small += b.size; a->smalls++; return true; }
+        int i = a->n < 96 ? a->n++ : 96;
+        if (i == 96) { if (a->top[95].size >= b.size) return true; i = 95; }
+        for (; i > 0 && a->top[i - 1].size < b.size; i--) a->top[i] = a->top[i - 1];
+        const uint32_t* w = (const uint32_t*)b.ptr;
+        a->top[i] = { (uint32_t)b.ptr, (uint32_t)b.size, w[0] == 0xABBA1234 ? w[2] : w[0] };   // the heap's own mark and the length before it
+        return true;
+      }, &all);
+      snprintf(reply, n, "> %lu,%lu,%lu,%lu", (unsigned long)all.bytes, (unsigned long)all.count, (unsigned long)all.small, (unsigned long)all.smalls);
+      return true;
+    }
+    static PSRAM_BSS TaskStatus_t tasks[40];
+    const UBaseType_t tn = uxTaskGetSystemState(tasks, 40, NULL);
+    int o = snprintf(reply, n, ">");
+    for (int i = atoi(command + 7), end = i + 4; i >= 0 && i < end && i < all.n && o < (int)n; i++) {
+      const Found& f = all.top[i];
+      const char* who = nullptr;
+      for (UBaseType_t t = 0; t < tn; t++) {
+        const uint32_t base = (uint32_t)tasks[t].pxStackBase;
+        if (base >= f.at && base < f.at + f.size) who = tasks[t].pcTaskName;
+      }
+      char word[12];
+      snprintf(word, sizeof(word), "%lx", (unsigned long)f.word);
+      o += snprintf(reply + o, n - o, "%s%lx %lu %s", i % 4 ? "," : " ", (unsigned long)f.at, (unsigned long)f.size, who ? who : word);
+    }
+    return true;
+  }
+#endif
   // "thread": the open conversation's window (ThreadView.h): "> <skip>,<built>,<total>,<scroll
   // top>,<scroll bottom>,<bar shown>,<bar y>,<bar h>|<oldest built>|<the one at the view's top>|
   // <newest built>" (channel texts as filed, "Sender: body").

@@ -500,6 +500,13 @@ static void i2sStop()    { i2s_stop(I2S_PORT); }
 static void i2sRestart() { i2s_zero_dma_buffer(I2S_PORT); i2s_start(I2S_PORT); }
 #endif
 
+#ifdef SOLO_TEST_HOOKS
+bool g_test_loud = false;   // a test build plays everything, but not aloud ("loud on")
+static void ampOn() { if (g_test_loud) buzzerAmpPower(true); }
+#else
+static void ampOn() { buzzerAmpPower(true); }
+#endif
+
 bool genericBuzzer::_i2sBegin() {
   // i2s_driver_install() crashes in IDF's cleanup when its DMA allocation
   // fails (PR #3381 saw a boot loop): don't try without clear headroom.
@@ -667,7 +674,7 @@ void genericBuzzer::_start(const char* melody) {
   _req++;
   _task_playing = true;
   portEXIT_CRITICAL(&s_mux);
-  if (power_now) { buzzerAmpPower(true); s_amp_on_ms = millis(); }
+  if (power_now) { ampOn(); s_amp_on_ms = millis(); }
   _amp_off_at = millis() + AMP_LINGER_MS;
   xTaskNotifyGive((TaskHandle_t)_task);
 }
@@ -715,7 +722,7 @@ void genericBuzzer::loop() {
       _amp_pending = false; _amp_on = power = true;
     }
     portEXIT_CRITICAL(&s_mux);
-    if (power) { buzzerAmpPower(true); s_amp_on_ms = millis(); }
+    if (power) { ampOn(); s_amp_on_ms = millis(); }
   }
   if (!_amp_on) return;
   if (_task_playing) _amp_off_at = millis() + AMP_LINGER_MS;
