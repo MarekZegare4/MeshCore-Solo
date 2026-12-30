@@ -1291,6 +1291,18 @@ TEST(LvglKeysUi, Receiver) {
         EXPECT_TRUE(on(a[polish])) << "on the tile it was opened with";
       }
       shot((pre + "receiver-last").c_str());
+      sim_sdr(2);   // no memory: none that needs it opens, and it says why
+      for (const auto& a : APPS) {
+        const bool needs = strcmp(a[2], "air") && strcmp(a[2], "usbrx");
+        goTo(a[polish]);
+        const std::string was = split(hook("ui"), '|')[4];
+        key(OK);
+        EXPECT_EQ(screen(), needs ? "receiver" : a[2]);
+        EXPECT_EQ(split(hook("ui"), '|')[4] != was, needs) << a[2];
+        if (!strcmp(a[2], "fm")) shot((pre + "receiver-full").c_str());
+        if (!needs) key(RETURN);
+      }
+      sim_sdr(1);
       key(RETURN);
       EXPECT_EQ(screen(), "home");
       sim_sdr(0);

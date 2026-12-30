@@ -205,9 +205,10 @@ bool UITask::sondeFrom(int32_t& lat, int32_t& lon) const {
 
 void UITask::showSonde() {
   using namespace sondeview;
+  if (!sdrRoom()) return;
   if (!s_h) s_h = psramBuf<Heard>(MAX_HEARD);
   if (!s_pts) s_pts = psramBuf<lv_point_precise_t>(TRACK + 8);
-  if (!s_h || !s_pts) { showToast(TR("Not enough memory")); return; }
+  if (!s_h || !s_pts) { sdrStop(); showToast(TR("Not enough memory")); return; }
   const uint32_t now = millis();
   _screen = SCR_SONDE;
   s_map = false;

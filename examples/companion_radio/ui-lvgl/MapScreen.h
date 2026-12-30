@@ -57,6 +57,13 @@ static void applySettings() {
 }
 static const uint32_t     AVG_TILE_BYTES = 22 * 1024;   // OpenTopoMap-ish, for the size estimate
 
+// The decoded tiles' megabytes back to the heap (TileCache::release()), the one
+// on its way waited for: it takes ~130 ms. Not from the map itself.
+static bool giveBack() {
+  for (int i = 0; i < 50 && s_cache.decoding(); i++) delay(10);
+  return s_cache.release();
+}
+
 // Hand a tile to the decoder (on the other core); false while one is in flight.
 static bool loadTile(int z, int x, int y) { return s_cache.request(*s_provider, z, x, y); }
 

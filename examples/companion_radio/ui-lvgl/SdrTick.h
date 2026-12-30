@@ -40,10 +40,12 @@ void UITask::sdrTick() {
     return;
   }
   if (!s_on) {   // asked for: once no packet is on its way
-    if (!aircraft) lvport::dmaLend(true);   // its buffers and stacks are internal RAM
+    if (!aircraft) lvport::dmaLend(true);   // on again after the screen was off: sdrRoom() did it otherwise
+    if (!aircraft && _screen != SCR_MAP && !s_rx.reserve()) mapview::giveBack();
     if (!s_rx.begin(s_cfg)) {
       if (now - s_ask_ms < 5000 && !s_rx.stats().err) return;
       s_ask_ms = 0;
+      s_rx.unreserve();
       lvport::dmaLend(false);
       the_mesh.applyRadioPrefs();
       const int err = s_rx.stats().err;

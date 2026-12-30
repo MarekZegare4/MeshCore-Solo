@@ -80,8 +80,7 @@ static void scan() {
 static uint16_t* bigBuf(size_t n) {
 #if defined(ESP32)
   if (void* p = heap_caps_calloc(n, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)) return (uint16_t*)p;
-  for (int i = 0; i < 50 && mapview::s_cache.decoding(); i++) delay(10);   // a tile takes ~130 ms
-  if (!mapview::s_cache.release()) return nullptr;
+  if (!mapview::giveBack()) return nullptr;
   return (uint16_t*)heap_caps_calloc(n, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 #else
   return (uint16_t*)calloc(n, 2);

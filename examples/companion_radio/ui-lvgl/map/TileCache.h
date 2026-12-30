@@ -172,6 +172,8 @@ public:
     return true;
   }
 
+  int held() const { int n = 0; for (const Slot& s : _slots) n += s.px != nullptr; return n; }   // tiles in memory
+
   // The view about to be laid out: a slot looked up from here on (the tiles
   // on screen, their coarser stand-ins, the read-ahead ring) is not given up
   // for another tile while an older one can be.

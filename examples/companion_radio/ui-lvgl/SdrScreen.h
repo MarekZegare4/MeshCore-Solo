@@ -126,7 +126,7 @@ static void ask(const sdr::Config& c) {
 void UITask::sdrStop() {
   using namespace tuner;
   s_ask_ms = 0;
-  if (!s_on) { lvport::dmaLend(false); return; }
+  if (!s_on) { s_rx.unreserve(); lvport::dmaLend(false); return; }
   s_on = false;
 #if defined(BUZZER_I2S)
   if (_buzzer.isStreaming()) _buzzer.stop();
@@ -135,6 +135,24 @@ void UITask::sdrStop() {
   s_returning = true;
   lvport::dmaLend(false);
   lvport::cpuKeep(false);
+}
+
+// The memory for the receiver, before its screen opens: `samples` for all but
+// Air traffic, which has the chip's own modems. Short of it, the map's decoded
+// tiles go (megabytes, once it's been moved round; decoded again when it's next
+// open). False: there's none, which is said, and the screen isn't to open.
+bool UITask::sdrRoom(bool samples) {
+  using namespace tuner;
+  if (!samples || (s_on && s_cfg.mode != sdr::AIR)) return true;
+  lvport::dmaLend(true);   // its buffers and stacks are internal RAM
+  if (s_rx.reserve() || (mapview::giveBack() && s_rx.reserve())) return true;
+  lvport::dmaLend(false);
+#ifdef ESP32
+  crashlog::note("no room %u/%u KB", (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024, (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) / 1024);
+#endif
+  if (_screen != SCR_RECEIVER) showReceiver();   // the one before may have shown the tiles
+  showToast(TR("Not enough memory"), 3000);
+  return false;
 }
 
 // False: it didn't start, which only a restart cures.
@@ -397,6 +415,7 @@ static void onOpenSpectrum(lv_event_t*) { s_ui->showSpectrum(); }
 
 void UITask::showFm() {
   using namespace fmview;
+  if (!sdrRoom()) return;
   load();
   _screen = SCR_FM;
   lv_obj_t* body = newScreen(TR("FM radio"), true);
@@ -468,6 +487,7 @@ static uint8_t s_mode = sdr::NFM, s_step = 4, s_span = 1, s_sq = 0, s_gain = 0;
 static const int W = sdr::Receiver::COLS, PLOT_H = 72, FALL_H = 64, AXIS_H = 18;
 static uint16_t* s_px = nullptr;         // the plot and the waterfall under it, in one picture each
 static lv_image_dsc_t s_plot_dsc, s_fall_dsc;
+static lv_obj_t* s_box = nullptr;        // the screen they're on
 static PSRAM_BSS float s_db[W], s_mean[W];   // as it is, and over the last pictures
 static float s_floor = -100, s_high = 40;   // the noise, and what the plot shows over it, dB
 static uint32_t s_seq = 0;
@@ -664,9 +684,10 @@ static void onPeak(lv_event_t*)      { toPeak(W); }
 
 void UITask::showSpectrum() {
   using namespace specview;
+  if (!sdrRoom()) return;
   load();
   if (!s_px) s_px = (uint16_t*)lv_malloc(W * (PLOT_H + FALL_H) * 2);
-  if (!s_px) { showToast(TR("Not enough memory")); return; }
+  if (!s_px) { sdrStop(); showToast(TR("Not enough memory")); return; }
   _screen = SCR_SPECTRUM;
   lv_obj_t* body = newScreen(TR("Spectrum"), true);
   lv_obj_set_scrollable(body, false);
@@ -714,7 +735,15 @@ void UITask::showSpectrum() {
   s_sig = label(r, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
   sdrPaused(r);
   s_snd = label(r, "", THEME_FONT_SMALL, theme::TEXT);
-  lv_obj_add_event_cb(body, [](lv_event_t*) { s_freq = s_what = s_plot = s_fall = s_sig = s_snd = s_mode_c = s_step_c = nullptr; for (lv_obj_t*& l : s_axis) l = nullptr; }, LV_EVENT_DELETE, NULL);
+  s_box = body;
+  lv_obj_add_event_cb(body, [](lv_event_t* e) {
+    if (lv_event_get_target_obj(e) != s_box) return;   // the one before it, deleted once this is up
+    lv_image_cache_drop(&s_plot_dsc);
+    lv_image_cache_drop(&s_fall_dsc);
+    lv_free(s_px);
+    s_px = nullptr;
+    s_box = s_freq = s_what = s_plot = s_fall = s_sig = s_snd = s_mode_c = s_step_c = nullptr; for (lv_obj_t*& l : s_axis) l = nullptr;
+  }, LV_EVENT_DELETE, NULL);
   tuner::s_muted = false;
   retune(false);
 }

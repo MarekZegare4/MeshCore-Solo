@@ -171,6 +171,8 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "> %.1f", mapview::turn::s_deg);
     return true;
   }
+  // "map tiles": how many are decoded, in memory.
+  if (!strcmp(command, "map tiles")) { snprintf(reply, n, "> %d", mapview::s_cache.held()); return true; }
   // "map": where it looks and how close, "> <z>,<x>,<y>" (tiles).
   if (!strcmp(command, "map")) {
     snprintf(reply, n, "> %d,%.4f,%.4f", _map_z, _map_cx, _map_cy);
@@ -208,6 +210,25 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     return true;
   }
 #ifdef ESP32
+  // "hog psram|internal <KB>": takes memory until no free block of it is larger; "hog off" gives it back.
+  if (!strncmp(command, "hog ", 4)) {
+    static void* held[64];
+    static int held_n = 0;
+    char which[10];
+    unsigned kb = 0;
+    if (!strcmp(command + 4, "off")) { while (held_n) heap_caps_free(held[--held_n]); snprintf(reply, n, "OK"); return true; }
+    if (sscanf(command + 4, "%9s %u", which, &kb) != 2 || !kb) { snprintf(reply, n, "Error"); return true; }
+    const uint32_t caps = *which == 'p' ? MALLOC_CAP_SPIRAM : MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+    while (held_n < 64) {
+      const size_t big = heap_caps_get_largest_free_block(caps);
+      if (big <= kb * 1024) break;
+      void* p = heap_caps_malloc(LV_MAX(big - kb * 1024, (size_t)1024), caps);
+      if (!p) break;
+      held[held_n++] = p;
+    }
+    snprintf(reply, n, "> %u,%u", (unsigned)heap_caps_get_free_size(caps), (unsigned)heap_caps_get_largest_free_block(caps));
+    return true;
+  }
   // "blocks": what the internal RAM's heap holds, "> <bytes>,<blocks>,<of them under 512 bytes>,<their
   // blocks>"; "blocks <from>": the largest of them as found then, four at a time, "<address> <bytes>
   // <task whose stack it is, or the first word in it>" (addresses in hex).

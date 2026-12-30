@@ -2187,6 +2187,62 @@ def t_receiver(d, out):
     return f"sweep {sweep:.0f} ms, load {max(seen):.0f}%, noise floor {nf} dBm after"
 
 
+@test("receiver-room")
+def t_receiver_room(d, out):
+    """The receiver after a long look at the map: its tiles in memory and no
+    room for the samples beside them, so they go and every screen opens, each
+    leaving as much as it found. With no memory at all the screen doesn't
+    open: the Receiver stays, and says why."""
+    need_hooks(d)
+    if not d.knows("sdr"):
+        raise Skip("no receiver in this build")
+    screen = lambda: d.cli.get("ui").split("|")
+
+    def psram():
+        return int(d.cli.get("psram").split(",")[0])
+    try:
+        d.cli.run("screen on")
+        d.cli.run("idle map")
+        time.sleep(3)
+        d.cli.run("idle receiver")
+        time.sleep(1.5)
+        largest = int(d.cli.get("hog psram 200").split(",")[1])
+        check(largest <= 200 * 1024, f"{largest} bytes in one piece still")
+        tiles = int(d.cli.get("map tiles"))
+        if tiles >= 8:               # (none without a card)
+            d.cli.run("idle fm")
+            time.sleep(1)
+            check(screen()[0] == "fm", f"the radio didn't open, with {tiles} tiles to give back")
+            check(receiver_state(d)["state"] in (1, 3), "the radio didn't start")
+        d.cli.run("idle receiver")
+        time.sleep(1.5)
+        d.cli.run("hog psram 200")
+        for name in ("fm", "spectrum", "scan", "sonde"):
+            d.cli.run("screen on")
+            seq = screen()[4]
+            d.cli.run("idle " + name)
+            u = screen()
+            check(u[0] == "receiver", f"{name} opened with no memory for it")
+            check(u[4] != seq, f"{name}: nothing said why")
+        d.cli.run("hog off")
+        left = []
+        for _ in range(3):
+            for name in ("fm", "spectrum", "scan", "sonde", "air", "usbrx"):
+                d.cli.run("screen on")
+                d.cli.run("idle " + name)
+                check(screen()[0] == name, f"{name} didn't open")
+                time.sleep(0.5)
+                d.cli.run("idle receiver")
+            time.sleep(1.5)
+            left.append((internal_ram(d)[0], psram()))
+        check(left[0][0] - left[-1][0] < 2000 and left[0][1] - left[-1][1] < 20000, f"memory not given back: {left}")
+    finally:
+        d.cli.run("hog off")
+        d.cli.run("idle home")
+        time.sleep(4)                # the screen's buffers grow again
+    return f"{tiles} map tiles given back; {left[-1][0] // 1024} KB of internal RAM after 18 more"
+
+
 @test("trackback")
 def t_trackback(d, out):
     """A trail recorded on an L (400 m north, 200 m east), then Track back:
@@ -2926,6 +2982,11 @@ def t_thread_scroll(d, out):
     need_hooks(d)
     if not d.knows("thread") or not d.knows("chat 0"):
         raise Skip("no thread / chat hooks (not the L2)")
+    d.cli.run("screen on")
+    if d.cli.get("ui").split("|")[2] == "1" and d.knows("keys 0 10"):   # a locked X2 doesn't scroll
+        d.cli.run("keys 16 1400")
+        time.sleep(1.8)
+        check(d.cli.get("ui").split("|")[2] == "0", "still locked")
     slot, was = free_channel(d)
     total = 120
     try:

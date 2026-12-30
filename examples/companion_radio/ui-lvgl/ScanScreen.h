@@ -168,6 +168,7 @@ static void onOpenScan(lv_event_t*) { s_ui->showScan(); }
 
 void UITask::showScan() {
   using namespace scanview;
+  if (!sdrRoom()) return;
   tuner::stationsLoad();   // the volume
   load();
   _screen = SCR_SCAN;

@@ -261,7 +261,7 @@ static lv_obj_t* dot(uint8_t kind) {
 
 }  // namespace home
 #if HAS_SDR && defined(SIM_PLATFORM)
-extern "C" void sim_sdr(int on) { s_has_sdr = on != 0; home::s_order_loaded = false; }
+extern "C" void sim_sdr(int on) { s_has_sdr = on != 0; sdr::fake::s_full = on == 2; home::s_order_loaded = false; }   // 2: no memory for it
 #endif
 
 // What a Home tile (`w` wide) shows: the icon over the name, centred. A name

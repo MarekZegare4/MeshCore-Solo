@@ -60,6 +60,8 @@ class Receiver {
 public:
   static const int COLS = 320, STATIONS = 48, NO_MEMORY = 3000;   // the last one: an error
 
+  bool reserve();                      // all the memory it runs on (AIR needs none), kept till end() or unreserve(); false: no room
+  void unreserve();                    // ... not needed after all; nothing once it's begun
   bool begin(const Config& c);         // false: the radio is busy, or didn't start
   void end();                          // stopped; the chip starts for the mesh's driver, a third of a second, on a task
   bool starting() const { return _starting; }
@@ -113,6 +115,7 @@ private:
   volatile bool _open = true, _pilot = false;
   Stats _stats = {};
   Work* _w = nullptr;
+  Work* _kept = nullptr;               // reserve()'s, till begin()
   bool (*_raw)(const uint8_t*, size_t) = nullptr;
   uint16_t _number = 0;
   uint32_t _missing = 0;

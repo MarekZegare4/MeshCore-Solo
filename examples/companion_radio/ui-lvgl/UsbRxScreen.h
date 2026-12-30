@@ -162,6 +162,7 @@ bool UITask::iqCommand(const char* command, char* reply, int n) {
   if (hz < sdr::MIN_HZ || hz > sdr::MAX_HZ || gain > 13) { snprintf(reply, n, "Error: %lu to %lu Hz, gain 0 to 13", (unsigned long)sdr::MIN_HZ, (unsigned long)sdr::MAX_HZ); return true; }
   if (!_core->sos.idle()) { snprintf(reply, n, "Error: SOS is on"); return true; }
   if (_screen != SCR_USB_RX) { sdrStop(); showUsbRx(); }
+  if (!sdrRoom()) { snprintf(reply, n, "Error: not enough memory"); return true; }
   sdr::Config c;
   c.hz = hz;
   c.mode = sdr::RAW;

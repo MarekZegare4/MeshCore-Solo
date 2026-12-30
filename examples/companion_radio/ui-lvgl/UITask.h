@@ -578,6 +578,7 @@ public:
   void keepTrail();   // before the device goes off or restarts
   void ownWords();    // gathered for the words offered (Suggest.h)
 #if HAS_SDR
+  bool sdrRoom(bool samples = true);   // memory for them, before one opens
   void sdrStop();     // the receiver's screens give the radio back (SdrScreen.h)
 #endif
 

@@ -26,6 +26,7 @@ static uint32_t s_since = 0, s_scan_ms = 0, s_air_ms = 0;
 static Station s_found[Receiver::STATIONS];
 static int s_n = 0;
 static const uint32_t SCAN_MS = 1500;
+static bool s_full = false;   // no memory for it, in a test
 
 // One on its way up, the other on its way down, a frame a second.
 static uint32_t balloon(Sonde& out) {
@@ -154,6 +155,8 @@ static void samples(int16_t* iq, int n) {
 
 struct Receiver::Work {};
 
+inline bool Receiver::reserve() { return !fake::s_full; }
+inline void Receiver::unreserve() {}
 inline bool Receiver::begin(const Config& c) { static Work w; _w = &w; fake::s_air_ms = millis() | 1; set(c); return true; }
 inline void Receiver::end() { _w = nullptr; _state = OFF; }
 inline bool Receiver::giveBack() { return true; }

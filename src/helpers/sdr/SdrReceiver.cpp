@@ -94,6 +94,7 @@ struct Receiver::Work {
   int16_t pcm[CHUNK / 15 + 4];
 
   struct Slow* slow;
+  void* room[2];                       // reserve(): where the tasks' stacks will go
 };
 
 typedef Receiver::Work Work;
@@ -769,29 +770,19 @@ static void release(Work* w) {
   heap_caps_free(w->rs41);
   heap_caps_free(w->balloon);
   heap_caps_free(w->slow);
+  for (void* p : w->room) heap_caps_free(p);
   heap_caps_free(w);
 }
 
-bool Receiver::begin(const Config& c) {
-  if (_w || _air) { set(c); return true; }
-  if (_starting) return false;
-  if (c.mode == AIR) {
-    if (!air_chip_take()) return false;
-    _stats = {};
-    _air = true;
-    _adsl = c.adsl;
-    if (tuneAir(c)) return true;
-    end();
-    giveBack();
-    return false;
-  }
+// Everything it runs on at once, so a screen opens only with a receiver to go
+// with it, and nothing's left to find half way through a start.
+bool Receiver::reserve() {
+  if (_kept) return true;
   void* mem = heap_caps_calloc(1, sizeof(Work), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-  _stats = {};
-  if (!mem) { _stats.err = NO_MEMORY; return false; }
+  if (!mem) return false;
   Work* w = new (mem) Work();
   w->slow = (Slow*)heap_caps_calloc(1, sizeof(Slow), MALLOC_CAP_SPIRAM);
   w->r = this;
-  w->cfg = c;
   w->tx = (uint8_t*)heap_caps_calloc(1, 1024, MALLOC_CAP_DMA);
   w->rx = (uint8_t*)heap_caps_calloc(1, 1024, MALLOC_CAP_DMA);
   w->ring = (int16_t*)heap_caps_malloc(BLOCKS * BLOCK * 4, MALLOC_CAP_SPIRAM);
@@ -800,31 +791,51 @@ bool Receiver::begin(const Config& c) {
   w->done = xSemaphoreCreateCounting(2, 0);
   // The tasks' stacks can only be internal: their room is held while the rest
   // takes what it would like.
-  void* room[2];
-  for (int i = 0; i < 2; i++) room[i] = heap_caps_malloc((i ? READ_STACK : WORK_STACK) + 64, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  for (int i = 0; i < 2; i++) w->room[i] = heap_caps_malloc((i ? READ_STACK : WORK_STACK) + 64, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   w->demod = make<Demod>();
   w->rds = make<Rds>();
   w->fft = make<Spectrum>();
   w->rs41 = make<Rs41Rx>();
   void* b = heap_caps_calloc(1, sizeof(Balloon), MALLOC_CAP_SPIRAM);
   w->balloon = b ? new (b) Balloon() : nullptr;
-  const bool fits = room[0] && room[1];
-  for (void* p : room) heap_caps_free(p);
-  if (!fits || !w->demod || !w->rds || !w->fft || !w->rs41 || !w->balloon || !w->slow || !w->tx || !w->rx || !w->ring || !w->audio || !w->lock || !w->done) {
-    release(w);
-    _stats.err = NO_MEMORY;
-    return false;
-  }
-  if (!sdr_chip_take(w->chip)) {
+  if (!w->room[0] || !w->room[1] || !w->demod || !w->rds || !w->fft || !w->rs41 || !w->balloon || !w->slow || !w->tx || !w->rx || !w->ring || !w->audio || !w->lock || !w->done) {
     release(w);
     return false;
   }
+  _kept = w;
+  return true;
+}
+void Receiver::unreserve() {
+  if (_kept) release(_kept);
+  _kept = nullptr;
+}
+
+bool Receiver::begin(const Config& c) {
+  if (_w || _air) { set(c); return true; }
+  if (_starting) return false;
+  _stats = {};
+  if (c.mode == AIR) {
+    unreserve();
+    if (!air_chip_take()) return false;
+    _air = true;
+    _adsl = c.adsl;
+    if (tuneAir(c)) return true;
+    end();
+    giveBack();
+    return false;
+  }
+  if (!reserve()) { _stats.err = NO_MEMORY; return false; }
+  Work* w = _kept;
+  if (!sdr_chip_take(w->chip)) return false;   // a packet on its way: asked again in a moment
+  _kept = nullptr;
+  w->cfg = c;
   for (float& v : w->slow->cols) v = UNSEEN;
   _snr = 0;
   _pilot = false;
   _progress = 0;
   _stats.err = chipOpen(w, c.hz, c.gain);
   int tasks = 0;
+  for (void*& p : w->room) { heap_caps_free(p); p = nullptr; }   // the stacks go there
   if (!_stats.err && xTaskCreatePinnedToCore(work, "sdr_work", WORK_STACK, w, 3, &w->worker, 0) == pdPASS) {
     tasks++;
     if (xTaskCreatePinnedToCore(read, "sdr_read", READ_STACK, w, 19, &w->reader, 1) == pdPASS) tasks++;
