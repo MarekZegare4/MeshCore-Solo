@@ -1656,16 +1656,16 @@ msgid "Loudest"
 msgstr "Najgłośniej"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:240
-#: examples/companion_radio/ui-lvgl/Widgets.h:1622
-#: examples/companion_radio/ui-lvgl/Widgets.h:1807
+#: examples/companion_radio/ui-lvgl/Widgets.h:1625
+#: examples/companion_radio/ui-lvgl/Widgets.h:1810
 #: examples/companion_radio/ui-new/HomeScreen.h:16
 #: examples/companion_radio/ui-new/HomeScreen.h:58
 msgid "AM"
 msgstr "AM"
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:240
-#: examples/companion_radio/ui-lvgl/Widgets.h:1622
-#: examples/companion_radio/ui-lvgl/Widgets.h:1807
+#: examples/companion_radio/ui-lvgl/Widgets.h:1625
+#: examples/companion_radio/ui-lvgl/Widgets.h:1810
 #: examples/companion_radio/ui-new/HomeScreen.h:16
 #: examples/companion_radio/ui-new/HomeScreen.h:58
 msgid "PM"
@@ -5957,202 +5957,235 @@ msgstr "Brak kafelków mapy dla tego obszaru"
 msgid "time not synced"
 msgstr "czas niezsynchronizowany"
 
-#: examples/companion_radio/ui-lvgl/KeyGrid.h:121
-#: examples/companion_radio/ui-lvgl/KeyPad.h:147
-msgid "hold OK"
-msgstr "OK długo"
+#: examples/companion_radio/ui-lvgl/KeyGrid.h:347
+#: examples/companion_radio/ui-lvgl/KeyGrid.h:348
+msgid "type"
+msgstr "wpisz"
 
-#: examples/companion_radio/ui-lvgl/KeyGrid.h:129
-#: examples/companion_radio/ui-lvgl/KeyNav.h:651
+#: examples/companion_radio/ui-lvgl/KeyGrid.h:347
 #: examples/companion_radio/ui-lvgl/KeyNav.h:666
-#: examples/companion_radio/ui-lvgl/KeyNav.h:684
-#: examples/companion_radio/ui-lvgl/KeyNav.h:692
-#: examples/companion_radio/ui-lvgl/KeyNav.h:699
-#: examples/companion_radio/ui-lvgl/KeyNav.h:707
+#: examples/companion_radio/ui-lvgl/KeyNav.h:693
+#: examples/companion_radio/ui-lvgl/KeyNav.h:711
+#: examples/companion_radio/ui-lvgl/KeyNav.h:719
+#: examples/companion_radio/ui-lvgl/KeyNav.h:726
+#: examples/companion_radio/ui-lvgl/KeyNav.h:734
 msgid "back"
 msgstr "wstecz"
 
-#: examples/companion_radio/ui-lvgl/KeyGrid.h:130
-msgid "hold: close"
-msgstr "przytrzymaj: zamknij"
+#: examples/companion_radio/ui-lvgl/KeyGrid.h:348
+msgid "delete"
+msgstr "usuń"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:625
+#: examples/companion_radio/ui-lvgl/KeyGrid.h:348
+#: examples/companion_radio/ui-lvgl/KeyGrid.h:348
+#: examples/companion_radio/ui-lvgl/KeyNav.h:666
+#: examples/companion_radio/ui-lvgl/KeyNav.h:693
+msgid "close"
+msgstr "zamknij"
+
+#: examples/companion_radio/ui-lvgl/KeyGrid.h:352
+msgid "small letters"
+msgstr "małe litery"
+
+#: examples/companion_radio/ui-lvgl/KeyGrid.h:352
+msgid "capital"
+msgstr "wielka litera"
+
+#: examples/companion_radio/ui-lvgl/KeyGrid.h:352
+msgid "all capitals"
+msgstr "wielkie litery"
+
+#: examples/companion_radio/ui-lvgl/KeyGrid.h:353
 #: examples/companion_radio/ui-lvgl/KeyNav.h:640
-#: examples/companion_radio/ui-lvgl/KeyNav.h:651
+#: examples/companion_radio/ui-lvgl/KeyNav.h:655
+#: examples/companion_radio/ui-lvgl/KeyNav.h:666
 #: examples/companion_radio/ui-lvgl/KeyPad.h:147
 msgid "done"
 msgstr "gotowe"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:625
-#: examples/companion_radio/ui-lvgl/KeyNav.h:633
-#: examples/companion_radio/ui-lvgl/KeyNav.h:634
-msgid "change"
-msgstr "zmień"
+#: examples/companion_radio/ui-lvgl/KeyGrid.h:354
+#: examples/companion_radio/ui-lvgl/KeyPad.h:145
+msgid "cursor"
+msgstr "kursor"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:626
-msgid "write"
-msgstr "pisz"
+#: examples/companion_radio/ui-lvgl/KeyGrid.h:355
+msgid "signs"
+msgstr "znaki"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:627
+#: examples/companion_radio/ui-lvgl/KeyGrid.h:356
+msgid "letters"
+msgstr "litery"
+
+#: examples/companion_radio/ui-lvgl/KeyGrid.h:357
+#: examples/companion_radio/ui-lvgl/KeyNav.h:642
 msgid "list"
 msgstr "lista"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:627
+#: examples/companion_radio/ui-lvgl/KeyGrid.h:358
+msgid "space"
+msgstr "spacja"
+
+#: examples/companion_radio/ui-lvgl/KeyNav.h:640
+#: examples/companion_radio/ui-lvgl/KeyNav.h:648
+#: examples/companion_radio/ui-lvgl/KeyNav.h:649
+msgid "change"
+msgstr "zmień"
+
+#: examples/companion_radio/ui-lvgl/KeyNav.h:641
+msgid "write"
+msgstr "pisz"
+
+#: examples/companion_radio/ui-lvgl/KeyNav.h:642
 msgid "next"
 msgstr "następna"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:627
+#: examples/companion_radio/ui-lvgl/KeyNav.h:642
 msgid "on / off"
 msgstr "wł. / wył."
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:628
+#: examples/companion_radio/ui-lvgl/KeyNav.h:643
 msgid "switch"
 msgstr "przełącz"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:628
+#: examples/companion_radio/ui-lvgl/KeyNav.h:643
 msgid "settings"
 msgstr "ustawienia"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:629
+#: examples/companion_radio/ui-lvgl/KeyNav.h:644
 msgid "open"
 msgstr "otwórz"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:629
+#: examples/companion_radio/ui-lvgl/KeyNav.h:644
 msgid "select"
 msgstr "wybierz"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:630
-#: examples/companion_radio/ui-lvgl/KeyNav.h:631
-#: examples/companion_radio/ui-lvgl/KeyNav.h:635
-#: examples/companion_radio/ui-lvgl/KeyNav.h:643
-#: examples/companion_radio/ui-lvgl/KeyNav.h:681
-#: examples/companion_radio/ui-lvgl/KeyNav.h:681
-#: examples/companion_radio/ui-lvgl/KeyNav.h:689
-#: examples/companion_radio/ui-lvgl/KeyNav.h:689
-#: examples/companion_radio/ui-lvgl/KeyNav.h:697
-#: examples/companion_radio/ui-lvgl/KeyNav.h:697
-#: examples/companion_radio/ui-lvgl/KeyNav.h:704
+#: examples/companion_radio/ui-lvgl/KeyNav.h:645
+#: examples/companion_radio/ui-lvgl/KeyNav.h:646
+#: examples/companion_radio/ui-lvgl/KeyNav.h:650
+#: examples/companion_radio/ui-lvgl/KeyNav.h:658
+#: examples/companion_radio/ui-lvgl/KeyNav.h:708
+#: examples/companion_radio/ui-lvgl/KeyNav.h:708
+#: examples/companion_radio/ui-lvgl/KeyNav.h:716
+#: examples/companion_radio/ui-lvgl/KeyNav.h:716
+#: examples/companion_radio/ui-lvgl/KeyNav.h:724
+#: examples/companion_radio/ui-lvgl/KeyNav.h:724
+#: examples/companion_radio/ui-lvgl/KeyNav.h:731
 msgid "options"
 msgstr "opcje"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:634
+#: examples/companion_radio/ui-lvgl/KeyNav.h:649
 msgid "tabs"
 msgstr "karty"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:638
+#: examples/companion_radio/ui-lvgl/KeyNav.h:653
 msgid "put down"
 msgstr "odłóż"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:638
+#: examples/companion_radio/ui-lvgl/KeyNav.h:653
 msgid "show / hide"
 msgstr "pokaż / ukryj"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:638
-#: examples/companion_radio/ui-lvgl/KeyNav.h:665
+#: examples/companion_radio/ui-lvgl/KeyNav.h:653
+#: examples/companion_radio/ui-lvgl/KeyNav.h:692
 msgid "move"
 msgstr "przesuń"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:643
+#: examples/companion_radio/ui-lvgl/KeyNav.h:658
 msgid "apps"
 msgstr "aplikacje"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:644
+#: examples/companion_radio/ui-lvgl/KeyNav.h:659
 msgid "pages"
 msgstr "strony"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:645
-#: examples/companion_radio/ui-lvgl/KeyNav.h:647
+#: examples/companion_radio/ui-lvgl/KeyNav.h:660
+#: examples/companion_radio/ui-lvgl/KeyNav.h:662
 msgid "clock"
 msgstr "zegar"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:646
+#: examples/companion_radio/ui-lvgl/KeyNav.h:661
 msgid "switches"
 msgstr "przełączniki"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:651
 #: examples/companion_radio/ui-lvgl/KeyNav.h:666
-msgid "close"
-msgstr "zamknij"
-
-#: examples/companion_radio/ui-lvgl/KeyNav.h:651
-#: examples/companion_radio/ui-lvgl/KeyNav.h:666
-#: examples/companion_radio/ui-lvgl/KeyNav.h:684
-#: examples/companion_radio/ui-lvgl/KeyNav.h:692
-#: examples/companion_radio/ui-lvgl/KeyNav.h:699
-#: examples/companion_radio/ui-lvgl/KeyNav.h:707
+#: examples/companion_radio/ui-lvgl/KeyNav.h:693
+#: examples/companion_radio/ui-lvgl/KeyNav.h:711
+#: examples/companion_radio/ui-lvgl/KeyNav.h:719
+#: examples/companion_radio/ui-lvgl/KeyNav.h:726
+#: examples/companion_radio/ui-lvgl/KeyNav.h:734
 msgid "home"
 msgstr "ekran główny"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:664
+#: examples/companion_radio/ui-lvgl/KeyNav.h:691
 #: examples/companion_radio/ui-lvgl/MapKeys.h:123
 msgid "bar"
 msgstr "pasek"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:664
+#: examples/companion_radio/ui-lvgl/KeyNav.h:691
 msgid "waypoints"
 msgstr "punkty"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:664
+#: examples/companion_radio/ui-lvgl/KeyNav.h:691
 msgid "zoom, tools"
 msgstr "menu"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:664
+#: examples/companion_radio/ui-lvgl/KeyNav.h:691
 msgid "waypoint"
 msgstr "punkt"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:681
+#: examples/companion_radio/ui-lvgl/KeyNav.h:708
 msgid "go on"
 msgstr "dalej"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:681
+#: examples/companion_radio/ui-lvgl/KeyNav.h:708
 msgid "stay"
 msgstr "zostań"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:682
-#: examples/companion_radio/ui-lvgl/KeyNav.h:705
+#: examples/companion_radio/ui-lvgl/KeyNav.h:709
+#: examples/companion_radio/ui-lvgl/KeyNav.h:732
 msgid "volume"
 msgstr "głośność"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:683
+#: examples/companion_radio/ui-lvgl/KeyNav.h:710
 msgid "next one"
 msgstr "następny"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:683
+#: examples/companion_radio/ui-lvgl/KeyNav.h:710
 msgid "band"
 msgstr "pasmo"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:689
-#: examples/companion_radio/ui-lvgl/KeyNav.h:697
+#: examples/companion_radio/ui-lvgl/KeyNav.h:716
+#: examples/companion_radio/ui-lvgl/KeyNav.h:724
 msgid "map"
 msgstr "mapa"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:690
-#: examples/companion_radio/ui-lvgl/KeyNav.h:705
+#: examples/companion_radio/ui-lvgl/KeyNav.h:717
+#: examples/companion_radio/ui-lvgl/KeyNav.h:732
 msgid "zoom"
 msgstr "zoom"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:691
-#: examples/companion_radio/ui-lvgl/KeyNav.h:698
+#: examples/companion_radio/ui-lvgl/KeyNav.h:718
+#: examples/companion_radio/ui-lvgl/KeyNav.h:725
 msgid "others"
 msgstr "inne"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:704
+#: examples/companion_radio/ui-lvgl/KeyNav.h:731
 msgid "listen"
 msgstr "słuchaj"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:704
+#: examples/companion_radio/ui-lvgl/KeyNav.h:731
 msgid "sound on"
 msgstr "włącz dźwięk"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:704
+#: examples/companion_radio/ui-lvgl/KeyNav.h:731
 msgid "mute"
 msgstr "wycisz"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:706
+#: examples/companion_radio/ui-lvgl/KeyNav.h:733
 msgid "tune"
 msgstr "strojenie"
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:916
+#: examples/companion_radio/ui-lvgl/KeyNav.h:943
 #: examples/companion_radio/ui-lvgl/UITask.cpp:468
 msgid "CLI rescue on the USB serial"
 msgstr "Ratunkowe CLI na porcie USB"
@@ -6161,9 +6194,9 @@ msgstr "Ratunkowe CLI na porcie USB"
 msgid "word"
 msgstr "słowo"
 
-#: examples/companion_radio/ui-lvgl/KeyPad.h:145
-msgid "cursor"
-msgstr "kursor"
+#: examples/companion_radio/ui-lvgl/KeyPad.h:147
+msgid "hold OK"
+msgstr "OK długo"
 
 #: examples/companion_radio/ui-lvgl/KeyPad.h:153
 msgid "hold"
@@ -12295,6 +12328,12 @@ msgstr "+ Dodaj po współrz."
 #: examples/companion_radio/ui-new/WaypointsView.h:366
 msgid "Back at start"
 msgstr "Znów na starcie"
+
+#~ msgid "words"
+#~ msgstr "słowa"
+
+#~ msgid "hold: close"
+#~ msgstr "przytrzymaj: zamknij"
 
 #~ msgid "switch, hold: settings"
 #~ msgstr "przełącz, długo: ustawienia"

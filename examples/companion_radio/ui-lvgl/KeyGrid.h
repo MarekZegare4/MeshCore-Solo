@@ -22,10 +22,10 @@ static const char* const GRID_ROWS[L_COUNT][3] = {   // the letters' ends filled
   { "", "?", ",." }, { "", "?", ",." }, { "", "", "." }, { "", "", "." }, { "?", "!", ",." }, { "?", "!", ",." }, { "", "", "" }, { "", "", "" },
 };
 static const char* const GRID_SYM3[2][10] = { { ".",",","?","!","'","#","%","+","=","_" }, { "*","…","«","»","–",".",",","?","!","'" } };
-static const int GRID_HINT_H = 20;
+static const int GRID_HINT_H = 20;             // over the keys: what they do (KeyNav.h), or the words offered (Suggest.h)
 static const uint32_t GRID_HOLD_MS = 450, GRID_REPEAT_AFTER_MS = 320, GRID_REPEAT_MS = 85;
 
-struct Grid { lv_obj_t *kbd, *hint, *side, *space, *lock; };   // the last two: a line on the space bar, one under shift while it is locked
+struct Grid { lv_obj_t *kbd, *space, *lock; };   // the last two: a line on the space bar, one under shift while it is locked
 static PSRAM_BSS Grid s_grids[4];              // a page's own and a popup's over it
 static Grid* s_g = &s_grids[0];
 static int s_grid_row = 1, s_grid_x = 9;       // where the arrows are: the row, the middle of the key in half columns
@@ -85,7 +85,7 @@ static void gridMap(uint8_t l) {
 // The word offered under the arrows.
 static int gridWord() { return LV_CLAMP(0, s_grid_x * s_offer.n / 20, s_offer.n - 1); }
 
-// The key the arrows are on lit, and what holding OK there brings.
+// The key the arrows are on lit.
 static void gridPlace(lv_obj_t* kbd) {
   GridKey k;
   const bool offered = sugShown(kbd);
@@ -94,12 +94,11 @@ static void gridPlace(lv_obj_t* kbd) {
     const bool there = s_grid_row == GRID_SUGGEST;
     lv_buttonmatrix_set_selected_button(sugOf(kbd)->row, there ? gridWord() : LV_BUTTONMATRIX_BUTTON_NONE);
     lv_obj_set_hidden(sugOf(kbd)->row, s_grid_pop != nullptr);   // the accents say how to leave them
-    if (s_g->hint && s_g->kbd == kbd) for (lv_obj_t* l : { s_g->hint, s_g->side }) lv_obj_set_hidden(l, !s_grid_pop);
     if (there) { lv_buttonmatrix_set_selected_button(kbd, LV_BUTTONMATRIX_BUTTON_NONE); return; }
-  } else if (s_g->hint && s_g->kbd == kbd) for (lv_obj_t* l : { s_g->hint, s_g->side }) lv_obj_set_hidden(l, false);
+  }
   if (!gridKey(s_grid_row, s_grid_x, -1, k) && !gridKey(s_grid_row, 1, -1, k)) return;
   lv_buttonmatrix_set_selected_button(kbd, k.id);
-  if (!s_g->hint || s_g->kbd != kbd) return;
+  if (!s_g->space || s_g->kbd != kbd) return;
   // A line `part` of the key wide, on it.
   auto line_on = [&](lv_obj_t* o, int id, int part, int down) {
     GridKey g, end;
@@ -115,20 +114,6 @@ static void gridPlace(lv_obj_t* kbd) {
   while (*keyText(s_layout, space) && strcmp(keyText(s_layout, space), " ")) space++;
   line_on(s_g->space, space, 50, 19);
   line_on(s_g->lock, s_caps ? s_shift_id : -1, 50, 25);
-  char v[64] = "", one[8], up[8], line[96] = "";
-  accents(keyText(isUpper(s_layout) ? s_layout ^ 1 : s_layout, k.id), v, sizeof(v));
-  if (v[0] && !s_grid_pop) {
-    size_t at = textfit::fmt(line, sizeof(line), "%s ", TR("hold OK"));
-    for (int i = 0, n = ::kbd::utf8Len(v); i < n && i < 6 && at < sizeof(line) - 12; i++) {
-      ::kbd::utf8At(v, i, one);
-      if (isUpper(s_layout)) ::kbd::toUpperUtf8(one, up, sizeof(up)); else memcpy(up, one, sizeof(up));
-      at += snprintf(line + at, sizeof(line) - at, " %s", up);
-    }
-  }
-  setText(s_g->hint, line);
-  if (s_grid_pop) textfit::fmt(line, sizeof(line), LV_SYMBOL_NEW_LINE "  %s", TR("back"));
-  else textfit::fmt(line, sizeof(line), LV_SYMBOL_NEW_LINE "  " LV_SYMBOL_BACKSPACE ", %s", TR("hold: close"));
-  setText(s_g->side, line);
 }
 
 static void gridPopClose() {
@@ -152,6 +137,16 @@ static void gridSuggest(lv_obj_t* row) {
   lv_obj_set_style_bg_color(row, lv_color_hex(theme::mix(theme::TEXT, theme::SURFACE_2, 32)), theme::partState(LV_PART_ITEMS, LV_STATE_FOCUS_KEY));
 }
 
+static void onLitDraw(lv_event_t* e) {
+  lv_obj_t* kbd = lv_event_get_target_obj(e);
+  if (!s_lit.held || s_lit.kbd != kbd || s_lit.id != (int)lv_buttonmatrix_get_selected_button(kbd)) return;
+  lv_draw_label_dsc_t d;
+  lv_draw_label_dsc_init(&d);
+  d.font = s_lit.font;
+  d.text = lv_buttonmatrix_get_button_text(kbd, s_lit.id);
+  drawHeld(lv_event_get_layer(e), s_lit.at, s_lit.held, theme::ACCENT, lv_obj_get_style_radius(kbd, LV_PART_ITEMS), d, s_lit.word_at);
+}
+
 static void gridBuild(lv_obj_t* kbd) {
   for (Grid& g : s_grids) if (!g.kbd) { s_g = &g; break; }
   *s_g = Grid{};
@@ -159,6 +154,7 @@ static void gridBuild(lv_obj_t* kbd) {
   gridLook(kbd);
   lv_keyboard_set_popovers(kbd, false);
   lv_obj_set_scrollable(kbd, false);
+  lv_obj_add_event_cb(kbd, onLitDraw, LV_EVENT_DRAW_POST, NULL);
   lv_obj_set_style_pad_all(kbd, 0, 0);
   lv_obj_set_style_pad_hor(kbd, 2, 0);
   lv_obj_set_style_pad_bottom(kbd, 2, 0);
@@ -174,15 +170,14 @@ static void gridBuild(lv_obj_t* kbd) {
   lv_obj_set_style_bg_opa(kbd, LV_OPA_COVER, SPECIAL);
   lv_obj_set_style_bg_color(kbd, lv_color_hex(theme::SURFACE), SPECIAL);
   lv_obj_set_style_text_font(kbd, THEME_FONT_SMALL, SPECIAL);
-  lv_obj_set_style_text_color(kbd, lv_color_hex(theme::VALUE), SPECIAL);
+  lv_obj_set_style_text_color(kbd, lv_color_hex(theme::TEXT), SPECIAL);   // the accent: a capital on its way, and OK (Keyboard.h onDrawTask)
   const uint32_t BOTH = theme::partState(LV_PART_ITEMS, (lv_state_t)(LV_STATE_CHECKED | LV_STATE_FOCUS_KEY));
   lv_obj_set_style_bg_opa(kbd, LV_OPA_COVER, BOTH);
   // Among keys with a grey of their own, a lighter one than elsewhere.
   for (uint32_t at : { BOTH, theme::partState(LV_PART_ITEMS, LV_STATE_FOCUS_KEY) })
+  {
     lv_obj_set_style_bg_color(kbd, lv_color_hex(theme::mix(theme::TEXT, theme::SURFACE_2, 32)), at);
-  for (lv_obj_t** l : { &s_g->hint, &s_g->side }) {
-    *l = label(kbd, "", &ui_font_12, theme::TEXT_MUTED);
-    lv_obj_align(*l, l == &s_g->hint ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT, l == &s_g->hint ? 6 : -6, 1 - GRID_HINT_H);
+    lv_obj_set_style_text_color(kbd, lv_color_hex(theme::TEXT), at);   // only the grey changes
   }
   for (lv_obj_t** l : { &s_g->space, &s_g->lock }) {
     *l = lv_obj_create(kbd);
@@ -226,11 +221,14 @@ static void gridPop(bool words) {
   }
   map[m] = "";
   const int rows = (s_grid_pop_n + s_grid_pop_cols - 1) / s_grid_pop_cols;
-  const int w = words ? 312 : len * 30 + 6, h = rows * 32 + 6;
+  // Letters lie on whole rows of keys, none of them cut in half.
+  const int gap = lv_obj_get_style_pad_row(s_g->kbd, LV_PART_MAIN), area = lv_obj_get_content_height(s_g->kbd), row_h = (area + gap) / gridRows();
+  const int w = words ? 312 : len * 30 + 6, h = words ? rows * 32 + 6 : rows * row_h - gap;
   lv_obj_t* p = s_grid_pop = lv_buttonmatrix_create(s_g->kbd);
   lv_buttonmatrix_set_map(p, map);
   lv_obj_set_size(p, w, h);
-  lv_obj_set_style_pad_all(p, 3, 0);
+  lv_obj_set_style_pad_hor(p, 3, 0);
+  lv_obj_set_style_pad_ver(p, words ? 3 : 1, 0);
   lv_obj_set_style_pad_gap(p, 2, 0);
   lv_obj_set_style_bg_color(p, lv_color_hex(theme::SURFACE_2), 0);
   lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
@@ -239,10 +237,15 @@ static void gridPop(bool words) {
   lv_obj_set_style_bg_opa(p, LV_OPA_TRANSP, LV_PART_ITEMS);
   lv_obj_set_style_text_font(p, words ? THEME_FONT_SMALL : THEME_FONT_LARGE, LV_PART_ITEMS);
   gridLook(p);
+  for (lv_style_selector_t at : { (lv_style_selector_t)0, theme::partState(LV_PART_MAIN, LV_STATE_FOCUS_KEY) }) {   // apart from the keys under it
+    lv_obj_set_style_outline_width(p, gap, at);
+    lv_obj_set_style_outline_pad(p, 0, at);
+    lv_obj_set_style_outline_color(p, lv_color_hex(theme::BG), at);
+    lv_obj_set_style_outline_opa(p, LV_OPA_COVER, at);
+  }
   lv_obj_set_style_bg_color(p, lv_color_hex(theme::mix(theme::TEXT, theme::SURFACE_2, 22)), theme::partState(LV_PART_ITEMS, LV_STATE_FOCUS_KEY));
   // Over the key, under it for the top row's; within the keyboard.
-  const int area = lv_obj_get_content_height(s_g->kbd), row_h = area / gridRows();
-  int x = words ? 4 : s_grid_x * lv_obj_get_width(s_g->kbd) / 20 - 18, y = s_grid_row ? s_grid_row * row_h - h : row_h;
+  int x = words ? 4 : s_grid_x * lv_obj_get_width(s_g->kbd) / 20 - 18, y = s_grid_row ? (s_grid_row - rows) * row_h : row_h;
   if (words) y = (area - h) / 2;
   lv_obj_set_pos(p, LV_CLAMP(4, x, 316 - w), LV_CLAMP(0, y, area - h));
   s_grid_pop_at = 0;
@@ -334,48 +337,92 @@ static void gridPress(const GridKey& k) {
   gridPlace(kbd);
 }
 
+// What the keys do now, for the line over them (KeyNav.h); the words offered take its place.
+struct GridSay { const char *ok, *hold, *back, *back_hold; };
+static bool gridSays() { return s_grid_pop || !sugShown(s_g->kbd); }
+static GridSay gridSay() {
+  static char v[64], accented[48];
+  lv_obj_t* ta = lv_keyboard_get_textarea(s_g->kbd);
+  const bool text = ta && lv_textarea_get_text(ta)[0];
+  if (s_grid_pop) return { TR("type"), nullptr, TR("back"), nullptr };
+  GridSay say = { TR("type"), nullptr, text ? TR("delete") : TR("close"), text ? TR("close") : nullptr };
+  GridKey k;
+  if (!gridKey(s_grid_row, s_grid_x, -1, k)) return say;
+  const char* t = keyText(s_layout, k.id);
+  if (!strcmp(t, KB_SH)) { say.ok = isUpper(s_layout) ? TR("small letters") : TR("capital"); say.hold = s_caps ? nullptr : TR("all capitals"); }
+  else if (!strcmp(t, KB_OK)) say.ok = TR("done");
+  else if (!strcmp(t, LV_SYMBOL_LEFT) || !strcmp(t, LV_SYMBOL_RIGHT)) say.ok = TR("cursor");
+  else if (!strcmp(t, K_SYM) || !strcmp(t, K_SYM1) || !strcmp(t, K_SYM2)) say.ok = TR("signs");
+  else if (!strcmp(t, K_BACK) || !strcmp(t, K_GLOBE)) say.ok = TR("letters");
+  else if (!strcmp(t, K_WORDS)) say.ok = TR("list");
+  else if (!strcmp(t, " ")) say.ok = TR("space");
+  else {   // held: its accents
+    accents(keyText(isUpper(s_layout) ? s_layout ^ 1 : s_layout, k.id), v, sizeof(v));
+    size_t at = 0;
+    for (int i = 0, n = ::kbd::utf8Len(v); i < n && i < 5; i++) {
+      char one[8], up[8];
+      ::kbd::utf8At(v, i, one);
+      if (isUpper(s_layout)) ::kbd::toUpperUtf8(one, up, sizeof(up)); else memcpy(up, one, sizeof(up));
+      at += snprintf(accented + at, sizeof(accented) - at, i ? " %s" : "%s", up);
+    }
+    if (at) say.hold = accented;
+  }
+  return say;
+}
+
+static uint32_t s_key_ms = 0;
+static uint8_t s_key = 0;      // the one followed: the last to go down
+static bool s_key_done = false;    // it did what it does held
+
+// OK held where that does something else: the key fills till then.
+static void gridHeld(uint32_t now) {
+  int v = 0;
+  const uint32_t ms = now - s_key_ms;
+  if (s_g->kbd && s_key == PAD_OK && !s_key_done && !s_grid_pop && s_grid_row != GRID_SUGGEST && ms >= 150 && ms < GRID_HOLD_MS && gridSay().hold) v = ms * 100 / GRID_HOLD_MS;
+  if (v == s_lit.held) return;
+  s_lit.held = v;
+  if (s_g->kbd && s_lit.kbd == s_g->kbd) lv_obj_invalidate_area(s_g->kbd, &s_lit.at);
+}
+
 static void gridKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now, bool shot) {
-  static uint32_t since = 0;
-  static uint8_t key = 0;      // the one followed: the last to go down
-  static bool done = false;    // it did what it does held
   lv_obj_t* kbd = s_g->kbd;
   lv_obj_t* ta = lv_keyboard_get_textarea(kbd);
   if (down) {
-    key = down & (uint8_t)-down;
-    since = now;
-    done = false;
-    if (key & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) { gridMove(key); since = now + GRID_REPEAT_AFTER_MS; return; }
+    s_key = down & (uint8_t)-down;
+    s_key_ms = now;
+    s_key_done = false;
+    if (s_key & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) { gridMove(s_key); s_key_ms = now + GRID_REPEAT_AFTER_MS; return; }
   }
-  if (key == PAD_RETURN && shot) key = 0;
-  if (!key) return;
-  if (key & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) {
-    if (!(held & key)) key = 0;
-    else if ((int32_t)(now - since) >= 0) { gridMove(key); since = now + GRID_REPEAT_MS; }
+  if (s_key == PAD_RETURN && shot) s_key = 0;
+  if (!s_key) return;
+  if (s_key & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) {
+    if (!(held & s_key)) s_key = 0;
+    else if ((int32_t)(now - s_key_ms) >= 0) { gridMove(s_key); s_key_ms = now + GRID_REPEAT_MS; }
     return;
   }
   GridKey k;
   const bool on = !s_grid_pop && gridKey(s_grid_row, s_grid_x, -1, k);
-  if ((held & key) && !done && now - since >= GRID_HOLD_MS) {
-    done = true;
-    if (key == PAD_RETURN) {
+  if ((held & s_key) && !s_key_done && now - s_key_ms >= GRID_HOLD_MS) {
+    s_key_done = true;
+    if (s_key == PAD_RETURN) {
       gridPopClose();
       if (lv_obj_send_event(kbd, LV_EVENT_CANCEL, NULL) == LV_RESULT_OK && ta) lv_obj_send_event(ta, LV_EVENT_CANCEL, NULL);
-      key = 0;
+      s_key = 0;
       return;
     }
-    if (s_grid_pop || s_grid_row == GRID_SUGGEST) { done = s_grid_pop; return; }   // a word is typed when let go of
+    if (s_grid_pop || s_grid_row == GRID_SUGGEST) { s_key_done = s_grid_pop; return; }   // a word is typed when let go of
     const char* t = on ? keyText(s_layout, k.id) : "";
     if (!strcmp(t, KB_SH)) { if (!isUpper(s_layout)) apply(kbd, s_layout ^ 1); s_caps = true; gridPlace(kbd); }
     else if (on && !gridOffer(k)) {
       gridPress(k);
-      if (!strcmp(t, LV_SYMBOL_LEFT) || !strcmp(t, LV_SYMBOL_RIGHT)) { done = false; since = now - GRID_HOLD_MS + GRID_REPEAT_MS; }   // along the text
+      if (!strcmp(t, LV_SYMBOL_LEFT) || !strcmp(t, LV_SYMBOL_RIGHT)) { s_key_done = false; s_key_ms = now - GRID_HOLD_MS + GRID_REPEAT_MS; }   // along the text
     }
     return;
   }
-  if (!(up & key)) return;
-  const uint8_t was = key;
-  key = 0;
-  if (done) return;
+  if (!(up & s_key)) return;
+  const uint8_t was = s_key;
+  s_key = 0;
+  if (s_key_done) return;
   if (was == PAD_OK && !s_grid_pop && s_grid_row == GRID_SUGGEST) { sugPick(kbd, gridWord()); return; }
   if (was == PAD_OK) {
     if (s_grid_pop) gridPopPick();
@@ -389,7 +436,7 @@ static void gridKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now, bool 
 static bool s_on_grid = false;
 static bool writing(lv_obj_t* root) { return (s_on_grid = gridOn(root)) || padOn(root); }
 static void keys(uint8_t held, uint8_t down, uint8_t up, uint32_t now, bool shot) {
-  if (s_on_grid) gridKeys(held, down, up, now, shot); else padKeys(held, down, up, now, shot);
+  if (s_on_grid) { gridKeys(held, down, up, now, shot); gridHeld(now); } else padKeys(held, down, up, now, shot);
 }
 
 }  // namespace kb

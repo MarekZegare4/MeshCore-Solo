@@ -64,7 +64,7 @@ bool on(const std::string& what) {
   if (!frameArea(a) || !where(what, x, y)) return false;
   return x >= a.x1 && x <= a.x2 && y >= a.y1 && y <= a.y2;
 }
-// What the line at the bottom says the keys do.
+// What the line of keys (at the bottom, or over the keyboard's) says they do.
 bool hinted(lv_obj_t* o, const char* what) {
   if (lv_obj_is_hidden(o)) return false;
   if (lv_obj_check_type(o, &lv_label_class) && !strcmp(lv_label_get_text(o), what)) return true;
@@ -72,6 +72,13 @@ bool hinted(lv_obj_t* o, const char* what) {
   return false;
 }
 bool hinted(const char* what) { return hinted(lv_layer_sys(), what); }
+// The key `k` of the keyboard filled from its left end: OK is held on it.
+bool filled(const char* k) {
+  int x, y;
+  if (!where(k, x, y, true)) return false;
+  const uint16_t c = display.px[y * SimLcdDisplay::W + x - 11];   // 565: the accent
+  return c >> 11 > 25 && (c >> 5 & 63) > 30 && (c & 31) < 10;
+}
 // The frame led to it: towards it while it's in view, else on down the page.
 // `matrix`: a key of a keyboard, not a label.
 void goTo(const std::string& what, bool matrix = false) {
@@ -609,7 +616,20 @@ TEST(LvglKeysUi, WritingQwerty) {
       goToKey("o"); key(OK);          // and small again
       is("Ko");
       goToKey("z");
-      key(OK, 700);                   // its accents
+      EXPECT_EQ(hinted("type"), !polish);   // the words offered (Polish has some for it) are in its place
+      EXPECT_EQ(hinted("delete"), !polish);
+      EXPECT_FALSE(hinted("wpisz"));
+      sim_keys(OK);                   // its accents, said while it is held
+      pass(300, 20);
+      EXPECT_EQ(hinted("ź ż ž"), !polish);
+      EXPECT_TRUE(filled("z")) << "the key fills on the way there";
+      shot((pre + "grid-holding").c_str());
+      sim_keys(0);
+      pass(100, 20);
+      key(RETURN);                    // (let go too soon: a z)
+      key(OK, 700);
+      EXPECT_TRUE(hinted(polish ? "wstecz" : "back"));
+      EXPECT_FALSE(filled("z"));
       shot((pre + "grid-accents").c_str());
       key(OK);
       is(polish ? "Koż" : "Koź");
@@ -824,9 +844,9 @@ TEST(LvglKeysUi, FieldsAboveTheLetters) {
   for (bool pad : { false, true }) with(pad ? "keys ui fields pad" : "keys ui fields", [pad] {
     sim_keys_ui(1);
     the_mesh.getNodePrefs()->keyboard_type = pad;
-    auto clear = [](const char* name) {
+    auto clear = [pad](const char* name) {
       pass(400, 20);
-      shot(name);
+      shot((std::string(name) + (pad ? "-pad" : "")).c_str());
       struct Seen { lv_obj_t *field, *pad; } s = {};
       for (lv_obj_t* root : { lv_screen_active(), lv_layer_top() })
         lv_obj_tree_walk(root, [](lv_obj_t* o, void* u) -> lv_obj_tree_walk_res_t {

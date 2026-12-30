@@ -201,6 +201,7 @@ static const uint32_t CAPS_TAP_MS = 350;
 static bool     s_caps = false;
 static uint32_t s_shift_ms = 0;
 static int      s_shift_id = -1;   // the shift key's button index on the layout shown
+static int      s_ok_id = -1;      // OK's
 
 static bool isUpper(uint8_t layout) { return layout <= L_PAIRED_END && (layout & 1); }
 
@@ -209,11 +210,12 @@ static void apply(lv_obj_t* kbd, uint8_t layout) {
   s_layout = layout;
   if (!isUpper(layout)) s_caps = false;
   if (keysUi()) gridMap(layout);
-  s_shift_id = -1;
+  s_shift_id = s_ok_id = -1;
   uint32_t k = 0;
   for (const char* const* p = s_maps[layout]; **p; p++) {
     if (strcmp(*p, "\n") == 0) continue;
-    if (strcmp(*p, KB_SH) == 0) { s_shift_id = (int)k; break; }
+    if (strcmp(*p, KB_SH) == 0) s_shift_id = (int)k;
+    if (strcmp(*p, KB_OK) == 0) s_ok_id = (int)k;
     k++;
   }
   lv_keyboard_set_map(kbd, LV_KEYBOARD_MODE_USER_1, s_maps[layout], s_ctrl[layout]);
@@ -239,11 +241,28 @@ static void onShift(lv_obj_t* kbd) {
   s_shift_ms = now;
 }
 
+// The key the arrows are on, as it was drawn last, and how far OK held on it is
+// on the way to what that does (KeyGrid.h), in %: it fills.
+static struct { lv_obj_t* kbd; int id, held; lv_area_t at, word_at; const lv_font_t* font; } s_lit = {};
 static void onDrawTask(lv_event_t* e) {
-  if (s_shift_id < 0 || !isUpper(s_layout) || keysUi()) return;
+  const bool upper = s_shift_id >= 0 && isUpper(s_layout);
+  if (!upper && !keysUi()) return;
   lv_draw_task_t* t = lv_event_get_draw_task(e);
   const lv_draw_dsc_base_t* b = (const lv_draw_dsc_base_t*)lv_draw_task_get_draw_dsc(t);
-  if (!b || b->part != LV_PART_ITEMS || (int)b->id1 != s_shift_id) return;
+  if (!b || b->part != LV_PART_ITEMS) return;
+  if (keysUi()) {
+    lv_obj_t* kbd = lv_event_get_target_obj(e);
+    if (b->id1 == lv_buttonmatrix_get_selected_button(kbd)) {
+      lv_draw_label_dsc_t* l = lv_draw_task_get_label_dsc(t);
+      if (l) { lv_draw_task_get_area(t, &s_lit.word_at); s_lit.font = l->font; s_lit.kbd = kbd; s_lit.id = b->id1; }
+      else if (lv_draw_task_get_fill_dsc(t)) lv_draw_task_get_area(t, &s_lit.at);
+    }
+    // the letters of the two that say something: a capital comes, the text is ready
+    if ((upper && (int)b->id1 == s_shift_id) || (int)b->id1 == s_ok_id)
+      if (lv_draw_label_dsc_t* l = lv_draw_task_get_label_dsc(t)) l->color = lv_color_hex(theme::ACCENT);
+    return;
+  }
+  if ((int)b->id1 != s_shift_id) return;
   if (lv_draw_fill_dsc_t* f = lv_draw_task_get_fill_dsc(t)) {
     if (s_caps) f->color = lv_color_hex(theme::ACCENT);
   }

@@ -399,6 +399,9 @@ In development. No touch panel; seven buttons:
   **Lock screen** is off.
 - **Writing**: a QWERTY grid the arrows move over. OK writes the letter, OK
   held shows its accents, back deletes, back held closes the keyboard.
+  The line over the keys says what OK and back do on the key chosen, and
+  the words offered take its place. A key that does more when held fills while OK
+  is held on it.
   Settings › Keyboard › **Type** has the other kind, **Two presses**: a group
   of letters, then a letter in it.
 - **Receiver**: FM radio, Spectrum, Scanner, Weather balloons and Air traffic, see [Tools](./tools.md#fm-radio-spectrum-scanner-weather-balloons-and-air-traffic).

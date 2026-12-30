@@ -115,11 +115,9 @@ static void setTextColor(lv_obj_t* l, uint32_t color) {
 // its left end in the whole colour, the words on it (its first child) in one that
 // shows there. Drawn within the thing's own shape, so that no corner sticks out;
 // from its LV_EVENT_DRAW_POST.
-static void drawHeld(lv_layer_t* layer, lv_obj_t* o, int32_t v, uint32_t fill, int radius) {
+static void drawHeld(lv_layer_t* layer, const lv_area_t& a, int32_t v, uint32_t fill, int radius, lv_draw_label_dsc_t& word, const lv_area_t& word_at) {
   if (v <= 0) return;
-  lv_area_t a, part;
-  lv_obj_get_coords(o, &a);
-  part = a;
+  lv_area_t part = a;
   part.x2 = a.x1 + lv_area_get_width(&a) * v / 100 - 1;
   const lv_area_t was = layer->_clip_area;
   if (!lv_area_intersect(&layer->_clip_area, &was, &part)) { layer->_clip_area = was; return; }
@@ -128,17 +126,22 @@ static void drawHeld(lv_layer_t* layer, lv_obj_t* o, int32_t v, uint32_t fill, i
   r.bg_color = lv_color_hex(fill);
   r.radius = radius;
   lv_draw_rect(layer, &r, &a);
+  word.color = lv_color_hex(fill == theme::ACCENT ? theme::ON_ACCENT : 0xFFFFFF);
+  lv_draw_label(layer, &word, &word_at);
+  layer->_clip_area = was;
+}
+static void drawHeld(lv_layer_t* layer, lv_obj_t* o, int32_t v, uint32_t fill, int radius) {
   lv_obj_t* l = lv_obj_get_child(o, 0);
   lv_draw_label_dsc_t d;
   lv_draw_label_dsc_init(&d);
   d.font = lv_obj_get_style_text_font(l, LV_PART_MAIN);
   d.letter_space = lv_obj_get_style_text_letter_space(l, LV_PART_MAIN);
-  d.color = lv_color_hex(fill == theme::ACCENT ? theme::ON_ACCENT : 0xFFFFFF);
   d.text = lv_label_get_text(l);
   d.text_local = 1;
-  lv_obj_get_coords(l, &part);
-  lv_draw_label(layer, &d, &part);
-  layer->_clip_area = was;
+  lv_area_t a, at;
+  lv_obj_get_coords(o, &a);
+  lv_obj_get_coords(l, &at);
+  drawHeld(layer, a, v, fill, radius, d, at);
 }
 static void setBgColor(lv_obj_t* o, uint32_t color) {
   lv_color_t c = lv_color_hex(color);

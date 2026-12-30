@@ -492,6 +492,7 @@ static bool taps(lv_obj_t* o) {   // OK let go does something
 // lock screen's field does: how long is left, and the word is by then what
 // holding it does.
 static lv_obj_t* s_hints = nullptr;
+static bool s_hints_over = false;  // over a keyboard's keys
 struct Hint { lv_obj_t *cell, *cap, *key, *what, *mark; int held; };   // `held`: %
 static Hint s_hint[3];
 // Said first, shown together: a hint said twice in a pass isn't drawn twice.
@@ -499,12 +500,13 @@ static struct { const char *key, *what, *hold; } s_hint_say[3];
 static int s_hint_down = -1;       // the one whose key is down ...
 static uint32_t s_hint_ms = 0;     // ... since
 static const uint32_t OK_HOLD_MS = 500, RETURN_HOLD_MS = 800, HOLD_SAYS_MS = 150;
+static uint32_t s_hint_hold_ms = 0;   // the keyboard's own, shorter; 0: these
 static void hintSet(int i, const char* key, const char* what, const char* hold = nullptr) { s_hint_say[i] = { key, what, hold }; }
 
 // The held key's way to what holding it does, in %; 0 when it is not on one.
 static int hintHeld(int i, uint32_t now) {
   if (i != s_hint_down || !s_hint_say[i].what || !s_hint_say[i].hold) return 0;
-  const uint32_t ms = now - s_hint_ms, whole = i == 2 ? RETURN_HOLD_MS : OK_HOLD_MS;
+  const uint32_t ms = now - s_hint_ms, whole = s_hint_hold_ms ? s_hint_hold_ms : i == 2 ? RETURN_HOLD_MS : OK_HOLD_MS;
   return ms < HOLD_SAYS_MS || ms >= whole ? 0 : (int)(ms * 100 / whole);
 }
 static bool hintText(lv_obj_t* l, const char* t) {
@@ -541,8 +543,9 @@ static void hintsShow() {
     }
     if (hintText(h.what, held ? say.hold : say.what)) moved = true;
     setBgColor(h.cap, i == s_hint_down ? theme::LIT : theme::SURFACE_2);
-    show(h.mark, say.hold && i == 0);   // Return's (Home, from anywhere) shows only as it is held
-    if (h.held != held) { s_hint[i].held = held; lv_obj_invalidate(h.cap); }
+    show(h.mark, say.hold && i == 0 && !s_hints_over);   // Return's (Home, from anywhere) shows only as it is held
+    const int fills = s_hints_over ? 0 : held;
+    if (h.held != fills) { s_hint[i].held = fills; lv_obj_invalidate(h.cap); }
   }
   if (moved) hintsPlace();
 }
@@ -557,8 +560,11 @@ static void hintsPress(uint8_t held, uint32_t now) {
   if (!same) { s_hint_down = i; s_hint_ms = now; }
   if (!same || (i >= 0 && s_hint_say[i].hold && now - s_hint_ms < RETURN_HOLD_MS + 100)) hintsShow();
 }
-static void hints(bool on) {
+// Along the bottom of the screen, or over the keys of the keyboard `kbd`: there
+// words only, as small keys would be lost among those, and the key held fills.
+static void hints(bool on, lv_obj_t* kbd = nullptr) {
   if (!keysUi()) on = false;
+  s_hint_hold_ms = 0;
   if (!s_hints) {
     if (!on) return;
     s_hints = lv_obj_create(lv_layer_sys());
@@ -566,9 +572,7 @@ static void hints(bool on) {
     lv_obj_set_clickable(s_hints, false);
     lv_obj_set_scrollable(s_hints, false);
     lv_obj_set_size(s_hints, LV_PCT(100), theme::hintsH());
-    lv_obj_align(s_hints, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_set_style_bg_opa(s_hints, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(s_hints, lv_color_hex(theme::SURFACE), 0);
     lv_obj_set_style_pad_hor(s_hints, 4, 0);
     for (int i = 0; i < 3; i++) {
       Hint& h = s_hint[i];
@@ -608,6 +612,17 @@ static void hints(bool on) {
   }
   show(s_hints, on);
   if (!on) return;
+  lv_area_t k;
+  if (kbd) lv_obj_get_coords(kbd, &k);
+  lv_obj_set_y(s_hints, kbd ? k.y1 : lv_display_get_vertical_resolution(NULL) - theme::hintsH());
+  if (s_hints_over != (kbd != nullptr)) {
+    s_hints_over = kbd != nullptr;
+    for (Hint& h : s_hint) {
+      lv_obj_set_style_bg_opa(h.cap, kbd ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
+      lv_obj_set_style_pad_hor(h.cap, kbd ? 2 : 5, 0);
+    }
+  }
+  setBgColor(s_hints, kbd ? theme::BG : theme::SURFACE);
   for (Hint& h : s_hint) if (!lv_color_eq(lv_obj_get_style_bg_color(h.mark, LV_PART_MAIN), lv_color_hex(theme::ACCENT))) setBgColor(h.mark, theme::ACCENT);
   lv_obj_t* o = s_cur.obj;
   lv_obj_t* v = valueIn(o);
@@ -649,6 +664,18 @@ static void hints(bool on) {
   }
   if (s_ui->usbPanelUp() && lvport::usbDriveOn()) { hintSet(2, "", nullptr); return; }   // till the computer gives the card back
   hintSet(2, LV_SYMBOL_NEW_LINE, s_given ? TR("done") : s_root == lv_screen_active() ? TR("back") : TR("close"), TR("home"));
+}
+
+// Writing (KeyGrid.h).
+static void gridHints() {
+  hints(kb::gridSays(), kb::s_g->kbd);
+  if (!kb::gridSays()) return;
+  s_hint_hold_ms = kb::GRID_HOLD_MS;
+  const kb::GridSay say = kb::gridSay();
+  hintSet(0, "OK", say.ok, say.hold);
+  hintSet(1, "", nullptr);
+  hintSet(2, LV_SYMBOL_NEW_LINE, say.back, say.back_hold);
+  hintsShow();
 }
 
 // On the map (MapKeys.h).
@@ -874,11 +901,11 @@ void UITask::pollKeys() {
   if (!s_shown) return;
   if (kb::writing(findRoot())) {   // writing: the keys are its own (KeyGrid.h, KeyPad.h)
     frameHide();
-    hints(false);
     s_cur.obj = nullptr;
     if (down & PAD_RETURN) powermenu::s_return = true;
     kb::keys(held, down, up, now, !powermenu::s_return);
     if (up & PAD_RETURN) powermenu::s_return = false;
+    if (kb::writing(findRoot()) && kb::s_on_grid) gridHints(); else hints(false);   // KeyPad.h has its own round its keys
     return;
   }
 
