@@ -157,6 +157,7 @@ TEST(Sdr, SpectrumFindsACarrier) {
   EXPECT_EQ(s->count(), 8);
   float db[Spectrum::N];
   s->take(db);
+  for (float& v : db) v = powerDb(v);
   EXPECT_EQ(s->count(), 0);
   int top = 0;
   for (int i = 0; i < Spectrum::N; i++) if (db[i] > db[top]) top = i;
@@ -173,6 +174,29 @@ TEST(Sdr, SnrTellsAStationFromNoise) {
   EXPECT_GT(snrDb(db, 6000), 20);
   look(fm(0.1, [](double) { return 0; }, 0, 100));
   EXPECT_LT(fabs(snrDb(db, 6000)), 3);
+}
+
+TEST(Sdr, DecibelsLikeLog10) {
+  for (float p = 1e-20f; p < 1e18f; p *= 1.0137f) {
+    ASSERT_NEAR(powerDb(p), 10 * log10(p), 5e-4) << p;
+    ASSERT_NEAR(dbPower(powerDb(p)) / p, 1, 1e-3) << p;
+  }
+}
+
+TEST(Sdr, PilotLook) {
+  std::vector<float> x(16384);
+  auto look = [&](float pilot, double hz) {
+    for (size_t i = 0; i < x.size(); i++) x[i] = noise(0.3f) + (float)(pilot * sin(2 * M_PI * hz * i / RATE) + sin(2 * M_PI * 3000 * i / RATE));
+    auto p = std::make_unique<PilotLook>();
+    p->begin();
+    for (size_t i = 0; i < x.size(); i += 512) p->run(&x[i], 512);
+    return p->there();
+  };
+  EXPECT_TRUE(look(0.17f, 19000));    // 6.75 kHz of deviation
+  EXPECT_TRUE(look(0.05f, 19003));
+  int wrong = 0;
+  for (int i = 0; i < 40; i++) wrong += look(0, 0);
+  EXPECT_LE(wrong, 1);
 }
 
 TEST(Sdr, StationNameAndText) {

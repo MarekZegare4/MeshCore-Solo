@@ -1121,8 +1121,11 @@ class Samples(unittest.TestCase):
           const all = Math.sqrt(2 * tail.reduce((a, v) => a + v * v, 0) / tail.length);
           out[mode + off] = { rate: pcm.length / (480 * PAIRS / RATE), tone: at(1000), all, off: (db.indexOf(Math.max(...db)) - BINS / 2) / BINS * RATE, above: above(db, off, 10000), beside: above(db, off ? 0 : 60000, 5000) };
         }
+        out.flat = [0, 50e3, 100e3, 124e3].map((hz) => new Spectrum(1).flat[Math.round((hz / RATE + 0.5) * BINS)]);
         console.log(JSON.stringify(out));"""
         got = json.loads(subprocess.run(["node", "-"], input=js, capture_output=True, text=True, check=True, timeout=60).stdout)
+        for v, measured in zip(got["flat"], (0, 3.35, 13, 17.2)):   # on an X2
+            self.assertAlmostEqual(v, measured, delta=0.5)
         for name, rate, loud, off in (("wfm0", 50000, 0.65, 0), ("nfm0", 31250, 0.33, 0), ("nfm-80000", 31250, 0.33, -80000), ("am45000", 31250, 0.35, 45000)):
             g = got[name]
             self.assertAlmostEqual(g["rate"], rate, delta=60, msg=name)

@@ -33,7 +33,7 @@ static const int CUSHION = 2400;       // kept ahead of the player: 150 ms
 enum { RESTART = 1 };                  // pull(): samples were lost
 
 // What the receiver itself does to noise, dB a bin (learnShape()): the chip's own, kept from one start to the next.
-static EXT_RAM_BSS_ATTR float s_shape[Spectrum::N];
+static EXT_RAM_BSS_ATTR float s_flat[Spectrum::N];   // what each bin is multiplied with to undo the chip's own filter
 static bool s_shaped = false;
 
 struct Balloon {                       // RS41's share, in PSRAM but for the receiver
@@ -247,14 +247,14 @@ static int grab(Work* w, int16_t* out, int pairs) {
 // Spectrum::N bins to COLS columns, the power that falls to each.
 static void columns(const float* bins, float* cols) {
   const float per = (float)Spectrum::N / Receiver::COLS;
-  for (int c = 0; c < Receiver::COLS; c++) {
+  for (int c = 0; c < Receiver::COLS; c++) {   // to dB
     const float from = c * per, to = from + per;
     float p = 0;
     for (int b = (int)from; b < to && b < Spectrum::N; b++) {
       const float lo = b > from ? b : from, hi = b + 1 < to ? b + 1 : to;
-      p += powf(10, bins[b] * 0.1f) * (hi - lo);
+      p += bins[b] * (hi - lo);
     }
-    cols[c] = 10 * log10f(p / per + 1e-20f);
+    cols[c] = powerDb(p / per);
   }
 }
 static int halfWidth(Mode m) { return m == WFM ? 75000 : m == NFM ? 6000 : m == RS41 ? 3000 : 4500; }
@@ -338,7 +338,7 @@ static void work(void* arg) {
       w->r->markLevel(sounds ? sqrtf(power / sounds) / 32768 : 0);
       power = sounds = 0;
       w->fft->take(w->slow->bins);
-      if (!wide && s_shaped) for (int b = 0; b < Spectrum::N; b++) w->slow->bins[b] -= s_shape[b];   // or noise alone would be 13 dB "over the noise"
+      for (int b = 0; b < Spectrum::N; b++) w->slow->bins[b] *= s_flat[b];   // or noise alone would be 13 dB "over the noise"
       columns(w->slow->bins, cols);
       const float snr = snrDb(w->slow->bins, halfWidth(raw ? RAW : balloon ? RS41 : w->demod->mode()));
       if (squelch) {
@@ -429,7 +429,7 @@ static int spectrumAt(Work* w, uint32_t hz, int ffts, int gain = -1) {   // gain
     w->fft->clear();
     for (int i = 0; i < ffts; i++) { memcpy(w->iq, w->ring + i * 2 * Spectrum::N, sizeof(w->iq)); w->fft->add(w->iq); }
     w->fft->take(w->slow->bins);
-    if (gain >= 0) for (float& b : w->slow->bins) b -= GAINS[gain].db;
+    if (gain >= 0) { const float k = dbPower(-GAINS[gain].db); for (float& b : w->slow->bins) b *= k; }
     return 0;
   }
   return LR2021_IQ_TIMEOUT;
@@ -465,10 +465,10 @@ static int learnShape(Work* w) {
     int n = 0;
     const int by = abs(b - N / 2) < 6 ? 0 : 3;         // the offset is a few bins wide: as it is
     for (int k = b - by; k <= b + by; k++) if (k >= 0 && k < N) { s += mid[k]; n++; }
-    s_shape[b] = s / n;
-    if (b >= N / 4 && b < 3 * N / 4) mean += s_shape[b] / (N / 2);
+    s_flat[b] = n / s;
+    if (b >= N / 4 && b < 3 * N / 4) mean += s / n / (N / 2);
   }
-  for (float& v : s_shape) v -= mean;
+  for (float& v : s_flat) v *= mean;
   s_shaped = true;
   return 0;
 }
@@ -491,9 +491,9 @@ static int sweep(Work* w, const Config& c, uint32_t seq) {
         if (k < 0) continue;
         // The strongest bin a column covers: a narrow carrier has to show.
         const float f0 = (k * per - mid) * Spectrum::N / RATE + Spectrum::N / 2, f1 = f0 + per * Spectrum::N / RATE;
-        float top = -200;
-        for (int b = (int)f0; b <= (int)f1; b++) if (b >= 0 && b < Spectrum::N && w->slow->bins[b] - s_shape[b] > top) top = w->slow->bins[b] - s_shape[b];
-        w->slow->cols[k] = top;
+        float top = 1e-20f;
+        for (int b = (int)f0; b <= (int)f1; b++) if (b >= 0 && b < Spectrum::N && w->slow->bins[b] * s_flat[b] > top) top = w->slow->bins[b] * s_flat[b];
+        w->slow->cols[k] = powerDb(top);
       }
       xSemaphoreGive(w->lock);
     }
@@ -517,8 +517,8 @@ static int scanFm(Work* w) {
     if (int e = spectrumAt(w, FM_LO + i * FM_STEP, 3, SCAN_GAIN)) return e;
     float s = 0;
     const int h = 50000LL * Spectrum::N / RATE;
-    for (int b = Spectrum::N / 2 - h; b <= Spectrum::N / 2 + h; b++) s += powf(10, w->slow->bins[b] * 0.1f);
-    p[i] = 10 * log10f(s / (2 * h + 1) + 1e-20f);
+    for (int b = Spectrum::N / 2 - h; b <= Spectrum::N / 2 + h; b++) s += w->slow->bins[b];
+    p[i] = powerDb(s / (2 * h + 1));
     w->r->markProgress(i * 60 / CH);
     if (i % 16 == 15) vTaskDelay(1);
   }
@@ -527,27 +527,36 @@ static int scanFm(Work* w) {
   { int best = 1 << 30; for (int i = 0; i < CH; i++) { int under = 0; for (int k = 0; k < CH; k++) if (p[k] < p[i]) under++; const int off = abs(under - CH / 5); if (off < best) { best = off; floor = p[i]; } } }
   static EXT_RAM_BSS_ATTR Station found[Receiver::STATIONS];   // not on the stack: a quarter of it
   int n = 0, seen = 0, total = 0;
-  auto peak = [&](int i) { return p[i] > floor + 7 && (i == 0 || p[i] >= p[i - 1]) && (i == CH - 1 || p[i] > p[i + 1]); };
+  // A strong one's skirts reach the channels next to it: only the best of five.
+  auto peak = [&](int i) {
+    if (p[i] <= floor + 7) return false;
+    for (int k = 1; k <= 2; k++) if ((i >= k && p[i] < p[i - k]) || (i + k < CH && p[i] <= p[i + k])) return false;
+    return true;
+  };
+  const uint8_t own = 0;
+  if (int e = put(w, 0x021A, &own, 1)) return e;   // the gain is the chip's again
+  static const int LOOK = 32 * CHUNK;              // 65 ms
+  static EXT_RAM_BSS_ATTR PilotLook pilot;
   for (int i = 0; i < CH; i++) if (peak(i)) total++;
   for (int i = 0; i < CH && !w->quit && n < Receiver::STATIONS; i++) {
     if (!peak(i)) continue;
     const uint32_t hz = FM_LO + i * FM_STEP;
-    int e = tune(w, hz, 0);
-    w->rds->reset();
+    int e = hop(w, hz);
+    pilot.begin();
     w->demod->begin(WFM);
     for (int tries = 0; !e && tries < 4; tries++) {
       e = grab(w, nullptr, 2500);
-      if (!e) e = grab(w, w->ring, BLOCKS * BLOCK);         // 260 ms of it
+      if (!e) e = grab(w, w->ring, LOOK);
       if (e != RESTART) break;
       e = hop(w, hz);
     }
     if (e < 0) return e;
-    for (int k = 0; k < BLOCKS * BLOCK / CHUNK && !w->rds->pilot() && !w->quit; k++) {
+    for (int k = 0; k < LOOK / CHUNK; k++) {
       memcpy(w->iq, w->ring + k * CHUNK * 2, sizeof(w->iq));
       w->demod->run(w->iq, CHUNK, w->pcm, w->mpx);
-      w->rds->run(w->mpx, CHUNK);
+      pilot.run(w->mpx, CHUNK);
     }
-    if (w->rds->pilot() || p[i] > floor + 22) { found[n] = { hz, (uint8_t)(p[i] - floor), "" }; n++; }
+    if (pilot.there() || p[i] > floor + 22) { found[n] = { hz, (uint8_t)(p[i] - floor), "" }; n++; }
     w->r->markProgress(60 + ++seen * 40 / (total ? total : 1));
     vTaskDelay(1);
   }
@@ -610,7 +619,7 @@ static void read(void* arg) {
       e = sweep(w, c, seq);
     } else {
       e = 0;
-      if (c.mode != WFM && c.mode != RAW && !s_shaped) {
+      if (!s_shaped) {
         while (w->tail != w->head && !w->quit) vTaskDelay(1);
         e = learnShape(w);
       }

@@ -10,6 +10,11 @@ DSP = r"""
 "use strict";
 const RATE = 250000, PAIRS = 512, BINS = 2048;
 
+// The receiver's own filter rounds the 250 kHz off, 17 dB at the edges: how much, in dB,
+// by the distance from the middle (as measured). Taken off the picture, not off the sound:
+// made level, it lets the stations next to it in.
+function rounded(hz) { const q = (hz / RATE) ** 2; return ((((24062.2 * q - 9143.7) * q + 1229.2) * q - 100.4) * q - 73) * q; }
+
 function lowpass(n, cut) {   // a windowed sinc (Blackman), its sum 1
   const h = new Float32Array(n), mid = (n - 1) / 2;
   let sum = 0;
@@ -105,6 +110,7 @@ class Spectrum {   // the power in BINS over the 250 kHz, in dB of the receiver'
     this.win = new Float64Array(BINS).map((_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / BINS));
     this.cos = new Float64Array(BINS / 2).map((_, i) => Math.cos(2 * Math.PI * i / BINS));
     this.sin = new Float64Array(BINS / 2).map((_, i) => -Math.sin(2 * Math.PI * i / BINS));
+    this.flat = new Float32Array(BINS).map((_, i) => -rounded((i / BINS - 0.5) * RATE));
     this.n = this.got = 0;
   }
   push(iq) {   // the averaged one when it's there, else null
@@ -118,7 +124,7 @@ class Spectrum {   // the power in BINS over the 250 kHz, in dB of the receiver'
       if (++this.got < this.over) continue;
       out = new Float32Array(BINS);
       const all = this.over * (BINS / 2) * (BINS / 2);
-      for (let i = 0; i < BINS; i++) out[i] = 10 * Math.log10(this.sum[i] / all + 1e-14);
+      for (let i = 0; i < BINS; i++) out[i] = 10 * Math.log10(this.sum[i] / all + 1e-14) + this.flat[i];
       this.sum.fill(0);
       this.got = 0;
     }

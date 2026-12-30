@@ -44,6 +44,20 @@ static inline float fastAtan2(float y, float x) {
   return y < 0 ? -a : a;
 }
 
+// 10 log10 of a power (over 0), right to 0.0003 dB; log10f() divides in software.
+static inline float powerDb(float p) {
+  uint32_t u;
+  __builtin_memcpy(&u, &p, 4);
+  int e = (int)(u >> 23) - 127;
+  u = (u & 0x7FFFFF) | 0x3F800000;
+  float m;
+  __builtin_memcpy(&m, &u, 4);
+  if (m > 1.41421356f) { m *= 0.5f; e++; }
+  const float t = (m - 1) * recip(m + 1), q = t * t;   // log2 m = 2 atanh t / ln 2
+  return 3.01029996f * ((float)e + 2.88539008f * t * (1 + q * (1.0f / 3 + q * 0.2f)));
+}
+static inline float dbPower(float db) { return expf(db * 0.230258509f); }
+
 // Windowed sinc (Blackman), its sum 1. `cut` in cycles a sample.
 static inline void lowpass(float* h, int n, float cut) {
   float sum = 0;
@@ -242,12 +256,12 @@ public:
     for (int i = 0; i < N; i++) _sum[i] += _x[i].re * _x[i].re + _x[i].im * _x[i].im;
     _n++;
   }
-  // The mean in dB below full scale, lowest frequency first; clears.
-  void take(float* db) {
+  // The mean power, 1 at full scale, lowest frequency first; clears.
+  void take(float* p) {
     // Full scale: a tone of 32768, the window's gain a half.
-    const float full = 20 * log10f(32768.0f * N * 0.5f), k = 1.0f / (_n ? _n : 1);
-    for (int i = 0; i < N; i++) db[i] = 10 * log10f(_sum[(i + N / 2) % N] * k + 1e-3f) - full;
-    db[N / 2] = (db[N / 2 - 1] + db[N / 2 + 1]) * 0.5f;   // the receiver's own DC
+    const float full = 32768.0f * N * 0.5f, k = 1.0f / (full * full * (_n ? _n : 1));
+    for (int i = 0; i < N; i++) p[i] = _sum[(i + N / 2) % N] * k + 1e-17f;
+    p[N / 2] = (p[N / 2 - 1] + p[N / 2 + 1]) * 0.5f;   // the receiver's own DC
     clear();
   }
 private:
@@ -258,22 +272,46 @@ private:
 
 // How far a station stands over the noise round it, from a spectrum: the mean
 // power within `half` Hz of the middle against the quiet end of the rest.
-static inline float snrDb(const float* db, int half_hz) {
+static inline float snrDb(const float* p, int half_hz) {
   const int N = Spectrum::N, h = half_hz * (long long)N / RATE < 2 ? 2 : (int)(half_hz * (long long)N / RATE);
   float in = 0;
-  for (int i = N / 2 - h; i <= N / 2 + h; i++) in += powf(10, db[i] * 0.1f);
+  for (int i = N / 2 - h; i <= N / 2 + h; i++) in += p[i];
   in /= 2 * h + 1;
   float lo = 1e9f;   // the quietest sixteenth outside
   for (int b = 1; b < 15; b++) {
     const int from = b * N / 16;
     if (from + N / 16 > N / 2 - h && from < N / 2 + h) continue;
     float s = 0;
-    for (int i = 0; i < N / 16; i++) s += powf(10, db[from + i] * 0.1f);
+    for (int i = 0; i < N / 16; i++) s += p[from + i];
     s /= N / 16;
     if (s < lo) lo = s;
   }
-  return lo < 1e8f ? 10 * log10f(in / (lo + 1e-20f) + 1e-20f) : 0;
+  return lo < 1e8f ? powerDb(in + 1e-20f) - powerDb(lo + 1e-20f) : 0;
 }
+
+// Is there a stereo pilot in a station's demodulated signal: 19 kHz against
+// four places round it where nothing is sent. (Goertzel's sums. 65 ms are enough.)
+class PilotLook {
+public:
+  void begin() { memset(_s, 0, sizeof(_s)); for (int k = 0; k < 5; k++) _c[k] = 2 * cosf(2 * (float)M_PI * TONE[k] / RATE); }
+  void run(const float* x, int n) {
+    for (int k = 0; k < 5; k++) {
+      float a = _s[k][0], b = _s[k][1];
+      const float c = _c[k];
+      for (int i = 0; i < n; i++) { const float v = x[i] + c * a - b; b = a; a = v; }
+      _s[k][0] = a; _s[k][1] = b;
+    }
+  }
+  bool there() const {
+    float rest = 0;
+    for (int k = 1; k < 5; k++) rest += power(k) * 0.25f;
+    return power(0) > 20 * rest;   // 13 dB: noise alone gets there once in 1300
+  }
+private:
+  static constexpr float TONE[5] = { 19000, 17300, 18200, 19900, 20800 };
+  float power(int k) const { return _s[k][0] * _s[k][0] + _s[k][1] * _s[k][1] - _c[k] * _s[k][0] * _s[k][1]; }
+  float _s[5][2], _c[5];
+};
 
 // ── RDS ──────────────────────────────────────────────────────────────────────
 // EN 50067: 1187.5 bits a second, differential biphase on 57 kHz, the third
