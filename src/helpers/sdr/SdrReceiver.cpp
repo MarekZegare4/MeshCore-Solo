@@ -74,7 +74,8 @@ struct Receiver::Work {
 
   // The ring: written at head, read at tail.
   int16_t* ring;
-  uint32_t gen[BLOCKS];                // the tuning a block is from
+  uint32_t gen[BLOCKS];                // the tuning a block is from, 0: a step of a sweep:
+  struct Step { float mid, width, per; int ffts, gain; } step[BLOCKS];   // no ffts: the sweep is over
   uint32_t tunings;
   volatile uint32_t head, tail;
   int16_t* audio;
@@ -230,14 +231,17 @@ static int pull(Work* w, int want, int max) {
   }
   return LR2021_IQ_TIMEOUT;
 }
-// `pairs` in a row. RESTART: some were lost.
-static int grab(Work* w, int16_t* out, int pairs) {
-  for (int left = pairs * 4; left > 0;) {
+// `pairs` in a row, after `skip` thrown away. RESTART: some were lost.
+static int grab(Work* w, int16_t* out, int pairs, int skip = 0) {
+  skip *= 4;
+  for (int left = pairs * 4 + skip; left > 0;) {
     const int want = left < 512 ? left : 512;
     const int n = pull(w, want, left < 1020 ? left : 1020);
     if (n < 0) return n;
     if (n == 0) return RESTART;
-    if (out) { memcpy(out, w->rx + 2, n); out += n / 2; }
+    const int drop = skip < n ? skip : n;
+    skip -= drop;
+    if (out) { memcpy(out, w->rx + 2 + drop, n - drop); out += (n - drop) / 2; }
     left -= n;
   }
   return 0;
@@ -278,6 +282,41 @@ static void sondeFrame(Work* w, int len) {
   xSemaphoreGive(w->lock);
 }
 
+// The chip's own choice of gain differs from hop to hop, so sweeps make theirs:
+// the highest step at which nothing clips, its gain taken off again. Below step
+// 12 the receiver's noise drowns in the 16 bits'. (dB as measured on an X2.)
+static const struct { uint8_t step; float db; } GAINS[] = { { 13, 0 }, { 12, -6.5f }, { 11, -17 }, { 10, -22.7f }, { 8, -28.1f }, { 6, -38.2f }, { 4, -49.2f }, { 2, -60.8f } };
+static const int GAIN_N = sizeof(GAINS) / sizeof(GAINS[0]), CLIPS = 24000;
+
+// A gathered piece's powers, its gain taken off, to slow->bins.
+static void transform(Work* w, const int16_t* from, int ffts, int gain) {
+  w->fft->clear();
+  for (int i = 0; i < ffts; i++) { memcpy(w->iq, from + i * 2 * Spectrum::N, sizeof(w->iq)); w->fft->add(w->iq); }
+  w->fft->take(w->slow->bins);
+  if (gain >= 0) { const float k = dbPower(-GAINS[gain].db); for (float& b : w->slow->bins) b *= k; }
+}
+// A sweep's step to its columns.
+static void stepDone(Work* w, const int16_t* from, const Work::Step& s) {
+  if (!s.ffts) {
+    xSemaphoreTake(w->lock, portMAX_DELAY);
+    w->slow->cols_seq++;
+    xSemaphoreGive(w->lock);
+    return;
+  }
+  transform(w, from, s.ffts, s.gain);
+  const float* bins = w->slow->bins;
+  xSemaphoreTake(w->lock, portMAX_DELAY);
+  for (int k = (int)((s.mid - s.width / 2) / s.per); k < Receiver::COLS && k * s.per < s.mid + s.width / 2; k++) {
+    if (k < 0) continue;
+    // The strongest bin a column covers: a narrow carrier has to show.
+    const float f0 = (k * s.per - s.mid) * Spectrum::N / RATE + Spectrum::N / 2, f1 = f0 + s.per * Spectrum::N / RATE;
+    float top = 1e-20f;
+    for (int b = (int)f0; b <= (int)f1; b++) if (b >= 0 && b < Spectrum::N && bins[b] * s_flat[b] > top) top = bins[b] * s_flat[b];
+    w->slow->cols[k] = powerDb(top);
+  }
+  xSemaphoreGive(w->lock);
+}
+
 static void work(void* arg) {
   Work* w = (Work*)arg;
   uint32_t gen = 0;
@@ -292,6 +331,7 @@ static void work(void* arg) {
     if (w->tail == w->head) { ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(50)); continue; }
     const uint32_t t0 = micros();
     const int at = w->tail % BLOCKS;
+    if (!w->gen[at]) { stepDone(w, w->ring + at * BLOCK * 2, w->step[at]); w->tail = w->tail + 1; continue; }
     if (w->gen[at] != gen) {
       gen = w->gen[at];
       xSemaphoreTake(w->lock, portMAX_DELAY);
@@ -407,32 +447,30 @@ static int listen(Work* w, const Config& c, uint32_t seq) {
 static const int SETTLE = 192;           // pairs thrown away after a hop
 static const int HOP = 200000;           // of RATE, the flat middle
 
-// The chip's own choice of gain differs from hop to hop, so sweeps make theirs:
-// the highest step at which nothing clips, its gain taken off again. Below step
-// 12 the receiver's noise drowns in the 16 bits'. (dB as measured on an X2.)
-static const struct { uint8_t step; float db; } GAINS[] = { { 13, 0 }, { 12, -6.5f }, { 11, -17 }, { 10, -22.7f }, { 8, -28.1f }, { 6, -38.2f }, { 4, -49.2f }, { 2, -60.8f } };
-static const int GAIN_N = sizeof(GAINS) / sizeof(GAINS[0]), CLIPS = 24000;
 
-static int spectrumAt(Work* w, uint32_t hz, int ffts, int gain = -1) {   // gain: a place in GAINS to start from; -1: as it is
+// ffts * Spectrum::N pairs from there, at the most gain nothing clips at: `gain`,
+// a place in GAINS, is where to begin and what it was; -1: as it is.
+static int gather(Work* w, uint32_t hz, int16_t* out, int ffts, int& gain) {
   for (int tries = 0; tries < 4 + GAIN_N; tries++) {
     int e = gain >= 0 ? put(w, 0x021A, &GAINS[gain].step, 1) : 0;
     if (!e) e = hop(w, hz);
-    if (!e) e = grab(w, nullptr, SETTLE);
-    if (!e) e = grab(w, w->ring, ffts * Spectrum::N);   // all of it first: the FIFO doesn't wait for a transform
+    if (!e) e = grab(w, out, ffts * Spectrum::N, SETTLE);   // all of it first: the FIFO doesn't wait for a transform
     if (e == RESTART) continue;
     if (e) return e;
     if (gain >= 0 && gain < GAIN_N - 1) {
       int top = 0;
-      for (int i = 0; i < ffts * Spectrum::N * 2; i++) { const int v = abs(w->ring[i]); if (v > top) top = v; }
+      for (int i = 0; i < ffts * Spectrum::N * 2; i++) { const int v = abs(out[i]); if (v > top) top = v; }
       if (top > CLIPS) { gain += top > 32000 ? 2 : 1; if (gain >= GAIN_N) gain = GAIN_N - 1; continue; }
     }
-    w->fft->clear();
-    for (int i = 0; i < ffts; i++) { memcpy(w->iq, w->ring + i * 2 * Spectrum::N, sizeof(w->iq)); w->fft->add(w->iq); }
-    w->fft->take(w->slow->bins);
-    if (gain >= 0) { const float k = dbPower(-GAINS[gain].db); for (float& b : w->slow->bins) b *= k; }
     return 0;
   }
   return LR2021_IQ_TIMEOUT;
+}
+// Its powers in slow->bins, worked out here: the worker has nothing to do meanwhile.
+static int spectrumAt(Work* w, uint32_t hz, int ffts, int gain) {
+  const int e = gather(w, hz, w->ring, ffts, gain);
+  if (!e) transform(w, w->ring, ffts, gain);
+  return e;
 }
 
 // The receiver's filter rounds every hop off, and its own offset stands in the
@@ -473,6 +511,14 @@ static int learnShape(Work* w) {
   return 0;
 }
 
+// One of a sweep's steps, its pairs at the ring's head, to the worker on the other core.
+static void hand(Work* w, const Work::Step& s) {
+  w->step[w->head % BLOCKS] = s;
+  w->gen[w->head % BLOCKS] = 0;
+  w->head = w->head + 1;
+  xTaskNotifyGive(w->worker);
+  while (w->head - w->tail >= BLOCKS - 1 && !w->quit) vTaskDelay(1);
+}
 static int sweep(Work* w, const Config& c, uint32_t seq) {
   if (!s_shaped) if (int e = learnShape(w)) return e;
   if (int e = tune(w, c.hz, c.gain ? c.gain : GAINS[0].step)) return e;
@@ -484,22 +530,12 @@ static int sweep(Work* w, const Config& c, uint32_t seq) {
       const float mid = (float)c.span * (i + 0.5f) / hops;   // from lo
       const int64_t hz = (int64_t)c.hz - c.span / 2 + (int64_t)mid;
       if (hz < MIN_HZ || hz > MAX_HZ) continue;
-      if (int e = spectrumAt(w, (uint32_t)hz, c.span > 2000000 ? 1 : 2, c.gain ? -1 : 0)) return e;
-      const float width = (float)c.span / hops;
-      xSemaphoreTake(w->lock, portMAX_DELAY);
-      for (int k = (int)((mid - width / 2) / per); k < Receiver::COLS && k * per < mid + width / 2; k++) {
-        if (k < 0) continue;
-        // The strongest bin a column covers: a narrow carrier has to show.
-        const float f0 = (k * per - mid) * Spectrum::N / RATE + Spectrum::N / 2, f1 = f0 + per * Spectrum::N / RATE;
-        float top = 1e-20f;
-        for (int b = (int)f0; b <= (int)f1; b++) if (b >= 0 && b < Spectrum::N && w->slow->bins[b] * s_flat[b] > top) top = w->slow->bins[b] * s_flat[b];
-        w->slow->cols[k] = powerDb(top);
-      }
-      xSemaphoreGive(w->lock);
+      const int ffts = c.span > 2000000 ? 1 : 2;
+      int gain = c.gain ? -1 : 0;
+      if (int e = gather(w, (uint32_t)hz, w->ring + (w->head % BLOCKS) * BLOCK * 2, ffts, gain)) return e;
+      hand(w, { mid, (float)c.span / hops, per, ffts, gain });
     }
-    xSemaphoreTake(w->lock, portMAX_DELAY);
-    w->slow->cols_seq++;
-    xSemaphoreGive(w->lock);
+    hand(w, {});
     w->r->markSweep(millis() - t0);
     vTaskDelay(1);
   }
