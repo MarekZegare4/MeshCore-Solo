@@ -105,7 +105,7 @@ bool CommonGpsPrefs::handleCommand(const char* command, SensorManager& sensors, 
       if (location->hasValidFix()) {
         char age[12];
         formatDuration(age, sizeof(age), location->getLastFixAge());
-        snprintf(fix, sizeof(fix), "%ld sats %s ago", location->satellitesCount(), age);
+        snprintf(fix, sizeof(fix), "%ld sats %s ago", location->getLastFix().satellites, age);
       } else {
         strcpy(fix, "no fix");
       }
@@ -139,7 +139,7 @@ bool CommonGpsPrefs::handleCommand(const char* command, SensorManager& sensors, 
       } else {
         char age[12];
         formatDuration(age, sizeof(age), location->getLastFixAge());
-        snprintf(reply, 160, "> Fix %s ago (%ld sat)%s%s: %s", age, location->satellitesCount(),acq[0] ? ", " : "", acq, pos);
+        snprintf(reply, 160, "> Fix %s ago (%ld sat)%s%s: %s", age, location->getLastFix().satellites, acq[0] ? ", " : "", acq, pos);
       }
     }
     return true;

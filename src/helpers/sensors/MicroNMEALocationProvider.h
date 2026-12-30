@@ -301,7 +301,7 @@ public:
         LocationProvider::syncTime();
     }
 
-    // Position, altitude and satellite count describe the last saved fix
+    // Position and altitude describe the last saved fix
     // Before the first saved fix, fall back to the live parser state
     // (not with GPS_GUARD: an unverified position is never reported).
 #ifdef GPS_GUARD
@@ -348,8 +348,10 @@ public:
         _last_time_sync = millis();
         return true;
     }
+    // The receiver's own count while it runs, with a fix or without: the last
+    // fix's stays in getLastFix(), and is all there is once it is off or asleep.
     long satellitesCount() override {
-        return _lastFix.valid ? _lastFix.satellites : nmea.getNumSatellites();
+        return (_lastFix.valid && !_driver->isActive()) ? _lastFix.satellites : nmea.getNumSatellites();
     }
     bool isValid() override { return nmea.isValid(); }
 
