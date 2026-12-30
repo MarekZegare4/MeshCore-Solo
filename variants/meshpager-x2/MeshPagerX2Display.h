@@ -20,8 +20,11 @@ struct Panel_MeshPagerX2 : public lgfx::Panel_ST7789 {
   // For ui-lvgl/ScanFlush.h. The line it is showing now, of SCAN_LINES (from
   // panel_height on: between two pictures), read over its data line; a picture
   // takes it SCAN_US.
-  static const int SCAN_LINES = 336, SCAN_US = 16320, WRITE_HZ = 80000000;
+  static const int SCAN_LINES = 334, SCAN_US = 16760, WRITE_HZ = 80000000;
+  static const int PIECE_US = 55;
+  static const bool SCAN_LEFT = false;     // as held, from the left edge to the right one
   int scanLine() {
+    readCommand(CMD_GETSCANLINE, 0, 2);   // it answers with the line it showed when last asked
     const uint32_t v = readCommand(CMD_GETSCANLINE, 0, 2);
     return (v & 0xFF) << 8 | (v >> 8 & 0xFF);
   }

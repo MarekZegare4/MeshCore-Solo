@@ -18,7 +18,7 @@ What changed since rc1. Everything new in 2.6 is in the [rc1 notes](https://gith
 - **Word suggestions** over the keyboard as you write a message, in English or Polish: Settings > Keyboard > Suggestions.
 - **The map can turn with the direction you walk**: Map tools > Heading up.
 - **All contacts in Nodes**, not just the first 64.
-- **Smoother**: tabs change without a jump and lists scroll more evenly.
+- **Smoother**: moving lists, maps and popups no longer show a torn picture, and tabs change without a jump.
 - **More free memory** for WiFi, Bluetooth and maps.
 - **A map server that refuses a tile** no longer makes the device drop WiFi; the map says which server it was.
 - **Brightness goes down to 1 %.**

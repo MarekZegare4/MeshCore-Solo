@@ -3,7 +3,7 @@
 
 WioTrackerL2Board board;
 
-static SPIClass spi;
+static SPIClass spi(FSPI);   // SPI2: the screen has SPI3, and is sent to from the other core
 RADIO_CLASS radio = new Module(P_LORA_NSS, P_LORA_DIO_1, P_LORA_RESET, P_LORA_BUSY, spi);
 
 WRAPPER_CLASS radio_driver(radio, board);

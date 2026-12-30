@@ -60,6 +60,7 @@ extern uint32_t g_loop_idle_us;   // main.cpp: tools/hwtest.py's "loops", the ti
 #ifdef UI_FLUSH_SCAN
 #include <src/display/lv_display_private.h>   // ScanFlush.h: the areas of a frame about to be drawn
 #include "BoxCut.h"
+#include "ScanWait.h"
 #endif
 
 namespace lvport {

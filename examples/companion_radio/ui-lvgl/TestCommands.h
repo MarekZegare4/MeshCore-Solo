@@ -107,6 +107,25 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     return true;
   }
 #endif
+#ifdef UI_FLUSH_SCAN
+  // "panel": the panel's own lines (ScanFlush.h), since the last ask: "> <pictures sent>,<torn>,<us each>,<the most over its reckoned time, us>|<highest line>,<us a picture takes it>".
+  if (!strcmp(command, "panel")) {
+    using namespace lvport::scanfl;
+    settle();
+    auto& p = display.panel();
+    int most = 0, was = p.scanLine(), turns = 0;
+    uint32_t t0 = 0, t1 = 0;
+    for (const uint32_t t = millis(); millis() - t < 200; ) {
+      const int at = p.scanLine();
+      if (at > most) most = at;
+      if (at + 100 < was) { t1 = micros(); if (turns++ == 0) t0 = t1; }
+      was = at;
+    }
+    snprintf(reply, n, "> %lu,%lu,%lu,%lu|%d,%lu", (unsigned long)s_sent, (unsigned long)s_torn, (unsigned long)(s_sent ? s_send_us / s_sent : 0), (unsigned long)s_over_us, most, (unsigned long)(turns > 1 ? (t1 - t0) / (turns - 1) : 0));
+    s_sent = s_torn = s_send_us = s_over_us = 0;
+    return true;
+  }
+#endif
 #if UI_KEYS || defined(SIM_PLATFORM)
   // "keys <mask> <ms>": these keys held so long (Board.h's KeyBit); "glides":
   // Glide.h's since the last ask, "> <frames>,<ms>,<longest ms>". ("keys"

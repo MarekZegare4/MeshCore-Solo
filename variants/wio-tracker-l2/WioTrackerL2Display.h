@@ -2,6 +2,8 @@
 
 #include <helpers/ui/LGFXLitDisplay.h>
 #include <Wire.h>
+#include <esp_intr_alloc.h>
+#include <soc/spi_struct.h>
 
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
@@ -102,9 +104,42 @@ struct Panel_WioTrackerL2 : public lgfx::Panel_NV3031B {
     _bus->wait();
     end_qspi();
   }
-#ifdef LCD_READ_TEST
-  // Experiment: a register read, framed like write_cmd() with read opcode `op`
-  // (0x03 / 0x0B), the answer on IO1 after `dummy` clocks.
+
+  // For ui-lvgl/ScanFlush.h. The line it is showing now, of SCAN_LINES (from
+  // panel_height on: between two pictures); a picture takes it SCAN_US. Four
+  // data lines at 40 MHz.
+  static const int SCAN_LINES = 325, SCAN_US = 15080, WRITE_HZ = 160000000, PIECE_US = 55;
+  static const bool SCAN_LEFT = true;      // as held, from the right edge to the left one
+  int scanLine() {
+    const uint32_t v = readReg(0x03, 0x45, 0, 16);
+    return (v & 0xFF) << 8 | (v >> 8 & 0xFF);
+  }
+  // As flushWait(), the task asleep meanwhile: the DMA's end wakes it.
+  void flushSleep() {
+    if (!_told) {
+      _told = xTaskGetCurrentTaskHandle();
+      esp_intr_alloc(ETS_SPI3_INTR_SOURCE, ESP_INTR_FLAG_SHARED | ESP_INTR_FLAG_LOWMED, sent, this, &_intr);
+    }
+    while (GPSPI3.cmd.usr) {
+      GPSPI3.dma_int_clr.trans_done = 1;
+      GPSPI3.dma_int_ena.trans_done = 1;
+      if (!GPSPI3.cmd.usr) break;
+      ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(2));
+    }
+    flushWait();
+  }
+  // What is written next lies as the panel's own lines run (240 wide, 320 of
+  // them), or landscape again. The panel's side only.
+  void ownLines(bool on) {
+    if (!on) { update_madctl(); return; }
+    cs_control(false);
+    write_cmd(CMD_MADCTL);
+    _bus->writeCommand(_cfg.rgb_order ? CMD_MADCTL_RGB : CMD_MADCTL_BGR, 8);
+    _bus->wait();
+    cs_control(true);
+  }
+  // A register, framed like write_cmd() with the read opcode `op` (0x03, 0x0B),
+  // the answer on IO1 after `dummy` clocks.
   uint32_t readReg(uint8_t op, uint8_t cmd, uint8_t dummy, uint8_t bits) {
     startWrite();
     cs_control(false);
@@ -120,7 +155,18 @@ struct Panel_WioTrackerL2 : public lgfx::Panel_NV3031B {
     endWrite();
     return v;
   }
-#endif
+
+private:
+  TaskHandle_t _told = nullptr;
+  intr_handle_t _intr = nullptr;
+  static void sent(void* self) {
+    if (!GPSPI3.dma_int_st.trans_done) return;
+    GPSPI3.dma_int_ena.trans_done = 0;
+    GPSPI3.dma_int_clr.trans_done = 1;
+    BaseType_t woken = pdFALSE;
+    vTaskNotifyGiveFromISR(((Panel_WioTrackerL2*)self)->_told, &woken);
+    portYIELD_FROM_ISR(woken);
+  }
 };
 
 class LGFX_WioTrackerL2 : public lgfx::LGFX_Device {

@@ -1,7 +1,7 @@
 #pragma once
 // A picture that never tears (-D UI_FLUSH_SCAN), on a panel that says which of
 // its lines it is showing. Held sideways, such a panel is shown from left to
-// right, while LVGL draws in strips from the top: sent as drawn, every strip
+// right (or right to left, SCAN_LEFT), while LVGL draws in strips from the top: sent as drawn, every strip
 // crosses the line being shown, half of it old. So a frame is put together
 // here, turned as the panel's memory lies, and sent in one go in the panel's
 // own order, right behind the line it shows (or well ahead of it).
@@ -10,8 +10,10 @@
 // into the other, so sending costs the loop nothing. What the last frame
 // changed is brought over first, but for what the new one draws anyway.
 //
-// The board's panel has SCAN_LINES, SCAN_US, scanLine(), ownLines(), flushStart()
-// and flushSleep() (variants/meshpager-x2/MeshPagerX2Display.h).
+// The board's panel has SCAN_LINES, SCAN_US, SCAN_LEFT, WRITE_HZ (bits a second),
+// PIECE_US (what each STEP lines may take besides),
+// scanLine(), ownLines(), flushStart() and flushSleep()
+// (variants/meshpager-x2/MeshPagerX2Display.h, wio-tracker-l2/WioTrackerL2Display.h).
 //
 // Single-TU fragment: included by LvglPort.h, in namespace lvport.
 
@@ -41,29 +43,36 @@ static SemaphoreHandle_t s_free = nullptr;       // nothing is being sent
 
 static bool on() { return s_task != nullptr; }
 
-// Would lines a..b sent from now, `run` lines' time in all, stay clear of the one shown?
-static const int MARGIN = 7;                     // a third of a millisecond, for what interrupts take
-static bool clearOf(int at, int a, int b, int run) {
-  if (at >= a + MARGIN && at + run >= b + MARGIN) return true;            // behind it all the way
-  const int ahead = at < a ? a - at : at > b ? a + display.panel().SCAN_LINES - at : -1;
-  return ahead >= run + MARGIN;                                           // done before it comes
-}
+// The panel's lines a box covers and where it begins on them. Its first line is
+// the screen's left edge read from the bottom up, or with SCAN_LEFT the right
+// edge from the top down.
+static const bool LEFT = std::remove_reference<decltype(display.panel())>::type::SCAN_LEFT;
+static int firstLine(const Box& b) { return LEFT ? s_w - 1 - b.x2 : b.x1; }
+static int lastLine(const Box& b) { return LEFT ? s_w - 1 - b.x1 : b.x2; }
+static int along(const Box& b) { return LEFT ? b.y1 : s_h - 1 - b.y2; }
 
+#ifdef SOLO_TEST_HOOKS
+static uint32_t s_sent = 0, s_torn = 0, s_send_us = 0, s_over_us = 0;   // "panel" (TestCommands.h)
+#endif
 static void sendBox(const Box& b, const uint16_t* pic) {
   auto& p = display.panel();
   const int LINES = p.SCAN_LINES, line_us = p.SCAN_US / LINES;
-  const int w = b.y2 - b.y1 + 1, x = s_h - 1 - b.y2, n = b.x2 - b.x1 + 1;
-  const int run = ((int)((uint64_t)w * n * 16000000 / p.WRITE_HZ) + 60) / line_us;
+  const int w = b.y2 - b.y1 + 1, x = along(b), n = b.x2 - b.x1 + 1, l1 = firstLine(b), l2 = lastLine(b);
+  const int wire_us = (int)((uint64_t)w * n * 16000000 / p.WRITE_HZ), slow_us = wire_us + (n + STEP - 1) / STEP * p.PIECE_US + 60;
+  const int fast = wire_us / line_us, slow = slow_us / line_us + 1;
   const uint32_t t0 = millis();
-  for (int at; !clearOf(at = p.scanLine(), b.x1, b.x2, run) && millis() - t0 < 25; ) {
-    const int from = LV_MAX(b.x1 + MARGIN, b.x2 + MARGIN - run);          // behind it, from here
-    const int us = ((from - at + LINES) % LINES) * line_us;
+  for (int at; !scanwait::clearOf(at = p.scanLine(), l1, l2, fast, slow, LINES) && millis() - t0 < 25; ) {
+    const int us = ((scanwait::from(l1, l2, fast) - at + LINES) % LINES) * line_us;
     if (us > 2200) vTaskDelay(pdMS_TO_TICKS(us / 1000 - 1)); else delayMicroseconds(LV_MIN(us + 20, 300));
   }
+#ifdef SOLO_TEST_HOOKS
+  const int at0 = p.scanLine();
+  const uint32_t u0 = micros();
+#endif
   s_gfx->startWrite();
   p.ownLines(true);
-  for (int y = b.x1, k = 0; y <= b.x2; y += STEP, k ^= 1) {
-    const int m = LV_MIN(STEP, b.x2 - y + 1);
+  for (int y = l1, k = 0; y <= l2; y += STEP, k ^= 1) {
+    const int m = LV_MIN(STEP, l2 - y + 1);
     if (w == s_h) memcpy(s_out[k], pic + y * s_h, (size_t)m * w * 2);
     else for (int j = 0; j < m; j++) memcpy(s_out[k] + j * w * 2, pic + (y + j) * s_h + x, w * 2);
     p.flushSleep();
@@ -72,6 +81,15 @@ static void sendBox(const Box& b, const uint16_t* pic) {
   p.flushSleep();
   p.ownLines(false);
   s_gfx->endWrite();
+#ifdef SOLO_TEST_HOOKS
+  const uint32_t us = micros() - u0;
+  const int took = (int)(us / line_us);
+  s_sent++;
+  s_send_us += us;
+  if ((int)us > slow_us + (int)s_over_us) s_over_us = us - slow_us;
+  // As it went, not as reckoned: did the panel's line meet what was being sent?
+  s_torn += at0 >= l1 && at0 <= l2 ? at0 + took < l2 : took - scanwait::until(at0, l1, LINES) > n;
+#endif
 }
 static void task(void*) {
   for (;;) {
@@ -108,13 +126,15 @@ static bool begin(int w, int h) {
 __attribute__((optimize("O2"))) static void take(const lv_area_t* a, const uint8_t* px) {
   PERF_ADD(s_copy_us);
   const int w = a->x2 - a->x1 + 1, h = a->y2 - a->y1 + 1;
-  const uint16_t* src = (const uint16_t*)px + (h - 1) * w;
-  uint16_t* line = s_pic[s_draw] + a->x1 * s_h + (s_h - 1 - a->y2);
-  for (int x = 0; x < w; x++, line += s_h) {
+  const Box b = { (int16_t)a->x1, (int16_t)a->y1, (int16_t)a->x2, (int16_t)a->y2 };
+  const uint16_t* src = (const uint16_t*)px + (LEFT ? 0 : (h - 1) * w);
+  const int down = LEFT ? w : -w;                // the next px of a line, in what was drawn
+  uint16_t* line = s_pic[s_draw] + (LEFT ? lastLine(b) : firstLine(b)) * s_h + along(b);
+  for (int x = 0; x < w; x++, line += LEFT ? -s_h : s_h) {
     const uint16_t* s = src + x;
     uint16_t *d = line, *end = line + h;
-    if ((uintptr_t)d & 2) { *d++ = *s; s -= w; }
-    for (; d + 1 < end; d += 2, s -= 2 * w) *(uint32_t*)d = *s | (uint32_t)s[-w] << 16;
+    if ((uintptr_t)d & 2) { *d++ = *s; s += down; }
+    for (; d + 1 < end; d += 2, s += 2 * down) *(uint32_t*)d = *s | (uint32_t)s[down] << 16;
     if (d < end) *d = *s;
   }
   s_new.add(a);
@@ -130,9 +150,9 @@ static void frameStart() {
     if (!s_disp->inv_area_joined[k]) drawn[n++] = { (int16_t)a.x1, (int16_t)a.y1, (int16_t)a.x2, (int16_t)a.y2 };
   }
   auto bring = [](const Box& b) {
-    const int x = s_h - 1 - b.y2, w = b.y2 - b.y1 + 1;
-    if (w == s_h) memcpy(s_pic[s_draw] + b.x1 * s_h, s_pic[!s_draw] + b.x1 * s_h, (size_t)(b.x2 - b.x1 + 1) * w * 2);
-    else for (int y = b.x1; y <= b.x2; y++) memcpy(s_pic[s_draw] + y * s_h + x, s_pic[!s_draw] + y * s_h + x, w * 2);
+    const int x = along(b), w = b.y2 - b.y1 + 1, l1 = firstLine(b), l2 = lastLine(b);
+    if (w == s_h) memcpy(s_pic[s_draw] + l1 * s_h, s_pic[!s_draw] + l1 * s_h, (size_t)(l2 - l1 + 1) * w * 2);
+    else for (int y = l1; y <= l2; y++) memcpy(s_pic[s_draw] + y * s_h + x, s_pic[!s_draw] + y * s_h + x, w * 2);
   };
   for (int i = 0; i < s_going.n; i++) boxcut::outside(s_going.b[i], drawn, n, bring);
 }
