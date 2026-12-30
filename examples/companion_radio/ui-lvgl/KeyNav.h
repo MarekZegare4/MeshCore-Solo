@@ -84,6 +84,18 @@ static bool pressable(lv_obj_t* o) {
 }
 
 static bool takesArrows(lv_obj_t* o) { return o && lv_obj_check_type(o, &lv_obj_class) && lv_obj_get_user_flag(o, FLAG_KEYS); }
+// More to its sides than shows and nothing in it to go to (the GPS's bars): Left and Right scroll it.
+static bool sideways(lv_obj_t* o) {
+  if (!o || !lv_obj_check_type(o, &lv_obj_class) || lv_obj_get_scroll_dir(o) != LV_DIR_HOR || !lv_obj_is_scrollable(o)) return false;
+  if (lv_obj_get_scroll_left(o) + lv_obj_get_scroll_right(o) <= 0) return false;
+  bool holds = false;
+  lv_obj_tree_walk(o, [](lv_obj_t* c, void* u) -> lv_obj_tree_walk_res_t {
+    if (!pressable(c) && !lv_obj_has_class(c, &lv_buttonmatrix_class)) return LV_OBJ_TREE_WALK_NEXT;
+    *(bool*)u = true;
+    return LV_OBJ_TREE_WALK_END;
+  }, &holds);
+  return !holds;
+}
 static bool isChoice(lv_obj_t* o) { return lv_obj_check_type(o, &lv_obj_class) && lv_obj_get_user_flag(o, FLAG_CHOICE); }
 // One of a few side by side, in a settings row: a value as a choice is.
 static bool isPick(lv_obj_t* o) {
@@ -149,7 +161,7 @@ static lv_obj_tree_walk_res_t collectOne(lv_obj_t* o, void* root) {
   const bool backdrop = o == (lv_obj_t*)root ||
     lv_area_get_width(&a) * lv_area_get_height(&a) > lv_display_get_horizontal_resolution(NULL) * lv_display_get_vertical_resolution(NULL) * 7 / 10;
   const bool dot = lv_area_get_width(&a) < 16 && lv_area_get_height(&a) < 16;   // Home's page dots: Left and Right turn the pages
-  if (!backdrop && !dot && pressable(o)) add(o, -1, a);
+  if (!backdrop && !dot && (pressable(o) || sideways(o))) add(o, -1, a);
   return LV_OBJ_TREE_WALK_NEXT;
 }
 
@@ -193,7 +205,7 @@ static bool shows(const lv_area_t& a) {
 // bar, the title bar's own buttons if there's nothing else.
 // A conversation's field: that's what one is there for.
 // Home's clock rests: nothing is lit until an arrow asks (`asked`), but for the
-// newest message.
+// newest message. So does what Left and Right scroll: they turn the tabs first.
 static const Spot* first(bool asked = false) {
   if (!asked && keysUi() && s_ui->onHome() && s_root == lv_screen_active() && home::s_page == home::CLOCK && !home::s_news_row) return nullptr;
   const Spot* best = nullptr;
@@ -202,6 +214,7 @@ static const Spot* first(bool asked = false) {
     const Spot& s = s_spots[i];
     if (options::isOpen() && (s.obj == options::s_start || lv_obj_get_parent(s.obj) == options::s_start)) return &s;   // a button, or a row's value; on its way down yet
     if (!inView(s.at) || s.obj == s_tabs) continue;   // up from the first row
+    if (!asked && s.btn < 0 && sideways(s.obj)) continue;
     if (s.btn < 0 && lv_obj_has_class(s.obj, &lv_textarea_class)) return &s;
     if (s.obj == home::s_news_row) return &s;   // Home, the newest message
     if (s_root == s_pick_overlay && lv_obj_get_child_count(s.obj)) return &s;   // the option in use, by its tick
@@ -222,6 +235,7 @@ static const Spot* again() {
     const Spot& s = s_spots[i];
     if (s.obj == s_cur.obj && s.btn == s_cur.btn) return &s;
     if ((s.obj == s_tabs) != tabs) continue;
+    if (!s_cur.obj && s.btn < 0 && sideways(s.obj)) continue;   // as in first()
     const int d = abs(midX(s.at) - midX(s_cur.at)) + 2 * abs(midY(s.at) - midY(s_cur.at));
     if (!best || d < best_d) { best = &s; best_d = d; }
   }
@@ -302,7 +316,7 @@ static void light() {
   const int W = lv_display_get_horizontal_resolution(NULL), H = lv_display_get_vertical_resolution(NULL);
   const bool among = w < W * 9 / 10 && (scrollsOn(lv_obj_get_parent(o), PAD_DOWN) || scrollsOn(lv_obj_get_parent(o), PAD_UP));   // a long message, not the page itself
   const bool page = w * h > W * H / 2 && !among;
-  const bool own = takesArrows(s_cur.obj);   // a wheel, a chart: the accent once it has the arrows
+  const bool own = takesArrows(s_cur.obj) || sideways(s_cur.obj);   // a wheel, a chart: the accent once it has the arrows
   lit::at(o, s_cur.btn, (page && !own) || slideBarSpot(s_cur) ? lit::NONE : o == s_tabs ? lit::SOFT : own ? (s_given && w < 120 ? lit::FULL : lit::SOFT) : s_cur.btn >= 0 || plainBox(o) ? lit::FULL : lit::SOFT);
 }
 // ... else a frame stands round it.
@@ -635,7 +649,8 @@ static void hints(bool on, lv_obj_t* kbd = nullptr) {
   }
   const char *ok = nullptr, *hold = nullptr;
   const bool sw = qpanel::stripAt(o);
-  if (o && slides(s_cur)) ok = nullptr;
+  const bool rolls = sideways(o);
+  if (o && (slides(s_cur) || rolls)) ok = nullptr;
   else if (o && o == s_tabs) ok = nullptr;
   else if (takesArrows(o)) ok = s_given ? TR("done") : TR("change");
   else if (o && lv_obj_has_class(o, &lv_textarea_class)) ok = TR("write");
@@ -646,8 +661,9 @@ static void hints(bool on, lv_obj_t* kbd = nullptr) {
   if (o && ok && !hold && !takesArrows(o) && !(v == o && isPick(o)) && ((holds(o) && taps(o)) || (more && (s_cur.btn >= 0 || !holds(o))))) hold = TR("options");   // as pollKeys() has it
   hintSet(0, "OK", ok, hold);
   if (s_given) hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_UP LV_SYMBOL_DOWN LV_SYMBOL_RIGHT, TR("change"));
+  else if (rolls) hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, TR("scroll"));
   else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, v || (o && slides(s_cur)) ? TR("change") : s_tabs && (!o || o == s_tabs || !towards(PAD_LEFT) || !towards(PAD_RIGHT)) ? TR("tabs") : nullptr);
-  if (more && o && !s_given && !v && !(o && slides(s_cur)) && !s_tabs) hintSet(1, LV_SYMBOL_UP, TR("options"));
+  if (more && o && !s_given && !v && !rolls && !(o && slides(s_cur)) && !s_tabs) hintSet(1, LV_SYMBOL_UP, TR("options"));
   if (s_ui->onHome() && s_root == lv_screen_active()) {
     if (home::s_edit) {
       hintSet(0, "OK", home::s_carry >= 0 ? TR("put down") : ok && home::editPos(o) >= 0 ? TR("show / hide") : ok, home::s_carry < 0 && ok && home::editPos(o) >= 0 ? TR("move") : nullptr);
@@ -773,9 +789,14 @@ void UITask::keyArrow(uint8_t key, bool fresh) {
     lv_obj_send_event(s_cur.obj, LV_EVENT_KEY, &k);
     if (s_key_taken) return;
   }
+  if (side && s_cur.btn < 0 && sideways(s_cur.obj)) {   // at its end it stays: the tabs are up from it
+    const int step = lv_obj_get_content_width(s_cur.obj) / 3;
+    glide::page(s_cur.obj, key == PAD_RIGHT ? step : -step, 2 * step, true);
+    return;
+  }
   if (keysUi() && side && s_cur.obj && s_cur.btn < 0 && valueStep(s_cur.obj, key == PAD_RIGHT ? 1 : -1)) return;
   if (home::s_edit && _screen == SCR_HOME && home::s_carry >= 0) { homeCarry(key == PAD_UP ? -home::COLS : key == PAD_DOWN ? home::COLS : key == PAD_LEFT ? -1 : 1); return; }
-  if (!s_cur.obj && key == PAD_DOWN && _screen == SCR_HOME) {
+  if (!s_cur.obj && key == PAD_DOWN) {
     if (const Spot* f = first(true)) { stand(f, true); return; }
   }
   if (!side && !s_given && s_cur.obj && s_cur.btn < 0) {   // a message longer than the page: to its end first

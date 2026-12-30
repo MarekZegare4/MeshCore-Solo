@@ -1835,6 +1835,58 @@ TEST(LvglKeysUi, TabsGoOver) {
   });
 }
 
+// More satellites than fit: down from the tabs to the bars, sideways through them.
+TEST(LvglKeysUi, SatelliteBarsScroll) {
+  with("satellite bars", [] {
+    sim_keys_ui(1);
+    cli("set gps on");
+    auto bars = []() -> lv_obj_t* {
+      lv_obj_t* o = litIn(lv_screen_active());
+      return o && lv_obj_get_scroll_dir(o) == LV_DIR_HOR ? o : nullptr;
+    };
+    for (int pl = 0; pl < 2; pl++) {
+      inPolish(pl);
+      const std::string to = pl ? "-pl" : "-en";
+      openScreen("home");
+      openScreen("gps");
+      pass(2500, 20);
+      EXPECT_FALSE(bars()) << "not on them unasked";
+      key(LEFT);
+      key(RIGHT);
+      EXPECT_FALSE(bars());
+      key(RIGHT);
+      EXPECT_FALSE(there("GLONASS")) << "past them, to the next tab";
+      key(LEFT);
+      pass(1500, 20);
+      EXPECT_FALSE(bars()) << "on the tabs still";
+      shot("bars-tabs" + to);
+      key(DOWN);
+      lv_obj_t* b = bars();
+      ASSERT_TRUE(b);
+      EXPECT_EQ(lv_obj_get_scroll_left(b), 0);
+      EXPECT_TRUE(hinted(pl ? "przewiń" : "scroll"));
+      shot("bars-start" + to);
+      key(LEFT);
+      EXPECT_EQ(bars(), b) << "at its beginning it stays";
+      key(RIGHT);
+      EXPECT_GT(lv_obj_get_scroll_left(b), 60);
+      key(RIGHT, 1500);
+      EXPECT_EQ(lv_obj_get_scroll_right(b), 0) << "to the last one";
+      EXPECT_EQ(bars(), b);
+      pass(2500, 20);
+      EXPECT_EQ(lv_obj_get_scroll_right(b), 0) << "where it was left, second after second";
+      shot("bars-end" + to);
+      key(LEFT, 1500);
+      EXPECT_EQ(lv_obj_get_scroll_left(b), 0);
+      key(DOWN);
+      shot("bars-down" + to);
+      EXPECT_EQ(bars(), b);
+      for (int i = 0; i < 3 && bars(); i++) key(UP);
+      EXPECT_FALSE(bars()) << "back on the tabs";
+    }
+  });
+}
+
 TEST(LvglKeysUi, RecentPacketsFromTheWheel) {
   with("recent packets", [] {
     sim_keys_ui(1);

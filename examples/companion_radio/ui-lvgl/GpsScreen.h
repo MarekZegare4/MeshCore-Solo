@@ -36,7 +36,7 @@ static lv_obj_t *s_quality = nullptr, *s_pos = nullptr, *s_grid = nullptr, *s_al
                 *s_pdop = nullptr, *s_cn0 = nullptr, *s_best = nullptr, *s_nmea = nullptr, *s_rx = nullptr;
 static lv_obj_t *s_d_fix = nullptr, *s_d_ttff = nullptr, *s_d_search = nullptr, *s_d_utc = nullptr;
 static const int SKY = 168;   // the plot at most; less when the screen under the tabs is shorter
-static const int BAR_PITCH = 26, BAR_W = 16, AXIS_W = 22;
+static const int BAR_PITCH = 29, BAR_W = 16, AXIS_W = 22;
 
 // Snapshot the screen draws from, sorted: used first, then by signal.
 static PSRAM_BSS GpsSky::Sat s_sats[GpsSky::MAX_SATS];
@@ -378,6 +378,7 @@ void UITask::buildGps() {
     lv_obj_add_event_cb(ax, onGpsAxisDraw, LV_EVENT_DRAW_MAIN_END, NULL);
     lv_obj_t* sc = lv_obj_create(row);
     styleSurface(sc, theme::BG);
+    lv_obj_set_style_radius(sc, theme::RADIUS_SM, 0);   // seen once the keys are on it
     lv_obj_set_height(sc, BARS_H + 8);
     lv_obj_set_flex_grow(sc, 1);
     lv_obj_set_scroll_dir(sc, LV_DIR_HOR);

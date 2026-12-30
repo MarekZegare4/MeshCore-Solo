@@ -17,6 +17,7 @@ static lv_obj_t* s_to = nullptr;     // followed until it's in view
 static bool s_end = false;           // taller than the view: its end, not its beginning (come to from below)
 static lv_obj_t* s_page = nullptr;   // or scrolled on by s_left
 static float s_left = 0;
+static bool s_side = false;          // sideways
 static float s_mx = 0, s_my = 0;     // the map: px still to go
 static uint32_t s_since = 0, s_ms = 0;
 #ifdef SOLO_TEST_HOOKS
@@ -99,11 +100,13 @@ static void stop() {
 }
 
 static bool pageStep(float k) {
-  const int room = s_left > 0 ? lv_obj_get_scroll_bottom(s_page) : -lv_obj_get_scroll_top(s_page);
+  const int on = s_side ? lv_obj_get_scroll_right(s_page) : lv_obj_get_scroll_bottom(s_page);
+  const int back = s_side ? lv_obj_get_scroll_left(s_page) : lv_obj_get_scroll_top(s_page);
+  const int room = s_left > 0 ? on : -back;
   if (s_left > 0 ? s_left > room : s_left < room) s_left = room;
   const int m = part(s_left, k);
   s_left -= m;
-  if (m) lv_obj_scroll_by(s_page, 0, -m, LV_ANIM_OFF);
+  if (m) lv_obj_scroll_by(s_page, s_side ? -m : 0, s_side ? 0 : -m, LV_ANIM_OFF);
   return fabsf(s_left) < 0.5f;
 }
 
@@ -150,11 +153,12 @@ static void to(lv_obj_t* o, bool end = false) {
   s_since = millis();
   go();
 }
-// Down (> 0) or up by `px` more; `cap`: no further ahead of itself than this.
-static void page(lv_obj_t* o, int px, int cap) {
+// Down (> 0) or up by `px` more, `side`: right or left; `cap`: no further ahead of itself than this.
+static void page(lv_obj_t* o, int px, int cap, bool side = false) {
   hold(s_to, nullptr);
-  if (s_page != o || (s_left > 0) != (px > 0)) s_left = 0;
+  if (s_page != o || s_side != side || (s_left > 0) != (px > 0)) s_left = 0;
   hold(s_page, o);
+  s_side = side;
   s_left = LV_CLAMP(-(float)cap, s_left + px, (float)cap);
   go();
 }

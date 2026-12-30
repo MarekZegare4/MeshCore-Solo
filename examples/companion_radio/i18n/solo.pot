@@ -939,7 +939,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-core/CompassView.h:82
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:133
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:515
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:516
 #: examples/companion_radio/ui-new/HomeScreen.h:1900
 #: examples/companion_radio/ui-new/LiveShareScreen.h:138
 #: examples/companion_radio/ui-new/SkyView.h:233
@@ -3105,7 +3105,7 @@ msgid "AltG"
 msgstr ""
 
 #: examples/companion_radio/ui-core/Telemetry.h:85
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:429
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:430
 #: examples/companion_radio/ui-new/StatusScreen.h:213
 msgid "Altitude"
 msgstr ""
@@ -5681,20 +5681,20 @@ msgid "In view"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:356
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:423
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:531
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:424
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:532
 #: examples/companion_radio/ui-new/StatusScreen.h:231
 msgid "Searching"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:357
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:422
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:423
 #: examples/companion_radio/ui-new/StatusScreen.h:231
 msgid "First fix"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/GpsScreen.h:358
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:424
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:425
 msgid "UTC"
 msgstr ""
 
@@ -5702,174 +5702,174 @@ msgstr ""
 msgid "Turn on"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:410
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:411
 msgid "Solid = used in the fix. 30+ is strong; below 25, a fix is unlikely."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:416
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:417
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:286
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:302
 msgid "Fixed position"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:417
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:418
 msgid "The fixed position stands in for the GPS while it's off: on the map and in adverts."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:420
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:421
 #: examples/companion_radio/ui-new/HomeScreen.h:1367
 msgid "Fix"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:421
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:422
 msgid "Correction"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:425
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:426
 msgid "POSITION"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:427
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:428
 #: examples/companion_radio/ui-lvgl/NavMap.h:913
 #: examples/companion_radio/ui-lvgl/NavMap.h:1805
 msgid "Coordinates"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:428
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:429
 msgid "Grid"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:430
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:431
 #: examples/companion_radio/ui-new/StatusScreen.h:218
 #: examples/companion_radio/ui-new/TrailScreen.h:420
 msgid "Speed"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:431
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:432
 msgid "Course"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:432
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:433
 msgid "PRECISION"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:434
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:435
 msgid "Horizontal (HDOP)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:435
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:436
 msgid "Vertical (VDOP)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:436
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:437
 msgid "Overall (PDOP)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:437
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:438
 msgid "RECEIVER"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:439
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:440
 msgid "Average signal, used"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:440
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:441
 msgid "Strongest"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:441
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:442
 msgid "NMEA sentences"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:442
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:443
 msgid "Data received"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:452
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:453
 msgid "ideal"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:452
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:453
 msgid "excellent"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:452
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:453
 msgid "good"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:452
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:453
 msgid "moderate"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:452
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:453
 msgid "fair"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:452
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:453
 msgid "poor"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:483
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:484
 msgid "None (GPS)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:484
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:485
 msgid "DGPS / SBAS"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:485
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:486
 msgid "RTK fixed"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:486
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:487
 msgid "RTK float"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:487
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:488
 msgid "Dead reckoning"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:508
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:509
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:314
 msgid "Not available"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:517
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:518
 msgid "No data"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:520
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:521
 #, c-format
 msgid "Nothing from the receiver (%lu B)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:522
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:523
 msgid "Nothing from the receiver"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:531
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:532
 #: examples/companion_radio/ui-new/HomeScreen.h:1365
 #: examples/companion_radio/ui-new/SkyView.h:117
 msgid "2D fix"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:531
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:532
 #: examples/companion_radio/ui-new/HomeScreen.h:1365
 #: examples/companion_radio/ui-new/SkyView.h:117
 msgid "3D fix"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:533
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:534
 #, c-format
 msgid "%d of %d used"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:534
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:535
 #, c-format
 msgid "%d heard"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/GpsScreen.h:556
+#: examples/companion_radio/ui-lvgl/GpsScreen.h:557
 #, c-format
 msgid "%lu, %lu bad"
 msgstr ""
@@ -5923,12 +5923,12 @@ msgid "type"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/KeyGrid.h:347
-#: examples/companion_radio/ui-lvgl/KeyNav.h:666
-#: examples/companion_radio/ui-lvgl/KeyNav.h:693
-#: examples/companion_radio/ui-lvgl/KeyNav.h:711
-#: examples/companion_radio/ui-lvgl/KeyNav.h:719
-#: examples/companion_radio/ui-lvgl/KeyNav.h:726
-#: examples/companion_radio/ui-lvgl/KeyNav.h:734
+#: examples/companion_radio/ui-lvgl/KeyNav.h:682
+#: examples/companion_radio/ui-lvgl/KeyNav.h:709
+#: examples/companion_radio/ui-lvgl/KeyNav.h:727
+#: examples/companion_radio/ui-lvgl/KeyNav.h:735
+#: examples/companion_radio/ui-lvgl/KeyNav.h:742
+#: examples/companion_radio/ui-lvgl/KeyNav.h:750
 msgid "back"
 msgstr ""
 
@@ -5938,8 +5938,8 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/KeyGrid.h:348
 #: examples/companion_radio/ui-lvgl/KeyGrid.h:348
-#: examples/companion_radio/ui-lvgl/KeyNav.h:666
-#: examples/companion_radio/ui-lvgl/KeyNav.h:693
+#: examples/companion_radio/ui-lvgl/KeyNav.h:682
+#: examples/companion_radio/ui-lvgl/KeyNav.h:709
 msgid "close"
 msgstr ""
 
@@ -5956,9 +5956,9 @@ msgid "all capitals"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/KeyGrid.h:353
-#: examples/companion_radio/ui-lvgl/KeyNav.h:640
 #: examples/companion_radio/ui-lvgl/KeyNav.h:655
-#: examples/companion_radio/ui-lvgl/KeyNav.h:666
+#: examples/companion_radio/ui-lvgl/KeyNav.h:671
+#: examples/companion_radio/ui-lvgl/KeyNav.h:682
 #: examples/companion_radio/ui-lvgl/KeyPad.h:147
 msgid "done"
 msgstr ""
@@ -5977,7 +5977,7 @@ msgid "letters"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/KeyGrid.h:357
-#: examples/companion_radio/ui-lvgl/KeyNav.h:642
+#: examples/companion_radio/ui-lvgl/KeyNav.h:657
 msgid "list"
 msgstr ""
 
@@ -5985,167 +5985,171 @@ msgstr ""
 msgid "space"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:640
-#: examples/companion_radio/ui-lvgl/KeyNav.h:648
-#: examples/companion_radio/ui-lvgl/KeyNav.h:649
+#: examples/companion_radio/ui-lvgl/KeyNav.h:655
+#: examples/companion_radio/ui-lvgl/KeyNav.h:663
+#: examples/companion_radio/ui-lvgl/KeyNav.h:665
 msgid "change"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:641
+#: examples/companion_radio/ui-lvgl/KeyNav.h:656
 msgid "write"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:642
+#: examples/companion_radio/ui-lvgl/KeyNav.h:657
 msgid "next"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:642
+#: examples/companion_radio/ui-lvgl/KeyNav.h:657
 msgid "on / off"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:643
+#: examples/companion_radio/ui-lvgl/KeyNav.h:658
 msgid "switch"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:643
+#: examples/companion_radio/ui-lvgl/KeyNav.h:658
 msgid "settings"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:644
+#: examples/companion_radio/ui-lvgl/KeyNav.h:659
 msgid "open"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:644
+#: examples/companion_radio/ui-lvgl/KeyNav.h:659
 msgid "select"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:645
-#: examples/companion_radio/ui-lvgl/KeyNav.h:646
-#: examples/companion_radio/ui-lvgl/KeyNav.h:650
-#: examples/companion_radio/ui-lvgl/KeyNav.h:658
-#: examples/companion_radio/ui-lvgl/KeyNav.h:708
-#: examples/companion_radio/ui-lvgl/KeyNav.h:708
-#: examples/companion_radio/ui-lvgl/KeyNav.h:716
-#: examples/companion_radio/ui-lvgl/KeyNav.h:716
+#: examples/companion_radio/ui-lvgl/KeyNav.h:660
+#: examples/companion_radio/ui-lvgl/KeyNav.h:661
+#: examples/companion_radio/ui-lvgl/KeyNav.h:666
+#: examples/companion_radio/ui-lvgl/KeyNav.h:674
 #: examples/companion_radio/ui-lvgl/KeyNav.h:724
 #: examples/companion_radio/ui-lvgl/KeyNav.h:724
-#: examples/companion_radio/ui-lvgl/KeyNav.h:731
+#: examples/companion_radio/ui-lvgl/KeyNav.h:732
+#: examples/companion_radio/ui-lvgl/KeyNav.h:732
+#: examples/companion_radio/ui-lvgl/KeyNav.h:740
+#: examples/companion_radio/ui-lvgl/KeyNav.h:740
+#: examples/companion_radio/ui-lvgl/KeyNav.h:747
 msgid "options"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:649
+#: examples/companion_radio/ui-lvgl/KeyNav.h:664
+msgid "scroll"
+msgstr ""
+
+#: examples/companion_radio/ui-lvgl/KeyNav.h:665
 msgid "tabs"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:653
+#: examples/companion_radio/ui-lvgl/KeyNav.h:669
 msgid "put down"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:653
+#: examples/companion_radio/ui-lvgl/KeyNav.h:669
 msgid "show / hide"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:653
-#: examples/companion_radio/ui-lvgl/KeyNav.h:692
+#: examples/companion_radio/ui-lvgl/KeyNav.h:669
+#: examples/companion_radio/ui-lvgl/KeyNav.h:708
 msgid "move"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:658
+#: examples/companion_radio/ui-lvgl/KeyNav.h:674
 msgid "apps"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:659
+#: examples/companion_radio/ui-lvgl/KeyNav.h:675
 msgid "pages"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:660
-#: examples/companion_radio/ui-lvgl/KeyNav.h:662
+#: examples/companion_radio/ui-lvgl/KeyNav.h:676
+#: examples/companion_radio/ui-lvgl/KeyNav.h:678
 msgid "clock"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:661
+#: examples/companion_radio/ui-lvgl/KeyNav.h:677
 msgid "switches"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:666
-#: examples/companion_radio/ui-lvgl/KeyNav.h:693
-#: examples/companion_radio/ui-lvgl/KeyNav.h:711
-#: examples/companion_radio/ui-lvgl/KeyNav.h:719
-#: examples/companion_radio/ui-lvgl/KeyNav.h:726
-#: examples/companion_radio/ui-lvgl/KeyNav.h:734
+#: examples/companion_radio/ui-lvgl/KeyNav.h:682
+#: examples/companion_radio/ui-lvgl/KeyNav.h:709
+#: examples/companion_radio/ui-lvgl/KeyNav.h:727
+#: examples/companion_radio/ui-lvgl/KeyNav.h:735
+#: examples/companion_radio/ui-lvgl/KeyNav.h:742
+#: examples/companion_radio/ui-lvgl/KeyNav.h:750
 msgid "home"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:691
+#: examples/companion_radio/ui-lvgl/KeyNav.h:707
 #: examples/companion_radio/ui-lvgl/MapKeys.h:123
 msgid "bar"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:691
+#: examples/companion_radio/ui-lvgl/KeyNav.h:707
 msgid "waypoints"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:691
+#: examples/companion_radio/ui-lvgl/KeyNav.h:707
 msgid "zoom, tools"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:691
+#: examples/companion_radio/ui-lvgl/KeyNav.h:707
 msgid "waypoint"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:708
+#: examples/companion_radio/ui-lvgl/KeyNav.h:724
 msgid "go on"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:708
+#: examples/companion_radio/ui-lvgl/KeyNav.h:724
 msgid "stay"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:709
-#: examples/companion_radio/ui-lvgl/KeyNav.h:732
+#: examples/companion_radio/ui-lvgl/KeyNav.h:725
+#: examples/companion_radio/ui-lvgl/KeyNav.h:748
 msgid "volume"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:710
+#: examples/companion_radio/ui-lvgl/KeyNav.h:726
 msgid "next one"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:710
+#: examples/companion_radio/ui-lvgl/KeyNav.h:726
 msgid "band"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:716
-#: examples/companion_radio/ui-lvgl/KeyNav.h:724
+#: examples/companion_radio/ui-lvgl/KeyNav.h:732
+#: examples/companion_radio/ui-lvgl/KeyNav.h:740
 msgid "map"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:717
-#: examples/companion_radio/ui-lvgl/KeyNav.h:732
+#: examples/companion_radio/ui-lvgl/KeyNav.h:733
+#: examples/companion_radio/ui-lvgl/KeyNav.h:748
 msgid "zoom"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:718
-#: examples/companion_radio/ui-lvgl/KeyNav.h:725
+#: examples/companion_radio/ui-lvgl/KeyNav.h:734
+#: examples/companion_radio/ui-lvgl/KeyNav.h:741
 msgid "others"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:731
+#: examples/companion_radio/ui-lvgl/KeyNav.h:747
 msgid "listen"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:731
+#: examples/companion_radio/ui-lvgl/KeyNav.h:747
 msgid "sound on"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:731
+#: examples/companion_radio/ui-lvgl/KeyNav.h:747
 msgid "mute"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:733
+#: examples/companion_radio/ui-lvgl/KeyNav.h:749
 msgid "tune"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:944
+#: examples/companion_radio/ui-lvgl/KeyNav.h:965
 #: examples/companion_radio/ui-lvgl/UITask.cpp:468
 msgid "CLI rescue on the USB serial"
 msgstr ""
