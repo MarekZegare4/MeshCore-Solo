@@ -1961,6 +1961,7 @@ def t_crash_report(d, out):
     need_hooks(d)
     if not d.knows("crash"):
         raise Skip("no crash report on this board")
+    need_card(d)
     for w in ("map", "settings", "diag"):
         d.cli.put(f"idle {w}")
         time.sleep(0.8)
@@ -1986,6 +1987,7 @@ def t_coverage_crash(d, out):
     need_hooks(d)
     if not d.knows("boot"):
         raise Skip("no loop watchdog on this board")
+    need_card(d)
     r = d.cli.run("cov")
     if not r.startswith("> "):
         raise Skip(f"no coverage recording here ({r})")
@@ -2272,6 +2274,7 @@ def t_trail_restart(d, out):
     need_hooks(d)
     if not d.knows("boot") or not d.knows("crash"):
         raise Skip("no trail copy on a card here")
+    need_card(d)
     rec, pts = (int(x) for x in d.cli.get("trail").split(","))
     if rec or pts:
         raise Skip(f"a trail is on the device ({pts} points): not wiping it")
@@ -2342,7 +2345,7 @@ def t_guide_switch(d, out):
 
 
 def need_card(d):
-    """Coverage is recorded on the card: none in, nothing to test."""
+    """A color board without its card: nothing kept there to test. (Others have no "layers".)"""
     if d.cli.run("layers").startswith("> 0,"):
         raise Skip("no card in the device")
 
@@ -2903,7 +2906,9 @@ def t_history_scroll(d, out):
 def thread_view(d):
     """thread: the L2's open conversation (ui-lvgl/ThreadView.h): its window of bubbles over the
     conversation, the scroll, its own bar, and the texts at the window's ends and the view's top."""
-    head, oldest, top, newest = d.cli.get("thread").split("|")
+    r = d.cli.get("thread")
+    check(r.count("|") == 3, f"thread: {r!r}")
+    head, oldest, top, newest = r.split("|")
     f = [int(x) for x in head.split(",")]
     v = dict(zip(("skip", "built", "total", "top", "bottom", "bar", "bar_y", "bar_h"), f))
     num = lambda t: int(t.rsplit("f", 1)[1]) if t.startswith("Bot: f") else -1
@@ -3187,6 +3192,7 @@ def t_unread_restart(d, out):
         raise Skip("no test hooks")
     if d.cli.run("get messages.keep") == "> Off":
         raise Skip("Keep messages is off")
+    need_card(d)   # where the color boards keep them
 
     def channels():
         got = {}

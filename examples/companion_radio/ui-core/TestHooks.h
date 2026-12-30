@@ -1319,12 +1319,12 @@ inline bool handle(Core& core, const char* cmd, char* reply, int n) {
   // "naps": light sleep since the start: "> <sleeps>,<ended by a pin>,<ms asleep>,<uptime ms>,
   // <packets received>"
   // "naps <s>": for that long as if on battery, with the screen off: USB goes quiet meanwhile
-  if (!strncmp(cmd, "naps ", 5) && lightsleep::BUILT) {
+  if (!strncmp(cmd, "naps ", 5) && lightsleep::BUILT && lightsleep::ready()) {
     g_test_nap_until = millis() + atoi(cmd + 5) * 1000UL;
     snprintf(reply, n, "OK");
     return true;
   }
-  if (!strcmp(cmd, "naps") && lightsleep::BUILT) {
+  if (!strcmp(cmd, "naps") && lightsleep::BUILT && lightsleep::ready()) {
 #if CONFIG_PM_LIGHT_SLEEP_CALLBACKS
     const lightsleep::Stats s = lightsleep::stats();
     snprintf(reply, n, "> %lu,%lu,%lu,%lu,%lu", (unsigned long)s.sleeps, (unsigned long)s.pin_wakes,
