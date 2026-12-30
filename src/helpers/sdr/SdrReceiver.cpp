@@ -181,7 +181,10 @@ static int hop(Work* w, uint32_t hz) {
   const lr2021_iq_hal& h = w->dev.hal;
   const uint32_t rom = hz < LR2021_IQ_ROM_MIN_HZ ? LR2021_IQ_ROM_MIN_HZ : hz;
   const uint8_t f[4] = { (uint8_t)(rom >> 24), (uint8_t)(rom >> 16), (uint8_t)(rom >> 8), (uint8_t)rom };
-  int e = h.standby(&w->dev);
+  // Standby with the TCXO running: the driver's own stops it, and every start
+  // of it takes 5 ms, waited for on the loop's core.
+  const uint8_t xosc = 1;
+  int e = put(w, 0x0128, &xosc, 1);
   if (!e) e = put(w, 0x0200, f, 4);
   w->dev.low_word = lr2021_iq_low_word(hz);
   if (!e) e = h.receive(&w->dev);
@@ -522,7 +525,7 @@ static int scanFm(Work* w) {
   // The noise: a level a fifth of the channels are under.
   float floor = 0;
   { int best = 1 << 30; for (int i = 0; i < CH; i++) { int under = 0; for (int k = 0; k < CH; k++) if (p[k] < p[i]) under++; const int off = abs(under - CH / 5); if (off < best) { best = off; floor = p[i]; } } }
-  Station found[Receiver::STATIONS];
+  static EXT_RAM_BSS_ATTR Station found[Receiver::STATIONS];   // not on the stack: a quarter of it
   int n = 0, seen = 0, total = 0;
   auto peak = [&](int i) { return p[i] > floor + 7 && (i == 0 || p[i] >= p[i - 1]) && (i == CH - 1 || p[i] > p[i + 1]); };
   for (int i = 0; i < CH; i++) if (peak(i)) total++;

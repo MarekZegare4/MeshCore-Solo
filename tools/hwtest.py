@@ -1290,7 +1290,7 @@ def task_list(d):
     """{task: (bytes of its stack never used, permille of a core since the last look)}."""
     res, at = {}, 0
     while True:
-        rows = [r.split() for r in d.cli.get(f"tasks {at}").split(",") if r.strip()]
+        rows = [r.split() for r in d.cli.run(f"tasks {at}")[1:].split(",") if r.strip()]   # ">" alone: none past the last
         for r in rows:
             res[" ".join(r[:-2])] = (int(r[-2]), int(r[-1]))
         at += 6
@@ -2086,7 +2086,7 @@ def receiver_state(d):
 def t_receiver(d, out):
     """The mesh's radio lent to the FM radio and the spectrum (HAS_SDR), three
     times over: listening keeps up with the samples, a sweep comes round (the
-    weather balloons' band too, what stands out in it listened to), the
+    weather balloons' band too, what stands out in it listened to), stations are searched for, the
     scanner stops at a broadcast station, aircraft are listened for by both
     modems, and on the home page the mesh has its radio back, its settings as
     they were and the noise floor measured anew. Receives only."""
@@ -2117,6 +2117,20 @@ def t_receiver(d, out):
             check(d.cli.run("idle home") == "OK", "home refused")
             time.sleep(1.5)
             check(receiver_state(d)["state"] == 0, "the radio isn't back")
+        # The FM radio's search for stations, the deepest its reader's stack goes.
+        d.cli.run("screen on")
+        check(d.cli.run("idle fm") == "OK", "the FM radio refused")
+        time.sleep(1.5)
+        check(d.cli.run("sdr scan") == "OK", "the search refused")
+        end = time.time() + 45
+        time.sleep(0.5)
+        while receiver_state(d)["state"] == 3 and time.time() < end:
+            time.sleep(0.3)
+        b = receiver_state(d)
+        check(b["state"] == 1 and not b["err"], f"the search for stations: {b}")
+        check(b["stations"] > 0, "no station found")
+        spare = task_list(d)["sdr_read"][0]
+        check(spare >= 2 * STACK_FLOOR, f"the stack of sdr_read has {spare} bytes to spare")
         # The scanner: over broadcast FM, where somebody always talks.
         d.cli.run("screen on")
         check(d.cli.run("idle scan") == "OK", "the scanner refused")
