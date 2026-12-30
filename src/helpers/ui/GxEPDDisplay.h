@@ -19,6 +19,7 @@
 
 #include "EinkGfxDisplay.h"
 #include "GxEPD2_FastWrite.h"
+#include "GxEPD2_GDEM0213B74WT.h"
 
 // EINK_FAST_WRITES=1: drive the panel through its <model>_Fast subclass
 // (GxEPD2_FastWrite.h) -- the same bytes, sent a row at a time in bulk instead
@@ -81,6 +82,15 @@
   #define GXEPD_4C 0
 #endif
 
+// EINK_FULL_REFRESH_ONLY=1: a black-and-white panel without a partial update
+// worth having (the wide-temperature 2.13"), as the colour one always is. A
+// changed frame waits for refreshIfDue(), so a run of key presses is one refresh.
+#if GXEPD_4C || (defined(EINK_FULL_REFRESH_ONLY) && EINK_FULL_REFRESH_ONLY)
+  #define GXEPD_FULL_ONLY 1
+#else
+  #define GXEPD_FULL_ONLY 0
+#endif
+
 #if defined(EINK_DISPLAY_MODEL) && GXEPD_4C
 // The colour 2.13" (GDEY0213F51) has 128 columns in its controller and 122
 // under the glass, the glass on columns 0..121. The rotations that count
@@ -127,21 +137,26 @@ class GxEPDDisplay : private GxEPDPanel, public EinkGfxDisplay {
   uint8_t _full_refresh_interval = 0;
   uint8_t _partial_count = 0;
   bool _panel_sleep = false;        // Settings > Display > Panel sleep
-#if GXEPD_4C
-  // Every refresh takes ~20 s with the whole panel flashing, so a changed
+#if GXEPD_FULL_ONLY
+  // Every refresh takes seconds (colour: ~20) with the whole panel flashing, so a changed
   // frame waits: until it has stayed the same a moment (a slide or a toast
   // coming in is one refresh, at its end), and, when no key was pressed since
-  // the last refresh, until a few minutes have passed (a clock, the battery).
-  // A second of settling lets a run of key presses (five steps left to a
+  // the last refresh, until a while has passed (a clock, the battery).
+  // The settling lets a run of key presses (five steps left to a
   // tab) end in one refresh; presses made during a refresh are kept by the
   // buttons' edge capture and replayed after it.
+#if GXEPD_4C
   static const unsigned long SETTLE_MS = 1000;
   static const unsigned long BACKGROUND_GAP_MS = 3UL * 60 * 1000;
+#else
+  static const unsigned long SETTLE_MS = 300;
+  static const unsigned long BACKGROUND_GAP_MS = 60UL * 1000;
+#endif
   bool _pending = false;            // the buffer holds a frame the panel doesn't show yet
   uint32_t _pending_hash = 0;
   unsigned long _pending_since = 0;
   bool _input = true;               // a key since the last refresh (and at boot)
-  uint32_t _refresh_ms = 25000;     // how long the last full refresh took (GxEPD2's figure until one is timed)
+  uint32_t _refresh_ms = EINK_PANEL_TYPE::full_refresh_time;   // how long the last full refresh took (the driver's figure until one is timed)
   void refreshIfDue();
 #endif
   bool _awake = false;              // controller out of deep sleep: a refresh since the last idle() sleep
@@ -190,7 +205,7 @@ public:
   void setPanelSleep(bool on) override { _panel_sleep = on; }
   void endFrame() override;
   void idle() override;
-#if GXEPD_4C
+#if GXEPD_FULL_ONLY
   void noteInput() override { _input = true; }
   // A key's frame settles, then takes a whole refresh: longer in the cold.
   uint32_t frameLagMs() const override { return SETTLE_MS + _refresh_ms; }

@@ -46,7 +46,7 @@ bool GxEPDDisplay::begin() {
   // and callBusyPump()/setBusyPumpFn() (DisplayDriver.h).
   display.epd2.setBusyCallback(busyCallbackTrampoline, this);
   display.setRotation(DISPLAY_ROTATION);
-#if GXEPD_4C
+#if GXEPD_FULL_ONLY
   display.setFullWindow();
   display.fillScreen(GxEPD_WHITE);
   display.display(false);
@@ -125,8 +125,8 @@ void GxEPDDisplay::setDisplayRotation(uint8_t rot) {
 }
 
 void GxEPDDisplay::endFrame() {
-#if GXEPD_4C
-  // A colour panel: the frame stays in the buffer until refreshIfDue() lets
+#if GXEPD_FULL_ONLY
+  // Full refreshes only: the frame stays in the buffer until refreshIfDue() lets
   // it through (here, or from idle() between frames).
   if (!frameDiffers()) { _pending = false; return; }
   if (!_pending || frameHash() != _pending_hash) {
@@ -185,7 +185,7 @@ void GxEPDDisplay::endFrame() {
 // panel that keeps it without voltage, nothing is held on the glass for hours
 // (no burn-in), and the booster stops drawing; the next frame's write resets and
 // re-inits it on its own. The second keeps scrolling through a list awake.
-#if GXEPD_4C
+#if GXEPD_FULL_ONLY
 // Always the full refresh (the panel has no other worth having), which ends
 // with the high voltage off: the picture keeps without it.
 void GxEPDDisplay::refreshIfDue() {
@@ -203,7 +203,7 @@ void GxEPDDisplay::refreshIfDue() {
 #endif
 
 void GxEPDDisplay::idle() {
-#if GXEPD_4C
+#if GXEPD_FULL_ONLY
   refreshIfDue();
 #endif
   static const unsigned long SLEEP_AFTER_MS = 1000;

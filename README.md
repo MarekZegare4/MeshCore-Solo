@@ -36,6 +36,7 @@
 | Seeed Wio Tracker L1 1W *(experimental, [its own firmware only](./docs/solo/hardware.md#wio-tracker-l1-1w))* | nRF52840 | SH1106 128 × 64 | `solo-<version>-WioTrackerL1-1W.uf2` |
 | Seeed Wio Tracker L1 (E-ink 2.13") | nRF52840 | 250 × 122, landscape or portrait | `solo-<version>-WioTrackerL1Eink-landscape.uf2` or `-portrait.uf2` |
 | Seeed Wio Tracker L1 (E-ink 2.13" 4-colour) *(experimental)* | nRF52840 | 250 × 122, black / white / yellow / red | `solo-<version>-WioTrackerL1Eink213c.uf2` |
+| Seeed Wio Tracker L1 (E-ink 2.13" wide temperature) *(experimental)* | nRF52840 | 250 × 122, down to -25 °C | `solo-<version>-WioTrackerL1Eink213wt.uf2` |
 | Seeed Wio Tracker L1 (E-ink 4.2") | nRF52840 | 400 × 300 | `solo-<version>-WioTrackerL1Eink42.uf2` |
 | Seeed Wio Tracker L1 (E-ink 4.26") | nRF52840 | 800 × 480 | `solo-<version>-WioTrackerL1Eink426.uf2` |
 | Seeed Wio Tracker L2 | ESP32-S3 | 320 × 240 touch LCD | `solo-<version>-Wio-Tracker-L2-merged.bin` |

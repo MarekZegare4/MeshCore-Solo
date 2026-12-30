@@ -222,7 +222,7 @@ board has no usable input); its keymap is in its driver under `variants/`.
 
 ## E-ink
 
-The e-ink Wio Tracker L1 comes in five builds, one per screen and
+The e-ink Wio Tracker L1 comes in six builds, one per screen and
 orientation, since every screen is laid out for one shape:
 
 - **Landscape** (250 × 122) writes in a larger 8 × 13 font, with larger icons.
@@ -232,6 +232,12 @@ orientation, since every screen is laid out for one shape:
   *experimental*: the landscape layout, plus Status › Colors, a test card of
   the four inks. Every refresh is a full one and takes about 20 seconds, so
   the screen catches up with a short delay, and there are no screenshots.
+- **Wide-temperature 2.13"** (250 × 122, black and white, Good Display
+  GDEM0213B74WT, -25 to 50 °C, in place of the usual 2.13" on the same
+  wiring), *experimental, not yet tried on the panel*: the landscape layout.
+  Every refresh is a full one of about 2 seconds, longer in the cold, so
+  several quick key presses are shown at once and the clock follows within a
+  minute or so.
 - **4.2"** (400 × 300, Good Display GDEY042T81, on the same wiring in place of
   the 2.13") writes in a 9 × 15 font with its own icon set, and uses the
   room for tiles on the status page, a node list with a detail pane, charts,

@@ -1,4 +1,4 @@
-# Seeed Wio Tracker L1 with an e-ink panel (five builds, one per panel and orientation):
+# Seeed Wio Tracker L1 with an e-ink panel (six builds, one per panel and orientation):
 # what the board has and what the Solo builds support.
 # Checked against the builds by tools/boardspec/boardspec.py (format: tools/boardspec/README.md).
 
@@ -10,12 +10,14 @@ envs = [
   "WioTrackerL1Eink_landscape_solo_dual",
   "WioTrackerL1Eink_portrait_solo_dual",
   "WioTrackerL1Eink213c_solo_dual",
+  "WioTrackerL1Eink213wt_solo_dual",
   "WioTrackerL1Eink42_solo_dual",
   "WioTrackerL1Eink426_solo_dual",
 ]
 sources = [
   "https://wiki.seeedstudio.com/wio_tracker_l1_node/ (schematic, pin map)",
   "the panels' datasheets: GDEY0213B74, GDEY0213F51, GDEY042T81, GDEQ0426T82 (Good Display)",
+  "https://www.good-display.com/product/614.html (GDEM0213B74WT)",
   "meshtastic/firmware variants/nrf52840/seeed_wio_tracker_L1_eink/variant.h",
 ]
 
@@ -31,6 +33,12 @@ status = "supported"
 part = "2.13\" 4-colour e-ink (GDEY0213F51); no light"
 flags = ["DISPLAY_CLASS=GxEPDDisplay", "EINK_DISPLAY_MODEL=GxEPD2_213c_GDEY0213F51", "EINK_COLORS=4"]
 envs = ["WioTrackerL1Eink213c_solo_dual"]
+
+[display.eink213wt]
+status = "supported"
+part = "2.13\" 250x122 e-ink for -25 to 50 C (GDEM0213B74WT), full refreshes only; no light"
+flags = ["DISPLAY_CLASS=GxEPDDisplay", "EINK_DISPLAY_MODEL=GxEPD2_213_GDEM0213B74WT", "EINK_FULL_REFRESH_ONLY=1"]
+envs = ["WioTrackerL1Eink213wt_solo_dual"]
 
 [display.eink42]
 status = "supported"
