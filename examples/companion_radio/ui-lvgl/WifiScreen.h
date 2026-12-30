@@ -350,7 +350,7 @@ void UITask::wifiClockTick() {
   static bool first = false;
   if (!next.due(1000)) return;
   const bool idle = !wifiInUse() && !mapview::s_dl.liveNet() && !_wifi_scanning && !s_wifi_test_ms;
-  if (!s_ntp_boot_done && !_ntp_hold_ms && !sdrOn() && millis() > WIFI_CLOCK_BOOT_MS && lvport::wifiAllowed() && idle &&
+  if (!s_ntp_boot_done && !_ntp_hold_ms && !sdrOn() && !wideOn() && millis() > WIFI_CLOCK_BOOT_MS && lvport::wifiAllowed() && idle &&
       lvport::netRadio() != lvport::NET_UP) {
     char ssid[33], pass[65];
     if (lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) {

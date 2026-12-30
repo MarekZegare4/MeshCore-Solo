@@ -429,6 +429,27 @@ flies nearest. With a PIN it is one line.
 What you may listen to depends on your country's law. The antenna is made for
 the mesh's band: elsewhere only strong signals come through.
 
+## 2.4 GHz
+
+> [!NOTE]
+> **Wio Tracker L2 and MeshPager X2.** An app of its own on the L2, one of the
+> Receiver's on the X2. **WiFi and Bluetooth are off while it is open**: a
+> connected phone drops off and can connect again once you leave, or once the
+> screen goes off. The mesh has its own radio and goes on.
+
+What is on the air where WiFi and Bluetooth live, now and over the last
+seconds. The channel in the middle of the lit part is the one looked at: how
+much of the time it is in use is over the picture, and under it which of the
+WiFi channels 1, 6 and 11 is the least used, for your router (a strong signal
+counts for more than a faint one). Pick a channel
+with Left / Right or a finger on the picture; OK or the button at the top stops
+the picture and lets it go on. Up / Down or the tabs change the band: 2.4 GHz,
+the one under it, and the towers of LTE's band 7 (2620–2690 MHz).
+
+A network is a hump 20 MHz wide, Bluetooth short lines all over the band, a
+microwave oven a smear in its upper half. It says how strong and how busy, not
+who: nothing is decoded. The percentage is a sample, a few thousandths of the time.
+
 ## Status
 
 The **Status** home page sums up the radio, GPS, battery and mesh in four

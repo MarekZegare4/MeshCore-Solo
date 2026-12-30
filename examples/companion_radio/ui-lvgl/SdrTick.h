@@ -98,15 +98,13 @@ void UITask::sdrTick() {
   const uint32_t seq = s_rx.spectrum(s_db);
   const bool fresh = seq != s_seq;
   if (fresh || SPANS[s_span]) {   // a sweep shows as it goes
-    range(s_seq == 0);
+    s_pic.range(s_db, s_seq == 0);
     drawPlot();
-    lv_obj_invalidate(s_plot);
   }
   if (fresh) {
     s_seq = seq;
     meanAdd();
-    fallRow();
-    lv_obj_invalidate(s_fall);
+    s_pic.add(s_db);
   }
   if (specview::s_next.due(250)) show();
 }

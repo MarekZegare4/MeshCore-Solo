@@ -16,8 +16,8 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
   if (!strcmp(command, "ui")) {
     static const char* const NAMES[] = { "home", "chats", "contacts", "thread", "settings", "nearby", "node", "map",
       "wifi", "settings-page", "clock", "radio", "channel", "admin", "bot", "diag", "compass", "scopes", "repeater",
-      "melody", "quick", "admin-pick", "ota", "storage", "gps", "battery", "route", "route-pick", "gallery", "sos", "backup", "compass-cal", "fm", "spectrum", "sonde", "scan", "air", "usbrx", "receiver" };
-    static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == SCR_RECEIVER + 1, "a name for each Screen");
+      "melody", "quick", "admin-pick", "ota", "storage", "gps", "battery", "route", "route-pick", "gallery", "sos", "backup", "compass-cal", "fm", "spectrum", "sonde", "scan", "air", "usbrx", "receiver", "wide" };
+    static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == SCR_WIDE + 1, "a name for each Screen");
     const char* toast = _toast && !lv_obj_is_hidden(_toast) ? lv_label_get_text(lv_obj_get_child(_toast, 0)) : "-";
     snprintf(reply, n, "> %s|%s|%d|%s|%u", _screen < sizeof(NAMES) / sizeof(NAMES[0]) ? NAMES[_screen] : "?", toast,
              locked() ? 1 : 0, _display && _display->isOn() ? "on" : "off", (unsigned)_toast_seq);
@@ -29,6 +29,18 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     extern bool g_test_loud;   // buzzer.cpp
     g_test_loud = command[6] == 'n';
     snprintf(reply, n, "OK");
+    return true;
+  }
+#endif
+#if HAS_WIDE_RX
+  // "wide band <n>": another band, on its screen.
+  if (!strncmp(command, "wide band ", 10)) { wideview::setBand(atoi(command + 10)); snprintf(reply, n, "OK"); return true; }
+  // "wide": "> <state>,<pictures>,<captures>,<missed>,<too loud>,<ms a picture>,<gain>,<band>,<channel>,<held>|<use of each channel, %>".
+  if (!strcmp(command, "wide")) {
+    using namespace wideview;
+    const auto st = s_scan.stats();
+    int k = snprintf(reply, n, "> %d,%lu,%lu,%lu,%lu,%u,%u,%d,%d,%d|", wideOn() ? s_scan.state() : 0, (unsigned long)s_seq, (unsigned long)st.grabs, (unsigned long)st.missed, (unsigned long)st.loud, st.ms, st.gain, s_band, s_ch[s_band] + 1, s_held);
+    for (int c = 0; c < band().count && k < n - 5; c++) k += snprintf(reply + k, n - k, "%s%d", c ? "," : "", (int)(s_busy[c] * 100 + 0.5f));
     return true;
   }
 #endif
@@ -61,8 +73,8 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     const int c = W / 2 + (int)(((int64_t)khz_seen * 1000 - s_hz) * W / (int64_t)span()), wide = LV_MAX(1, (int)(50000 * (int64_t)W / span()));
     float top = 0;
     int unseen = 0;
-    for (int x = 0; x < W; x++) { if (abs(x - c) <= wide && unit(s_db[x]) > top) top = unit(s_db[x]); unseen += s_db[x] <= sdr::UNSEEN; }
-    snprintf(reply, n, "> %lu,%.0f,%.0f,%.0f,%d", (unsigned long)s_hz, s_floor, s_high, top * 100, unseen);
+    for (int x = 0; x < W; x++) { if (abs(x - c) <= wide && s_pic.unit(s_db[x]) > top) top = s_pic.unit(s_db[x]); unseen += s_db[x] <= sdr::UNSEEN; }
+    snprintf(reply, n, "> %lu,%.0f,%.0f,%.0f,%d", (unsigned long)s_hz, s_pic.floor, s_pic.high, top * 100, unseen);
     return true;
   }
   // "sdr scan at <lo kHz> <hi kHz>": the scanner there; "sdr hear": "> <phase>,<Hz>,<heard>,<sound's level>,<snr>|<Hz heard before>...".

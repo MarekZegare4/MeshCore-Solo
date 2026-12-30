@@ -1,6 +1,19 @@
+#include <sdkconfig.h>
+#if defined(CONFIG_NIMBLE_ENABLED) || defined(CONFIG_BT_NIMBLE_ENABLED)
+#include <os/queue.h>
+extern "C" {   // which it doesn't say itself: before anything else includes it
+  #include <host/ble_hs_stop.h>
+}
+#endif
 #include "SerialBLEInterface.h"
 #include "../LoopNap.h"
 #include "esp_mac.h"
+#if defined(CONFIG_NIMBLE_ENABLED)
+  #include <esp_bt.h>
+  #include <host/ble_hs.h>
+  #include <services/gap/ble_svc_gap.h>
+  #include <services/gatt/ble_svc_gatt.h>
+#endif
 
 // See the following for generating UUIDs:
 // https://www.uuidgenerator.net/
@@ -86,6 +99,40 @@ void SerialBLEInterface::begin(const char* prefix, char* name, uint32_t pin_code
 
   pServer->getAdvertising()->addServiceUUID(SERVICE_UUID);
 }
+
+#if defined(CONFIG_NIMBLE_ENABLED)
+// The host stopped, not taken down: BLEDevice::deinit() would leave the service
+// behind, some 1.5 KB each time.
+void SerialBLEInterface::suspend() {
+  if (_suspended || !pServer) return;
+  _was_enabled = _isEnabled;
+  if (_isEnabled) disable();
+  _suspended = true;
+  clearBuffers();
+  static ble_hs_stop_listener listener;
+  static SemaphoreHandle_t stopped = xSemaphoreCreateBinary();
+  xSemaphoreTake(stopped, 0);
+  if (ble_hs_stop(&listener, [](int, void* s) { xSemaphoreGive((SemaphoreHandle_t)s); }, stopped) == 0)
+    xSemaphoreTake(stopped, pdMS_TO_TICKS(3000));   // a link being closed; it gives up after 2 s
+  esp_bt_controller_disable();
+}
+
+void SerialBLEInterface::resume() {
+  if (!_suspended) return;
+  esp_bt_controller_enable(ESP_BT_MODE_BLE);
+  // The host wants its services told again, as BLEServer::resetGATT() does it.
+  ble_gatts_reset();
+  ble_svc_gap_init();
+  ble_svc_gatt_init();
+  if (_started) pService->start();
+  ble_hs_sched_start();
+  for (int i = 0; i < 100 && !ble_hs_synced(); i++) delay(5);
+  if (!_started) { ble_svc_gap_init(); ble_svc_gatt_init(); }   // waiting for the first enable(), as createServer() leaves them
+  ble_svc_gap_device_name_set(BLEDevice::getDeviceName().c_str());   // told again it is "nimble"
+  _suspended = false;
+  if (_was_enabled) enable();
+}
+#endif
 
 // -------- BLESecurityCallbacks methods
 
@@ -201,6 +248,7 @@ void SerialBLEInterface::clearBuffers() {
 }
 
 void SerialBLEInterface::enable() { 
+  if (_suspended) { _was_enabled = true; return; }
   if (_isEnabled) return;
 
   _isEnabled = true;
@@ -208,6 +256,7 @@ void SerialBLEInterface::enable() {
 
   // Start the service
   pService->start();
+  _started = true;
 
   startAdvertising(true);
   adv_restart_time = 0;
@@ -216,6 +265,11 @@ void SerialBLEInterface::enable() {
 void SerialBLEInterface::startAdvertising(bool fast) {
   BLEAdvertising* adv = pServer->getAdvertising();
   adv->stop();   // the interval only takes on a (re)start
+#if defined(CONFIG_NIMBLE_ENABLED)
+  // The library gives the controller what to advertise once; one that has been
+  // reset has forgotten it, and the device had no name nor service then.
+  adv->setName(BLEDevice::getDeviceName());
+#endif
   adv->setMinInterval(fast ? ADV_FAST_MIN : ADV_SLOW);
   adv->setMaxInterval(fast ? ADV_FAST_MAX : ADV_SLOW);
   adv->start();
@@ -223,6 +277,7 @@ void SerialBLEInterface::startAdvertising(bool fast) {
 }
 
 void SerialBLEInterface::disable() {
+  if (_suspended) { _was_enabled = false; return; }
   _isEnabled = false;
 
   BLE_DEBUG_PRINTLN("SerialBLEInterface::disable");
@@ -290,6 +345,7 @@ bool SerialBLEInterface::isWriteBusy() const {
 }
 
 size_t SerialBLEInterface::checkRecvFrame(uint8_t dest[]) {
+  if (_suspended) return 0;
   while (send_queue_len > 0 && roomToSend()) {   // first, the send queue: as much as the stack takes
     _last_write = millis();
     _refused = false;

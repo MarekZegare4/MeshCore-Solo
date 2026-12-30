@@ -88,6 +88,12 @@ part = "microSD (power and card detect on the expander): the message archive, GP
 flags = ["HIST_ARCHIVE", "EXP_PIN_TF_EN", "EXP_PIN_SD_DETECT"]
 tested = true
 
+[wireless.band24]
+status = "supported"
+part = "the ESP32-S3's own radio as a receiver around 2.4 GHz; WiFi and Bluetooth off meanwhile, the mesh goes on"
+flags = ["HAS_WIDE_RX=1"]
+compiles = ["src/helpers/sdr/WideRx.cpp", "src/helpers/sdr/WideScan.cpp"]
+
 [wireless.ble]
 status = "supported"
 part = "ESP32-S3 Bluetooth LE: the phone app"

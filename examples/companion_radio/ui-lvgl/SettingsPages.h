@@ -611,6 +611,9 @@ void UITask::buildAboutPage(lv_obj_t* body) {
 #if HAS_SDR
   infoNote(cr, TR("Spectrum"), creditText("lr2021-sdr \xC2\xA9 SAMS0N1TE (MIT)"));
 #endif
+#if HAS_WIDE_RX
+  infoNote(cr, TR("2.4 GHz"), creditText("eSpDR by h0m3us3r (0BSD)"));
+#endif
 }
 
 // A page's schema rows, one group per section (Settings pages and the tools'

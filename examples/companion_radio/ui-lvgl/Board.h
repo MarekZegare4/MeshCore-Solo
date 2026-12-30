@@ -63,6 +63,11 @@ inline bool hasSdr() { return s_has_sdr; }
 constexpr bool hasSdr() { return HAS_SDR; }
 #endif
 
+// The ESP32-S3's own radio as a receiver of the 2.4 GHz band (WideScreen.h).
+#ifndef HAS_WIDE_RX
+#define HAS_WIDE_RX 0
+#endif
+
 enum KeyBit : uint8_t { PAD_UP = 1, PAD_DOWN = 2, PAD_LEFT = 4, PAD_RIGHT = 8, PAD_OK = 16, PAD_RETURN = 32 };
 
 // The device as crash reports and coverage uploads name it.

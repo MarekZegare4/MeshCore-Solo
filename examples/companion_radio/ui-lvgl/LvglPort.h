@@ -966,7 +966,10 @@ static void netTask(void*) {
   vTaskDelete(nullptr);
 }
 
+// The 2.4 GHz screen has the radio to itself (WideScreen.h): nobody joins.
+static bool s_net_barred = false;
 static void netWanted(NetWant w, const char* ssid = "", const char* pass = "") {
+  if (s_net_barred && w != NW_OFF) return;
   if (ssid != s_fb_ssid) snprintf(s_fb_ssid, sizeof(s_fb_ssid), "%s", ssid);
   if (pass != s_fb_pass) snprintf(s_fb_pass, sizeof(s_fb_pass), "%s", pass);
   s_net_want = w;
@@ -982,6 +985,7 @@ static void netJoin(const char* ssid, const char* pass) { netWanted(NW_JOIN, ssi
 // (else it answered and turned us away: the password, most likely).
 static bool netNotFound() { return !netSwitching() && WiFi.status() == WL_NO_SSID_AVAIL; }
 static int netState() {
+  if (s_net_barred) return NET_FAILED;
   if (netSwitching()) return NET_CONNECTING;
   if (s_net_scanning) {
     int n = WiFi.scanComplete();
@@ -1071,6 +1075,12 @@ static void netEnd() {
   fetchClose();
   netWanted(NW_OFF);
 }
+static void netBar(bool on) {
+  if (on == s_net_barred) return;
+  if (on) netEnd();
+  s_net_barred = on;
+}
+static bool netQuiet() { return !netSwitching() && WiFi.getMode() == WIFI_OFF; }   // the radio is off, all of it
 // The network joined (Settings > WiFi marks it), "" when not connected.
 static void netSsid(char* out, size_t n) {
   snprintf(out, n, "%s", !netSwitching() && WiFi.getMode() != WIFI_OFF && WiFi.status() == WL_CONNECTED ? WiFi.SSID().c_str() : "");
@@ -1435,6 +1445,8 @@ static void netJoin(const char*, const char*) { s_net_on = true; }
 static bool netNotFound() { return false; }
 static int  netState() { return NET_UP; }
 static void netEnd() { s_net_on = false; }
+static void netBar(bool) {}
+static bool netQuiet() { return !s_net_on; }
 static void netTick() {}
 static int  netRadio() { return s_net_on ? NET_UP : NET_OFF; }
 static void ntpStart() {}   // the browser's clock is the computer's already

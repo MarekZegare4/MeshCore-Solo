@@ -100,6 +100,12 @@ part = "the LR2021's raw I/Q: broadcast FM with RDS, spectra from 85 to 960 MHz;
 flags = ["HAS_SDR=1"]
 compiles = ["src/helpers/sdr/SdrReceiver.cpp"]
 
+[wireless.band24]
+status = "supported"
+part = "the ESP32-S3's own radio as a receiver around 2.4 GHz; WiFi and Bluetooth off meanwhile, the mesh goes on"
+flags = ["HAS_WIDE_RX=1"]
+compiles = ["src/helpers/sdr/WideRx.cpp", "src/helpers/sdr/WideScan.cpp"]
+
 [wireless.ble]
 status = "supported"
 part = "ESP32-S3 Bluetooth LE: the phone app"

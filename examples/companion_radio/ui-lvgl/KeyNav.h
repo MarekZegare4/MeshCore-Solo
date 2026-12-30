@@ -752,6 +752,22 @@ static void sdrHints(bool fm, bool balloon, bool scan, bool aircraft) {
 }
 #endif
 
+#if HAS_WIDE_RX
+static void wideHints() {   // WideScreen.h
+  static uint32_t at = 0;
+  const uint32_t now = millis();
+  if (s_hints && !lv_obj_is_hidden(s_hints) && now - at < 120) return;
+  at = now;
+  s_root = lv_screen_active();
+  hints(true);
+  hintSet(0, "OK", wideview::s_held ? TR("go on") : TR("stop"), TR("options"));
+  if (now / 3000 & 1) hintSet(1, LV_SYMBOL_UP LV_SYMBOL_DOWN, TR("band"));
+  else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, TR("channel"));
+  hintSet(2, LV_SYMBOL_NEW_LINE, TR("back"), TR("home"));
+  hintsShow();
+}
+#endif
+
 }  // namespace keynav
 #ifdef SIM_PLATFORM
 extern "C" EMSCRIPTEN_KEEPALIVE void sim_keys_ui(int on) {   // the screens laid out for them, from the next one on
@@ -872,6 +888,9 @@ void UITask::keysFirstLook() {
 #if HAS_SDR
   if (sdrKeysOn(root)) return;
 #endif
+#if HAS_WIDE_RX
+  if (wideKeysOn(root)) return;
+#endif
   look(_screen);
   hints(hintsWanted());
   hintsShow();
@@ -939,9 +958,13 @@ void UITask::pollKeys() {
   if (scr != lv_screen_active()) { scr = lv_screen_active(); key_ms = now; }
   const bool map = mapKeysOn(findRoot());
 #if HAS_SDR
-  const bool sdr = sdrKeysOn(findRoot());
+  bool sdr = sdrKeysOn(findRoot());
 #else
-  constexpr bool sdr = false;
+  bool sdr = false;
+#endif
+#if HAS_WIDE_RX
+  const bool wide = wideKeysOn(findRoot());
+  sdr |= wide;
 #endif
   if (map || sdr) s_given = false;
   if (map || sdr || (glide::active() && !down) ? false : down || _next_frame.due(now - key_ms < 1500 ? 60 : 300)) {   // a key held looks for itself, below
@@ -975,6 +998,16 @@ void UITask::pollKeys() {
     swallow = held && !mapKeysOn(findRoot());   // the key that opened a popup isn't one in it
     return;
   }
+#if HAS_WIDE_RX
+  if (wide) {
+    s_cur.obj = nullptr;
+    keynav::wideHints();
+    frameHide();
+    wideKeys(held, down, up, now);
+    swallow = held && !wideKeysOn(findRoot());
+    return;
+  }
+#endif
 #if HAS_SDR
   if (sdr) {
     s_cur.obj = nullptr;

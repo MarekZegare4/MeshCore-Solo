@@ -5,6 +5,7 @@
 #include <helpers/sdr/IqPack.h>
 #include <helpers/sdr/SdrDsp.h>
 #include <helpers/sdr/SweepPlan.h>
+#include <helpers/sdr/WideDsp.h>
 #include <set>
 #include <functional>
 #include <map>
@@ -302,6 +303,104 @@ TEST(Sdr, NoNameOutOfNoise) {
   EXPECT_FALSE(r->pilot());
   EXPECT_STREQ(r->name(), "");
   EXPECT_STREQ(r->text(), "");
+}
+
+// ── The 2.4 GHz band (WideDsp.h) ────────────────────────────────────────────
+// What the ESP32-S3 dumps at `lo` MHz: noise, its own line in the middle, and
+// carriers; ten bits a side, the band the wrong way round.
+std::vector<uint32_t> dump(float lo, std::vector<std::pair<float, float>> tones, float noise = 4, float dc = 30) {
+  std::normal_distribution<float> g(0, noise);
+  std::vector<uint32_t> w(Spectrum::N);
+  for (int i = 0; i < Spectrum::N; i++) {
+    double re = g(rng) + dc, im = g(rng) + dc;
+    for (auto& [mhz, a] : tones) {
+      if (fabsf(mhz - lo) > 39) continue;   // the filters
+      const double ph = 2 * M_PI * (lo - mhz) * i / WideDsp::RATE_MHZ;
+      re += a * cos(ph); im += a * sin(ph);
+    }
+    auto ten = [](double v) { return (uint32_t)(int)lround(std::max(-512.0, std::min(511.0, v))) & 1023; };
+    w[i] = ten(im) << 10 | ten(re);
+  }
+  return w;
+}
+void look(WideDsp& d, const std::vector<std::pair<float, float>>& tones, float duty = 1, int captures = 40) {
+  static Spectrum s;
+  int16_t iq[2 * Spectrum::N];
+  float p[Spectrum::N];
+  std::uniform_real_distribution<float> u(0, 1);
+  for (int i = 0; i < captures; i++) for (int k = 0; k < 2; k++) {
+    const auto w = dump(WideDsp::placeHz(d.band(), k) / 1e6f, u(rng) < duty ? tones : decltype(tones){});
+    WideDsp::pairs(w.data(), iq);
+    s.clear();
+    s.add(iq);
+    s.take(p);
+    d.add(k, p);
+  }
+}
+
+TEST(Wide, EachColumnIsWhereItSays) {
+  auto d = std::make_unique<WideDsp>();
+  float db[WideDsp::COLS];
+  for (const WideBand& b : WIDE_BANDS)
+    for (float mhz = b.mid - 49.3f; mhz < b.mid + 49.8f; mhz += 3.1f) {
+      d->begin(b);
+      look(*d, { { mhz, 60.0f } }, 1, 3);
+      d->take(db);
+      const int at = (int)(std::max_element(db, db + WideDsp::COLS) - db), want = (int)((mhz - (b.mid - 50)) * WideDsp::COLS / 100);
+      EXPECT_NEAR(at, want, 1) << mhz;
+      EXPECT_GT(db[at], -40) << mhz;
+    }
+}
+
+TEST(Wide, TheReceiversOwnLineIsNotShown) {
+  auto d = std::make_unique<WideDsp>();
+  float db[WideDsp::COLS];
+  d->begin(WIDE_BANDS[0]);
+  look(*d, {});
+  d->take(db);
+  const float most = *std::max_element(db, db + WideDsp::COLS), least = *std::min_element(db, db + WideDsp::COLS);
+  EXPECT_LT(most - least, 12);
+  EXPECT_GT(least, UNSEEN);
+}
+
+TEST(Wide, HowMuchAChannelIsUsed) {
+  auto d = std::make_unique<WideDsp>();
+  float db[WideDsp::COLS], busy[13];
+  d->begin(WIDE_BANDS[0]);
+  std::vector<std::pair<float, float>> six;   // channel 6, as wide as WiFi is
+  for (float f = 2429; f <= 2445; f += 0.7f) six.push_back({ f, 9 });
+  for (int i = 0; i < 25; i++) { look(*d, six, 0.3f, 16); d->take(db); }
+  for (int c = 0; c < 13; c++) busy[c] = d->busy(c);
+  EXPECT_NEAR(busy[5], 0.3f, 0.08f);
+  EXPECT_LT(busy[0], 0.02f);
+  EXPECT_LT(busy[10], 0.02f);
+  EXPECT_NE(d->quietest(), 6);
+}
+
+// A network next door that says little is worse than something faint more often.
+TEST(Wide, TheQuietestChannelIsNotWhereAStrongOneIs) {
+  auto d = std::make_unique<WideDsp>();
+  float db[WideDsp::COLS];
+  d->begin(WIDE_BANDS[0]);
+  auto net = [](float mid, float level) {
+    std::vector<std::pair<float, float>> v;
+    for (float f = mid - 8; f <= mid + 8; f += 0.7f) v.push_back({ f, level });
+    return v;
+  };
+  const auto six = net(2437, 20), eleven = net(2462, 15), one = net(2412, 2.5f);
+  for (int i = 0; i < 40; i++) {
+    look(*d, {}, 1, 13); look(*d, one, 1, 3); look(*d, six, 1, 2); look(*d, eleven, 1, 2);
+    d->take(db);
+  }
+  EXPECT_GT(d->busy(0), d->busy(5));
+  EXPECT_GT(d->busy(0), d->busy(10));
+  EXPECT_EQ(d->quietest(), 1);
+}
+
+TEST(Wide, TheConverterAtItsEnd) {
+  int16_t iq[2 * Spectrum::N];
+  EXPECT_NEAR(WideDsp::pairs(dump(2428, { { 2440, 200 } }).data(), iq), 240, 15);
+  EXPECT_EQ(WideDsp::pairs(dump(2428, { { 2440, 900 } }).data(), iq), 512);
 }
 
 int main(int argc, char** argv) {

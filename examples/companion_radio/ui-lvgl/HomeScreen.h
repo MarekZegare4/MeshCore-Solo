@@ -40,11 +40,14 @@ static const App APP_LIST[] = {
 #if HAS_SDR
   { 'V', UI_SYMBOL_PHONES,   TRN("Receiver"),    onOpenReceiver,  false },
 #endif
+#if HAS_WIDE_RX && (!HAS_SDR || defined(SIM_PLATFORM))   // else one of the Receiver's
+  { 'W', UI_SYMBOL_WAVES,    TRN("2.4 GHz"),     onOpenWide,      false },
+#endif
   { 'O', LV_SYMBOL_WARNING,  TRN("SOS"),         onOpenSos,       false },
 };
 static const int APPS_ALL = sizeof(APP_LIST) / sizeof(APP_LIST[0]);
 #if HAS_SDR && defined(SIM_PLATFORM)   // the simulator's boards don't all have the receiver
-#define APP_COUNT (APPS_ALL - (hasSdr() ? 0 : 1))
+#define APP_COUNT (APPS_ALL - 1)   // the Receiver, or 2.4 GHz
 #else
 static const int APP_COUNT = APPS_ALL;
 #endif
@@ -62,7 +65,7 @@ static bool s_edit = false;   // Home's apps being arranged (every app shown, hi
 static int appById(char c) {
   c = toupper((unsigned char)c);
 #if HAS_SDR
-  if (!hasSdr() && c == 'V') return -1;
+  if (c == (hasSdr() ? 'W' : 'V')) return -1;
 #endif
   for (int i = 0; i < APPS_ALL; i++) if (APP_LIST[i].id == c) return i;
   return -1;
@@ -272,8 +275,13 @@ static void tileFace(lv_obj_t* b, int32_t w, const char* icon, uint32_t icon_col
   const int32_t tw = w - (keysUi() ? 4 : 10);
   lv_text_get_size(&sz, text, THEME_FONT_SMALL, 0, 0, tw, LV_TEXT_FLAG_NONE);
   bool two = sz.y > line;
-  const bool tight = two && !strchr(text, ' ');   // a word a letter too long: closer set, never split
-  if (tight) two = false;
+  bool tight = false;   // a word a letter too long: closer set, never split
+  for (const char* p = text; two && p && *p; p = strchr(p, ' '), p = p ? p + 1 : p) {
+    char word[24];
+    textfit::copy(word, LV_MIN(sizeof(word), strcspn(p, " ") + 1), p);
+    if (chart::textW(word) > tw) tight = true;
+  }
+  if (tight && !strchr(text, ' ')) two = false;
   lv_obj_align(label(b, icon, THEME_FONT_TILE, icon_col), LV_ALIGN_CENTER, 0, (two ? -22 : -11) - (keysUi() ? 3 : 0));
   lv_obj_t* n = label(b, text, THEME_FONT_SMALL, col);
   lv_label_set_long_mode(n, LV_LABEL_LONG_MODE_DOTS);
@@ -284,8 +292,7 @@ static void tileFace(lv_obj_t* b, int32_t w, const char* icon, uint32_t icon_col
 }
 
 // Home tile: an app or a favourite, icon over name, a badge for unread.
-static lv_obj_t* homeTile(lv_obj_t* parent, const char* icon, const char* text, lv_event_cb_t cb, int badge_n) {
-  const int c = home::COLS;
+static lv_obj_t* homeTile(lv_obj_t* parent, const char* icon, const char* text, lv_event_cb_t cb, int badge_n, int c = home::COLS) {
   int w = (lv_display_get_horizontal_resolution(NULL) - 2 * theme::PAD - (c - 1) * homeGap()) / c;
   lv_obj_t* b = lv_button_create(parent);
   lv_obj_set_size(b, w, homeTileH(home::ROWS));   // they fill the page

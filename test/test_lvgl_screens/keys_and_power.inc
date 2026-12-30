@@ -1162,6 +1162,76 @@ TEST(LvglKeysUi, FmAndSpectrum) {
   }
 }
 
+// The ESP32-S3's own radio looking at 2.4 GHz (ui-lvgl/WideScreen.h), on made-up
+// air (helpers/sdr/WideFake.h): among the Receiver's tiles, or an app of its own.
+TEST(LvglKeysUi, WideBand) {
+  for (bool polish : { false, true }) for (bool keyed : { true, false }) {
+    with((std::string("keys ui wide") + (polish ? " pl" : "") + (keyed ? "" : " touch")).c_str(), [&] {
+      const std::string pre = std::string(keyed ? "w-k-" : "w-t-") + (polish ? "pl-" : "");
+      auto wide = [](int k) { return split(split(hook("wide"), '|')[0], ',')[k]; };   // TestCommands.h
+      const char* const name = polish ? "2,4 GHz" : "2.4 GHz";
+      inPolish(polish);
+      sim_keys_ui(keyed);
+      if (keyed) sim_sdr(1);
+      openScreen(keyed ? "receiver" : "home");
+      pass(300, 20);
+      if (keyed) { EXPECT_TRUE(there(name)); shot((pre + "tiles").c_str()); whole(); }
+      openScreen("wide");
+      pass(4000, 20);
+      EXPECT_EQ(wide(0), "2") << hook("wide");
+      EXPECT_TRUE(there(polish ? "Kana\xC5\x82 6" : "Channel 6"));
+      EXPECT_TRUE(there("11")) << "the least used";
+      whole();
+      shot((pre + "24").c_str());
+      if (keyed) {
+        key(RIGHT);
+        EXPECT_EQ(wide(8), "7");
+        key(RIGHT, 1000);
+        EXPECT_EQ(wide(8), "13") << "held, it goes on to the end";
+        key(LEFT, 3000);
+        EXPECT_EQ(wide(8), "1");
+        key(OK);
+        const std::string held = wide(1);
+        pass(500, 20);
+        EXPECT_EQ(wide(1), held) << "the picture stands";
+        shot((pre + "held").c_str());
+        key(OK);
+        pass(300, 20);
+        EXPECT_NE(wide(1), held);
+        key(DOWN);
+        key(DOWN);
+        key(DOWN);
+        EXPECT_EQ(wide(7), "2") << "the last one";
+        key(OK, 700);
+        shot((pre + "options").c_str());
+        whole();
+        key(RETURN);
+      } else {
+        tapAt(40, 130);
+        EXPECT_EQ(wide(8), "1") << "where the finger is";
+        cli("tap 270 60");
+        pass(500, 20);
+        EXPECT_EQ(wide(7), "2") << "the last tab";
+      }
+      pass(2000, 20);
+      whole();
+      shot((pre + "lte").c_str());
+      power(200);
+      if (!lit()) {
+        EXPECT_EQ(wide(0), "0") << "the screen off: WiFi and Bluetooth are back";
+        power(200);
+        if (isLocked()) key(OK, 1300);
+        pass(1500, 20);
+        EXPECT_EQ(wide(0), "2") << "and looked at again";
+      }
+      openScreen("home");
+      pass(300, 20);
+      EXPECT_EQ(wide(0), "0") << "left";
+      if (keyed) sim_sdr(0);
+    });
+  }
+}
+
 // The line of keys: the middle one in the middle, a held key says what holding it does.
 TEST(LvglKeysUi, HintsLine) {
   for (bool polish : { false, true }) {

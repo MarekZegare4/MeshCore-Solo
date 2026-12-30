@@ -17,6 +17,7 @@ class SerialBLEInterface : public BaseSerialInterface, BLESecurityCallbacks, BLE
   bool _isEnabled;
   uint16_t last_conn_id;
   uint32_t _pin_code;
+  bool _suspended = false, _was_enabled = false, _started = false;
   unsigned long _last_write;
   bool _refused = false;         // the stack had no room for the last frame: it stays queued
   unsigned long adv_restart_time;
@@ -101,10 +102,18 @@ public:
    */
   void begin(const char* prefix, char* name, uint32_t pin_code);
 
+#if defined(CONFIG_NIMBLE_ENABLED)
+  // Its radio off altogether for something else (helpers/sdr/WideRx.h), and back
+  // as it was: found by the phone again, the pairing kept. Turned on or off
+  // meanwhile, it is so after.
+  void suspend();
+  void resume();
+#endif
+
   // BaseSerialInterface methods
   void enable() override;
   void disable() override;
-  bool isEnabled() const override { return _isEnabled; }
+  bool isEnabled() const override { return _suspended ? _was_enabled : _isEnabled; }
 
   bool isConnected() const override;
 

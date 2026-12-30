@@ -537,6 +537,9 @@ public:
   void sondeSave();
 #endif
 #endif
+#if HAS_WIDE_RX
+  void showWide();         // WideScreen.h
+#endif
   void showGallery();
   void galleryTab(int tab);
   void galleryPage(int page);
@@ -583,7 +586,7 @@ public:
 #endif
 
 private:
-  enum Screen : uint8_t { SCR_HOME, SCR_CHATS, SCR_CONTACTS, SCR_THREAD, SCR_SETTINGS, SCR_NEARBY, SCR_NODE, SCR_MAP, SCR_WIFI, SCR_SETTINGS_NAV, SCR_CLOCK, SCR_RADIO, SCR_CHANNEL_EDIT, SCR_ADMIN, SCR_BOT, SCR_DIAG, SCR_COMPASS, SCR_SCOPES, SCR_REPEATER, SCR_MELODY, SCR_QUICK, SCR_ADMIN_PICK, SCR_OTA, SCR_STORAGE, SCR_GPS, SCR_BATT, SCR_ROUTE, SCR_ROUTE_PICK, SCR_GALLERY, SCR_SOS, SCR_BACKUP, SCR_COMPASS_CAL, SCR_FM, SCR_SPECTRUM, SCR_SONDE, SCR_SCAN, SCR_AIR, SCR_USB_RX, SCR_RECEIVER };
+  enum Screen : uint8_t { SCR_HOME, SCR_CHATS, SCR_CONTACTS, SCR_THREAD, SCR_SETTINGS, SCR_NEARBY, SCR_NODE, SCR_MAP, SCR_WIFI, SCR_SETTINGS_NAV, SCR_CLOCK, SCR_RADIO, SCR_CHANNEL_EDIT, SCR_ADMIN, SCR_BOT, SCR_DIAG, SCR_COMPASS, SCR_SCOPES, SCR_REPEATER, SCR_MELODY, SCR_QUICK, SCR_ADMIN_PICK, SCR_OTA, SCR_STORAGE, SCR_GPS, SCR_BATT, SCR_ROUTE, SCR_ROUTE_PICK, SCR_GALLERY, SCR_SOS, SCR_BACKUP, SCR_COMPASS_CAL, SCR_FM, SCR_SPECTRUM, SCR_SONDE, SCR_SCAN, SCR_AIR, SCR_USB_RX, SCR_RECEIVER, SCR_WIDE };
 
   void buildStatusBar();
   void refreshStatusBar();
@@ -787,6 +790,15 @@ private:
   bool sdrKeysOn(lv_obj_t* root) const;
 #else
   bool sdrOn() const { return false; }
+#endif
+#if HAS_WIDE_RX
+  void wideTick();         // WideScreen.h
+  void wideStop();
+  bool wideOn() const;
+  void wideKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now);
+  bool wideKeysOn(lv_obj_t* root) const;
+#else
+  bool wideOn() const { return false; }
 #endif
   void mapWheel(bool open);
   void keyArrow(uint8_t key, bool fresh);

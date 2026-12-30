@@ -25,8 +25,12 @@ void UITask::showReceiver() {
     { UI_SYMBOL_CHUTE, TRN("Weather balloons"), onOpenSonde },
     { UI_SYMBOL_PLANE, TRN("Air traffic"),      onOpenAir },
     { LV_SYMBOL_USB,   TRN("SDR over USB"),     onOpenUsbRx },
+#if HAS_WIDE_RX
+    { UI_SYMBOL_WAVES, TRN("2.4 GHz"),          onOpenWide },
+#endif
   };
-  for (const auto& t : TILES) lv_obj_set_height(homeTile(body, t.icon, i18n::tr(t.text), t.cb, 0), h);
+  const int cols = (sizeof(TILES) / sizeof(TILES[0]) + 1) / 2;
+  for (const auto& t : TILES) lv_obj_set_height(homeTile(body, t.icon, i18n::tr(t.text), t.cb, 0, cols), h);
 }
 
 #endif  // HAS_SDR

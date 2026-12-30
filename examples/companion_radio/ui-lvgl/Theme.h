@@ -111,6 +111,7 @@ namespace theme {
   #define UI_SYMBOL_CHUTE   "\xEF\x93\x8D"   // U+F4CD, Weather balloons (ui_icons_28 only)
   #define UI_SYMBOL_PLANE   "\xEF\x81\xB2"   // U+F072, Air traffic (ui_icons_28 only)
   #define UI_SYMBOL_DISH    "\xEF\x9F\x80"   // U+F7C0, Scanner (ui_icons_28 only)
+  #define UI_SYMBOL_WAVES   "\xEF\x8B\x8E"   // U+F2CE, 2.4 GHz
   #define UI_SYMBOL_PHONES  "\xEF\x80\xA5"   // U+F025, Receiver
   #define UI_SYMBOL_HORN    "\xEF\x82\xA1"   // U+F0A1, adverts
   #define UI_SYMBOL_ROBOT   "\xEF\x95\x84"   // U+F544, Bot

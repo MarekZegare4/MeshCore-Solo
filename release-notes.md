@@ -24,6 +24,7 @@ What changed since rc1. Everything new in 2.6 is in the [rc1 notes](https://gith
 - **Brightness goes down to 1 %.**
 - **The "Connected to a computer" question** can be turned off; the card can also be lent from Settings > Storage.
 - **Back** goes Home from a conversation opened from Home, not to the list.
+- **2.4 GHz**, a new app: what is on the air where WiFi and Bluetooth are, how much each WiFi channel is in use and which is the least. WiFi and Bluetooth are off while it is open; the mesh goes on.
 
 **New board (experimental): Seeed MeshPager X2**
 - The L2's color interface made for keys: the line at the bottom always says what each key does.

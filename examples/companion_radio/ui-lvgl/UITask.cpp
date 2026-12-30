@@ -365,6 +365,9 @@ void UITask::loop() {
 #if HAS_SDR
   sdrTick();
 #endif
+#if HAS_WIDE_RX
+  wideTick();
+#endif
   checkLowBattery();
   mapDownloadTick();   // a map download keeps running on any screen, and asleep
   wifiClockTick();
@@ -623,6 +626,9 @@ void UITask::shutdown(bool restart) {
 #if HAS_SDR
   sdrStop();
   sdrReturn();   // the radio as its driver left it, to be put to sleep
+#endif
+#if HAS_WIDE_RX
+  wideStop();
 #endif
   s_prefs_dirty_ms = s_prefs_save_at = 0;
   saveBeforeShutdown();
@@ -1661,7 +1667,7 @@ int UITask::screenDepth(Screen s) {
     case SCR_COMPASS: case SCR_GALLERY: case SCR_CLOCK: case SCR_BOT: case SCR_SOS: case SCR_REPEATER: case SCR_ADMIN_PICK:
     case SCR_DIAG: case SCR_GPS: case SCR_RECEIVER: return 1;
     case SCR_THREAD: case SCR_CONTACTS: case SCR_CHANNEL_EDIT: case SCR_NODE:
-    case SCR_FM: case SCR_SPECTRUM: case SCR_SONDE: case SCR_SCAN: case SCR_AIR: case SCR_USB_RX:
+    case SCR_FM: case SCR_SPECTRUM: case SCR_SONDE: case SCR_SCAN: case SCR_AIR: case SCR_USB_RX: case SCR_WIDE:
     case SCR_SETTINGS_NAV: case SCR_ADMIN: return 2;
     default: return 3;   // pages under a settings page
   }
@@ -1695,6 +1701,14 @@ void UITask::back() {
     case SCR_COMPASS: case SCR_RECEIVER: showHome(); break;
 #if HAS_SDR
     case SCR_FM: case SCR_SPECTRUM: case SCR_SONDE: case SCR_SCAN: case SCR_AIR: case SCR_USB_RX: showReceiver(); break;
+#endif
+#if HAS_WIDE_RX
+    case SCR_WIDE:
+#if HAS_SDR
+      if (hasSdr()) { showReceiver(); break; }
+#endif
+      showHome();
+      break;
 #endif
     case SCR_COMPASS_CAL: showCompass(); break;
     case SCR_GALLERY:  galleryBack(); break;
@@ -1825,12 +1839,14 @@ static void onFactoryReset(lv_event_t* e) { s_ui->factoryResetStep((int)(uintptr
 #include "NavMap.h"
 #include "RouteMap.h"
 #include "GalleryScreen.h"
+#include "BandPicture.h"
 #include "SdrScreen.h"
 #include "SondeScreen.h"
 #include "ScanScreen.h"
 #include "AirScreen.h"
 #include "UsbRxScreen.h"
 #include "SdrTick.h"
+#include "WideScreen.h"
 #include "MapAreas.h"
 #include "MapRegions.h"
 #include "HomeScreen.h"
@@ -1855,6 +1871,9 @@ bool UITask::showScreenNamed(const char* name) {
     { "storage", &UITask::showStorage }, { "diag", &UITask::showDiag }, { "compass", &UITask::showCompass },
 #if HAS_SDR
     { "receiver", &UITask::showReceiver }, { "fm", &UITask::showFm }, { "spectrum", &UITask::showSpectrum }, { "sonde", &UITask::showSonde }, { "scan", &UITask::showScan }, { "air", &UITask::showAir }, { "usbrx", &UITask::showUsbRx },
+#endif
+#if HAS_WIDE_RX
+    { "wide", &UITask::showWide },
 #endif
     { "gallery", &UITask::showGallery }, { "quick", &UITask::showQuickMsgs }, { "quickmsgs", &UITask::showQuickMsgs },
     { "sos", &UITask::showSos }, { "ota", &UITask::showOta }, { "admin", &UITask::showAdminPick },
@@ -1923,6 +1942,7 @@ bool UITask::cpuNeeded() {
 #if HAS_SDR
   if (tuner::on()) return true;
 #endif
+  if (wideOn()) return true;
   if (wifiInUse() || mapview::s_dl.liveQueued() > 0) return true;
   if (_screen == SCR_MAP && _map_pending) return true;
   if (_screen == SCR_MAP && millis() - mapview::s_flow_drawn_ms < 300) return true;   // packet flows moving

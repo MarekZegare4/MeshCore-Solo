@@ -2243,6 +2243,46 @@ def t_receiver_room(d, out):
     return f"{tiles} map tiles given back; {left[-1][0] // 1024} KB of internal RAM after 18 more"
 
 
+@test("wide")
+def t_wide(d, out):
+    """The 2.4 GHz band by the ESP32-S3's own radio (HAS_WIDE_RX), six times
+    over: pictures of every band keep coming, nearly every capture works, WiFi
+    and Bluetooth go off for it and come back, and no memory is lost. Receives only."""
+    need_hooks(d)
+    if not d.knows("wide"):
+        raise Skip("no 2.4 GHz receiver in this build")
+
+    def wide():
+        return [int(x) for x in d.cli.get("wide").split("|")[0].split(",")]   # state, pictures, captures, missed, cut, ms, gain, band ...
+    left, rate = [], []
+    try:
+        for i in range(6):
+            d.cli.run("screen on")
+            check(d.cli.run("idle wide") == "OK", "the screen refused")
+            d.cli.run(f"wide band {i % 3}")
+            end = time.time() + 8
+            while time.time() < end and wide()[0] != 2:
+                time.sleep(0.2)
+            a = wide()
+            check(a[0] == 2, f"not looking: {a}")
+            time.sleep(2)
+            b = wide()
+            check(b[0] == 2 and b[7] == i % 3, f"stopped: {b}")
+            rate.append((b[1] - a[1]) / 2)
+            check(rate[-1] >= 8, f"{rate[-1]} pictures a second: {b}")
+            check(b[3] - a[3] <= (b[2] - a[2]) * 0.1, f"captures missed: {a} then {b}")
+            check(d.cli.run("idle home") == "OK", "home refused")
+            time.sleep(1.5)
+            check(wide()[0] == 0, "still looking")
+            left.append(internal_ram(d)[0])
+        check(left[1] - left[-1] < 1000, f"memory not given back: {left}")
+    finally:
+        d.cli.run("idle wide")
+        d.cli.run("wide band 0")
+        d.cli.run("idle home")
+    return f"{min(rate):.0f} pictures a second and more; {left[-1] // 1024} KB of internal RAM after"
+
+
 @test("trackback")
 def t_trackback(d, out):
     """A trail recorded on an L (400 m north, 200 m east), then Track back:
