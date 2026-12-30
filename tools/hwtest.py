@@ -1299,9 +1299,9 @@ def task_list(d):
 
 
 # Bytes of internal RAM that must stay free (color boards), with room to spare
-# below what was measured on a MeshPager X2 (2026-12-29: 75, 49, 49, 23 KB).
+# below what was measured on a MeshPager X2 (2026-12-30: 96, 73, 71, 47 KB).
 # WiFi takes 25 KB as it joins, a TLS connection 10 more.
-RAM_FLOOR = {"home": 60000, "wifi": 38000, "radio": 38000, "radio+wifi": 15000}
+RAM_FLOOR = {"home": 78000, "wifi": 58000, "radio": 56000, "radio+wifi": 34000}
 STACK_FLOOR = 350   # bytes no task may come nearer to its stack's end than
 
 

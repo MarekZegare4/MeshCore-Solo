@@ -44,8 +44,13 @@ CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
 # CONFIG_RMT_ENCODER_FUNC_IN_IRAM is not set
 # CONFIG_RMT_TX_ISR_HANDLER_IN_IRAM is not set
 # CONFIG_RMT_RX_ISR_HANDLER_IN_IRAM is not set
-# Its callbacks are short (~0.4 KB of stack used): half the framework's 8 KB.
+# The scheduler's calls from tasks (11 KB; what interrupts call stays): nobody makes
+# them while the flash is being written, and the code runs from PSRAM otherwise.
+CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
+# Its callbacks are short (~0.4 KB of stack used, 1.7 at worst): half the framework's 8 KB.
 CONFIG_ESP_TIMER_TASK_STACK_SIZE=4096
+# FreeRTOS's own timers use less than 0.7 of 3 KB.
+CONFIG_FREERTOS_TIMER_TASK_STACK_DEPTH=2048
 
 # Power management: the clock scales down by itself while the CPU waits
 # (lvport::cpuClock() sets the range: fixed while the screen is in use, down

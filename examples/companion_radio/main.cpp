@@ -269,6 +269,9 @@ static bool startLoopTask() {   // false: this is it already, or there's no memo
 }
 #endif
 
+#ifndef MALLOC_INTERNAL_BELOW
+  #define MALLOC_INTERNAL_BELOW 32
+#endif
 void setup() {
 #if defined(NRF52_PLATFORM) && defined(LOOP_STACK)
   if (startLoopTask()) vTaskDelete(NULL);   // doesn't return
@@ -278,6 +281,11 @@ void setup() {
   // hang in setup() too (32cbf28b's contacts load on SPIFFS left an ESP32
   // frozen at boot): its long steps are fed below. The loop never idles more
   // than 250 ms at a time; nothing in it should come near 30 s.
+#if defined(SOLO_COLOR) && defined(ESP32)
+  // Plain allocations go to PSRAM, not only those over 4 KB: internal RAM is what WiFi,
+  // Bluetooth, DMA and stacks need, and those ask for it by name.
+  heap_caps_malloc_extmem_enable(MALLOC_INTERNAL_BELOW);
+#endif
   watchdog::start();
   Serial.begin(115200);
   board.begin();
