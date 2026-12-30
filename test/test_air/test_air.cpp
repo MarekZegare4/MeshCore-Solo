@@ -1,7 +1,9 @@
-// Who is in the air (src/helpers/air/AirTraffic.h): the two protocols as they
-// are described by EASA (ADS-L 4 SRD-860) and by FANET's authors, and the table.
+// Who is in the air (src/helpers/air/AirTraffic.h): the protocols as they
+// are described by EASA (ADS-L 4 SRD-860), by FANET's authors and, ADS-B, by
+// "The 1090 Megahertz Riddle" (J. Sun), whose packets these are; and the table.
 #include <gtest/gtest.h>
 #include <random>
+#include <string>
 #include <vector>
 #include <helpers/air/AirPack.h>
 
@@ -194,6 +196,163 @@ TEST(Fanet, Anything) {   // never past the end of it (the sanitizer looks)
   }
 }
 
+namespace {
+std::vector<uint8_t> bytes(const char* hex) {
+  std::vector<uint8_t> h;
+  for (; hex[0]; hex += 2) h.push_back((uint8_t)std::stoi(std::string(hex, 2), nullptr, 16));
+  return h;
+}
+bool heard(const char* hex, Report& r) { const std::vector<uint8_t> h = bytes(hex); return Adsb::read(h.data(), (int)h.size(), r); }
+}
+
+TEST(Adsb, WhoItIs) {
+  Report r;
+  ASSERT_TRUE(heard("8D4840D6202CC371C32CE0576098", r));
+  EXPECT_EQ(r.id, 0x4840D6u);
+  EXPECT_STREQ(r.name, "KLM1023");
+  EXPECT_TRUE(r.adsb);
+  EXPECT_FALSE(r.placed);
+}
+TEST(Adsb, WhereByTwo) {
+  Table t;
+  Report r;
+  ASSERT_TRUE(heard("8D40621D58C386435CC412692AD6", r));
+  EXPECT_EQ(r.cpr, 2);
+  EXPECT_EQ(t.add(r, 1000, -90, 0), 0);
+  EXPECT_FALSE(t.at(0).is.placed);          // not by one alone
+  ASSERT_TRUE(heard("8D40621D58C382D690C8AC2863A7", r));
+  t.add(r, 5000, -90, 0);
+  ASSERT_TRUE(t.at(0).is.placed);
+  EXPECT_NEAR(t.at(0).is.lat, 52257202, 3);
+  EXPECT_NEAR(t.at(0).is.lon, 3919373, 3);
+  EXPECT_EQ(t.at(0).is.alt, 11582);         // 38000 ft
+  Table late;
+  ASSERT_TRUE(heard("8D40621D58C386435CC412692AD6", r));
+  late.add(r, 1000, -90, 0);
+  ASSERT_TRUE(heard("8D40621D58C382D690C8AC2863A7", r));
+  late.add(r, 1001 + Table::PAIR_MS + 1, -90, 0);
+  EXPECT_FALSE(late.at(0).is.placed);
+}
+TEST(Adsb, WhereByYou) {
+  Report r;
+  const int32_t me[2] = { 52258000, 3918000 };
+  Table t;
+  ASSERT_TRUE(heard("8D40621D58C382D690C8AC2863A7", r));
+  t.add(r, 1000, -90, 0, me);
+  EXPECT_NEAR(t.at(0).is.lat, 52257202, 3);
+  EXPECT_NEAR(t.at(0).is.lon, 3919373, 3);
+  // on the ground
+  const int32_t field[2] = { 51990000, 4375000 };
+  ASSERT_TRUE(heard("8C4841753A9A153237AEF0F275BE", r));
+  EXPECT_TRUE(r.ground);
+  EXPECT_NEAR(r.speed, 17 * Adsb::KNOT, 0.01);
+  EXPECT_EQ(r.track, 92);
+  t.add(r, 1000, -90, 0, field);
+  EXPECT_NEAR(t.at(1).is.lat, 52320561, 3);
+  EXPECT_NEAR(t.at(1).is.lon, 4735735, 3);
+}
+TEST(Adsb, HowItMoves) {
+  Report r;
+  ASSERT_TRUE(heard("8D485020994409940838175B284F", r));
+  EXPECT_NEAR(r.speed, 159.2f * Adsb::KNOT, 0.05);
+  EXPECT_EQ(r.track, 183);
+  EXPECT_NEAR(r.climb, -832 * 0.3048f / 60, 0.01);
+  EXPECT_EQ(r.over, 168);                   // 550 ft
+  ASSERT_TRUE(heard("8DA05F219B06B6AF189400CBC33F", r));   // through the air
+  EXPECT_NEAR(r.speed, 375 * Adsb::KNOT, 0.05);
+  EXPECT_EQ(r.track, 243);
+  EXPECT_NEAR(r.climb, -2304 * 0.3048f / 60, 0.01);
+}
+// All of the world, there and back; and put together from what it says in turn.
+TEST(Adsb, ThereAndBack) {
+  std::mt19937 rng(5);
+  for (int i = 0; i < 20000; i++) {
+    Report r, a;
+    blank(r);
+    r.id = 0x480000 + i;
+    r.lat = (int32_t)(rng() % 170000001) - 85000000;
+    r.lon = (int32_t)(rng() % 359000001) - 179500000;
+    r.alt = rng() % 12000; r.over = -60; r.speed = 230; r.track = rng() % 360; r.climb = -7.5f;
+    strcpy(r.name, "LOT3KT");
+    r.kind = HEAVY;
+    uint8_t h[Adsb::BYTES];
+    Table t;
+    int at = -1;
+    const int first = rng() & 1;
+    for (int what : { 4, 19 }) { pack::adsb(r, what, 3, false, h); ASSERT_TRUE(Adsb::read(h, sizeof(h), a)); at = t.add(a, 1000, -90, 40); }
+    for (int k = 0; k < 2; k++) { pack::adsb(r, 11, 3, k ^ first, h); ASSERT_TRUE(Adsb::read(h, sizeof(h), a)); t.add(a, 2000 + k, -90, 40); }
+    const Report& s = t.at(at).is;
+    if (!s.placed) continue;                // passed from zone to zone: the next two tell
+    EXPECT_NEAR(s.lat, r.lat, 60) << i;
+    EXPECT_NEAR(s.lon, r.lon, 60 / cos(r.lat * M_PI / 180e6)) << i;
+    EXPECT_NEAR(s.alt, r.alt - 60 - 40, 9);
+    EXPECT_NEAR(s.climb, r.climb, 0.2);
+    EXPECT_NEAR(s.speed, 230, 1);
+    EXPECT_STREQ(s.name, "LOT3KT");
+    EXPECT_EQ(s.kind, HEAVY);
+    pack::adsb(r, 7, 3, first, h);          // landed
+    ASSERT_TRUE(Adsb::read(h, sizeof(h), a));
+    t.add(a, 3000, -90, 40);
+    EXPECT_TRUE(t.at(at).is.ground);
+    EXPECT_NEAR(t.at(at).is.lat, r.lat, 60) << i;
+  }
+}
+TEST(Adsb, Trouble) {
+  Table t;
+  Report r, a;
+  blank(r);
+  r.id = 5; r.lat = 50061430; r.lon = 19936580; r.alt = 900; r.trouble = DISTRESS;
+  const int32_t me[2] = { 50000000, 20000000 };
+  uint8_t h[Adsb::BYTES];
+  pack::adsb(r, 28, 0, false, h);
+  ASSERT_TRUE(Adsb::read(h, sizeof(h), a));
+  t.add(a, 1000, -90, 0, me);
+  pack::adsb(r, 11, 0, false, h);
+  ASSERT_TRUE(Adsb::read(h, sizeof(h), a));
+  t.add(a, 2000, -90, 0, me);
+  EXPECT_EQ(t.at(0).is.trouble, DISTRESS);  // a place doesn't end it
+  t.add(a, 2000 + Table::TROUBLE_MS, -90, 0, me);
+  EXPECT_EQ(t.at(0).is.trouble, FINE);
+}
+TEST(Adsb, Damage) {
+  const std::vector<uint8_t> h = bytes("8D4840D6202CC371C32CE0576098");
+  Report r;
+  for (int i = 5; i < 112; i++) {
+    std::vector<uint8_t> d = h;
+    d[i / 8] ^= 0x80 >> i % 8;
+    ASSERT_TRUE(Adsb::read(d.data(), 14, r)) << i;
+    EXPECT_TRUE(r.mended);
+    EXPECT_STREQ(r.name, "KLM1023");
+    Table t;
+    EXPECT_EQ(t.add(r, 1000, -90, 0), -1);  // a stranger: noise can look so
+    ASSERT_TRUE(Adsb::read(h.data(), 14, r));
+    EXPECT_FALSE(r.mended);
+    EXPECT_EQ(t.add(r, 1000, -90, 0), 0);
+    ASSERT_TRUE(Adsb::read(d.data(), 14, r));
+    EXPECT_EQ(t.add(r, 1000, -90, 0), 0);
+    d[(i / 8 + 3) % 14] ^= 0x11;
+    EXPECT_FALSE(Adsb::read(d.data(), 14, r) && !r.mended) << i;
+  }
+  EXPECT_FALSE(Adsb::read(h.data(), 13, r));
+  std::mt19937 rng(9);
+  std::vector<uint8_t> d(14);
+  for (int i = 0; i < 1000000; i++) { for (uint8_t& b : d) b = rng(); EXPECT_FALSE(Adsb::read(d.data(), 14, r) && !r.mended); }
+}
+TEST(Adsb, Gate) {   // finds the noise, and stays by it
+  Gate g;
+  g.begin(0);
+  std::mt19937 rng(2);
+  for (int noise : { -98, -84, -99 }) {
+    for (uint32_t i = 0; i < 6000; i++) {
+      static uint32_t now = 0;
+      now += 10;
+      const double each = 30 * pow(2.2, noise + 3 - g.dbm());   // a second
+      g.tick((int)(each / 100) + (rng() % 1000 < fmod(each / 100, 1) * 1000), now);
+    }
+    EXPECT_NEAR(g.dbm(), noise + 3, 2) << noise;
+  }
+}
+
 TEST(Heard, OneEntryEach) {
   Table t;
   Report x = flying();
@@ -234,15 +393,16 @@ TEST(Heard, FullTheQuietestGoes) {
 }
 TEST(Heard, Turns) {
   Turns t;
-  t.begin(Turns::BOTH, 0);
-  uint32_t adsl = 0;
-  int changes = 0;
-  for (uint32_t now = 0; now < 60000; now += 10) { if (t.tick(now)) changes++; adsl += t.adsl() ? 10 : 0; }
-  EXPECT_NEAR(adsl, 21000, 4300);
-  EXPECT_NEAR(changes, 9, 1);
+  t.begin(Turns::ALL, 0);
+  uint32_t each[PROTOS] = {};
+  for (uint32_t now = 0; now < 186000; now += 10) { t.tick(now); each[t.proto()] += 10; }
+  for (int p = 0; p < PROTOS; p++) EXPECT_NEAR(each[p], 10 * Turns::lasts((Proto)p), 300) << p;
   t.begin(Turns::ONLY_FANET, 0);
   EXPECT_FALSE(t.tick(1000000));
-  EXPECT_FALSE(t.adsl());
+  EXPECT_EQ(t.proto(), FANET);
+  t.begin(Turns::ONLY_ADSB, 0);
+  EXPECT_FALSE(t.tick(1000000));
+  EXPECT_EQ(t.proto(), ADSB);
 }
 
 int main(int argc, char** argv) { ::testing::InitGoogleTest(&argc, argv); return RUN_ALL_TESTS(); }

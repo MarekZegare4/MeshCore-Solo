@@ -36,7 +36,7 @@ struct Config {
   Mode mode = WFM;
   uint8_t gain = 0;        // 0: by itself, 1..13
   uint8_t squelch = 0;     // narrow modes: dB over the noise to be heard, 0 always
-  bool adsl = true;        // AIR: ADS-L, else FANET
+  air::Proto air = air::ADSB;   // AIR: which of them
 };
 
 struct Station {
@@ -121,7 +121,7 @@ private:
   uint32_t _missing = 0;
   volatile bool _starting = false, _started = false;
   static void startTask(void* arg);
-  bool _adsl = true;
+  air::Proto _proto = air::ADSB;
   bool _air = false;                   // begun as AIR, which it can't be turned into or out of
   bool tuneAir(const Config& c);
   void startBack();
@@ -141,9 +141,9 @@ struct Chip {
 #if defined(ESP32)
 // The variant's: the bus and the chip off the mesh's driver, and back on it.
 bool sdr_chip_take(sdr::Chip& chip);
-// ... or only lent, the bus and the driver as they are: 868.2 MHz for ADS-L or FANET; an error or 0.
+// ... or only lent, the bus and the driver as they are: 868.2 MHz for ADS-L or FANET, 1090 for ADS-B; an error or 0.
 bool air_chip_take();
-int air_chip_hear(bool adsl);
+int air_chip_hear(air::Proto p);
 int air_chip_read(uint8_t* b, int max, float& rssi);   // a packet's bytes, 0 none
 void sdr_chip_reset();       // done with it
 bool sdr_chip_start();       // set up by the mesh's driver again; on any task: only waiting and the chip's own bus

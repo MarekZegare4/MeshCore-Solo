@@ -387,11 +387,12 @@ sleep timer. It listens on with the screen off. High balloons carry a hundred
 kilometres and more to a 400 MHz antenna; the mesh's own hears them less far.
 Other makes of sonde aren't read, and a military one hides its position.
 
-**Air traffic** shows who flies near you and says so on 868.2 MHz (Europe):
-gliders, ultralights and drones with ADS-L, the open protocol of the EU's
-aviation agency, and paragliders and hang gliders with FANET (Skytraxx, XC
-Tracer and others), with their names, people on the ground and the weather
-stations some take-offs have. You are in the middle of a radar, north up, with
+**Air traffic** shows who flies near you and says so: airliners and most other
+aircraft with ADS-B (1090 MHz, everywhere in the world), with their call signs;
+and on 868.2 MHz (Europe) gliders, ultralights and drones with ADS-L, the open
+protocol of the EU's aviation agency, and paragliders and hang gliders with
+FANET (Skytraxx, XC Tracer and others), with their names, people on the ground
+and the weather stations some take-offs have. You are in the middle of a radar, north up, with
 a small wedge where you look; an arrow is somebody flying, dots behind it where
 they were, a dot at the edge somebody farther, a circle a weather station with
 the arrow where the wind blows to. Beside it whoever is picked: how high over
@@ -399,12 +400,15 @@ or under you, how far and which way, climb and speed; for a station the wind,
 its gusts and the temperature. The nearest is picked until you choose with Left
 / Right; Up / Down shows less or more round you. OK opens the map with
 everybody on it. OK held: navigate to the one picked (kept up to date), the
-range, listening to one protocol only and the sleep timer. Both take turns, so
-somebody new shows within some fifteen seconds. A call for help comes up by
+range, listening to one protocol only and the sleep timer. The three take turns,
+so somebody new shows within some twenty seconds; for airliners pick ADS-B
+alone. It is an experiment there: the radio's maker promises 960 MHz at most,
+and the mesh's antenna is made for 868. By a window or outdoors, with the
+aircraft in sight, it hears them best. A call for help comes up by
 itself, with a sound. It listens on with the screen off.
 It needs your position (GPS) for the radar. **It isn't a collision warning**,
 and an empty radar isn't an empty sky: FLARM's own protocol is encrypted and
-isn't read, and neither are the transponders of airliners (1090 MHz).
+isn't read, and older and military aircraft don't say where they are.
 
 **SDR over USB** lends the receiver to a computer: a radio with a waterfall in
 its browser, and a receiver for SDR++, GQRX, SDR# and the like. On the

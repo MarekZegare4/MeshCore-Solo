@@ -79,10 +79,10 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     for (int i = 0; i < s_hit_n && k < n - 12; i++) k += snprintf(reply + k, n - k, "|%lu", (unsigned long)s_hit[i].hz);
     return true;
   }
-  // "sdr air": "> <ADS-L now>,<ADS-L read>,<FANET read>,<packets>,<error>|<id>:<kind>...".
+  // "sdr air": "> <now: 0 FANET, 1 ADS-L, 2 ADS-B>,<ADS-L read>,<FANET read>,<packets>,<error>,<ADS-B read>|<id>:<kind>...".
   if (!strcmp(command, "sdr air")) {
     using namespace airview;
-    int k = snprintf(reply, n, "> %d,%lu,%lu,%lu,%d", s_turns.adsl() ? 1 : 0, (unsigned long)s_packets[1], (unsigned long)s_packets[0], (unsigned long)tuner::s_rx.stats().late, tuner::s_rx.stats().err);
+    int k = snprintf(reply, n, "> %d,%lu,%lu,%lu,%d,%lu", s_turns.proto(), (unsigned long)s_packets[air::ADSL], (unsigned long)s_packets[air::FANET], (unsigned long)tuner::s_rx.stats().late, tuner::s_rx.stats().err, (unsigned long)s_packets[air::ADSB]);
     for (int i = 0; i < s_t.count() && k < n - 14; i++) k += snprintf(reply + k, n - k, "|%06lX:%d", (unsigned long)s_t.at(i).is.id, s_t.at(i).is.kind);
     return true;
   }

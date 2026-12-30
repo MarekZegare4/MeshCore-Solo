@@ -129,10 +129,19 @@ bool sdr_chip_take(sdr::Chip& chip) {
 }
 
 bool air_chip_take() { return radio_driver.lend(); }
-int air_chip_hear(bool adsl) {
-  return adsl ? radio.hearFsk(868.2f, 100000, 50000, air::Adsl::sync(), 5, air::Adsl::HALVES) : radio.hearLora(868.2f, 250, 7, 0xF1);
+static air::Gate air_gate;   // kept: the noise is much the same next time
+static bool air_pulses = false;
+int air_chip_hear(air::Proto p) {
+  air_pulses = p == air::ADSB;
+  if (air_pulses) { air_gate.begin(millis()); return radio.hearPulses(1090.0f, air_gate.dbm(), air::Adsb::BYTES); }
+  return p == air::ADSL ? radio.hearFsk(868.2f, 100000, 50000, air::Adsl::sync(), 5, air::Adsl::HALVES) : radio.hearLora(868.2f, 250, 7, 0xF1);
 }
 int air_chip_read(uint8_t* b, int max, float& rssi) {
+  if (air_pulses) {
+    const int n = max >= air::Adsb::BYTES && (radio.pulsesLeft() || digitalRead(P_LORA_DIO_1)) ? radio.readPulses(b, rssi) : 0;
+    if (air_gate.tick(n > 0, millis())) radio.pulseGate(air_gate.dbm());
+    return n;
+  }
   if (!digitalRead(P_LORA_DIO_1)) return 0;
   const int n = (int)radio.getPacketLength();
   rssi = radio.getRSSI();

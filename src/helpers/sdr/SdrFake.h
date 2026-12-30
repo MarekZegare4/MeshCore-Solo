@@ -57,23 +57,24 @@ static uint32_t balloon(Sonde& out) {
   return n;
 }
 
-// In the air round 50.061 N 19.937 E: two circling, one passing by, a drone and
+// In the air round 50.061 N 19.937 E: two circling, one passing by, a drone, two airliners and
 // a take-off's weather; from the third minute somebody down on the ground.
 static bool aircraft(air::Report& out, float& rssi) {
   using namespace air;
-  struct Who { uint32_t id; const char* name; bool adsl; int kind; float north, east, turn, drift_n, drift_e, alt, climb, every; };   // km, m/s
+  struct Who { uint32_t id; const char* name; air::Proto by; int kind; float north, east, turn, drift_n, drift_e, alt, climb, every; };   // km, m/s
   static const Who WHO[] = {
-    { 0x3D1A2B, "", true, 4, 2.1f, 1.7f, 160, 0, 0, 1450, 2.4f, 2 }, { 0x4891C3, "", true, 1, 5.2f, -7, 0, 6, 46, 940, 0, 2 },
-    { 0xA0B1C2, "", true, 11, -0.35f, 0.2f, 40, 0, 0, 290, 0, 2 },
-    { 0x110234, "Ola K", false, 1, -0.7f, -0.9f, 90, 0, 0, 780, 1.3f, 5 }, { 0x11077A, "Marek", false, 1, 1.2f, -2.4f, 0, -7, 5, 1120, -1.1f, 5 },
-    { 0x011F03, "Che\xC5\x82m", false, 90, -3.1f, 1.4f, 0, 0, 0, 0, 0, 20 }, { 0x1105EE, "Tomek", false, 91, 1.9f, 2.6f, 0, 0, 0, 0, 0, 10 },
+    { 0x3D1A2B, "", ADSL, 4, 2.1f, 1.7f, 160, 0, 0, 1450, 2.4f, 2 }, { 0x4891C3, "", ADSL, 1, 5.2f, -7, 0, 6, 46, 940, 0, 2 },
+    { 0xA0B1C2, "", ADSL, 11, -0.35f, 0.2f, 40, 0, 0, 290, 0, 2 },
+    { 0x110234, "Ola K", FANET, 1, -0.7f, -0.9f, 90, 0, 0, 780, 1.3f, 5 }, { 0x11077A, "Marek", FANET, 1, 1.2f, -2.4f, 0, -7, 5, 1120, -1.1f, 5 },
+    { 0x011F03, "Che\xC5\x82m", FANET, 90, -3.1f, 1.4f, 0, 0, 0, 0, 0, 20 }, { 0x1105EE, "Tomek", FANET, 91, 1.9f, 2.6f, 0, 0, 0, 0, 0, 10 },
+    { 0x489A01, "LOT3KT", ADSB, 3, -14, 9, 0, 150, -170, 10360, 0, 0.5f }, { 0x3C65B2, "DLH4WX", ADSB, 3, 21, -17, 0, -40, 120, 3240, -7.5f, 0.5f },
   };
-  static uint32_t next[7], named[7];
+  static uint32_t next[9], named[9], said[9];
   const uint32_t now = millis();
   if (s_cfg.mode != AIR || now - s_since < 150 || now - s_air_ms < 1500) return false;
-  for (int i = 0; i < 7; i++) {
+  for (int i = 0; i < 9; i++) {
     const Who& w = WHO[i];
-    if (w.adsl != s_cfg.adsl || (int32_t)(now - next[i]) < 0 || (w.kind == 91 && now - s_air_ms < 120000)) continue;
+    if (w.by != s_cfg.air || (int32_t)(now - next[i]) < 0 || (w.kind == 91 && now - s_air_ms < 120000)) continue;
     next[i] = now + (uint32_t)(w.every * 1000);
     const float t = fmodf((now - s_air_ms) / 1000.0f, 280), a = t * 12 / (w.turn ? w.turn : 1);
     Report r;
@@ -89,7 +90,15 @@ static bool aircraft(air::Report& out, float& rssi) {
     r.track = (int16_t)fmodf((w.turn ? a + (float)M_PI / 2 : atan2f(w.drift_e, w.drift_n)) * 180 / (float)M_PI + 360, 360);
     rssi = -88 - i * 4;
     uint8_t b[Adsl::HALVES];
-    if (w.adsl) { pack::adsl(r, 6, w.kind, b); return Adsl::read(b, sizeof(b), out); }
+    if (w.by == ADSB) {                          // its place, how it moves, its name, in turn
+      static const uint8_t SAYS[] = { 4, 11, 19, 11 };
+      const uint32_t k = said[i]++;
+      snprintf(r.name, sizeof(r.name), "%s", w.name);
+      r.over = 30;
+      pack::adsb(r, SAYS[k % 4], w.kind, k & 2, b);
+      return Adsb::read(b, Adsb::BYTES, out);
+    }
+    if (w.by == ADSL) { pack::adsl(r, 6, w.kind, b); return Adsl::read(b, sizeof(b), out); }
     if (named[i] != s_air_ms) { named[i] = s_air_ms; next[i] = now; return Fanet::read(b, pack::fanetName(w.id, w.name, b), out); }
     r.celsius = 4.5f; r.wind = 4.2f; r.gust = 7.5f; r.wind_from = 290;
     return Fanet::read(b, w.kind == 90 ? pack::fanetStation(r, b) : w.kind == 91 ? pack::fanetGround(r, 14, b) : pack::fanetFlying(r, w.kind, b), out);

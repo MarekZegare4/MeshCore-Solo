@@ -27,9 +27,9 @@ What changed since rc1. Everything new in 2.6 is in the [rc1 notes](https://gith
 
 **New board (experimental): Seeed MeshPager X2**
 - The L2's color interface made for keys: the line at the bottom always says what each key does.
-- **A receiver**: FM radio with station names, spectrum, channel scanner, weather balloons, air traffic, and SDR over USB for your computer's browser or SDR++. It only receives, and the mesh waits while it is on.
+- **A receiver**: FM radio with station names, spectrum, channel scanner, weather balloons, air traffic (airliners by ADS-B too, as an experiment), and SDR over USB for your computer's browser or SDR++. It only receives, and the mesh waits while it is on.
 - A compass steadied by the gyro, altitude from the barometer, and light sleep between packets on battery.
-- **Not tried yet**: a weather balloon, an aircraft or a walkie-talkie on the air, and the phone app over Bluetooth. If you have the board, please tell me how it goes.
+- **Not tried yet**: a weather balloon, a glider, a paraglider or a walkie-talkie on the air, and the phone app over Bluetooth. If you have the board, please tell me how it goes.
 
 **Good to know**
 - **L2 and X2: install this version by hand.** Settings > Firmware update offers only final releases.

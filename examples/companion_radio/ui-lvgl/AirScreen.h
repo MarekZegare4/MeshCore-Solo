@@ -1,7 +1,7 @@
 #pragma once
-// Receiver > Air traffic: gliders, paragliders, drones and whoever else says on
-// 868.2 MHz where they are (helpers/air/AirTraffic.h: ADS-L and FANET, in
-// turns). By the chip's own modems, not the SDR, but the mesh waits here too.
+// Receiver > Air traffic: airliners, gliders, paragliders, drones and whoever
+// else says where they are (helpers/air/AirTraffic.h: ADS-B on 1090 MHz, ADS-L
+// and FANET on 868.2, in turns). By the chip's own modems, not the SDR, but the mesh waits here too.
 //
 // You are in the middle of the radar, north up, with a wedge where you look.
 // Beside it whoever is picked: how high over you, how far, which way. Left and
@@ -18,15 +18,15 @@ namespace airview {
 
 static PSRAM_BSS air::Table s_t;
 static air::Turns s_turns;
-static const uint8_t RANGES[] = { 1, 2, 5, 10, 20, 50, 100 };   // km, or miles
+static const uint8_t RANGES[] = { 1, 2, 5, 10, 20, 50, 100, 200 };   // km, or miles
 static const int RANGE_N = sizeof(RANGES);
-static uint8_t s_set = air::Turns::BOTH, s_range = 0;            // 0: as far as it takes, else RANGES[s_range - 1]
+static uint8_t s_set = air::Turns::ALL, s_range = 0;            // 0: as far as it takes, else RANGES[s_range - 1]
 static uint8_t s_shown = 2;                                      // in RANGES
 static bool s_loaded = false, s_begun = false, s_map = false, s_chosen = false;
 static int s_sel = -1;                                           // key() of the one picked; -1 nobody
 static int s_goto = -1;                                          // navigated to: kept up to date
 static int32_t s_goto_lat, s_goto_lon;
-static uint32_t s_packets[2];                                    // read: FANET, ADS-L
+static uint32_t s_packets[air::PROTOS];                          // read
 static PSRAM_BSS int s_told[8];                                  // whose call for help was shown
 static uint8_t s_told_n = 0;
 static Every s_next_show, s_next_course;
@@ -40,14 +40,14 @@ static air::Craft* picked() { const int i = find(s_sel); return i < 0 ? nullptr 
 static sdr::Config config() {
   sdr::Config c;
   c.mode = sdr::AIR;
-  c.hz = 868200000;
-  c.adsl = s_turns.adsl();
+  c.air = s_turns.proto();
+  c.hz = c.air == air::ADSB ? 1090000000 : 868200000;
   return c;
 }
 static void load() {
   if (s_loaded) return;
   s_loaded = true;
-  s_set = (uint8_t)LV_CLAMP(0, lvport::nvs::getU8("mc_sdr", "air", 0), 2);
+  s_set = (uint8_t)LV_CLAMP(0, lvport::nvs::getU8("mc_sdr", "air", 0), air::Turns::SETS - 1);
   s_range = (uint8_t)LV_CLAMP(0, lvport::nvs::getU8("mc_sdr", "airkm", 0), RANGE_N);
 }
 
@@ -91,7 +91,7 @@ static uint8_t fitRange() {
   uint8_t order[air::Table::MAX];
   float km[air::Table::MAX], far = 1.5f;
   const int n = s_placed ? sorted(order, s_me, km) : 0;
-  for (int i = 0; i < n; i++) if (km[i] < 60 && (i < 4 || key(s_t.at(order[i])) == s_sel)) far = LV_MAX(far, km[i]);
+  for (int i = 0; i < n; i++) if (km[i] < RANGES[RANGE_N - 1] * unitKm() && (i < 4 || key(s_t.at(order[i])) == s_sel)) far = LV_MAX(far, km[i]);
   int k = 0;
   while (k < RANGE_N - 1 && RANGES[k] * unitKm() < far * 1.04f) k++;
   return (uint8_t)k;
@@ -171,7 +171,7 @@ static void onRadar(lv_event_t* e) {
 }
 
 static void onSet(lv_event_t* e) {
-  s_set = (uint8_t)LV_CLAMP(0, choiceSelected(lv_event_get_target_obj(e)), 2);
+  s_set = (uint8_t)LV_CLAMP(0, choiceSelected(lv_event_get_target_obj(e)), air::Turns::SETS - 1);
   lvport::nvs::putU8("mc_sdr", "air", s_set);
   s_turns.begin((air::Turns::Set)s_set, millis());
   tuner::ask(config());
@@ -218,7 +218,7 @@ void UITask::showAir() {
   for (const uint8_t r : RANGES) k += snprintf(ranges + k, sizeof(ranges) - k, "\n%d %s", r, s_imp ? "mi" : "km");
   sdrOption(body, ranges, s_range, TR("Range"), onRange);
   static char sets[48];
-  textfit::fmt(sets, sizeof(sets), "%s\nADS-L\nFANET", TR("Both"));
+  textfit::fmt(sets, sizeof(sets), "%s\nADS-L\nFANET\nADS-B", TR("All"));
   sdrOption(body, sets, s_set, TR("Listen to"), onSet);
   sdrSleepOption(body);
 
@@ -414,9 +414,13 @@ void UITask::airTick() {
   bool news = false;
   air::Report r;
   float rssi = NAN;
+  int32_t me[2];
+  const bool here = sondeFrom(me[0], me[1]);
   while (tuner::s_rx.aircraft(r, rssi)) {
-    s_packets[s_turns.adsl()]++;
-    air::Craft& c = s_t.at(s_t.add(r, now, rssi, geoidM()));
+    s_packets[s_turns.proto()]++;
+    const int who = s_t.add(r, now, rssi, geoidM(), here ? me : nullptr);
+    if (who < 0) continue;
+    air::Craft& c = s_t.at(who);
     news = true;
     const int k = key(c);
     if (c.is.trouble == air::DISTRESS && c.is.placed) {   // once each

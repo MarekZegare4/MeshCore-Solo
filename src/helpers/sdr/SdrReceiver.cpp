@@ -818,7 +818,7 @@ bool Receiver::begin(const Config& c) {
     unreserve();
     if (!air_chip_take()) return false;
     _air = true;
-    _adsl = c.adsl;
+    _proto = c.air;
     if (tuneAir(c)) return true;
     end();
     giveBack();
@@ -890,21 +890,25 @@ bool Receiver::giveBack() {
 
 // The chip's own modems: no tasks, the loop asks for what came (aircraft()).
 bool Receiver::tuneAir(const Config& c) {
-  _stats.err = air_chip_hear(c.adsl);
+  _stats.err = air_chip_hear(c.air);
   _state = _stats.err ? FAILED : LISTENING;
   return !_stats.err;
 }
 bool Receiver::aircraft(air::Report& out, float& rssi) {
   if (!_air || _state != LISTENING) return false;
   uint8_t b[256];
-  const int n = air_chip_read(b, sizeof(b), rssi);
-  if (n <= 0) return false;
-  _stats.late++;                       // came at all, readable or not
-  return _adsl ? air::Adsl::read(b, n, out) : air::Fanet::read(b, n, out);
+  for (int i = 0; i < 9; i++) {        // ADS-B: a few of noise may stand before it
+    const int n = air_chip_read(b, sizeof(b), rssi);
+    if (n <= 0) return false;
+    _stats.late++;                     // came at all, readable or not
+    if (_proto != air::ADSB) return _proto == air::ADSL ? air::Adsl::read(b, n, out) : air::Fanet::read(b, n, out);
+    if (air::Adsb::read(b, n, out)) return true;
+  }
+  return false;
 }
 
 void Receiver::set(const Config& c) {
-  if (_air) { _adsl = c.adsl; tuneAir(c); return; }
+  if (_air) { _proto = c.air; tuneAir(c); return; }
   if (!_w) return;
   xSemaphoreTake(_w->lock, portMAX_DELAY);
   Slow& s = *_w->slow;

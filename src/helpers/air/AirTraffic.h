@@ -1,9 +1,10 @@
 #pragma once
-// Who is in the air, from what they say of themselves on 868.2 MHz. No
-// hardware in it (AirRadio.h has that): test/test_air.
+// Who is in the air, from what they say of themselves. No hardware in it (the
+// board's target.cpp has that): test/test_air.
 //
-//   adsl()      ADS-L 4 SRD-860 (EASA): gliders, ultralights, drones
-//   fanet()     FANET: paragliders and hang gliders, their names, people on
+//   adsb()      ADS-B on 1090 MHz: airliners and most other aircraft
+//   adsl()      ADS-L 4 SRD-860 (EASA), 868.2 MHz: gliders, ultralights, drones
+//   fanet()     FANET, 868.2 MHz: paragliders and hang gliders, their names, people on
 //               the ground, weather stations at take-offs
 //   Table       everyone heard, one entry each
 //
@@ -19,6 +20,7 @@ enum Kind : uint8_t {
   PERSON,                       // on the ground, or a vehicle
   STATION                       // the weather at a place
 };
+enum Proto : uint8_t { FANET, ADSL, ADSB, PROTOS };
 enum Trouble : uint8_t { FINE, TECHNICAL, MEDICAL, DISTRESS };
 
 static const int32_t NOWHERE = INT32_MIN;
@@ -39,11 +41,20 @@ struct Report {                 // one packet's
   int16_t track;                // degrees, -1
   int16_t wind_from;            // a station's, degrees, -1
   float wind, gust, celsius;    // m/s, NAN
+  // ADS-B says one thing at a time, and its place takes another to read (Cpr):
+  bool adsb;
+  bool mended;                  // a bit of it was: only of somebody known already
+  bool tells;                   // `trouble` is in this one
+  bool baro;                    // `alt` by the air pressure, on a standard day
+  int16_t over;                 // the ellipsoid's height less that one, m, NO_ALT
+  uint8_t cpr;                  // 0 no place in it, 1 the even kind, 2 the odd
+  uint32_t cpr_lat, cpr_lon;    // 17 bits
 };
 
 static inline void blank(Report& r) {
   memset(&r, 0, sizeof(r));
   r.alt = NO_ALT;
+  r.over = NO_ALT;
   r.track = r.wind_from = -1;
   r.speed = r.climb = r.wind = r.gust = r.celsius = NAN;
 }
@@ -231,6 +242,150 @@ private:
   }
 };
 
+// ── ADS-B ───────────────────────────────────────────────────────────────────
+// Where an aircraft is, from 17 bits each way: which of the many places they fit
+// is told by one near by, or by an even and an odd one together.
+struct Cpr {
+  static double part(double a, double b) { return a - b * floor(a / b); }
+  static int zones(double lat) {                      // of longitude, at a latitude
+    lat = fabs(lat);
+    if (lat >= 87) return lat > 87 ? 1 : 2;
+    const double c = cos(lat * M_PI / 180);
+    return (int)floor(2 * M_PI / acos(1 - (1 - cos(M_PI / 30)) / (c * c)));
+  }
+  static bool put(double lat, double lon, int32_t& la, int32_t& lo) {
+    if (lon >= 180) lon -= 360; else if (lon < -180) lon += 360;
+    if (lat < -90 || lat > 90) return false;
+    la = (int32_t)lround(lat * 1e6);
+    lo = (int32_t)lround(lon * 1e6);
+    return true;
+  }
+  // `ref`: within some 330 km of it, 80 for one on the ground.
+  static bool near(const Report& r, const int32_t ref[2], int32_t& la, int32_t& lo) {
+    const int odd = r.cpr == 2;
+    const double all = r.ground ? 90 : 360, y = r.cpr_lat / 131072.0, x = r.cpr_lon / 131072.0, a = ref[0] * 1e-6, o = ref[1] * 1e-6;
+    const double dy = all / (60 - odd), lat = dy * (floor(a / dy) + floor(0.5 + part(a, dy) / dy - y) + y);
+    const int n = zones(lat) - odd;
+    const double dx = all / (n > 1 ? n : 1), lon = dx * (floor(o / dx) + floor(0.5 + part(o, dx) / dx - x) + x);
+    return put(lat, lon, la, lo);
+  }
+  // Both kinds, ten seconds apart at most, of one in the air; the place is the last one's.
+  static bool pair(const uint32_t even[2], const uint32_t odd[2], bool last_odd, int32_t& la, int32_t& lo) {
+    const double y0 = even[0] / 131072.0, y1 = odd[0] / 131072.0, x0 = even[1] / 131072.0, x1 = odd[1] / 131072.0;
+    const double j = floor(59 * y0 - 60 * y1 + 0.5);
+    double lat0 = 6 * (part(j, 60) + y0), lat1 = 360.0 / 59 * (part(j, 59) + y1);
+    if (lat0 >= 270) lat0 -= 360;
+    if (lat1 >= 270) lat1 -= 360;
+    const int n = zones(lat0);
+    if (n != zones(lat1)) return false;               // passed from one to the next between them
+    const double m = floor(x0 * (n - 1) - x1 * n + 0.5);
+    const int k = n - last_odd > 1 ? n - last_odd : 1;
+    return put(last_odd ? lat1 : lat0, 360.0 / k * (part(m, k) + (last_odd ? x1 : x0)), la, lo);
+  }
+};
+struct Adsb {
+  // The radio finds the four pulses in front, puts the halves together and hands
+  // over the bytes after them.
+  static const int BYTES = 14;
+
+  static bool read(const uint8_t* p, int n, Report& r) {
+    if (n < BYTES || !whose(p[0])) return false;
+    uint8_t d[BYTES];
+    memcpy(d, p, BYTES);
+    const uint32_t c = Adsl::crc(d, BYTES);
+    if (!c) return open(d, r);
+    // One bit the other way round leaves a check of its own.
+    uint32_t e = 0xFFF409;                            // the last bit's
+    for (int i = BYTES * 8 - 1; i >= 0; i--) {
+      if (e == c) {
+        d[i / 8] ^= 0x80 >> i % 8;
+        if (!whose(d[0]) || !open(d, r)) return false;
+        r.mended = true;
+        return true;
+      }
+      e = e & 0x800000 ? (e << 1 ^ 0xFFF409) & 0xFFFFFF : e << 1;
+    }
+    return false;
+  }
+  static bool whose(uint8_t b) { return b >> 3 == 17 || (b >> 3 == 18 && (b & 7) < 2); }
+
+  // False: nothing in it to show.
+  static bool open(const uint8_t* d, Report& r) {
+    blank(r);
+    r.adsb = true;
+    r.id = (uint32_t)d[1] << 16 | d[2] << 8 | d[3];
+    r.random = (d[0] >> 3) == 18 && (d[0] & 7) == 1;   // not a number of its own
+    const uint8_t* m = d + 4;
+    const int type = m[0] >> 3, sub = m[0] & 7;
+    if (type >= 1 && type <= 4) { r.kind = kind(type, sub); name(r.name, m); return r.name[0] || r.kind != UNKNOWN; }
+    if (type >= 5 && type <= 8) {                     // on the ground
+      r.ground = true;
+      const int v = bits(m, 5, 7);
+      r.speed = taxi(v);
+      if (bits(m, 12, 1)) r.track = (int16_t)(bits(m, 13, 7) * 360 / 128);
+      return cpr(m, r);
+    }
+    if ((type >= 9 && type <= 18) || (type >= 20 && type <= 22)) {
+      const int a = bits(m, 8, 12);
+      r.baro = type <= 18;
+      if (a & 0x10) r.alt = feet(((a >> 5 << 4) | (a & 15)) * 25 - 1000);   // by hundreds: only old ones, not read
+      return cpr(m, r);
+    }
+    if (type == 19 && sub >= 1 && sub <= 4) {
+      const int a = bits(m, 14, 10), b = bits(m, 25, 10), times = sub & 1 ? 1 : 4, up = bits(m, 37, 9), o = bits(m, 49, 7);
+      if (sub <= 2 && a && b) {                       // over the ground
+        const float e = (a - 1) * (bits(m, 13, 1) ? -1 : 1), n = (b - 1) * (bits(m, 24, 1) ? -1 : 1);
+        r.speed = hypotf(e, n) * times * KNOT;
+        if (e || n) r.track = (int16_t)(((int)lroundf(atan2f(e, n) * 180 / (float)M_PI) + 360) % 360);
+      } else if (sub > 2) {                           // through the air, better than nothing
+        if (bits(m, 13, 1)) r.track = (int16_t)(a * 360 / 1024);
+        if (b) r.speed = (b - 1) * times * KNOT;
+      }
+      if (up) r.climb = (up - 1) * (bits(m, 36, 1) ? -1 : 1) * (64 * 0.3048f / 60);
+      if (o) r.over = (int16_t)feet((o - 1) * (bits(m, 48, 1) ? -25 : 25));
+      return true;
+    }
+    if (type == 28 && sub == 1) {
+      const int e = bits(m, 8, 3);                    // 2 is an air ambulance at work
+      r.tells = true;
+      r.trouble = e == 1 || e == 5 || e == 6 ? DISTRESS : e == 3 || e == 4 ? TECHNICAL : FINE;
+      return true;
+    }
+    return false;
+  }
+  static uint32_t bits(const uint8_t* m, int at, int n) {   // the highest first
+    uint32_t v = 0;
+    for (int i = at; i < at + n; i++) v = v << 1 | (m[i / 8] >> (7 - i % 8) & 1);
+    return v;
+  }
+  static constexpr float KNOT = 0.514444f;
+  static const char* letters() { return "#ABCDEFGHIJKLMNOPQRSTUVWXYZ##### ###############0123456789######"; }
+private:
+  static int32_t feet(int32_t v) { return (int32_t)lround(v * 0.3048); }
+  static bool cpr(const uint8_t* m, Report& r) {
+    r.cpr = 1 + bits(m, 21, 1);
+    r.cpr_lat = bits(m, 22, 17);
+    r.cpr_lon = bits(m, 39, 17);
+    return r.cpr_lat || r.cpr_lon;
+  }
+  static Kind kind(int type, int sub) {
+    static const Kind AIR[] = { UNKNOWN, PLANE, PLANE, HEAVY, HEAVY, HEAVY, PLANE, HELI }, LIGHT[] = { UNKNOWN, GLIDER, BALLOON, CHUTE, ULTRALIGHT, UNKNOWN, DRONE, UNKNOWN };
+    return type == 4 ? AIR[sub] : type == 3 ? LIGHT[sub] : type == 2 && (sub == 1 || sub == 3) ? PERSON : UNKNOWN;
+  }
+  static void name(char out[21], const uint8_t* m) {
+    int k = 0;
+    for (int i = 0; i < 8; i++) { const char c = letters()[bits(m, 8 + 6 * i, 6)]; if (c != '#') out[k++] = c; }
+    while (k && out[k - 1] == ' ') k--;
+    out[k] = '\0';
+  }
+  static float taxi(int v) {                          // in steps that grow
+    if (v < 1 || v > 124) return NAN;
+    if (v == 1) return 0;
+    const float kt = v < 9 ? 0.125f * (v - 1) : v < 13 ? 1 + 0.25f * (v - 9) : v < 39 ? 2 + 0.5f * (v - 13) : v < 94 ? 15 + (v - 39) : v < 109 ? 70 + 2 * (v - 94) : v < 124 ? 100 + 5 * (v - 109) : 175;
+    return kt * KNOT;
+  }
+};
+
 // ── Everyone heard ──────────────────────────────────────────────────────────
 struct Craft {
   Report is;                    // the last of each thing said
@@ -240,12 +395,14 @@ struct Craft {
   int32_t was[WAY][2];          // where it was, the last first
   uint32_t was_ms;
   uint8_t ways;
+  uint32_t half[2][2], half_ms[2];   // ADS-B: the last even and odd place, not read alone
+  uint32_t trouble_ms;
 };
 
 class Table {
 public:
-  static const int MAX = 40;
-  static const uint32_t GONE_MS = 180000, STATION_GONE_MS = 900000, OLD_MS = 30000, WAY_MS = 8000;
+  static const int MAX = 60;
+  static const uint32_t GONE_MS = 180000, STATION_GONE_MS = 900000, OLD_MS = 30000, WAY_MS = 8000, PAIR_MS = 10000, TROUBLE_MS = 60000;
 
   int count() const { return _n; }
   Craft& at(int i) { return _c[i]; }
@@ -256,10 +413,13 @@ public:
     return -1;
   }
 
-  // `geoid`: how far the sea lies over the ellipsoid here, m. Returns whose it
-  // was, -1: somebody without a place yet and no room.
-  int add(const Report& r, uint32_t now, float rssi, float geoid) {
+  // `geoid`: how far the sea lies over the ellipsoid here, m. `me`: where you
+  // are, which ADS-B's places are told by at first; or null. Returns whose it
+  // was, -1: not to be trusted.
+  int add(const Report& said, uint32_t now, float rssi, float geoid, const int32_t* me = nullptr) {
+    Report r = said;
     int i = find(r.id, r.random);
+    if (i < 0 && r.mended) return -1;
     if (i < 0) {
       if (_n < MAX) i = _n++;
       else { i = 0; for (int k = 1; k < _n; k++) if (now - _c[k].ms > now - _c[i].ms) i = k; }
@@ -273,6 +433,7 @@ public:
     c.ms = now;
     c.rssi = rssi;
     if (r.name[0]) strcpy(s.name, r.name);
+    if (r.adsb) gather(c, r, now, geoid, me);
     if (!r.placed) return i;
     if (s.placed && !s.ground && (!c.ways || now - c.was_ms >= WAY_MS)) {
       memmove(c.was[1], c.was[0], sizeof(c.was[0]) * (Craft::WAY - 1));
@@ -305,28 +466,80 @@ public:
     return went;
   }
 private:
+  // ADS-B: `r` made whole with what the craft said before.
+  static void gather(Craft& c, Report& r, uint32_t now, float geoid, const int32_t* me) {
+    Report& s = c.is;
+    if (r.kind != UNKNOWN) s.kind = r.kind;
+    if (!isnan(r.speed)) s.speed = r.speed;
+    if (!isnan(r.climb)) s.climb = r.climb;
+    if (r.track >= 0) s.track = r.track;
+    if (r.over != NO_ALT) s.over = r.over;
+    if (r.tells) { s.trouble = r.trouble; c.trouble_ms = now; }
+    else if (s.trouble && now - c.trouble_ms > TROUBLE_MS) s.trouble = FINE;
+    if (!r.cpr || !where(c, r, now, me, r.lat, r.lon)) return;
+    r.placed = true;
+    r.speed = s.speed; r.climb = r.ground ? NAN : s.climb; r.track = s.track;
+    r.trouble = s.trouble;
+    r.over = s.over;
+    if (r.alt == NO_ALT) r.alt = r.ground ? NO_ALT : s.alt;
+    else if (!r.baro) r.alt -= (int32_t)lroundf(geoid);
+    else if (r.over != NO_ALT) r.alt += r.over - (int32_t)lroundf(geoid);
+  }
+  static bool where(Craft& c, const Report& r, uint32_t now, const int32_t* me, int32_t& la, int32_t& lo) {
+    const int k = r.cpr - 1;
+    c.half[k][0] = r.cpr_lat;
+    c.half[k][1] = r.cpr_lon;
+    c.half_ms[k] = r.ground ? 0 : now | 1;
+    const bool both = c.half_ms[0] && c.half_ms[1] && now - c.half_ms[!k] <= PAIR_MS;
+    if (both && Cpr::pair(c.half[0], c.half[1], k, la, lo)) return true;
+    const int32_t last[2] = { c.is.lat, c.is.lon };
+    if (c.is.placed && now - c.placed_ms < GONE_MS) return Cpr::near(r, last, la, lo);
+    return me && Cpr::near(r, me, la, lo);
+  }
   Craft _c[MAX];
   int _n = 0;
 };
 
-// ── Which of the two is listened to ─────────────────────────────────────────
-// ADS-L comes every second, FANET every five or more.
+// ── Which of them is listened to ────────────────────────────────────────────
+// ADS-B and ADS-L come every second or more often, FANET every five or more.
 class Turns {
 public:
-  enum Set : uint8_t { BOTH, ONLY_ADSL, ONLY_FANET };
-  static const uint32_t ADSL_MS = 4200, FANET_MS = 8200;
-  void begin(Set s, uint32_t now) { _set = s; _adsl = s != ONLY_FANET; _from = now; }
-  bool adsl() const { return _adsl; }
-  bool tick(uint32_t now) {   // true: the other one now
-    if (_set != BOTH || now - _from < (_adsl ? ADSL_MS : FANET_MS)) return false;
-    _adsl = !_adsl;
+  enum Set : uint8_t { ALL, ONLY_ADSL, ONLY_FANET, ONLY_ADSB, SETS };   // as they are kept in the settings
+  static uint32_t lasts(Proto p) { return p == FANET ? 8200 : p == ADSL ? 4200 : 6200; }
+  void begin(Set s, uint32_t now) { _set = s; _now = s == ONLY_FANET ? FANET : s == ONLY_ADSL ? ADSL : ADSB; _from = now; }
+  Proto proto() const { return _now; }
+  bool tick(uint32_t now) {   // true: another one now
+    if (_set != ALL || now - _from < lasts(_now)) return false;
+    _now = _now == ADSB ? ADSL : _now == ADSL ? FANET : ADSB;
     _from = now;
     return true;
   }
 private:
-  Set _set = BOTH;
-  bool _adsl = true;
+  Set _set = ALL;
+  Proto _now = ADSB;
   uint32_t _from = 0;
+};
+
+// How strong ADS-B's pulses have to be, dBm: as little as lets a few packets of
+// noise through each second, wherever the device is.
+class Gate {
+public:
+  static const int LEAST = -102, MOST = -70, FROM = -95;
+  int dbm() const { return _dbm; }
+  void begin(uint32_t now) { _from = now; _n = 0; }
+  // `n` more came, readable or not. True: dbm() is another one.
+  bool tick(int n, uint32_t now) {
+    _n += n;
+    if (now - _from < 500 && _n < 60) return false;
+    const uint32_t ms = now - _from + 1, each = _n * 1000 / ms;
+    begin(now);
+    const int d = each > 200 ? 3 : each > 40 ? 1 : each < 10 ? -1 : 0, was = _dbm;
+    _dbm = _dbm + d < LEAST ? LEAST : _dbm + d > MOST ? MOST : _dbm + d;
+    return _dbm != was;
+  }
+private:
+  int _dbm = FROM;
+  uint32_t _from = 0, _n = 0;
 };
 
 }  // namespace air

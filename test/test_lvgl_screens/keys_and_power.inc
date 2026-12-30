@@ -1427,7 +1427,7 @@ TEST(LvglKeysUi, Scanner) {
   }
 }
 
-// Air traffic (ui-lvgl/AirScreen.h): the made-up air's gliders, paragliders, a
+// Air traffic (ui-lvgl/AirScreen.h): the made-up air's airliners, gliders, paragliders, a
 // drone, a take-off's weather, and after two minutes somebody who calls for help.
 TEST(LvglKeysUi, AirTraffic) {
   for (bool polish : { false, true }) {
@@ -1461,6 +1461,12 @@ TEST(LvglKeysUi, AirTraffic) {
       shot((pre + "-farther").c_str());
       key(UP); key(UP); key(UP);
       shot((pre + "-closer").c_str());
+      whole();
+      for (int i = 0; i < 9 && !there("LOT3KT"); i++) key(LEFT);
+      EXPECT_TRUE(there("LOT3KT")) << "an airliner, by ADS-B";
+      EXPECT_TRUE(there("817 km/h")) << "said apart from its place";
+      key(DOWN); key(DOWN); key(DOWN); key(DOWN); key(DOWN);
+      shot((pre + "-airliner").c_str());
       whole();
       awake(90);
       EXPECT_TRUE(there("Tomek")) << "picked by itself";

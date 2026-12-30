@@ -8,6 +8,12 @@ class CustomLR2021 : public LR2021 {
   uint32_t _maxPayloadMillis = 3934;
   uint32_t _activityAt = 0;
   bool _headerSeen = false;
+  // hearPulses(): what it was told, and what is read already
+  uint8_t _pulse_bytes = 14, _pulses_left = 0;
+  float _pulse_dbm = 0, _pulse_mhz = 0;
+  int _pulse_gate = 0;
+  bool _pulses = false;
+  uint32_t _pulse_reg = 0;
   // last applied gain level per RX path, mirroring RadioLib's gainModeLf/gainModeHf defaults
   uint8_t _rx_gain_lf = RADIOLIB_LR2021_RX_BOOST_LF;
   uint8_t _rx_gain_hf = RADIOLIB_LR2021_RX_BOOST_HF;
@@ -168,6 +174,7 @@ class CustomLR2021 : public LR2021 {
     // to it: begin() again. A FSK packet is always `bytes` long, unchecked.
     int16_t hearFsk(float mhz, uint32_t bps, uint32_t dev_hz, const uint8_t* sync, uint8_t sync_len, uint8_t bytes) {
       int16_t e = standby();
+      if (!e) e = donePulses();
       if (!e) e = setPacketType(RADIOLIB_LR2021_PACKET_TYPE_GFSK);
       if (!e) e = setFrequency(mhz);
       bitRate = bps;
@@ -185,8 +192,66 @@ class CustomLR2021 : public LR2021 {
       if (!e) e = setGfskSyncword(sync, sync_len, true);
       return e ? e : startReceive();   // which sends the packet's shape
     }
+    // ADS-B at 1090 MHz, over what the datasheet promises (960) but heard:
+    // pulses of half a microsecond, packets of `bytes`, unchecked. The settings
+    // are those of RadioLib's ADSB example and of SkyBlip's receiver (both MIT).
+    // Read by readPulses().
+    int16_t hearPulses(float mhz, int dbm, uint8_t bytes) {
+      int16_t e = standby();
+      if (!e) e = setPacketType(RADIOLIB_LR2021_PACKET_TYPE_OOK);
+      if (!e) e = setFrequency(mhz);
+      if (!e) e = setOokModulationParams(2000000, RADIOLIB_LR2021_GFSK_BPSK_FLRC_OOK_SHAPING_NONE, RADIOLIB_LR2021_GFSK_OOK_RX_BW_3076, 0);
+      preambleLengthGFSK = 16;
+      addrComp = 0;
+      packetType = RADIOLIB_LR2021_GFSK_OOK_PACKET_FORMAT_FIXED;
+      implicitLen = bytes;
+      crcTypeGFSK = RADIOLIB_LR2021_GFSK_OOK_CRC_OFF;
+      whitening = RADIOLIB_LR2021_OOK_MANCHESTER_ON_INV;            // there it goes for OOK
+      const uint8_t none[4] = {};
+      if (!e) e = setOokSyncword(none, 0, true);
+      if (!e) e = setOokDetector(0x0285, 15, 0, false, false, 0);   // the four pulses in front
+      if (!e) e = clearRxFifo();
+      if (!e) e = setGain(13);   // the most, and always the same: it can't settle within a packet
+      if (!e && !_pulses) e = readRegMem32(0xF30150, &_pulse_reg, 1);
+      _pulses = true;
+      if (!e) e = writeRegMemMask32(0xF30150, 0xFF, 0x18);          // a quarter more are read
+      if (!e) e = setOokDetectionThreshold(dbm);
+      _pulse_mhz = mhz;
+      _pulse_gate = dbm;
+      _pulse_bytes = bytes;
+      _pulses_left = 0;
+      gainModeLf = 7;
+      if (!e) e = startReceive();   // which sends the packet's shape, and that
+      gainModeLf = _rx_gain_lf;
+      return e;
+    }
+    int16_t donePulses() {          // the gain by itself again, for the others
+      if (!_pulses) return 0;
+      _pulses = false;
+      const int16_t e = setGain(0);
+      return e ? e : writeRegMemMask32(0xF30150, 0xFF, _pulse_reg);
+    }
+    // The next packet out of the chip's 256 bytes, where they queue up while it
+    // goes on listening. 0: none.
+    int readPulses(uint8_t* b, float& rssi) {
+      if (!_pulses_left) {
+        uint16_t level = 0;
+        clearIrqState(RADIOLIB_LR2021_IRQ_ALL);
+        if (getRxFifoLevel(&level)) return 0;
+        if (level > 256 - _pulse_bytes) { hearPulses(_pulse_mhz, _pulse_gate, _pulse_bytes); return 0; }   // ran over: where one ends isn't known
+        _pulses_left = level / _pulse_bytes;
+        if (!_pulses_left) return 0;
+        getOokPacketStatus(nullptr, nullptr, &_pulse_dbm, nullptr, nullptr, nullptr);
+      }
+      _pulses_left--;
+      rssi = _pulse_dbm;
+      return readRadioRxFifo(b, _pulse_bytes) ? 0 : _pulse_bytes;
+    }
+    int16_t pulseGate(int dbm) { _pulse_gate = dbm; return setOokDetectionThreshold(dbm); }
+    bool pulsesLeft() const { return _pulses_left > 0; }
     int16_t hearLora(float mhz, float khz, uint8_t sf, uint8_t sync) {
       int16_t e = standby();
+      if (!e) e = donePulses();
       if (!e) e = setPacketType(RADIOLIB_LR2021_PACKET_TYPE_LORA);
       if (!e) e = setFrequency(mhz);
       if (!e) e = setBandwidth(khz);

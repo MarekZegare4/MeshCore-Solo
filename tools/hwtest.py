@@ -2163,17 +2163,17 @@ def t_receiver(d, out):
         d.cli.run("idle home")
         time.sleep(1.5)
         check(receiver_state(d)["state"] == 0, "the radio isn't back after the balloons")
-        # Air traffic: the chip's own modems, one and the other in turns.
+        # Air traffic: the chip's own modems, the three protocols in turns.
         d.cli.run("screen on")
         check(d.cli.run("idle air") == "OK", "air traffic refused")
-        turns, end = set(), time.time() + 7
-        while time.time() < end and len(turns) < 2:
+        turns, end = set(), time.time() + 14
+        while time.time() < end and len(turns) < 3:
             v = d.cli.get("sdr air").split("|")[0].split(",")
             check(v[4] == "0", f"the modem refused a setting: {v}")
             if receiver_state(d)["state"]:
                 turns.add(v[0])
             time.sleep(0.3)
-        check(turns == {"0", "1"}, f"ADS-L and FANET don't take turns: {turns}")
+        check(turns == {"0", "1", "2"}, f"FANET, ADS-L and ADS-B don't take turns: {turns}")
         d.cli.run("idle home")
         time.sleep(1.5)
         check(receiver_state(d)["state"] == 0, "the radio isn't back after air traffic")

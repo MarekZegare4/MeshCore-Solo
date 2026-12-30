@@ -41,6 +41,45 @@ static inline void adsl(const Report& r, int table, int cat, uint8_t halves[Adsl
   for (int i = 0; i < Adsl::BYTES * 8; i++) halves[i / 4] |= (b[i / 8] >> (7 - i % 8) & 1 ? 1 : 2) << (6 - 2 * (i % 4));
 }
 
+// ADS-B's: who it is (4), where (11), how it moves (19) or its trouble (28); on the ground, where (7).
+static inline void high(uint8_t* m, int at, int n, uint32_t v) { for (int i = 0; i < n; i++) if (v >> (n - 1 - i) & 1) m[(at + i) / 8] |= 0x80 >> (at + i) % 8; }
+static inline void seal(uint8_t d[Adsb::BYTES]) {
+  d[11] = d[12] = d[13] = 0;
+  const uint32_t c = Adsl::crc(d, 11);
+  d[11] = c >> 16; d[12] = c >> 8; d[13] = c;
+}
+static inline void adsb(const Report& r, int what, int cat, bool odd, uint8_t d[Adsb::BYTES]) {
+  uint8_t* m = d + 4;
+  memset(d, 0, Adsb::BYTES);
+  d[0] = 17 << 3 | 5; d[1] = r.id >> 16; d[2] = r.id >> 8; d[3] = r.id;
+  high(m, 0, 5, what);
+  if (what == 4) {
+    high(m, 5, 3, cat);
+    for (int i = 0, end = 0; i < 8; i++) { end |= !r.name[i]; high(m, 8 + 6 * i, 6, (uint32_t)(strchr(Adsb::letters(), end ? ' ' : r.name[i]) - Adsb::letters())); }
+  } else if (what == 19) {
+    const float a = r.track * (float)M_PI / 180, e = r.speed * sinf(a) / Adsb::KNOT, n = r.speed * cosf(a) / Adsb::KNOT, up = r.climb / (64 * 0.3048f / 60);
+    high(m, 5, 3, 1);
+    high(m, 13, 1, e < 0); high(m, 14, 10, 1 + (uint32_t)lroundf(fabsf(e)));
+    high(m, 24, 1, n < 0); high(m, 25, 10, 1 + (uint32_t)lroundf(fabsf(n)));
+    high(m, 36, 1, up < 0); high(m, 37, 9, 1 + (uint32_t)lroundf(fabsf(up)));
+    if (r.over != NO_ALT) { high(m, 48, 1, r.over < 0); high(m, 49, 7, 1 + (uint32_t)lroundf(fabsf(r.over / 7.62f))); }
+  } else if (what == 28) {
+    high(m, 5, 3, 1);
+    high(m, 8, 3, r.trouble == DISTRESS ? 1 : 0);
+  } else {
+    if (what == 7) { high(m, 5, 7, 30); if (r.track >= 0) { high(m, 12, 1, 1); high(m, 13, 7, r.track * 128 / 360); } }
+    else { const uint32_t a = (uint32_t)lround((r.alt / 0.3048 + 1000) / 25); high(m, 8, 12, a >> 4 << 5 | 0x10 | (a & 15)); }
+    const double all = what == 7 ? 90 : 360, lat = r.lat * 1e-6, lon = r.lon * 1e-6, dy = all / (60 - odd);
+    const double y = floor(131072 * Cpr::part(lat, dy) / dy + 0.5), at = dy * (y / 131072 + floor(lat / dy));
+    const int z = Cpr::zones(at) - odd;
+    const double dx = all / (z > 1 ? z : 1), x = floor(131072 * Cpr::part(lon, dx) / dx + 0.5);
+    high(m, 21, 1, odd);
+    high(m, 22, 17, (uint32_t)y & 131071);
+    high(m, 39, 17, (uint32_t)x & 131071);
+  }
+  seal(d);
+}
+
 static inline int fanetHead(uint8_t* p, int type, uint32_t id) { p[0] = type; p[1] = id >> 16; p[2] = id; p[3] = id >> 8; return 4; }
 static inline int fanetPlace(uint8_t* p, const Report& r) {
   const uint32_t a = (uint32_t)lround(r.lat * (93206 / 1e6)), o = (uint32_t)lround(r.lon * (46603 / 1e6));

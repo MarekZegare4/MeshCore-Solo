@@ -53,7 +53,6 @@ msgid "Leave"
 msgstr "Odejście"
 
 #: examples/companion_radio/NodePrefs.h:790
-#: examples/companion_radio/ui-lvgl/AirScreen.h:221
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:223
 #: examples/companion_radio/ui-new/PopupMenu.h:99
 msgid "Both"
@@ -1024,6 +1023,7 @@ msgstr "Odejście: %s"
 
 #: examples/companion_radio/ui-core/MapFrame.h:25
 #: examples/companion_radio/ui-core/NearbyModel.h:71
+#: examples/companion_radio/ui-lvgl/AirScreen.h:221
 #: examples/companion_radio/ui-lvgl/BotScreen.h:189
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:269
 #: examples/companion_radio/ui-new/BotScreen.h:151
@@ -3549,7 +3549,7 @@ msgstr "%d s temu"
 msgid "Nothing to show yet"
 msgstr "Na razie nic do pokazania"
 
-#: examples/companion_radio/ui-lvgl/AirScreen.h:428
+#: examples/companion_radio/ui-lvgl/AirScreen.h:432
 #, c-format
 msgid "%s calls for help"
 msgstr "%s wzywa pomocy"
