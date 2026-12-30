@@ -4,7 +4,10 @@
 #include <gtest/gtest.h>
 #include <helpers/sdr/IqPack.h>
 #include <helpers/sdr/SdrDsp.h>
+#include <helpers/sdr/SweepPlan.h>
+#include <set>
 #include <functional>
+#include <map>
 #include <memory>
 #include <random>
 #include <string>
@@ -148,6 +151,79 @@ TEST(Sdr, TrimmedRate) {
   d.begin(WFM);
   d.trim = 1.01f;
   EXPECT_NEAR((double)play(d, fm(1, [](double) { return 0; })).size(), AUDIO_RATE / 1.01, 40);
+}
+
+// 20 MHz in 100 pieces: the whole of it a round, from the lowest up.
+TEST(Sdr, SweepGoesRoundTheSpan) {
+  SweepPlan p;
+  p.begin(98000000, 20000000, 100);
+  for (int round = 0; round < 3; round++)
+    for (int i = 0; i < 100; i++) {
+      EXPECT_EQ(p.next(), 88100000 + i * 200000);
+      EXPECT_EQ(p.round(), i == 99);
+    }
+}
+// A key held on: 500 kHz further every 19 pieces. The middle is swept as often
+// as ever, and what came into sight comes first.
+TEST(Sdr, SweepGoesOnWhileTuned) {
+  for (int dir : { 1, -1 }) {
+    SweepPlan p;
+    uint32_t hz = 300000000;
+    p.begin(hz, 20000000, 100);
+    for (int i = 0; i < 100; i++) p.next();
+    std::map<int64_t, int> last;   // 200 kHz of the air: when it was seen
+    int worst = 0;
+    for (int i = 0; i < 1900; i++) {
+      if (i % 19 == 0) {
+        hz += dir * 500000;
+        p.move(hz);
+        EXPECT_NEAR(p.next(), (int64_t)hz + dir * 9900000, 600000) << "the new end first";
+      }
+      last[p.next() / 200000] = i;
+      if (i < 400) continue;
+      const int64_t mid = hz / 200000;
+      int seen = 0;
+      for (int64_t k = mid - 3; k <= mid + 3; k++) if (last.count(k)) seen = std::max(seen, last[k]);
+      worst = std::max(worst, i - seen);
+    }
+    EXPECT_LT(worst, 160) << dir;
+  }
+}
+TEST(Sdr, SweepStartsAnewFarAway) {
+  SweepPlan p;
+  p.begin(98000000, 1000000, 5);
+  for (int i = 0; i < 3; i++) p.next();
+  p.move(145000000);
+  std::set<int64_t> got;
+  for (int i = 0; i < 5; i++) { got.insert(p.next()); EXPECT_EQ(p.round(), i == 4); }
+  EXPECT_EQ(got.size(), 5u);
+  EXPECT_EQ(*got.begin(), 144600000);
+  EXPECT_EQ(*got.rbegin(), 145400000);
+}
+TEST(Sdr, PictureMovesAlong) {
+  float v[320];
+  for (int i = 0; i < 320; i++) v[i] = i;
+  moveColumns(v, 320, 98000000, 98500000, 20000000, UNSEEN);
+  EXPECT_EQ(v[0], 8);
+  EXPECT_EQ(v[311], 319);
+  EXPECT_EQ(v[312], UNSEEN);
+  moveColumns(v, 320, 98500000, 98000000, 20000000, UNSEEN);
+  EXPECT_EQ(v[7], UNSEEN);
+  EXPECT_EQ(v[8], 8);
+  uint32_t hz = 446000000;             // 6.4 columns a step: 100 of them are 640
+  int64_t sum = 0;
+  for (int i = 0; i < 100; i++, hz += 5000) sum += columnAt(hz + 5000, RATE, 320) - columnAt(hz, RATE, 320);
+  EXPECT_EQ(sum, 640);
+  moveColumns(v, 320, 98000000, 400000000, 20000000, UNSEEN);
+  for (float x : v) EXPECT_EQ(x, UNSEEN);
+}
+TEST(Sdr, MiddleOfAStation) {
+  float db[320];
+  for (float& x : db) x = -90;
+  for (int i = 157; i <= 161; i++) db[i] = -50;
+  db[161] = -45;                       // its carrier was there most of the time
+  EXPECT_NEAR(middleOf(db, 320, 161, 6), 159.5f, 0.6f);
+  EXPECT_NEAR(middleOf(db, 320, 0, 2), 1, 0.1f);
 }
 
 TEST(Sdr, SpectrumFindsACarrier) {

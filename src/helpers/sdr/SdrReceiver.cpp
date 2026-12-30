@@ -9,6 +9,7 @@
 #include <esp_timer.h>
 #include <freertos/semphr.h>
 #include <new>
+#include "SweepPlan.h"
 
 // Two tasks. The reader has to be at the chip's 1 KB FIFO within a
 // millisecond, every time. WiFi and Bluetooth outrank everything on core 0 and
@@ -75,7 +76,7 @@ struct Receiver::Work {
   // The ring: written at head, read at tail.
   int16_t* ring;
   uint32_t gen[BLOCKS];                // the tuning a block is from, 0: a step of a sweep:
-  struct Step { float mid, width, per; int ffts, gain; } step[BLOCKS];   // no ffts: the sweep is over
+  struct Step { int64_t mid; uint32_t span; float width; int ffts, gain; } step[BLOCKS];   // no ffts: the sweep is over
   uint32_t tunings;
   volatile uint32_t head, tail;
   int16_t* audio;
@@ -282,9 +283,11 @@ static void sondeFrame(Work* w, int len) {
   xSemaphoreGive(w->lock);
 }
 
-// The chip's own choice of gain differs from hop to hop, so sweeps make theirs:
-// the highest step at which nothing clips, its gain taken off again. Below step
-// 12 the receiver's noise drowns in the 16 bits'. (dB as measured on an X2.)
+// The gain is chosen here, the highest step at which nothing clips, and taken off
+// again in the spectrum. The chip's own choice keeps what the last place needed:
+// a strong station come to the middle was overdriven, 10 dB more noise in it, and
+// at rest it goes 3 to 11 dB too low for a strong one's sound. Below step 12 the
+// receiver's noise drowns in the 16 bits'. (dB as measured on an X2.)
 static const struct { uint8_t step; float db; } GAINS[] = { { 13, 0 }, { 12, -6.5f }, { 11, -17 }, { 10, -22.7f }, { 8, -28.1f }, { 6, -38.2f }, { 4, -49.2f }, { 2, -60.8f } };
 static const int GAIN_N = sizeof(GAINS) / sizeof(GAINS[0]), CLIPS = 24000;
 
@@ -306,10 +309,12 @@ static void stepDone(Work* w, const int16_t* from, const Work::Step& s) {
   transform(w, from, s.ffts, s.gain);
   const float* bins = w->slow->bins;
   xSemaphoreTake(w->lock, portMAX_DELAY);
-  for (int k = (int)((s.mid - s.width / 2) / s.per); k < Receiver::COLS && k * s.per < s.mid + s.width / 2; k++) {
+  if (w->cfg.span != s.span) { xSemaphoreGive(w->lock); return; }
+  const float per = (float)s.span / Receiver::COLS, mid = (float)(s.mid - ((int64_t)w->cfg.hz - s.span / 2));   // tuned on meanwhile: where it is now
+  for (int k = (int)floorf((mid - s.width / 2) / per); k < Receiver::COLS && k * per < mid + s.width / 2; k++) {
     if (k < 0) continue;
     // The strongest bin a column covers: a narrow carrier has to show.
-    const float f0 = (k * s.per - s.mid) * Spectrum::N / RATE + Spectrum::N / 2, f1 = f0 + s.per * Spectrum::N / RATE;
+    const float f0 = (k * per - mid) * Spectrum::N / RATE + Spectrum::N / 2, f1 = f0 + per * Spectrum::N / RATE;
     float top = 1e-20f;
     for (int b = (int)f0; b <= (int)f1; b++) if (b >= 0 && b < Spectrum::N && bins[b] * s_flat[b] > top) top = bins[b] * s_flat[b];
     w->slow->cols[k] = powerDb(top);
@@ -320,7 +325,7 @@ static void stepDone(Work* w, const int16_t* from, const Work::Step& s) {
 static void work(void* arg) {
   Work* w = (Work*)arg;
   uint32_t gen = 0;
-  int chunk = 0, squelch = 0;
+  int chunk = 0, squelch = 0, gain = -1;
   bool balloon = false, raw = false;
   uint32_t hz = 0;
   float power = 0;                       // the sound's, since the last picture
@@ -332,6 +337,11 @@ static void work(void* arg) {
     const uint32_t t0 = micros();
     const int at = w->tail % BLOCKS;
     if (!w->gen[at]) { stepDone(w, w->ring + at * BLOCK * 2, w->step[at]); w->tail = w->tail + 1; continue; }
+    if (w->step[at].gain != gain) {      // a picture is of one gain
+      gain = w->step[at].gain;
+      w->fft->clear();
+      chunk = 0;
+    }
     if (w->gen[at] != gen) {
       gen = w->gen[at];
       xSemaphoreTake(w->lock, portMAX_DELAY);
@@ -378,7 +388,8 @@ static void work(void* arg) {
       w->r->markLevel(sounds ? sqrtf(power / sounds) / 32768 : 0);
       power = sounds = 0;
       w->fft->take(w->slow->bins);
-      for (int b = 0; b < Spectrum::N; b++) w->slow->bins[b] *= s_flat[b];   // or noise alone would be 13 dB "over the noise"
+      const float by = gain >= 0 ? dbPower(-GAINS[gain].db) : 1;
+      for (int b = 0; b < Spectrum::N; b++) w->slow->bins[b] *= s_flat[b] * by;   // or noise alone would be 13 dB "over the noise"
       columns(w->slow->bins, cols);
       const float snr = snrDb(w->slow->bins, halfWidth(raw ? RAW : balloon ? RS41 : w->demod->mode()));
       if (squelch) {
@@ -387,8 +398,10 @@ static void work(void* arg) {
         w->r->markOpen(open);
       }
       xSemaphoreTake(w->lock, portMAX_DELAY);
-      memcpy(w->slow->cols, cols, sizeof(cols));
-      w->slow->cols_seq++;
+      if (w->cfg.hz == hz && !w->cfg.span) {   // or it's of where it was tuned to before
+        memcpy(w->slow->cols, cols, sizeof(cols));
+        w->slow->cols_seq++;
+      }
       if (wide) {
         strcpy(w->slow->name, w->rds->name());
         strcpy(w->slow->text, w->rds->text());
@@ -407,19 +420,55 @@ static void work(void* arg) {
 }
 
 // ── The reader ──────────────────────────────────────────────────────────────
-static int listen(Work* w, const Config& c, uint32_t seq) {
-  if (int e = tune(w, c.hz, c.gain)) return e;
-  uint8_t gain = c.gain;
+static const int SETTLE = 192;           // pairs thrown away after a hop
+static const int FAR = 20000000;         // hopped this far at most without the calibration done again
+// Down at once, up when half a second's loudest would still fit.
+struct Gain {
+  int at;                                // in GAINS; -1: somebody's own choice
+  int top = 0, pairs = 0, wait = 0;
+  explicit Gain(const Config& c) : at(c.gain ? -1 : 0) {}
+  uint8_t step(const Config& c) const { return at < 0 ? c.gain : GAINS[at].step; }
+  bool hear(const int16_t* iq, int n) {  // true: another step
+    if (at < 0) return false;
+    if (wait > 0) { wait -= n; return false; }   // from before the last one
+    for (int i = 0; i < 2 * n; i++) { const int v = abs(iq[i]); if (v > top) top = v; }
+    pairs += n;
+    if (top > CLIPS && at < GAIN_N - 1) at += top > 32000 && at < GAIN_N - 2 ? 2 : 1;
+    else if (pairs < RATE / 2) return false;
+    else {
+      const bool up = at > 0 && top * powf(10, (GAINS[at - 1].db - GAINS[at].db) / 20) < CLIPS * 0.6f;
+      top = pairs = 0;
+      if (!up) return false;
+      at--;
+    }
+    top = pairs = 0;
+    wait = SETTLE + FIFO / 4;
+    return true;
+  }
+};
+
+static int listen(Work* w, Config c, uint32_t seq) {
+  Gain gain(c);
+  if (int e = tune(w, c.hz, gain.step(c))) return e;
+  const uint32_t start = c.hz;
   w->tunings++;
   int have = 0;                          // bytes in the block at head
   while (!w->quit && !w->want_scan) {
-    if (w->cfg_seq != seq) {             // the gain alone: without a break in the sound
+    if (w->cfg_seq != seq) {
       xSemaphoreTake(w->lock, portMAX_DELAY);
       const Config n = w->cfg;
       const uint32_t s = w->cfg_seq;
       xSemaphoreGive(w->lock);
-      if (n.hz != c.hz || n.span != c.span || n.mode != c.mode || n.squelch != c.squelch) return 0;
-      if (n.gain != gain) { gain = n.gain; if (int e = put(w, 0x021A, &gain, 1)) return e; }
+      if (n.span || llabs((int64_t)n.hz - start) > FAR) return 0;
+      const bool moved = n.hz != c.hz, other = moved || n.mode != c.mode || n.squelch != c.squelch;
+      if (moved || n.gain != c.gain) {   // the gain alone: without a break in the sound
+        gain = Gain(n);
+        const uint8_t g = gain.step(n);
+        if (int e = put(w, 0x021A, &g, 1)) return e;
+      }
+      if (moved) if (int e = hop(w, n.hz)) return e;   // near: a millisecond, and a picture between two steps of a held key
+      if (other) { w->tunings++; have = 0; }
+      c = n;
       seq = s;
     }
     const int n = pull(w, 400, 1020);
@@ -432,6 +481,7 @@ static int listen(Work* w, const Config& c, uint32_t seq) {
     }
     for (int off = 0; off < n;) {
       const int k = n - off < BLOCK * 4 - have ? n - off : BLOCK * 4 - have;
+      if (!have) w->step[w->head % BLOCKS].gain = gain.at;
       memcpy((uint8_t*)(w->ring + (w->head % BLOCKS) * BLOCK * 2) + have, w->rx + 2 + off, k);
       off += k;
       have += k;
@@ -440,11 +490,14 @@ static int listen(Work* w, const Config& c, uint32_t seq) {
       w->gen[w->head % BLOCKS] = w->tunings;
       if (w->head - w->tail < BLOCKS - 1) { w->head = w->head + 1; xTaskNotifyGive(w->worker); } else w->r->countLate();
     }
+    if (gain.hear((const int16_t*)(w->rx + 2), n / 4)) {
+      const uint8_t g = gain.step(c);
+      if (int e = put(w, 0x021A, &g, 1)) return e;
+    }
   }
   return 0;
 }
 
-static const int SETTLE = 192;           // pairs thrown away after a hop
 static const int HOP = 200000;           // of RATE, the flat middle
 
 
@@ -519,25 +572,35 @@ static void hand(Work* w, const Work::Step& s) {
   xTaskNotifyGive(w->worker);
   while (w->head - w->tail >= BLOCKS - 1 && !w->quit) vTaskDelay(1);
 }
-static int sweep(Work* w, const Config& c, uint32_t seq) {
+static int sweep(Work* w, Config c, uint32_t seq) {
   if (!s_shaped) if (int e = learnShape(w)) return e;
   if (int e = tune(w, c.hz, c.gain ? c.gain : GAINS[0].step)) return e;
-  const int hops = (c.span + HOP - 1) / HOP;
-  const float per = (float)c.span / Receiver::COLS;
-  while (!w->quit && !w->want_scan && w->cfg_seq == seq) {
-    const uint32_t t0 = millis();
-    for (int i = 0; i < hops && w->cfg_seq == seq && !w->quit; i++) {
-      const float mid = (float)c.span * (i + 0.5f) / hops;   // from lo
-      const int64_t hz = (int64_t)c.hz - c.span / 2 + (int64_t)mid;
-      if (hz < MIN_HZ || hz > MAX_HZ) continue;
-      const int ffts = c.span > 2000000 ? 1 : 2;
+  const uint32_t start = c.hz;
+  const int hops = (c.span + HOP - 1) / HOP, ffts = c.span > 2000000 ? 1 : 2;
+  SweepPlan plan;
+  plan.begin(c.hz, c.span, hops);
+  uint32_t t0 = millis();
+  while (!w->quit && !w->want_scan) {
+    if (w->cfg_seq != seq) {             // tuned along: on it goes
+      xSemaphoreTake(w->lock, portMAX_DELAY);
+      const Config n = w->cfg;
+      seq = w->cfg_seq;
+      xSemaphoreGive(w->lock);
+      if (n.span != c.span || n.gain != c.gain || llabs((int64_t)n.hz - start) > FAR) return 0;
+      c = n;
+      plan.move(c.hz);
+    }
+    const int64_t hz = plan.next();
+    if (hz >= MIN_HZ && hz <= MAX_HZ) {
       int gain = c.gain ? -1 : 0;
       if (int e = gather(w, (uint32_t)hz, w->ring + (w->head % BLOCKS) * BLOCK * 2, ffts, gain)) return e;
-      hand(w, { mid, (float)c.span / hops, per, ffts, gain });
+      hand(w, { hz, c.span, (float)c.span / hops, ffts, gain });
     }
+    if (!plan.round()) continue;
     hand(w, {});
     w->r->markSweep(millis() - t0);
     vTaskDelay(1);
+    t0 = millis();
   }
   return 0;
 }
@@ -569,8 +632,6 @@ static int scanFm(Work* w) {
     for (int k = 1; k <= 2; k++) if ((i >= k && p[i] < p[i - k]) || (i + k < CH && p[i] <= p[i + k])) return false;
     return true;
   };
-  const uint8_t own = 0;
-  if (int e = put(w, 0x021A, &own, 1)) return e;   // the gain is the chip's again
   static const int LOOK = 32 * CHUNK;              // 65 ms
   static EXT_RAM_BSS_ATTR PilotLook pilot;
   for (int i = 0; i < CH; i++) if (peak(i)) total++;
@@ -758,7 +819,7 @@ bool Receiver::begin(const Config& c) {
     release(w);
     return false;
   }
-  for (float& v : w->slow->cols) v = -120;
+  for (float& v : w->slow->cols) v = UNSEEN;
   _snr = 0;
   _pilot = false;
   _progress = 0;
@@ -835,6 +896,9 @@ void Receiver::set(const Config& c) {
   if (_air) { _adsl = c.adsl; tuneAir(c); return; }
   if (!_w) return;
   xSemaphoreTake(_w->lock, portMAX_DELAY);
+  Slow& s = *_w->slow;
+  if (c.span != _w->cfg.span) for (float& v : s.cols) v = UNSEEN;
+  else moveColumns(s.cols, COLS, _w->cfg.hz, c.hz, c.span ? c.span : (uint32_t)RATE, UNSEEN);
   _w->cfg = c;
   _w->cfg_seq = _w->cfg_seq + 1;
   xSemaphoreGive(_w->lock);

@@ -34,7 +34,7 @@ struct Config {
   uint32_t hz = 100000000;
   uint32_t span = 0;       // 0: listening to hz; else this much round it swept, without sound
   Mode mode = WFM;
-  uint8_t gain = 0;        // 0: the chip's own choice, 1..13
+  uint8_t gain = 0;        // 0: by itself, 1..13
   uint8_t squelch = 0;     // narrow modes: dB over the noise to be heard, 0 always
   bool adsl = true;        // AIR: ADS-L, else FANET
 };

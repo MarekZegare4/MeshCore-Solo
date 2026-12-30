@@ -102,6 +102,7 @@ void UITask::sdrTick() {
   }
   if (fresh) {
     s_seq = seq;
+    meanAdd();
     fallRow();
     lv_obj_invalidate(s_fall);
   }

@@ -17,6 +17,7 @@
 
 #if HAS_SDR
 #include <helpers/sdr/SdrReceiver.h>
+#include <helpers/sdr/SweepPlan.h>
 #include <helpers/sensors/GpsSky.h>
 namespace gpsview { static GpsSky* sky(); }   // GpsScreen.h
 #if defined(SIM_PLATFORM)
@@ -467,8 +468,8 @@ static uint8_t s_mode = sdr::NFM, s_step = 4, s_span = 1, s_sq = 0, s_gain = 0;
 static const int W = sdr::Receiver::COLS, PLOT_H = 72, FALL_H = 64, AXIS_H = 18;
 static uint16_t* s_px = nullptr;         // the plot and the waterfall under it, in one picture each
 static lv_image_dsc_t s_plot_dsc, s_fall_dsc;
-static PSRAM_BSS float s_db[W];
-static float s_floor = -100, s_top = -50;
+static PSRAM_BSS float s_db[W], s_mean[W];   // as it is, and over the last pictures
+static float s_floor = -100, s_high = 40;   // the noise, and what the plot shows over it, dB
 static uint32_t s_seq = 0;
 static lv_obj_t *s_freq = nullptr, *s_what = nullptr, *s_plot = nullptr, *s_fall = nullptr, *s_axis[3] = {}, *s_sig = nullptr, *s_snd = nullptr, *s_mode_c = nullptr, *s_step_c = nullptr;
 static Every s_next, s_next_pic;
@@ -521,7 +522,7 @@ static void heatMake() {
   for (int i = 0; i < 64; i++)
     s_heat[i] = rgb(i < 40 ? theme::mix(theme::ACCENT, theme::BG, i * 100 / 40) : theme::mix(theme::TEXT, theme::ACCENT, (i - 40) * 100 / 23));
 }
-static float unit(float db) { const float v = (db - s_floor) / (s_top - s_floor); return v < 0 ? 0 : v > 1 ? 1 : v; }
+static float unit(float db) { const float v = (db - s_floor) / s_high; return v < 0 ? 0 : v > 1 ? 1 : v; }
 
 static int halfWidthCols() {   // what is heard
   const int hz = s_mode == sdr::WFM ? 90000 : s_mode == sdr::NFM ? 6250 : 4500;
@@ -552,16 +553,27 @@ static void clearFall() {
   const uint16_t bg = rgb(theme::BG);
   for (int i = PLOT_H * W; i < (PLOT_H + FALL_H) * W; i++) s_px[i] = bg;
 }
-// The noise is where a fifth of the columns are under; the top 40 dB over it, more for a louder one.
+// The noise is where a fifth of the columns are under; the plot is 40 dB high,
+// more for a louder one.
 static void range(bool now) {
   uint16_t hist[160] = {};
   float top = -200;
-  for (int x = 0; x < W; x++) { hist[LV_CLAMP(0, (int)(s_db[x] + 150), 159)]++; if (s_db[x] > top) top = s_db[x]; }
+  int seen = 0;
+  for (int x = 0; x < W; x++) {
+    if (s_db[x] <= sdr::UNSEEN) continue;
+    seen++;
+    hist[LV_CLAMP(0, (int)(s_db[x] + 150), 159)]++;
+    if (s_db[x] > top) top = s_db[x];
+  }
+  if (!seen) return;
   int under = 0, b = 0;
-  while (b < 159 && (under += hist[b]) < W / 5) b++;
-  const float lo = b - 150 - 4, hi = top + 4 > lo + 40 ? top + 4 : lo + 40, k = now ? 1 : 0.08f;
-  s_floor += (lo - s_floor) * k;
-  s_top += (hi - s_top) * k;
+  while (b < 159 && (under += hist[b]) < seen / 5) b++;
+  const float lo = b - 150 - 4, high = top + 4 - lo > 40 ? top + 4 - lo : 40;
+  s_floor += (lo - s_floor) * (now ? 1 : 0.08f);
+  s_high += (high - s_high) * (now ? 1 : high > s_high ? 0.3f : 0.08f);
+}
+static void meanAdd() {
+  for (int x = 0; x < W; x++) if (s_db[x] > sdr::UNSEEN) s_mean[x] = s_mean[x] <= sdr::UNSEEN ? s_db[x] : s_mean[x] + (s_db[x] - s_mean[x]) * 0.3f;
 }
 
 static void show() {
@@ -584,23 +596,24 @@ static void show() {
 
 static void retune(bool fresh) {   // `fresh`: another place, another scale
   tuner::ask(config());
-  if (fresh) clearFall();
-  s_seq = 0;
+  if (fresh) {
+    clearFall();
+    for (int x = 0; x < W; x++) s_db[x] = s_mean[x] = sdr::UNSEEN;
+    s_seq = 0;
+  }
   show();
 }
 static void tune(uint32_t hz) {
   const uint32_t was = s_hz;
   s_hz = LV_CLAMP(sdr::MIN_HZ, hz, sdr::MAX_HZ);
-  // The picture of the last seconds goes along.
+  // What is seen goes along, and the last seconds of it.
+  sdr::moveColumns(s_db, W, was, s_hz, span(), sdr::UNSEEN);
+  sdr::moveColumns(s_mean, W, was, s_hz, span(), sdr::UNSEEN);
   if (s_px) {
-    const int by = (int)(((int64_t)s_hz - was) * W / (int64_t)span());
-    uint16_t* f = s_px + PLOT_H * W;
     const uint16_t bg = rgb(theme::BG);
-    for (int r = 0; r < FALL_H; r++, f += W) {
-      if (abs(by) >= W) { for (int x = 0; x < W; x++) f[x] = bg; continue; }
-      if (by > 0) { memmove(f, f + by, (W - by) * 2); for (int x = W - by; x < W; x++) f[x] = bg; }
-      if (by < 0) { memmove(f - by, f, (W + by) * 2); for (int x = 0; x < -by; x++) f[x] = bg; }
-    }
+    for (int r = 0; r < FALL_H; r++) sdr::moveColumns(s_px + (PLOT_H + r) * W, W, was, s_hz, span(), bg);
+    drawPlot();
+    if (s_plot) { lv_obj_invalidate(s_plot); lv_obj_invalidate(s_fall); }
   }
   retune(false);
 }
@@ -610,11 +623,16 @@ static uint32_t stepHz() {
 // The strongest within `reach` columns of the middle, on the channel it must be on.
 static void toPeak(int reach) {
   int best = W / 2;
-  for (int x = LV_CLAMP(0, W / 2 - reach, W - 1); x <= LV_CLAMP(0, W / 2 + reach, W - 1); x++) if (s_db[x] > s_db[best]) best = x;
-  if (s_db[best] < s_floor + 10) return;
-  const uint32_t grid = s_mode == sdr::WFM ? 100000 : s_mode == sdr::AM ? 5000 : 6250;
-  const int64_t hz = (int64_t)s_hz + (int64_t)(best - W / 2) * span() / W;
-  tune((uint32_t)((hz + grid / 2) / grid * grid));
+  for (int x = LV_CLAMP(0, W / 2 - reach, W - 1); x <= LV_CLAMP(0, W / 2 + reach, W - 1); x++) if (s_mean[x] > s_mean[best]) best = x;
+  if (s_mean[best] < s_floor + 10) return;
+  const bool wide = s_mode == sdr::WFM;
+  const uint32_t grid = wide ? 100000 : s_mode == sdr::AM ? 5000 : 6250;
+  const float per = (float)span() / W, at = wide ? sdr::middleOf(s_mean, W, best, LV_MAX(1, (int)(100000 / per))) : best;
+  uint32_t hz = (uint32_t)((int64_t)s_hz + (int64_t)((at + 0.5f - W / 2) * per));
+  hz = (hz + grid / 2) / grid * grid;
+  // A station found before (FM radio) that it can only be.
+  if (wide) for (int i = 0; i < tuner::s_st_n; i++) if (labs((long)tuner::s_st[i].hz - (long)hz) <= 100000) { hz = tuner::s_st[i].hz; break; }
+  tune(hz);
 }
 static void setSpan(int i) {
   if (i < 0 || i >= SPAN_N || i == s_span) return;
@@ -656,7 +674,7 @@ void UITask::showSpectrum() {
   lv_obj_set_style_pad_row(body, 0, 0);
   heatMake();
   clearFall();
-  for (float& v : s_db) v = -120;
+  for (int x = 0; x < W; x++) s_db[x] = s_mean[x] = sdr::UNSEEN;
   headerButton(_header, i18n::Join(LV_SYMBOL_UP " ", TR("To the strongest")), onPeak, 0, NULL);
   static PSRAM_BSS char bands[200];
   int k = 0;

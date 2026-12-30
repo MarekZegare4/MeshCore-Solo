@@ -357,7 +357,7 @@ without a key, unless you set another). It plays on with the screen off.
 
 **Spectrum** shows what is on the air from 85 to 960 MHz, now and over the last
 seconds. Left / Right moves along, Up / Down shows 1 to 20 MHz or less, OK
-listens to what is in the middle. OK held: go to the strongest signal, pick a
+listens to the strongest signal near the middle. OK held: go to the strongest signal, pick a
 band (the mesh's, broadcast, air, marine, amateur, PMR446, 868 MHz), the mode
 (FM, narrow FM, AM), the step, squelch, volume and gain. With the screen off it
 plays on if you are listening; otherwise the mesh gets its radio back until the

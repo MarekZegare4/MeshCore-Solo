@@ -54,6 +54,17 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     for (int i = 0; i < 16; i++) { float m = 0; for (int c = 0; c < 20; c++) m += db[i * 20 + c] / 20; k += snprintf(reply + k, n - k, " %.0f", m); }
     return true;
   }
+  // "sdr see <kHz>": how the Spectrum screen shows that place: "> <Hz tuned to>,<noise dB>,<plot's height dB>,<% of the height>,<columns not seen yet>".
+  unsigned khz_seen = 0;
+  if (sscanf(command, "sdr see %u", &khz_seen) == 1) {
+    using namespace specview;
+    const int c = W / 2 + (int)(((int64_t)khz_seen * 1000 - s_hz) * W / (int64_t)span()), wide = LV_MAX(1, (int)(50000 * (int64_t)W / span()));
+    float top = 0;
+    int unseen = 0;
+    for (int x = 0; x < W; x++) { if (abs(x - c) <= wide && unit(s_db[x]) > top) top = unit(s_db[x]); unseen += s_db[x] <= sdr::UNSEEN; }
+    snprintf(reply, n, "> %lu,%.0f,%.0f,%.0f,%d", (unsigned long)s_hz, s_floor, s_high, top * 100, unseen);
+    return true;
+  }
   // "sdr scan at <lo kHz> <hi kHz>": the scanner there; "sdr hear": "> <phase>,<Hz>,<heard>,<sound's level>,<snr>|<Hz heard before>...".
   unsigned lo = 0, hi = 0;
   if (sscanf(command, "sdr scan at %u %u", &lo, &hi) == 2) {
