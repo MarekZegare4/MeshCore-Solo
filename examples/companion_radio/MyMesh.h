@@ -746,16 +746,24 @@ private:
   bool keyBackupAllowed(bool built_in, const char* pin, int pin_len);
 public:
   // The command being answered came over a USB cable (what WiFi passwords' backup asks).
-  bool commandOverUsb() const { return _serial->replyOverUsb(); }
-  // Who may be told a password kept for another node or network: the cable, or
-  // the device's own backup.
+  bool commandOverUsb() const {
+    if (_remote_cli || _cli_serial) return false;
+#if FEAT_SD_BACKUP
+    if (commandFromDevice()) return false;
+#endif
+    return _serial->replyOverUsb();
+  }
+  // Who may be told a password kept for another node or network: the cable,
+  // the physical USB serial rescue CLI, or the device's own backup.
   bool commandTrusted() const {
     if (_remote_cli) return false;
+    if (_cli_serial) return true;
 #if FEAT_SD_BACKUP
     if (commandFromDevice()) return true;
 #endif
     return commandOverUsb();
   }
+  bool handleRescueCommand(const char* text, char* reply);
 #if FEAT_SD_BACKUP
   // The device asking itself: its own backup (MyMeshBackup.h), as trusted as the cable.
   bool commandFromDevice() const { return _cli_local; }
@@ -890,6 +898,7 @@ private:
   bool _cli_batch = false, _in_cli = false, _batch_dirty = false;
   bool cliCommand(const char* command, char* reply, int n);   // handleCliCommand() without its check of the saves
   bool _remote_cli = false;
+  bool _cli_serial = false;
   // A flag up for as long as a scope runs: inside a CLI command, a remote one.
   struct FlagScope {
     bool& flag;

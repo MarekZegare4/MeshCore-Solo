@@ -2881,10 +2881,10 @@ void UITask::setFrontValue(uint8_t k, int v) {
 
 bool UITask::cliCommand(const char* command, char* reply, int n) {
 #ifdef SOLO_HWTEST
-  if (hwtestCli(command, reply, n)) return true;
+  if (!the_mesh.cliIsRemote() && hwtestCli(command, reply, n)) return true;
 #endif
 #ifdef SOLO_TEST_HOOKS
-  if (testCli(command, reply, n)) return true;
+  if (!the_mesh.cliIsRemote() && testCli(command, reply, n)) return true;
 #endif
   if (remoteInput(command, reply, n)) return true;
   if (_node_prefs && homePagesCli(_node_prefs, command, reply, n)) { _next_refresh = 0; return true; }
@@ -2904,8 +2904,13 @@ bool UITask::cliCommand(const char* command, char* reply, int n) {
 //   btn <click|double|long|hold>   the one button's gestures (a one-button UI
 //           only: on another, a gesture would turn it into one)
 bool UITask::remoteInput(const char* cmd, char* reply, int n) {
-  if (!strcmp(cmd, "input")) { snprintf(reply, n, "> keys"); return true; }
-  if (!strncmp(cmd, "btn ", 4)) {
+  const bool is_input = !strcmp(cmd, "input");
+  const bool is_btn = !strncmp(cmd, "btn ", 4);
+  const bool is_key = !strncmp(cmd, "key ", 4);
+  if (!is_input && !is_btn && !is_key) return false;
+  if (the_mesh.cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
+  if (is_input) { snprintf(reply, n, "> keys"); return true; }
+  if (is_btn) {
     static const struct { const char* name; OneButton::Gesture g; } G[] = {
       { "click", OneButton::CLICK }, { "double", OneButton::DOUBLE }, { "long", OneButton::LONG }, { "hold", OneButton::VERY_LONG },
     };
@@ -2919,7 +2924,7 @@ bool UITask::remoteInput(const char* cmd, char* reply, int n) {
     snprintf(reply, n, "Error, btn click/double/long/hold");
     return true;
   }
-  if (!strncmp(cmd, "key ", 4)) {
+  if (is_key) {
     static const struct { const char* name; char key; } KEYS[] = {
       { "up", (char)KEY_UP }, { "down", (char)KEY_DOWN }, { "left", (char)KEY_LEFT }, { "right", (char)KEY_RIGHT },
       { "enter", (char)KEY_ENTER }, { "cancel", (char)KEY_CANCEL }, { "next", (char)KEY_NEXT },

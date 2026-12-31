@@ -462,9 +462,16 @@ void UITask::factoryResetStep(int stage) {
 bool UITask::cliCommand(const char* command, char* reply, int n) {
   // The device driven from the configurator's live view (or the console):
   // "input" says how ("> touch"); a locked screen stays locked.
-  if (!strcmp(command, "input")) { snprintf(reply, n, "> touch"); return true; }
+  const bool is_input = !strcmp(command, "input");
+  const bool is_touch = !strncmp(command, "touch ", 6);
+  const bool is_tap = !strncmp(command, "tap ", 4) || !strncmp(command, "swipe ", 6);
+  if ((is_input || is_touch || is_tap) && the_mesh.cliIsRemote()) {
+    snprintf(reply, n, "Error, only over USB or Bluetooth");
+    return true;
+  }
+  if (is_input) { snprintf(reply, n, "> touch"); return true; }
   // "touch <x> <y>": the finger there, put down or moved; "touch up": lifted.
-  if (!strncmp(command, "touch ", 6)) {
+  if (is_touch) {
     int x, y;
     if (!strcmp(command + 6, "up")) lvport::ledTouchUp();
     else if (sscanf(command + 6, "%d %d", &x, &y) != 2) { snprintf(reply, n, "Error: touch x y, touch up"); return true; }
@@ -477,7 +484,7 @@ bool UITask::cliCommand(const char* command, char* reply, int n) {
   }
   // "tap <x> <y> [ms]" (a hold: ms, 600 and over), "swipe <x0> <y0> <x1> <y1> [ms]": a
   // finger on the screen (320x240, landscape), as the panel would report it.
-  if (!strncmp(command, "tap ", 4) || !strncmp(command, "swipe ", 6)) {
+  if (is_tap) {
     int v[5] = { 0, 0, 0, 0, 0 };
     const bool tap = command[0] == 't';
     const int k = sscanf(command + (tap ? 4 : 6), "%d %d %d %d %d", &v[0], &v[1], &v[2], &v[3], &v[4]);
@@ -489,7 +496,7 @@ bool UITask::cliCommand(const char* command, char* reply, int n) {
     return true;
   }
 #ifdef SOLO_TEST_HOOKS
-  if (testCommand(command, reply, n)) return true;   // TestCommands.h
+  if (!the_mesh.cliIsRemote() && testCommand(command, reply, n)) return true;   // TestCommands.h
 #endif
 #if HAS_SDR
   if (iqCommand(command, reply, n)) return true;   // UsbRxScreen.h

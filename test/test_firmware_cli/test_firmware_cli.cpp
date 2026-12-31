@@ -1286,17 +1286,13 @@ TEST(CompanionCli, RemoteLoraCliBlocksSecretsAndSensitiveSettings) {
   ASSERT_EQ(room.add(ADV_ROOM), RESP_OK);
   const std::string room_hex = room.hex(4);
 
-  // Local USB setup: BLE PIN, room password, screen lock + PIN, Bluetooth on.
+  // Local USB setup: BLE PIN, room password, screen lock + PIN.
   ASSERT_EQ(cli("set pin 654321"), "> pin is now 654321");
   ASSERT_EQ(cli("get pin"), "> 654321");
   ASSERT_EQ(cli("set room.pw " + room_hex + ",topsecret"), "OK");
   ASSERT_EQ(cli("get room.pw.1"), "> " + room_hex + ",topsecret");
   ASSERT_EQ(cli("set lock.pin 4321"), "OK");
   ASSERT_EQ(cli("set lock on"), "OK");
-  const std::string bt_r = cli("get bluetooth");
-  const bool has_bt = startsWith(bt_r, "> ");
-  const std::string bt_was = has_bt ? bt_r.substr(2) : "";
-  if (has_bt) ASSERT_EQ(cli("set bluetooth on"), "OK");
   const std::string lclk_was = get("lock.clock");
 
   uint32_t ts = deviceTime() + 10;
@@ -1340,30 +1336,69 @@ TEST(CompanionCli, RemoteLoraCliBlocksSecretsAndSensitiveSettings) {
 
   // Sensitive secrets and settings must be rejected remotely, even with USB connected.
   EXPECT_EQ(remoteCli("get pin"), "Error, only over USB or Bluetooth");
+  EXPECT_EQ(remoteCli("ab|get pin"), "ab|Error, only over USB or Bluetooth");
   EXPECT_EQ(remoteCli("set pin 111111"), "Error, only over USB or Bluetooth");
   EXPECT_EQ(cli("get pin"), "> 654321");
 
+  const std::string ble_was = cli("get ble.name");
+  EXPECT_EQ(remoteCli("set ble.name EvilNode"), "Error, only over USB or Bluetooth");
+  EXPECT_EQ(remoteCli("set ble.name"), "Error, only over USB or Bluetooth");
+  EXPECT_EQ(cli("get ble.name"), ble_was);
+
   EXPECT_EQ(remoteCli("get room.pw.1"), "Error, over USB only");
+  EXPECT_EQ(remoteCli("  get room.pw.1"), "Error, over USB only");
   EXPECT_EQ(remoteCli("set room.pw " + room_hex + ",pwned"), "Error, only over USB or Bluetooth");
   EXPECT_EQ(cli("get room.pw.1"), "> " + room_hex + ",topsecret");
 
+  // Physical USB serial rescue CLI must remain trusted even when no binary USB
+  // interface target is active (e.g., WiFi/BLE-only builds using Serial rescue CLI).
+  {
+    const int prev_target = interface_manager.replyTarget();
+    interface_manager.setReplyTarget(-1);
+    ASSERT_FALSE(the_mesh.commandOverUsb());
+    ASSERT_FALSE(the_mesh.commandTrusted());
+    char rescue_reply[160] = {};
+    ASSERT_TRUE(the_mesh.handleRescueCommand("get room.pw.1", rescue_reply));
+    EXPECT_EQ(std::string(rescue_reply), "> " + room_hex + ",topsecret");
+    EXPECT_FALSE(the_mesh.commandTrusted());
+    EXPECT_FALSE(the_mesh.commandOverUsb());
+    interface_manager.setReplyTarget(prev_target);
+  }
+
+  const std::string off_was = get("display.off");
+  ASSERT_EQ(cli("set display.off 1 min"), "OK");
   EXPECT_EQ(remoteCli("set lock.pin 9999"), "Error, only over USB or Bluetooth");
   EXPECT_EQ(remoteCli("set lock.pin "), "Error, only over USB or Bluetooth");
+  EXPECT_EQ(remoteCli("set lock.pin"), "Error, only over USB or Bluetooth");
+  // Verify the screen PIN stayed 4321 (wrong PIN rejected, 4321 accepted).
+  const Frame bad_pin_r = ask({ 23, '9', '9', '9', '9' });
+  ASSERT_FALSE(bad_pin_r.empty());
+  EXPECT_NE(bad_pin_r[0], 14);
+  const Frame ok_pin_r = ask({ 23, '4', '3', '2', '1' });
+  ASSERT_FALSE(ok_pin_r.empty());
+  EXPECT_EQ(ok_pin_r[0], 14);
   EXPECT_EQ(remoteCli("set lock off"), "Error, only over USB or Bluetooth");
   EXPECT_EQ(get("lock"), "on");
+  EXPECT_EQ(remoteCli("set display.off Never"), "Error, only over USB or Bluetooth");
+  EXPECT_EQ(get("display.off"), "1 min");
   const std::string lclk_other = (lclk_was == "Big") ? "Compact" : "Big";
   EXPECT_EQ(remoteCli("set lock.clock " + lclk_other), "Error, only over USB or Bluetooth");
   EXPECT_EQ(get("lock.clock"), lclk_was);
-  if (has_bt) {
-    EXPECT_EQ(remoteCli("set bluetooth off"), "Error, only over USB or Bluetooth");
-    EXPECT_EQ(get("bluetooth"), "on");
-  }
+
+  // Synthetic UI input and test hooks must never execute over remote LoRa CLI.
+  EXPECT_EQ(remoteCli("input"), "Error, only over USB or Bluetooth");
+  EXPECT_EQ(remoteCli("key enter"), "Error, only over USB or Bluetooth");
+  EXPECT_EQ(remoteCli("btn click"), "Error, only over USB or Bluetooth");
+  ASSERT_TRUE(startsWith(cli("ui"), "> "));
+  EXPECT_EQ(remoteCli("ui"), "Unknown command");
+  ASSERT_TRUE(startsWith(cli("slow"), "> "));
+  EXPECT_EQ(remoteCli("slow"), "Unknown command");
 
   // Clean up test state.
+  EXPECT_EQ(cli("set display.off " + off_was), "OK");
   EXPECT_EQ(cli("set lock.pin "), "OK");
   EXPECT_EQ(cli("set lock off"), "OK");
   EXPECT_EQ(cli("set pin 0"), "> pin is now random each start");
-  if (has_bt) EXPECT_EQ(cli("set bluetooth " + bt_was), "OK");
   room.remove();
   Frame rem_peer{ CMD_REMOVE_CONTACT };
   rem_peer.insert(rem_peer.end(), peer.pub_key, peer.pub_key + PUB_KEY_SIZE);

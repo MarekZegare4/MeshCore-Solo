@@ -645,6 +645,7 @@ static bool targetSet(UiCore& core, const char* v) {
 static void xGet(NodePrefs* p, uint8_t id, char* reply, int n, int from = 0) {
   const XKey& x = XKEYS[id];
   if (contactList(id)) { contactListGet(p, id, from, reply, n); return; }
+  if (id == XW_NETS && the_mesh.cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return; }
   if (id == XK_PIN || id == XW_ADD) { snprintf(reply, n, "> "); return; }   // a hash only / nothing kept
   if (radioPreset(id)) {   // "name,freq,bw,sf,cr", empty when the slot is free
     const NodePrefs::UserRadioPreset& u = p->user_radio_presets[id - XR_PRE1];
@@ -786,6 +787,7 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
 }
 
 static void xOpts(NodePrefs* p, uint8_t id, char* reply, int n) {
+  if (id == XW_NETS && the_mesh.cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return; }
   const XKey& x = XKEYS[id];
   int o = snprintf(reply, n, "> %s/%s|%s|", settings::pageTitle(settings::sectionPage(x.section)),
                    settings::sectionTitle(x.section), x.label);
@@ -1463,7 +1465,8 @@ static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
       snprintf(reply, n, "> %s", settings::text(*p, st, buf, sizeof(buf), "on", "off"));
       return true;
     }
-    if (the_mesh.cliIsRemote() && (!strcmp(KEYS[k].key, "lock") || !strncmp(KEYS[k].key, "lock.", 5))) {
+    if (the_mesh.cliIsRemote() && (!strcmp(KEYS[k].key, "lock") || !strncmp(KEYS[k].key, "lock.", 5) ||
+                                   !strcmp(KEYS[k].key, "display.off") || !strcmp(KEYS[k].key, "storage.usb.ask"))) {
       snprintf(reply, n, "Error, only over USB or Bluetooth");
       return true;
     }

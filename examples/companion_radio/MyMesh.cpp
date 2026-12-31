@@ -3070,6 +3070,11 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
   return handleCliCommand(command, reply, 160);
 }
 
+bool MyMesh::handleRescueCommand(const char* command, char* reply) {
+  FlagScope serial_cli(_cli_serial);
+  return handleCommand(command, 0, reply);
+}
+
 void MyMesh::checkCLIRescueCmd() {
   int len = strlen(cli_command);
   // `cli_command` must stay NUL-terminated within its bounds. If it ever isn't,
@@ -3096,7 +3101,7 @@ void MyMesh::checkCLIRescueCmd() {
     cli_command[len - 1] = 0;  // replace newline with C string null terminator
 
     reply_buf[0] = 0;
-    if (handleCommand(cli_command, 0, reply_buf)) {
+    if (handleRescueCommand(cli_command, reply_buf)) {
       // command was handled, print reply output
       Serial.print("  "); Serial.print(reply_buf); Serial.println();
     } else if (strcmp(cli_command, "rebuild") == 0) {

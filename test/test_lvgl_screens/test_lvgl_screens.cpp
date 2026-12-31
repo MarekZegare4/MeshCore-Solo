@@ -597,6 +597,122 @@ TEST(LvglScreens, AdminSpeaksTheDevicesLanguage) {
   });
 }
 
+extern "C" void sim_sdr(int on);
+
+// Remote LoRa CLI on the LVGL frontend must block WiFi/BLE/USB-storage mutations,
+// saved WiFi password reads, touch input injection, SDR iq commands, and test hooks.
+TEST(LvglScreens, RemoteLoraCliBlocksLvglSecretsAndInput) {
+  with("remote cli lvgl", [] {
+    sim_sdr(1);
+    struct SeededRng : mesh::RNG {
+      uint32_t s = 919u;
+      void random(uint8_t* d, size_t n) override {
+        for (size_t i = 0; i < n; i++) { s = s * 1103515245u + 12345u; d[i] = (uint8_t)(s >> 16); }
+      }
+    } rng;
+    mesh::LocalIdentity peer(&rng);
+    const Frame dev_pub = devicePub();
+    ASSERT_EQ(dev_pub.size(), (size_t)PUB_KEY_SIZE);
+    uint8_t secret[PUB_KEY_SIZE];
+    peer.calcSharedSecret(secret, dev_pub.data());
+
+    Frame add_peer{ CMD_ADD_UPDATE_CONTACT };
+    add_peer.insert(add_peer.end(), peer.pub_key, peer.pub_key + PUB_KEY_SIZE);
+    add_peer.push_back(ADV_CHAT);
+    add_peer.push_back(0x10);   // isRemoteCLIAllowed()
+    add_peer.push_back(0xFF);
+    add_peer.insert(add_peer.end(), 64, 0);
+    char nm[32] = "RemotePeer";
+    add_peer.insert(add_peer.end(), nm, nm + 32);
+    add_peer.insert(add_peer.end(), 4, 0);
+    ASSERT_EQ(ask(add_peer), Frame{ RESP_OK });
+
+    ASSERT_EQ(cli("set bluetooth on"), "OK");
+    ASSERT_EQ(ui_task.core().prefs()->ble_off, 0);
+    ASSERT_EQ(cli("set wifi on"), "OK");
+    ASSERT_EQ(cli("set wifi.add HomeNet,supersecret"), "OK");
+    ASSERT_EQ(cli("get wifi.net.1"), "> HomeNet,supersecret");
+    ASSERT_EQ(cli("get wifi.networks"), "> HomeNet");
+    ASSERT_NE(cli("opts wifi.networks").find("HomeNet"), std::string::npos);
+    int wifi_nets_idx = -1;
+    for (int k = 0; k < 300; k++) {
+      const std::string r = cli("optsat " + std::to_string(k));
+      if (r == "No more keys") break;
+      if (r.rfind("@wifi.networks ", 0) == 0) {
+        ASSERT_NE(r.find("HomeNet"), std::string::npos);
+        wifi_nets_idx = k;
+        break;
+      }
+    }
+    ASSERT_GE(wifi_nets_idx, 0);
+    ASSERT_EQ(cli("set storage.usb.ask on"), "OK");
+    ASSERT_EQ(cli("iq").rfind("> ", 0), 0u);
+    ASSERT_EQ(cli("ui").rfind("> ", 0), 0u);
+    ASSERT_EQ(cli("bkls").rfind("> ", 0), 0u);
+
+    uint32_t ts = deviceTime() + 10;
+    auto remoteCli = [&](const std::string& cmd) -> std::string {
+      sent();
+      std::vector<uint8_t> plain(5);
+      ts += 2;
+      memcpy(plain.data(), &ts, 4);
+      plain[4] = TXT_TYPE_CLI_COMMAND << 2;
+      plain.insert(plain.end(), cmd.begin(), cmd.end());
+
+      mesh::Packet pkt;
+      pkt.header = (PAYLOAD_TYPE_TXT_MSG << PH_TYPE_SHIFT) | ROUTE_TYPE_DIRECT;
+      pkt.path_len = 0;
+      pkt.payload[0] = dev_pub[0];
+      pkt.payload[1] = peer.pub_key[0];
+      pkt.payload_len = 2 + mesh::Utils::encryptThenMAC(secret, &pkt.payload[2], plain.data(), (int)plain.size());
+      uint8_t raw[MAX_TRANS_UNIT + 8];
+      const int n = pkt.writeTo(raw);
+      hear(Frame(raw, raw + n));
+
+      for (int i = 0; i < 40; i++) {
+        pass(50, 50);
+        for (const Frame& tx : sent()) {
+          mesh::Packet rp;
+          if (!rp.readFrom(tx.data(), (uint8_t)tx.size())) continue;
+          if (rp.getPayloadType() != PAYLOAD_TYPE_TXT_MSG) continue;
+          if (rp.payload_len < 2 + CIPHER_MAC_SIZE || rp.payload[0] != peer.pub_key[0] || rp.payload[1] != dev_pub[0]) continue;
+          uint8_t dec[MAX_PACKET_PAYLOAD + 1] = {};
+          const int dn = mesh::Utils::MACThenDecrypt(secret, dec, &rp.payload[2], rp.payload_len - 2);
+          if (dn >= 5 && (dec[4] >> 2) == TXT_TYPE_CLI_DATA)
+            return std::string((const char*)&dec[5], strnlen((const char*)&dec[5], dn - 5));
+        }
+      }
+      return "";
+    };
+
+    EXPECT_EQ(remoteCli("get name").rfind("> ", 0), 0u);
+    EXPECT_EQ(remoteCli("set bluetooth off"), "Error, only over USB or Bluetooth");
+    EXPECT_EQ(ui_task.core().prefs()->ble_off, 0);
+    EXPECT_EQ(remoteCli("set wifi off"), "Error, only over USB or Bluetooth");
+    EXPECT_EQ(get("wifi"), "On");
+    EXPECT_EQ(remoteCli("set wifi.add EvilNet,pwn"), "Error, only over USB or Bluetooth");
+    EXPECT_EQ(remoteCli("set wifi.networks none"), "Error, only over USB or Bluetooth");
+    EXPECT_EQ(remoteCli("get wifi.networks"), "Error, only over USB or Bluetooth");
+    EXPECT_EQ(remoteCli("get wifi.networks 0"), "Error, only over USB or Bluetooth");
+    EXPECT_EQ(remoteCli("opts wifi.networks"), "Error, only over USB or Bluetooth");
+    EXPECT_EQ(remoteCli("optsat " + std::to_string(wifi_nets_idx)), "@wifi.networks Error, only over USB or Bluetooth");
+    EXPECT_EQ(remoteCli("get wifi.net.1"), "Error, over USB only");
+    EXPECT_EQ(cli("get wifi.net.1"), "> HomeNet,supersecret");
+    EXPECT_EQ(remoteCli("set storage.usb.ask off"), "Error, only over USB or Bluetooth");
+    EXPECT_EQ(get("storage.usb.ask"), "on");
+    EXPECT_EQ(remoteCli("input"), "Error, only over USB or Bluetooth");
+    EXPECT_EQ(remoteCli("touch 10 10"), "Error, only over USB or Bluetooth");
+    EXPECT_EQ(remoteCli("tap 10 10"), "Error, only over USB or Bluetooth");
+    EXPECT_EQ(remoteCli("swipe 0 0 10 0"), "Error, only over USB or Bluetooth");
+    EXPECT_EQ(remoteCli("iq"), "Error: over USB only");
+    EXPECT_EQ(remoteCli("ui"), "Unknown command");
+    EXPECT_EQ(remoteCli("bkls"), "Unknown command");
+    EXPECT_EQ(remoteCli("bksave"), "Unknown command");
+
+    sim_sdr(0);
+  });
+}
+
 // ── SOS ───────────────────────────────────────────────────────────────────────
 
 TEST(LvglScreens, AnSosSetSentAnsweredAndEnded) {

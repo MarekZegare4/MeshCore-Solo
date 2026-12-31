@@ -181,6 +181,7 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
     return true;
   }
   if (strcmp(command, "get wifi.ssid") == 0) {
+    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     snprintf(reply, n, "> %s", _prefs.getWifiSSID()[0] ? _prefs.getWifiSSID() : "(not set)");
     return true;
   }
@@ -197,6 +198,7 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
     return true;
   }
   if (strcmp(command, "get wifi.ip") == 0) {
+    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     if (WiFi.status() == WL_CONNECTED) snprintf(reply, n, "> %s", WiFi.localIP().toString().c_str());
     else snprintf(reply, n, "> (not connected)");
     return true;
@@ -214,7 +216,7 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
     if (!command[11]) snprintf(reply, n, "> %d", count);
     else if (i < 1 || i > count) snprintf(reply, n, "Error, room.pw.<1-%d>", count);
     else snprintf(reply, n, "> %02x%02x%02x%02x,%s", key[0], key[1], key[2], key[3], pw);
-    memset(pw, 0, sizeof(pw));
+    for (volatile char* p = pw; p < pw + sizeof(pw); p++) *p = 0;
     return true;
   }
   if (strncmp(command, "set room.pw ", 12) == 0) {
@@ -402,6 +404,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
     return true;
   }
   if (strcmp(command, "set ble.name") == 0 || strncmp(command, "set ble.name ", 13) == 0) {
+    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     const char* name = command[12] ? &command[13] : "";   // empty: back to the default
     if (*name && !AdvertDataParser::isValidName(name)) { snprintf(reply, n, "Error, bad chars"); return true; }
     textfit::copy(_prefs.ble_name, sizeof(_prefs.ble_name), name);
