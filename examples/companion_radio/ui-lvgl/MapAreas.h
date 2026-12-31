@@ -337,10 +337,12 @@ bool UITask::areaStartDownload(const mapview::TileArea& box, bool force, bool tr
   char ssid[33], pass[65];
   if (mapview::s_dl.active()) { showToast(TR("A download is running")); return false; }
   if (!lvport::wifiAllowed()) { showToast(TR("WiFi is off - Settings > WiFi")); return false; }
-  if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) { showToast(TR("Pick a WiFi network first - Settings > WiFi"), 3000); return false; }
-  if (!lvport::mountStorage()) { showToast(TR("No SD card")); return false; }
+  if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) { scrubMem(pass, sizeof(pass)); showToast(TR("Pick a WiFi network first - Settings > WiFi"), 3000); return false; }
+  if (!lvport::mountStorage()) { scrubMem(pass, sizeof(pass)); showToast(TR("No SD card")); return false; }
   crashlog::note("tiles download");
-  if (!mapview::s_dl.start(box, ssid, pass, force, trails ? 1 : 0)) { showToast(mapview::s_dl.message()); return false; }
+  const bool started = mapview::s_dl.start(box, ssid, pass, force, trails ? 1 : 0);
+  scrubMem(pass, sizeof(pass));
+  if (!started) { showToast(mapview::s_dl.message()); return false; }
   return true;
 }
 

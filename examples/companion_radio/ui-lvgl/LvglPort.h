@@ -178,6 +178,7 @@ static void saveWifi(const char* ssid, const char* pass) {
   int at = wifiFind(ssid);
   if (at < 0) at = n < WIFI_SAVED_MAX ? n++ : WIFI_SAVED_MAX - 1;
   memmove(&s_nets[1], &s_nets[0], at * sizeof(WifiNet));
+  scrubMem(&s_nets[0], sizeof(WifiNet));
   snprintf(s_nets[0].ssid, sizeof(s_nets[0].ssid), "%s", ssid);
   snprintf(s_nets[0].pass, sizeof(s_nets[0].pass), "%s", pass);
   s_net_count = n;
@@ -200,12 +201,13 @@ static void wifiKeep() {
     scrubMem(&s_nets_kept[s_nets_kept_n], (size_t)(WIFI_SAVED_MAX - s_nets_kept_n) * sizeof(WifiNet));
   s_nets_kept_valid = true;
 }
-static void wifiPutBack() {
-  if (!s_nets_kept_valid) return;
+static bool wifiPutBack() {
+  if (!s_nets_kept_valid) return false;
   memcpy(s_nets, s_nets_kept, sizeof(s_nets));
   s_net_count = s_nets_kept_n;
   wifiClearKept();
   wifiStoreWrite();
+  return true;
 }
 static void forgetWifi(int i) {
   int n = wifiSavedCount();
@@ -834,6 +836,7 @@ static void wifiStoreLoad() {
     nvs::remove("mc_wifi", "ssid");
     nvs::remove("mc_wifi", "pass");
     if (wifiFind(old) < 0) saveWifi(old, pass);
+    scrubMem(pass, sizeof(pass));
   }
 }
 static void wifiStoreWrite() {
@@ -965,14 +968,16 @@ static void netWork() {
   if (s_net_job == NW_OFF) {
     WiFi.disconnect(true);
     WiFi.mode(WIFI_OFF);
+    scrubMem(s_job_pass, sizeof(s_job_pass));
     return;
   }
   WiFi.mode(WIFI_STA);
-  if (s_net_job == NW_HEAR) return;
-  if (s_net_job == NW_SCAN) { WiFi.scanNetworks(true /* async */); return; }
+  if (s_net_job == NW_HEAR) { scrubMem(s_job_pass, sizeof(s_job_pass)); return; }
+  if (s_net_job == NW_SCAN) { WiFi.scanNetworks(true /* async */); scrubMem(s_job_pass, sizeof(s_job_pass)); return; }
   ntpAskDhcp();
   if (s_net_job == NW_PICK) s_net_scanning = WiFi.scanNetworks(true /* async */) == WIFI_SCAN_RUNNING;
   if (!s_net_scanning) WiFi.begin(s_job_ssid, s_job_pass);
+  scrubMem(s_job_pass, sizeof(s_job_pass));
 }
 static void netTask(void*) {
   netWork();
@@ -986,7 +991,10 @@ static bool s_net_barred = false;
 static void netWanted(NetWant w, const char* ssid = "", const char* pass = "") {
   if (s_net_barred && w != NW_OFF) return;
   if (ssid != s_fb_ssid) snprintf(s_fb_ssid, sizeof(s_fb_ssid), "%s", ssid);
-  if (pass != s_fb_pass) snprintf(s_fb_pass, sizeof(s_fb_pass), "%s", pass);
+  if (pass != s_fb_pass) {
+    scrubMem(s_fb_pass, sizeof(s_fb_pass));
+    snprintf(s_fb_pass, sizeof(s_fb_pass), "%s", pass);
+  }
   s_net_want = w;
   netTick();
 }
@@ -1015,6 +1023,7 @@ static int netState() {
     WiFi.scanDelete();
     if (best) WiFi.begin(best->ssid, best->pass);
     else WiFi.begin(s_fb_ssid, s_fb_pass);
+    scrubMem(s_fb_pass, sizeof(s_fb_pass));
     return NET_CONNECTING;
   }
   switch (WiFi.status()) {
@@ -1067,6 +1076,8 @@ static void netTick() {   // from the loop, asleep or not
   if (s_net_job != NW_NOTHING) {
     if (!s_net_done) return;
     if (s_net_job == NW_OFF) { fetchFreeBuffer(); dmaAfterWifi(); }
+    if (s_net_job == NW_PICK && !s_net_scanning && s_net_want == NW_NOTHING)
+      scrubMem(s_fb_pass, sizeof(s_fb_pass));
     s_net_hearing = s_net_job == NW_HEAR;
     s_net_job = NW_NOTHING;
   }
@@ -1080,7 +1091,9 @@ static void netTick() {   // from the loop, asleep or not
   s_net_scanning = false;
   s_net_hearing = false;
   snprintf(s_job_ssid, sizeof(s_job_ssid), "%s", s_fb_ssid);
+  scrubMem(s_job_pass, sizeof(s_job_pass));
   snprintf(s_job_pass, sizeof(s_job_pass), "%s", s_fb_pass);
+  if (s_net_job != NW_PICK) scrubMem(s_fb_pass, sizeof(s_fb_pass));
   // An internal stack: the driver reads its calibration from the flash. 2.7 KB of it used.
   if (xTaskCreatePinnedToCore(netTask, "net", 4096, nullptr, 1, nullptr, 0) != pdPASS) { netWork(); s_net_done = true; }
 }
@@ -1098,6 +1111,7 @@ static void netBar(bool on) {
   s_net_barred = on;
 }
 static bool netQuiet() { return !netSwitching() && WiFi.getMode() == WIFI_OFF; }   // the radio is off, all of it
+static bool netStopping() { return s_net_want == NW_OFF || (s_net_want == NW_NOTHING && s_net_job == NW_OFF); }
 // The radio on with no network, for DroneRx: whoever wants a network takes it.
 // To be asked on every pass of the loop. 0: it's off or in somebody's hands,
 // 1: joined to a network, 2: free to go over the channels.
@@ -1474,6 +1488,7 @@ static int  netState() { return NET_UP; }
 static void netEnd() { s_net_on = false; }
 static void netBar(bool) {}
 static bool netQuiet() { return !s_net_on; }
+static bool netStopping() { return false; }
 static int netHear(bool on) { return on ? 2 : 0; }
 static void netTick() {}
 static int  netRadio() { return s_net_on ? NET_UP : NET_OFF; }

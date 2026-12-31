@@ -172,8 +172,17 @@ const char* UITask::frontChoice(uint8_t k, int i) {   // the rest: SettingsCli
 int UITask::savedWifiCount() { return lvport::wifiSavedCount(); }
 const char* UITask::savedWifiName(int i) { const lvport::WifiNet* w = lvport::wifiSaved(i); return w ? w->ssid : nullptr; }
 const char* UITask::savedWifiPass(int i) { const lvport::WifiNet* w = lvport::wifiSaved(i); return w ? w->pass : nullptr; }
-void UITask::forgetSavedWifi(int i) { lvport::forgetWifi(i); }
-void UITask::addSavedWifi(const char* ssid, const char* pass) { lvport::saveWifi(ssid, pass); }
+void UITask::forgetSavedWifi(int i) {
+  if (!lvport::wifiSaved(i)) return;
+  lvport::forgetWifi(i);
+  wifiDropPending();
+  if (_screen == SCR_MAP) mapLiveBegin();
+}
+void UITask::addSavedWifi(const char* ssid, const char* pass) {
+  if (s_wifi_test_ms) { s_wifi_test_ms = 0; wifiTestClear(); if (wifiCanStop()) lvport::netEnd(); }
+  else lvport::wifiClearKept();
+  lvport::saveWifi(ssid, pass);
+}
 
 // A new theme restarts the device, as from Settings > Display: a moment after
 // the console's "OK" has gone out -- from the loop (themeRestartTick()), not an

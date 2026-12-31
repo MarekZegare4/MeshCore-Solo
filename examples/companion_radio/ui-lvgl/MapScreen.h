@@ -34,6 +34,9 @@ static TileProvider*      s_provider = &s_raster;   // Map tools > Vector map (t
 static TileCache&         s_cache = *new (psramBuf<TileCache>(1)) TileCache();   // decoded tiles, in PSRAM
 static PSRAM_BSS TileDownloader     s_dl(SD_ROOT "/maps");
 static PSRAM_BSS AreaStore          s_areas(SD_ROOT "/maps");
+}  // namespace mapview
+static void mapDownloaderInit() { mapview::s_dl.setCanStopWifi([]() { return !s_ui || s_ui->wifiCanStop(); }); }
+namespace mapview {
 
 // The base layer `i` (MapLayers.h) for everything that reads or writes tiles;
 // false while a download or an area's deletion works in the current one's folder.
@@ -2120,9 +2123,8 @@ void UITask::refreshDownloadPopup() {
     if (st == TileDownloader::DONE || st == TileDownloader::FAILED || st == TileDownloader::CANCELLED)
       textfit::fmt(sub, sizeof(sub), TR("Last download: %s, %lu new tiles"), dl.message(), (unsigned long)dl.downloaded());
     // The network itself is set up in Settings > WiFi only.
-    char ssid[33], pass[65];
     if (!lvport::wifiAllowed()) textfit::copy(err, sizeof(err), TR("WiFi is off - Settings > WiFi"));
-    else if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) textfit::copy(err, sizeof(err), TR("No WiFi network - Settings > WiFi"));
+    else if (lvport::wifiSavedCount() == 0) textfit::copy(err, sizeof(err), TR("No WiFi network - Settings > WiFi"));
     setText(_dl_start_lbl, i18n::Join(LV_SYMBOL_PLUS " ", TR("New area")));
   }
   textOrHide(_dl_info, info);
@@ -2140,10 +2142,12 @@ void UITask::mapDownloadResume() {
   if (mapview::s_dl.active() || !mapview::s_dl.savedJob(a)) return;
   char ssid[33], pass[65];
   if (!lvport::wifiAllowed()) { showToast(TR("WiFi is off - Settings > WiFi")); return; }
-  if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) { showToast(TR("Pick a WiFi network first - Settings > WiFi"), 3000); return; }
-  if (!lvport::mountStorage()) { showToast(TR("No SD card")); return; }
+  if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) { scrubMem(pass, sizeof(pass)); showToast(TR("Pick a WiFi network first - Settings > WiFi"), 3000); return; }
+  if (!lvport::mountStorage()) { scrubMem(pass, sizeof(pass)); showToast(TR("No SD card")); return; }
   crashlog::note("tiles download");
-  if (!mapview::s_dl.resume(ssid, pass)) { showToast(mapview::s_dl.message()); return; }
+  const bool started = mapview::s_dl.resume(ssid, pass);
+  scrubMem(pass, sizeof(pass));
+  if (!started) { showToast(mapview::s_dl.message()); return; }
   refreshDownloadPopup();
 }
 
@@ -2164,8 +2168,9 @@ void UITask::mapLiveBegin() {
   _map_left_ms = 0;
   char ssid[33], pass[65];
   if (!lvport::liveTiles() || !lvport::wifiAllowed() || !lvport::mountStorage()) { mapview::s_dl.liveEnd(); return; }
-  if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) return;
+  if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) { scrubMem(pass, sizeof(pass)); mapview::s_dl.liveEnd(); return; }
   mapview::s_dl.liveBegin(ssid, pass);
+  scrubMem(pass, sizeof(pass));
 }
 
 // Map tools > Hiking trails: the overlay on / off, every decoded tile redrawn.
@@ -2203,9 +2208,8 @@ void UITask::setVectorMap(bool on) {
 void UITask::setLiveTiles(bool on) {
   lvport::setLiveTiles(on);
   if (on) {
-    char ssid[33], pass[65];
     if (!lvport::wifiAllowed()) showToast(TR("WiFi is off - Settings > WiFi"));
-    else if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) showToast(TR("Pick a WiFi network first - Settings > WiFi"), 3000);
+    else if (lvport::wifiSavedCount() == 0) showToast(TR("Pick a WiFi network first - Settings > WiFi"), 3000);
     mapLiveBegin();
     mapview::s_available = lvport::mountStorage() && mapview::s_provider->available();
   } else {

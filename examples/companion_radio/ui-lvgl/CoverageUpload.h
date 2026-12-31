@@ -54,7 +54,6 @@ static int s_file_i = 0;        // the file going now
 static uint32_t s_sent_b = 0, s_size_b = 0;
 static uint32_t s_since = 0;             // WiFi connect start
 static Every s_next_auto;         // no try on its own before this (millis)
-static bool s_we_joined = false;         // the WiFi was brought up for this: let go after
 
 static bool sdReady() { return lvport::mountStorage(); }
 
@@ -243,7 +242,7 @@ bool UITask::coverageUpload(bool asked) {
     if (asked) showToast(TR("Pick a WiFi network first - Settings > WiFi"), 3000);
     return false;
   }
-  if (mapview::s_dl.active() || otaBusy()) {
+  if (wifiInUse() || _wifi_scanning || s_wifi_test_ms) {
     scrubMem(pass, sizeof(pass));
     if (asked) showToast(TR("WiFi busy (a download or an update) - try later"));
     return false;
@@ -253,8 +252,13 @@ bool UITask::coverageUpload(bool asked) {
   __atomic_store_n(&s_sent_b, 0u, __ATOMIC_RELAXED);
   __atomic_store_n(&s_size_b, 0u, __ATOMIC_RELAXED);
   crashlog::note("cov upload %d", s_nfiles);
-  if (lvport::netState() == lvport::NET_UP) { s_we_joined = false; coverageStartTask(); }
-  else { s_we_joined = true; lvport::netBegin(ssid, pass); storeState(CONNECTING); s_since = millis(); }
+  if (lvport::netState() == lvport::NET_UP) {
+    coverageStartTask();
+  } else {
+    lvport::netBegin(ssid, pass);
+    storeState(CONNECTING);
+    s_since = millis();
+  }
   scrubMem(pass, sizeof(pass));
   return true;
 #else
@@ -287,19 +291,22 @@ void UITask::coverageTick() {
   if (!next.due(500)) return;
   const uint8_t state = loadState();
   if (state == CONNECTING) {
-    int ns = lvport::netState();
-    if (ns == lvport::NET_UP) coverageStartTask();
-    else if (ns == lvport::NET_FAILED || millis() - s_since > 20000) {
-      textfit::copy(s_msg, sizeof(s_msg), TR("WiFi: can't connect"));
-      storeState(FAILED);
-      if (s_we_joined && !wifiInUse() && !mapview::s_dl.liveNet() && !_wifi_scanning && !s_wifi_test_ms) lvport::netEnd();
-      s_we_joined = false;
+    if (!lvport::wifiAllowed() || lvport::wifiSavedCount() == 0) {
+      storeState(IDLE);
+      if (wifiCanStop()) lvport::netEnd();
+    } else {
+      int ns = lvport::netState();
+      if (ns == lvport::NET_UP) coverageStartTask();
+      else if (ns == lvport::NET_FAILED || millis() - s_since > 20000) {
+        textfit::copy(s_msg, sizeof(s_msg), TR("WiFi: can't connect"));
+        storeState(FAILED);
+        if (wifiCanStop()) lvport::netEnd();
+      }
     }
   } else if (state == DONE || state == FAILED) {
     crashlog::note("cov %s", state == DONE ? "sent" : "failed");
     storeState(IDLE);   // the page's status line below says how it went
-    if (s_we_joined && !wifiInUse() && !mapview::s_dl.liveNet() && !_wifi_scanning && !s_wifi_test_ms) lvport::netEnd();
-    s_we_joined = false;
+    if (wifiCanStop()) lvport::netEnd();
     s_next_auto.in(state == FAILED ? COV_AUTO_RETRY_MS : 60000);
   } else if (state == IDLE && _prefs->cov_auto && s_next_auto.due(60000)) {   // looked again in a minute (a file finished meanwhile)
     if (_core->coverage.pending(nullptr, 0) > 0 && !sdrOn() && !wideOn() && !wifiInUse() && !_wifi_scanning) coverageUpload(false);
@@ -331,7 +338,11 @@ void UITask::coverageStatusText(char* st, size_t n) {
                   (unsigned long)(__atomic_load_n(&s_sent_b, __ATOMIC_RELAXED) / 1024), (unsigned long)(__atomic_load_n(&s_size_b, __ATOMIC_RELAXED) / 1024));
   else if (pend) o += textfit::fmt(st + o, n - o, TRP("\n%d file waiting to upload.", "\n%d files waiting to upload.", pend), pend);
   end();
-  if (s_msg[0] && state != UPLOADING) snprintf(st + o, n - o, "\n%s", s_msg);
+  if (state != UPLOADING && s_msg[0]) snprintf(st + o, n - o, "\n%s", s_msg);
+}
+
+void UITask::coverageCancelPending() {
+  if (covup::loadState() == covup::CONNECTING) covup::storeState(covup::IDLE);
 }
 
 // ── The page ─────────────────────────────────────────────────────────────────

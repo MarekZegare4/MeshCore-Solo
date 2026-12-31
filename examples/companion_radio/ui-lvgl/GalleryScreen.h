@@ -254,7 +254,10 @@ static void onGalleryPage(lv_event_t* e) { s_ui->galleryPage((int)(intptr_t)lv_e
 static void onGalleryTrail(lv_event_t* e) { s_ui->galleryTrail((int)(intptr_t)lv_event_get_user_data(e)); }
 static void onGalleryRoute(lv_event_t* e) { s_ui->galleryRoute((int)(intptr_t)lv_event_get_user_data(e)); }
 static void onGalleryGpx(lv_event_t* e)   { s_ui->galleryGpx((int)(intptr_t)lv_event_get_user_data(e)); }
-static void onGalleryViewBtn(lv_event_t* e) { s_ui->galleryViewAction((uint8_t)(uintptr_t)lv_event_get_user_data(e)); }
+static void onGalleryViewBtn(lv_event_t* e) {
+  if (lv_obj_get_parent(lv_event_get_current_target_obj(e)) != gallery::s_view_bar) return;
+  s_ui->galleryViewAction((uint8_t)(uintptr_t)lv_event_get_user_data(e));
+}
 // The full view: a swipe steps, a tap shows / hides the bar.
 static void onGalleryViewTouch(lv_event_t* e) {
   using namespace gallery;
@@ -443,19 +446,19 @@ void UITask::galleryGpx(int idx) {
 }
 
 // Screenshot `i` on the whole screen.
-void UITask::galleryOpen(int i) {
+bool UITask::galleryOpen(int i) {
   using namespace gallery;
-  if (i < 0 || i >= s_n) return;
+  if (i < 0 || i >= s_n) return false;
   s_dec.end();   // the view reads into the same rows: that thumbnail starts again after
   if (!s_full) s_full = bigBuf((size_t)SW * SH);
-  if (!s_full) { showToast(TR("Out of memory")); return; }
+  if (!s_full) { showToast(TR("Out of memory")); return false; }
   if (s_view_img) lv_image_cache_drop(&s_fdsc);
   if (!decode(i, s_full, SW, SH, false)) {
     // The picture shown (if any) was half overwritten: back to it whole.
-    if (s_view) decode(s_cur, s_full, SW, SH, false);
-    else { free(s_full); s_full = nullptr; }
+    if (s_view && s_cur >= 0 && s_cur < s_n) decode(s_cur, s_full, SW, SH, false);
+    else if (!s_view) { free(s_full); s_full = nullptr; }
     showToast(TR("Can't read this file"));
-    return;
+    return false;
   }
   if (s_view && i != s_cur) askReset();   // "Delete?" was about the one before
   s_cur = i;
@@ -499,6 +502,7 @@ void UITask::galleryOpen(int i) {
   lv_image_set_src(s_view_img, &s_fdsc);
   lv_obj_invalidate(s_view_img);
   lv_label_set_text_fmt(s_view_title, "%.*s  %d / %d", (int)(strlen(s_names[i]) - 4), s_names[i], i + 1, s_n);
+  return true;
 }
 
 void UITask::galleryStep(int d) {
@@ -531,5 +535,5 @@ void UITask::galleryViewAction(uint8_t act) {
   s_changed = true;
   scan();
   if (s_n == 0) { s_cur = 0; galleryCloseView(); return; }
-  galleryOpen(s_cur < s_n ? s_cur : s_n - 1);
+  if (!galleryOpen(s_cur < s_n ? s_cur : s_n - 1)) galleryCloseView();
 }
