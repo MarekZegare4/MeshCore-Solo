@@ -1,4 +1,6 @@
 #include "ConfigSerializer.h"
+#include <ctype.h>    // isspace
+#include <limits.h>   // ULONG_MAX
 #include <stdlib.h>   // atoi/atol/strtoul/atof (Arduino.h pulls this in on-device, native builds do not)
 
 bool ConfigSerializer::saveSerial(Stream& s) {
@@ -212,7 +214,18 @@ void ConfigSerializer::def(const char* key, uint32_t& value) {
     _context->file()->print(value);
   } else {
     if (_context->keyMatch(_depth, key)) {
-      value = (uint32_t)strtoul(_context->getToken(), NULL, 10);
+      const char* tok = _context->getToken();
+      while (isspace((unsigned char)*tok)) tok++;
+      if (*tok == '-') {
+        value = 0u;
+      } else {
+        unsigned long v = strtoul(tok, NULL, 10);
+#if ULONG_MAX > 0xFFFFFFFFUL
+        value = (v > 0xFFFFFFFFUL) ? 0xFFFFFFFFu : (uint32_t)v;
+#else
+        value = (uint32_t)v;
+#endif
+      }
     }
   }
 }
