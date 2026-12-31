@@ -211,21 +211,36 @@ static bool decode(int i, uint16_t* out, int w, int h, bool smooth) {
   return d.begin(i, out, w, h, smooth) && d.step(0) == 1;
 }
 
-static void onGridDeleted(lv_event_t* e) {
-  uint16_t* px = (uint16_t*)lv_event_get_user_data(e);
-  if (px != s_thumbs) { free(px); return; }   // an older grid's
-  s_dec.end();   // it was writing into this one
+static void detachGrid() {
+  s_dec.end();
   for (int i = 0; i < s_cells; i++) lv_image_cache_drop(&s_tdsc[i]);
-  free(s_thumbs);
   s_thumbs = nullptr;
   s_cells = s_next = 0;
 }
-static void onViewDeleted(lv_event_t* e) {
-  (void)e;
-  s_view = s_view_img = s_view_bar = s_view_title = s_del_lbl = nullptr;
+static void detachView() {
+  if (s_view_img) lv_image_set_src(s_view_img, NULL);
   lv_image_cache_drop(&s_fdsc);
-  free(s_full);
+  s_view = s_view_img = s_view_bar = s_view_title = s_del_lbl = nullptr;
   s_full = nullptr;
+}
+static void detach() {
+  detachGrid();
+  detachView();
+}
+
+static void onGridDeleted(lv_event_t* e) {
+  uint16_t* px = (uint16_t*)lv_event_get_user_data(e);
+  if (px != s_thumbs) { free(px); return; }   // an older grid's
+  detachGrid();
+  free(px);
+}
+static void onViewDeleted(lv_event_t* e) {
+  uint16_t* px = (uint16_t*)lv_event_get_user_data(e);
+  if (lv_event_get_current_target_obj(e) != s_view) { free(px); return; }
+  lv_image_cache_drop(&s_fdsc);
+  s_view = s_view_img = s_view_bar = s_view_title = s_del_lbl = nullptr;
+  s_full = nullptr;
+  free(px);
 }
 
 }  // namespace gallery
@@ -243,6 +258,7 @@ static void onGalleryViewBtn(lv_event_t* e) { s_ui->galleryViewAction((uint8_t)(
 // The full view: a swipe steps, a tap shows / hides the bar.
 static void onGalleryViewTouch(lv_event_t* e) {
   using namespace gallery;
+  if (lv_event_get_current_target_obj(e) != s_view) return;
   lv_point_t p;
   lv_indev_get_point(lv_indev_active(), &p);
   if (lv_event_get_code(e) == LV_EVENT_PRESSED) { s_press = p; return; }
@@ -457,7 +473,7 @@ void UITask::galleryOpen(int i) {
     lv_obj_set_clickable(s_view, true);
     lv_obj_add_event_cb(s_view, onGalleryViewTouch, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(s_view, onGalleryViewTouch, LV_EVENT_RELEASED, NULL);
-    lv_obj_add_event_cb(s_view, gallery::onViewDeleted, LV_EVENT_DELETE, NULL);
+    lv_obj_add_event_cb(s_view, gallery::onViewDeleted, LV_EVENT_DELETE, s_full);
     s_view_img = lv_image_create(s_view);
     lv_obj_set_clickable(s_view_img, false);
     lv_obj_set_pos(s_view_img, 0, 0);
@@ -493,7 +509,9 @@ void UITask::galleryStep(int d) {
 void UITask::galleryCloseView() {
   using namespace gallery;
   if (!s_view) return;
-  lv_obj_delete(s_view);   // onViewDeleted frees the picture
+  lv_obj_t* v = s_view;
+  detachView();
+  lvport::deleteLater(v);   // may be closing from its own button; onViewDeleted frees the picture
   // Back on the page the one looked at last is on.
   if (s_changed || s_cur / PAGE != s_page) { s_page = s_cur / PAGE; buildGallery(); }
 }

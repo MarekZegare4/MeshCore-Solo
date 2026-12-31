@@ -203,6 +203,11 @@ void UITask::wifiScan() {
 static char s_wifi_test_ssid[33], s_wifi_test_pass[65];
 static const uint32_t WIFI_TEST_MS = 15000;
 
+static void wifiTestClear() {
+  lvport::wifiClearKept();
+  scrubMem(s_wifi_test_pass, sizeof(s_wifi_test_pass));
+}
+
 static void wifiTestPoll(UITask* ui, bool in_use) {
   if (!s_wifi_test_ms) return;
   int ns = lvport::netState();
@@ -211,8 +216,10 @@ static void wifiTestPoll(UITask* ui, bool in_use) {
   s_wifi_test_ms = 0;
   char msg[128];
   if (ns == lvport::NET_UP) {
+    lvport::wifiClearKept();
     textfit::fmt(msg, sizeof(msg), i18n::Join(LV_SYMBOL_OK "  ", TR("Connected to %s - password OK.")), s_wifi_test_ssid);
   } else if (lvport::netNotFound()) {
+    lvport::wifiClearKept();
     textfit::fmt(msg, sizeof(msg), TR("Saved. %s isn't in range now - the password is checked when it is."), s_wifi_test_ssid);
   } else {
     lvport::wifiPutBack();
@@ -225,6 +232,7 @@ static void wifiTestPoll(UITask* ui, bool in_use) {
   bool failed = ns != lvport::NET_UP && !lvport::netNotFound();
   ui->showWifi();   // the saved list may have changed
   ui->wifiTestShow(msg, failed ? s_wifi_test_ssid : nullptr, s_wifi_test_pass);
+  scrubMem(s_wifi_test_pass, sizeof(s_wifi_test_pass));
 }
 
 void UITask::wifiTestShow(const char* msg, const char* ssid, const char* pass) {
@@ -299,13 +307,16 @@ void UITask::wifiSave() {
   if (!ssid[0]) { lv_label_set_text(_wifi_status, TR("Enter a network name.")); return; }
   snprintf(s_wifi_test_ssid, sizeof(s_wifi_test_ssid), "%s", ssid);
   snprintf(s_wifi_test_pass, sizeof(s_wifi_test_pass), "%s", pass);
-  lvport::wifiKeep();
+  const bool test = lvport::wifiAllowed() && !wifiInUse();
+  s_wifi_test_ms = 0;   // do not let wifiRebuild()'s newScreen() drop the snapshot below
+  if (test) lvport::wifiKeep(); else lvport::wifiClearKept();
   lvport::saveWifi(s_wifi_test_ssid, s_wifi_test_pass);
   wifiKeyboardHide();
   wifiRebuild(this, _body);
   // Then joined once, to check the password -- unless WiFi is off or busy.
   char msg[128];
-  if (!lvport::wifiAllowed() || wifiInUse()) {
+  if (!test) {
+    scrubMem(s_wifi_test_pass, sizeof(s_wifi_test_pass));
     textfit::fmt(msg, sizeof(msg), TR("Saved %s"), s_wifi_test_ssid);
     showToast(msg);
     return;
@@ -360,6 +371,7 @@ void UITask::wifiClockTick() {
       s_ntp_hold_for = WIFI_CLOCK_JOIN_MS;
       s_ntp_hold_up = false;
     }
+    scrubMem(pass, sizeof(pass));
   }
   bool join_failed = false;   // a join in progress: its scan picks the network
   if (_ntp_hold_ms && !s_ntp_hold_up && idle) join_failed = lvport::netState() == lvport::NET_FAILED;

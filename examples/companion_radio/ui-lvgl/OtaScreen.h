@@ -31,11 +31,13 @@
 namespace ota {
 
 enum State : uint8_t { IDLE, CONNECTING, CHECKING, CHECKED, INSTALLING, DONE, FAILED };
-static volatile uint8_t s_state = IDLE;
+static uint8_t s_state = IDLE;
+static inline uint8_t loadState() { return __atomic_load_n(&s_state, __ATOMIC_ACQUIRE); }
+static inline void storeState(uint8_t st) { __atomic_store_n(&s_state, st, __ATOMIC_RELEASE); }
 static char s_msg[96] = "";          // why it failed / what was found
 static char s_latest[24] = "";       // the release tag
 static char s_url[256] = "";         // the asset's download URL
-static volatile uint32_t s_size = 0, s_written = 0;
+static uint32_t s_size = 0, s_written = 0;
 static uint32_t s_since = 0;         // WiFi connect start / restart countdown
 static bool s_newer = false;         // the release is newer than this build
 static uint8_t s_job = 0;            // what the task does once the WiFi is up: 1 check, 2 install
@@ -57,55 +59,59 @@ static uint32_t versionNum(const char* v) {
 #if OTA_SUPPORTED
 static TaskHandle_t s_task = nullptr;
 
-static void fail(const char* m) { snprintf(s_msg, sizeof(s_msg), "%s", m); s_state = FAILED; }
+static uint8_t failState(const char* m) { snprintf(s_msg, sizeof(s_msg), "%s", m); return FAILED; }
+static void fail(const char* m) { storeState(failState(m)); }
 
-static void check(HTTPClient& http, NetworkClientSecure& tls) {
-  if (!http.begin(tls, "https://api.github.com/repos/" OTA_REPO "/releases/latest")) { fail(TR("Bad release URL")); return; }
+static uint8_t check(HTTPClient& http, NetworkClientSecure& tls) {
+  if (!http.begin(tls, "https://api.github.com/repos/" OTA_REPO "/releases/latest")) return failState(TR("Bad release URL"));
   http.addHeader("Accept", "application/vnd.github+json");
   int code = http.GET();
   if (code != 200) {
-    if (code == 404) fail(TR("No published release yet"));
-    else if (code < 0) fail(HTTPClient::errorToString(code).c_str());
-    else { textfit::fmt(s_msg, sizeof(s_msg), TR("GitHub answered %d"), code); s_state = FAILED; }
+    if (code == 404) failState(TR("No published release yet"));
+    else if (code < 0) failState(HTTPClient::errorToString(code).c_str());
+    else textfit::fmt(s_msg, sizeof(s_msg), TR("GitHub answered %d"), code);
     http.end();
-    return;
+    return FAILED;
   }
   String body = http.getString();   // tens of KB: lands in PSRAM (large mallocs do)
   http.end();
   const char* b = body.c_str();
-  if (!jsonr::findStr(b, "tag_name", s_latest, sizeof(s_latest))) { fail(TR("Unexpected answer from GitHub")); return; }
+  if (!jsonr::findStr(b, "tag_name", s_latest, sizeof(s_latest))) return failState(TR("Unexpected answer from GitHub"));
   const char* a = strstr(b, OTA_ASSET_SUFFIX "\"");   // the asset's "name" comes before its size / URL
-  if (!a) { textfit::fmt(s_msg, sizeof(s_msg), TR("%s has no image for this device"), s_latest); s_state = FAILED; return; }
+  if (!a) { textfit::fmt(s_msg, sizeof(s_msg), TR("%s has no image for this device"), s_latest); return FAILED; }
   const char* sz = strstr(a, "\"size\":");
-  s_size = sz ? (uint32_t)strtoul(sz + 7, nullptr, 10) : 0;
-  if (!jsonr::findStr(a, "browser_download_url", s_url, sizeof(s_url)) || !s_size) { fail(TR("Unexpected answer from GitHub")); return; }
+  const uint32_t size = sz ? (uint32_t)strtoul(sz + 7, nullptr, 10) : 0;
+  __atomic_store_n(&s_size, size, __ATOMIC_RELAXED);
+  if (!jsonr::findStr(a, "browser_download_url", s_url, sizeof(s_url)) || !size) return failState(TR("Unexpected answer from GitHub"));
   uint32_t have = versionNum(FIRMWARE_VERSION), got = versionNum(s_latest);
   s_newer = !have || got > have;
-  s_state = CHECKED;
+  return CHECKED;
 }
 
-static void install(HTTPClient& http, NetworkClientSecure& tls) {
-  s_written = 0;
-  if (!http.begin(tls, s_url)) { fail(TR("Bad download URL")); return; }
+static uint8_t install(HTTPClient& http, NetworkClientSecure& tls) {
+  uint32_t written = 0;
+  __atomic_store_n(&s_written, written, __ATOMIC_RELAXED);
+  if (!http.begin(tls, s_url)) return failState(TR("Bad download URL"));
   int code = http.GET();   // github.com answers with a redirect to its download host
   if (code != 200) {
-    if (code < 0) fail(HTTPClient::errorToString(code).c_str());
-    else { textfit::fmt(s_msg, sizeof(s_msg), TR("Download answered %d"), code); s_state = FAILED; }
+    if (code < 0) failState(HTTPClient::errorToString(code).c_str());
+    else textfit::fmt(s_msg, sizeof(s_msg), TR("Download answered %d"), code);
     http.end();
-    return;
+    return FAILED;
   }
   int len = http.getSize();
-  if (len <= 0 || (uint32_t)len != s_size) { fail(TR("Download size doesn't match the release")); http.end(); return; }
-  if (!Update.begin(len)) { textfit::fmt(s_msg, sizeof(s_msg), TR("No room for the update: %s"), Update.errorString()); s_state = FAILED; http.end(); return; }
+  const uint32_t size = __atomic_load_n(&s_size, __ATOMIC_RELAXED);
+  if (len <= 0 || (uint32_t)len != size) { http.end(); return failState(TR("Download size doesn't match the release")); }
+  if (!Update.begin(len)) { textfit::fmt(s_msg, sizeof(s_msg), TR("No room for the update: %s"), Update.errorString()); http.end(); return FAILED; }
   uint8_t* buf = (uint8_t*)heap_caps_malloc(4096, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   if (!buf) buf = (uint8_t*)malloc(4096);
   NetworkClient* in = http.getStreamPtr();
   uint32_t last_data = millis();
   bool ok = buf != nullptr;
   if (!ok) textfit::copy(s_msg, sizeof(s_msg), TR("Out of memory"));
-  while (ok && s_written < (uint32_t)len) {
+  while (ok && written < (uint32_t)len) {
     size_t avail = in->available();
-    if (!avail || (s_written == 0 && avail < 16)) {   // the header check below wants its 16 bytes in one read
+    if (!avail || (written == 0 && avail < 16)) {   // the header check below wants its 16 bytes in one read
       if (!in->connected() || millis() - last_data > 20000) { textfit::copy(s_msg, sizeof(s_msg), TR("Download stalled")); ok = false; break; }
       vTaskDelay(pdMS_TO_TICKS(5));
       continue;
@@ -114,22 +120,24 @@ static void install(HTTPClient& http, NetworkClientSecure& tls) {
     if (n <= 0) continue;
     last_data = millis();
     // The image header: ESP magic, and the chip (offset 12, little endian) must be this one.
-    if (s_written == 0 && (n < 16 || buf[0] != 0xE9 || (buf[12] | (buf[13] << 8)) != CONFIG_IDF_FIRMWARE_CHIP_ID)) {
+    if (written == 0 && (n < 16 || buf[0] != 0xE9 || (buf[12] | (buf[13] << 8)) != CONFIG_IDF_FIRMWARE_CHIP_ID)) {
       textfit::copy(s_msg, sizeof(s_msg), TR("Not a firmware image for this chip"));
       ok = false;
       break;
     }
     if (Update.write(buf, n) != (size_t)n) { textfit::fmt(s_msg, sizeof(s_msg), TR("Flash write failed: %s"), Update.errorString()); ok = false; break; }
-    s_written += n;
+    written += (uint32_t)n;
+    __atomic_store_n(&s_written, written, __ATOMIC_RELAXED);
   }
   free(buf);
   http.end();
-  if (!ok) { Update.abort(); s_state = FAILED; return; }
-  if (!Update.end(true)) { textfit::fmt(s_msg, sizeof(s_msg), TR("Image rejected: %s"), Update.errorString()); s_state = FAILED; return; }
-  s_state = DONE;
+  if (!ok) { Update.abort(); return FAILED; }
+  if (!Update.end(true)) { textfit::fmt(s_msg, sizeof(s_msg), TR("Image rejected: %s"), Update.errorString()); return FAILED; }
+  return DONE;
 }
 
 static void task(void*) {
+  uint8_t next = FAILED;
   mbedtls_platform_set_calloc_free(lvport::tlsCalloc, heap_caps_free);   // TLS buffers in PSRAM
   {   // the connection is closed at its end, and only then let go of
     NetworkClientSecure tls;
@@ -140,15 +148,16 @@ static void task(void*) {
     http.setConnectTimeout(10000);
     http.setTimeout(20000);
     http.setUserAgent("MeshCore-Solo-OTA");
-    if (s_job == 1) check(http, tls); else install(http, tls);
+    next = s_job == 1 ? check(http, tls) : install(http, tls);
   }
   lvport::netLetGo();
   s_task = nullptr;
+  storeState(next);   // release after TLS teardown, netLetGo(), and result writes
   vTaskDelete(nullptr);
 }
 
 static bool startTask() {
-  s_state = s_job == 1 ? CHECKING : INSTALLING;
+  storeState(s_job == 1 ? CHECKING : INSTALLING);
   // Idle priority, as the tile fetch (LvglPort.h): HTTPClient only yields
   // with delay(0), which at priority 1 starves IDLE0 into a watchdog reset.
   lvport::netHold();
@@ -175,9 +184,12 @@ void UITask::showOta() {
 }
 
 // Something else holds the WiFi: a scan leaves it up.
-bool UITask::wifiInUse() const { return mapview::s_dl.active() || otaBusy() || ota::s_state == ota::CONNECTING || coverageBusy(); }
+bool UITask::wifiInUse() const { return mapview::s_dl.active() || otaBusy() || ota::loadState() == ota::CONNECTING || coverageBusy(); }
 
-bool UITask::otaBusy() const { return ota::s_state == ota::CHECKING || ota::s_state == ota::INSTALLING || ota::s_state == ota::DONE; }
+bool UITask::otaBusy() const {
+  const uint8_t st = ota::loadState();
+  return st == ota::CHECKING || st == ota::INSTALLING || st == ota::DONE;
+}
 
 void UITask::buildOta() {
   lv_obj_t* body = newScreen(TR("Firmware update"), true);
@@ -208,7 +220,10 @@ void UITask::refreshOta() {
   bool bar = false, btn_on = true;
   char st[128];
   st[0] = '\0';
-  switch (s_state) {
+  const uint8_t state = loadState();
+  const uint32_t size = __atomic_load_n(&s_size, __ATOMIC_RELAXED);
+  const uint32_t written = __atomic_load_n(&s_written, __ATOMIC_RELAXED);
+  switch (state) {
     case IDLE:
 #if OTA_SUPPORTED
       textfit::copy(st, sizeof(st), TR("Looks for a newer release on GitHub."));
@@ -226,7 +241,7 @@ void UITask::refreshOta() {
       if (s_newer) {
         textfit::fmt(st, sizeof(st), TR("%s is available."), s_latest);
         static char b[48];
-        textfit::fmt(b, sizeof(b), i18n::Join(LV_SYMBOL_DOWNLOAD "  ", TR("Install %s (%.1f MB)")), s_latest, s_size / 1048576.0);
+        textfit::fmt(b, sizeof(b), i18n::Join(LV_SYMBOL_DOWNLOAD "  ", TR("Install %s (%.1f MB)")), s_latest, size / 1048576.0);
         btn = b;
       } else {
         textfit::fmt(st, sizeof(st), TR("Up to date - the latest release is %s."), s_latest);
@@ -235,9 +250,9 @@ void UITask::refreshOta() {
       break;
     case INSTALLING:
       textfit::fmt(st, sizeof(st), TR("Installing %s: %lu of %lu KB. Don't turn the device off."), s_latest,
-               (unsigned long)(s_written / 1024), (unsigned long)(s_size / 1024));
+               (unsigned long)(written / 1024), (unsigned long)(size / 1024));
       bar = true; btn_on = false;
-      if (s_size) lv_bar_set_value(_ota_bar, (int32_t)((uint64_t)s_written * 1000 / s_size), LV_ANIM_OFF);
+      if (size) lv_bar_set_value(_ota_bar, (int32_t)((uint64_t)written * 1000 / size), LV_ANIM_OFF);
       break;
     case DONE:
       textfit::fmt(st, sizeof(st), TR("Installed %s - restarting..."), s_latest);
@@ -260,16 +275,26 @@ void UITask::refreshOta() {
 void UITask::otaAction() {
 #if OTA_SUPPORTED
   using namespace ota;
-  if (otaBusy() || s_state == CONNECTING) return;
-  bool install = s_state == CHECKED && s_newer;
+  const uint8_t st = loadState();
+  if (otaBusy() || st == CONNECTING) return;
+  bool install = st == CHECKED && s_newer;
   char ssid[33], pass[65];
   if (!lvport::wifiAllowed()) { showToast(TR("WiFi is off - Settings > WiFi")); return; }
-  if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) { showToast(TR("Pick a WiFi network first - Settings > WiFi"), 3000); return; }
-  if (mapview::s_dl.active()) { showToast(TR("A map download is running - stop it first")); return; }
+  if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) {
+    scrubMem(pass, sizeof(pass));
+    showToast(TR("Pick a WiFi network first - Settings > WiFi"), 3000);
+    return;
+  }
+  if (mapview::s_dl.active()) {
+    scrubMem(pass, sizeof(pass));
+    showToast(TR("A map download is running - stop it first"));
+    return;
+  }
   mapview::s_dl.liveEnd();   // the update owns the WiFi from here
   s_job = install ? 2 : 1;
   if (lvport::netState() == lvport::NET_UP) startTask();
-  else { lvport::netBegin(ssid, pass); s_state = CONNECTING; s_since = millis(); }
+  else { lvport::netBegin(ssid, pass); storeState(CONNECTING); s_since = millis(); }
+  scrubMem(pass, sizeof(pass));
   refreshOta();
 #endif
 }
@@ -278,18 +303,22 @@ void UITask::otaAction() {
 void UITask::otaTick() {
   using namespace ota;
   static Every next;
-  if (s_state == IDLE || !next.due(250)) return;
+  const uint8_t st = loadState();
+  if (st == IDLE || !next.due(250)) return;
 #if OTA_SUPPORTED
-  if (s_state == CONNECTING) {
+  if (st == CONNECTING) {
     int ns = lvport::netState();
     if (ns == lvport::NET_UP) startTask();
-    else if (ns == lvport::NET_FAILED || millis() - s_since > 20000) { lvport::netEnd(); fail(TR("WiFi: can't connect")); }
-  } else if (s_state == DONE) {
+    else if (ns == lvport::NET_FAILED || millis() - s_since > 20000) {
+      fail(TR("WiFi: can't connect"));
+      if (!wifiInUse() && !mapview::s_dl.liveNet() && !_wifi_scanning && !s_wifi_test_ms) lvport::netEnd();
+    }
+  } else if (st == DONE) {
     if (!s_since || s_job) { s_since = millis(); s_job = 0; }
     else if (millis() - s_since > 2000) { the_mesh.savePrefs(); ESP.restart(); }
-  } else if (s_state == FAILED && _screen != SCR_OTA) {
-    lvport::netEnd();
-    s_state = IDLE;
+  } else if (st == FAILED && _screen != SCR_OTA) {
+    storeState(IDLE);
+    if (!wifiInUse() && !mapview::s_dl.liveNet() && !_wifi_scanning && !s_wifi_test_ms) lvport::netEnd();
   }
 #endif
   refreshOta();
@@ -298,6 +327,9 @@ void UITask::otaTick() {
 // Leaving the screen: the WiFi goes unless the update is running.
 void UITask::otaLeave() {
   if (otaBusy()) { showToast(TR("Updating - wait for it to finish")); return; }
-  if (ota::s_state != ota::IDLE) { lvport::netEnd(); ota::s_state = ota::IDLE; }
+  if (ota::loadState() != ota::IDLE) {
+    ota::storeState(ota::IDLE);
+    if (!wifiInUse() && !mapview::s_dl.liveNet() && !_wifi_scanning && !s_wifi_test_ms) lvport::netEnd();
+  }
   showSettings();
 }
