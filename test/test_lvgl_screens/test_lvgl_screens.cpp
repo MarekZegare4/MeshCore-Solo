@@ -1481,6 +1481,20 @@ TEST(LvglScreens, GalleryDeferredDeleteAndRebuild) {
     }
     pass(3000, 20);
     EXPECT_TRUE(sim_gallery_state() & 4);
+
+    // Deleting the open shot when the replacement file is corrupt closes the
+    // viewer cleanly instead of leaving stale pixels or out-of-range index.
+    std::ofstream(SD_ROOT "/screenshots/scr_0004.bmp") << "not a picture";
+    std::filesystem::remove(SD_ROOT "/screenshots/scr_0001.bmp");
+    std::filesystem::remove(SD_ROOT "/screenshots/scr_0002.bmp");
+    ui_task.showGallery();
+    pass(300, 20);
+    ASSERT_TRUE(ui_task.galleryOpen(1));   // scr_0003 (valid), leaving scr_0004 (corrupt)
+    ASSERT_TRUE(sim_gallery_state() & 1);
+    ui_task.galleryViewAction(0 /* V_DELETE arm */);
+    ui_task.galleryViewAction(0 /* V_DELETE confirm */);
+    pass(300, 20);
+    EXPECT_FALSE(sim_gallery_state() & 1);
   });
 }
 
@@ -1488,83 +1502,140 @@ TEST(LvglScreens, GalleryDeferredDeleteAndRebuild) {
 // slot and invalidates kept snapshots, and trial connects scrub credentials.
 TEST(LvglScreens, WifiRollbackAndCredentialZeroing) {
   with("wifi-hygiene", [] {
-    ui_task.addSavedWifi("Alpha", "alpha-secret");
+    ui_task.addSavedWifi("Alpha", "alpha-very-long-secret-password");
     ui_task.addSavedWifi("Beta", "beta-secret");
     ASSERT_EQ(ui_task.savedWifiCount(), 2);
+
+    // Overwriting a longer password with a shorter one zeroes past-NUL tail bytes.
+    ui_task.addSavedWifi("Alpha", "short");
+    EXPECT_EQ(sim_wifi_buffers_zero() & 7, 3);
 
     // wifiPutBack() without a prior wifiKeep() must not wipe saved networks.
     sim_wifi_put_back();
     ASSERT_EQ(ui_task.savedWifiCount(), 2);
-    EXPECT_STREQ(ui_task.savedWifiName(0), "Beta");
-    EXPECT_STREQ(ui_task.savedWifiPass(0), "beta-secret");
+    EXPECT_STREQ(ui_task.savedWifiName(0), "Alpha");
+    EXPECT_STREQ(ui_task.savedWifiPass(0), "short");
 
     // Forgetting a network zeroes the vacated slot and clears any kept snapshot.
-    sim_wifi_keep();
-    EXPECT_TRUE(sim_wifi_buffers_zero() & 4);
     ui_task.addSavedWifi("Temp", "temp-secret");
     ASSERT_EQ(ui_task.savedWifiCount(), 3);
+    sim_wifi_keep();
+    ASSERT_TRUE(sim_wifi_buffers_zero() & 4);
     ui_task.forgetSavedWifi(0);
     ASSERT_EQ(ui_task.savedWifiCount(), 2);
     EXPECT_EQ(sim_wifi_buffers_zero() & 7, 3) << "tail zero, kept zero, kept invalid";
     sim_wifi_put_back();
     ASSERT_EQ(ui_task.savedWifiCount(), 2);
-    EXPECT_STREQ(ui_task.savedWifiName(0), "Beta");
+    EXPECT_STREQ(ui_task.savedWifiName(0), "Alpha");
 
-    // Normal rollback restores the snapshot once, then scrubs and invalidates it.
+    // CLI addSavedWifi() clears any prior kept snapshot so a stale rollback
+    // cannot clobber networks added over CLI.
     sim_wifi_keep();
-    ui_task.addSavedWifi("Wrong", "bad-pass");
+    ui_task.addSavedWifi("CliAdded", "cli-secret");
+    ASSERT_EQ(ui_task.savedWifiCount(), 3);
+    EXPECT_EQ(sim_wifi_buffers_zero() & 7, 3);
+    sim_wifi_put_back();
+    ASSERT_EQ(ui_task.savedWifiCount(), 3);
+    ui_task.forgetSavedWifi(0);
+    ASSERT_EQ(ui_task.savedWifiCount(), 2);
+
+    // Normal UI rollback (wifiKeep + lvport::saveWifi) restores the snapshot
+    // once, then scrubs and invalidates it.
+    sim_wifi_keep();
+    sim_wifi_save("Wrong", "bad-pass");
     ASSERT_EQ(ui_task.savedWifiCount(), 3);
     sim_wifi_put_back();
     ASSERT_EQ(ui_task.savedWifiCount(), 2);
-    EXPECT_STREQ(ui_task.savedWifiName(0), "Beta");
+    EXPECT_STREQ(ui_task.savedWifiName(0), "Alpha");
     EXPECT_EQ(sim_wifi_buffers_zero() & 7, 3);
     sim_wifi_put_back();
     ASSERT_EQ(ui_task.savedWifiCount(), 2);
 
     // Saving through the WiFi screen clears both kept snapshot and test password.
+    auto fillWifiForm = [](const char* ssid, const char* pass) {
+      lv_obj_t* fields[2] = { nullptr, nullptr };
+      lv_obj_tree_walk(lv_screen_active(), [](lv_obj_t* o, void* u) -> lv_obj_tree_walk_res_t {
+        lv_obj_t** pair = (lv_obj_t**)u;
+        if (lv_obj_check_type(o, &lv_textarea_class)) {
+          if (!pair[0]) pair[0] = o;
+          else if (!pair[1]) pair[1] = o;
+        }
+        return LV_OBJ_TREE_WALK_NEXT;
+      }, fields);
+      ASSERT_TRUE(fields[0] && fields[1]);
+      lv_textarea_set_text(fields[0], ssid);
+      lv_textarea_set_text(fields[1], pass);
+    };
+
     openScreen("wifi");
-    lv_obj_t* fields[2] = { nullptr, nullptr };
-    lv_obj_tree_walk(lv_screen_active(), [](lv_obj_t* o, void* u) -> lv_obj_tree_walk_res_t {
-      lv_obj_t** pair = (lv_obj_t**)u;
-      if (lv_obj_check_type(o, &lv_textarea_class)) {
-        if (!pair[0]) pair[0] = o;
-        else if (!pair[1]) pair[1] = o;
-      }
-      return LV_OBJ_TREE_WALK_NEXT;
-    }, fields);
-    ASSERT_TRUE(fields[0] && fields[1]);
-    lv_textarea_set_text(fields[0], "Cafe");
-    lv_textarea_set_text(fields[1], "cafe-secret");
+    fillWifiForm("Cafe", "cafe-secret");
     ui_task.wifiSave();
     pass(400, 20);
     EXPECT_STREQ(ui_task.savedWifiName(0), "Cafe");
     EXPECT_EQ(sim_wifi_buffers_zero() & 15, 11) << "tail zero, kept zero, kept invalid, test pass zero";
+    ASSERT_TRUE(sim_wifi_buffers_zero() & 32) << "NTP clock hold keeps WiFi up right after save";
+    ui_task.wifiForget(0);
+    EXPECT_EQ(ui_task.savedWifiCount(), 2);
+    EXPECT_STREQ(ui_task.savedWifiName(0), "Alpha");
+    EXPECT_FALSE(sim_wifi_buffers_zero() & 32) << "forgetting the just-joined network drops NTP hold and stops WiFi";
+    EXPECT_EQ(sim_wifi_buffers_zero() & 15, 11);
+
+    // Disabling WiFi mid-test cancels the test, zeroes credentials, and turns radio off.
+    openScreen("wifi");
+    fillWifiForm("MidCancel", "mid-cancel-secret");
+    ui_task.wifiSave();
+    ASSERT_TRUE(sim_wifi_buffers_zero() & 16);
+    ui_task.wifiSetAllowed(false);
+    EXPECT_EQ(sim_wifi_buffers_zero() & 63, 11) << "test cancelled, credentials zeroed, radio off";
+
+    // Double-tap wifiSave() while a password test is in flight must roll back the
+    // first unverified entry before snapshotting, so a second failure restores the
+    // last known-good password rather than the first typo.
+    ui_task.wifiSetAllowed(true);
+    openScreen("wifi");
+    fillWifiForm("GoodHome", "good-pass");
+    ui_task.wifiSave();
+    pass(400, 20);
+    ASSERT_STREQ(ui_task.savedWifiName(0), "GoodHome");
+    ASSERT_STREQ(ui_task.savedWifiPass(0), "good-pass");
+    openScreen("wifi");
+    fillWifiForm("GoodHome", "typo1");
+    ui_task.wifiSave();
+    ASSERT_TRUE(sim_wifi_buffers_zero() & 16);
+    fillWifiForm("GoodHome", "typo2");
+    ui_task.wifiSave();
+    ASSERT_TRUE(sim_wifi_buffers_zero() & 16);
+    sim_wifi_put_back();
+    EXPECT_STREQ(ui_task.savedWifiName(0), "GoodHome");
+    EXPECT_STREQ(ui_task.savedWifiPass(0), "good-pass");
+    ui_task.wifiSetAllowed(false);
 
     // Saving while WiFi is disabled also clears any kept snapshot and test password.
-    ui_task.wifiSetAllowed(false);
     openScreen("wifi");
-    fields[0] = fields[1] = nullptr;
-    lv_obj_tree_walk(lv_screen_active(), [](lv_obj_t* o, void* u) -> lv_obj_tree_walk_res_t {
-      lv_obj_t** pair = (lv_obj_t**)u;
-      if (lv_obj_check_type(o, &lv_textarea_class)) {
-        if (!pair[0]) pair[0] = o;
-        else if (!pair[1]) pair[1] = o;
-      }
-      return LV_OBJ_TREE_WALK_NEXT;
-    }, fields);
-    ASSERT_TRUE(fields[0] && fields[1]);
-    lv_textarea_set_text(fields[0], "OfflineNet");
-    lv_textarea_set_text(fields[1], "offline-secret");
+    fillWifiForm("OfflineNet", "offline-secret");
     ui_task.wifiSave();
     pass(200, 20);
     EXPECT_STREQ(ui_task.savedWifiName(0), "OfflineNet");
     EXPECT_EQ(sim_wifi_buffers_zero() & 15, 11);
     ui_task.wifiSetAllowed(true);
+
+    // Saving a second network while an NTP clock hold from a prior save is active
+    // must clear the stale NTP hold so leaving SCR_WIFI mid-test stops WiFi.
+    openScreen("wifi");
+    fillWifiForm("TakeoverA", "pass-a");
+    ui_task.wifiSave();
+    pass(400, 20);
+    ASSERT_TRUE(sim_wifi_buffers_zero() & 32);
+    fillWifiForm("TakeoverB", "pass-b");
+    ui_task.wifiSave();
+    ASSERT_TRUE(sim_wifi_buffers_zero() & 16);
+    ui_task.showSettings();
+    EXPECT_FALSE(sim_wifi_buffers_zero() & 32) << "stale NTP hold must not keep WiFi up after leaving SCR_WIFI";
   });
 }
 
 // Screen PIN buffers must be completely zeroed on close, mismatch, success,
-// wrong lock entry, and sleep.
+// wrong lock entry, and sleep, without dangling-pointer UAF on slider lock.
 TEST(LvglScreens, PinBuffersScrubbedOnCloseAndSleep) {
   with("pin-scrub", [] {
     auto enterSetup = [](const char* digits, bool ok) {
@@ -1576,13 +1647,30 @@ TEST(LvglScreens, PinBuffersScrubbedOnCloseAndSleep) {
       if (ok) ui_task.pinKey(LV_SYMBOL_OK);
     };
 
-    // Aborting PIN setup mid-confirmation scrubs both buffers.
+    // Regression for s_pin_dots UAF: open+close PIN setup (no PIN set), lock onto
+    // the slider card, then sleep (clearPinBuffers must not dereference freed dots).
+    ui_task.pinSetupPopup();
+    enterSetup("12", false);
+    ui_task.navClosePopup();
+    pass(100, 20);   // deleteDue() frees the setup popup
+    ui_task.simLock(true);
+    ASSERT_TRUE(ui_task.locked());
+    ui_task.simSleep(true);
+    EXPECT_TRUE(ui_task.simPinBuffersZero());
+    ui_task.simSleep(false);
+    ui_task.simLock(false);
+    pass(100, 20);
+
+    // Sleeping while pinSetupPopup is open closes the popup and scrubs buffers.
     ui_task.pinSetupPopup();
     enterSetup("1234", true);
     enterSetup("12", false);
-    EXPECT_FALSE(ui_task.simPinBuffersZero());
-    ui_task.navClosePopup();
+    ASSERT_TRUE(there("Once more to confirm"));
+    ui_task.simSleep(true);
     EXPECT_TRUE(ui_task.simPinBuffersZero());
+    ui_task.simSleep(false);
+    pass(100, 20);
+    EXPECT_FALSE(there("Once more to confirm"));
 
     // Screen change while PIN setup popup is open also scrubs both buffers.
     ui_task.pinSetupPopup();
@@ -1640,21 +1728,70 @@ TEST(LvglScreens, PinBuffersScrubbedOnCloseAndSleep) {
     pass(100, 20);
     EXPECT_FALSE(there("Change PIN"));
     EXPECT_TRUE(ui_task.simPinBuffersZero());
+
+    // Removing PIN -> slider lock -> sleep must also be UAF-free under ASan.
+    ui_task.pinSetupPopup();
+    ui_task.pinRemove();
+    pass(100, 20);
+    ui_task.simLock(true);
+    ui_task.simSleep(true);
+    EXPECT_TRUE(ui_task.simPinBuffersZero());
+    ui_task.simSleep(false);
+    ui_task.simLock(false);
   });
 }
 
 // Leaving the OTA screen resets OTA state before deciding whether to turn WiFi
-// off, preserving WiFi when another owner is active.
+// off, preserving WiFi when another owner (coverage upload or NTP hold) is active,
+// and refuses to leave while OTA is busy.
 TEST(LvglScreens, OtaLeavePreservesActiveWifiOwner) {
   with("ota-leave", [] {
-    // CONNECTING (1) with another WiFi user active: state -> IDLE, net stays UP.
-    EXPECT_EQ(ui_task.simOtaLeaveCheck(1, true), 3);
+    // CONNECTING (1) with coverage upload active: state -> IDLE, net stays UP.
+    EXPECT_EQ(ui_task.simOtaLeaveCheck(1, 1), 3);
+    // CONNECTING (1) with NTP clock hold active: state -> IDLE, net stays UP.
+    EXPECT_EQ(ui_task.simOtaLeaveCheck(1, 2), 3);
     // CONNECTING (1) with no other WiFi user: state -> IDLE, net goes OFF.
-    EXPECT_EQ(ui_task.simOtaLeaveCheck(1, false), 2);
-    // FAILED (6) with another WiFi user active: state -> IDLE, net stays UP.
-    EXPECT_EQ(ui_task.simOtaLeaveCheck(6, true), 3);
+    EXPECT_EQ(ui_task.simOtaLeaveCheck(1, 0), 2);
+    // FAILED (6) with coverage upload active: state -> IDLE, net stays UP.
+    EXPECT_EQ(ui_task.simOtaLeaveCheck(6, 1), 3);
+    // FAILED (6) with NTP clock hold active: state -> IDLE, net stays UP.
+    EXPECT_EQ(ui_task.simOtaLeaveCheck(6, 2), 3);
     // FAILED (6) with no other WiFi user: state -> IDLE, net goes OFF.
-    EXPECT_EQ(ui_task.simOtaLeaveCheck(6, false), 2);
+    EXPECT_EQ(ui_task.simOtaLeaveCheck(6, 0), 2);
+    // CHECKING (2) / INSTALLING (4): otaLeave refuses to reset state or drop WiFi.
+    EXPECT_EQ(ui_task.simOtaLeaveCheck(2, 0), 1);
+    EXPECT_EQ(ui_task.simOtaLeaveCheck(4, 0), 1);
+    // CHECKED (3) with coverage upload active: state -> IDLE, net stays UP; idle -> net goes OFF.
+    EXPECT_EQ(ui_task.simOtaLeaveCheck(3, 1), 3);
+    EXPECT_EQ(ui_task.simOtaLeaveCheck(3, 0), 2);
+
+    // TileDownloader::liveEnd() via wifiSetAllowed(false) preserves WiFi while
+    // coverageBusy(), off-screen ota::CHECKED does not block wifiCanStop(),
+    // wifiSetAllowed(false) clears on-screen CHECKED, and coverageTick() stops
+    // WiFi after an NTP-hold handoff.
+    const int hf = ui_task.simWifiOwnerHandoffCheck();
+    EXPECT_EQ(hf, 2047) << "all WiFi owner/handoff invariants must hold";
+    pass(700, 50);   // drives coverageTick() -> DONE -> IDLE -> netEnd()
+    EXPECT_FALSE(sim_wifi_buffers_zero() & 32) << "coverageTick must stop WiFi after NTP hold releases";
+
+    // Disabling WiFi during active ota::CHECKING on SCR_OTA keeps WiFi up while
+    // running, then otaTick() drops WiFi once the worker publishes CHECKED or FAILED.
+    EXPECT_EQ(ui_task.simOtaDisableFinishSetup(3 /* CHECKED */), 3);
+    pass(350, 50);
+    EXPECT_EQ(ui_task.simOtaState(), 0) << "otaTick must clear CHECKED to IDLE when WiFi is disabled";
+    EXPECT_FALSE(sim_wifi_buffers_zero() & 32) << "otaTick must stop WiFi when CHECKING ends with WiFi disabled";
+
+    EXPECT_EQ(ui_task.simOtaDisableFinishSetup(6 /* FAILED */), 3);
+    pass(350, 50);
+    EXPECT_EQ(ui_task.simOtaState(), 6) << "otaTick keeps FAILED visible on SCR_OTA while turning WiFi off";
+    EXPECT_FALSE(sim_wifi_buffers_zero() & 32) << "otaTick must stop WiFi when FAILED finishes with WiFi disabled";
+
+    // Forgetting the last saved network during active ota::CHECKING on SCR_OTA
+    // (with WiFi still enabled) also drops WiFi once CHECKING finishes in CHECKED.
+    EXPECT_EQ(ui_task.simOtaDisableFinishSetup(3 /* CHECKED */, true), 3);
+    pass(350, 50);
+    EXPECT_EQ(ui_task.simOtaState(), 0) << "otaTick clears CHECKED to IDLE when no saved WiFi network remains";
+    EXPECT_FALSE(sim_wifi_buffers_zero() & 32) << "otaTick stops WiFi when last saved network was forgotten";
   });
 }
 

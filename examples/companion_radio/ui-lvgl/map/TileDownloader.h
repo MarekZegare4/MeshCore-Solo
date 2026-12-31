@@ -107,6 +107,7 @@ public:
   }
 
   State state() const       { return _state; }
+  void setCanStopWifi(bool (*fn)()) { _can_stop_wifi = fn; }
   const TileArea& area() const { return _area; }   // of the current / last job
   bool  active() const      { return _state == CONNECTING || _state == RUNNING; }
   uint32_t total() const    { return _total; }
@@ -195,6 +196,7 @@ public:
   // Enabled with the credentials; nothing connects until a tile is requested.
   void liveBegin(const char* ssid, const char* pass) {
     snprintf(_lv_ssid, sizeof(_lv_ssid), "%s", ssid);
+    scrubPass(_lv_pass, sizeof(_lv_pass));
     snprintf(_lv_pass, sizeof(_lv_pass), "%s", pass);
     if (!_live) { loadSource(); writeAttribution(); }   // also creates <root> for the provider
     _live = true;
@@ -211,15 +213,17 @@ public:
     return _host;
   }
   void liveEnd() {
+    scrubPass(_lv_pass, sizeof(_lv_pass));
     if (!_live) return;
+    const bool had_net = liveNet();
     _live = false;
+    _lv_state = LV_IDLE;
     if (_lv_fetching) { lvport::fetchAbandon(); _lv_fetching = false; }
     _lv_n = 0;
-    if (_lv_state != LV_IDLE && !active()) lvport::netEnd();
-    _lv_state = LV_IDLE;
+    if (had_net && !active()) stopWifiIfIdle();
   }
   bool liveOn() const { return _live; }
-  bool liveNet() const { return _live && _lv_state != LV_IDLE; }   // live tiles hold the WiFi
+  bool liveNet() const { return _live && _lv_state != LV_IDLE && _lv_state != LV_BACKOFF; }   // live tiles hold the WiFi
   bool liveConnecting() const { return _live && _lv_state == LV_CONNECTING; }
 #ifdef SOLO_TEST_HOOKS
   void liveStats(char* out, size_t n) const {   // `net live`
@@ -368,6 +372,13 @@ public:
 
 private:
   const char* _root;
+  bool (*_can_stop_wifi)() = nullptr;
+  static void scrubPass(void* p, size_t n) {
+    for (volatile uint8_t* v = (volatile uint8_t*)p; n--; ) *v++ = 0;
+  }
+  void stopWifiIfIdle() const {
+    if (!_can_stop_wifi || _can_stop_wifi()) lvport::netEnd();
+  }
   uint8_t  _layer_id = 0;      // the base layer (MapLayers.h)
   State    _state = IDLE;
   TileArea _area = {0, 0, 0, 0, 0, 0};
@@ -458,7 +469,7 @@ private:
     } else {   // no answer: the server or the network is down
       _lv_state = LV_BACKOFF;
       _lv_since = millis() + 30000;
-      lvport::netEnd();
+      stopWifiIfIdle();
     }
   }
 
@@ -477,10 +488,10 @@ private:
         int ns = lvport::netState();
         if (ns == lvport::NET_UP) { _lv_state = LV_UP; _lv_since = millis(); return; }
         if (ns == lvport::NET_FAILED || millis() - _lv_since > 20000) {
-          lvport::netEnd();
           _lv_state = LV_BACKOFF;
           _lv_since = millis() + 60000;
           _lv_n = 0;   // the map asks again for what it still misses
+          stopWifiIfIdle();
         }
         return;
       }
@@ -532,7 +543,7 @@ private:
       return;
     }
     // Nothing missing for a minute: the WiFi goes (the next miss reconnects).
-    if (!_lv_n && millis() - _lv_since > LV_IDLE_MS) { lvport::netEnd(); _lv_state = LV_IDLE; return; }
+    if (!_lv_n && millis() - _lv_since > LV_IDLE_MS) { _lv_state = LV_IDLE; stopWifiIfIdle(); return; }
     if (!_lv_n || millis() - _last_start < 120) return;   // be gentle with the server
     _lv_cur = _lv_q[0];
     for (int i = 1; i < _lv_n; i++) _lv_q[i - 1] = _lv_q[i];
@@ -548,7 +559,7 @@ private:
   void finish(State s, const char* m) {
     snprintf(_msg, sizeof(_msg), "%s", m);
     _state = s;
-    lvport::netEnd();
+    stopWifiIfIdle();
     if (s == DONE) discardJob();   // anything else stays resumable
     else if (_force) writeJob(_area);
   }

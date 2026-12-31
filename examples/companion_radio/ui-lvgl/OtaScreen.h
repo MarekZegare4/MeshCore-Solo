@@ -157,6 +157,7 @@ static void task(void*) {
 }
 
 static bool startTask() {
+  __atomic_store_n(&s_written, 0u, __ATOMIC_RELAXED);
   storeState(s_job == 1 ? CHECKING : INSTALLING);
   // Idle priority, as the tile fetch (LvglPort.h): HTTPClient only yields
   // with delay(0), which at priority 1 starves IDLE0 into a watchdog reset.
@@ -185,6 +186,12 @@ void UITask::showOta() {
 
 // Something else holds the WiFi: a scan leaves it up.
 bool UITask::wifiInUse() const { return mapview::s_dl.active() || otaBusy() || ota::loadState() == ota::CONNECTING || coverageBusy(); }
+
+bool UITask::wifiCanStop() const {
+  return !wifiInUse() &&
+         !(ota::loadState() == ota::CHECKED && _screen == SCR_OTA && lvport::wifiAllowed() && lvport::wifiSavedCount() > 0) &&
+         !mapview::s_dl.liveNet() && !_wifi_scanning && !s_wifi_test_ms && !_ntp_hold_ms;
+}
 
 bool UITask::otaBusy() const {
   const uint8_t st = ota::loadState();
@@ -265,7 +272,7 @@ void UITask::refreshOta() {
       break;
   }
   lv_label_set_text(_ota_status, st);
-  if (s_ota_latest) infoSet(s_ota_latest, s_latest);
+  if (s_ota_latest && state != CHECKING) infoSet(s_ota_latest, s_latest);
   lv_label_set_text(_ota_btn_lbl, btn);
   if (bar) lv_obj_set_hidden(_ota_bar, false); else lv_obj_set_hidden(_ota_bar, true);
   if (btn_on) lv_obj_set_hidden(_ota_btn, false); else lv_obj_set_hidden(_ota_btn, true);
@@ -290,6 +297,11 @@ void UITask::otaAction() {
     showToast(TR("A map download is running - stop it first"));
     return;
   }
+  if (coverageBusy() || _wifi_scanning || s_wifi_test_ms) {
+    scrubMem(pass, sizeof(pass));
+    showToast(TR("WiFi busy (a download or an update) - try later"));
+    return;
+  }
   mapview::s_dl.liveEnd();   // the update owns the WiFi from here
   s_job = install ? 2 : 1;
   if (lvport::netState() == lvport::NET_UP) startTask();
@@ -307,20 +319,29 @@ void UITask::otaTick() {
   if (st == IDLE || !next.due(250)) return;
 #if OTA_SUPPORTED
   if (st == CONNECTING) {
-    int ns = lvport::netState();
-    if (ns == lvport::NET_UP) startTask();
-    else if (ns == lvport::NET_FAILED || millis() - s_since > 20000) {
-      fail(TR("WiFi: can't connect"));
-      if (!wifiInUse() && !mapview::s_dl.liveNet() && !_wifi_scanning && !s_wifi_test_ms) lvport::netEnd();
+    if (!lvport::wifiAllowed() || lvport::wifiSavedCount() == 0) {
+      storeState(IDLE);
+      if (wifiCanStop()) lvport::netEnd();
+    } else {
+      int ns = lvport::netState();
+      if (ns == lvport::NET_UP) startTask();
+      else if (ns == lvport::NET_FAILED || millis() - s_since > 20000) {
+        fail(TR("WiFi: can't connect"));
+        if (wifiCanStop()) lvport::netEnd();
+      }
     }
   } else if (st == DONE) {
     if (!s_since || s_job) { s_since = millis(); s_job = 0; }
     else if (millis() - s_since > 2000) { the_mesh.savePrefs(); ESP.restart(); }
-  } else if (st == FAILED && _screen != SCR_OTA) {
-    storeState(IDLE);
-    if (!wifiInUse() && !mapview::s_dl.liveNet() && !_wifi_scanning && !s_wifi_test_ms) lvport::netEnd();
-  }
+  } else
 #endif
+  if ((st == FAILED || st == CHECKED) && _screen != SCR_OTA) {
+    storeState(IDLE);
+    if (wifiCanStop()) lvport::netEnd();
+  } else if ((!lvport::wifiAllowed() || lvport::wifiSavedCount() == 0) && (st == CHECKED || st == FAILED)) {
+    if (st == CHECKED) storeState(IDLE);
+    if (!lvport::netQuiet() && !lvport::netStopping() && wifiCanStop()) lvport::netEnd();
+  }
   refreshOta();
 }
 
@@ -329,7 +350,14 @@ void UITask::otaLeave() {
   if (otaBusy()) { showToast(TR("Updating - wait for it to finish")); return; }
   if (ota::loadState() != ota::IDLE) {
     ota::storeState(ota::IDLE);
-    if (!wifiInUse() && !mapview::s_dl.liveNet() && !_wifi_scanning && !s_wifi_test_ms) lvport::netEnd();
+    if (wifiCanStop()) lvport::netEnd();
   }
   showSettings();
+}
+
+void UITask::otaCancelPending() {
+  const uint8_t st = ota::loadState();
+  if (st != ota::CONNECTING && st != ota::CHECKED) return;
+  ota::storeState(ota::IDLE);
+  refreshOta();
 }

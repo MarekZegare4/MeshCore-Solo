@@ -278,7 +278,10 @@ public:
   void simSend() { sendFromCompose(); } // the field, sent
 #if defined(SIM_PLATFORM) && !defined(__EMSCRIPTEN__)
   bool simPinBuffersZero() const;
-  int  simOtaLeaveCheck(int state, bool other_user);
+  int  simOtaLeaveCheck(int state, int hold_mode);
+  int  simWifiOwnerHandoffCheck();
+  int  simOtaDisableFinishSetup(int finish_state, bool forget_last = false);
+  int  simOtaState() const;
 #endif
   // Navigation map (NavMap.h)
   void navTargetsPopup();
@@ -306,6 +309,10 @@ public:
   void wifiOpenSaved(int idx);   // a saved network into the fields, to change its password
   void wifiTestShow(const char* msg, const char* ssid, const char* pass);   // a password check's outcome
   void wifiClockHold();   // keep a just-joined WiFi on until the clock hears from the network
+  bool wifiCanStop() const;   // no active or held WiFi owner remains
+  void wifiDropPending();     // drop opportunistic/pending WiFi holds and stop radio if idle
+  void otaCancelPending();    // drop non-running OTA CONNECTING/CHECKED state when WiFi is disabled
+  void coverageCancelPending(); // drop non-running coverage CONNECTING state when WiFi is disabled
   void wifiForget(int idx);      // (its button asks first: WifiScreen.h)
   void wifiSave();
   void wifiEdit(lv_obj_t* ta);
@@ -553,7 +560,7 @@ public:
   void showGallery();
   void galleryTab(int tab);
   void galleryPage(int page);
-  void galleryOpen(int i);           // a screenshot on the whole screen
+  bool galleryOpen(int i);           // a screenshot on the whole screen
   void galleryStep(int d);
   void galleryViewAction(uint8_t act);
   void galleryTrail(int idx);        // -1, -2: the device's own

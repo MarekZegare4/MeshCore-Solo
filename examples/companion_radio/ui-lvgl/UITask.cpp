@@ -117,6 +117,7 @@ static bool s_chats_stale = false;   // Messages: a refresh waits for a held row
 #include "map/LiveCache.h"
 static histstore::SdArchive s_archive;   // message history on the SD card
 namespace storeview { static void stopWalk(); }   // StorageScreen.h
+static void mapDownloaderInit();   // MapScreen.h: wire TileDownloader WiFi owner guard
 #include "../ui-core/KeyboardData.h"
 #include "Keyboard.h"
 
@@ -257,6 +258,7 @@ void UITask::begin(DisplayDriver* display_drv, SensorManager* sensors, NodePrefs
     s_archive.setKeep(histstore::KEEP[hk >= 0 && hk < histstore::KEEP_COUNT ? hk : histstore::KEEP_DEFAULT]);
     int lc = lvport::loadLiveCap();
     mapview::s_live_cache.setLimit((uint64_t)mapview::LIVE_CAP_MB[lc >= 0 && lc < mapview::LIVE_CAP_COUNT ? lc : mapview::LIVE_CAP_DEFAULT] << 20);
+    mapDownloaderInit();
     s_archive.restore(_core->history, _core->dm_unread);
     _core->history.setArchive(&s_archive);
   }
@@ -640,6 +642,7 @@ void UITask::shutdown(bool restart) {
   wideStop();
 #endif
   s_prefs_dirty_ms = s_prefs_save_at = 0;
+  clearPinBuffers();
   saveBeforeShutdown();
   keepTrail();
   s_archive.saveUnread(_core->history, _core->dm_unread, true);
@@ -1542,10 +1545,11 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   scrubMem(_pin_new, sizeof(_pin_new));
   if (!locked()) scrubMem(_pin_entry, sizeof(_pin_entry));
   _wifi_ssid = _wifi_pass = _wifi_kb = _wifi_list = _wifi_status = nullptr;
-  if ((_wifi_scanning || s_wifi_test_ms) && !wifiInUse()) lvport::netEnd();   // left mid-scan / check: the radio goes off
+  const bool had_wifi_ui = _wifi_scanning || s_wifi_test_ms;
   if (s_wifi_test_ms) wifiTestClear();
   _wifi_scanning = false;
   s_wifi_test_ms = 0;
+  if (had_wifi_ui && wifiCanStop()) lvport::netEnd();   // left mid-scan / check: the radio goes off
   _ota_status = _ota_bar = _ota_btn = _ota_btn_lbl = nullptr;
   for (lv_obj_t*& t : _map_tiles) t = nullptr;
   lv_obj_t* prev = _scr;
@@ -2195,16 +2199,152 @@ bool UITask::simPinBuffersZero() const {
   return true;
 }
 
-int UITask::simOtaLeaveCheck(int state, bool other_user) {
+int UITask::simOtaLeaveCheck(int state, int hold_mode) {
   lvport::netBegin("home", "secret");
   ota::storeState((uint8_t)state);
-  covup::storeState(other_user ? covup::UPLOADING : covup::IDLE);
+  covup::storeState(hold_mode == 1 ? covup::UPLOADING : covup::IDLE);
+  if (hold_mode == 2) wifiClockHold();
+  else _ntp_hold_ms = 0;
   otaLeave();
   const int res = (lvport::netRadio() == lvport::NET_UP ? 1 : 0) | (ota::loadState() == ota::IDLE ? 2 : 0);
+  ota::storeState(ota::IDLE);
   covup::storeState(covup::IDLE);
+  _ntp_hold_ms = 0;
   lvport::netEnd();
   return res;
 }
+
+int UITask::simWifiOwnerHandoffCheck() {
+  int flags = 0;
+  // 1) liveEnd() via wifiSetAllowed(false) while coverage upload is active must NOT drop WiFi.
+  lvport::setWifiAllowed(true);
+  lvport::netBegin("home", "secret");
+  mapview::s_dl.liveBegin("home", "secret");
+  mapview::s_dl.liveRequest(13, 4549, 2777);
+  mapview::s_dl.loop();
+  mapview::s_dl.loop();
+  covup::storeState(covup::UPLOADING);
+  wifiSetAllowed(false);
+  if (!mapview::s_dl.liveOn() && lvport::netRadio() == lvport::NET_UP) flags |= 1;
+  covup::storeState(covup::IDLE);
+  lvport::setWifiAllowed(true);
+
+  // 2) Off-screen ota::CHECKED must not block wifiCanStop(), and wifiSetAllowed(false)
+  // while on SCR_OTA in CHECKED (even with _ntp_hold_ms active), covup::CONNECTING,
+  // or ota::FAILED must cancel pending owners and drop WiFi.
+  addSavedWifi("Home", "home-pass");
+  showHome();
+  ota::storeState(ota::CHECKED);
+  if (wifiCanStop()) flags |= 4;
+  showOta();
+  lvport::netBegin("Home", "home-pass");
+  ota::storeState(ota::CHECKED);
+  const bool checked_holds = !wifiCanStop();
+  wifiClockHold();
+  wifiSetAllowed(false);
+  if (checked_holds && ota::loadState() == ota::IDLE && lvport::netRadio() != lvport::NET_UP) flags |= 8;
+  lvport::setWifiAllowed(true);
+
+  lvport::netBegin("Home", "home-pass");
+  covup::storeState(covup::CONNECTING);
+  wifiSetAllowed(false);
+  if (covup::loadState() == covup::IDLE && lvport::netRadio() != lvport::NET_UP) flags |= 16;
+  lvport::setWifiAllowed(true);
+
+  showOta();
+  lvport::netBegin("Home", "home-pass");
+  ota::storeState(ota::FAILED);
+  wifiSetAllowed(false);
+  if (lvport::netRadio() != lvport::NET_UP) flags |= 32;
+  ota::storeState(ota::IDLE);
+  lvport::setWifiAllowed(true);
+  forgetSavedWifi(0);
+
+  // 3) Forgetting a saved WiFi network drops pending holds (live tiles, NTP clock hold,
+  // OTA CHECKED, covup CONNECTING) and stops WiFi; on SCR_MAP with multiple networks it
+  // drops the forgotten session before re-arming live tiles for the remaining network.
+  addSavedWifi("OnlyNet", "only-pass");
+  mapview::s_dl.liveBegin("OnlyNet", "only-pass");
+  forgetSavedWifi(0);
+  const bool stopped_on_forget = !mapview::s_dl.liveOn();
+  mapLiveBegin();
+  if (stopped_on_forget && !mapview::s_dl.liveOn()) flags |= 64;
+
+  openMap(false);
+  addSavedWifi("NetA", "pass-a");
+  addSavedWifi("NetB", "pass-b");
+  mapLiveBegin();
+  mapview::s_dl.liveRequest(13, 4549, 2777);
+  mapview::s_dl.loop();
+  mapview::s_dl.loop();
+  wifiClockHold();   // even an active NTP hold must not keep forgotten NetA connected
+  forgetSavedWifi(0);
+  if (!mapview::s_dl.liveNet() && lvport::netRadio() != lvport::NET_UP && mapview::s_dl.liveOn()) flags |= 128;
+  showOta();
+  lvport::netBegin("NetB", "pass-b");
+  wifiClockHold();
+  ota::storeState(ota::CHECKED);
+  forgetSavedWifi(0);
+  if (ota::loadState() == ota::IDLE && lvport::netRadio() != lvport::NET_UP) flags |= 256;
+
+  // 4) wifiSave() taking over from live tiles or an active NTP hold clears those
+  // prior owners so leaving SCR_WIFI mid-test stops WiFi; wifiScan() clears an
+  // unconnected boot NTP hold while preserving a connected NTP hold.
+  openMap(false);
+  addSavedWifi("LiveNet", "live-pass");
+  mapLiveBegin();
+  mapview::s_dl.liveRequest(13, 4549, 2777);
+  mapview::s_dl.loop();
+  mapview::s_dl.loop();
+  const bool was_live = mapview::s_dl.liveNet();
+  showWifi();
+  lv_textarea_set_text(_wifi_ssid, "NextNet");
+  lv_textarea_set_text(_wifi_pass, "next-pass");
+  wifiSave();
+  showSettings();
+  if (was_live && !mapview::s_dl.liveOn() && lvport::netRadio() != lvport::NET_UP) flags |= 512;
+
+  showWifi();
+  _ntp_hold_ms = 1;
+  s_ntp_hold_up = false;
+  wifiScan();
+  const bool cleared_unconnected = _ntp_hold_ms == 0 && _wifi_scanning;
+  _wifi_scanning = false;
+  wifiClockHold();
+  wifiScan();
+  const bool kept_connected = _ntp_hold_ms != 0 && _wifi_scanning;
+  _wifi_scanning = false;
+  _ntp_hold_ms = 0;
+  lvport::netEnd();
+  if (cleared_unconnected && kept_connected) flags |= 1024;
+  while (lvport::wifiSavedCount() > 0) forgetSavedWifi(0);
+  showHome();
+
+  // 5) Coverage upload piggybacking on an NTP hold that releases mid-upload must stop WiFi on DONE.
+  lvport::netBegin("home", "secret");
+  wifiClockHold();
+  covup::storeState(covup::UPLOADING);
+  _ntp_hold_ms = 0;
+  covup::storeState(covup::DONE);
+  if (lvport::netRadio() == lvport::NET_UP) flags |= 2;
+  return flags;
+}
+
+int UITask::simOtaDisableFinishSetup(int finish_state, bool forget_last) {
+  lvport::setWifiAllowed(true);
+  if (lvport::wifiSavedCount() == 0) addSavedWifi("Home", "home-pass");
+  showOta();
+  lvport::netBegin("Home", "home-pass");
+  ota::storeState(ota::CHECKING);
+  if (forget_last) forgetSavedWifi(0);
+  else wifiSetAllowed(false);
+  int res = lvport::netRadio() == lvport::NET_UP ? 1 : 0;
+  ota::storeState((uint8_t)finish_state);
+  if (wifiCanStop()) res |= 2;
+  return res;
+}
+
+int UITask::simOtaState() const { return ota::loadState(); }
 
 static bool allZero(const void* p, size_t n) {
   const uint8_t* b = (const uint8_t*)p;
@@ -2216,11 +2356,18 @@ extern "C" void sim_wifi_keep() { lvport::wifiKeep(); }
 extern "C" void sim_wifi_put_back() { lvport::wifiPutBack(); }
 extern "C" int sim_wifi_buffers_zero() {
   const int n = lvport::wifiSavedCount();
-  const bool tail_zero = n >= lvport::WIFI_SAVED_MAX ||
-                         allZero(&lvport::s_nets[n], (size_t)(lvport::WIFI_SAVED_MAX - n) * sizeof(lvport::WifiNet));
+  bool tail_zero = n >= lvport::WIFI_SAVED_MAX ||
+                   allZero(&lvport::s_nets[n], (size_t)(lvport::WIFI_SAVED_MAX - n) * sizeof(lvport::WifiNet));
+  for (int i = 0; i < n && tail_zero; i++) {
+    const size_t sl = strlen(lvport::s_nets[i].ssid);
+    const size_t pl = strlen(lvport::s_nets[i].pass);
+    tail_zero = allZero(lvport::s_nets[i].ssid + sl, sizeof(lvport::s_nets[i].ssid) - sl) &&
+                allZero(lvport::s_nets[i].pass + pl, sizeof(lvport::s_nets[i].pass) - pl);
+  }
   const bool kept_zero = allZero(lvport::s_nets_kept, sizeof(lvport::s_nets_kept));
   const bool pass_zero = allZero(s_wifi_test_pass, sizeof(s_wifi_test_pass));
-  return (tail_zero ? 1 : 0) | (kept_zero ? 2 : 0) | (lvport::s_nets_kept_valid ? 4 : 0) | (pass_zero ? 8 : 0);
+  return (tail_zero ? 1 : 0) | (kept_zero ? 2 : 0) | (lvport::s_nets_kept_valid ? 4 : 0) | (pass_zero ? 8 : 0) |
+         (s_wifi_test_ms ? 16 : 0) | (lvport::netRadio() == lvport::NET_UP ? 32 : 0);
 }
 extern "C" int sim_gallery_state() {
   return (gallery::s_view ? 1 : 0) | (gallery::s_dec.active() ? 2 : 0) | (gallery::s_thumbs ? 4 : 0);

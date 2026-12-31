@@ -30,8 +30,6 @@ static const char* const PIN_MAP[] = { "1", "2", "3", "\n", "4", "5", "6", "\n",
 static const char* const PIN_KEYS_MAP[] = { "1", "2", "3", "4", "5", LV_SYMBOL_BACKSPACE, "\n", "6", "7", "8", "9", "0", LV_SYMBOL_OK, "" };   // for arrow keys: two rows, few presses apart
 static lv_obj_t* s_pin_keys = nullptr;    // that one, while it's up
 
-static lv_obj_t* s_pin_setup = nullptr;   // the setup popup, while it's up
-
 static int s_fav_slot = -1;               // slot the hold / pick popup is about
 static const int PICK_MAX = 128;
 static uint8_t (*s_pick_keys)[PUB_KEY_SIZE] = psramBuf<uint8_t[PUB_KEY_SIZE]>(PICK_MAX);
@@ -73,7 +71,13 @@ static lv_obj_t* pinPad(lv_obj_t* parent, bool setup, int w, int h) {
   s_pin_dots = label(parent, "", THEME_FONT_LARGE, theme::TEXT);
   lv_obj_set_style_text_letter_space(s_pin_dots, 6, 0);
   lv_obj_set_height(s_pin_dots, 22);
+  lv_obj_add_event_cb(s_pin_dots, [](lv_event_t* e) {
+    if (s_pin_dots == lv_event_get_current_target_obj(e)) s_pin_dots = nullptr;
+  }, LV_EVENT_DELETE, NULL);
   s_pin_msg = label(parent, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
+  lv_obj_add_event_cb(s_pin_msg, [](lv_event_t* e) {
+    if (s_pin_msg == lv_event_get_current_target_obj(e)) s_pin_msg = nullptr;
+  }, LV_EVENT_DELETE, NULL);
   lv_obj_t* m = lv_buttonmatrix_create(parent);
   lv_buttonmatrix_set_map(m, keysUi() ? PIN_KEYS_MAP : PIN_MAP);
   if (keysUi()) {
@@ -254,6 +258,7 @@ void UITask::lockScreen() {
   using namespace devview;
   if (s_lock) return;
   navClosePopup();
+  s_pin_dots = s_pin_msg = nullptr;
   setKeyboardVisible(false);
   s_lock = lv_obj_create(lv_layer_top());
   lv_obj_remove_style_all(s_lock);
@@ -347,10 +352,10 @@ void UITask::lockPoll() {
 // The screen going off: a PIN half set is forgotten, and its popup with it --
 // the lock card takes over the dots and the message it writes to.
 void UITask::clearPinBuffers() {
-  if (devview::s_pin_setup && devview::s_pin_setup == _nav_overlay) navClosePopup();
+  if (!devview::s_lock && devview::s_pin_dots) navClosePopup();
   scrubMem(_pin_entry, sizeof(_pin_entry));
   scrubMem(_pin_new, sizeof(_pin_new));
-  if (devview::s_lock && devview::s_pin_dots) devview::showDots(_pin_entry);
+  if (devview::s_lock && !devview::s_lock_date && devview::s_pin_dots) devview::showDots(_pin_entry);
 }
 
 void UITask::refreshLock() {
@@ -434,8 +439,6 @@ void UITask::pinSetupPopup() {
     headerButton(lv_obj_get_child(panel, 0), i18n::Join(LV_SYMBOL_TRASH " ", TR("Remove")), onPinRemove, 44, &l);
     lv_obj_set_style_text_color(l, lv_color_hex(theme::FAIL), 0);
   }
-  s_pin_setup = _nav_overlay;
-  lv_obj_add_event_cb(s_pin_setup, [](lv_event_t* e) { if (s_pin_setup == lv_event_get_current_target_obj(e)) s_pin_setup = nullptr; }, LV_EVENT_DELETE, NULL);
   pinPad(panel, true, 228, 116);
   lv_label_set_text(s_pin_msg, i18n::Join(TR("New PIN, 4 to 8 digits, then"), " " LV_SYMBOL_OK));
 }
