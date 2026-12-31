@@ -35,6 +35,9 @@ What changed since rc1. Everything new in 2.6 is in the [rc1 notes](https://gith
 - A compass steadied by the gyro, altitude from the barometer, and light sleep between packets on battery.
 - **Not tried yet**: a weather balloon, a glider, a paraglider or a walkie-talkie on the air, and the phone app over Bluetooth. If you have the board, please tell me how it goes.
 
+**New build: GAT562 30S T9**
+- The 30S with the 12-key pad: letters typed on the pad, Polish built in. No screenshots, BME680 or VL53L0X in this one. Thanks to @kocelll, who made and tested it (#97, #99).
+
 **Good to know**
 - **L2 and X2: install this version by hand.** Settings > Firmware update offers only final releases.
 

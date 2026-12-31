@@ -286,6 +286,15 @@ Settings › Display has a few settings of its own:
 The panel refreshes only when what it shows changes. Times are shown to the
 minute (no seconds counting up), and clock seconds are hidden by default.
 
+## GAT562 30S T9
+
+The GAT562 30S with the 12-key pad has a build of its own,
+`solo-<version>-GAT562-30S-T9.uf2`. In a text field press a key again for its
+next letter; with the menus in Polish the Polish letters are there too. The
+joystick moves the cursor, OK held sends. **DEL** deletes, and is Back outside a
+text; held for 2 seconds it is always Back. To make room for Polish, this build
+has no screenshots and doesn't read the BME680 and VL53L0X sensors.
+
 ## GAT562 Mesh Tracker Pro
 
 - **Buttons**: the five-way joystick moves and selects; the key marked

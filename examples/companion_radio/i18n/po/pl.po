@@ -1296,7 +1296,7 @@ msgstr "Radio – zaawansowane"
 #: examples/companion_radio/ui-lvgl/SosScreen.h:344
 #: examples/companion_radio/ui-new/SosScreen.h:195
 #: examples/companion_radio/ui-new/SosScreen.h:250
-#: examples/companion_radio/ui-new/UITask.cpp:1070
+#: examples/companion_radio/ui-new/UITask.cpp:1074
 msgid "SOS"
 msgstr "SOS"
 
@@ -3234,7 +3234,7 @@ msgstr "Ogłoszenia, logowania czekają %s"
 
 #: examples/companion_radio/ui-core/UiCore.h:907
 #: examples/companion_radio/ui-lvgl/UITask.cpp:761
-#: examples/companion_radio/ui-new/UITask.cpp:593
+#: examples/companion_radio/ui-new/UITask.cpp:597
 #, c-format
 msgid "SOS: %s"
 msgstr "SOS: %s"
@@ -4389,7 +4389,7 @@ msgid "Dismiss"
 msgstr "Wyłącz"
 
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:832
-#: examples/companion_radio/ui-new/UITask.cpp:367
+#: examples/companion_radio/ui-new/UITask.cpp:371
 #, c-format
 msgid "Snoozed: %d min"
 msgstr "Drzemka: %d min"
@@ -4867,7 +4867,7 @@ msgstr "Tam, gdzie teraz jesteś"
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:374
 #: examples/companion_radio/ui-lvgl/CoverageUpload.h:392
 #: examples/companion_radio/ui-lvgl/UITask.cpp:1209
-#: examples/companion_radio/ui-new/UITask.cpp:2468
+#: examples/companion_radio/ui-new/UITask.cpp:2501
 msgid "No GPS on this device"
 msgstr "To urządzenie nie ma GPS"
 
@@ -6905,7 +6905,7 @@ msgstr "Uśrednianie...  %d s  (%lu poz.)"
 #: examples/companion_radio/ui-lvgl/SosScreen.h:228
 #: examples/companion_radio/ui-new/NavView.h:39
 #: examples/companion_radio/ui-new/SosScreen.h:308
-#: examples/companion_radio/ui-new/UITask.cpp:2269
+#: examples/companion_radio/ui-new/UITask.cpp:2302
 #: examples/companion_radio/ui-new/WaypointsView.h:321
 #: examples/companion_radio/ui-new/WaypointsView.h:356
 msgid "No GPS fix"
@@ -9106,7 +9106,7 @@ msgstr "Lądowanie %s"
 
 #: examples/companion_radio/ui-lvgl/SosScreen.h:122
 #: examples/companion_radio/ui-lvgl/SosScreen.h:146
-#: examples/companion_radio/ui-new/UITask.cpp:396
+#: examples/companion_radio/ui-new/UITask.cpp:400
 msgid "SOS: no targets"
 msgstr "SOS: brak odbiorców"
 
@@ -9197,17 +9197,17 @@ msgstr "%s, teraz"
 
 #: examples/companion_radio/ui-lvgl/SosScreen.h:266
 #: examples/companion_radio/ui-lvgl/SosScreen.h:282
-#: examples/companion_radio/ui-new/UITask.cpp:415
+#: examples/companion_radio/ui-new/UITask.cpp:419
 msgid "SOS test ended"
 msgstr "Koniec próby SOS"
 
 #: examples/companion_radio/ui-lvgl/SosScreen.h:266
-#: examples/companion_radio/ui-new/UITask.cpp:416
+#: examples/companion_radio/ui-new/UITask.cpp:420
 msgid "SOS cancelled"
 msgstr "SOS anulowane"
 
 #: examples/companion_radio/ui-lvgl/SosScreen.h:269
-#: examples/companion_radio/ui-new/UITask.cpp:422
+#: examples/companion_radio/ui-new/UITask.cpp:426
 msgid "SOS test goes on"
 msgstr "Próba SOS trwa"
 
@@ -9220,7 +9220,7 @@ msgid "SOS goes on. Hold the side button to come back"
 msgstr "SOS trwa. Przytrzymaj boczny przycisk, by wrócić"
 
 #: examples/companion_radio/ui-lvgl/SosScreen.h:282
-#: examples/companion_radio/ui-new/UITask.cpp:416
+#: examples/companion_radio/ui-new/UITask.cpp:420
 msgid "SOS stopped"
 msgstr "SOS zatrzymane"
 
@@ -9617,23 +9617,23 @@ msgid "Low battery - shutting down"
 msgstr "Słaba bateria - wyłączam"
 
 #: examples/companion_radio/ui-lvgl/UITask.cpp:748
-#: examples/companion_radio/ui-new/UITask.cpp:579
+#: examples/companion_radio/ui-new/UITask.cpp:583
 msgid "Not saved: storage full"
 msgstr "Nie zapisano: brak miejsca"
 
 #: examples/companion_radio/ui-lvgl/UITask.cpp:757
-#: examples/companion_radio/ui-new/UITask.cpp:588
+#: examples/companion_radio/ui-new/UITask.cpp:592
 msgid "SOS test: no answer"
 msgstr "Próba SOS: bez odpowiedzi"
 
 #: examples/companion_radio/ui-lvgl/UITask.cpp:767
-#: examples/companion_radio/ui-new/UITask.cpp:600
+#: examples/companion_radio/ui-new/UITask.cpp:604
 #, c-format
 msgid "SOS over: %s"
 msgstr "Koniec SOS: %s"
 
 #: examples/companion_radio/ui-lvgl/UITask.cpp:780
-#: examples/companion_radio/ui-new/UITask.cpp:550
+#: examples/companion_radio/ui-new/UITask.cpp:554
 msgid "Live share ended"
 msgstr "Udostępnianie zakończone"
 
@@ -10485,56 +10485,56 @@ msgstr "Czekaj = nie (%lu s)"
 msgid "no data"
 msgstr "brak"
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:358
-#: examples/companion_radio/ui-new/KeyboardWidget.h:359
-#: examples/companion_radio/ui-new/KeyboardWidget.h:500
+#: examples/companion_radio/ui-new/KeyboardWidget.h:362
+#: examples/companion_radio/ui-new/KeyboardWidget.h:363
+#: examples/companion_radio/ui-new/KeyboardWidget.h:504
 msgid "Placeholder:"
 msgstr "Pole:"
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:621
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1029
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1039
+#: examples/companion_radio/ui-new/KeyboardWidget.h:625
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1061
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1071
 msgid "Fn+letter: accent"
 msgstr "Fn+litera: akcent"
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:942
+#: examples/companion_radio/ui-new/KeyboardWidget.h:974
 #, c-format
 msgid "%d left"
 msgstr "zostało %d"
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1006
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1095
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1038
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1127
 msgid "<> char  ^v word"
 msgstr "<> znak  ^v słowo"
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1008
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1040
 msgid "Tab: placeholders"
 msgstr "Tab: pola"
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1013
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1045
 #, c-format
 msgid "%s (Fn+Space)"
 msgstr "%s (Fn+Spacja)"
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1030
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1062
 msgid "Alt, Fn+letter: accent"
 msgstr "Alt, Fn+litera: akcent"
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1031
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1063
 #, c-format
 msgid "Alt: %s  Fn: accent"
 msgstr "Alt: %s  Fn: akcent"
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1045
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1077
 #, c-format
 msgid "FN: %s"
 msgstr "FN: %s"
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1398
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1439
 msgid "Hold:type 2s:back"
 msgstr "Trz:pisz 2s:wstecz"
 
-#: examples/companion_radio/ui-new/KeyboardWidget.h:1398
+#: examples/companion_radio/ui-new/KeyboardWidget.h:1439
 msgid "Hold:pick 2s:cancel"
 msgstr "Trz:wybór 2s:anuluj"
 
@@ -12266,118 +12266,118 @@ msgstr "start"
 msgid "No GPS / no trail"
 msgstr "Brak GPS / śladu"
 
-#: examples/companion_radio/ui-new/UITask.cpp:423
+#: examples/companion_radio/ui-new/UITask.cpp:427
 msgid "Hold 5 s: SOS view"
 msgstr "Trzymaj 5 s: SOS"
 
-#: examples/companion_radio/ui-new/UITask.cpp:423
+#: examples/companion_radio/ui-new/UITask.cpp:427
 msgid "Hold Back: SOS view"
 msgstr "Trzymaj Back: SOS"
 
-#: examples/companion_radio/ui-new/UITask.cpp:537
+#: examples/companion_radio/ui-new/UITask.cpp:541
 msgid "Click: snooze"
 msgstr "Klik: drzemka"
 
-#: examples/companion_radio/ui-new/UITask.cpp:537
+#: examples/companion_radio/ui-new/UITask.cpp:541
 msgid "Any key: snooze"
 msgstr "Klawisz: drzemka"
 
-#: examples/companion_radio/ui-new/UITask.cpp:538
+#: examples/companion_radio/ui-new/UITask.cpp:542
 msgid "Hold: stop"
 msgstr "Dłużej: wyłącz"
 
-#: examples/companion_radio/ui-new/UITask.cpp:538
+#: examples/companion_radio/ui-new/UITask.cpp:542
 msgid "Back: stop"
 msgstr "Back: wyłącz"
 
-#: examples/companion_radio/ui-new/UITask.cpp:964
+#: examples/companion_radio/ui-new/UITask.cpp:968
 #, c-format
 msgid "Msg: %.*s"
 msgstr "Wiad.: %.*s"
 
-#: examples/companion_radio/ui-new/UITask.cpp:1070
+#: examples/companion_radio/ui-new/UITask.cpp:1074
 msgid "TEST"
 msgstr "PRÓBA"
 
-#: examples/companion_radio/ui-new/UITask.cpp:1110
+#: examples/companion_radio/ui-new/UITask.cpp:1114
 msgid "PIN"
 msgstr "PIN"
 
-#: examples/companion_radio/ui-new/UITask.cpp:1142
-#: examples/companion_radio/ui-new/UITask.cpp:1157
+#: examples/companion_radio/ui-new/UITask.cpp:1146
+#: examples/companion_radio/ui-new/UITask.cpp:1161
 #, c-format
 msgid "Wait %lu s"
 msgstr "Czekaj %lu s"
 
-#: examples/companion_radio/ui-new/UITask.cpp:1158
+#: examples/companion_radio/ui-new/UITask.cpp:1162
 #, c-format
 msgid "Wrong PIN, %u left"
 msgstr "Zły PIN, zostało %u"
 
-#: examples/companion_radio/ui-new/UITask.cpp:1529
+#: examples/companion_radio/ui-new/UITask.cpp:1533
 msgid "Open a text field first"
 msgstr "Otwórz pole tekstowe"
 
-#: examples/companion_radio/ui-new/UITask.cpp:1882
+#: examples/companion_radio/ui-new/UITask.cpp:1915
 msgid "No GPS found. Power switch off, then on"
 msgstr "Brak GPS. Wyłącz i włącz zasilanie"
 
-#: examples/companion_radio/ui-new/UITask.cpp:1884
+#: examples/companion_radio/ui-new/UITask.cpp:1917
 msgid "No GPS found"
 msgstr "Nie znaleziono GPS"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2173
+#: examples/companion_radio/ui-new/UITask.cpp:2206
 msgid "Low Battery"
 msgstr "Słaba bateria"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2174
+#: examples/companion_radio/ui-new/UITask.cpp:2207
 msgid "Shutting down"
 msgstr "Wyłączanie"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2248
+#: examples/companion_radio/ui-new/UITask.cpp:2281
 msgid "Target set"
 msgstr "Cel ustawiony"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2271
+#: examples/companion_radio/ui-new/UITask.cpp:2304
 msgid "Position shared"
 msgstr "Pozycja udostępniona"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2283
-#: examples/companion_radio/ui-new/UITask.cpp:2288
+#: examples/companion_radio/ui-new/UITask.cpp:2316
+#: examples/companion_radio/ui-new/UITask.cpp:2321
 #: examples/companion_radio/ui-new/WaypointsView.h:87
 #: examples/companion_radio/ui-new/WaypointsView.h:109
 #: examples/companion_radio/ui-new/WaypointsView.h:322
 msgid "Waypoints full"
 msgstr "Punkty pełne"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2285
+#: examples/companion_radio/ui-new/UITask.cpp:2318
 msgid "Waypoint saved"
 msgstr "Punkt zapisany"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2467
+#: examples/companion_radio/ui-new/UITask.cpp:2500
 msgid "Looking for the GPS..."
 msgstr "Szukam GPS..."
 
-#: examples/companion_radio/ui-new/UITask.cpp:2473
+#: examples/companion_radio/ui-new/UITask.cpp:2506
 msgid "GPS: On"
 msgstr "GPS: włączony"
 
-#: examples/companion_radio/ui-new/UITask.cpp:2473
+#: examples/companion_radio/ui-new/UITask.cpp:2506
 msgid "GPS: Off"
 msgstr "GPS: wyłączony"
 
-#: examples/companion_radio/ui-new/UITask.cpp:3054
-#: examples/companion_radio/ui-new/UITask.cpp:3074
+#: examples/companion_radio/ui-new/UITask.cpp:3087
+#: examples/companion_radio/ui-new/UITask.cpp:3107
 msgid "Sound: Auto"
 msgstr "Dźwięk: auto"
 
-#: examples/companion_radio/ui-new/UITask.cpp:3054
-#: examples/companion_radio/ui-new/UITask.cpp:3074
+#: examples/companion_radio/ui-new/UITask.cpp:3087
+#: examples/companion_radio/ui-new/UITask.cpp:3107
 msgid "Sound: Off"
 msgstr "Dźwięk: wył."
 
-#: examples/companion_radio/ui-new/UITask.cpp:3054
-#: examples/companion_radio/ui-new/UITask.cpp:3074
+#: examples/companion_radio/ui-new/UITask.cpp:3087
+#: examples/companion_radio/ui-new/UITask.cpp:3107
 msgid "Sound: On"
 msgstr "Dźwięk: wł."
 
