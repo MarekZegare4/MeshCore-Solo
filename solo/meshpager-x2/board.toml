@@ -26,7 +26,7 @@ flags = ["UI_KEYS=1", "PIN_RETURN_KEY=0", "EXP_PIN_KEY_UP", "EXP_PIN_KEY_OK"]
 
 [input.side_button]
 status = "supported"
-part = "the side button, GPIO 9, high while pressed: lock, power menu, off"
+part = "the side button, GPIO 9, high while pressed: lock, SOS, with back the power menu"
 flags = ["UI_POWER_BUTTON=1", "PIN_POWER_BTN=9"]
 
 [input.touch]

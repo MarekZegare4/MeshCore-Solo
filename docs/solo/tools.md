@@ -228,6 +228,14 @@ red; hold the top button again, or tap **Send SOS** in the app, to come back.
 **Slide to stop** ends it. A received SOS shows as a short message at the bottom
 of the screen and on the map.
 
+### On the MeshPager X2
+
+**Hold the side button for 3 seconds**, with the screen off or locked too: a bar
+fills, and the countdown starts. Let go sooner and nothing happens; any button
+ends the countdown. While an SOS runs, holding the side button brings its view
+back. This works once **Side button** is on in the SOS settings and SOS has
+somebody to go to; until then holding it brings the menu with Power off.
+
 ## Bot
 
 **Tools › Bot** answers messages for you. It watches your direct messages, two

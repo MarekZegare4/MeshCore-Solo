@@ -244,7 +244,7 @@ msgstr ""
 #: examples/companion_radio/ui-core/SettingsSchema.h:612
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:467
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:487
-#: examples/companion_radio/ui-lvgl/SosScreen.h:359
+#: examples/companion_radio/ui-lvgl/SosScreen.h:367
 #: examples/companion_radio/ui-new/ClockToolsScreen.h:198
 #: examples/companion_radio/ui-new/SosScreen.h:42
 msgid "Repeat"
@@ -285,8 +285,8 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/BackupScreen.h:483
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:143
 #: examples/companion_radio/ui-lvgl/LvglPort.h:869
-#: examples/companion_radio/ui-lvgl/PowerMenu.h:83
-#: examples/companion_radio/ui-lvgl/PowerMenu.h:95
+#: examples/companion_radio/ui-lvgl/PowerMenu.h:124
+#: examples/companion_radio/ui-lvgl/PowerMenu.h:136
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:853
 #: examples/companion_radio/ui-new/SettingsScreen.h:513
 msgid "Restart"
@@ -329,7 +329,7 @@ msgstr ""
 #: examples/companion_radio/ui-core/SettingsSchema.h:674
 #: examples/companion_radio/ui-lvgl/ChatTabs.h:162
 #: examples/companion_radio/ui-lvgl/ChatTabs.h:163
-#: examples/companion_radio/ui-lvgl/SosScreen.h:348
+#: examples/companion_radio/ui-lvgl/SosScreen.h:356
 #: examples/companion_radio/ui-new/MessagesPick.h:18
 #: examples/companion_radio/ui-new/MessagesPick.h:90
 #: examples/companion_radio/ui-new/SettingsScreen.h:573
@@ -753,7 +753,7 @@ msgid "On the channel and in the room"
 msgstr ""
 
 #: examples/companion_radio/ui-core/BotConfig.h:176
-#: examples/companion_radio/ui-lvgl/SosScreen.h:428
+#: examples/companion_radio/ui-lvgl/SosScreen.h:436
 #: examples/companion_radio/ui-new/BotScreen.h:165
 #: examples/companion_radio/ui-new/ChannelsView.h:141
 #: examples/companion_radio/ui-new/ChannelsView.h:157
@@ -1288,8 +1288,8 @@ msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:59
 #: examples/companion_radio/ui-lvgl/HomeScreen.h:49
-#: examples/companion_radio/ui-lvgl/SosScreen.h:204
-#: examples/companion_radio/ui-lvgl/SosScreen.h:336
+#: examples/companion_radio/ui-lvgl/SosScreen.h:205
+#: examples/companion_radio/ui-lvgl/SosScreen.h:344
 #: examples/companion_radio/ui-new/SosScreen.h:195
 #: examples/companion_radio/ui-new/SosScreen.h:250
 #: examples/companion_radio/ui-new/UITask.cpp:1070
@@ -1412,22 +1412,22 @@ msgid "OTHER"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:71
-#: examples/companion_radio/ui-lvgl/SosScreen.h:340
+#: examples/companion_radio/ui-lvgl/SosScreen.h:348
 msgid "START"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:71
-#: examples/companion_radio/ui-lvgl/SosScreen.h:345
+#: examples/companion_radio/ui-lvgl/SosScreen.h:353
 msgid "SENT TO"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:71
-#: examples/companion_radio/ui-lvgl/SosScreen.h:358
+#: examples/companion_radio/ui-lvgl/SosScreen.h:366
 msgid "WHILE IT RUNS"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:71
-#: examples/companion_radio/ui-lvgl/SosScreen.h:367
+#: examples/companion_radio/ui-lvgl/SosScreen.h:375
 msgid "OTHERS' SOS"
 msgstr ""
 
@@ -2424,17 +2424,17 @@ msgid "Favourites only: a channel name can be faked"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:609
-#: examples/companion_radio/ui-lvgl/SosScreen.h:341
+#: examples/companion_radio/ui-lvgl/SosScreen.h:349
 msgid "Top button"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:609
-#: examples/companion_radio/ui-lvgl/SosScreen.h:341
+#: examples/companion_radio/ui-lvgl/SosScreen.h:349
 msgid "Hold 5 s for the SOS slider"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:611
-#: examples/companion_radio/ui-lvgl/SosScreen.h:342
+#: examples/companion_radio/ui-lvgl/SosScreen.h:350
 #: examples/companion_radio/ui-new/SosScreen.h:36
 msgid "Countdown"
 msgstr ""
@@ -2444,7 +2444,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/MapScreen.h:386
 #: examples/companion_radio/ui-lvgl/QuickPanel.h:378
 #: examples/companion_radio/ui-lvgl/QuickScreen.h:180
-#: examples/companion_radio/ui-lvgl/SosScreen.h:361
+#: examples/companion_radio/ui-lvgl/SosScreen.h:369
 #: examples/companion_radio/ui-new/NearbyScreen.h:1293
 #: examples/companion_radio/ui-new/SosScreen.h:43
 msgid "Advert"
@@ -2455,24 +2455,24 @@ msgid "With each send"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:614
-#: examples/companion_radio/ui-lvgl/SosScreen.h:363
+#: examples/companion_radio/ui-lvgl/SosScreen.h:371
 #: examples/companion_radio/ui-new/SosScreen.h:44
 msgid "Beep"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:614
-#: examples/companion_radio/ui-lvgl/SosScreen.h:363
+#: examples/companion_radio/ui-lvgl/SosScreen.h:371
 msgid "To be found by"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:615
-#: examples/companion_radio/ui-lvgl/SosScreen.h:368
+#: examples/companion_radio/ui-lvgl/SosScreen.h:376
 #: examples/companion_radio/ui-new/SosScreen.h:46
 msgid "Receive"
 msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:615
-#: examples/companion_radio/ui-lvgl/SosScreen.h:368
+#: examples/companion_radio/ui-lvgl/SosScreen.h:376
 msgid "Known: contacts, rooms, private channels"
 msgstr ""
 
@@ -3695,7 +3695,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/BackupScreen.h:447
 #: examples/companion_radio/ui-lvgl/SosScreen.h:139
-#: examples/companion_radio/ui-lvgl/SosScreen.h:177
+#: examples/companion_radio/ui-lvgl/SosScreen.h:178
 #: examples/companion_radio/ui-lvgl/StorageScreen.h:457
 #: examples/companion_radio/ui-new/HomeScreen.h:1902
 #: examples/companion_radio/ui-new/LiveShareScreen.h:140
@@ -3835,7 +3835,7 @@ msgid "Answer in room"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/BotScreen.h:304
-#: examples/companion_radio/ui-lvgl/SosScreen.h:425
+#: examples/companion_radio/ui-lvgl/SosScreen.h:433
 msgid "No channels."
 msgstr ""
 
@@ -4543,8 +4543,8 @@ msgstr ""
 
 #: examples/companion_radio/ui-lvgl/ConversationScreen.h:346
 #: examples/companion_radio/ui-lvgl/NodesView.h:346
-#: examples/companion_radio/ui-lvgl/SosScreen.h:356
-#: examples/companion_radio/ui-lvgl/SosScreen.h:403
+#: examples/companion_radio/ui-lvgl/SosScreen.h:364
+#: examples/companion_radio/ui-lvgl/SosScreen.h:411
 #: examples/companion_radio/ui-lvgl/ThreadView.h:191
 #: examples/companion_radio/ui-new/SosScreen.h:41
 #: examples/companion_radio/ui-new/SosScreen.h:169
@@ -4991,8 +4991,8 @@ msgid "Turns the device off. Messages and settings are kept; no messages arrive 
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/DeviceScreen.h:143
-#: examples/companion_radio/ui-lvgl/PowerMenu.h:82
-#: examples/companion_radio/ui-lvgl/PowerMenu.h:94
+#: examples/companion_radio/ui-lvgl/PowerMenu.h:123
+#: examples/companion_radio/ui-lvgl/PowerMenu.h:135
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:854
 #: examples/companion_radio/ui-new/HomeScreen.h:390
 msgid "Power off"
@@ -6186,7 +6186,7 @@ msgstr ""
 msgid "stop"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/KeyNav.h:988
+#: examples/companion_radio/ui-lvgl/KeyNav.h:989
 #: examples/companion_radio/ui-lvgl/UITask.cpp:475
 msgid "CLI rescue on the USB serial"
 msgstr ""
@@ -6842,7 +6842,7 @@ msgid "Averaging GPS...  %d s  (%lu fixes)"
 msgstr ""
 
 #: examples/companion_radio/ui-lvgl/NavMap.h:1035
-#: examples/companion_radio/ui-lvgl/SosScreen.h:227
+#: examples/companion_radio/ui-lvgl/SosScreen.h:228
 #: examples/companion_radio/ui-new/NavView.h:39
 #: examples/companion_radio/ui-new/SosScreen.h:308
 #: examples/companion_radio/ui-new/UITask.cpp:2269
@@ -7687,7 +7687,15 @@ msgstr ""
 msgid "A popup row"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/PowerMenu.h:107
+#: examples/companion_radio/ui-lvgl/PowerMenu.h:103
+msgid "Keep holding to send SOS"
+msgstr ""
+
+#: examples/companion_radio/ui-lvgl/PowerMenu.h:103
+msgid "To switch off, press back too"
+msgstr ""
+
+#: examples/companion_radio/ui-lvgl/PowerMenu.h:140
 msgid "Keep holding to switch off"
 msgstr ""
 
@@ -9038,150 +9046,150 @@ msgstr ""
 msgid "Hold OK for SOS"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:176
+#: examples/companion_radio/ui-lvgl/SosScreen.h:177
 msgid "slide to end"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:176
+#: examples/companion_radio/ui-lvgl/SosScreen.h:177
 msgid "Hold OK to end"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:176
+#: examples/companion_radio/ui-lvgl/SosScreen.h:177
 msgid "slide to stop"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:176
+#: examples/companion_radio/ui-lvgl/SosScreen.h:177
 msgid "Hold OK to stop"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:177
+#: examples/companion_radio/ui-lvgl/SosScreen.h:178
 msgid "Hide"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:187
+#: examples/companion_radio/ui-lvgl/SosScreen.h:188
 #: examples/companion_radio/ui-new/SosScreen.h:249
 msgid "SOS test in"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:187
+#: examples/companion_radio/ui-lvgl/SosScreen.h:188
 #: examples/companion_radio/ui-new/SosScreen.h:249
 msgid "SOS in"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:204
+#: examples/companion_radio/ui-lvgl/SosScreen.h:205
 #: examples/companion_radio/ui-new/NodeStatusView.h:28
 #: examples/companion_radio/ui-new/NodeStatusView.h:28
 #: examples/companion_radio/ui-new/SosScreen.h:281
 msgid "Answered"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:204
+#: examples/companion_radio/ui-lvgl/SosScreen.h:205
 #: examples/companion_radio/ui-new/SosScreen.h:250
 msgid "SOS test"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:213
+#: examples/companion_radio/ui-lvgl/SosScreen.h:214
 #, c-format
 msgid "%s, %u min ago"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:214
+#: examples/companion_radio/ui-lvgl/SosScreen.h:215
 #, c-format
 msgid "%s, now"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:256
-#: examples/companion_radio/ui-lvgl/SosScreen.h:274
+#: examples/companion_radio/ui-lvgl/SosScreen.h:266
+#: examples/companion_radio/ui-lvgl/SosScreen.h:282
 #: examples/companion_radio/ui-new/UITask.cpp:415
 msgid "SOS test ended"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:256
+#: examples/companion_radio/ui-lvgl/SosScreen.h:266
 #: examples/companion_radio/ui-new/UITask.cpp:416
 msgid "SOS cancelled"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:259
+#: examples/companion_radio/ui-lvgl/SosScreen.h:269
 #: examples/companion_radio/ui-new/UITask.cpp:422
 msgid "SOS test goes on"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:259
+#: examples/companion_radio/ui-lvgl/SosScreen.h:269
 msgid "SOS goes on. Hold the top button to come back"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:259
+#: examples/companion_radio/ui-lvgl/SosScreen.h:269
 msgid "SOS goes on. Hold the side button to come back"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:274
+#: examples/companion_radio/ui-lvgl/SosScreen.h:282
 #: examples/companion_radio/ui-new/UITask.cpp:416
 msgid "SOS stopped"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:341
+#: examples/companion_radio/ui-lvgl/SosScreen.h:349
 msgid "Side button"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:341
-msgid "SOS in its menu, beside Power off"
+#: examples/companion_radio/ui-lvgl/SosScreen.h:349
+msgid "Hold 3 s to send SOS"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:347
-#: examples/companion_radio/ui-lvgl/SosScreen.h:393
+#: examples/companion_radio/ui-lvgl/SosScreen.h:355
+#: examples/companion_radio/ui-lvgl/SosScreen.h:401
 #: examples/companion_radio/ui-new/SosScreen.h:76
 #, c-format
 msgid "%d on"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:353
+#: examples/companion_radio/ui-lvgl/SosScreen.h:361
 #, c-format
 msgid "Contact %d"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:356
+#: examples/companion_radio/ui-lvgl/SosScreen.h:364
 msgid "After the position, which always goes"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:361
+#: examples/companion_radio/ui-lvgl/SosScreen.h:369
 msgid "With each send, and each Repeat gap (5 min with it off)"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:365
-#: examples/companion_radio/ui-lvgl/SosScreen.h:403
+#: examples/companion_radio/ui-lvgl/SosScreen.h:373
+#: examples/companion_radio/ui-lvgl/SosScreen.h:411
 #: examples/companion_radio/ui-new/SosScreen.h:45
 #: examples/companion_radio/ui-new/SosScreen.h:169
 msgid "ACK word"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:365
+#: examples/companion_radio/ui-lvgl/SosScreen.h:373
 msgid "The reply that means received"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:371
+#: examples/companion_radio/ui-lvgl/SosScreen.h:379
 #: examples/companion_radio/ui-new/SosScreen.h:47
 msgid "Test SOS"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:372
+#: examples/companion_radio/ui-lvgl/SosScreen.h:380
 #: examples/companion_radio/ui-new/SosScreen.h:48
 msgid "Send SOS"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:407
+#: examples/companion_radio/ui-lvgl/SosScreen.h:415
 msgid "e.g. ACK"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:407
+#: examples/companion_radio/ui-lvgl/SosScreen.h:415
 msgid "{loc} {alt} {time} blood group 0+"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:415
+#: examples/companion_radio/ui-lvgl/SosScreen.h:423
 #: examples/companion_radio/ui-new/SosScreen.h:104
 msgid "SOS channels"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/SosScreen.h:415
+#: examples/companion_radio/ui-lvgl/SosScreen.h:423
 msgid "SOS contact"
 msgstr ""
 

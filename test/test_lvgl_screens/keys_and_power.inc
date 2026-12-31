@@ -426,22 +426,89 @@ TEST(LvglKeys, Screenshot) {
   });
 }
 
-TEST(LvglKeys, SosFromThePowerMenu) {
+// The side button held calls SOS with nothing else to press; with Return it is
+// the way to switch off.
+TEST(LvglKeysUi, SosByTheSideButton) {
   for (bool polish : { false, true }) {
-    with(polish ? "power sos pl" : "power sos", [&] {
+    const std::string pre = polish ? "x2-pl" : "x2";
+    const char* off = "Restart";   // of the power menu; the other view names Power off too
+    const char* keep = polish ? "Trzymaj dalej, by wysłać SOS" : "Keep holding to send SOS";
+    const char* in = polish ? "SOS za" : "SOS in";
+    with(polish ? "side sos pl" : "side sos", [&] {
       inPolish(polish);
-      cli("set sos on");
+      sim_keys_ui(1);
+      EXPECT_EQ(cli("set sos on"), "OK");
+      // Sent to nobody yet: the power menu.
       sim_power_button(1);
-      pass(3000, 20);
-      EXPECT_TRUE(there("SOS"));
-      whole();
-      shot(polish ? "x2-power-sos-pl" : "x2-power-sos");
+      pass(1300, 20);
+      EXPECT_TRUE(there(off));
+      EXPECT_FALSE(there(keep));
       sim_power_button(0);
       pass(300, 20);
-      key(RIGHT);
-      goTo("SOS");
-      key(OK);
-      EXPECT_FALSE(there(polish ? "Wyłącz" : "Power off"));
+      key(RETURN);
+      ASSERT_EQ(cli("set sos.channels Public"), "OK");
+
+      openScreen("settings");
+      sim_power_button(1);
+      pass(2200, 20);
+      EXPECT_TRUE(there(keep));
+      EXPECT_FALSE(there(off));
+      whole();
+      shot((pre + "-side-hold").c_str());
+      sim_power_button(0);
+      pass(500, 20);
+      EXPECT_FALSE(there(keep)) << "let go in time";
+      EXPECT_FALSE(there(in));
+      EXPECT_TRUE(lit());
+
+      power(3300);
+      EXPECT_TRUE(there(in)) << "nothing else to press";
+      shot((pre + "-side-count").c_str());
+      power(200);
+      EXPECT_FALSE(there(in)) << "a press ends it";
+      EXPECT_EQ(screen(), "settings");
+
+      // Return with it, and the screen off or locked.
+      power(200);
+      EXPECT_FALSE(lit());
+      power(3300);
+      EXPECT_TRUE(there(in));
+      key(RETURN);
+      EXPECT_FALSE(there(in));
+      key(OK, 1600);
+      EXPECT_FALSE(isLocked());
+      openScreen("settings");
+      for (bool first : { true, false }) {   // whichever goes down first
+        if (first) sim_keys(RETURN); else sim_power_button(1);
+        pass(first ? 100 : 1500, 20);
+        if (first) sim_power_button(1); else sim_keys(RETURN);
+        pass(1500, 20);
+        EXPECT_TRUE(there(off));
+        EXPECT_FALSE(there(keep));
+        if (first) { whole(); shot((pre + "-side-off").c_str()); }
+        sim_keys(0);
+        pass(100, 20);
+        sim_power_button(0);
+        pass(1000, 20);
+        EXPECT_TRUE(there(off)) << "it stays to be picked from";
+        EXPECT_FALSE(there(in));
+        key(RETURN);
+        EXPECT_FALSE(there(off));
+      }
+      EXPECT_EQ(filesIn("/screenshots"), 0);
+
+      // The red button of its settings, with the keys on it.
+      openScreen("sos");
+      shot((pre + "-sos-page").c_str());
+      goDownTo(polish ? "Wyślij SOS" : "Send SOS");
+      shot((pre + "-sos-page2").c_str());
+      lv_obj_t* b = litIn(lv_screen_active());
+      ASSERT_NE(b, nullptr);
+      const lv_color_t c = lv_obj_get_style_bg_color(b, LV_PART_MAIN);
+      EXPECT_GT(c.red, c.blue + 60) << "red, not grey";
+      shot((pre + "-sos-red").c_str());
+      key(UP);
+      shot((pre + "-sos-red-not").c_str());
     });
   }
 }

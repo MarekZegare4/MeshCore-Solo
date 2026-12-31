@@ -913,6 +913,7 @@ void UITask::pollKeys() {
   s_looked = false;
   const uint8_t held = keys(), down = held & ~s_keys, up = s_keys & ~held;
   s_keys = held;
+  powermenu::s_return_down = held & PAD_RETURN;
   if (_asleep || swallow) hintsPress(0, now);
   else hintsPress(held, now);
   if (_asleep) { hints(false); swallow = held != 0; if (s_pressing) { s_pressing = false; lvport::ledTouchUp(); } return; }   // a pocket's: only the power button wakes it

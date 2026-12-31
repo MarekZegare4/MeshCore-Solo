@@ -399,8 +399,11 @@ Experimental. No touch panel; seven buttons:
   by the screen's name, its own options. **OK** held goes straight to the options. Back held goes home.
   A key underlined in that line does more when held, and fills while it is.
   On the home screen's clock page, Down goes to the clock and OK opens it.
-- **Side button**: a short press turns the screen off and locks, 1 second
-  brings Power off, Restart and SOS, 5 seconds switches off. To unlock, hold OK.
+- **Side button**: a short press turns the screen off and locks. To unlock,
+  hold OK. **Held for 3 seconds it calls SOS**, see
+  [SOS](./tools.md#on-the-meshpager-x2). Held **together with back** it brings
+  Power off, Restart and SOS, and switches off after 5 seconds. Back held and
+  the side button pressed: a screenshot.
   The screen gone off by itself locks too, unless Settings › Display ›
   **Lock screen** is off.
 - **Writing**: a QWERTY grid the arrows move over. OK writes the letter, OK

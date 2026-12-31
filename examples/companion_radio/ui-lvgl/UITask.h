@@ -121,6 +121,7 @@ public:
   // The power button's menu (PowerMenu.h), the keys (KeyNav.h)
   void powerMenu();
   void powerMenuClose();
+  void powerSos();
   bool powerMenuOpen() const;
   void powerMenuPick(int tile);
   // The quick panel, pulled down from the status bar (QuickPanel.h)
@@ -758,6 +759,7 @@ private:
   void sosLive();
   void sosRefresh();
   void sosButtonHeld();
+  void sosStart();
   void pollPowerButton();
   void pollKeys();
   void mapKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now);   // MapKeys.h

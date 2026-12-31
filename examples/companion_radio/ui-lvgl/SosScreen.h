@@ -4,7 +4,7 @@
 // UiCore::sendSos); here: Home > SOS (the settings), and the view over
 // everything, the lock screen and a screen PIN too, on lv_layer_top:
 //  - the sheet: holding the top button 5 s (Top button on) or Send SOS brings a
-//    slider, like a phone's emergency slider: a button in a pocket mustn't start one;
+//    slider (a board with a power button counts down at once: PowerMenu.h), like a phone's emergency slider: a button in a pocket mustn't start one;
 //  - the countdown: big digits, Cancel; either button cancels too;
 //  - while it runs: how it's going, Hide, and a slider to stop it, so a pocket
 //    can't end a call for help. Hidden, the status bar and the title bar's
@@ -158,6 +158,7 @@ void UITask::sosLive() {
   s_counting = _core->sos.counting();
   s_until = millis() + VIEW_MS;
   s_next = 0;
+  if (s_counting) flexFill(s_view);
   s_title = sosText(s_view, "", THEME_FONT_LARGE, s_counting ? theme::TEXT : theme::FAIL);
   if (s_counting) {
     lv_obj_set_style_bg_color(s_view, lv_color_hex(theme::FAIL), 0);   // red throughout: the backlight blinks
@@ -246,6 +247,15 @@ void UITask::sosButtonHeld() {
   sosSheet();
 }
 
+// Straight to the countdown: a hold that can't be a pocket's doing (PowerMenu.h).
+void UITask::sosStart() {
+  flashlightClose();
+  quickPanelClose(false);
+  _core->startSos();
+  sosview::s_left = 0;
+  sosLive();
+}
+
 // Cancel / Hide, or either physical button: anything ends the sheet and the
 // countdown; after that it only hides the view.
 void UITask::sosButton() {
@@ -264,9 +274,7 @@ void UITask::sosPoll() {
   using namespace sosview;
   if (!s_slider || !slidePoll(s_slider, s_drag)) return;
   if (s_mode == SHEET) {
-    _core->startSos();
-    s_left = 0;
-    sosLive();
+    sosStart();
   } else {
     const bool trial = _core->sos.trial();
     _core->stopSos();
@@ -338,7 +346,7 @@ void UITask::buildSos() {
   if (!p) return;
   lv_obj_t* list = scrollList(body);
   lv_obj_t* g = group(list, TR("START"));   // how it begins
-  switchRow(g, byInput(TR("Top button"), TR("Side button")), byInput(TR("Hold 5 s for the SOS slider"), TR("SOS in its menu, beside Power off")), &p->sos_enabled);
+  switchRow(g, byInput(TR("Top button"), TR("Side button")), byInput(TR("Hold 5 s for the SOS slider"), TR("Hold 3 s to send SOS")), &p->sos_enabled);
   lv_obj_t* seg = segmented(settingRow(g, TR("Countdown"), nullptr), COUNTDOWNS, p->sos_countdown_idx, 170, 32);
   lv_obj_add_event_cb(seg, onSosSeg, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)P_COUNTDOWN);
 

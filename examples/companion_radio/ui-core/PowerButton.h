@@ -2,8 +2,8 @@
 #include <stdint.h>
 
 // A phone's power button: a short press turns the screen off (and locks it)
-// or on, held for a second it brings the power menu, held on it switches the
-// device off, whatever the menu is doing.
+// or on, held for a second it is MENU, held on it is OFF. What a hold brings,
+// SOS or the power menu, is the screen's business (ui-lvgl/PowerMenu.h).
 //
 // The press that started the device isn't one of these: nothing counts until
 // the button has been up once.
@@ -46,6 +46,7 @@ public:
   }
 
   bool held() const { return _down && _armed; }
+  uint32_t heldMs(uint32_t now) const { return held() ? now - _since : 0; }
   // How far a hold past the menu is on its way to OFF, 0-100.
   int offPercent(uint32_t now) const {
     if (!held() || now - _since < MENU_MS) return 0;

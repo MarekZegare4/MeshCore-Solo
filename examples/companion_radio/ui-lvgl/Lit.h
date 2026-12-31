@@ -3,7 +3,7 @@
 // thing itself lies on a lighter grey (theme::LIT), with no frame round it and
 // its text and icons as they are. The accent stays for values and what is on.
 //
-//   FULL  a row, a button, a tile, a key of a keyboard
+//   FULL  a row, a button, a tile, a key of a keyboard; a red button stays red, lighter
 //   SOFT  what draws its own content (a chart, a bubble, a wheel not being
 //         turned yet): the same grey under it
 //   NONE  as big as the page: the line at the bottom says what OK does
@@ -27,6 +27,7 @@ static int s_btn = -1;
 static Level s_level = NONE;
 static uint32_t s_made_for = 0;    // the grey the styles were made with
 static uint32_t s_item_was = 0;    // a segmented()'s own color of the others, given back after
+static lv_style_t s_own;           // a button with a colour of its own: more of the same, not the grey
 static lv_style_t s_box, s_round, s_soft, s_in, s_track, s_key, s_plain, s_line;
 
 static bool s_slow = false;        // notes fold and unfold in sight (stand(), KeyNav.h)
@@ -61,7 +62,7 @@ static void noteHide(lv_obj_t* o) {
 
 static void styles() {
   if (s_made_for == theme::LIT) return;
-  if (!s_made_for) for (lv_style_t* s : { &s_box, &s_round, &s_soft, &s_in, &s_track, &s_key, &s_plain, &s_line }) lv_style_init(s);
+  if (!s_made_for) for (lv_style_t* s : { &s_box, &s_own, &s_round, &s_soft, &s_in, &s_track, &s_key, &s_plain, &s_line }) lv_style_init(s);
   s_made_for = theme::LIT;
   const lv_color_t lit = lv_color_hex(theme::LIT);
   for (lv_style_t* s : { &s_box, &s_soft, &s_key }) {
@@ -96,6 +97,15 @@ static bool surface(lv_obj_t* o) {
   return c == theme::BG || c == theme::SURFACE || c == theme::SURFACE_2;
 }
 
+// Its colour, when it has one that says something (red: this one alarms or
+// deletes): grey, it was gone.
+static bool ownColour(lv_obj_t* o, uint32_t& c) {
+  if (lv_obj_get_style_bg_opa(o, LV_PART_MAIN) < LV_OPA_COVER) return false;
+  c = lv_color_to_u32(lv_obj_get_style_bg_color(o, LV_PART_MAIN)) & 0xFFFFFF;
+  const int r = c >> 16, g = c >> 8 & 255, b = c & 255;
+  return LV_MAX3(r, g, b) - LV_MIN3(r, g, b) > 90;
+}
+
 static void dress(lv_obj_t* o, bool root) {
   if (!lv_obj_has_state(o, STATE)) {
     if (s_level == SOFT) { if (root) put(o, &s_soft); }
@@ -104,7 +114,12 @@ static void dress(lv_obj_t* o, bool root) {
       else if (lv_obj_has_class(o, &lv_bar_class) || lv_obj_has_class(o, &lv_slider_class) || lv_obj_has_class(o, &lv_switch_class)) put(o, &s_track);
       else if (lv_obj_check_type(o, &lv_buttonmatrix_class)) segLit(o, true);
       else if (lv_obj_has_class(o, &lv_image_class)) put(o, &s_plain);
-      else if (root) { if (!lv_obj_get_style_radius(o, LV_PART_MAIN)) put(o, &s_round); put(o, &s_box); }
+      else if (root) { if (!lv_obj_get_style_radius(o, LV_PART_MAIN)) put(o, &s_round);
+        uint32_t c;
+        const bool own = ownColour(o, c);
+        put(o, &s_box);
+        if (own) { lv_style_set_bg_color(&s_own, lv_color_hex(theme::mix(theme::TEXT, c, 16))); put(o, &s_own); }
+      }
       else if (surface(o)) put(o, &s_in);
     }
     lv_obj_add_state(o, STATE);
@@ -117,7 +132,7 @@ static void undress(lv_obj_t* o) {
   if (lv_obj_has_state(o, STATE)) {
     lv_obj_remove_state(o, STATE);
     if (s_level == FULL && lv_obj_check_type(o, &lv_buttonmatrix_class)) segLit(o, false);
-    for (lv_style_t* s : { &s_box, &s_round, &s_soft, &s_in, &s_track, &s_plain }) lv_obj_remove_style(o, s, LV_PART_ANY | LV_STATE_ANY);
+    for (lv_style_t* s : { &s_box, &s_own, &s_round, &s_soft, &s_in, &s_track, &s_plain }) lv_obj_remove_style(o, s, LV_PART_ANY | LV_STATE_ANY);
   }
   if (lv_obj_check_type(o, &lv_label_class) && lv_obj_get_user_flag(o, FLAG_NOTE)) noteHide(o);
   for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) undress(lv_obj_get_child(o, i));
