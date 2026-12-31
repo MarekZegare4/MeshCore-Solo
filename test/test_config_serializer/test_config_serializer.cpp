@@ -324,6 +324,9 @@ class TestUint32Struct : public ConfigSerializer {
     uint32_t a = 0, b = 0, c = 0, d = 0, e = 0;
 };
 
+// Verifies full uint32_t range (specifically guarding 32-bit ILP32/LLP64 hosts
+// where atol() clamps >= 0x80000000 to 0x7FFFFFFF) plus base-10, empty, and
+// overflow-clamp parity across 32-bit and 64-bit builds.
 TEST(ConfigSerializer, SaveAndLoad_Uint32HighBit) {
     MockPrintStream out;
     TestUint32Struct src;
@@ -342,12 +345,37 @@ TEST(ConfigSerializer, SaveAndLoad_Uint32HighBit) {
 
     MockInputStream in(serialized);
     TestUint32Struct dst;
+    dst.a = 1u;
     ASSERT_TRUE(dst.loadSerial(in));
     EXPECT_EQ(src.a, dst.a);
     EXPECT_EQ(src.b, dst.b);
     EXPECT_EQ(src.c, dst.c);
     EXPECT_EQ(src.d, dst.d);
     EXPECT_EQ(src.e, dst.e);
+
+    // Base-10 ("010" != octal 8), empty token -> 0, > UINT32_MAX clamps to UINT32_MAX,
+    // and negative tokens clamp to 0 identically on 32-bit and 64-bit hosts.
+    MockInputStream edge("{a:010,b:\"\",c:4294967296,d:99999999999,e:-5}");
+    TestUint32Struct edst;
+    edst.b = 99u;
+    edst.e = 99u;
+    ASSERT_TRUE(edst.loadSerial(edge));
+    EXPECT_EQ(edst.a, 10u);
+    EXPECT_EQ(edst.b, 0u);
+    EXPECT_EQ(edst.c, 0xFFFFFFFFu);
+    EXPECT_EQ(edst.d, 0xFFFFFFFFu);
+    EXPECT_EQ(edst.e, 0u);
+
+    // Quoted leading-whitespace negative tokens also clamp to 0.
+    MockInputStream ws_neg("{a:\"\\n-5\",b:\" -7\",c:\"\\r-1\",d:\"\t-9\",e:\"4294967295\"}");
+    TestUint32Struct wdst;
+    wdst.a = wdst.b = wdst.c = wdst.d = 123u;
+    ASSERT_TRUE(wdst.loadSerial(ws_neg));
+    EXPECT_EQ(wdst.a, 0u);
+    EXPECT_EQ(wdst.b, 0u);
+    EXPECT_EQ(wdst.c, 0u);
+    EXPECT_EQ(wdst.d, 0u);
+    EXPECT_EQ(wdst.e, 0xFFFFFFFFu);
 }
 
 // ── main ───────────────────────────────────────────────────────
