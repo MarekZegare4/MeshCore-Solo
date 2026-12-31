@@ -837,7 +837,7 @@ static lv_obj_t* settingRow(lv_obj_t* parent, const char* text, const char* hint
   if (hint) {
     lv_obj_t* h = label(row, hint, THEME_FONT_SMALL, theme::TEXT_MUTED);
     lv_label_set_long_mode(h, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_size(h, hint_w, 18);   // fixed height: cut, don't wrap onto the label -- the font's whole line, or the tails of y and g are cut
+    lv_obj_set_size(h, hint_w, lv_font_get_line_height(THEME_FONT_SMALL));   // fixed height: cut, don't wrap onto the label -- the font's whole line, or the tails of y and g are cut
     lv_obj_align(h, LV_ALIGN_BOTTOM_LEFT, theme::PAD, -4);
   }
   return row;
