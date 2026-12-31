@@ -12,7 +12,9 @@
 //
 // The look is a style of a state no widget uses, put on the thing and what is
 // in it while it is lit and taken off after, so whatever a screen sets of its
-// own stays under it.
+// own stays under it. The state changes while the look isn't on: the theme's
+// buttons fade from one state's look to the next, the old place still lit
+// behind the new one.
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp before KeyNav.h.
 
@@ -108,6 +110,7 @@ static bool ownColour(lv_obj_t* o, uint32_t& c) {
 
 static void dress(lv_obj_t* o, bool root) {
   if (!lv_obj_has_state(o, STATE)) {
+    lv_obj_add_state(o, STATE);
     if (s_level == SOFT) { if (root) put(o, &s_soft); }
     else if (s_level == FULL) {
       if (lv_obj_check_type(o, &lv_label_class)) { if (root) { put(o, &s_box); put(o, &s_round); } }
@@ -122,7 +125,6 @@ static void dress(lv_obj_t* o, bool root) {
       }
       else if (surface(o)) put(o, &s_in);
     }
-    lv_obj_add_state(o, STATE);
   }
   if (s_level == FULL && lv_obj_check_type(o, &lv_label_class) && lv_obj_get_user_flag(o, FLAG_NOTE)) noteShow(o);
   if (s_level != FULL) return;
@@ -130,9 +132,9 @@ static void dress(lv_obj_t* o, bool root) {
 }
 static void undress(lv_obj_t* o) {
   if (lv_obj_has_state(o, STATE)) {
-    lv_obj_remove_state(o, STATE);
     if (s_level == FULL && lv_obj_check_type(o, &lv_buttonmatrix_class)) segLit(o, false);
     for (lv_style_t* s : { &s_box, &s_own, &s_round, &s_soft, &s_in, &s_track, &s_plain }) lv_obj_remove_style(o, s, LV_PART_ANY | LV_STATE_ANY);
+    lv_obj_remove_state(o, STATE);
   }
   if (lv_obj_check_type(o, &lv_label_class) && lv_obj_get_user_flag(o, FLAG_NOTE)) noteHide(o);
   for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) undress(lv_obj_get_child(o, i));
@@ -155,13 +157,13 @@ static void under(lv_obj_t* n) {
   if (n == s_under) return;
   if (s_under) {
     lv_obj_remove_event_cb(s_under, onUnderDeleted);
-    lv_obj_remove_state(s_under, UNDER);
     lv_obj_remove_style(s_under, &s_line, theme::partState(LV_PART_MAIN, UNDER));
+    lv_obj_remove_state(s_under, UNDER);
   }
   s_under = n;
   if (!n) return;
-  lv_obj_add_style(n, &s_line, theme::partState(LV_PART_MAIN, UNDER));
   lv_obj_add_state(n, UNDER);
+  lv_obj_add_style(n, &s_line, theme::partState(LV_PART_MAIN, UNDER));
   lv_obj_add_event_cb(n, onUnderDeleted, LV_EVENT_DELETE, NULL);
 }
 
@@ -172,9 +174,9 @@ static void off() {
   s_obj = nullptr;
   lv_obj_remove_event_cb(o, onDeleted);
   if (s_btn >= 0) {
-    lv_obj_remove_state(o, ITEM);
     lv_obj_remove_style(o, &s_key, theme::partState(LV_PART_ITEMS, ITEM));
     lv_obj_remove_style(o, &s_plain, theme::partState(LV_PART_MAIN, ITEM));
+    lv_obj_remove_state(o, ITEM);
   } else undress(o);
 }
 
@@ -188,9 +190,9 @@ static void at(lv_obj_t* o, int btn, Level level) {
     s_btn = btn;
     lv_obj_add_event_cb(o, onDeleted, LV_EVENT_DELETE, NULL);
     if (btn >= 0) {
+      lv_obj_add_state(o, ITEM);
       lv_obj_add_style(o, &s_key, theme::partState(LV_PART_ITEMS, ITEM));
       lv_obj_add_style(o, &s_plain, theme::partState(LV_PART_MAIN, ITEM));
-      lv_obj_add_state(o, ITEM);
     }
   }
   s_btn = btn;
