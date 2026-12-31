@@ -2965,7 +2965,9 @@ void MyMesh::handleCmdFrame(size_t len) {
     }
     _serial->writeFrame(out_frame, i);
   } else if (cmd_frame[0] == CMD_RUN_CLI_COMMAND && len >= 3) {   // v14+, MyMeshCli.h
-    if (memchr(&cmd_frame[1], 0, len - 1) != nullptr) {
+    if (memchr(&cmd_frame[1], 0, len - 1) != nullptr ||
+        memchr(&cmd_frame[1], '\r', len - 1) != nullptr ||
+        memchr(&cmd_frame[1], '\n', len - 1) != nullptr) {
       out_frame[0] = RESP_CODE_CLI_REPLY;
       snprintf((char*)&out_frame[1], MAX_FRAME_SIZE - 1, "Error, invalid character");
       _serial->writeFrame(out_frame, 1 + strlen((char*)&out_frame[1]));

@@ -128,6 +128,8 @@ inline const char* skip(const char* p, const char* e, int depth = 0) {
     if (p < e && *p == close) return p + 1;
     while (p < e) {
       if (c == '{') {
+        p = ws(p, e);
+        if (p >= e || *p != '"') return nullptr;
         p = skip(p, e, depth + 1);   // the key
         if (!p) return nullptr;
         p = ws(p, e);
@@ -259,7 +261,7 @@ public:
     b[n] = '\0';
     char* end = nullptr;
     const double v = strtod(b, &end);
-    return (end == b || *end) ? fallback : v;
+    return (end == b || *end || !isfinite(v)) ? fallback : v;
   }
   bool isFiniteNumber() const {
     return kind() == NUMBER && isfinite(num(NAN));
@@ -337,7 +339,10 @@ private:
         o++; p++;
         continue;
       }
-      if (++p >= _e) break;
+      if (++p >= _e) {
+        if (reject_nul) { if (cap) out[0] = '\0'; return -1; }
+        break;
+      }
       const char c = *p++;
       if (reject_nul && c == '\0') { if (cap) out[0] = '\0'; return -1; }
       switch (c) {
@@ -348,7 +353,10 @@ private:
         case 'f': putUtf8('\f', out, cap, o); break;
         case 'u': {
           int cp = hex4(p, _e);
-          if (cp < 0) break;
+          if (cp < 0) {
+            if (reject_nul) { if (cap) out[0] = '\0'; return -1; }
+            break;
+          }
           p += 4;
           if (cp == 0 && reject_nul) { if (cap) out[0] = '\0'; return -1; }
           if (cp >= 0xD800 && cp < 0xDC00 && _e - p >= 6 && p[0] == '\\' && p[1] == 'u') {
@@ -366,6 +374,7 @@ private:
         default: putUtf8((unsigned char)c, out, cap, o); break;   // \" \\ \/
       }
     }
+    if (reject_nul && (p >= _e || *p != '"')) { if (cap) out[0] = '\0'; return -1; }
     if (cap) out[o < cap ? o : cap - 1] = '\0';
     return (long)o;
   }

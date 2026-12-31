@@ -736,6 +736,137 @@ TEST(Backup, HostileRestoreValidationAndJsonBounds) {
         clr3[0] = 32; clr3[1] = 3;
         ASSERT_EQ(ask(clr3), Frame{ RESP_OK });
       }
+
+      // Sibling CLI numeric guards, CR/LF wire-frame guard, JsonText strictness,
+      // route/trail geo bounds, waypoint whitespace/ordering, atomic list updates,
+      // WiFi/room-key/snprintf validation, and non-object encrypted headers.
+      {
+        const std::string saved_pin = get("pin");
+        const std::string saved_alarm = get("alarm.time");
+        ASSERT_EQ(cli("set pin 654321"), "> pin is now 654321");
+        ASSERT_EQ(cli("set alarm.time 07:30"), "OK");
+        const int wpts_before = waypoints();
+        ASSERT_GE(wpts_before, 0);
+        for (const char* bad_cli : {
+               "set pin 4294967296",
+               "set pin 4295090752",
+               "set pin -1",
+               "set pin +123456",
+               "set pin  123456",
+               "set alarm.time :30",
+               "set alarm.time 7:",
+               "set alarm.time :",
+               "set alarm.time +7:30",
+               "set alarm.time 7: 30",
+               "set wpt.1 50.1,nan Boom",
+               "set wpt.1 nan,20.0 Boom",
+               "set wpt.1 50.1,inf Boom",
+               "set melody.1 120ab",
+               "set melody.1 120 +1",
+               "set melody.1 120 -0",
+               "set melody.1 120  1",
+             }) {
+          const std::string rep_s = cli(bad_cli);
+          EXPECT_NE(rep_s.rfind("OK", 0), 0u) << bad_cli << " -> " << rep_s;
+          EXPECT_NE(rep_s.rfind("> ", 0), 0u) << bad_cli << " -> " << rep_s;
+        }
+        EXPECT_EQ(get("pin"), "654321");
+        EXPECT_EQ(get("alarm.time"), "07:30");
+        EXPECT_EQ(waypoints(), wpts_before);
+        EXPECT_EQ(get("melody.1").rfind("90 ", 0), 0u);
+        ASSERT_EQ(cli(saved_pin.rfind("0 ", 0) == 0 ? "set pin 0" : ("set pin " + saved_pin).c_str()).rfind("> ", 0), 0u);
+        ASSERT_EQ(cli(("set alarm.time " + saved_alarm).c_str()), "OK");
+
+        // Raw CMD_RUN_CLI_COMMAND rejects embedded CR and LF in addition to NUL.
+        for (const char bad_ch : { '\r', '\n' }) {
+          Frame f{ CMD_RUN_CLI };
+          std::string payload = std::string("set name a") + bad_ch + "b";
+          f.insert(f.end(), payload.begin(), payload.end());
+          const Frame rep_f = ask(f);
+          ASSERT_GE(rep_f.size(), 2u);
+          EXPECT_EQ(rep_f[0], 29 /* RESP_CODE_CLI_REPLY */);
+          EXPECT_NE(std::string((const char*)rep_f.data() + 1, rep_f.size() - 1).find("Error"), std::string::npos);
+        }
+
+        // JsonText strictness: overflow num() returns fallback (not +inf),
+        // malformed \u escapes fail strClean(), and non-string object keys fail parse().
+        const char* inf_doc = R"({"v":1e400})";
+        EXPECT_DOUBLE_EQ(jsonr::parse(inf_doc, strlen(inf_doc))["v"].num(999.0), 999.0);
+        for (const char* bad_u : { R"({"s":"\uZZZZ"})", R"({"s":"\u00"})", R"({"s":"\u"})" }) {
+          char out_s[32];
+          jsonr::Value v = jsonr::parse(bad_u, strlen(bad_u));
+          ASSERT_TRUE(v.isObject()) << bad_u;
+          EXPECT_EQ(v["s"].strClean(out_s, sizeof(out_s)), -1) << bad_u;
+        }
+        EXPECT_FALSE(jsonr::parse("{1:2}", 5).ok());
+
+        // Non-object or empty-object "encrypted" field is rejected as DAMAGED (matches config.py).
+        for (const char* bad_enc : {
+               R"({"format":"meshcore-solo-config","version":2,"encrypted":true})",
+               R"({"format":"meshcore-solo-config","version":2,"encrypted":"oops"})",
+               R"({"format":"meshcore-solo-config","version":2,"encrypted":{}})",
+               R"({"format":"meshcore-solo-config","version":2,"encrypted":0})",
+             }) {
+          bkfile::Header hdr;
+          EXPECT_EQ(bkfile::peek(bad_enc, strlen(bad_enc), hdr), bkfile::DAMAGED) << bad_enc;
+          std::string copy_null(bad_enc);
+          char* ip = nullptr;
+          size_t il = 0;
+          EXPECT_EQ(bkfile::open(&copy_null[0], copy_null.size(), nullptr, ip, il), bkfile::DAMAGED) << bad_enc;
+          std::string copy(bad_enc);
+          EXPECT_EQ(bkfile::open(&copy[0], copy.size(), "pw", ip, il), bkfile::DAMAGED) << bad_enc;
+        }
+
+        // Out-of-bounds geographic coordinates in routes and trails are rejected.
+        for (const char* geo_doc : {
+               R"({"format":"meshcore-solo-config","version":2,"routes":[{"name":"BadGeo","flags":0,"points":[[95000000,20000000,100],[50000100,20000100,100]]}]})",
+               R"({"format":"meshcore-solo-config","version":2,"routes":[{"name":"BadLon","flags":0,"points":[[50000000,-181000000,100],[50000100,20000100,100]]}]})",
+               R"({"format":"meshcore-solo-config","version":2,"trails":[{"secs":10,"points":[[91000000,20000000,1,100,1]]}]})",
+               R"({"format":"meshcore-solo-config","version":2,"trails":[{"secs":10,"points":[[50000000,185000000,1,100,1]]}]})",
+             }) {
+          r = restore(geo_doc);
+          EXPECT_GE(r.bad, 1) << geo_doc;
+        }
+
+        // Waypoints: corrupt name is rejected even when coords already exist;
+        // whitespace-only name falls back to WP<n>.
+        const int wp_n = waypoints();
+        ASSERT_EQ(cli("set wpt." + std::to_string(wp_n + 1) + " 50.250000,19.750000 KeepWP"), "OK");
+        r = restore(R"({"format":"meshcore-solo-config","version":2,"waypoints":[{"lat":50.25,"lon":19.75,"name":null}]})");
+        EXPECT_EQ(r.bad, 1);
+        r = restore(R"({"format":"meshcore-solo-config","version":2,"waypoints":[{"lat":50.26,"lon":19.76,"name":"  \t\n  "}]})");
+        EXPECT_EQ(r.bad, 0);
+        EXPECT_EQ(get("wpt." + std::to_string(wp_n + 2)), "50.260000,19.760000 WP" + std::to_string(wp_n + 2));
+        ASSERT_EQ(cli("set wpt." + std::to_string(wp_n + 2)), "OK");
+        ASSERT_EQ(cli("set wpt." + std::to_string(wp_n + 1)), "OK");
+
+        // Scopes pre-validation (* / >23B / >8 entries) and bitmask list add-before-remove
+        // preserve existing entries when any wanted entry is invalid.
+        ASSERT_EQ(cli("set scopes hills"), "OK");
+        const std::string allowed_keep2 = get("bot.ch1.allowed");
+        for (const char* bad_list_doc : {
+               R"({"format":"meshcore-solo-config","version":2,"scopes":{"list":["*"]}})",
+               R"({"format":"meshcore-solo-config","version":2,"scopes":{"list":["123456789012345678901234"]}})",
+               R"({"format":"meshcore-solo-config","version":2,"scopes":{"list":["s1","s2","s3","s4","s5","s6","s7","s8","s9"]}})",
+             }) {
+          r = restore(bad_list_doc);
+          EXPECT_GE(r.bad, 1) << bad_list_doc;
+          EXPECT_EQ(get("scopes"), "hills") << bad_list_doc;
+        }
+        r = restore(R"({"format":"meshcore-solo-config","version":2,"settings":{"bot.ch1.allowed":["not_a_real_cmd"]}})");
+        EXPECT_GE(r.bad, 1);
+        EXPECT_EQ(get("bot.ch1.allowed"), allowed_keep2);
+        ASSERT_EQ(cli("set scopes none"), "OK");
+
+        // WiFi overlong SSID/pass, room key trailing non-hex, and >200B command truncation.
+        r = restore(R"({"format":"meshcore-solo-config","version":2,)"
+                    R"("wifi":[{"ssid":"123456789012345678901234567890123","pass":"ok"},)"
+                    R"({"ssid":"ok","pass":"12345678901234567890123456789012345678901234567890123456789012345"}],)"
+                    R"("rooms":[{"key":"03414243GARBAGE","pass":"pw"}],)"
+                    R"("messages":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]})");
+        EXPECT_GE(r.bad, 4);
+      }
+
       ASSERT_EQ(cli(("set tx " + saved_tx).c_str()), "OK");
       ASSERT_EQ(cli(("set agc.reset.interval " + saved_agc).c_str()).rfind("OK", 0), 0u);
       ASSERT_EQ(cli(("set txdelay " + saved_txd).c_str()), "OK");

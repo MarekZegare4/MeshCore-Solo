@@ -1508,19 +1508,28 @@ class BackupValidation(unittest.TestCase):
             def run(self, cmd):
                 companion.cli_frame(cmd)
                 if cmd.startswith("keys"):
-                    return "display.off units.imperial"
+                    return "display.off units.imperial bot.ch1.allowed contacts.favourite"
+                if cmd in ("opts bot.ch1.allowed", "opts contacts.favourite"):
+                    return "> Bot/CH1|Allowed|#list"
                 if cmd.startswith("opts "):
-                    return "> on|off"
+                    return "> Display/Main|Lbl|on|on|off"
                 if not cmd.startswith("get "):
                     self.sent.append(cmd)
                 return "Error"
             def get(self, cmd):
                 if cmd == "wpts":
                     return "0/32"
+                if cmd == "get scopes":
+                    return "hills"
+                if cmd == "get contacts.favourite":
+                    return "Alice"
+                if cmd == "get bot.ch1.allowed":
+                    return "ping"
                 return ""
             def put(self, cmd):
                 companion.cli_frame(cmd)
                 self.sent.append(cmd)
+                raise companion.DeviceError("refused", code=1)
         class SafeHostileDev:
             def __init__(self):
                 self.asked = 0
@@ -1547,7 +1556,7 @@ class BackupValidation(unittest.TestCase):
                 "channels": [{"idx": val, "name": val, "secret": val}],
                 "contacts": [val],
                 "scopes": {"list": [val], "default": val, "channels": {"0": val}},
-                "settings": {"units.imperial": val, "display.off": val},
+                "settings": {"units.imperial": val, "display.off": val, "bot.ch1.allowed": [val]},
                 "home": {"pages": [val]},
                 "messages": [val],
                 "melodies": {"1": {"bpm": val, "notes": val}},
@@ -1577,12 +1586,28 @@ class BackupValidation(unittest.TestCase):
             for _, fn in steps2:
                 fn()
             self.assertEqual(tally2["ok"], 0, f"Hostile container {val_lbl} unexpectedly succeeded: {tally2}")
+            self.assertGreater(tally2["bad"], 0, f"Hostile container {val_lbl} produced zero refusals: {tally2}")
             self.assertIsNone(config.unseal(
                 {"format": "meshcore-solo-config", "sealed": True, "kdf": val, "cipher": val, "data": val}, "pw"
             ))
+            # Provide valid algorithm headers so hostile iterations/salt/iv/data actually reach inner checks.
+            b64_16 = base64.b64encode(b"x" * 16).decode()
+            b64_12 = base64.b64encode(b"x" * 12).decode()
             self.assertIsNone(config.unseal(
-                {"format": "meshcore-solo-config", "sealed": True,
-                 "kdf": {"iterations": val, "salt": val}, "cipher": {"iv": val}, "data": val}, "pw"
+                {"kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": val, "salt": b64_16},
+                 "cipher": {"name": "AES-GCM", "iv": b64_12}, "data": b64_16}, "pw"
+            ))
+            self.assertIsNone(config.unseal(
+                {"kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": 1, "salt": val},
+                 "cipher": {"name": "AES-GCM", "iv": b64_12}, "data": b64_16}, "pw"
+            ))
+            self.assertIsNone(config.unseal(
+                {"kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": 1, "salt": b64_16},
+                 "cipher": {"name": "AES-GCM", "iv": val}, "data": b64_16}, "pw"
+            ))
+            self.assertIsNone(config.unseal(
+                {"kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": 1, "salt": b64_16},
+                 "cipher": {"name": "AES-GCM", "iv": b64_12}, "data": val}, "pw"
             ))
 
         cli_p = SafeHostileCli()
@@ -1592,21 +1617,142 @@ class BackupValidation(unittest.TestCase):
             "channels": [
                 {"idx": 1, "name": "\ud800", "secret": "11" * 16},
                 {"idx": 2, "name": "WsHex", "secret": "11 " * 16},
+                {"idx": 3, "name": "ZeroSec", "secret": "00" * 16},
+                {"idx": 4, "name": "EmptySec", "secret": ""},
+                {"idx": True, "name": "BoolIdx", "secret": "11" * 16},
+                {"idx": 256, "name": "BigIdx", "secret": "11" * 16},
             ],
             "contacts": ["aa " * 35],
             "key": "ab\n" * 64,
             "scopes": {"list": ["bad\ud800"], "channels": {"\u00b2": "hills", "\u0661": "hills", "0": "a\ud800b"}},
-            "routes": [{"name": "R", "flags": 10 ** 4000, "points": [[50000000, 20000000, 100], [50000100, 20000100, 100]]}],
+            "settings": {"not.a.real.key": "1", "display.off": ["badlist"]},
+            "routes": [
+                {"name": "R", "flags": 10 ** 4000, "points": [[50000000, 20000000, 100], [50000100, 20000100, 100]]},
+                {"name": "GeoLat", "flags": 0, "points": [[95000000, 20000000, 100], [50000100, 20000100, 100]]},
+                {"name": "GeoLon", "flags": 0, "points": [[50000000, -181000000, 100], [50000100, 20000100, 100]]},
+            ],
+            "trails": [
+                {"secs": 10, "points": [[91000000, 20000000, 1, 100, 1]]},
+                {"secs": 10, "points": [[50000000, 185000000, 1, 100, 1]]},
+            ],
             "melodies": {"1": {"bpm": 10 ** 4000, "notes": "22"}},
             "radio": {"tx": 10 ** 4000, "agc_reset": 10 ** 4000, "freq": 868.5, "bw": 125, "sf": 10 ** 4000, "cr": 5},
             "waypoints": [{"lat": 50.0, "lon": 20.0, "name": "wp\ud800"}],
+            "wifi": [{"ssid": "x" * 33, "pass": "ok"}, {"ssid": "ok", "pass": "p" * 65}],
+            "rooms": [{"key": "03414243GARBAGE", "pass": "pw"}, {"key": "03414243a", "pass": "pw"}],
         }
         for _, fn in config.apply_steps(dev_p, cli_p, pdoc, set(pdoc.keys()), ptally, types.SimpleNamespace(), "board"):
             fn()
         self.assertEqual(dev_p.asked, 0, "Hostile parity payload reached dev.ask()")
         self.assertEqual(cli_p.sent, [], f"Hostile parity payload reached cli.put(): {cli_p.sent}")
         self.assertEqual(ptally["ok"], 0)
-        self.assertGreaterEqual(ptally["bad"], 12, f"Expected all hostile parity entries refused: {ptally}")
+        self.assertGreaterEqual(ptally["bad"], 26, f"Expected all hostile parity entries refused: {ptally}")
+
+        # Pagination past page 20, skipping list_keys when settings aren't requested,
+        # atomic scopes pre-check + bitmask list '+' before '-', and strict unseal() headers.
+        class PagedCli:
+            def __init__(self):
+                self.cmds = []
+            def run(self, cmd):
+                self.cmds.append(cmd)
+                if cmd == "keys":
+                    return "k1 (more: keys 2)"
+                if cmd.startswith("keys "):
+                    pg = int(cmd.split()[1])
+                    return f"k{pg} (more: keys {pg + 1})" if pg < 25 else f"k{pg}"
+                return "Error"
+            def get(self, cmd):
+                return "hills" if cmd == "get scopes" else "ping"
+            def put(self, cmd):
+                self.cmds.append(cmd)
+                raise companion.DeviceError("refused", code=1)
+        pcli = PagedCli()
+        keys25 = config.list_keys(pcli)
+        self.assertEqual(len(keys25), 25)
+        self.assertIn("k25", keys25)
+        nkeys_cli = PagedCli()
+        for _, fn in config.apply_steps(dev_p, nkeys_cli, {"messages": ["hi"]}, {"messages"}, {"ok": 0, "bad": 0}, types.SimpleNamespace(), "board"):
+            fn()
+        self.assertFalse(any(c.startswith("keys") for c in nkeys_cli.cmds))
+
+        # Scopes pre-check rejects *, >23B, >8 before sending any '-'; bitmask list sends '+' before '-'.
+        for bad_sc in (["*"], ["a" * 24], [f"s{i}" for i in range(9)]):
+            scli = SafeHostileCli()
+            stally = {"ok": 0, "bad": 0}
+            for _, fn in config.apply_steps(dev_p, scli, {"scopes": {"list": bad_sc}}, {"scopes"}, stally, types.SimpleNamespace(), "board"):
+                fn()
+            self.assertEqual(scli.sent, [], f"Bad scope list mutated device: {bad_sc} -> {scli.sent}")
+            self.assertEqual(stally["bad"], 1)
+        bcli = SafeHostileCli()
+        btally = {"ok": 0, "bad": 0}
+        for _, fn in config.apply_steps(dev_p, bcli, {"settings": {"bot.ch1.allowed": ["badcmd"]}}, {"settings"}, btally, types.SimpleNamespace(), "board"):
+            fn()
+        self.assertEqual(bcli.sent, ["set bot.ch1.allowed +badcmd"])
+        self.assertEqual(btally["bad"], 1)
+
+        # Overlong contacts.* list entries (>40 UTF-8 bytes) reject BEFORE any '-' wipe command.
+        for bad_item in ("A" * 41, "A" * 200):
+            ccli = SafeHostileCli()
+            ctally = {"ok": 0, "bad": 0}
+            for _, fn in config.apply_steps(dev_p, ccli, {"settings": {"contacts.favourite": [bad_item]}}, {"settings"}, ctally, types.SimpleNamespace(), "board"):
+                fn()
+            self.assertEqual(ccli.sent, [], f"Overlong contacts list mutated device: {ccli.sent}")
+            self.assertEqual(ctally["bad"], 1)
+
+        # Two-element route points [lat, lon] normalize with default ele = -32768 (parity with C++).
+        class RouteDev:
+            def __init__(self):
+                self.frames = []
+            def ask(self, frame, expect):
+                self.frames.append(frame)
+                if frame[:2] == bytes([config.CMD_ROUTE, config.R_INFO]):
+                    return bytes([config.CMD_ROUTE, 0, 0, 4, 0, 0, 0, 0, 0, 0, 16])
+                return bytes([expect])
+        rdev = RouteDev()
+        rtally = {"ok": 0, "bad": 0}
+        for _, fn in config.apply_steps(rdev, SafeHostileCli(),
+                                        {"routes": [{"name": "TwoEl", "points": [[50000000, 20000000], [50000100, 20000100]]}]},
+                                        {"routes"}, rtally, types.SimpleNamespace(), "board"):
+            fn()
+        self.assertEqual(rtally, {"ok": 1, "bad": 0})
+        data_frame = next(f for f in rdev.frames if f[:2] == bytes([config.CMD_ROUTE, config.R_DATA]))
+        self.assertEqual(struct.unpack_from("<iih", data_frame, 5), (50000000, 20000000, -32768))
+
+        # Strict unseal() header/encoding validation matches BackupFile.h.
+        good_sealed = config.seal({"format": config.FORMAT, "version": 2}, "pw")
+        self.assertIsNotNone(config.unseal(good_sealed, "pw"))
+        for mut in (
+            lambda e: e["kdf"].update({"name": "SCRYPT"}),
+            lambda e: e["kdf"].update({"hash": "SHA-1"}),
+            lambda e: e["cipher"].update({"name": "AES-CBC"}),
+            lambda e: e["kdf"].update({"salt": ""}),
+            lambda e: e["kdf"].update({"salt": base64.b64encode(b"x" * 65).decode()}),
+            lambda e: e["cipher"].update({"iv": base64.b64encode(b"x" * 11).decode()}),
+            lambda e: e.update({"data": base64.b64encode(b"x" * 15).decode()}),
+            lambda e: e["kdf"].update({"salt": "not!base64!!"}),
+            lambda e: e["kdf"].update({"iterations": 0}),
+            lambda e: e["kdf"].update({"iterations": -1}),
+            lambda e: e["kdf"].update({"iterations": 10_000_001}),
+            lambda e: e["kdf"].update({"iterations": 1.5}),
+            lambda e: e["kdf"].update({"salt": "AAAA\u00e9"}),
+        ):
+            bad_e = json.loads(json.dumps(good_sealed))
+            mut(bad_e)
+            self.assertIsNone(config.unseal(bad_e, "pw"))
+
+        # open_backup() rejects non-dict/empty-dict "encrypted" fields without prompting (parity with BackupFile.h).
+        with tempfile.TemporaryDirectory(prefix="solo-open-") as td:
+            for bad_enc in ({}, "", [], 0, 0.0, True, "oops"):
+                p = Path(td) / "bad_enc.json"
+                p.write_text(json.dumps({"format": config.FORMAT, "version": 2, "encrypted": bad_enc}), encoding="utf-8")
+                with mock.patch.object(config, "ask_password", side_effect=AssertionError("should not prompt")):
+                    with self.assertRaises(SystemExit):
+                        config.open_backup(str(p), types.SimpleNamespace(password_env=False))
+            for ok_enc in (None, False):
+                p = Path(td) / "ok_enc.json"
+                p.write_text(json.dumps({"format": config.FORMAT, "version": 2, "encrypted": ok_enc}), encoding="utf-8")
+                self.assertEqual(config.open_backup(str(p), types.SimpleNamespace(password_env=False))["format"], config.FORMAT)
+
         mcli = SafeHostileCli()
         mtally = {"ok": 0, "bad": 0}
         for _, fn in config.apply_steps(dev_p, mcli, {"settings": {"display.off": "#text:\u0661"}}, {"settings"}, mtally, types.SimpleNamespace(), "board"):
@@ -1628,6 +1774,17 @@ class BackupValidation(unittest.TestCase):
         finally:
             sys.stdout = old_stdout
         self.assertIn("Putting back: settings", buf.getvalue().decode("utf-8"))
+        import app
+        seen_head = []
+        fake_app = types.SimpleNamespace(
+            about={"name": "Me"},
+            pick_file=lambda *a, **kw: "hostile.json",
+            job=lambda *a, **kw: {"format": config.FORMAT, "version": 2, "identity": [1], "saved": 10 ** 4300, "messages": ["hi"]},
+            tick=lambda title, items, checked, head: (seen_head.append(head), None)[1],
+        )
+        app.App.restore(fake_app)
+        self.assertEqual(len(seen_head), 1)
+        self.assertIn("From a device", seen_head[0])
         with self.assertRaises(companion.DeviceError):
             companion.cli_frame("set name bad\ud800")
 

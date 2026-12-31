@@ -24,12 +24,28 @@
 #include "TextFit.h"
 #include <helpers/Watchdog.h>
 #include <math.h>
+#include <stdarg.h>
 #include <stdlib.h>
 #include <time.h>
 
 namespace {
 static const int BK_REPLY = MAX_FRAME_SIZE - 1;   // what a tool's CMD_RUN_CLI_COMMAND reply holds
 static const size_t BK_LIST = 2048;               // one list's names (scopes, a bot's commands, WiFi networks)
+
+void bkScrub(void* p, size_t n) {
+  for (volatile uint8_t* q = (volatile uint8_t*)p; n--; ) *q++ = 0;
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((format(printf, 3, 4)))
+#endif
+bool bkFmt(char* out, size_t cap, const char* fmt, ...) {
+  va_list ap;
+  va_start(ap, fmt);
+  const int n = vsnprintf(out, cap, fmt, ap);
+  va_end(ap);
+  return n >= 0 && n < (int)cap;
+}
 
 // A hex string into out; the bytes, -1 if it isn't hex or longer than cap.
 long bkUnhex(const jsonr::Value& v, uint8_t* out, size_t cap) {
@@ -97,6 +113,44 @@ bool bkOptsIsList(const char* r) {
   const char* f = r + 2;
   for (int i = 0; i < 2 && f; i++) { f = strchr(f, '|'); if (f) f++; }
   return f && strncmp(f, "#list", 5) == 0 && (f[5] == '\0' || f[5] == '|' || f[5] == ':');
+}
+
+#if FEAT_ROUTES
+bool bkParseRoutePt(const jsonr::Value& v, int32_t& lat, int32_t& lon, int16_t& ele) {
+  if (!v.isArray()) return false;
+  long la = 0, lo = 0, el = ROUTE_ELE_NONE;
+  jsonr::Iter it(v);
+  if (!it.next() || !it.value.tryExactInt(la) || la < -90000000L || la > 90000000L) return false;
+  if (!it.next() || !it.value.tryExactInt(lo) || lo < -180000000L || lo > 180000000L) return false;
+  if (it.next() && (!it.value.tryExactInt(el) || el < -32768L || el > 32767L)) return false;
+  lat = (int32_t)la;
+  lon = (int32_t)lo;
+  ele = (int16_t)el;
+  return true;
+}
+#endif
+
+bool bkParseTrailPt(const jsonr::Value& v, TrailPoint& out) {
+  if (!v.isArray()) return false;
+  long la = 0, lo = 0, alt = TRAIL_ALT_NONE, fl = 0;
+  uint32_t ts = 0;
+  jsonr::Iter it(v);
+  if (!it.next() || !it.value.tryExactInt(la) || la < -90000000L || la > 90000000L) return false;
+  if (!it.next() || !it.value.tryExactInt(lo) || lo < -180000000L || lo > 180000000L) return false;
+  if (it.next()) {
+    if (!it.value.tryExactU32(ts)) return false;
+    if (it.next()) {
+      if (!it.value.tryExactInt(alt) || alt < -32768L || alt > 32767L) return false;
+      if (it.next() && (!it.value.tryExactInt(fl) || fl < 0 || fl > 255)) return false;
+    }
+  }
+  memset(&out, 0, sizeof(out));
+  out.lat_1e6 = (int32_t)la;
+  out.lon_1e6 = (int32_t)lo;
+  out.ts = ts;
+  out.alt_m = (int16_t)alt;
+  out.flags = (uint8_t)(fl & TRAIL_FLAGS);
+  return true;
 }
 
 }  // namespace
@@ -195,10 +249,16 @@ int MyMesh::bkList(const char* key, char* out, size_t cap) {
 // first, so a restore cut short leaves no list empty.
 void MyMesh::bkSetList(const char* key, const jsonr::Value& want, bkfile::Report& rep) {
   if (!want.isArray()) { rep.bad++; rep.note("%.24s: invalid value", key); return; }
+  const bool is_scopes = !strcmp(key, "scopes");
+  const bool cap_limited = is_scopes || !strncmp(key, "contacts.", 9);
   char* have = _bk->have;
   char* wanted = _bk->wanted;
   int nw = 0;
   size_t o = 0;
+  auto in = [](const char* name, const char* list, int n) {
+    for (const char* p = list; n-- > 0; p = bkNextName(p)) if (!strcasecmp(p, name)) return true;
+    return false;
+  };
   for (jsonr::Iter it(want); it.next(); ) {
     char raw[64];
     const long nlen = it.value.strClean(raw, sizeof(raw));
@@ -209,12 +269,19 @@ void MyMesh::bkSetList(const char* key, const jsonr::Value& want, bkfile::Report
     while (*s == ' ' || *s == '\t') s++;
     size_t l = strlen(s);
     while (l > 0 && (s[l - 1] == ' ' || s[l - 1] == '\t')) l--;
-    if (l == 0) { rep.bad++; rep.note("%.24s: invalid value", key); return; }
-    char name[64];
+    if (l == 0 || l > 40) { rep.bad++; rep.note("%.24s: invalid value", key); return; }
+    char name[41];
     memcpy(name, s, l);
     name[l] = '\0';
     if (!strcmp(name, "...")) { rep.bad++; rep.note("%.24s: cut short in the file", key); return; }
     if (!strcasecmp(name, "none")) { rep.bad++; rep.note("%.24s: invalid value", key); return; }
+    if (is_scopes && (!strcmp(name, "*") || l >= sizeof(ScopeEntry::name))) {
+      rep.bad++; rep.note("%.24s: invalid value", key); return;
+    }
+    if (in(name, wanted, nw)) continue;
+    if (is_scopes && nw >= ScopeList::MAX_SCOPE_ENTRIES) {
+      rep.bad++; rep.note("%.24s: too many scopes", key); return;
+    }
     if (o + l + 1 > BK_LIST) { rep.bad++; rep.note("%.24s: too long", key); return; }
     memcpy(wanted + o, name, l + 1);
     o += l + 1;
@@ -222,16 +289,18 @@ void MyMesh::bkSetList(const char* key, const jsonr::Value& want, bkfile::Report
   }
   const int nh = bkList(key, have, BK_LIST);
   if (nh < 0) { rep.bad++; rep.note("%.24s: not on this device", key); return; }
-  auto in = [](const char* name, const char* list, int n) {
-    for (const char* p = list; n-- > 0; p = bkNextName(p)) if (!strcasecmp(p, name)) return true;
-    return false;
-  };
   bool all = true;
-  for (int pass = 0; pass < 2; pass++) {   // the extra ones off, then the missing ones on
-    const char* p = pass ? wanted : have;
-    const int count = pass ? nw : nh;
+  // Capacity-limited lists (scopes, contacts.*) remove extras before adding so
+  // replacements fit under the slot cap; bitmask lists add first so a refused
+  // item never wipes existing entries before failing.
+  const int order[2] = { cap_limited ? 0 : 1, cap_limited ? 1 : 0 };
+  for (int step = 0; step < 2 && all; step++) {
+    const bool add = order[step] == 1;
+    const char* p = add ? wanted : have;
+    const int count = add ? nw : nh;
     char cmd[256];
-    const int head = snprintf(cmd, sizeof(cmd), "set %s %c", key, pass ? '+' : '-');
+    const int head = snprintf(cmd, sizeof(cmd), "set %s %c", key, add ? '+' : '-');
+    if (head < 0 || head >= (int)sizeof(cmd)) { all = false; break; }
     int at = head;
     auto send = [&]() {
       if (at == head) return;
@@ -240,14 +309,16 @@ void MyMesh::bkSetList(const char* key, const jsonr::Value& want, bkfile::Report
       if (strncmp(r, "OK", 2) && strncmp(r, "> ", 2)) { all = false; rep.note("%.24s: %.44s", key, r); }
       at = head;
     };
-    for (int i = 0; i < count; i++, p = bkNextName(p)) {
-      if (pass ? in(p, have, nh) : in(p, wanted, nw)) continue;
+    for (int i = 0; i < count && all; i++, p = bkNextName(p)) {
+      if (add ? in(p, have, nh) : in(p, wanted, nw)) continue;
       char esc[namelist::MAX_ESCAPED];
       const int el = namelist::escape(esc, sizeof(esc), p);
-      if (at > head && at + 1 + el > head + 120) send();
+      if (at > head && (at + 1 + el > head + 120 || at + 1 + el >= (int)sizeof(cmd))) send();
+      if (!all) break;
+      if (at + (at > head ? 1 : 0) + el >= (int)sizeof(cmd)) { all = false; rep.note("%.24s: invalid value", key); break; }
       at += snprintf(cmd + at, sizeof(cmd) - at, "%s%s", at > head ? "," : "", esc);
     }
-    send();
+    if (all) send();
   }
   if (all) rep.ok++;
   else rep.bad++;
@@ -262,7 +333,7 @@ void MyMesh::bkSettings(jsonw::Writer& w, bkfile::Report& rep) {
   w.key("settings");
   w.obj();
   char page[BK_REPLY + 1], cmd[64], r[BK_REPLY + 1];
-  for (int pg = 1; pg < 20; pg++) {
+  for (int pg = 1; pg < 64; pg++) {
     if (pg == 1) snprintf(cmd, sizeof(cmd), "keys");
     else snprintf(cmd, sizeof(cmd), "keys %d", pg);
     bkRun(cmd, page);
@@ -374,7 +445,7 @@ bool MyMesh::bkWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep) {
     uint8_t key[64];
     self_id.writeTo(key, sizeof(key));
     w.key("key"); w.hex(key, sizeof(key));
-    memset(key, 0, sizeof(key));
+    bkScrub(key, sizeof(key));
     rep.key = true;
   } else {
     rep.note("identity key (no password)");
@@ -567,6 +638,7 @@ bool MyMesh::bkWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep) {
         w.end();
       }
       w.end();
+      bkScrub(r, sizeof(r));
     }
   }
   next();
@@ -602,7 +674,7 @@ bool MyMesh::bkWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep) {
       }
       w.end();
     }
-    memset(pw, 0, sizeof(pw));
+    bkScrub(pw, sizeof(pw));
   }
   next();
 
@@ -637,6 +709,7 @@ bool MyMesh::bkWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep) {
   for (int i = 0; i < rep.n_notes; i++) w.str(rep.notes[i]);
   w.end();
   w.end();
+  bkScrub(r, sizeof(r));
   next();
   return true;
 }
@@ -665,6 +738,16 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
   uint32_t step = 0;
   auto next = [&]() { watchdog::feed(); longtask::progress(++step, steps + 1); };
   auto say = [](Part p) { longtask::say(PART_LABEL[p]); };   // under "Please wait"
+  auto fail = [&](const char* label) {
+    bkScrub(cmd, sizeof(cmd));
+    rep.bad++;
+    rep.note("%.24s: invalid value", label ? label : "command");
+  };
+  auto putCmd = [&](const char* label) {
+    const bool ok = bkPut(cmd, label, rep);
+    bkScrub(cmd, sizeof(cmd));
+    return ok;
+  };
 
   // One save at the end, not one a setting.
   bkRun("batch on", r);
@@ -679,7 +762,7 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
       if (err) { rep.bad++; rep.note("identity key: refused (%d)", err); }
       else { rep.ok++; rep.restart = true; }
     }
-    memset(key, 0, sizeof(key));
+    bkScrub(key, sizeof(key));
     next();
   }
 
@@ -691,37 +774,41 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
     } else {
       if (id["name"].ok()) {
         const long l = id["name"].strClean(a, sizeof(a));
-        if (l < 0 || (size_t)l >= sizeof(a)) { rep.bad++; rep.note("name: invalid value"); }
-        else if (l > 0) { snprintf(cmd, sizeof(cmd), "set name %s", a); bkPut(cmd, "name", rep); }
+        if (l < 0 || (size_t)l >= sizeof(a)) fail("name");
+        else if (l > 0) { if (!bkFmt(cmd, sizeof(cmd), "set name %s", a)) fail("name"); else putCmd("name"); }
       }
       if (id["pin"].ok()) {
         const long l = id["pin"].strClean(a, sizeof(a));
-        if (l < 0 || (size_t)l >= sizeof(a)) { rep.bad++; rep.note("set pin: invalid value"); }
-        else if (l > 0) { snprintf(cmd, sizeof(cmd), "set pin %s", a); bkPut(cmd, "set pin", rep); }
+        if (l < 0 || (size_t)l >= sizeof(a)) fail("set pin");
+        else if (l > 0) { if (!bkFmt(cmd, sizeof(cmd), "set pin %s", a)) fail("set pin"); else putCmd("set pin"); }
+        bkScrub(a, sizeof(a));
       }
       jsonr::Value tz = id["tz"];
       if (tz.ok()) {
-        if (!tz.isFiniteNumber()) { rep.bad++; rep.note("tz.offset: invalid value"); }
-        else { snprintf(cmd, sizeof(cmd), "set tz.offset %.*s", (int)tz.textLen(), tz.text()); bkPut(cmd, nullptr, rep); }
+        if (!tz.isFiniteNumber()) fail("tz.offset");
+        else if (!bkFmt(cmd, sizeof(cmd), "set tz.offset %.*s", (int)tz.textLen(), tz.text())) fail("tz.offset");
+        else putCmd(nullptr);
       }
       if (id["ble"].ok()) {
         const long l = id["ble"].strClean(a, sizeof(a));
-        if (l < 0 || (size_t)l >= sizeof(a)) { rep.bad++; rep.note("Bluetooth name: invalid value"); }
-        else { snprintf(cmd, sizeof(cmd), l > 0 ? "set ble.name %s" : "set ble.name", a); bkPut(cmd, "Bluetooth name", rep); }
+        if (l < 0 || (size_t)l >= sizeof(a)) fail("Bluetooth name");
+        else if (!bkFmt(cmd, sizeof(cmd), l > 0 ? "set ble.name %s" : "set ble.name", a)) fail("Bluetooth name");
+        else putCmd("Bluetooth name");
       }
       for (const char* k : { "lat", "lon" })
         if (id[k].ok()) {
-          if (!id[k].isFiniteNumber()) { rep.bad++; rep.note("%.24s: invalid value", k); }
-          else { snprintf(cmd, sizeof(cmd), "set %s %.*s", k, (int)id[k].textLen(), id[k].text()); bkPut(cmd, nullptr, rep); }
+          if (!id[k].isFiniteNumber()) fail(k);
+          else if (!bkFmt(cmd, sizeof(cmd), "set %s %.*s", k, (int)id[k].textLen(), id[k].text())) fail(k);
+          else putCmd(nullptr);
         }
       // The battery reading's scale is the board's: not onto another kind.
       d["device"]["board"].strClean(b, sizeof(b));
       if (id["adc"].ok()) {
-        if (!id["adc"].isFiniteNumber()) { rep.bad++; rep.note("adc.multiplier: invalid value"); }
+        if (!id["adc"].isFiniteNumber()) fail("adc.multiplier");
         else if (!strcmp(b, board.getManufacturerName()) && bkGet("get adc.multiplier", r, sizeof(r)) &&
                  fabs(atof(r) - id["adc"].num(0)) > 0.0005) {
-          snprintf(cmd, sizeof(cmd), "set adc.multiplier %.*s", (int)id["adc"].textLen(), id["adc"].text());
-          bkPut(cmd, nullptr, rep);
+          if (!bkFmt(cmd, sizeof(cmd), "set adc.multiplier %.*s", (int)id["adc"].textLen(), id["adc"].text())) fail("adc.multiplier");
+          else putCmd(nullptr);
         }
       }
     }
@@ -738,29 +825,32 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
       if (f.ok() || bw.ok() || rv["sf"].ok() || rv["cr"].ok()) {
         long sf = 0, cr = 0;
         if (f.isFiniteNumber() && bw.isFiniteNumber() && rv["sf"].tryExactInt(sf) && rv["cr"].tryExactInt(cr)) {
-          snprintf(cmd, sizeof(cmd), "set radio %.*s,%.*s,%ld,%ld", (int)f.textLen(), f.text(), (int)bw.textLen(), bw.text(),
-                   sf, cr);
-          bkPut(cmd, "radio", rep);
+          if (!bkFmt(cmd, sizeof(cmd), "set radio %.*s,%.*s,%ld,%ld", (int)f.textLen(), f.text(), (int)bw.textLen(), bw.text(),
+                     sf, cr)) fail("radio");
+          else putCmd("radio");
         } else {
-          rep.bad++; rep.note("radio: invalid value");
+          fail("radio");
         }
       }
       if (rv["tx"].ok()) {
         long tx = 0;
-        if (!rv["tx"].tryExactInt(tx)) { rep.bad++; rep.note("tx: invalid value"); }
-        else { snprintf(cmd, sizeof(cmd), "set tx %ld", tx); bkPut(cmd, nullptr, rep); }
+        if (!rv["tx"].tryExactInt(tx)) fail("tx");
+        else if (!bkFmt(cmd, sizeof(cmd), "set tx %ld", tx)) fail("tx");
+        else putCmd(nullptr);
       }
       for (const auto& x : RADIO_REST)
         if (rv[x[0]].ok()) {
           if (!strcmp(x[0], "agc_reset")) {
             long iv = 0;
-            if (!rv[x[0]].tryExactInt(iv)) { rep.bad++; rep.note("%.24s: invalid value", x[1]); }
-            else { snprintf(cmd, sizeof(cmd), "set %s %ld", x[1], iv); bkPut(cmd, nullptr, rep); }
+            if (!rv[x[0]].tryExactInt(iv)) fail(x[1]);
+            else if (!bkFmt(cmd, sizeof(cmd), "set %s %ld", x[1], iv)) fail(x[1]);
+            else putCmd(nullptr);
           } else if (!rv[x[0]].isFiniteNumber()) {
-            rep.bad++; rep.note("%.24s: invalid value", x[1]);
+            fail(x[1]);
+          } else if (!bkFmt(cmd, sizeof(cmd), "set %s %.*s", x[1], (int)rv[x[0]].textLen(), rv[x[0]].text())) {
+            fail(x[1]);
           } else {
-            snprintf(cmd, sizeof(cmd), "set %s %.*s", x[1], (int)rv[x[0]].textLen(), rv[x[0]].text());
-            bkPut(cmd, nullptr, rep);
+            putCmd(nullptr);
           }
         }
     }
@@ -780,11 +870,12 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
         const long nlen = it.value["name"].strClean(a, sizeof(a));
         if (idx < 0 || nlen <= 0 || (size_t)nlen >= sizeof(a) || !bkCleanLine(a) ||
             bkUnhex(it.value["secret"], ch.channel.secret, 16) != 16 ||
-            isAllZero(ch.channel.secret, 16)) { rep.bad++; rep.note("channel: damaged in the file"); continue; }
+            isAllZero(ch.channel.secret, 16)) { bkScrub(&ch, sizeof(ch)); rep.bad++; rep.note("channel: damaged in the file"); continue; }
         textfit::copy(ch.name, sizeof(ch.name), a);
-        if (!ch.name[0]) { rep.bad++; rep.note("channel: damaged in the file"); continue; }
+        if (!ch.name[0]) { bkScrub(&ch, sizeof(ch)); rep.bad++; rep.note("channel: damaged in the file"); continue; }
         if (idx < MAX_GROUP_CHANNELS && setChannelLocal((uint8_t)idx, ch)) rep.ok++;
         else { rep.bad++; rep.note("channel %lu %.20s: no such slot here", (unsigned long)idx + 1UL, ch.name); }
+        bkScrub(&ch, sizeof(ch));
       }
     }
     next();
@@ -830,10 +921,10 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
       if (sc["default"].ok()) {
         const long dlen = sc["default"].strClean(a, sizeof(a));
         if (dlen > 0 && (size_t)dlen < sizeof(a) && bkCleanLine(a)) {
-          snprintf(cmd, sizeof(cmd), "set scope.default %s", a);
-          bkPut(cmd, nullptr, rep);
+          if (!bkFmt(cmd, sizeof(cmd), "set scope.default %s", a)) fail("scope.default");
+          else putCmd(nullptr);
         } else if (dlen != 0) {
-          rep.bad++; rep.note("scope.default: invalid value");
+          fail("scope.default");
         }
       }
       if (sc["channels"].ok() && !sc["channels"].isObject()) {
@@ -844,14 +935,14 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
           const long vlen = it.value.strClean(b, sizeof(b));
           if (klen <= 0 || (size_t)klen >= sizeof(a) || strspn(a, "0123456789") != (size_t)klen ||
               vlen < 0 || (size_t)vlen >= sizeof(b) || !bkCleanLine(b)) {
-            rep.bad++; rep.note("scope.ch: invalid value");
+            fail("scope.ch");
             continue;
           }
-          if (snprintf(cmd, sizeof(cmd), "set scope.ch.%s %s", a, b) >= (int)sizeof(cmd)) {
-            rep.bad++; rep.note("scope.ch: invalid value");
+          if (!bkFmt(cmd, sizeof(cmd), "set scope.ch.%s %s", a, b)) {
+            fail("scope.ch");
             continue;
           }
-          bkPut(cmd, nullptr, rep);
+          putCmd(nullptr);
         }
       }
     }
@@ -865,6 +956,7 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
     } else {
       int i = 0;
       for (jsonr::Iter it(d["settings"]); it.next(); i++) {
+        if ((i & 15) == 15) watchdog::feed();
         const long klen = it.key.strClean(a, sizeof(a));
         if (klen <= 0 || (size_t)klen >= sizeof(a) || !bkValidSettingKey(a)) {
           rep.bad++; rep.note("setting: invalid key"); continue;
@@ -872,33 +964,32 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
         if (!strcmp(a, "wifi.networks")) continue;   // the networks come with their passwords
         if (bkfile::writeOnly(a)) continue;   // write-only actions (such as lock.pin) are never restored
         // Allowlist: settings restore may only touch keys registered in SettingsCli on this device.
-        snprintf(cmd, sizeof(cmd), "opts %s", a);
+        if (!bkFmt(cmd, sizeof(cmd), "opts %s", a)) { fail(a); continue; }
         bkRun(cmd, r);
         if (strncmp(r, "> ", 2) != 0) { rep.bad++; rep.note("%.24s: %.44s", a, r); continue; }
         if (it.value.isArray()) {
-          if (!bkOptsIsList(r)) { rep.bad++; rep.note("%.24s: invalid value", a); continue; }
+          if (!bkOptsIsList(r)) { fail(a); continue; }
           bkSetList(a, it.value, rep);
           continue;
         }
         if (it.value.isString()) {
           const long vlen = it.value.strClean(b, sizeof(b));
           if (vlen < 0 || (size_t)vlen >= sizeof(b) || !bkCleanLine(b)) {
-            rep.bad++; rep.note("%.24s: invalid value", a); continue;
+            fail(a); continue;
           }
           if (bkIsLegacyMarker(b)) continue;   // an older config.py's marker
         } else if (it.value.isFiniteNumber()) {
           const size_t tlen = it.value.textLen();
           if (tlen >= sizeof(b) || memchr(it.value.text(), 0, tlen) != nullptr) {
-            rep.bad++; rep.note("%.24s: invalid value", a); continue;
+            fail(a); continue;
           }
           snprintf(b, sizeof(b), "%.*s", (int)tlen, it.value.text());
-          if (!bkCleanLine(b)) { rep.bad++; rep.note("%.24s: invalid value", a); continue; }
+          if (!bkCleanLine(b)) { fail(a); continue; }
         } else {
-          rep.bad++; rep.note("%.24s: invalid value", a); continue;
+          fail(a); continue;
         }
-        snprintf(cmd, sizeof(cmd), "set %s %s", a, b);
-        bkPut(cmd, nullptr, rep);
-        if ((i & 15) == 15) watchdog::feed();
+        if (!bkFmt(cmd, sizeof(cmd), "set %s %s", a, b)) fail(a);
+        else putCmd(nullptr);
       }
     }
     next();
@@ -919,8 +1010,8 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
         if (o + add >= (int)sizeof(cmd)) { bad = true; break; }
         o += snprintf(cmd + o, sizeof(cmd) - o, "%s%s", o > head ? ", " : "", a);
       }
-      if (bad) { rep.bad++; rep.note("Home pages: invalid value"); }
-      else if (o > head) bkPut(cmd, "Home pages", rep);
+      if (bad) fail("Home pages");
+      else if (o > head) putCmd("Home pages");
     }
     next();
   }
@@ -932,16 +1023,17 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
     } else {
       int i = 1;
       for (jsonr::Iter it(d["messages"]); it.next() && i <= 10; i++) {
-        const long l = it.value.strClean(a, sizeof(a));
-        if (l < 0 || (size_t)l >= sizeof(a) || !bkCleanLine(a)) {
-          rep.bad++; rep.note("set msg.%d: invalid value", i);
-          continue;
-        }
-        if (l > 0) snprintf(cmd, sizeof(cmd), "set msg.%d %s", i, a);
-        else snprintf(cmd, sizeof(cmd), "set msg.%d", i);
         char label[12];
         snprintf(label, sizeof(label), "set msg.%d", i);
-        bkPut(cmd, label, rep);
+        const long l = it.value.strClean(a, sizeof(a));
+        if (l < 0 || (size_t)l >= sizeof(a) || !bkCleanLine(a)) {
+          fail(label);
+          continue;
+        }
+        const bool fit = l > 0 ? bkFmt(cmd, sizeof(cmd), "set msg.%d %s", i, a)
+                               : bkFmt(cmd, sizeof(cmd), "set msg.%d", i);
+        if (!fit) fail(label);
+        else putCmd(label);
       }
     }
     next();
@@ -955,23 +1047,25 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
       for (int sl = 1; sl <= 2; sl++) {
         jsonr::Value m = d["melodies"][sl == 1 ? "1" : "2"];
         if (!m.ok()) continue;
+        char label[16];
+        snprintf(label, sizeof(label), "set melody.%d", sl);
         long bpm = 120;
         if (!m.isObject() || (m["bpm"].ok() && !m["bpm"].tryExactInt(bpm))) {
-          rep.bad++; rep.note("set melody.%d: invalid value", sl);
+          fail(label);
           continue;
         }
         a[0] = '\0';
         if (m["notes"].ok()) {
           const long l = m["notes"].strClean(a, sizeof(a));
           if (l < 0 || (size_t)l >= sizeof(a) || !bkCleanLine(a)) {
-            rep.bad++; rep.note("set melody.%d: invalid value", sl);
+            fail(label);
             continue;
           }
         }
-        snprintf(cmd, sizeof(cmd), a[0] ? "set melody.%d %ld %s" : "set melody.%d %ld", sl, bpm, a);
-        char label[16];
-        snprintf(label, sizeof(label), "set melody.%d", sl);
-        bkPut(cmd, label, rep);
+        const bool fit = a[0] ? bkFmt(cmd, sizeof(cmd), "set melody.%d %ld %s", sl, bpm, a)
+                              : bkFmt(cmd, sizeof(cmd), "set melody.%d %ld", sl, bpm);
+        if (!fit) fail(label);
+        else putCmd(label);
       }
     }
     next();
@@ -1000,21 +1094,33 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
         if (!it.value.isObject()) { rep.bad++; rep.note("waypoint: invalid value"); continue; }
         const double la = it.value["lat"].num(999), lo = it.value["lon"].num(999);
         if (!(la >= -90 && la <= 90 && lo >= -180 && lo <= 180)) { rep.bad++; rep.note("waypoint: invalid value"); continue; }
-        const int32_t ila = (int32_t)lround(la * 1e6), ilo = (int32_t)lround(lo * 1e6);
-        bool there = false;
-        for (int i = 0; i < nh && !there; i++) there = labs(have_lat[i] - ila) <= 10 && labs(have_lon[i] - ilo) <= 10;
-        if (there) continue;
-        if (count >= cap) { full++; continue; }
         if (it.value["name"].ok()) {
           if (it.value["name"].strClean(a, sizeof(a)) < 0) { rep.bad++; rep.note("waypoint: invalid name"); continue; }
         } else {
           a[0] = '\0';
         }
-        for (char* c = a; *c; c++) if (*c == '\n' || *c == '\r' || *c == '\t') *c = ' ';
-        a[textfit::cutAt(a, strlen(a), 11)] = '\0';   // WAYPOINT_LABEL's bytes (config.py fit_label)
+        const int32_t ila = (int32_t)lround(la * 1e6), ilo = (int32_t)lround(lo * 1e6);
+        bool there = false;
+        for (int i = 0; i < nh && !there; i++) there = labs(have_lat[i] - ila) <= 10 && labs(have_lon[i] - ilo) <= 10;
+        if (there) continue;
+        if (count >= cap) { full++; continue; }
+        // Collapse ASCII whitespace and trim ends (matching config.py fit_label).
+        size_t o = 0;
+        bool sp = false;
+        for (const char* c = a; *c; c++) {
+          if (*c == ' ' || *c == '\n' || *c == '\r' || *c == '\t') { sp = o > 0; continue; }
+          if (sp && o + 1 < sizeof(a)) a[o++] = ' ';
+          sp = false;
+          if (o + 1 < sizeof(a)) a[o++] = *c;
+        }
+        a[o] = '\0';
+        size_t cut = textfit::cutAt(a, o, 11);   // WAYPOINT_LABEL's bytes (config.py fit_label)
+        while (cut > 0 && a[cut - 1] == ' ') cut--;
+        a[cut] = '\0';
         if (!a[0]) snprintf(a, sizeof(a), "WP%d", count + 1);
-        snprintf(cmd, sizeof(cmd), "set wpt.%d %.6f,%.6f %s", count + 1, la, lo, a);
-        if (bkPut(cmd, "waypoint", rep)) {
+        if (!bkFmt(cmd, sizeof(cmd), "set wpt.%d %.6f,%.6f %s", count + 1, la, lo, a)) {
+          fail("waypoint");
+        } else if (putCmd("waypoint")) {
           count++;
           if (nh < 64) { have_lat[nh] = ila; have_lon[nh] = ilo; nh++; }
         }
@@ -1044,10 +1150,12 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
         if (!pts.isArray()) { rep.bad++; rep.note("route: invalid points"); continue; }
         const int n = pts.size();
         bool pts_ok = n >= 2 && n <= 65535;
-        for (jsonr::Iter p(pts); pts_ok && p.next(); ) {
-          long la = 0, lo = 0, ele = ROUTE_ELE_NONE;
-          if (!p.value.isArray() || !p.value.at(0).tryExactInt(la) || !p.value.at(1).tryExactInt(lo)) pts_ok = false;
-          else if (p.value.at(2).ok() && (!p.value.at(2).tryExactInt(ele) || ele < -32768L || ele > 32767L)) pts_ok = false;
+        int vi = 0;
+        for (jsonr::Iter p(pts); pts_ok && p.next(); vi++) {
+          int32_t la = 0, lo = 0;
+          int16_t ele = ROUTE_ELE_NONE;
+          if (!bkParseRoutePt(p.value, la, lo, ele)) pts_ok = false;
+          if ((vi & 255) == 255) watchdog::feed();
         }
         if (!pts_ok) { rep.bad++; rep.note("route: invalid points"); continue; }
         bool there = false;
@@ -1065,11 +1173,10 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
         bool ok = true;
         int i = 0;
         for (jsonr::Iter p(pts); ok && p.next(); i++) {
-          long la = 0, lo = 0, ele = ROUTE_ELE_NONE;
-          p.value.at(0).tryExactInt(la);
-          p.value.at(1).tryExactInt(lo);
-          if (p.value.at(2).ok()) p.value.at(2).tryExactInt(ele);
-          ok = up.add((int32_t)la, (int32_t)lo, (int16_t)ele);
+          int32_t la = 0, lo = 0;
+          int16_t ele = ROUTE_ELE_NONE;
+          bkParseRoutePt(p.value, la, lo, ele);
+          ok = up.add(la, lo, ele);
           if ((i & 255) == 255) watchdog::feed();
         }
         if (ok && up.finish()) { rep.ok++; rep.routes++; }
@@ -1094,31 +1201,16 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
         const uint32_t n = (uint32_t)pts.size();
         if (!n) continue;
         bool pts_ok = true;
-        for (jsonr::Iter p(pts); pts_ok && p.next(); ) {
-          long la = 0, lo = 0, alt = TRAIL_ALT_NONE, fl = 0;
-          uint32_t ts = 0;
-          if (!p.value.isArray() || !p.value.at(0).tryExactInt(la) || !p.value.at(1).tryExactInt(lo) ||
-              (p.value.at(2).ok() && !p.value.at(2).tryExactU32(ts)) ||
-              (p.value.at(3).ok() && (!p.value.at(3).tryExactInt(alt) || alt < -32768L || alt > 32767L)) ||
-              (p.value.at(4).ok() && (!p.value.at(4).tryExactInt(fl) || fl < 0 || fl > 255))) pts_ok = false;
+        TrailPoint first;
+        memset(&first, 0, sizeof(first));
+        uint32_t vi = 0;
+        for (jsonr::Iter p(pts); pts_ok && p.next(); vi++) {
+          TrailPoint tp;
+          if (!bkParseTrailPt(p.value, tp)) pts_ok = false;
+          else if (vi == 0) first = tp;
+          if ((vi & 255) == 255) watchdog::feed();
         }
         if (!pts_ok) { rep.bad++; rep.note("trail: invalid points"); continue; }
-        auto point = [](const jsonr::Value& v) {
-          TrailPoint p;
-          memset(&p, 0, sizeof(p));
-          long la = 0, lo = 0, alt = TRAIL_ALT_NONE, fl = 0;
-          uint32_t ts = 0;
-          v.at(0).tryExactInt(la);
-          v.at(1).tryExactInt(lo);
-          if (v.at(2).ok()) v.at(2).tryExactU32(ts);
-          if (v.at(3).ok()) v.at(3).tryExactInt(alt);
-          if (v.at(4).ok()) v.at(4).tryExactInt(fl);
-          p.lat_1e6 = (int32_t)la; p.lon_1e6 = (int32_t)lo; p.ts = ts;
-          p.alt_m = (int16_t)alt;
-          p.flags = (uint8_t)(fl & TRAIL_FLAGS);
-          return p;
-        };
-        const TrailPoint first = point(pts.at(0));
         bool there = false;   // a restore before this one put it there
         SavedTrails::Info in;
         for (int sl = 0; sl < SavedTrails::SLOTS && !there; sl++)
@@ -1136,7 +1228,9 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
         bool ok = true;
         uint32_t i = 0;
         for (jsonr::Iter p(pts); ok && p.next(); i++) {
-          ok = up.add(point(p.value));
+          TrailPoint tp;
+          bkParseTrailPt(p.value, tp);
+          ok = up.add(tp);
           if ((i & 255) == 255) watchdog::feed();
         }
         if (ok && up.finish()) rep.ok++;
@@ -1157,16 +1251,18 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
         long pl = 0;
         b[0] = '\0';
         if (it.value["pass"].ok()) pl = it.value["pass"].strClean(b, sizeof(b));
-        if (sl <= 0 || (size_t)sl >= sizeof(a) || pl < 0 || (size_t)pl >= sizeof(b) || !bkCleanLine(a) || !bkCleanLine(b)) {
+        if (sl <= 0 || sl > 32 || (size_t)sl >= sizeof(a) || pl < 0 || pl > 64 || (size_t)pl >= sizeof(b) || !bkCleanLine(a) || !bkCleanLine(b)) {
+          bkScrub(b, sizeof(b));
           rep.bad++; rep.note("WiFi: invalid value");
           continue;
         }
         char ssid[namelist::MAX_ESCAPED];
         namelist::escape(ssid, sizeof(ssid), a);
-        snprintf(cmd, sizeof(cmd), "set wifi.add %s,%s", ssid, b);
         char label[48];
         textfit::fmt(label, sizeof(label), "WiFi %.36s", a);
-        bkPut(cmd, label, rep);
+        if (!bkFmt(cmd, sizeof(cmd), "set wifi.add %s,%s", ssid, b)) fail(label);
+        else putCmd(label);
+        bkScrub(b, sizeof(b));
       }
     }
     next();
@@ -1179,10 +1275,11 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
     } else {
       const long l = d["battery"]["curve"].strClean(a, sizeof(a));
       if (l <= 0 || (size_t)l >= sizeof(a) || !bkCleanLine(a)) {
-        rep.bad++; rep.note("battery curve: invalid value");
+        fail("battery curve");
+      } else if (!bkFmt(cmd, sizeof(cmd), "set batt.curve %s", a)) {
+        fail("battery curve");
       } else {
-        snprintf(cmd, sizeof(cmd), "set batt.curve %s", a);
-        bkPut(cmd, "battery curve", rep);
+        putCmd("battery curve");
       }
     }
     next();
@@ -1197,12 +1294,16 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
         if (!it.value.isObject()) { rep.bad++; rep.note("room password: invalid value"); continue; }
         const long kl = it.value["key"].strClean(a, sizeof(a));
         const long pl = it.value["pass"].strClean(b, sizeof(b));
-        if (kl < 8 || (size_t)kl >= sizeof(a) || pl < 0 || (size_t)pl >= sizeof(b) || !bkCleanLine(a) || !bkCleanLine(b)) {
+        if (kl < 8 || kl > 64 || (kl & 1) || (size_t)kl >= sizeof(a) ||
+            strspn(a, "0123456789abcdefABCDEF") != (size_t)kl ||
+            pl < 0 || (size_t)pl >= sizeof(b) || !bkCleanLine(a) || !bkCleanLine(b)) {
+          bkScrub(b, sizeof(b));
           rep.bad++; rep.note("room password: invalid value");
           continue;
         }
-        snprintf(cmd, sizeof(cmd), "set room.pw %.8s,%s", a, b);
-        bkPut(cmd, "room password", rep);
+        if (!bkFmt(cmd, sizeof(cmd), "set room.pw %.8s,%s", a, b)) fail("room password");
+        else putCmd("room password");
+        bkScrub(b, sizeof(b));
       }
     }
     next();
@@ -1210,6 +1311,10 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
 
   longtask::say(TRN("Saving"));
   bkRun("batch off", r);
+  bkScrub(cmd, sizeof(cmd));
+  bkScrub(r, sizeof(r));
+  bkScrub(a, sizeof(a));
+  bkScrub(b, sizeof(b));
   next();
 }
 
