@@ -128,12 +128,7 @@ void GxEPDDisplay::endFrame() {
 #if GXEPD_FULL_ONLY
   // Full refreshes only: the frame stays in the buffer until refreshIfDue() lets
   // it through (here, or from idle() between frames).
-  if (!frameDiffers()) { _pending = false; return; }
-  if (!_pending || frameHash() != _pending_hash) {
-    _pending = true;
-    _pending_hash = frameHash();
-    _pending_since = millis();
-  }
+  _pace.frame(frameDiffers(), frameHash(), millis());
   refreshIfDue();
 #else
   if (frameChanged()) {
@@ -190,14 +185,13 @@ void GxEPDDisplay::endFrame() {
 // with the high voltage off: the picture keeps without it.
 void GxEPDDisplay::refreshIfDue() {
   const unsigned long now = millis();
-  if (!_pending || !_isOn || now - _pending_since < SETTLE_MS) return;
-  if (!_input && now - _refreshed_at < BACKGROUND_GAP_MS) return;
-  _input = false;   // before: a key pressed during the refresh (radio and keys are served then) counts for the next
+  if (!_isOn || !_pace.due(now)) return;
+  _pace.starting();   // before: radio and keys are served during the refresh
   display.display(false);
   frameShown();
-  _pending = false;
   _awake = true;
   _refreshed_at = millis();
+  _pace.shown(_refreshed_at);
   _refresh_ms = _refreshed_at - now;
 }
 #endif

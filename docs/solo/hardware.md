@@ -234,7 +234,7 @@ orientation, since every screen is laid out for one shape:
   the screen catches up with a short delay, and there are no screenshots.
 - **Wide-temperature 2.13"** (250 × 122, black and white, Good Display
   GDEM0213B74WT, -25 to 50 °C, in place of the usual 2.13" on the same
-  wiring), *experimental, not yet tried on the panel*: the landscape layout.
+  wiring), *experimental, not yet tried in the cold*: the landscape layout.
   Every refresh is a full one of about 2 seconds, longer in the cold, so
   several quick key presses are shown at once and the clock follows within a
   minute or so.

@@ -18,6 +18,7 @@
 #include <GxEPD2_7C.h>
 
 #include "EinkGfxDisplay.h"
+#include "FullRefreshPace.h"
 #include "GxEPD2_FastWrite.h"
 #include "GxEPD2_GDEM0213B74WT.h"
 
@@ -138,13 +139,9 @@ class GxEPDDisplay : private GxEPDPanel, public EinkGfxDisplay {
   uint8_t _partial_count = 0;
   bool _panel_sleep = false;        // Settings > Display > Panel sleep
 #if GXEPD_FULL_ONLY
-  // Every refresh takes seconds (colour: ~20) with the whole panel flashing, so a changed
-  // frame waits: until it has stayed the same a moment (a slide or a toast
-  // coming in is one refresh, at its end), and, when no key was pressed since
-  // the last refresh, until a while has passed (a clock, the battery).
-  // The settling lets a run of key presses (five steps left to a
-  // tab) end in one refresh; presses made during a refresh are kept by the
-  // buttons' edge capture and replayed after it.
+  // Every refresh takes seconds (colour: ~20) with the whole panel flashing, so a
+  // changed frame waits its turn (FullRefreshPace.h). Presses made during a
+  // refresh are kept by the buttons' edge capture and replayed after it.
 #if GXEPD_4C
   static const unsigned long SETTLE_MS = 1000;
   static const unsigned long BACKGROUND_GAP_MS = 3UL * 60 * 1000;
@@ -152,10 +149,7 @@ class GxEPDDisplay : private GxEPDPanel, public EinkGfxDisplay {
   static const unsigned long SETTLE_MS = 300;
   static const unsigned long BACKGROUND_GAP_MS = 60UL * 1000;
 #endif
-  bool _pending = false;            // the buffer holds a frame the panel doesn't show yet
-  uint32_t _pending_hash = 0;
-  unsigned long _pending_since = 0;
-  bool _input = true;               // a key since the last refresh (and at boot)
+  FullRefreshPace _pace{SETTLE_MS, BACKGROUND_GAP_MS};
   uint32_t _refresh_ms = EINK_PANEL_TYPE::full_refresh_time;   // how long the last full refresh took (the driver's figure until one is timed)
   void refreshIfDue();
 #endif
@@ -206,7 +200,7 @@ public:
   void endFrame() override;
   void idle() override;
 #if GXEPD_FULL_ONLY
-  void noteInput() override { _input = true; }
+  void noteInput() override { _pace.key(millis()); }
   // A key's frame settles, then takes a whole refresh: longer in the cold.
   uint32_t frameLagMs() const override { return SETTLE_MS + _refresh_ms; }
 #endif
