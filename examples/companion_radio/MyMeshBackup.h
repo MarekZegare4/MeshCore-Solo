@@ -389,9 +389,7 @@ bool MyMesh::bkWrite(jsonw::Writer& w, bool secrets, bkfile::Report& rep) {
   for (int i = 0; i < MAX_GROUP_CHANNELS; i++) {
     ChannelDetails ch;
     if (!getChannel(i, ch)) break;
-    bool any = ch.name[0] != '\0';
-    for (size_t k = 0; !any && k < 16; k++) any = ch.channel.secret[k] != 0;
-    if (!any) continue;
+    if (!ch.name[0] || isAllZero(ch.channel.secret, 16)) continue;   // a free slot, as the screens see it
     w.obj();
     w.key("idx"); w.num(i);
     w.key("name"); w.str(ch.name);

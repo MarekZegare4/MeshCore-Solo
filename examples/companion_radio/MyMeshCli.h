@@ -9,6 +9,9 @@
 // (ui-core/SettingsCli.h), the same rows its Settings screen shows.
 // No factory reset or key export here: those stay on the device.
 
+// Nothing after a number but the space a phone's keyboard puts after a word.
+static bool cliEnds(const char* p) { return p[strspn(p, " ")] == 0; }
+
 static bool cliOnOff(const char* v) { return strncmp(v, "on", 2) == 0 || strcmp(v, "1") == 0; }
 
 // What a contact with remote access may not do over the mesh: learn a password,
@@ -319,7 +322,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
     float bw = *p == ',' ? strtof(p + 1, &p) : 0;
     long sf = *p == ',' ? strtol(p + 1, &p, 10) : 0;
     long cr = *p == ',' ? strtol(p + 1, &p, 10) : 0;
-    if (!*p && freq >= 150.0f && freq <= 2500.0f && sf >= 5 && sf <= 12 && cr >= 5 && cr <= 8 && bw >= 7.0f && bw <= 500.0f) {
+    if (cliEnds(p) && freq >= 150.0f && freq <= 2500.0f && sf >= 5 && sf <= 12 && cr >= 5 && cr <= 8 && bw >= 7.0f && bw <= 500.0f) {
       _prefs.freq = freq; _prefs.bw = bw; _prefs.sf = (uint8_t)sf; _prefs.cr = (uint8_t)cr;
       savePrefs();
       applyRepeaterRadio();   // at once, as CMD_SET_RADIO_PARAMS does
@@ -344,7 +347,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
     float bw = *p == ',' ? strtof(p + 1, &p) : 0;
     long sf = *p == ',' ? strtol(p + 1, &p, 10) : 0;
     long cr = *p == ',' ? strtol(p + 1, &p, 10) : 0;
-    if (!*p && freq >= 150.0f && freq <= 2500.0f && sf >= 5 && sf <= 12 && cr >= 5 && cr <= 8 && bw >= 7.0f && bw <= 500.0f) {
+    if (cliEnds(p) && freq >= 150.0f && freq <= 2500.0f && sf >= 5 && sf <= 12 && cr >= 5 && cr <= 8 && bw >= 7.0f && bw <= 500.0f) {
       _prefs.repeater_freq = freq; _prefs.repeater_bw = bw; _prefs.repeater_sf = (uint8_t)sf; _prefs.repeater_cr = (uint8_t)cr;
       savePrefs();
       applyRepeaterRadio();
@@ -360,7 +363,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
   if (strncmp(command, "set af ", 7) == 0) {
     char* end;
     float af = strtof(&command[7], &end);
-    if (end == &command[7] || *end || !(af >= 0 && af <= 9)) snprintf(reply, n, "ERROR: af must be 0-9");
+    if (end == &command[7] || !cliEnds(end) || !(af >= 0 && af <= 9)) snprintf(reply, n, "ERROR: af must be 0-9");
     else { _prefs.airtime_factor = af; savePrefs(); snprintf(reply, n, "OK"); }
     return true;
   }
@@ -421,7 +424,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
   if (strncmp(command, "set adc.multiplier ", 19) == 0) {
     char* end;
     float mult = strtof(&command[19], &end);
-    if (end == &command[19] || *end || !(mult >= 0.0f && mult <= 10.0f)) snprintf(reply, n, "Error, must be from 0 to 10");
+    if (end == &command[19] || !cliEnds(end) || !(mult >= 0.0f && mult <= 10.0f)) snprintf(reply, n, "Error, must be from 0 to 10");
     else if (!board.setAdcMultiplier(mult)) snprintf(reply, n, "Error: unsupported");
     else {
       _prefs.adc_multiplier = mult;
@@ -445,7 +448,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
   if (strncmp(command, "set dutycycle ", 14) == 0) {
     char* end;
     float dc = strtof(&command[14], &end);
-    if (end == &command[14] || *end || !(dc >= 1 && dc <= 100)) {   // written so "nan" fails too
+    if (end == &command[14] || !cliEnds(end) || !(dc >= 1 && dc <= 100)) {   // written so "nan" fails too
       snprintf(reply, n, "ERROR: dutycycle must be 1-100");
       return true;
     }
@@ -459,7 +462,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
   if (strncmp(command, "set int.thresh ", 15) == 0) {
     char* end;
     long v = strtol(&command[15], &end, 10);
-    if (end == &command[15] || *end || v < 0 || v > 255) { snprintf(reply, n, "Error, must be 0-255"); return true; }
+    if (end == &command[15] || !cliEnds(end) || v < 0 || v > 255) { snprintf(reply, n, "Error, must be 0-255"); return true; }
     _prefs.interference_threshold = (uint8_t)v;
     savePrefs();
     snprintf(reply, n, "OK");
@@ -490,7 +493,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
   if (strncmp(command, "set tx ", 7) == 0) {
     char* end;
     long p = strtol(&command[7], &end, 10);
-    if (end == &command[7] || *end || p < MIN_LORA_TX_POWER || p > MAX_LORA_TX_POWER) { snprintf(reply, n, "Error, must be %d to %d", MIN_LORA_TX_POWER, MAX_LORA_TX_POWER); return true; }
+    if (end == &command[7] || !cliEnds(end) || p < MIN_LORA_TX_POWER || p > MAX_LORA_TX_POWER) { snprintf(reply, n, "Error, must be %d to %d", MIN_LORA_TX_POWER, MAX_LORA_TX_POWER); return true; }
     radio_driver.setTxPower((int)p);
     _prefs.tx_power_dbm = radio_driver.getTxPower();   // what the radio applied (see CMD_SET_RADIO_TX_POWER)
     if (_prefs.tx_apc) applyApc();                       // the new APC ceiling
@@ -502,7 +505,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
   if (strncmp(command, "set rxdelay ", 12) == 0) {
     char* end;
     float d = strtof(&command[12], &end);
-    if (end == &command[12] || *end || !(d >= 0 && d <= 20.0f)) snprintf(reply, n, "Error, must be 0-20");
+    if (end == &command[12] || !cliEnds(end) || !(d >= 0 && d <= 20.0f)) snprintf(reply, n, "Error, must be 0-20");
     else { _prefs.rx_delay_base = d; savePrefs(); snprintf(reply, n, "OK"); }
     return true;
   }
@@ -513,7 +516,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
     const char* arg = &command[direct ? 19 : 12];
     char* end;
     float f = strtof(arg, &end);
-    if (end == arg || *end || !(f >= 0 && f <= 2.0f)) { snprintf(reply, n, "Error, must be 0-2"); return true; }
+    if (end == arg || !cliEnds(end) || !(f >= 0 && f <= 2.0f)) { snprintf(reply, n, "Error, must be 0-2"); return true; }
     (direct ? _prefs.direct_tx_delay_factor : _prefs.tx_delay_factor) = f;
     savePrefs();
     snprintf(reply, n, "OK");
@@ -523,7 +526,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
   if (strncmp(command, "set agc.reset.interval ", 23) == 0) {
     char* end;
     long v = strtol(&command[23], &end, 10);
-    if (end == &command[23] || *end || v < 0 || v > 255 * 4) { snprintf(reply, n, "Error, must be 0-%d", 255 * 4); return true; }
+    if (end == &command[23] || !cliEnds(end) || v < 0 || v > 255 * 4) { snprintf(reply, n, "Error, must be 0-%d", 255 * 4); return true; }
     _prefs.agc_reset_interval = (uint8_t)(v / 4);
     savePrefs();
     snprintf(reply, n, "OK - interval rounded to %d", _prefs.agc_reset_interval * 4);
@@ -533,7 +536,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
   if (strncmp(command, "set path.hash.mode ", 19) == 0) {
     char* end;
     long m = strtol(&command[19], &end, 10);
-    if (end == &command[19] || *end || m < 0 || m > 2) snprintf(reply, n, "Error, must be 0,1, or 2");
+    if (end == &command[19] || !cliEnds(end) || m < 0 || m > 2) snprintf(reply, n, "Error, must be 0,1, or 2");
     else { _prefs.path_hash_mode = (uint8_t)m; savePrefs(); snprintf(reply, n, "OK"); }
     return true;
   }
@@ -541,7 +544,7 @@ bool MyMesh::cliRadioCommand(const char* command, char* reply, int n) {
   if (strncmp(command, "set multi.acks ", 15) == 0) {
     char* end;
     long v = strtol(&command[15], &end, 10);
-    if (end == &command[15] || *end || v < 0 || v > 1) { snprintf(reply, n, "Error, must be 0 or 1"); return true; }
+    if (end == &command[15] || !cliEnds(end) || v < 0 || v > 1) { snprintf(reply, n, "Error, must be 0 or 1"); return true; }
     _prefs.multi_acks = (uint8_t)v;
     savePrefs();
     snprintf(reply, n, "OK");

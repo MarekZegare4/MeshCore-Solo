@@ -1037,6 +1037,9 @@ TEST(CompanionCli, GpsPeriod) {
   EXPECT_NE(prefsFile().find("period:300"), std::string::npos) << prefsFile();
   EXPECT_NE(prefsFile().find("en:1"), std::string::npos) << prefsFile();
   EXPECT_EQ(cli("gps period 2x"), "Error, invalid gps period");
+  EXPECT_EQ(cli("set tx 10 "), "OK");     // the space a phone's keyboard adds
+  EXPECT_EQ(cli("set af 1.5  "), "OK");
+  EXPECT_EQ(cli("set tx 10 x").rfind("Error", 0), 0u);
   EXPECT_EQ(cli("gps period 2d"), "Error, invalid gps period");   // more than a day
   EXPECT_EQ(cli("gps period"), "> 300");
   EXPECT_EQ(cli("gps period 0"), "OK");

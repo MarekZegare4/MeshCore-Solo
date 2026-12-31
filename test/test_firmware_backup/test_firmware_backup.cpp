@@ -388,15 +388,26 @@ TEST(Backup, HostileRestoreValidationAndJsonBounds) {
   ASSERT_EQ(ask(ch), Frame{ RESP_OK });
   ASSERT_EQ(cli("set bot.ch1.channel Family"), "OK");
 
-  // A channel entry with an empty, truncated, all-zero secret, or empty name is refused.
+  // A channel entry with an empty, truncated or all-zero secret, or without
+  // a name, is refused: such a slot is free here, so our own backups leave it out.
   bkfile::Report r = restore(R"({"format":"meshcore-solo-config","version":2,"channels":[{"idx":2,"name":"Bad","secret":""}]})");
   EXPECT_EQ(r.bad, 1);
   r = restore(R"({"format":"meshcore-solo-config","version":2,"channels":[{"idx":1,"name":"Zero","secret":"00000000000000000000000000000000"}]})");
   EXPECT_EQ(r.bad, 1);
   EXPECT_EQ(get("bot.ch1.channel"), "Family");
+  r = restore(R"({"format":"meshcore-solo-config","version":2,"channels":[{"idx":1,"secret":"55555555555555555555555555555555"}]})");
+  EXPECT_EQ(r.bad, 1);
+  EXPECT_EQ(get("bot.ch1.channel"), "Family");
   r = restore(R"({"format":"meshcore-solo-config","version":2,"channels":[{"idx":1,"name":"","secret":"55555555555555555555555555555555"}]})");
   EXPECT_EQ(r.bad, 1);
   EXPECT_EQ(get("bot.ch1.channel"), "Family");
+  ChannelDetails unnamed;
+  memset(&unnamed, 0, sizeof(unnamed));
+  memset(unnamed.channel.secret, 0x66, 16);
+  ASSERT_TRUE(the_mesh.setChannelLocal(4, unnamed));
+  EXPECT_EQ(save().find("66666666666666666666666666666666"), std::string::npos);
+  memset(unnamed.channel.secret, 0, sizeof(unnamed.channel.secret));
+  ASSERT_TRUE(the_mesh.setChannelLocal(4, unnamed));
 
   // Crafted backup injection attempts: whitespace key-split, NUL-byte key,
   // non-SettingsCli keys inside "settings", fractional/overflow channel idx,
@@ -527,6 +538,16 @@ TEST(Backup, HostileRestoreValidationAndJsonBounds) {
     ASSERT_GE(rep_f.size(), 2u);
     EXPECT_EQ(rep_f[0], 29 /* RESP_CODE_CLI_REPLY */);
     EXPECT_NE(std::string((const char*)rep_f.data() + 1, rep_f.size() - 1).find("Error"), std::string::npos);
+  }
+
+  // The NUL that ends a client's string is not one in the middle of it.
+  {
+    Frame f{ CMD_RUN_CLI };
+    const char raw[] = "get lock\0";
+    f.insert(f.end(), raw, raw + sizeof(raw));
+    const Frame rep_f = ask(f);
+    ASSERT_GE(rep_f.size(), 2u);
+    EXPECT_EQ(std::string((const char*)rep_f.data() + 1, rep_f.size() - 1).find("Error"), std::string::npos);
   }
 
   // Non-scalar settings values, space-padded/empty/"none" list items, and

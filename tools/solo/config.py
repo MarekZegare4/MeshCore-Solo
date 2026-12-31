@@ -691,7 +691,7 @@ def export_steps(dev, cli, info, out, password, args):
                     break
                 raise
             name, secret = cstr(f[2:34]), f[34:50]
-            if name or any(secret):
+            if name and any(secret):   # one without a name is a free slot, as the screens see it
                 out["channels"].append({"idx": i, "name": name, "secret": secret.hex()})
 
     @add("contacts")
