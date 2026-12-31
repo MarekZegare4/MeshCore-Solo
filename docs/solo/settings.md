@@ -219,7 +219,8 @@ so its documentation applies:
 
 A contact given remote access can send these over the mesh too,
 except what is the owner's alone: reading a PIN or a password, changing the PINs,
-the lock, Bluetooth, WiFi or a room's password, and reading or sending messages.
+the lock, Bluetooth, WiFi or a room's password, when the screen goes off,
+reading or sending messages, and pressing keys or touching the screen.
 
 Every other setting has a key: `keys` lists the ones this device has, a page
 at a time (`keys 2`, `keys 3` …), and [Settings keys](./settings-keys.md) says
