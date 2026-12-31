@@ -2,6 +2,7 @@
 // a tone through each demodulator, a carrier in the spectrum, a station's name
 // through its RDS.
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <helpers/sdr/IqPack.h>
 #include <helpers/sdr/SdrDsp.h>
 #include <helpers/sdr/SweepPlan.h>

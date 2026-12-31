@@ -2,6 +2,7 @@
 // their Reed-Solomon, blocks, position and temperature, and the samples of a
 // sonde that is weak, off frequency or the wrong way round.
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <helpers/sdr/SondeHunt.h>
 #include <memory>
 #include <random>
