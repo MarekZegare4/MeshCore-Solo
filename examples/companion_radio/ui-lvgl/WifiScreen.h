@@ -38,11 +38,17 @@ static void onWifiForget(lv_event_t* e) {
 static void wifiHint(char* sub, size_t n) {
   int saved = lvport::wifiSavedCount();
   if (!lvport::wifiAllowed()) textfit::copy(sub, n, TR("Off"));
+#if FEAT_KID_MODE
+  else if (s_ui && s_ui->kidModeActive() && saved > 0) textfit::copy(sub, n, TR("Locked"));
+#endif
   else if (saved == 1) snprintf(sub, n, "%s", lvport::wifiSaved(0)->ssid);
   else if (saved > 1) textfit::fmt(sub, n, TR("%d saved networks"), saved);
   else textfit::copy(sub, n, TR("On  -  no network saved yet"));   // Settings and the WiFi screen both
 }
 static void onWifiAllowed(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   lv_obj_t* sw = (lv_obj_t*)lv_event_get_target(e);
   s_ui->wifiSetAllowed(lv_obj_has_state(sw, LV_STATE_CHECKED));
   char sub[48];
@@ -63,6 +69,9 @@ static lv_obj_t* wifiField(lv_obj_t* parent, const char* placeholder, bool passw
 }
 
 void UITask::showWifi() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_WIFI;
   buildWifi();
 }
@@ -206,6 +215,9 @@ void UITask::wifiSetAllowed(bool on) {
 }
 
 void UITask::wifiScan() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (_wifi_scanning) return;
   if (!lvport::wifiAllowed()) { lv_label_set_text(_wifi_status, TR("Turn WiFi on first.")); return; }
   if (wifiInUse() || s_wifi_test_ms) { lv_label_set_text(_wifi_status, TR("WiFi busy (a download or an update) - try later.")); return; }
@@ -381,7 +393,7 @@ void UITask::wifiClockTick() {
   static bool first = false;
   if (!next.due(1000)) return;
   const bool idle = !wifiInUse() && !mapview::s_dl.liveNet() && !_wifi_scanning && !s_wifi_test_ms;
-  if (!s_ntp_boot_done && !_ntp_hold_ms && !sdrOn() && !wideOn() && millis() > WIFI_CLOCK_BOOT_MS && lvport::wifiAllowed() && wifiCanStop() &&
+  if (!kidModeActive() && !s_ntp_boot_done && !_ntp_hold_ms && !sdrOn() && !wideOn() && millis() > WIFI_CLOCK_BOOT_MS && lvport::wifiAllowed() && wifiCanStop() &&
       lvport::netRadio() != lvport::NET_UP) {
     char ssid[33], pass[65];
     if (lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) {

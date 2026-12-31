@@ -49,6 +49,9 @@ static void clear() {
   s_title[0] = '\0';
 }
 static bool any() {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return false;
+#endif
   for (int i = 0; i < s_n; i++) if (!lv_obj_has_state(s_item[i].o, LV_STATE_DISABLED)) return true;
   return false;
 }
@@ -96,6 +99,9 @@ static void onChoice(lv_event_t* e) {
 }
 
 static void open(bool at_options = true) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   if (s_sheet) return;
   s_start = nullptr;
   s_sb_panel = true;   // the full status bar over it, a title bar or not: in the same place on every screen

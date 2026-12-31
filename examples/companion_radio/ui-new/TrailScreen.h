@@ -120,7 +120,7 @@ public:
     {}
 
   void onShow() override {
-    _view = V_SUMMARY;
+    _view = _task->kidModeActive() ? V_MAP : V_SUMMARY;
     _map_scale = -1;
     _summary_scroll = 0;
     _list_scroll    = 0;
@@ -158,12 +158,13 @@ public:
 
     // The title bar carries the view dots so the bottom hint row can be
     // reclaimed for content.
+    const bool kid = _task->kidModeActive();
     const char* title = (_view == V_MAP)     ? (_map_grid ? TR("Trail map+") : TR("Trail map"))
                       : (_view == V_PROFILE) ? TR("Trail height")
                       : (_view == V_LIST)    ? TR("Trail list")
                       : finished()           ? TR("Trail summary")
                       :                         TR("Trail");
-    drawScreenHeader(display, title, (int)_view, (int)V_COUNT);
+    drawScreenHeader(display, title, kid ? -1 : (int)_view, kid ? 0 : (int)V_COUNT);
 
     if      (_view == V_MAP)     renderMap(display);
     else if (_view == V_PROFILE) renderProfileView(display);
@@ -179,26 +180,8 @@ public:
   void poll() override { _wp.poll(); }
 
   // One button: a click scrolls the view, then on to the next view.
-  char stepKey() override {
-    if (_wp.active()) return KEY_DOWN;
-#if FEAT_ROUTES
-    if (_routes.active()) return KEY_DOWN;
-#endif
-    if (_action_menu.active) return KEY_DOWN;
-    if (_view == V_SUMMARY) return _summary_scroll < _summary_max_scroll ? KEY_DOWN : KEY_RIGHT;
-    if (_view == V_LIST)    return _list_scroll < _list_max_scroll ? KEY_DOWN : KEY_RIGHT;
-    return KEY_RIGHT;
-  }
-  char stepBackKey() override {
-    if (_wp.active()) return KEY_UP;
-#if FEAT_ROUTES
-    if (_routes.active()) return KEY_UP;
-#endif
-    if (_action_menu.active) return KEY_UP;
-    if (_view == V_SUMMARY) return _summary_scroll > 0 ? KEY_UP : KEY_LEFT;
-    if (_view == V_LIST)    return _list_scroll > 0 ? KEY_UP : KEY_LEFT;
-    return KEY_LEFT;
-  }
+  char stepKey() override     { return stepDir(KEY_DOWN, KEY_RIGHT); }
+  char stepBackKey() override { return stepDir(KEY_UP, KEY_LEFT); }
   EditMode editMode() override { return _wp.active() ? _wp.editMode() : EDIT_NONE; }
 
   bool handleInput(char c) override {
@@ -316,10 +299,13 @@ public:
       else              _task->leaveTool();
       return true;
     }
-    if (c == KEY_CONTEXT_MENU) { openActionMenu(); return true; }
+    const bool kid = _task->kidModeActive();
+    if (c == KEY_CONTEXT_MENU && !kid) { openActionMenu(); return true; }
 
-    if (keyIsPrev(c)) { _view = (uint8_t)((_view + V_COUNT - 1) % V_COUNT); return true; }
-    if (keyIsNext(c)) { _view = (uint8_t)((_view + 1) % V_COUNT);          return true; }
+    if (!kid) {
+      if (keyIsPrev(c)) { _view = (uint8_t)((_view + V_COUNT - 1) % V_COUNT); return true; }
+      if (keyIsNext(c)) { _view = (uint8_t)((_view + 1) % V_COUNT);          return true; }
+    }
     if (_view == V_SUMMARY && c == KEY_UP) {
       _summary_scroll = (_summary_scroll > 0) ? _summary_scroll - 1 : _summary_max_scroll;
       return true;
@@ -340,7 +326,9 @@ public:
     if (c == KEY_ENTER) {
       // Short Enter intentionally does nothing destructive — both start and
       // stop go through the Hold-Enter popup so a stray tap can't change the
-      // tracking state.
+      // tracking state. In Kid Mode the popup is disabled, so Enter zooms in
+      // (pairing with Click=zoom out on 1-button boards).
+      if (kid) { mapZoom(true); return true; }
       _task->showAlert(_task->oneButtonUi() ? TR("Hold 2 s for menu") : TR("Hold Enter for menu"), 1000);
       return true;
     }
@@ -351,6 +339,17 @@ public:
   bool gpsHasFix() const { int32_t lat, lon; return ownPos(lat, lon); }
 
 private:
+  __attribute__((noinline)) char stepDir(char vert, char horiz) const {
+    if (_wp.active()
+#if FEAT_ROUTES
+        || _routes.active()
+#endif
+        || _action_menu.active) return vert;
+    if (_view == V_SUMMARY) return (vert == KEY_DOWN ? _summary_scroll < _summary_max_scroll : _summary_scroll > 0) ? vert : horiz;
+    if (_view == V_LIST)    return (vert == KEY_DOWN ? _list_scroll < _list_max_scroll : _list_scroll > 0) ? vert : horiz;
+    return _task->kidModeActive() ? vert : horiz;
+  }
+
   void handleToggle() {
     bool was = _store->isActive();
     _store->setActive(!was);
@@ -576,7 +575,13 @@ private:
     else if (_fit_width_m > 0) _map_scale = (int8_t)(in ? mapframe::zoomInFrom(_fit_width_m, imp) : mapframe::zoomOutFrom(_fit_width_m, imp));
     else if (in) _map_scale = 2;
     // The scale shows bottom left; a fitted map again says to what.
-    if (_map_scale < 0) _task->showAlert(i18n::tr(mapframe::viewName(_task->getNodePrefs() ? _task->getNodePrefs()->map_view : 0)), 600);
+    if (_map_scale < 0) {
+      uint8_t mv = _task->getNodePrefs() ? _task->getNodePrefs()->map_view : 0;
+#if FEAT_KID_MODE
+      if (_task->kidModeActive()) mv = mapframe::ALL;
+#endif
+      _task->showAlert(i18n::tr(mapframe::viewName(mv)), 600);
+    }
   }
 
   // GPS / unit helpers shared by the trail views and the map. (Waypoint list /
@@ -957,10 +962,10 @@ private:
   // when drawn. Returns false if empty.
   bool computeBounds(bool have_trail, bool have_gps, int32_t my_lat, int32_t my_lon,
                      int32_t& min_lat, int32_t& min_lon,
-                     int32_t& max_lat, int32_t& max_lon) const {
+                     int32_t& max_lat, int32_t& max_lon, bool kid) const {
     const NodePrefs* np = _task->getNodePrefs();
-    const mapframe::Fit f = mapframe::fit(np ? np->map_view : 0, have_trail, _task->waypoints().count() > 0,
-                                          _task->liveTrack().active(rtc_clock.getCurrentTime()) > 0);
+    const mapframe::Fit f = mapframe::fit(np ? np->map_view : 0, have_trail, !kid && _task->waypoints().count() > 0,
+                                          !kid && _task->liveTrack().active(rtc_clock.getCurrentTime()) > 0);
     bool init = false;
     auto fold = [&](int32_t lat, int32_t lon) {
       if (!init) { min_lat = max_lat = lat; min_lon = max_lon = lon; init = true; }
@@ -972,8 +977,8 @@ private:
       }
     };
     int32_t a, b, c, d;
-    if (f.trail && _store->boundingBox(a, b, c, d)) { fold(a, b); fold(c, d); }
-    if (f.waypoints) {
+    if (have_trail && f.trail && _store->boundingBox(a, b, c, d)) { fold(a, b); fold(c, d); }
+    if (f.waypoints && !kid) {
       WaypointStore& wp = _task->waypoints();
       for (int i = 0; i < wp.count(); i++) fold(wp.at(i).lat_1e6, wp.at(i).lon_1e6);
     }
@@ -1000,7 +1005,7 @@ private:
   // Draw the saved waypoints (label's first two chars beside each, clamped to the
   // frame) and the current-position marker (live GPS, else last trail point).
   void drawMarkers(DisplayDriver& display, const MapProjection& proj,
-                   bool have_gps, int32_t my_lat, int32_t my_lon, bool have_trail) {
+                   bool have_gps, int32_t my_lat, int32_t my_lon, bool have_trail, int nwp) {
     const int area_x = proj.area_x, area_y = proj.area_y;
     const int area_w = proj.area_w, area_h = proj.area_h;
     WaypointStore& wp = _task->waypoints();
@@ -1030,7 +1035,7 @@ private:
         drawLabelAvoiding(display, twoLetters(display, s2, s.name), cx, cy, area_x, area_y, area_w, area_h, occ, nocc, 40);
       }
     }
-    for (int i = 0; i < wp.count(); i++) {
+    for (int i = 0; i < nwp; i++) {
       const Waypoint& w = wp.at(i);
       int wx, wy; proj.project(w.lat_1e6, w.lon_1e6, wx, wy);
       if (wx < area_x) wx = area_x;  else if (wx > wp_x_max) wx = wp_x_max;
@@ -1062,7 +1067,11 @@ private:
   // What the map is fitted to, when that's not All; null at a Manual scale.
   const char* viewTag() const {
     const NodePrefs* np = _task->getNodePrefs();
-    return _map_scale < 0 && np && np->map_view ? i18n::tr(mapframe::viewName(np->map_view)) : nullptr;
+    if (_map_scale >= 0 || !np || !np->map_view) return nullptr;
+#if FEAT_KID_MODE
+    if (_task->kidModeActive()) return nullptr;
+#endif
+    return i18n::tr(mapframe::viewName(np->map_view));
   }
 
   // The map between top and bottom (default: the whole view under the header).
@@ -1071,8 +1080,9 @@ private:
     if (bottom < 0) bottom = display.height() - 2;
 
     WaypointStore& wp = _task->waypoints();
-    const int nwp     = wp.count();
-    const bool have_trail = !_store->empty();
+    const bool kid = _task->kidModeActive();
+    const int nwp = kid ? 0 : wp.count();
+    const bool have_trail = !kid && !_store->empty();
 
     // Live GPS position — lets the map double as a "you + waypoints" view even
     // when no trail is being recorded.
@@ -1103,7 +1113,7 @@ private:
     // Manual scale, the area that many metres wide centred on you. A box of
     // one point (just you) gets the 500 m scale.
     int32_t min_lat = 0, min_lon = 0, max_lat = 0, max_lon = 0;
-    computeBounds(have_trail, have_gps, my_lat, my_lon, min_lat, min_lon, max_lat, max_lon);
+    computeBounds(have_trail, have_gps, my_lat, my_lon, min_lat, min_lon, max_lat, max_lon, kid);
 
     float avg_lat_rad = ((min_lat + max_lat) / 2.0e6f) * (float)M_PI / 180.0f;
     float lon_scale_geo = cosf(avg_lat_rad);
@@ -1165,7 +1175,7 @@ private:
       if (inside(sx, sy)) drawStartMarker(display, sx, sy);
     }
 
-    drawMarkers(display, proj, have_gps, my_lat, my_lon, have_trail);
+    drawMarkers(display, proj, have_gps, my_lat, my_lon, have_trail, nwp);
 
     int nx, ny;
     northIconPos(display, area_x, area_w, area_y, nx, ny);

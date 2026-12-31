@@ -144,12 +144,19 @@ class ClockToolsScreen : public UIScreen {
   int renderMenu(DisplayDriver& d) {
     drawScreenHeader(d, TR("Clock"));
     static const char* items[MENU_N] = { TRN("Alarm"), TRN("Timer"), TRN("Stopwatch"), TRN("Calendar"), TRN("Daylight") };
-    if (_sel > MENU_N - 1) _sel = MENU_N - 1;
-    drawList(d, MENU_N, _sel, _scroll, [&](int i, int y, bool sel, int reserve) {
+#if FEAT_KID_MODE
+    const int off = _task->kidModeActive() ? 2 : 0;
+    const int n = MENU_N - off;
+#else
+    const int off = 0, n = MENU_N;
+#endif
+    if (_sel > n - 1) _sel = n - 1;
+    const char* const* list = items + off;
+    drawList(d, n, _sel, _scroll, [&](int i, int y, bool sel, int reserve) {
       drawRowSelection(d, y, sel, reserve);
       d.setCursor(4, y);
-      d.print(i18n::tr(items[i]));
-      const int next = i == 0 ? _task->core().clock.nextAlarm() : -1;
+      d.print(i18n::tr(list[i]));
+      const int next = (!off && i == 0) ? _task->core().clock.nextAlarm() : -1;
       if (next >= 0) {   // the time of the next to ring
         char b[8]; fmtClock(b, sizeof(b), _prefs->alarms[next].hour, _prefs->alarms[next].min);
         int vx = d.width() - d.getTextWidth(b) - reserve - 2;
@@ -362,12 +369,18 @@ class ClockToolsScreen : public UIScreen {
 
   // ── Input per view ────────────────────────────────────────────────────────
   bool inputMenu(char c) {
+#if FEAT_KID_MODE
+    const int off = _task->kidModeActive() ? 2 : 0;
+    const int n = MENU_N - off;
+#else
+    const int off = 0, n = MENU_N;
+#endif
     if (c == KEY_CANCEL) { _task->gotoHomeScreen(); return true; }
-    if (c == KEY_UP)   { _sel = (_sel > 0) ? _sel - 1 : MENU_N - 1; return true; }
-    if (c == KEY_DOWN) { _sel = (_sel < MENU_N - 1) ? _sel + 1 : 0; return true; }
+    if (c == KEY_UP)   { _sel = (_sel > 0) ? _sel - 1 : n - 1; return true; }
+    if (c == KEY_DOWN) { _sel = (_sel < n - 1) ? _sel + 1 : 0; return true; }
     if (c == KEY_ENTER) {
       static const View V[MENU_N] = { V_ALARMS, V_TIMER, V_STOPWATCH, V_CALENDAR, V_SUN };
-      _view = V[_sel];
+      _view = V[off + _sel];
       _sel = 0; _scroll = 0; _cal_month = 0; _sun_day = 0; _sun_list = false;
       return true;
     }
@@ -487,7 +500,7 @@ class ClockToolsScreen : public UIScreen {
 
   // Calendar: Left / Right (Up / Down too) a month, Enter back to this one.
   bool inputCalendar(char c) {
-    if (c == KEY_CANCEL) { _view = V_MENU; _sel = 3; return true; }
+    if (c == KEY_CANCEL) { _view = V_MENU; _sel = _task->kidModeActive() ? 1 : 3; return true; }
     if (keyIsPrev(c) || c == KEY_UP)   { if (_cal_month > -120) _cal_month--; return true; }
     if (keyIsNext(c) || c == KEY_DOWN) { if (_cal_month < 120) _cal_month++; return true; }
     if (c == KEY_ENTER) { _cal_month = 0; return true; }
@@ -497,7 +510,7 @@ class ClockToolsScreen : public UIScreen {
   // Daylight: Left / Right a day; Up / Down the times; Enter back to today,
   // and from today the times as well (one button has no Up).
   bool inputSun(char c) {
-    if (c == KEY_CANCEL) { _view = V_MENU; _sel = 4; return true; }
+    if (c == KEY_CANCEL) { _view = V_MENU; _sel = _task->kidModeActive() ? 2 : 4; return true; }
     if (keyIsPrev(c)) { if (_sun_day > -366) _sun_day--; return true; }
     if (keyIsNext(c)) { if (_sun_day < 366) _sun_day++; return true; }
     if (c == KEY_ENTER && _sun_day) { _sun_day = 0; return true; }

@@ -1,4 +1,5 @@
 #pragma once
+#include "../Features.h"
 // Ping engine: one on-device ping in flight at a time (MyMesh::sendPing), its
 // result (RTT + SNR both ways) kept after the in-flight slot is released so the
 // view can keep showing it. The reply arrives through MyMesh's ping callback,
@@ -67,6 +68,9 @@ public:
     _active = false;
     _tag = 0;
   }
+#if FEAT_KID_MODE
+  void resetState() { _active = false; _tag = 0; }
+#endif
 
   bool isActive() const { return _active; }
   uint32_t timeoutMs() const { return _timeout_ms; }

@@ -58,6 +58,9 @@ static void onOpenUsbRx(lv_event_t*) { s_ui->showUsbRx(); }
 
 void UITask::showUsbRx() {
   using namespace usbrx;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_USB_RX;
   s_big = nullptr;
   s_strip = false;
@@ -142,6 +145,9 @@ bool UITask::iqCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "OK");
     return true;
   }
+#if FEAT_KID_MODE
+  if (kidModeActive()) { snprintf(reply, n, "Error: kid mode is on"); return true; }
+#endif
   if (!strcmp(what, "test")) {
     if (tuner::wanted()) { snprintf(reply, n, "Error: iq off first"); return true; }
     static PSRAM_BSS int16_t ramp[2 * sdr::IqPack::PAIRS];

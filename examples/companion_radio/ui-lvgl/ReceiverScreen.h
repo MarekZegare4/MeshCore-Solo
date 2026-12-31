@@ -10,6 +10,9 @@
 static void onOpenReceiver(lv_event_t*) { s_ui->showReceiver(); }
 
 void UITask::showReceiver() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_RECEIVER;
   lv_obj_t* body = newScreen(TR("Receiver"), true);
   lv_obj_set_scrollable(body, false);

@@ -398,8 +398,13 @@ class MessagesScreen : public UIScreen {
       hop_count = path_len_packed & 63;
       if (is_channel) path_is_relay = (_history.chAtPos(ring_pos).relay_seq != 0);
     }
+#if FEAT_KID_MODE
+    const bool kid = _task->kidModeActive();
+#else
+    const bool kid = false;
+#endif
     bool has_path_item = hop_count > 0;
-    const bool has_route = HopRoute::has(body);   // a bot's {path} reply: the route on a map
+    const bool has_route = !kid && HopRoute::has(body);   // a bot's {path} reply: the route on a map
     // Ours: a DM sent (to a contact or a room), or a channel post filed "Me: ...".
     const char* own = nullptr;
     if (ring_pos >= 0) {
@@ -408,7 +413,7 @@ class MessagesScreen : public UIScreen {
     }
     if (own) textfit::copy(_share_text, sizeof(_share_text), own);
 
-    int n = (reply_allowed ? 1 : 0) + (own ? 2 : 0) + (has_loc ? 3 : 0) + (has_path_item ? 1 : 0) + (has_route ? 1 : 0);
+    int n = (reply_allowed ? 1 : 0) + (own ? 2 : 0) + (has_loc ? (kid ? 1 : 3) : 0) + (has_path_item ? 1 : 0) + (has_route ? 1 : 0);
     if (n == 0) return;
     _fs_act_n = 0;
     _ctx_menu.begin(TR("Options"), n);
@@ -416,8 +421,10 @@ class MessagesScreen : public UIScreen {
     if (own)           { _ctx_menu.addItem(TR("Send again"));    _fs_act[_fs_act_n++] = FS_RESEND;
                          _ctx_menu.addItem(TR("Edit and send")); _fs_act[_fs_act_n++] = FS_EDIT; }
     if (has_loc)       { _ctx_menu.addItem(TR("Navigate"));      _fs_act[_fs_act_n++] = FS_NAV;
-                         _ctx_menu.addItem(TR("Save waypoint")); _fs_act[_fs_act_n++] = FS_SAVE;
-                         _ctx_menu.addItem(TR("Set as target")); _fs_act[_fs_act_n++] = FS_TARGET; }
+                         if (!kid) {
+                           _ctx_menu.addItem(TR("Save waypoint")); _fs_act[_fs_act_n++] = FS_SAVE;
+                           _ctx_menu.addItem(TR("Set as target")); _fs_act[_fs_act_n++] = FS_TARGET;
+                         } }
     if (has_path_item) {
       if (path_is_relay) textfit::fmt(_fs_path_item, sizeof(_fs_path_item), TR("Relayed by (%u)"), (unsigned)hop_count);
       else               textfit::fmt(_fs_path_item, sizeof(_fs_path_item), TRP("Path (%u hop)", "Path (%u hops)", hop_count), (unsigned)hop_count);
@@ -552,6 +559,7 @@ class MessagesScreen : public UIScreen {
     int csel = _ctx_menu.selectedIndex();
     FsAct a = (FsAct)_fs_act[(csel >= 0 && csel < _fs_act_n) ? csel : 0];
     _ctx_menu.active = false;
+    const bool kid = _task->kidModeActive();
     if (a == FS_REPLY) {
       (channel ? _fs : _dm_fs).active = false;
       startReply(channel);
@@ -559,16 +567,15 @@ class MessagesScreen : public UIScreen {
       _nav_active = true;            // keep the message view active underneath
       _nav_eta.reset();
     } else if (a == FS_SAVE) {
-      saveSharedWaypoint();
+      if (!kid) saveSharedWaypoint();
     } else if (a == FS_TARGET) {
-      // Kind 0 (a place): the coordinates were snapshotted out of the message
-      // text, so there is no contact to keep re-resolving them from.
-      _task->setTargetNow(0, nullptr, _nav_lat, _nav_lon,
-                          _nav_label[0] ? _nav_label : TR("Msg loc"));
+      if (!kid)
+        _task->setTargetNow(0, nullptr, _nav_lat, _nav_lon,
+                            _nav_label[0] ? _nav_label : TR("Msg loc"));
     } else if (a == FS_PATH) {
       showPathDetail();
     } else if (a == FS_ROUTE) {
-      showRoute();
+      if (!kid) showRoute();
     } else if (a == FS_RESEND) {
       // As it was sent (placeholders already filled in), as a new message.
       _sending_to_channel = channel;
@@ -1680,6 +1687,17 @@ public:
     _phase = CHANNEL_HIST;
     _direct_entry = true;
   }
+
+#if FEAT_KID_MODE
+  void onShow() override {
+    if (!_task->kidModeActive()) return;
+    const uint8_t ch = the_mesh.kidAllowedChannel();
+    if (_phase == CHANNEL_HIST && ch != NodePrefs::NO_CHANNEL && _sel_channel_idx == ch) return;
+    reset();
+    if (ch != NodePrefs::NO_CHANNEL) enterChannel(ch);
+    else { _task->showAlert(TR("Kid mode: no channel"), 1500); _task->gotoHomeScreen(); }
+  }
+#endif
 
 #ifdef SOLO_TEST_HOOKS
   // hwtest's "histview": the open channel's list -- selected, first shown,

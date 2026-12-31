@@ -119,6 +119,9 @@ public:
     fire(label, SOS);
   }
   bool isSosRinging() const { return _ringing && _ring == SOS; }
+#if FEAT_KID_MODE
+  bool isTimerRinging() const { return _ringing && _ring == TIMER; }
+#endif
   // An SOS's ring was dismissed with a key (told once), not run out.
   bool takeSosAnswered() { const bool a = _sos_answered; _sos_answered = false; return a; }
   // Nothing to ring for any more.

@@ -961,6 +961,9 @@ void MyMesh::bkRestore(const jsonr::Value& d, uint32_t parts, bkfile::Report& re
         }
         if (!strcmp(a, "wifi.networks")) continue;   // the networks come with their passwords
         if (bkfile::writeOnly(a)) continue;   // write-only actions (such as lock.pin) are never restored
+#if FEAT_KID_MODE
+        if (!strcmp(a, "lock.kid.channel") && kidModeActive()) continue;
+#endif
         // Allowlist: settings restore may only touch keys registered in SettingsCli on this device.
         if (!bkFmt(cmd, sizeof(cmd), "opts %s", a)) { fail(a); continue; }
         bkRun(cmd, r);

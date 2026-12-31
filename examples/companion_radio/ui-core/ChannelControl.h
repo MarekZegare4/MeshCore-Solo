@@ -1,4 +1,5 @@
 #pragma once
+#include "../Features.h"
 // On-device channel management shared by the frontends: add (Public /
 // Hashtag / Private, the phone app's channel types -- docs/companion_protocol.md
 // "Channel Types"), edit, delete, and the per-channel prefs the channel
@@ -300,6 +301,13 @@ static bool onRemoved(NodePrefs* p, uint8_t idx) {
     p->loc_share_channel_idx = NodePrefs::NO_CHANNEL;
     changed = true;
   }
+#if FEAT_KID_MODE
+  if (p->kid_channel_idx == idx) {
+    p->kid_channel_idx = NodePrefs::NO_CHANNEL;
+    p->kid_channel_hash = 0;
+    changed = true;
+  }
+#endif
   uint64_t m = 1ULL << idx;
   if (p->ch_notif_melody_set & m) { p->ch_notif_melody_set &= ~m; p->ch_notif_melody_2 &= ~m; changed = true; }
   if (p->ch_notif_override & m)   { setNotif(p, idx, NOTIF_DEFAULT); changed = true; }

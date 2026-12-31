@@ -104,6 +104,9 @@ static void onChatFilter(lv_event_t* e) {   // (chatFilterChoice) the other one 
 
 void UITask::openRoom(const uint8_t* pub_key) {
   using namespace convview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   ContactInfo ci;
   if (!MessageHistory::contactByPrefix(pub_key, ci)) return;
   switch (_core->rooms.open(ci)) {
@@ -150,6 +153,9 @@ void UITask::roomLoginDone(bool ok) {
 // From loop(), on any screen: a login answer (or its timeout).
 void UITask::roomPoll() {
   using namespace convview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) { s_login_wait = false; return; }
+#endif
   uint8_t key[4];
   RoomSessions::Outcome o = _core->rooms.take(key);
   if (o == RoomSessions::NONE) return;
@@ -172,6 +178,9 @@ void UITask::roomPoll() {
 
 void UITask::conversationMenu(const uint8_t* pub_key) {
   using namespace convview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   ContactInfo ci;
   if (!MessageHistory::contactByPrefix(pub_key ? pub_key : _thread_key, ci)) return;
   memcpy(s_key, ci.id.pub_key, PUB_KEY_SIZE);
@@ -206,6 +215,9 @@ void UITask::conversationMenu(const uint8_t* pub_key) {
 static void onDeleteWhat(lv_event_t* e) { s_ui->deletePicked((uint8_t)(uintptr_t)lv_event_get_user_data(e)); }
 void UITask::deletePopup(int ch, const uint8_t* pub_key) {
   using namespace convview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   char title[48], name[33] = "";
   if (ch >= 0) {
     ChannelDetails cd;
@@ -430,15 +442,22 @@ void UITask::messageMenu(int idx) {
   // Ours: sent again as it went, or into the field to change first (a long
   // text that didn't get through needn't be typed again).
   const bool again = m.own && m.pos >= 0 && _compose_ta;
+#if FEAT_KID_MODE
+  const bool kid = kidModeActive();
+  const bool route = !kid && HopRoute::has(body);   // a bot's {path} reply: the route on the map
+  const bool can_target = !kid && m.loc >= 0;
+#else
   const bool route = HopRoute::has(body);   // a bot's {path} reply: the route on the map
-  if (!can_reply && !again && m.loc < 0 && !route) return;
+  const bool can_target = m.loc >= 0;
+#endif
+  if (!can_reply && !again && !can_target && !route) return;
   lv_obj_t* acts = buttonBar(panel);
   if (can_reply) barButton(acts, i18n::Join(LV_SYMBOL_EDIT " ", TR("Reply")), onMsgAction, M_REPLY, false);
   if (again) {
     barButton(acts, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Send again")), onMsgAction, M_RESEND, false);
     barButton(acts, i18n::Join(LV_SYMBOL_EDIT " ", TR("Edit")), onMsgAction, M_EDIT, false);
   }
-  if (m.loc >= 0) barButton(acts, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Set as target")), onMsgAction, M_TARGET, false);
+  if (can_target) barButton(acts, i18n::Join(UI_SYMBOL_COMPASS " ", TR("Set as target")), onMsgAction, M_TARGET, false);
   if (route) barButton(acts, i18n::Join(UI_SYMBOL_MAP " ", TR("Path")), onMsgAction, M_ROUTE, false);
 }
 
@@ -510,6 +529,9 @@ void UITask::messageAction(uint8_t act, lv_obj_t* lbl) {
     lv_textarea_set_cursor_pos(_compose_ta, LV_TEXTAREA_CURSOR_LAST);
     setKeyboardVisible(true);
   } else if (act == M_TARGET && m.loc >= 0 && m.loc < s_msg_loc_n) {
+#if FEAT_KID_MODE
+    if (kidModeActive()) return;
+#endif
     const MsgLoc& l = s_msg_locs[m.loc];
     navSetTarget(0, nullptr, l.lat, l.lon, l.label);   // a place snapshotted from the text
     char msg[48];
@@ -523,6 +545,9 @@ void UITask::messageAction(uint8_t act, lv_obj_t* lbl) {
       setKeyboardVisible(true);
     }
   } else if (act == M_ROUTE && m.pos >= 0) {
+#if FEAT_KID_MODE
+    if (kidModeActive()) return;
+#endif
     // The way our message went to whoever wrote this: from here, to them.
     const char* reply = m.channel ? s_th_ch[m.pos].text : s_th_dm[m.pos].text;
     int32_t lat = 0, lon = 0;
@@ -539,6 +564,9 @@ void UITask::messageAction(uint8_t act, lv_obj_t* lbl) {
 // ── Filters ───────────────────────────────────────────────────────────────────
 
 void UITask::toggleChatFilter(uint8_t which) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!_prefs) return;
   switch (which) {
     case CF_CHANNELS: _prefs->ch_fav_only ^= 1; break;

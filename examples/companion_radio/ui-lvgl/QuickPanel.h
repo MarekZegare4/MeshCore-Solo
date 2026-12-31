@@ -312,6 +312,9 @@ void UITask::quickPanelBuild() {
 // Ready to come down, up under the status bar: false when it can't (locked).
 bool UITask::quickPanelBegin() {
   using namespace qpanel;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return false;
+#endif
   if (_asleep || locked() || keysUi()) return false;
   if (!s_panel) quickPanelBuild();
   if (_nav_overlay) navClosePopup();
@@ -388,6 +391,9 @@ void UITask::quickPanelRefresh() {
 // A tap switches; a hold opens the settings behind the tile (the panel goes).
 void UITask::quickPanelTile(int t, bool hold) {
   using namespace qpanel;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   crashlog::note("panel %d%s", t, hold ? " hold" : "");
   auto away = [this] { if (options::isOpen()) options::close(); else quickPanelClose(false); };
   if (hold || t == T_ADVERT || t == T_LOCK) {

@@ -1,4 +1,5 @@
 #pragma once
+#include "../Features.h"
 #include "Favourites.h"
 #include "../TextFit.h"
 // Conversation-level helpers shared by the messages screens (ui-new's
@@ -94,6 +95,9 @@ inline void hopName(uint8_t path_len_packed, const uint8_t* path, int i, char* o
   const uint8_t* hash = &path[i * hash_size];
   // From MAX_ANON_CONTACTS: the reserved slots before it are empty or anon
   // requesters, and an empty one matched a 00 hash with a blank name.
+#if FEAT_KID_MODE
+  if (!the_mesh.kidModeActive())
+#endif
   for (int idx = MAX_ANON_CONTACTS; ; idx++) {
     ContactInfo c;
     if (!the_mesh.getContactByIdx(idx, c)) break;

@@ -14,10 +14,26 @@ namespace suggest {
 
 static void gather(Own& out, const MessageHistory& h) {
   out.clear();
+#if FEAT_KID_MODE
+  const bool kid = the_mesh.kidModeActive();
+  ChannelDetails kid_cd;
+  const uint8_t kid_ch = kid ? the_mesh.kidAllowedChannel(&kid_cd) : NodePrefs::NO_CHANNEL;
+  if (kid && kid_ch == NodePrefs::NO_CHANNEL) return;
+#endif
   for (int j = 0; j < h.chHistCount(); j++) {
-    const char* t = h.chAtPos(h.chHistPosNewest(j)).text;
+    const ChHistEntry& e = h.chAtPos(h.chHistPosNewest(j));
+#if FEAT_KID_MODE
+    if (kid && e.ch_idx != kid_ch) continue;
+#endif
+    const char* t = e.text;
     if (!strncmp(t, "Me: ", 4)) out.add(t + 4, true);   // UiCore::sendChannelText()
   }
+#if FEAT_KID_MODE
+  if (kid) {
+    out.add(kid_cd.name, false);
+    return;
+  }
+#endif
   uint8_t seen[4] = {};
   for (int j = 0; j < h.dmHistCount(); j++) {
     const DmHistEntry& e = h.dmAtPos(h.dmHistPosNewest(j));

@@ -214,6 +214,13 @@ void UITask::areaBuildLayer(lv_obj_t* body) {
   lv_obj_set_clickable(s_layer, false);
   lv_obj_set_scrollable(s_layer, false);
   lv_obj_add_event_cb(s_layer, drawLayer, LV_EVENT_DRAW_MAIN, NULL);
+  lv_obj_add_event_cb(s_layer, [](lv_event_t* e) {
+    if (lv_event_get_target_obj(e) == areas::s_layer) {
+      areas::s_layer = nullptr;
+      areas::s_sel = false;
+      for (lv_obj_t*& h : areas::s_handle) h = nullptr;
+    }
+  }, LV_EVENT_DELETE, NULL);
   for (int i = 0; i < 4; i++) {
     lv_obj_t* h = lv_obj_create(body);
     lv_obj_remove_style_all(h);
@@ -246,6 +253,9 @@ int UITask::mapBottomH() const {
 // frame over the middle of the view, or the first corner to pick.
 void UITask::areaSelectBegin() {
   using namespace areas;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (_nav_overlay) navClosePopup();
   if (_dl_overlay) mapDownloadClose();
   if (!_map_area || !s_layer || s_sel) return;
@@ -272,6 +282,10 @@ void UITask::areaBar() {
   s_info = s_zoom = s_trails_btn = nullptr;
   s_bar = lv_obj_create(_map_area);
   lv_obj_remove_style_all(s_bar);
+  lv_obj_add_event_cb(s_bar, [](lv_event_t* e) {
+    if (lv_event_get_target_obj(e) == areas::s_bar)
+      areas::s_bar = areas::s_info = areas::s_zoom = areas::s_trails_btn = nullptr;
+  }, LV_EVENT_DELETE, NULL);
   lv_obj_set_scrollable(s_bar, false);
   lv_obj_set_clickable(s_bar, true);   // presses on it don't pan the map
   lv_obj_set_size(s_bar, LV_PCT(100), barH());
@@ -354,12 +368,20 @@ void UITask::areaSelectEnd() {
   using namespace areas;
   s_sel = false;
   s_step = SET;
-  if (s_bar) lvport::deleteLater(s_bar);
+  if (s_bar && _map_area) lvport::deleteLater(s_bar);
   s_bar = s_info = s_zoom = s_trails_btn = nullptr;
   for (lv_obj_t* h : s_handle) if (h && _map_area) lv_obj_set_hidden(h, true);
-  if (s_layer) lv_obj_invalidate(s_layer);
-  if (navmap::s_scale_pill) lv_obj_set_hidden(navmap::s_scale_pill, false);
-  mapPlaceBottom();
+  if (s_layer && _map_area) lv_obj_invalidate(s_layer);
+  if (navmap::s_scale_pill && _map_area) lv_obj_set_hidden(navmap::s_scale_pill, false);
+  if (_map_area) mapPlaceBottom();
+}
+
+static void mapAreasForget() {
+  using namespace areas;
+  s_sel = false;
+  s_step = SET;
+  s_layer = s_bar = s_info = s_zoom = s_trails_btn = nullptr;
+  for (lv_obj_t*& h : s_handle) h = nullptr;
 }
 
 bool UITask::areaSelecting() const { return areas::s_sel; }

@@ -43,6 +43,9 @@ class UITask;
 
 #include "DataStore.h"
 #include "NodePrefs.h"
+#if FEAT_KID_MODE
+#include "ui-core/KidMode.h"
+#endif
 #include "ScopeList.h"
 #include "BotLog.h"
 #if FEAT_SD_BACKUP
@@ -193,6 +196,11 @@ public:
       virtual void onContactRemoved(const uint8_t* pub_key) { }
       virtual void onLanguagePack() { }   // a pack came or went (MyMeshLang.h); ui_lang set
       virtual void onChannelRemoved(uint8_t channel_idx) { }
+#if FEAT_KID_MODE
+      virtual void onChannelReplaced(uint8_t channel_idx, bool secret_changed, bool kid_invalidated) {
+        (void)channel_idx; (void)secret_changed; (void)kid_invalidated;
+      }
+#endif
       // The trail being recorded, or loaded (MyMeshTrail.h reads it out).
       virtual const TrailStore* liveTrail() { return nullptr; }
       // A save the flash didn't take (full): kept in RAM only, tried again.
@@ -411,7 +419,11 @@ public:
   // GroupChannel&, ...) already calls trackRelaySend() unconditionally, so
   // lastChannelRelaySeq() is already the seq for the send just made.
   int mirrorOwnChannelMsg(uint8_t channel_idx, const char* text, int text_len = -1, uint32_t timestamp = 0) {
-    if (!_listener) return -1;
+    if (!_listener
+#if FEAT_KID_MODE
+        || !kidChannelAllowed(channel_idx)
+#endif
+    ) return -1;
     int pos = _listener->addOwnChannelMsg(channel_idx, text, text_len, timestamp);
     if (pos >= 0) _listener->armChannelRelay(pos, lastChannelRelaySeq());
     return pos;
@@ -578,9 +590,22 @@ public:
   // own flood echoes) don't fire on forwarded traffic anyway. applyApc() then
   // pins power to the ceiling.
   bool apcActive() const { return _prefs.tx_apc && !repeating(); }
-  // Relaying now: the user's switch, but at rest while an SOS runs.
-  bool repeating() const { return _prefs.client_repeat && !_repeat_rest; }
+  // Relaying now: the user's switch, but at rest while an SOS runs or in Kid Mode.
+  bool repeating() const { return _prefs.client_repeat && !_repeat_rest && !kidModeActive(); }
   void restRepeater(bool rest) { _repeat_rest = rest; }   // the caller applies the radio (rptctl::rest)
+
+#if FEAT_KID_MODE
+  bool kidModeActive() const;
+  uint8_t kidAllowedChannel(ChannelDetails* out = nullptr) const;
+  bool kidChannelValid() const { return kidAllowedChannel() != NodePrefs::NO_CHANNEL; }
+  bool kidChannelAllowed(int idx) const;
+  bool setKidChannel(int slot);
+  void kidTeardown();
+  int offlineQueueLen() const { return offline_queue_len; }
+#else
+  static constexpr bool kidModeActive() { return false; }
+  static constexpr bool kidChannelAllowed(int) { return true; }
+#endif
 
   // True when the optional repeater radio profile is a valid LoRa config for
   // this radio (freq bounds come from the chip's own validated range).

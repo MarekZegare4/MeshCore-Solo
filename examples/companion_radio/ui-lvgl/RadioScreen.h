@@ -77,6 +77,9 @@ static void onRadioFreqKb(lv_event_t* e) { s_ui->radioFreqDone(lv_event_get_code
 static void onOpenRadio(lv_event_t* e)   { (void)e; s_ui->showRadio(); }
 
 void UITask::showRadio() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_RADIO;
   buildRadio();
 }

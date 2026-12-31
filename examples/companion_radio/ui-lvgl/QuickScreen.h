@@ -49,10 +49,16 @@ static void onAdvertGo(lv_event_t* e)     { s_ui->advertSend((uintptr_t)lv_event
 static void bluetoothHint(char* sub, size_t n) {
   if (!s_ui->isBluetoothEnabled()) textfit::copy(sub, n, TR("Off"));
   else if (s_ui->hasConnection()) textfit::copy(sub, n, TR("App connected"));
+#if FEAT_KID_MODE
+  else if (s_ui->kidModeActive() && the_mesh.getBLEPin()) textfit::copy(sub, n, TR("Locked"));
+#endif
   else if (the_mesh.getBLEPin()) textfit::fmt(sub, n, TR("PIN %06lu"), (unsigned long)the_mesh.getBLEPin());
   else textfit::copy(sub, n, TR("Waiting for the app"));
 }
 static void onBtSwitch(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   lv_obj_t* sw = (lv_obj_t*)lv_event_get_target(e);
   s_ui->setBluetooth(lv_obj_has_state(sw, LV_STATE_CHECKED));
   char sub[48];
@@ -85,6 +91,9 @@ void UITask::quickPopup() {
     shown++;
   }
   if (!shown) label(panel, TR("No quick messages yet."), THEME_FONT_SMALL, theme::TEXT_MUTED);
+#if FEAT_KID_MODE
+  if (!kidModeActive())
+#endif
   listRow(panel, i18n::Join(LV_SYMBOL_EDIT "  ", TR("Edit quick messages")), NULL, onQuickList, NULL);
 }
 
@@ -108,6 +117,9 @@ void UITask::quickInsert(int ph) {
 // ── Settings > Messages & contacts > Quick messages ───────────────────────────
 
 void UITask::showQuickMsgs() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   navClosePopup();
   _quick_from_thread = _screen == SCR_THREAD;
   _screen = SCR_QUICK;
@@ -177,6 +189,9 @@ void UITask::quickEditDone(bool ok) {
 
 void UITask::advertPopup() {
   using namespace qview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   lv_obj_t* panel = navPopupPanel(TR("Advert"), true);
   lv_obj_t* list = lv_obj_create(panel);
   styleSurface(list, theme::BG);
@@ -191,6 +206,9 @@ void UITask::advertPopup() {
 }
 
 void UITask::advertSend(bool flood) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   navClosePopup();
   bool ok = flood ? the_mesh.advertFlood() : the_mesh.advert();
   if (ok) notify(UIEventType::ack);
@@ -222,6 +240,9 @@ void UITask::setBluetooth(bool on) {
 // ── Messages > Read all ───────────────────────────────────────────────────────
 
 void UITask::markAllRead() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _core->markAllRead();
   showToast(TR("All marked read"), 1200);
   if (_screen == SCR_CHATS) refreshChats();

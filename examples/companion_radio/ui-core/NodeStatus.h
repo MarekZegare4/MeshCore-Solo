@@ -1,4 +1,5 @@
 #pragma once
+#include "../Features.h"
 // Another node's status, asked from this device (Nodes > a contact > Ask
 // status): its battery, uptime, what its radio hears, its sensors and its
 // position. A repeater or a room is asked for its counters first, then for its
@@ -39,6 +40,9 @@ public:
       set(hasAnswer() ? DONE : NO_REPLY);
     }
   }
+#if FEAT_KID_MODE
+  void resetState() { _state = IDLE; _next_telemetry = false; }
+#endif
 
   // Of this node: another's isn't shown for it.
   bool    about(const uint8_t* pub_key) const { return _state != IDLE && memcmp(_key, pub_key, sizeof(_key)) == 0; }

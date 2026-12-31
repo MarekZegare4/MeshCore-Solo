@@ -88,9 +88,14 @@ public:
 
   // Driven from the frontend's loop(), before it drains `events`.
   void loop() {
+#if FEAT_KID_MODE
+    const bool kid = kidModeActive();
+#else
+    const bool kid = false;
+#endif
     // Background delivery: resend pending on-device DMs whose ACK timed out,
     // and finalise the ✗ marker; free DM unread slots the ring no longer backs.
-    history.tickDmResends();
+    if (!kid) history.tickDmResends();
     // A scan of the DM ring per unread sender (13 ms on a full one in PSRAM):
     // once the ring has changed, and now and then whatever it did.
     const uint32_t ring = (uint32_t)history.dmHistCount() << 16 | (uint16_t)(history.dmHistCount() ? history.dmHistPosNewest(0) : 0);
@@ -107,21 +112,23 @@ public:
     compass.loop(millis());
     course.loop();
     compassPlace();
-    live_share.loop();
-    node_status.loop();
-    neighbours.loop();
-    locator.loop();
-    trail.loop();
+    if (!kid) {
+      live_share.loop();
+      node_status.loop();
+      neighbours.loop();
+      locator.loop();
+      trail.loop();
 #if FEAT_ROUTES
-    guide.loop();
+      guide.loop();
 #endif
-    admin.loop();
-    rooms.loop();
-    if (!sos.idle()) sosLoop();
-    if (coverage.available()) {
-      CoverageRecorder::Fix f;
-      bool have = coverageFix(f);
-      coverage.tick(have, f, rtc_clock.getCurrentTime());
+      admin.loop();
+      rooms.loop();
+      if (!sos.idle()) sosLoop();
+      if (coverage.available()) {
+        CoverageRecorder::Fix f;
+        bool have = coverageFix(f);
+        coverage.tick(have, f, rtc_clock.getCurrentTime());
+      }
     }
   }
 
@@ -280,14 +287,90 @@ public:
 
   // ── Unread ────────────────────────────────────────────────────────────────
   // Messages waiting in the companion-app offline queue (0 = the app synced).
-  int     msgCount() const                        { return _queue_len; }
-  int     roomUnread() const                      { return dm_unread.rooms(); }
+  int     msgCount() const {
+#if FEAT_KID_MODE
+    if (kidModeActive()) return kidUnreadTotal();
+#endif
+    return _queue_len;
+  }
+#if FEAT_KID_MODE
+  bool    kidModeActive() const { return the_mesh.kidModeActive(); }
+  int     kidUnreadTotal() const {
+    return history.chUnread(the_mesh.kidAllowedChannel());
+  }
+  __attribute__((noinline)) void refreshKidChannel() {
+    until_read.stop();
+    events.purgeKidUnsafe(false);
+    if (_host) _host->onKidModeChanged(true);
+  }
+  // Canonical Kid Mode transition (UI + CLI). Enforces PIN + valid channel on
+  // enable and performs full background/session teardown.
+  kidmode::EnableErr setKidMode(bool on) {
+    if (!_prefs) return kidmode::ENABLE_NO_PIN;
+    if (on) {
+      const kidmode::EnableErr err = kidmode::checkEnable(_prefs, the_mesh.kidChannelValid());
+      if (err != kidmode::ENABLE_OK) return err;
+      // Stand down any active real SOS before flipping kid_mode so MECP B03 cancel can transmit.
+      stopSos();
+      _prefs->kid_mode = 1;
+      const bool stop_ring = clock.isSosRinging() || clock.isTimerRinging();
+      events.purgeKidUnsafe(stop_ring || !clock.isRinging());
+      if (stop_ring) clock.endRing();
+      clock.stopTimer();
+      until_read.stop();
+      the_mesh.kidTeardown();
+      history.cancelPendingDmResends();
+      live_share.restartSession();
+      live_share.track().clear();
+      locator.reset();
+      trail.setActive(false);
+#if defined(ESP32) || defined(SIM_PLATFORM)
+      coverage.finishNow();
+#endif
+      hop_route.close();
+#if HAS_COMPASS
+      compass.cancel();
+#endif
+      rooms.clear();
+      admin.clear();
+      ping.resetState();
+      route.cancelAsync();
+      node_status.resetState();
+      neighbours.resetState();
+      flow.clear();
+    } else {
+      if (!_prefs->kid_mode) return kidmode::ENABLE_OK;
+      _prefs->kid_mode = 0;
+      _queue_len = the_mesh.offlineQueueLen();
+    }
+    the_mesh.savePrefs();
+    the_mesh.applyRadioPrefs();
+    if (_host) _host->onKidModeChanged(on);
+    return kidmode::ENABLE_OK;
+  }
+#endif
+  int     roomUnread() const {
+#if FEAT_KID_MODE
+    if (kidModeActive()) return 0;
+#endif
+    return dm_unread.rooms();
+  }
   void    clearRoomUnread()                       { dm_unread.clearRooms(); }
   // DM unread, clamped to what the DM ring still holds.
-  int     dmUnreadTotal() const                   { return dm_unread.total(history); }
+  int     dmUnreadTotal() const {
+#if FEAT_KID_MODE
+    if (kidModeActive()) return 0;
+#endif
+    return dm_unread.total(history);
+  }
   uint8_t dmUnread(const uint8_t* pub_key) const  { return dm_unread.get(history, pub_key); }
   bool    dmUnreadOverflow(const uint8_t* pub_key) const { return dm_unread.overflow(pub_key); }
-  bool    anyDMUnreadOverflow() const             { return dm_unread.anyOverflow(); }
+  bool    anyDMUnreadOverflow() const {
+#if FEAT_KID_MODE
+    if (kidModeActive()) return false;
+#endif
+    return dm_unread.anyOverflow();
+  }
   void    clearDMUnread(const uint8_t* pub_key)   { dm_unread.clear(pub_key); }
   void    clearAllDMUnread()                      { dm_unread.clearAll(); }
   // Every conversation read: direct, channels, rooms.
@@ -304,10 +387,16 @@ public:
   // False: the messages couldn't all go (the flash full), and the contact or
   // channel is still there, so that they can be tried again.
   bool    deleteContact(const uint8_t* pub_key, uint8_t what) {
+#if FEAT_KID_MODE
+    if (kidModeActive()) return false;
+#endif
     if (what != DEL_ONLY && !deleteMessages(pub_key)) return false;
     return what == DEL_MESSAGES || the_mesh.deleteContactByKey(pub_key);
   }
   bool    deleteChannel(int ch, uint8_t what) {
+#if FEAT_KID_MODE
+    if (kidModeActive()) return false;
+#endif
     if (what != DEL_ONLY && !history.deleteChannelMsgs(ch)) return false;
     return what == DEL_MESSAGES || chanctl::remove(ch);
   }
@@ -318,10 +407,23 @@ public:
   // ── Actions ───────────────────────────────────────────────────────────────
   // Send a DM composed on the device and file it (with end-to-end ACK tracking
   // and auto-resend) into the history. False if it couldn't be sent.
-  bool sendDirectText(const ContactInfo& to, const char* text) {
+  bool sendDirectText(const ContactInfo& to, const char* text
+#if FEAT_KID_MODE
+                      , bool allow_kid = false
+#endif
+  ) {
+#if FEAT_KID_MODE
+    const bool kid = kidModeActive();
+    if (kid && !allow_kid) return false;
+#endif
     uint32_t send_ts = rtc_clock.getCurrentTime();
     uint32_t expected_ack = 0, est_timeout = 0;
     if (the_mesh.sendMessage(to, send_ts, 0, text, expected_ack, est_timeout) <= 0) return false;
+#if FEAT_KID_MODE
+    // Local CLI sends while Kid Mode is active transmit without polluting
+    // on-device history or queuing ACK_PENDING resends (matches CMD_SEND_TXT_MSG).
+    if (kid) return true;
+#endif
     uint32_t tag = 0, deadline = 0;
     if (expected_ack) {
       tag = expected_ack;
@@ -336,11 +438,22 @@ public:
 
   // Send a channel post composed on the device, file it as "Me: …" with the
   // relay marker armed, and treat the channel as read. False if not sent.
-  bool sendChannelText(uint8_t channel_idx, const char* text) {
+  bool sendChannelText(uint8_t channel_idx, const char* text
+#if FEAT_KID_MODE
+                       , bool allow_kid = false
+#endif
+  ) {
+#if FEAT_KID_MODE
+    const bool skip_hist = !the_mesh.kidChannelAllowed(channel_idx);
+    if (skip_hist && !allow_kid) return false;
+#endif
     ChannelDetails ch;
     if (!the_mesh.getChannel(channel_idx, ch)) return false;
     if (!the_mesh.sendGroupMessage(rtc_clock.getCurrentTime(), ch.channel,
                                    the_mesh.getNodeName(), text, strlen(text))) return false;
+#if FEAT_KID_MODE
+    if (skip_hist) return true;
+#endif
     char entry[MSG_TEXT_BUF];
     textfit::fmt(entry, sizeof(entry), "Me: %s", text);
     int pos = addChannelMsg(channel_idx, entry, 0, nullptr, 0, true);
@@ -354,6 +467,9 @@ public:
   // network), then SosEngine's countdown. All of it ends with stopSos().
   // trial: see SosEngine.h. A real one doesn't wait for a trial to end.
   void startSos(bool trial = false) {
+#if FEAT_KID_MODE
+    if (kidModeActive()) return;
+#endif
     if (sos.trial() && !trial) sos.stop();
     if (!sos.idle()) return;
     holdGps(GPS_FOR_SOS, true);
@@ -524,13 +640,24 @@ public:
   }
 
   void onACKRecv(uint32_t ack_crc) override { history.markDmDelivered(ack_crc); }
-  void onAdvertHeard(bool was_flood) override { events.push(UiEventType::AdvertHeard, nullptr, was_flood); }
+  void onAdvertHeard(bool was_flood) override {
+#if FEAT_KID_MODE
+    if (kidModeActive()) return;
+#endif
+    events.push(UiEventType::AdvertHeard, nullptr, was_flood);
+  }
   void onAdvertPosition(const uint8_t* pub_key, const char* name, int32_t lat_1e6, int32_t lon_1e6) override {
+#if FEAT_KID_MODE
+    if (kidModeActive()) return;
+#endif
     live_share.onAdvertPosition(pub_key, name, lat_1e6, lon_1e6);
   }
   void onPacketHeard(const mesh::Packet* pkt) override {
-    flow.onHeard(pkt);
     sig_meter.onHeard(pkt, millis());
+#if FEAT_KID_MODE
+    if (kidModeActive()) return;
+#endif
+    flow.onHeard(pkt);
     if (coverage.available() && _prefs && _prefs->cov_on) {
       CoverageRecorder::Fix f;
       bool have = coverageFix(f);
@@ -546,7 +673,12 @@ public:
     f.acc = hdop10 >= 0 ? (int)((hdop10 + 1) / 2) : -1;
     return true;
   }
-  void onPacketSent(const mesh::Packet* pkt) override { flow.onSent(pkt); }
+  void onPacketSent(const mesh::Packet* pkt) override {
+#if FEAT_KID_MODE
+    if (kidModeActive()) return;
+#endif
+    flow.onSent(pkt);
+  }
   bool requestShutdown(bool restart) override { _host->shutdown(restart); return true; }
 
   void onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t txt_type, uint32_t sender_timestamp,
@@ -646,6 +778,9 @@ public:
 
   void onSharedLocation(const uint8_t* pub_key, const char* name, int32_t lat_1e6, int32_t lon_1e6,
                         uint32_t ts, bool verified) override {
+#if FEAT_KID_MODE
+    if (kidModeActive()) return;
+#endif
     live_share.onSharedLocation(pub_key, name, lat_1e6, lon_1e6, ts, verified);
   }
 
@@ -801,10 +936,25 @@ public:
     _host->onContactRemoved(pub_key);
   }
   void onChannelRemoved(uint8_t channel_idx) override {
+#if FEAT_KID_MODE
+    const bool was_kid = _prefs && _prefs->kid_channel_idx == channel_idx;
+#endif
     history.forgetChannel(channel_idx);   // a channel put in its slot starts empty
     if (chanctl::onRemoved(_prefs, channel_idx)) the_mesh.savePrefs();
-    _host->onChannelRemoved(channel_idx);
+#if FEAT_KID_MODE
+    if (was_kid && kidModeActive()) {
+      refreshKidChannel();
+      return;
+    }
+#endif
+    if (_host) _host->onChannelRemoved(channel_idx);
   }
+#if FEAT_KID_MODE
+  void onChannelReplaced(uint8_t channel_idx, bool secret_changed, bool kid_invalidated) override {
+    if (secret_changed) history.forgetChannel(channel_idx);
+    if (kid_invalidated && kidModeActive()) refreshKidChannel();
+  }
+#endif
   void botSetGPS(bool on) override { _host->botSetGPS(on); }
   void botHoldGPS(bool on) override { holdGps(GPS_FOR_FIX, on); }
   bool botGpsHeld() override { return !sos.idle(); }
@@ -985,6 +1135,9 @@ private:
   // channel or contact gone isn't).
   void soundUnread() {
     const int ch = until_read.channel();
+#if FEAT_KID_MODE
+    if (!the_mesh.kidChannelAllowed(ch)) { until_read.stop(); return; }
+#endif
     const bool on = ch >= 0 ? chanctl::notif(_prefs, (uint8_t)ch) == chanctl::NOTIF_UNTIL_READ
                             : contactctl::notif(_prefs, until_read.key()) == contactctl::NOTIF_UNTIL_READ;
     if (!on) { until_read.stop(); return; }

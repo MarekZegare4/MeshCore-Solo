@@ -12,6 +12,9 @@
 #include "Battery.h"
 #include "BotCommands.h"
 #include "Favourites.h"   // Home's favourite slots
+#if FEAT_KID_MODE
+#include "KidMode.h"
+#endif
 #include "NameList.h"
 
 namespace settingscli {
@@ -31,6 +34,11 @@ static const uint16_t XKEY = 0xFFFF;
 enum XKind : uint8_t { XK_TEXT, XK_LIST, XK_PICK };
 // Each one once: its id, section, label and kind (the XId enum and XKEYS
 // are both made from this list, so they can't fall out of step).
+#if FEAT_KID_MODE
+#define XKEY_KID(X) X(XK_KID, SEC_DISPLAY, "Kid mode", XK_PICK) X(XK_KID_CH, SEC_DISPLAY, "Kid channel", XK_PICK)
+#else
+#define XKEY_KID(X)
+#endif
 #define XKEY_LIST(X) \
   X(XB_CH1_CHANNEL, SEC_BOT_CH1, "Channel", XK_PICK)  X(XB_CH1_ALLOWED, SEC_BOT_CH1, "Allowed", XK_LIST) \
   X(XB_CH1_TRIGGER, SEC_BOT_CH1, "Trigger", XK_TEXT)  X(XB_CH1_REPLY, SEC_BOT_CH1, "Reply", XK_TEXT) \
@@ -64,6 +72,7 @@ enum XKind : uint8_t { XK_TEXT, XK_LIST, XK_PICK };
   X(XR_PRE3, SEC_RADIO_ADV, "Preset 3", XK_TEXT) X(XR_PRE4, SEC_RADIO_ADV, "Preset 4", XK_TEXT) \
   X(XT_RADIO, SEC_RPT, "Its own radio (freq,bw,sf,cr)", XK_TEXT) X(XT_SCOPES, SEC_RPT_RELAYS, "Extra scopes", XK_LIST) \
   X(XK_PIN, SEC_DISPLAY, "New screen PIN (empty: none)", XK_TEXT) \
+  XKEY_KID(X) \
   X(XW_NETS, SEC_WIFI, "Saved networks", XK_LIST)     X(XW_ADD, SEC_WIFI, "Add a network (name,password)", XK_TEXT) \
   /* the frontend's (UiCoreHost::FrontKey), in its order */ \
   X(XF_BLUETOOTH, SEC_FEATURES, "Bluetooth", XK_PICK) X(XF_SOUND, SEC_FEATURES, "Sound", XK_PICK) \
@@ -94,6 +103,18 @@ struct XKey { uint8_t section; const char* label; uint8_t kind; };
 static const XKey XKEYS[] = { XKEY_LIST(XKEY_ROW) };
 #undef XKEY_ROW
 #undef XKEY_LIST
+#undef XKEY_KID
+#if FEAT_KID_MODE
+static_assert(XK_KID == XK_PIN + 1 && XK_KID_CH == XK_PIN + 2, "lock keys contiguous for range check");
+static bool lockRemoteBlocked(const Key& k) {
+  return k.offset == XKEY && (uint8_t)(k.bit - XK_PIN) <= 2;
+}
+static bool blockRemoteLock(const Key& k, char* reply, int n) {
+  if (!the_mesh.cliIsRemote() || !lockRemoteBlocked(k)) return false;
+  snprintf(reply, n, "Error, only over USB or Bluetooth");
+  return true;
+}
+#endif
 static const Key KEYS[] = {
   K("advert.interval", advert_auto_interval_sec), K("advert.loc", advert_loc_policy),
   K("advert.loc.precision", advert_loc_prec),
@@ -189,6 +210,9 @@ static const Key KEYS[] = {
   KX("home.fav4", XH_FAV1 + 3), KX("home.fav5", XH_FAV1 + 4), KX("home.fav6", XH_FAV1 + 5),
   KX("radio.preset1", XR_PRE1), KX("radio.preset2", XR_PRE1 + 1), KX("radio.preset3", XR_PRE1 + 2),
   KX("radio.preset4", XR_PRE1 + 3), KX("lock.pin", XK_PIN),
+#if FEAT_KID_MODE
+  KX("lock.kid.channel", XK_KID_CH), KX("lock.kid", XK_KID),
+#endif
   KX("contacts.favourite", XP_FAV),
 #ifdef PIN_BUZZER
   KX("contacts.muted", XP_MUTED), KX("contacts.always", XP_ALWAYS), KX("contacts.untilread", XP_UNTIL),
@@ -368,6 +392,13 @@ static const char* frontChoice(uint8_t k, int i) {
   return s_host ? s_host->frontChoice(k, i) : nullptr;
 }
 static bool xPickName(uint8_t id, int i, char* out, size_t n) {
+#if FEAT_KID_MODE
+  if (id == XK_KID) {
+    if ((unsigned)i >= 2) return false;
+    snprintf(out, n, "%s", i ? "off" : "on");
+    return true;
+  }
+#endif
   if (frontKey(id)) {
     const char* c = frontChoice(id - XF_FIRST, i);
     if (!c) return false;
@@ -399,6 +430,9 @@ static bool xPickName(uint8_t id, int i, char* out, size_t n) {
   return nthChannel(i, out, n);
 }
 static bool xPickGet(const NodePrefs* p, uint8_t id, char* out, size_t n) {
+#if FEAT_KID_MODE
+  if (id == XK_KID) { snprintf(out, n, "%s", the_mesh.kidModeActive() ? "on" : "off"); return true; }
+#endif
   if (frontKey(id)) return s_host && xPickName(id, s_host->frontValue(id - XF_FIRST), out, n);
   if (id == XB_ROOM || (id >= XS_DM1 && id <= XS_DM3))
     return contactName(id == XB_ROOM ? p->bot_room_prefix : p->sos_dm[id - XS_DM1], out, n);
@@ -418,7 +452,11 @@ static bool xPickGet(const NodePrefs* p, uint8_t id, char* out, size_t n) {
     return true;
   }
   ChannelDetails ch;
-  const uint8_t slot = id == XL_TO ? p->loc_share_channel_idx : id == XB_CH1_CHANNEL ? p->bot_channel_idx : p->bot_ch2_idx;
+  const uint8_t slot =
+#if FEAT_KID_MODE
+      id == XK_KID_CH ? the_mesh.kidAllowedChannel() :
+#endif
+      id == XL_TO ? p->loc_share_channel_idx : id == XB_CH1_CHANNEL ? p->bot_channel_idx : p->bot_ch2_idx;
   if (!the_mesh.getChannel(slot, ch) || !ch.name[0]) return false;
   snprintf(out, n, "%s", ch.name);
   return true;
@@ -444,6 +482,13 @@ static bool xPickSet(NodePrefs* p, uint8_t id, const char* name) {
     return false;
   }
   const int slot = channelSlot(name);
+#if FEAT_KID_MODE
+  if (id == XK_KID) return false;
+  if (id == XK_KID_CH) {
+    if ((!*name || !strcasecmp(name, "none")) && slot < 0) return the_mesh.setKidChannel(-1);
+    return slot >= 0 && the_mesh.setKidChannel(slot);
+  }
+#endif
   if (homeFav(id)) {   // a channel of that name first, else a chat contact or room; moved here if pinned elsewhere
     const int at = id - XH_FAV1;
     if (!strcasecmp(name, "none")) { favslots::clear(p, at); return true; }
@@ -694,6 +739,16 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
     for (size_t i = 0; digits && i < len; i++) digits = v[i] >= '0' && v[i] <= '9';
     if (len && !digits) { snprintf(reply, n, "Error, 4 to 8 digits, or nothing for none"); return; }
     screenlock::set(*p, v, the_mesh.getRNG());
+#if FEAT_KID_MODE
+    if (!len && p->kid_mode) { core.setKidMode(false); snprintf(reply, n, "OK"); return; }
+  } else if (id == XK_KID && (!strcasecmp(v, "on") || !strcasecmp(v, "off") || ((v[0] == '0' || v[0] == '1') && !v[1]))) {
+    const kidmode::EnableErr err = core.setKidMode(v[0] == '1' || v[1] == 'n' || v[1] == 'N');
+    if (err != kidmode::ENABLE_OK)
+      snprintf(reply, n, "Error, %s", err == kidmode::ENABLE_NO_PIN ? "set a screen PIN first" : "pick a kid channel first");
+    else
+      snprintf(reply, n, "OK");
+    return;
+#endif
   } else if (radioPreset(id)) {
     NodePrefs::UserRadioPreset& u = p->user_radio_presets[id - XR_PRE1];
     if (!*v || !strcasecmp(v, "none")) u.name[0] = '\0';
@@ -778,6 +833,9 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
   }
   if (alarmKey(id) >= 0) core.clock.onAlarmChanged();
   the_mesh.savePrefs();
+#if FEAT_KID_MODE
+  if (id == XK_KID_CH && core.kidModeActive()) core.refreshKidChannel();
+#endif
   snprintf(reply, n, "OK");
 }
 
@@ -793,7 +851,11 @@ static void xOpts(NodePrefs* p, uint8_t id, char* reply, int n) {
     return;
   }
   o += snprintf(reply + o, n - o, x.kind == XK_LIST ? "#list" : "#pick");
-  if (id == XB_ROOM || (id >= XS_DM1 && id <= XS_DM3) || homeFav(id)) o += snprintf(reply + o, n - o, "|none");   // a contact pick may be cleared
+  if (id == XB_ROOM || (id >= XS_DM1 && id <= XS_DM3) || homeFav(id)
+#if FEAT_KID_MODE
+      || id == XK_KID_CH
+#endif
+  ) o += snprintf(reply + o, n - o, "|none");   // a contact pick may be cleared
   char nm[40];
   if (contactList(id)) {
     ContactInfo c;
@@ -1129,8 +1191,16 @@ static bool chatHistory(UiCore& core, const char* cmd, char* reply, int n) {
     if (dm) {
       ContactInfo c;
       if (!MessageHistory::contactByPrefix(key, c)) { snprintf(reply, n, "Error, no such contact"); return true; }
-      if (!core.sendDirectText(c, rest)) { snprintf(reply, n, "Error, not sent"); return true; }
-    } else if (!core.sendChannelText((uint8_t)ch, rest)) {
+      if (!core.sendDirectText(c, rest
+#if FEAT_KID_MODE
+                               , true
+#endif
+      )) { snprintf(reply, n, "Error, not sent"); return true; }
+    } else if (!core.sendChannelText((uint8_t)ch, rest
+#if FEAT_KID_MODE
+                                     , true
+#endif
+    )) {
       snprintf(reply, n, "Error, not sent");
       return true;
     }
@@ -1419,6 +1489,9 @@ static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
   if (!strncmp(cmd, "opts ", 5)) {
     for (int k = 0; k < KEY_COUNT; k++) {
       if (strcmp(KEYS[k].key, cmd + 5)) continue;
+#if FEAT_KID_MODE
+      if (blockRemoteLock(KEYS[k], reply, n)) return true;
+#endif
       if (!listed(core, KEYS[k])) { snprintf(reply, n, "Error, not on this device"); return true; }
       opts(p, KEYS[k], reply, n);
       return true;
@@ -1432,7 +1505,11 @@ static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
   if (!strncmp(cmd, "optsat ", 7)) {
     const int k = atoi(cmd + 7);
     if (k < 0 || k >= KEY_COUNT) snprintf(reply, n, "No more keys");
-    else if (!listed(core, KEYS[k])) snprintf(reply, n, "-");
+    else if (!listed(core, KEYS[k])
+#if FEAT_KID_MODE
+             || (the_mesh.cliIsRemote() && lockRemoteBlocked(KEYS[k]))
+#endif
+    ) snprintf(reply, n, "-");
     else {
       int o = snprintf(reply, n, "@%s ", KEYS[k].key);
       opts(p, KEYS[k], reply + o, n - o);
@@ -1446,6 +1523,9 @@ static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
   size_t name_len = value ? (size_t)(value - name) : strlen(name);
   for (int k = 0; k < KEY_COUNT; k++) {
     if (strlen(KEYS[k].key) != name_len || strncmp(KEYS[k].key, name, name_len)) continue;
+#if FEAT_KID_MODE
+    if (blockRemoteLock(KEYS[k], reply, n)) return true;
+#endif
     if (!hereKey(core, KEYS[k])) { snprintf(reply, n, "Error, not on this device"); return true; }
     if (KEYS[k].offset == XKEY) {
       if (set) xSet(core, p, KEYS[k].bit, value ? value + 1 : "", reply, n);

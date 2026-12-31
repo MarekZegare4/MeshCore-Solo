@@ -66,6 +66,7 @@ std::string other(const std::string& key, const std::vector<std::string>& f) {
   if (key == "share.to") return "Doe, Jane";
   if (key == "bot.room.room") return "Room";
   if (key == "lock.pin") return "4321";
+  if (key == "lock.kid") return "on";
   if (key == "sound") return "Auto";
   if (key == "sos.ack") return "TAK";
   if (endsWith(key, ".allowed")) return "ping,batt";
@@ -166,13 +167,15 @@ TEST(Settings, EveryOneOutlastsARestartAndGoesWithABackup) {
   device("restarted", [&] { expectSame(allValues(), kept(), "after a restart"); });
 
   fsys::remove_all(DATA);
+  Values restored_want = kept();
+  if (restored_want.count("lock.kid")) restored_want["lock.kid"] = "off";   // omitted from backups (WRITE_ONLY)
   device("restored", [&] {
     std::ifstream f(file, std::ios::binary);
     restore(std::string((std::istreambuf_iterator<char>(f)), {}));
-    expectSame(allValues(), kept(), "from the backup");
+    expectSame(allValues(), restored_want, "from the backup");
     pass(10000);
   });
-  device("restored and restarted", [&] { expectSame(allValues(), kept(), "from the backup, after a restart"); });
+  device("restored and restarted", [&] { expectSame(allValues(), restored_want, "from the backup, after a restart"); });
 }
 
 FIRMWARE_TEST_MAIN_NO_DEVICE()

@@ -799,6 +799,9 @@ static void onMapPress(lv_event_t* e) {
   held = { 0, 0 };
 }
 static void onMapLongPress(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   if (mapview::s_drag > 8) return;   // held after a pan: not a long-press on a spot
   lv_point_t p;
   lv_indev_get_point(lv_indev_active(), &p);
@@ -817,6 +820,9 @@ static void onDlDiscard(lv_event_t* e)   { (void)e; s_ui->mapDownloadDiscard(); 
 static void onNavTools(lv_event_t* e);   // NavMap.h
 static void onMapCredits(lv_event_t* e) { (void)e; s_ui->showToast(creditText(mapview::s_provider->attribution()), 4000); }
 static void onMapClick(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   if (mapview::s_drag > 8) return;   // the press was a pan
   lv_point_t p;
   lv_indev_get_point(lv_indev_active(), &p);
@@ -846,7 +852,13 @@ static lv_obj_t* mapButton(lv_obj_t* parent, const char* text, lv_event_cb_t cb)
   return b;
 }
 
-static void onNorth(lv_event_t* e) { (void)e; s_ui->setHeadingUp(!mapview::turn::s_want); }
+static void onNorth(lv_event_t* e) {
+  (void)e;
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
+  s_ui->setHeadingUp(!mapview::turn::s_want);
+}
 
 static lv_obj_t* mapPill(lv_obj_t* parent, const char* text) {
   lv_obj_t* l = label(parent, text, THEME_FONT_SMALL, theme::TEXT);
@@ -900,9 +912,13 @@ void UITask::perfMap(bool reset) {
 }
 #endif
 
-void UITask::openMap(bool nav) {
+void UITask::openMap(bool nav, bool pick) {
+#if FEAT_KID_MODE
+  if (kidModeActive() && !nav) return;
+#endif
   // One map everywhere (trail, target, tools); from Nodes it adds the nodes.
   _map_nodes = !nav;
+  _route_pick = pick && !nav;
   _route_show = false;   // a message's route is shown by its own way in (messageAction)
   _core->hop_route.close();
   _core->flow.replayStop();   // a Play all left running last time
@@ -1048,12 +1064,18 @@ void UITask::buildMapControls(lv_obj_t* body) {
     lv_obj_align(mapButton(body, LV_SYMBOL_MINUS, onMapZoomOut), LV_ALIGN_TOP_RIGHT, -6, 52);
     // Trail / live share / download live in its tools panel, in the
     // left column (back, pin, tools) -- the right one has no room above the bar.
+#if FEAT_KID_MODE
+    if (!kidModeActive())
+#endif
     lv_obj_align(mapButton(body, LV_SYMBOL_BARS, onNavTools), LV_ALIGN_TOP_LEFT, 6, 98);
     _map_center_btn = mapButton(body, LV_SYMBOL_GPS, onMapCenter);   // bottom right (mapPlaceBottom)
   }
   // Which way north is. With a finger, a button: heading up / north up; with
   // keys, there while the map is heading up.
   lv_obj_t* north = keysUi() ? lv_obj_create(body) : mapButton(body, "", onNorth);
+#if FEAT_KID_MODE
+  if (kidModeActive()) lv_obj_set_clickable(north, false);
+#endif
   if (keysUi()) {
     lv_obj_remove_style_all(north);
     lv_obj_set_clickable(north, false);
@@ -1081,9 +1103,17 @@ void UITask::buildMapControls(lv_obj_t* body) {
   lv_obj_align(mapview::s_going, LV_ALIGN_TOP_MID, 0, 15);
   _map_dl_pill = mapPill(mapview::s_going, "");   // tap: the download popup
   lv_obj_set_style_text_color(_map_dl_pill, lv_color_hex(theme::ACCENT), 0);
+#if FEAT_KID_MODE
+  if (!kidModeActive()) {
+    lv_obj_set_clickable(_map_dl_pill, true);
+    lv_obj_set_ext_click_area(_map_dl_pill, 6);
+    lv_obj_add_event_cb(_map_dl_pill, onMapDownload, LV_EVENT_CLICKED, NULL);
+  }
+#else
   lv_obj_set_clickable(_map_dl_pill, true);
   lv_obj_set_ext_click_area(_map_dl_pill, 6);
   lv_obj_add_event_cb(_map_dl_pill, onMapDownload, LV_EVENT_CLICKED, NULL);
+#endif
   lv_obj_set_hidden(_map_dl_pill, true);
   mapview::s_flow_legend = mapPill(mapview::s_going, "");   // packet flow: what's been heard
   lv_label_set_recolor(mapview::s_flow_legend, true);
@@ -1091,10 +1121,20 @@ void UITask::buildMapControls(lv_obj_t* body) {
   lv_obj_set_style_text_align(mapview::s_flow_legend, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_radius(mapview::s_flow_legend, 8, 0);
   lv_obj_set_hidden(mapview::s_flow_legend, true);
+#if FEAT_KID_MODE
+  if (!kidModeActive()) {
+    lv_obj_set_clickable(mapview::s_flow_legend, true);   // tap: the recent packets
+    lv_obj_set_ext_click_area(mapview::s_flow_legend, 6);
+    lv_obj_add_event_cb(mapview::s_flow_legend, [](lv_event_t*) { s_ui->flowHistoryPopup(); }, LV_EVENT_CLICKED, NULL);
+  }
+#else
   lv_obj_set_clickable(mapview::s_flow_legend, true);   // tap: the recent packets
   lv_obj_set_ext_click_area(mapview::s_flow_legend, 6);
   lv_obj_add_event_cb(mapview::s_flow_legend, [](lv_event_t*) { s_ui->flowHistoryPopup(); }, LV_EVENT_CLICKED, NULL);
-  lv_obj_add_event_cb(mapview::s_flow_legend, [](lv_event_t*) { mapview::s_flow_legend = nullptr; }, LV_EVENT_DELETE, NULL);
+#endif
+  lv_obj_add_event_cb(mapview::s_flow_legend, [](lv_event_t* e) {
+    if (lv_event_get_target_obj(e) == mapview::s_flow_legend) mapview::s_flow_legend = nullptr;
+  }, LV_EVENT_DELETE, NULL);
   mapview::flowLegendRefresh();
   // Bottom left, one pill about the map itself: the map data credit (the
   // licences require it on the map; a tap shows the full line, also in
@@ -1602,6 +1642,9 @@ void UITask::mapCenterOnMe() {
 }
 
 void UITask::mapOpenMarker(int idx) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (idx < 0 || idx >= mapview::s_mark_count) return;
   const mapview::Mark& m = mapview::s_marks[idx];
   if (_route_pick) {   // Route > Map: a repeater tapped in (or out again)
@@ -1636,6 +1679,9 @@ void UITask::mapPointToLatLon(int x, int y, int32_t& lat_e6, int32_t& lon_e6) co
 }
 
 void UITask::mapLongPress(int x, int y) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!_route_pick) navDropAt(x, y);
 }
 
@@ -1769,6 +1815,9 @@ static void onFlowReplayAll(lv_event_t* e) { (void)e; s_ui->flowReplay(-1); }
 // what, from whom, when, how far it came; a tap plays one again on the map.
 void UITask::flowHistoryPopup() {
   using namespace mapview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   const PacketFlow& F = _core->flow;
   lv_obj_t* panel = navPopupPanel(TR("Recent packets"), true);
   lv_obj_t* list = scrollList(panel);
@@ -1900,6 +1949,9 @@ void UITask::buildRouteBar(lv_obj_t* body) {
 void UITask::routeShowDone() {
   _route_show = false;
   _core->hop_route.close();
+#if FEAT_KID_MODE
+  if (kidModeActive()) { showHome(); return; }
+#endif
   _screen = SCR_THREAD;
   _nav_back = true;
   buildThread();
@@ -1907,6 +1959,9 @@ void UITask::routeShowDone() {
 }
 
 void UITask::routeMapUndo() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _core->route.removeLast();
   routeMapRefresh();
 }
@@ -2007,6 +2062,9 @@ void UITask::mapShowWorld(double wx, double wy, int z, double bias) {
 // frame to pick a new area (MapAreas.h), which sets the zoom range and shows
 // the size.
 void UITask::mapDownloadPopup() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (_dl_overlay) return;
   mapview::TileArea job;
   if (!mapview::s_dl.active() && !mapview::s_dl.savedJob(job)) { areaSelectBegin(); return; }
@@ -2159,11 +2217,23 @@ static mapview::TileArea s_job_tmp;
 // Live tiles on while the map is open: WiFi allowed, a network saved, a card in.
 void UITask::mapLiveBegin() {
   _map_left_ms = 0;
+#if FEAT_KID_MODE
+  if (kidModeActive()) { _map_live_defer = false; mapview::s_dl.liveEnd(); return; }
+  if (_asleep || locked()) { _map_live_defer = true; mapview::s_dl.liveEnd(); return; }
+  const bool resumed = _map_live_defer;
+  _map_live_defer = false;
+#endif
   char ssid[33], pass[65];
   if (!lvport::liveTiles() || !lvport::wifiAllowed() || !lvport::mountStorage()) { mapview::s_dl.liveEnd(); return; }
   if (!lvport::loadWifi(ssid, sizeof(ssid), pass, sizeof(pass))) { scrubMem(pass, sizeof(pass)); mapview::s_dl.liveEnd(); return; }
   mapview::s_dl.liveBegin(ssid, pass);
   scrubMem(pass, sizeof(pass));
+#if FEAT_KID_MODE
+  if (resumed && _screen == SCR_MAP && _map_area) {
+    mapview::s_available = lvport::mountStorage() && mapview::s_provider->available();
+    layoutMap();
+  }
+#endif
 }
 
 // Map tools > Hiking trails: the overlay on / off, every decoded tile redrawn.
@@ -2255,6 +2325,10 @@ void UITask::mapDownloadTick() {
   static Every next_ui;
   if (!next_ui.due(500)) return;
   if (_map_dl_pill) {
+#if FEAT_KID_MODE
+    if (kidModeActive()) { lv_obj_set_hidden(_map_dl_pill, true); }
+    else
+#endif
     if (dl.state() == mapview::TileDownloader::CONNECTING) {
       setText(_map_dl_pill, i18n::Join(LV_SYMBOL_WIFI " ", TR("Connecting...")));
       lv_obj_set_hidden(_map_dl_pill, false);

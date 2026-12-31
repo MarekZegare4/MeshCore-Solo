@@ -89,10 +89,15 @@ public:
   // The test hook `guidesave`: a route walked by fake fixes in seconds saves too.
   void saveEvery(uint32_t ms) { _save_min_ms = ms; }
 
-  bool  active() const    { return _state == ON_ROUTE || _state == OFF_ROUTE; }
-  State state() const     { return _state; }
-  bool  offRoute() const  { return _state == OFF_ROUTE; }
-  int   slot() const      { return _state == OFF ? -1 : _slot; }
+  bool  active() const    { const State s = state(); return s == ON_ROUTE || s == OFF_ROUTE; }
+  State state() const     {
+#if FEAT_KID_MODE
+    if (the_mesh.kidModeActive()) return OFF;
+#endif
+    return _state;
+  }
+  bool  offRoute() const  { return state() == OFF_ROUTE; }
+  int   slot() const      { return state() == OFF ? -1 : _slot; }
   bool  reversed() const  { return _rev; }
   // Track back: the trail's copy, followed backwards (UiCore::startTrackBack).
   bool  trackBack() const { return active() && _slot == PlannedRoutes::TRAIL_SLOT; }
@@ -111,7 +116,7 @@ public:
   // The route for a map, from RAM: at most OVERVIEW points spread evenly along
   // it (the ends always), so drawing it never reads the flash. A map shows the
   // whole route, so that's as fine as its pixels; in file order.
-  int overviewCount() const { return _state == OFF ? 0 : _ov_n; }
+  int overviewCount() const { return state() == OFF ? 0 : _ov_n; }
   void overviewPoint(int i, int32_t& lat, int32_t& lon) const {
     lat = _info.min_lat + (int32_t)((int64_t)_ov[i].la * ((int64_t)_info.max_lat - _info.min_lat) / 65535);
     lon = _info.min_lon + (int32_t)((int64_t)_ov[i].lo * ((int64_t)_info.max_lon - _info.min_lon) / 65535);

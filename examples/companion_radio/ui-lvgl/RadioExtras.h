@@ -146,6 +146,9 @@ void UITask::radioNameDone(bool ok) {
 // ── Scopes ────────────────────────────────────────────────────────────────────
 
 void UITask::showScopes() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_SCOPES;
   buildScopes();
 }

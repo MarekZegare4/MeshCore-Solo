@@ -460,7 +460,7 @@ inline bool MessagesScreen::inputChannelHist(char c) {
   if (c == KEY_CANCEL && !_ring_shown) { leaveOlder(true); return true; }   // far back: to the newest first
   if (c == KEY_CANCEL) {
     dropOlder();
-    if (_direct_entry) { _direct_entry = false; _task->gotoHomeScreen(); }
+    if (_direct_entry || _task->kidModeActive()) { _direct_entry = false; _task->gotoHomeScreen(); }
     else               { enterChannelList(_sel_channel_idx); }
     return true;
   }

@@ -247,6 +247,9 @@ static void onOpenAir(lv_event_t*) { s_ui->showAir(); }
 
 void UITask::showAir() {
   using namespace airview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   load();
   _screen = SCR_AIR;
   s_map = false;

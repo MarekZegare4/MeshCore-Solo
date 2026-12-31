@@ -111,6 +111,9 @@ static void botShowAllowed(NodePrefs* p) {
 }
 
 void UITask::showBot() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_BOT;
   buildBot();
 }

@@ -147,6 +147,9 @@ void UITask::layoutRoute(double scale) {
 
 // Map tools > Route: the routes on the device, then Import.
 void UITask::routesPopup() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   lv_obj_t* panel = navPopupPanel(TR("Routes"), true);
   lv_obj_t* list = scrollList(panel);
   const RouteGuide& g = _core->guide;
@@ -167,6 +170,9 @@ void UITask::routesPopup() {
 
 // One route: what it is, Follow / Follow reversed / Delete (Stop while followed).
 void UITask::routePopup(int slot) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   RouteInfo ri;
   if (!PlannedRoutes::info(slot, ri)) { routesPopup(); return; }
   routemap::s_sel = slot;
@@ -190,6 +196,9 @@ void UITask::routePopup(int slot) {
 }
 
 void UITask::routeGpxPopup() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   lv_obj_t* panel = navPopupPanel(TR("Import GPX"), true);
   lv_obj_t* list = scrollList(panel);
   if (!lvport::mountStorage()) { noteLabel(list, TR("No SD card.")); return; }
@@ -206,6 +215,9 @@ void UITask::routeGpxPopup() {
 }
 
 void UITask::routeImport(int idx) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   using namespace routemap;
   if (idx < 0 || idx >= s_gpx_n) return;
   if (s_imp != IMP_IDLE) { showToast(TR("Already importing one")); return; }
@@ -230,6 +242,9 @@ void UITask::routeImportTick() {
   using namespace routemap;
   if (s_imp != IMP_READ) return;
   s_imp = IMP_IDLE;
+#if FEAT_KID_MODE
+  if (kidModeActive()) { s_imp_p.release(); return; }
+#endif
   if (s_imp_r != gpximport::OK) { showToast(gpximport::message(s_imp_r), 3000); return; }
   const int kept = s_imp_p.count;
   const float dev = s_imp_p.dev_m;
@@ -243,6 +258,9 @@ void UITask::routeImportTick() {
 }
 
 void UITask::routeAction(uint8_t act) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   RouteGuide& g = _core->guide;
   switch (act) {
     case routemap::RT_LIST:

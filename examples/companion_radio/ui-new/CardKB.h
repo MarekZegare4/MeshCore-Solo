@@ -180,12 +180,12 @@ void UITask::handleCardKBByte(uint8_t raw) {
   } else if (compact_grid && (raw == (uint8_t)KEY_LEFT || raw == (uint8_t)KEY_UP ||
                               raw == (uint8_t)KEY_DOWN || raw == (uint8_t)KEY_RIGHT)) {
     char woke = checkDisplayOn((char)raw);   // already sets _next_refresh=0 when the display was on
-    if (woke && !_locked) _kb.moveCursorDirect((char)raw);
+    if (woke && !_locked && !_unlock_kb && !_kb.isPin()) _kb.moveCursorDirect((char)raw);
     return;
   } else if (raw == 0x09) {   // Tab -- Hold-Enter equivalent, inside the keyboard too
     if (compact_grid) {
       char woke = checkDisplayOn((char)raw);
-      if (woke && !_locked) _kb.openPlaceholders();
+      if (woke && !_locked && !_unlock_kb && !_kb.isPin()) _kb.openPlaceholders();
       return;
     }
     key = KEY_CONTEXT_MENU;

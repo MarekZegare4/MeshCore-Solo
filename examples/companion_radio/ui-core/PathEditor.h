@@ -1,4 +1,5 @@
 #pragma once
+#include "../Features.h"
 // Path editor: the route to one node as a list of repeaters, traced and saved.
 // Shared by both frontends (ui-new's Path screen, ui-lvgl's Route screen and
 // its "pick on the map" mode); the view only draws rows and calls the actions
@@ -227,6 +228,14 @@ public:
     if (_state == RUNNING) _state = IDLE;
     _probe = false;
   }
+#if FEAT_KID_MODE
+  void cancelAsync() {
+    if (_state == RUNNING) _state = IDLE;
+    _probe = false;
+    _disc_waiting = false;
+    _disc_tries = 0;
+  }
+#endif
 
   // ── results ─────────────────────────────────────────────────────────────────
   // Links with a result: after a trace, chainNodes(); after a probe, reached().

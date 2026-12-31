@@ -153,6 +153,9 @@ static void onDraw(lv_event_t* e) {
 }
 
 static void onTouch(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   lv_event_code_t code = lv_event_get_code(e);
   lv_obj_t* obj = lv_event_get_current_target_obj(e);
   lv_indev_t* in = lv_indev_active();
@@ -221,6 +224,9 @@ static void onTouch(lv_event_t* e) {
 
 static void onReset(lv_event_t* e) {
   (void)e;
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   NodePrefs* np = s_ui->prefsMut();
   if (!np || !battery::validCurve(np->batt_curve_mv)) return;
   memset(np->batt_curve_mv, 0, sizeof(np->batt_curve_mv));
@@ -235,18 +241,33 @@ void UITask::showBattCurve() {
   using namespace battview;
   _screen = SCR_BATT;
   lv_obj_t* body = newScreen(TR("Battery curve"), true);
+#if FEAT_KID_MODE
+  const bool kid = kidModeActive();
+  s_reset = nullptr;
+  if (!kid) headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Reset")), onReset, 8, &s_reset);
+#else
   headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Reset")), onReset, 8, &s_reset);
+#endif
   lv_obj_set_scrollable(body, false);
   s_chart = lv_obj_create(body);
   styleSurface(s_chart, theme::BG);
   lv_obj_set_scrollable(s_chart, false);
   lv_obj_set_width(s_chart, LV_PCT(100));
   lv_obj_set_flex_grow(s_chart, 1);
+#if FEAT_KID_MODE
+  lv_obj_set_clickable(s_chart, !kid);
+  lv_obj_set_user_flag(s_chart, FLAG_KEYS, !kid);
+#else
   lv_obj_set_clickable(s_chart, true);
   lv_obj_set_user_flag(s_chart, FLAG_KEYS, true);
+#endif
   lv_obj_set_press_lock(s_chart, true);   // still its drag when the finger strays off it
   lv_obj_add_event_cb(s_chart, onDraw, LV_EVENT_DRAW_MAIN_END, NULL);
+#if FEAT_KID_MODE
+  if (!kid) lv_obj_add_event_cb(s_chart, onTouch, LV_EVENT_ALL, NULL);
+#else
   lv_obj_add_event_cb(s_chart, onTouch, LV_EVENT_ALL, NULL);
+#endif
   s_now = noteLabel(body, "");
   s_sel = -1;
   s_drag = false;
@@ -270,6 +291,9 @@ void UITask::refreshBattCurve() {
   }
 #endif
   if (mv > 0) textfit::fmt(t, sizeof(t), TR("Now %d mV  -  %d %%  -  %s"), mv, battery::rawPercent(mv), src);
+#if FEAT_KID_MODE
+  else if (kidModeActive()) textfit::copy(t, sizeof(t), src);
+#endif
   else textfit::fmt(t, sizeof(t), byInput(TR("%s  -  tap a point, then its arrows"), TR("%s  -  OK, then the arrows")), src);
   if (learn[0]) { strncat(t, "\n", sizeof(t) - strlen(t) - 1); strncat(t, learn, sizeof(t) - strlen(t) - 1); }
   setText(s_now, t);

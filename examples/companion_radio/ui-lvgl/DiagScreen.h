@@ -421,6 +421,9 @@ static void noiseSweep(Sweep& sw, const NodePrefs* p) {
 
 void UITask::diagNoiseRun() {
   using namespace diagview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
 #ifndef SIM_PLATFORM
   if (!_prefs) return;
   auto status = [&](const char* t) {
@@ -449,6 +452,9 @@ static void onDiagReset(lv_event_t* e)   { (void)e; s_ui->diagResetPopup(); }
 static void onDiagResetGo(lv_event_t* e) { (void)e; s_ui->diagReset(); }
 
 void UITask::showDiagTab(int tab) {
+#if FEAT_KID_MODE
+  if (kidModeActive() && tab == diagview::TAB_NOISE) tab = diagview::TAB_LIVE;
+#endif
   if (tab >= 0 && tab < diagview::TAB_COUNT) diagview::s_tab = (uint8_t)tab;
   showDiag();
 }
@@ -459,6 +465,9 @@ void UITask::showDiag() {
 }
 
 void UITask::diagTab(int tab) {
+#if FEAT_KID_MODE
+  if (kidModeActive() && tab == diagview::TAB_NOISE) return;
+#endif
   if (tab < 0 || tab >= diagview::TAB_COUNT) return;
   diagview::s_tab = (uint8_t)tab;
   buildDiag();
@@ -466,12 +475,27 @@ void UITask::diagTab(int tab) {
 
 void UITask::buildDiag() {
   using namespace diagview;
+#if FEAT_KID_MODE
+  const bool kid = kidModeActive();
+  if (kid && s_tab == TAB_NOISE) s_tab = TAB_LIVE;
+#endif
   lv_obj_t* body = newScreen(TR("Diagnostics"), true);
   lv_obj_set_style_pad_row(body, 4, 0);
-  if (s_tab == TAB_LIVE && _header) headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Reset")), onDiagReset, 4, NULL);
+  if (s_tab == TAB_LIVE && _header) {
+#if FEAT_KID_MODE
+    if (!kid)
+#endif
+    headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Reset")), onDiagReset, 4, NULL);
+  }
 
+#if FEAT_KID_MODE
+  static const char* TABS_KID[] = { TRN("Live"), TRN("History"), TRN("System"), TRN("Font"), "" };
+  static const char* TABS[] = { TRN("Live"), TRN("History"), TRN("System"), TRN("Font"), TRN("Noise"), "" };
+  pageTabs(body, kid ? TABS_KID : TABS, s_tab, onDiagTab);
+#else
   static const char* TABS[] = { TRN("Live"), TRN("History"), TRN("System"), TRN("Font"), TRN("Noise"), "" };
   pageTabs(body, TABS, s_tab, onDiagTab);
+#endif
 
   s_list = scrollList(body);
   lv_obj_set_style_pad_row(s_list, 4, 0);
@@ -686,11 +710,17 @@ void UITask::refreshDiag() {
 }
 
 void UITask::diagResetPopup() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   confirmBody(navPopupPanel(TR("Reset counters?"), false), TR("Zeroes packet and error counts."), i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Reset")),
               onDiagResetGo, 0);
 }
 
 void UITask::diagReset() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   diag::resetCounters();
   diagview::s_hist.countersReset();
   navClosePopup();
@@ -706,6 +736,9 @@ static void onOpenLastDay(lv_event_t* e) {
 // Every sensor on the bus that reads something, label and value,
 // and the way to their last day (History's charts). Home's popup, here for those.
 void UITask::homeSensorsPopup() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   lv_obj_t* panel = navPopupPanel(TR("Sensors"), false);
   lv_obj_t* card = infoCard(panel);
   int rows = 0;

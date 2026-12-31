@@ -230,6 +230,9 @@ static void onOpenScan(lv_event_t*) { s_ui->showScan(); }
 
 void UITask::showScan() {
   using namespace scanview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!sdrRoom()) return;
   tuner::stationsLoad();   // the volume
   load();

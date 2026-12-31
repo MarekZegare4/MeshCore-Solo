@@ -129,6 +129,7 @@ build flag it needs.
 | Feature | Small | E-ink L | E-ink P | E-ink 4.2" | L2 |
 | --- | --- | --- | --- | --- | --- |
 | Screen lock, PIN | yes | yes | yes | yes | yes, slide to unlock; X2: OK held, a card with what the receiver hears |
+| Kid mode (`FEAT_KID_MODE`) | yes | yes | yes | yes | yes |
 | Magnetic cover (`PIN_HALL_SENSOR`) | yes | yes | yes | yes | — |
 | Brightness | yes (OLED, TFT) | — | — | — | yes |
 | Rotation, joystick rotation, full refresh | — (T-Echo Lite: rotation and full refresh) | yes | yes | yes | — |

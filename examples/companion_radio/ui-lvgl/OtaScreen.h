@@ -180,6 +180,9 @@ static void onOpenOta(lv_event_t* e) { (void)e; s_ui->showOta(); }
 static void onOtaButton(lv_event_t* e) { (void)e; s_ui->otaAction(); }
 
 void UITask::showOta() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_OTA;
   buildOta();
 }
@@ -316,6 +319,15 @@ void UITask::otaTick() {
   using namespace ota;
   static Every next;
   const uint8_t st = loadState();
+#if FEAT_KID_MODE
+  if (kidModeActive()) {
+    if (st == CONNECTING || st == FAILED || st == CHECKED) {
+      storeState(IDLE);
+      if (wifiCanStop()) lvport::netEnd();
+    }
+    if (st != DONE) return;
+  }
+#endif
   if (st == IDLE || !next.due(250)) return;
 #if OTA_SUPPORTED
   if (st == CONNECTING) {

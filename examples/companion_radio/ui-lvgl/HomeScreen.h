@@ -97,16 +97,43 @@ static void flushOrder() {
   lvport::saveHomeApps(s_order);
 }
 
+#if FEAT_KID_MODE
+static bool kidAppAllowed(char id) {
+  switch (id) {
+    case 'M': case 'S': case 'C': case 'K': case 'G': case 'D': return true;
+    default: return false;
+  }
+}
+#endif
+
 static int shownCount() {
   loadOrder();
+#if FEAT_KID_MODE
+  const bool kid = s_ui && s_ui->kidModeActive();
+#endif
   int n = 0;
-  for (int p = 0; p < APP_COUNT; p++) if (orderShown(p)) n++;
+  for (int p = 0; p < APP_COUNT; p++) {
+    if (!orderShown(p)) continue;
+#if FEAT_KID_MODE
+    if (kid && !kidAppAllowed(toupper((unsigned char)s_order[p]))) continue;
+#endif
+    n++;
+  }
   return n;
 }
 // The k-th app shown on Home; -1 past the last.
 static int shownApp(int k) {
   loadOrder();
-  for (int p = 0; p < APP_COUNT; p++) if (orderShown(p) && k-- == 0) return orderApp(p);
+#if FEAT_KID_MODE
+  const bool kid = s_ui && s_ui->kidModeActive();
+#endif
+  for (int p = 0; p < APP_COUNT; p++) {
+    if (!orderShown(p)) continue;
+#if FEAT_KID_MODE
+    if (kid && !kidAppAllowed(toupper((unsigned char)s_order[p]))) continue;
+#endif
+    if (k-- == 0) return orderApp(p);
+  }
   return -1;
 }
 static int pageCount() { return APPS + ((s_edit ? APP_COUNT : shownCount()) + PER_PAGE - 1) / PER_PAGE; }
@@ -154,7 +181,13 @@ static void onFieldTap(lv_event_t* e) { s_ui->homeFieldOpen((int)(uintptr_t)lv_e
 static void onFieldPicked(lv_event_t* e) {
   s_ui->homeFieldSet((int)(uintptr_t)lv_event_get_user_data(e), choiceSelected((lv_obj_t*)lv_event_get_target(e)));
 }
-static void onClockTap(lv_event_t* e) { (void)e; s_ui->showClock(); }
+static void onClockTap(lv_event_t* e) {
+  (void)e;
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
+  s_ui->showClock();
+}
 
 // ── Minimap ──
 // The map's tiles (its cache, one decode per loop pass) in a small view:
@@ -398,8 +431,15 @@ static void previewSlot(lv_obj_t* t, int slot) {
 
 // The page is rebuilt after the event that changed it, not inside it.
 static int s_pending_from, s_pending_to, s_pending_page;
-static void applyDrop(void*) { s_ui->homeAppDrop(s_pending_from, s_pending_to); if (s_pending_page >= 0) s_ui->setHomePage(s_pending_page); }
-static void applyToggle(void*) { s_ui->homeAppToggle(s_pending_from); }
+static void applyDrop(void*) {
+  if (!s_edit || !s_ui || s_ui->kidModeActive()) return;
+  s_ui->homeAppDrop(s_pending_from, s_pending_to);
+  if (s_pending_page >= 0) s_ui->setHomePage(s_pending_page);
+}
+static void applyToggle(void*) {
+  if (!s_edit || !s_ui || s_ui->kidModeActive()) return;
+  s_ui->homeAppToggle(s_pending_from);
+}
 static void later(int from, int to, int page, bool toggle) {
   s_pending_from = from; s_pending_to = to; s_pending_page = page;
   lv_async_call(toggle ? applyToggle : applyDrop, nullptr);
@@ -469,7 +509,7 @@ static int editPos(lv_obj_t* o) {
   return pos < APP_COUNT ? pos : -1;
 }
 
-static void editDone(void*) { s_ui->homeEdit(false); }
+static void editDone(void*) { if (!s_edit || !s_ui) return; s_ui->homeEdit(false); }
 static void onEditDone(lv_event_t* e) { (void)e; lv_async_call(editDone, nullptr); }
 
 // A tile being arranged: dimmed if hidden, a round "+" / "-" in its corner.
@@ -500,6 +540,9 @@ static void editTile(lv_obj_t* box, int pos) {
 
 void UITask::homeEdit(bool on) {
   using namespace home;
+#if FEAT_KID_MODE
+  if (on && kidModeActive()) return;
+#endif
   dragEnd();
   s_edit = on;
   s_carry = -1;
@@ -517,6 +560,7 @@ void UITask::homeEdit(bool on) {
 
 void UITask::homeAppDrop(int from, int to) {
   using namespace home;
+  if (!s_edit || kidModeActive()) return;
   if (from == to || from < 0 || to < 0 || from >= APP_COUNT || to >= APP_COUNT) { setHomePage(s_page); return; }
   char c = s_order[from];
   if (from < to) memmove(s_order + from, s_order + from + 1, to - from);
@@ -528,6 +572,7 @@ void UITask::homeAppDrop(int from, int to) {
 
 void UITask::homeAppToggle(int pos) {
   using namespace home;
+  if (!s_edit || kidModeActive()) return;
   if (pos < 0 || pos >= APP_COUNT || APP_LIST[orderApp(pos)].id == ALWAYS) return;
   s_order[pos] = orderShown(pos) ? tolower((unsigned char)s_order[pos]) : toupper((unsigned char)s_order[pos]);
   s_order_dirty = true;
@@ -582,8 +627,14 @@ void UITask::buildHome() {
   lv_obj_set_flex_align(home::s_dots, LV_FLEX_ALIGN_CENTER, keysUi() ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);   // clear of the page over them
   lv_obj_set_style_pad_column(home::s_dots, 12, 0);
   int pages = home::pageCount();
+#if FEAT_KID_MODE
+  const int first_page = kidModeActive() ? home::CLOCK : 0;
+  if (home::s_page < first_page) home::s_page = first_page;
+#else
+  const int first_page = 0;
+#endif
   if (home::s_page >= pages) home::s_page = pages - 1;   // apps hidden since
-  for (int p = 0; p < pages; p++) {
+  for (int p = first_page; p < pages; p++) {
     lv_obj_t* d = lv_obj_create(home::s_dots);
     lv_obj_remove_style_all(d);
     const int dot = keysUi() ? 6 : 8;
@@ -637,7 +688,13 @@ void UITask::homeSwipePoll() {
 void UITask::setHomePage(int page) {
   using namespace home;
   if (_screen != SCR_HOME || !s_page_box) return;   // s_page_box went with an older screen
+#if FEAT_KID_MODE
+  const int first_dot = kidModeActive() ? CLOCK : 0;
+  if (page < (s_edit ? APPS : first_dot) || page >= pageCount()) return;
+#else
+  const int first_dot = 0;
   if (page < (s_edit ? APPS : 0) || page >= pageCount()) return;
+#endif
   int from = s_page;
   s_page = page;
   lv_obj_clean(s_page_box);
@@ -663,11 +720,15 @@ void UITask::setHomePage(int page) {
     else for (int k = first, i; k < first + PER_PAGE && (i = shownApp(k)) >= 0; k++) {
       const App& a = APP_LIST[i];
       lv_obj_t* t = homeTile(s_page_box, a.icon, i18n::tr(a.text), a.cb, a.unread ? unreadTotal() : 0);
+#if FEAT_KID_MODE
+      if (!kidModeActive()) lv_obj_add_event_cb(t, onAppHold, LV_EVENT_LONG_PRESSED, NULL);
+#else
       lv_obj_add_event_cb(t, onAppHold, LV_EVENT_LONG_PRESSED, NULL);
+#endif
     }
   }
   for (int i = 0; s_dots && i < (int)lv_obj_get_child_count(s_dots); i++)
-    lv_obj_set_style_bg_color(lv_obj_get_child(s_dots, i), lv_color_hex(i == page ? theme::ACCENT : theme::SURFACE_2), 0);
+    lv_obj_set_style_bg_color(lv_obj_get_child(s_dots, i), lv_color_hex(first_dot + i == page ? theme::ACCENT : theme::SURFACE_2), 0);
   if (page != from) anim::slideIn(s_page_box, page > from ? 48 : -48);
   refreshHome();
 }
@@ -685,6 +746,9 @@ int UITask::homeNewest(home::News* out, int max) const {
     if (n < max) n++;
   };
   for (int i = 0; i < MAX_GROUP_CHANNELS; i++) {
+#if FEAT_KID_MODE
+    if (kidModeActive() && !the_mesh.kidChannelAllowed(i)) continue;
+#endif
     home::News w = {};
     w.unread = h.chUnread(i);
     if (!w.unread || !h.histCountForChannel(i)) continue;
@@ -693,6 +757,9 @@ int UITask::homeNewest(home::News* out, int max) const {
     w.ts = h.chAtPos(w.pos).timestamp;
     put(w);
   }
+#if FEAT_KID_MODE
+  if (kidModeActive()) return n;
+#endif
   for (int j = 0; j < h.dmHistCount(); j++) {
     home::News w = {};
     w.channel = -1;
@@ -754,9 +821,18 @@ void UITask::buildHomeClock(lv_obj_t* box) {
   lv_obj_set_style_pad_row(box, 0, 0);
   lv_obj_t* clk = flexBox(box, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(clk, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+#if FEAT_KID_MODE
+  const bool kid = kidModeActive();
+  if (!kid) {
+    lv_obj_set_clickable(clk, true);
+    lv_obj_set_style_opa(clk, LV_OPA_70, LV_STATE_PRESSED);
+    lv_obj_add_event_cb(clk, onClockTap, LV_EVENT_CLICKED, NULL);
+  }
+#else
   lv_obj_set_clickable(clk, true);
   lv_obj_set_style_opa(clk, LV_OPA_70, LV_STATE_PRESSED);
   lv_obj_add_event_cb(clk, onClockTap, LV_EVENT_CLICKED, NULL);
+#endif
   _home_clock = clockFace(clk, nullptr, THEME_FONT_TITLE);
   _home_date = label(clk, "", THEME_FONT_BODY, theme::TEXT_MUTED);
   lv_obj_t* name = label(clk, the_mesh.getNodeName(), THEME_FONT_BODY, theme::ACCENT);
@@ -798,6 +874,15 @@ void UITask::buildHomeClock(lv_obj_t* box) {
     s_field_pick[i] = choiceCreate(c, opts, f, TR("Field on the clock page"));
     lv_obj_set_hidden(s_field_pick[i], true);
     lv_obj_add_event_cb(s_field_pick[i], onFieldPicked, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)i);
+#if FEAT_KID_MODE
+    if (kid) {
+      lv_obj_set_clickable(c, false);
+      if (!f) { lv_obj_set_hidden(c, true); continue; }
+      label(c, i18n::tr(telemetry::NAME[f]), THEME_FONT_SMALL, theme::TEXT_MUTED);
+      s_field_val[i] = label(c, "--", THEME_FONT_TITLE, theme::TEXT);
+      continue;
+    }
+#endif
     if (keysUi()) {
       static const char* const NAMES[FIELDS] = { TRN("Field 1"), TRN("Field 2"), TRN("Field 3") };
       toOptions(s_field_pick[i], true, i18n::tr(NAMES[i]));
@@ -816,6 +901,9 @@ void UITask::buildHomeClock(lv_obj_t* box) {
 }
 
 void UITask::homeFieldSet(int slot, int f) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!_prefs || slot < 0 || slot >= home::FIELDS || f < 0 || f >= telemetry::COUNT) return;
   _prefs->dashboard_fields[slot] = (uint8_t)f;
   prefsSave();
@@ -824,6 +912,9 @@ void UITask::homeFieldSet(int slot, int f) {
 
 // A tap on a filled field: to where its value is shown in full.
 void UITask::homeFieldOpen(int slot) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!_prefs || slot < 0 || slot >= home::FIELDS) return;
   switch (_prefs->dashboard_fields[slot]) {
     case telemetry::BATT_V: case telemetry::BATT_PCT: showDiagTab(1); return;   // Diagnostics > History
@@ -944,7 +1035,11 @@ bool UITask::homeMapFit() {
   }
   const LiveTrackStore& lt = _core->live_share.track();
   uint32_t now = rtc_clock.getCurrentTime();
+#if FEAT_KID_MODE
+  for (int i = 0; !kidModeActive() && i < LiveTrackStore::CAPACITY && np < MAX_PTS; i++) {
+#else
   for (int i = 0; i < LiveTrackStore::CAPACITY && np < MAX_PTS; i++) {
+#endif
     if (!lt.isActive(i, now)) continue;
     const LiveTrackStore::Entry& e = lt.slotAt(i);
     pts[np++] = { e.lat_1e6, e.lon_1e6, e.sos ? P_SOS : P_LIVE, nullptr };
@@ -1074,10 +1169,18 @@ void UITask::homeMapLayout() {
     lv_obj_get_coords(s_lines, &a);
     s_lp_x0 = a.x1; s_lp_y0 = a.y1;
     const double scale = (double)mapview::TILE_PX * n;
+#if FEAT_KID_MODE
+    if (!kidModeActive()) addLine(navmap::s_nx, navmap::s_ny, navmap::s_sync_n, navmap::s_ox, navmap::s_oy, scale, left, top);
+#else
     addLine(navmap::s_nx, navmap::s_ny, navmap::s_sync_n, navmap::s_ox, navmap::s_oy, scale, left, top);
+#endif
     s_lp_trail = s_lp_n;
     s_lp_dashed = _core->guide.trackBack();
+#if FEAT_KID_MODE
+    if (!kidModeActive() && _core->guide.active()) addLine(routemap::s_nx, routemap::s_ny, routemap::s_n, routemap::s_ox, routemap::s_oy, scale, left, top);
+#else
     if (_core->guide.active()) addLine(routemap::s_nx, routemap::s_ny, routemap::s_n, routemap::s_ox, routemap::s_oy, scale, left, top);
+#endif
     lv_obj_invalidate(s_lines);
   }
   for (int i = 0; i < s_npts; i++) {
@@ -1126,6 +1229,9 @@ void UITask::homeMapLoop() {
 }
 
 int UITask::unreadTotal() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return _core->kidUnreadTotal();
+#endif
   return _core->dmUnreadTotal() + _core->history.getTotalChannelUnread() + _core->roomUnread();
 }
 

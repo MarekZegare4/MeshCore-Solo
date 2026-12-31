@@ -1,4 +1,5 @@
 #pragma once
+#include "../Features.h"
 #include "../TextFit.h"   // texts kept cut on a whole character
 // Message history store for MessagesScreen: two RAM ring buffers (channel + DM)
 // with their per-entry delivery state (channel "relayed into mesh" echo, DM
@@ -531,6 +532,19 @@ public:
       }
     }
   }
+
+#if FEAT_KID_MODE
+  // Cancel pending auto-resends on outgoing DMs without wiping history.
+  void cancelPendingDmResends() {
+    for (int i = 0; i < _dm_hist_count; i++) {
+      DmHistEntry& e = _dm_hist[((unsigned)(_dm_hist_head + i)) % DM_HIST_MAX];
+      if (e.outgoing && e.ack_status == ACK_PENDING) {
+        e.resends_left = 0;
+        failDm(e);
+      }
+    }
+  }
+#endif
 
   // Periodic resend driver for outgoing DMs whose ACK deadline lapsed with no
   // ACK: resend with the next attempt# (reusing the original timestamp so the

@@ -377,6 +377,86 @@ class Backup(ToolsTest):
         self.assertGreater(n[0], 97)
         self.same(self.backup(b)[0], whole)
 
+    # Kid mode: lock.kid is omitted from backups; lock.kid.channel is skipped
+    # when restoring onto a device with Kid mode active; older / FEAT_KID_MODE=0
+    # devices that refuse `get lock.kid` restore cleanly.
+    def test_kid_mode_backup_and_restore(self):
+        a, b = self.device(filled=True), self.device(filled=True)
+        self.ok("console", "set", "lock.pin", "4321", port=a.port)
+        self.ok("console", "set", "lock.kid.channel", "Rodzina", port=a.port)
+        self.ok("console", "set", "lock.kid", "on", port=a.port)
+
+        data, f, _ = self.backup(a)
+        self.assertNotIn("lock.kid", data["settings"])
+        self.assertEqual(data["settings"]["lock.kid.channel"], "Rodzina")
+
+        # Target with Kid mode active on a different channel: restore skips lock.kid.channel.
+        self.ok("console", "set", "lock.pin", "9876", port=b.port)
+        self.ok("console", "set", "lock.kid.channel", "#góry", port=b.port)
+        self.ok("console", "set", "lock.kid", "on", port=b.port)
+        self.ok("restore", str(f), "--only", "settings", port=b.port)
+        self.assertEqual(self.ok("console", "get", "lock.kid.channel", port=b.port).strip(), "> #góry")
+        self.assertEqual(self.ok("console", "get", "lock.kid", port=b.port).strip(), "> on")
+
+        # Simulated older / FEAT_KID_MODE=0 firmware: `keys` omits lock.kid*, and
+        # opts/get/set on lock.kid* fail with real CLI errors (testing that BACKUP_SKIP
+        # and skip_kid_ch run before caps["keys"] allowlist rejection).
+        self.ok("console", "set", "lock.kid", "off", port=b.port)
+        injected = dict(data, settings=dict(data["settings"], **{"lock.kid": "on"}))
+        with companion.Companion(b.port) as dev:
+            real_cli = companion.Cli(dev)
+            class OlderCli(companion.Cli):
+                def run(self, cmd):
+                    if cmd == "keys" or cmd.startswith("keys "):
+                        r = super().run(cmd)
+                        r = re.sub(r"\block\.kid(?:\.channel)?\b", "", r)
+                        return re.sub(r"  +", " ", r).strip()
+                    if cmd.startswith("opts lock.kid"):
+                        return f"Error, no key {cmd.split()[1]} (see keys)"
+                    if cmd.startswith(("get lock.kid", "set lock.kid")):
+                        return "Unknown command"
+                    return super().run(cmd)
+            cli = OlderCli(dev)
+            tally = {"ok": 0, "bad": 0}
+            config.run_steps(config.apply_steps(dev, cli, injected, {"settings"}, tally, None, ""), dev)
+            self.assertEqual(tally["bad"], 0)
+            self.assertEqual(real_cli.get("get lock.kid.channel"), "#góry")
+            self.assertEqual(real_cli.get("get lock.kid"), "off")
+
+            # Real FEAT_KID_MODE=1 target with Kid mode OFF restores lock.kid.channel
+            # while still skipping the injected "lock.kid":"on" entry cleanly.
+            tally2 = {"ok": 0, "bad": 0}
+            config.run_steps(config.apply_steps(dev, real_cli, injected, {"settings"}, tally2, None, ""), dev)
+            self.assertEqual(tally2["bad"], 0)
+            self.assertEqual(real_cli.get("get lock.kid.channel"), "Rodzina")
+            self.assertEqual(real_cli.get("get lock.kid"), "off")
+
+        # Key-by-key load_settings() fallback still reads lock.kid even though backups omit it.
+        with companion.Companion(a.port) as dev:
+            real_send, real_read = dev.send, dev.read_frame
+            optsall_dropped = [False]
+            fallback_gets = []
+            def drop_optsall_send(frame):
+                if frame == config.cli_frame("optsall"):
+                    optsall_dropped[0] = True
+                    return
+                return real_send(frame)
+            def drop_optsall_read(*args, **kwargs):
+                if optsall_dropped[0]:
+                    optsall_dropped[0] = False
+                    return None   # force key-by-key fallback (end != len(items))
+                return real_read(*args, **kwargs)
+            dev.send = drop_optsall_send
+            dev.read_frame = drop_optsall_read
+            class SpyCli(companion.Cli):
+                def get(self, cmd):
+                    if cmd.startswith("get "):
+                        fallback_gets.append(cmd[4:])
+                    return super().get(cmd)
+            loaded = {it["key"]: it["value"] for it in config.load_settings(SpyCli(dev))}
+            self.assertIn("lock.kid", fallback_gets)
+            self.assertEqual(loaded.get("lock.kid"), "on")
+
 
 class Small(ToolsTest):
     def test_a_simulated_device(self):

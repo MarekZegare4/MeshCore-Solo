@@ -99,9 +99,16 @@ class SettingsScreen : public UIScreen {
     LOCK_PIN,
     // ...and right before its "Time zone" row.
     SET_CLOCK
+#if FEAT_KID_MODE
+    , KID_CHANNEL,
+    KID_MODE
+#endif
   };
   // A schema setting's row: SCHEMA_ITEM + its index in settings::ALL.
   static const int SCHEMA_ITEM = 128;
+#if FEAT_KID_MODE
+  static_assert((int)KID_MODE < SCHEMA_ITEM, "SettingsScreen item enum overlaps SCHEMA_ITEM");
+#endif
 
   // Cursor + scroll, fold state and the flattened visible list are owned by the
   // shared AccordionList helper. We keep only the section→SettingItem mapping it
@@ -202,7 +209,13 @@ class SettingsScreen : public UIScreen {
           if (schemaIn(i, settings::ALL[k].section) && settings::shown(settings::ALL[k])) {
             if (settings::ALL[k].offset == offsetof(NodePrefsFields, tz_offset_min)) put(SET_CLOCK);
             put(SCHEMA_ITEM + k);
-            if (settings::ALL[k].offset == offsetof(NodePrefsFields, auto_lock)) put(LOCK_PIN);
+            if (settings::ALL[k].offset == offsetof(NodePrefsFields, auto_lock)) {
+              put(LOCK_PIN);
+#if FEAT_KID_MODE
+              put(KID_CHANNEL);
+              put(KID_MODE);
+#endif
+            }
           }
       } else if (cur >= 0) {
         put(i);
@@ -234,6 +247,9 @@ class SettingsScreen : public UIScreen {
   }
   // The number pad for the lock PIN, with what it's asking for.
   void beginPinEntry(const char* prompt) {
+#if FEAT_KID_MODE
+    kidmode::scrub(_kb->buf, sizeof(_kb->buf));
+#endif
     _kb->beginPin("", KeyboardWidget::PIN_MAX_LEN, false, prompt);
     _kb->clearPlaceholders();   // a PIN is literal, not a template message
   }
@@ -496,6 +512,13 @@ class SettingsScreen : public UIScreen {
       val(TR("Scope"), sl.name(sl.default_idx));
     } else if (item == LOCK_PIN) {
       sw(TR("Screen PIN"), _task->passwordLockEnabled());
+#if FEAT_KID_MODE
+    } else if (item == KID_CHANNEL) {
+      ChannelDetails ch;
+      val(TR("Kid channel"), the_mesh.kidAllowedChannel(&ch) != NodePrefs::NO_CHANNEL ? ch.name : TR("None"));
+    } else if (item == KID_MODE) {
+      sw(TR("Kid mode"), _task->kidModeActive());
+#endif
     } else if (item == SET_CLOCK) {
       struct tm t;
       if (sel && _clock_ed.active) _clock_ed.render(display, 2, y);   // the whole row: 16 characters
@@ -526,8 +549,15 @@ class SettingsScreen : public UIScreen {
       } else val(TR("Position"), TR("None"));
 #ifdef BLE_PIN_CODE
     } else if (item == BLE_PIN) {
-      if (p && p->ble_pin) snprintf(buf, sizeof(buf), "%06lu", (unsigned long)p->ble_pin);
-      val(TR("BT PIN"), p && p->ble_pin ? buf : TR("Random"));
+#if FEAT_KID_MODE
+      if (_task->kidModeActive()) {
+        val(TR("BT PIN"), TR("Locked"));
+      } else
+#endif
+      {
+        if (p && p->ble_pin) snprintf(buf, sizeof(buf), "%06lu", (unsigned long)p->ble_pin);
+        val(TR("BT PIN"), p && p->ble_pin ? buf : TR("Random"));
+      }
 #endif
     } else if (item == KEYBOARD_TYPE) {
       val(TR("Type"), (p && p->keyboard_type) ? "T9" : TR("ABC"));
@@ -686,6 +716,30 @@ public:
   }
 
 
+#if FEAT_KID_MODE
+  // Cancel and scrub an in-progress Screen PIN setup on sleep, lock, or Hall cover close.
+  void cancelPinSetup() {
+    kidmode::scrub(_lock_pass_first, sizeof(_lock_pass_first));
+    if (!_edit_lock_pass) return;
+    _edit_lock_pass = false;
+    if (_kb) _kb->pin_mode = false;
+    _task->clearPinBuf();
+  }
+
+  // Discard any open sub-editors/popups and unsaved edits when Kid Mode activates.
+  void cancelSubmodes() {
+    _dirty = false;
+    _keep_place = false;
+    onShow();
+  }
+#endif
+#if FEAT_KID_MODE && defined(SOLO_TEST_HOOKS)
+  bool pinFirstClean() const {
+    for (char c : _lock_pass_first) if (c != '\0') return false;
+    return true;
+  }
+#endif
+
   void onShow() override {
     const bool keep = _keep_place;   // back from a screen opened here: same row
     _keep_place = false;
@@ -702,8 +756,12 @@ public:
     _reset_confirm.active = false;
     _reset_stage = 0;
     _edit_pos = _edit_ble_pin = false;
-    _edit_lock_pass = false;
+#if FEAT_KID_MODE
+    cancelPinSetup();
+#else
     _lock_pass_first[0] = '\0';
+    _edit_lock_pass = false;
+#endif
     buildSections();   // rows that come and go (Language, with a pack put on or taken off)
     if (!keep) resetList();
     _editor.freq.active = false;
@@ -752,6 +810,9 @@ public:
   // One button: a long press on a value with more than two options (or a
   // number) edits it; a switch or an action takes it as Enter.
   bool valueRow() override {
+#if FEAT_KID_MODE
+    if (_task->kidModeActive()) return false;
+#endif
     if (_scope_mgmt_active || _editor.active() || _clock_ed.active || _clock_confirm.active || _picker.menu.active || _pos_menu.active ||
         _reset_confirm.active || _prune_confirm.active || !_task->getNodePrefs()) return false;
     const int item = currentItem();
@@ -799,6 +860,7 @@ public:
     // Keyboard editing mode for the lock-screen password
     if (_edit_lock_pass) {
       auto res = _kb->handleInput(c);
+      bool close = (res == KeyboardWidget::CANCELLED);
       if (res == KeyboardWidget::DONE) {
         // Entered twice: a typo here would lock the owner out.
         if (strlen(_kb->buf) < 4) {
@@ -808,19 +870,27 @@ public:
           _lock_pass_first[sizeof(_lock_pass_first) - 1] = '\0';
           beginPinEntry(TR("Again"));
         } else if (strcmp(_lock_pass_first, _kb->buf) != 0) {
+#if FEAT_KID_MODE
+          kidmode::scrub(_lock_pass_first, sizeof(_lock_pass_first));
+#else
           _lock_pass_first[0] = '\0';
+#endif
           beginPinEntry(TR("No match"));
         } else {
           if (p) {
             _task->setNodeLockPassword(_kb->buf);
             the_mesh.savePrefs();   // now, not on leaving: a PIN must survive a power-off right after
           }
-          _edit_lock_pass = false;
-          _lock_pass_first[0] = '\0';
+          close = true;
         }
-      } else if (res == KeyboardWidget::CANCELLED) {
+      }
+      if (close) {
+#if FEAT_KID_MODE
+        cancelPinSetup();
+#else
         _edit_lock_pass = false;
         _lock_pass_first[0] = '\0';
+#endif
       }
       return true;
     }
@@ -1082,6 +1152,15 @@ public:
     bool left  = keyIsPrev(c);
     bool enter = (c == KEY_ENTER);
 
+#if FEAT_KID_MODE
+    if (_task->kidModeActive()) {
+      if (!(left || right || enter) || _acc.selected().item < 0) return false;
+      if (_selected == KID_MODE) _task->beginKidUnlock();
+      else _task->showAlert(TR("Kid mode"), 800);
+      return true;
+    }
+#endif
+
     if (_selected >= SCHEMA_ITEM) {
       if (!p || !(left || right || enter)) return false;
       const settings::Setting& st = settings::ALL[_selected - SCHEMA_ITEM];
@@ -1169,6 +1248,9 @@ public:
     if (_selected == LOCK_PIN && p && enter) {
       if (_task->passwordLockEnabled()) {
         _task->setNodeLockPassword("");
+#if FEAT_KID_MODE
+        p->kid_mode = 0;
+#endif
         the_mesh.savePrefs();
       } else {
         _edit_lock_pass = true;
@@ -1177,6 +1259,30 @@ public:
       }
       return true;
     }
+#if FEAT_KID_MODE
+    if (p && (left || right || enter)) {
+      if (_selected == KID_CHANNEL) {
+        // Cycle -1 (None) and configured non-empty channel slots.
+        const uint8_t cur_u = the_mesh.kidAllowedChannel();
+        int cand = (cur_u == NodePrefs::NO_CHANNEL) ? -1 : (int)cur_u;
+        for (int k = 0; k <= MAX_GROUP_CHANNELS; k++) {
+          cand += left ? -1 : 1;
+          if (cand < -1) cand = MAX_GROUP_CHANNELS - 1;
+          else if (cand >= MAX_GROUP_CHANNELS) cand = -1;
+          if (the_mesh.setKidChannel(cand)) break;
+        }
+        _dirty = true;
+        return true;
+      }
+      if (_selected == KID_MODE) {
+        const kidmode::EnableErr err = _task->core().setKidMode(true);
+        if (err != kidmode::ENABLE_OK) {
+          _task->showAlert(err == kidmode::ENABLE_NO_PIN ? TR("Set screen PIN first") : TR("Pick kid channel first"), 1500);
+        }
+        return true;
+      }
+    }
+#endif
     if (_selected == DEVICE_NAME && p && enter) {
       _edit_name = true;
       _kb->begin(the_mesh.getNodeName(), (int)sizeof(p->node_name) - 1);
