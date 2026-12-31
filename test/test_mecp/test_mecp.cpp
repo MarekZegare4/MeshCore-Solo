@@ -255,7 +255,7 @@ TEST(MecpGps, ConformanceVectors) {
   }
 }
 
-// mecp-org/MECP v1.6.0 freetext/tests.json, unchanged. Only the fields this decoder reads are compared:
+// mecp-org/MECP v1.6.1 freetext/tests.json, unchanged. Only the fields this decoder reads are compared:
 // validity, severity, codes and GPS.
 TEST(MecpConformance, TestsJson) {
   std::ifstream file("test/test_mecp/tests.json");
@@ -279,6 +279,8 @@ TEST(MecpConformance, TestsJson) {
     std::vector<std::string> expected_codes, codes;
     for (const char* code : message["codes"].as<JsonArrayConst>())
       expected_codes.push_back(code);
+    // MeshCore can't carry more than kMaxCodes; MECP v1.6.1 §6.1: an oversize decode SHOULD parse.
+    if (expected_codes.size() > mecp::kMaxCodes) expected_codes.resize(mecp::kMaxCodes);
     for (size_t i = 0; i < m.code_count; i++)
       codes.push_back(std::string(1, m.codes[i].category) + (m.codes[i].number < 10 ? "0" : "") +
                       std::to_string(m.codes[i].number));
