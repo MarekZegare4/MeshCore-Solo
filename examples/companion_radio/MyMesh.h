@@ -750,6 +750,7 @@ public:
   // Who may be told a password kept for another node or network: the cable, or
   // the device's own backup.
   bool commandTrusted() const {
+    if (_remote_cli) return false;
 #if FEAT_SD_BACKUP
     if (commandFromDevice()) return true;
 #endif

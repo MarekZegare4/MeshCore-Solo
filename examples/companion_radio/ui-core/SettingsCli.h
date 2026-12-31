@@ -683,12 +683,14 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
   if (contactList(id)) {
     if (!contactListSet(p, id, v, reply, n)) return;
   } else if (id == XW_ADD) {   // "name,password": up to the first comma the network's name (its own ones "\\,")
+    if (the_mesh.cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return; }
     const char* c = namelist::end(v);
     char ssid[33];
     const int nl = namelist::plain(ssid, sizeof(ssid), v, (int)(c - v));
     if (nl <= 0 || (*c && strlen(c + 1) > 64)) { snprintf(reply, n, "Error, name,password (a name up to 32, a password up to 64)"); return; }
     s_host->addSavedWifi(ssid, *c ? c + 1 : "");
   } else if (id == XK_PIN) {   // 4-8 digits (the L2 takes up to 8), empty: none
+    if (the_mesh.cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return; }
     const size_t len = strlen(v);
     bool digits = len >= 4 && len <= 8;
     for (size_t i = 0; digits && i < len; i++) digits = v[i] >= '0' && v[i] <= '9';
@@ -738,6 +740,10 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
     if ((int)strlen(v) >= cap) { snprintf(reply, n, "Error, at most %d bytes", cap - 1); return; }
     snprintf(t, cap, "%s", v);
   } else if (x.kind == XK_PICK) {
+    if ((id == XF_BLUETOOTH || id == XF_WIFI) && the_mesh.cliIsRemote()) {
+      snprintf(reply, n, "Error, only over USB or Bluetooth");
+      return;
+    }
     if (!xPickSet(p, id, v)) {
       int o = snprintf(reply, n, "Error, one of: "), i = 0;
       char nm[40];
@@ -746,6 +752,7 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
       return;
     }
   } else {   // a list: what's named is on, the rest off ("none": all off); "+" / "-" as contactListSet
+    if (id == XW_NETS && the_mesh.cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return; }
     const ListMode mode = listMode(v);
     uint64_t on = 0;
     char nm[40];
@@ -1454,6 +1461,10 @@ static bool handleCmd(UiCore& core, const char* cmd, char* reply, int n) {
     if (!set) {
       if (value) { snprintf(reply, n, "Error, get <key> (a part only of a list)"); return true; }
       snprintf(reply, n, "> %s", settings::text(*p, st, buf, sizeof(buf), "on", "off"));
+      return true;
+    }
+    if (the_mesh.cliIsRemote() && (!strcmp(KEYS[k].key, "lock") || !strncmp(KEYS[k].key, "lock.", 5))) {
+      snprintf(reply, n, "Error, only over USB or Bluetooth");
       return true;
     }
     if (!value) { snprintf(reply, n, "Error, no value"); return true; }
