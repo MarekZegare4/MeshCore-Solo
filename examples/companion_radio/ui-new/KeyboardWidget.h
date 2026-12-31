@@ -333,6 +333,10 @@ struct KeyboardWidget {
   bool _physical_t9_input = false;
   const char* input_mode_hint = nullptr;
   bool hide_keyboard_grid = false;
+#if defined(GAT562_T9)
+  bool hw_t9 = false;     // the board's own 12-key pad is answering
+  int  _hw_key = -1;      // the pad key being typed (0..11), -1: none
+#endif
   // Set by render() every time it's actually called; UITask clears it before
   // curr->render() each frame (beginFrame()) so it reflects only "was the
   // keyboard the thing on screen this frame" -- lets the alert overlay (new
@@ -698,6 +702,34 @@ struct KeyboardWidget {
     col = saved_col;
     page = saved_page;
     caps = saved_caps;
+  }
+#endif
+
+#if defined(GAT562_T9)
+  // Same key layout as the ZephCore port of this pad.
+  const char* hwT9Group(int key) const {
+    static const char* const plain[12] = {
+      ",.!?<>1", "abcABC2", "defDEF3", "ghiGHI4", "jklJKL5", "mnoMNO6",
+      "pqrsPQRS7", "tuvTUV8", "wxyzWXYZ9", "*+", " 0", "#^" };
+    static const char* const polish[12] = {
+      ",.!?<>1", "abcąćABCĄĆ2", "defęDEFĘ3", "ghiGHI4", "jklłJKLŁ5", "mnońóMNOŃÓ6",
+      "pqrsśPQRSŚ7", "tuvTUV8", "wxyzźżWXYZŹŻ9", "*+", " 0", "#^" };
+    const i18n::Lang* ui = i18n::byId(i18n::activeId());
+    return (ui && ui->code && strcmp(ui->code, "pl") == 0) ? polish[key] : plain[key];
+  }
+
+  void typeHwT9(int key) {
+    if (!_visible || isPin() || key < 0 || key > 11 ||
+        _ph_menu.active || cursor_mode || accent_active) return;
+    const int saved_row = row, saved_col = col, saved_page = page;
+    const bool saved_caps = caps;
+    row = 0; col = 0; page = 0; caps = false;
+    _hw_key = key;
+    _physical_t9_input = true;
+    handleInput(KEY_ENTER);
+    _physical_t9_input = false;
+    _hw_key = -1;
+    row = saved_row; col = saved_col; page = saved_page; caps = saved_caps;
   }
 #endif
 
@@ -1216,6 +1248,15 @@ struct KeyboardWidget {
   // as they expand): a key that would take it there is undone. Shortening is
   // always let through, even while over (a {loc} that grew since).
   Result handleInput(char c) {
+#if defined(GAT562_T9)
+    // No on-screen grid with the pad: the joystick moves the text cursor,
+    // a short OK ends the multi-tap cycle, a long OK sends.
+    if (hw_t9 && !isPin() && !_ph_menu.active && !cursor_mode && !accent_active && !_physical_t9_input) {
+      if (c == KEY_LEFT || c == KEY_RIGHT || c == KEY_UP || c == KEY_DOWN) { moveCursorDirect(c); return NONE; }
+      if (c == KEY_ENTER) { t9_cell = -1; return NONE; }
+      if (c == KEY_CONTEXT_MENU) c = KEY_KB_ENTER;
+    }
+#endif
     if (sent_limit <= 0 || isPin()) return handleKey(c);
     char was[KB_MAX_LEN + 1];
     memcpy(was, buf, len + 1);
@@ -1660,10 +1701,18 @@ struct KeyboardWidget {
       // own Enter is only ever KEY_ENTER when that's true (see pollCardKB()'s
       // KEY_KB_ENTER cases just above), so there's no ambiguity here.
       if (row < rows && isT9()) {
+#if defined(GAT562_T9)
+        const bool hw = _hw_key >= 0;
+        int cell = hw ? _hw_key : row * cols + col;
+        const char* group = hw ? hwT9Group(cell) : t9GroupStr(cell);
+        int glen = kbUtf8Len(group);
+        int total = hw ? glen : glen + 1;   // the pad's groups carry their digit
+#else
         int cell = row * cols + col;
         const char* group = t9GroupStr(cell);
         int glen = kbUtf8Len(group);       // codepoint count, not byte length
         int total = glen + 1;   // + the cell's own digit, at the end of the cycle
+#endif
         bool cycling = (t9_cell == cell) && (millis() - t9_last_ms < KB_T9_TIMEOUT_MS);
         if (cycling) {
           t9_cycle = (t9_cycle + 1) % total;
