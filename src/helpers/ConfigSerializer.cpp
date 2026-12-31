@@ -212,7 +212,7 @@ void ConfigSerializer::def(const char* key, uint32_t& value) {
     _context->file()->print(value);
   } else {
     if (_context->keyMatch(_depth, key)) {
-      value = atol(_context->getToken());
+      value = strtoul(_context->getToken(), nullptr, 10);
     }
   }
 }

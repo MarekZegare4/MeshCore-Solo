@@ -34,6 +34,7 @@ public:
   // wrong password is silence, as a repeater's.
   std::string password = "password";
   uint8_t permissions = 3;   // PERM_ACL_ADMIN
+  uint8_t keep_alive = 0;    // in 16 s, told with the login: the device keeps a connection to it
   bool answer = true;        // false: hears, never answers
   std::map<std::string, std::string> replies;    // a command's reply; else "Unknown command"
   std::string last_tag, force_tag;   // the last command's "xx|"; one to answer with instead (a late reply)
@@ -208,7 +209,7 @@ public:
       const uint32_t now = (uint32_t)time(nullptr);
       memcpy(r, &now, 4);
       r[4] = 0;   // RESP_SERVER_LOGIN_OK
-      r[5] = 0;
+      r[5] = keep_alive;
       r[6] = (permissions & 3) == 3;
       r[7] = permissions;
       const uint32_t blob = ++_sent;   // as a repeater's random blob: no two answers alike

@@ -308,4 +308,43 @@ TEST_F(Requests, ALoginTurnedDown) {
   club.remove();
 }
 
+// Logged out of, whichever place in the table it was kept in before.
+TEST_F(Requests, ALogoutEndsTheConnection) {
+  FakeNode a(209, "RoomA"), b(210, "RoomB");
+  auto of = [&](uint8_t cmd, FakeNode& n) {
+    Frame f{ cmd };
+    f.insert(f.end(), n.key(), n.key() + 32);
+    return f;
+  };
+  auto has = [&](FakeNode& n) { return ask(of(28, n))[0] == RESP_OK; };   // CMD_HAS_CONNECTION
+  auto logout = [&](FakeNode& n) { EXPECT_EQ(ask(of(29, n))[0], RESP_OK); };
+  auto login = [&](FakeNode& n) {
+    Frame f = of(26, n);
+    f.insert(f.end(), { 'p', 'w' });
+    pushed();
+    EXPECT_EQ(ask(f)[0], SENT);
+    n.serve();
+    const auto got = pushed();
+    ASSERT_FALSE(got.empty());
+    EXPECT_EQ(got.back()[0], PUSH_LOGIN_OK);
+  };
+  for (FakeNode* n : { &a, &b }) {
+    ASSERT_EQ(n->add(ADV_ROOM), RESP_OK);
+    n->password = "pw";
+    n->keep_alive = 8;
+    login(*n);
+    EXPECT_TRUE(has(*n)) << (n == &a ? "A" : "B");
+  }
+  logout(a);
+  EXPECT_FALSE(has(a));
+  EXPECT_TRUE(has(b)) << "the other stays";
+  logout(b);
+  login(b);   // now in A's old place, its own old one still bearing its key
+  EXPECT_TRUE(has(b));
+  logout(b);
+  EXPECT_FALSE(has(b));
+  a.remove();
+  b.remove();
+}
+
 FIRMWARE_TEST_MAIN()

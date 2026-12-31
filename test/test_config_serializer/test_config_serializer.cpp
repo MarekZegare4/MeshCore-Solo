@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <string>
 #include "helpers/ConfigSerializer.h"
 #include "helpers/DynamicConfigSerializer.h"
 
@@ -309,6 +310,25 @@ TEST(DynamicConfigSerializer, LoadCustom_Basic) {
     bool g2 = data.getByKey("name", tmp, 31);
     EXPECT_TRUE(g2);
     EXPECT_STREQ("Scott", tmp);
+}
+
+// ── the whole range of an unsigned number ───────────────────────────────────
+
+// (On the devices a long has 32 bits, so a signed read stopped at 2147483647;
+// here it has 64, and this only holds the format.)
+TEST(ConfigSerializer, UnsignedOverTheSignedRange) {
+    struct Big : ConfigSerializer {
+        uint32_t n = 0;
+        void structure() override { def("n", n); }
+    } out, in;
+    out.n = 4294967295u;
+    MockPrintStream s;
+    ASSERT_TRUE(out.saveSerial(s));
+    const std::string text((const char*)s.getBytes(), s.getLength());
+    EXPECT_EQ(text, "{n:4294967295}");
+    MockInputStream i(text.c_str());
+    ASSERT_TRUE(in.loadSerial(i));
+    EXPECT_EQ(in.n, 4294967295u);
 }
 
 // ── main ───────────────────────────────────────────────────────
