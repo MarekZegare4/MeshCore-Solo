@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include <helpers/air/AirPack.h>
+#include <helpers/air/RemoteId.h>
 
 using namespace air;
 
@@ -406,3 +407,158 @@ TEST(Heard, Turns) {
 }
 
 int main(int argc, char** argv) { ::testing::InitGoogleTest(&argc, argv); return RUN_ALL_TESTS(); }
+
+// ── Remote ID ───────────────────────────────────────────────────────────────
+namespace {
+typedef std::vector<uint8_t> Bytes;
+void le(uint8_t* p, uint32_t v, int n) { for (int i = 0; i < n; i++) p[i] = (uint8_t)(v >> 8 * i); }
+Bytes ridBasic(const char* serial, int what = 1, int type = 2) {
+  Bytes m(25);
+  m[0] = 0x02;
+  m[1] = (uint8_t)(what << 4 | type);
+  memcpy(&m[2], serial, std::min<size_t>(20, strlen(serial)));
+  return m;
+}
+Bytes ridPlace(double lat, double lon, int status = 2, int track = 200, float alt = 140) {
+  Bytes m(25);
+  m[0] = 0x12;
+  m[1] = (uint8_t)(status << 4 | (track >= 180 ? 2 : 0));
+  m[2] = (uint8_t)(track % 180);
+  m[3] = 48;                      // 12 m/s
+  m[4] = (uint8_t)(int8_t)-3;     // -1.5
+  le(&m[5], (uint32_t)(int32_t)lround(lat * 1e7), 4);
+  le(&m[9], (uint32_t)(int32_t)lround(lon * 1e7), 4);
+  le(&m[15], (uint32_t)((alt + 1000) * 2), 2);
+  return m;
+}
+Bytes ridPilot(double lat, double lon, int from = 1) {
+  Bytes m(25);
+  m[0] = 0x42;
+  m[1] = (uint8_t)from;
+  le(&m[2], (uint32_t)(int32_t)lround(lat * 1e7), 4);
+  le(&m[6], (uint32_t)(int32_t)lround(lon * 1e7), 4);
+  return m;
+}
+Bytes ridPack(std::vector<Bytes> v) {
+  Bytes p = { 0xF2, 25, (uint8_t)v.size() };
+  for (auto& m : v) p.insert(p.end(), m.begin(), m.end());
+  return p;
+}
+Bytes advert(const Bytes& m) {
+  Bytes a = { 2, 1, 6, (uint8_t)(m.size() + 5), 0x16, 0xFA, 0xFF, 0x0D, 7 };
+  a.insert(a.end(), m.begin(), m.end());
+  return a;
+}
+Bytes beacon(const Bytes& pack) {
+  Bytes f(36);
+  f[0] = 0x80;
+  const char* ssid = "RID-1";
+  f.insert(f.end(), { 0, 5 }); f.insert(f.end(), ssid, ssid + 5);
+  f.insert(f.end(), { 221, (uint8_t)(pack.size() + 5), 0xFA, 0x0B, 0xBC, 0x0D, 9 });
+  f.insert(f.end(), pack.begin(), pack.end());
+  return f;
+}
+Bytes nanFrame(const Bytes& pack, bool filters = false) {
+  Bytes f(24);
+  f[0] = 0xD0;
+  f.insert(f.end(), { 4, 9, 0x50, 0x6F, 0x9A, 0x13 });
+  f.insert(f.end(), { 0, 2, 0, 1, 2 });   // another attribute in front
+  Bytes a = { 0x88, 0x69, 0x19, 0x9D, 0x92, 0x09, 1, 0, (uint8_t)(filters ? 0x5C : 0x10) };
+  if (filters) a.insert(a.end(), { 1, 0, 2, 9, 9, 1, 8 });
+  a.push_back((uint8_t)(pack.size() + 1));
+  a.push_back(3);
+  a.insert(a.end(), pack.begin(), pack.end());
+  f.insert(f.end(), { 3, (uint8_t)a.size(), (uint8_t)(a.size() >> 8) });
+  f.insert(f.end(), a.begin(), a.end());
+  return f;
+}
+const uint8_t MAC[6] = { 1, 2, 3, 4, 5, 6 }, MAC2[6] = { 1, 2, 3, 4, 5, 7 };
+}
+
+TEST(RemoteId, OneAtATimeOverBluetooth) {
+  RemoteId d;
+  Report r;
+  auto hear = [&](const Bytes& m, uint32_t now) {
+    const Bytes a = advert(m);
+    int n;
+    const uint8_t* p = RemoteId::inAdvert(a.data(), (int)a.size(), n);
+    EXPECT_TRUE(p && n == 25);
+    return p && d.read(MAC, p, n, now, r);
+  };
+  EXPECT_FALSE(hear(ridPlace(50.05, 19.9), 1000));     // whose is it?
+  EXPECT_FALSE(hear(ridBasic("1581F5FKD229T00B7ABC"), 1200));
+  EXPECT_FALSE(hear(ridPilot(50.049, 19.901), 1400));
+  ASSERT_TRUE(hear(ridPlace(50.05, 19.9), 2000));
+  EXPECT_STREQ(r.name, "1581F5FKD229T00B7ABC");
+  EXPECT_EQ(r.lat, 50050000);
+  EXPECT_EQ(r.lon, 19900000);
+  EXPECT_EQ(r.track, 200);
+  EXPECT_FLOAT_EQ(r.speed, 12);
+  EXPECT_FLOAT_EQ(r.climb, -1.5f);
+  EXPECT_EQ(r.alt, 140);
+  EXPECT_EQ(r.kind, DRONE);
+  EXPECT_EQ(r.pilot_lat, 50049000);
+  EXPECT_FALSE(r.takeoff);
+  EXPECT_FALSE(r.ground);
+  // The same one by WiFi, from another address, is the same one in the table.
+  Report w;
+  const Bytes p = ridPack({ ridBasic("1581F5FKD229T00B7ABC"), ridPlace(50.051, 19.9) });
+  ASSERT_TRUE(d.read(MAC2, p.data(), (int)p.size(), 2100, w));
+  Table t;
+  EXPECT_EQ(t.add(r, 2000, -60, 40), t.add(w, 2100, -60, 40));
+  EXPECT_EQ(t.count(), 1);
+  EXPECT_EQ(t.at(0).is.alt, 100);                       // over the sea
+}
+
+TEST(RemoteId, OneThatNeverSaysItsName) {
+  RemoteId d;
+  Report r;
+  const Bytes m = ridPlace(50, 20, 3);
+  EXPECT_FALSE(d.read(MAC, m.data(), 25, 1000, r));
+  EXPECT_FALSE(d.read(MAC, m.data(), 25, 5000, r));
+  ASSERT_TRUE(d.read(MAC, m.data(), 25, 8000, r));
+  EXPECT_STREQ(r.name, "");
+  EXPECT_EQ(r.trouble, TECHNICAL);
+  const uint32_t id = r.id;
+  const Bytes b = ridBasic("LATE");                     // said after all: still the same one
+  d.read(MAC, b.data(), 25, 9000, r);
+  ASSERT_TRUE(d.read(MAC, m.data(), 25, 9500, r));
+  EXPECT_EQ(r.id, id);
+  EXPECT_STREQ(r.name, "LATE");
+}
+
+TEST(RemoteId, InWifisFrames) {
+  const Bytes p = ridPack({ ridBasic("ABC123"), ridPlace(50, 20), ridPilot(50.001, 20, 0) });
+  for (const Bytes& f : { beacon(p), nanFrame(p), nanFrame(p, true) }) {
+    int n = 0;
+    const uint8_t* at = RemoteId::inFrame(f.data(), (int)f.size(), n);
+    ASSERT_TRUE(at);
+    ASSERT_EQ(n, (int)p.size());
+    RemoteId d;
+    Report r;
+    ASSERT_TRUE(d.read(MAC, at, n, 1000, r));
+    EXPECT_STREQ(r.name, "ABC123");
+    EXPECT_TRUE(r.takeoff);
+    // Cut short anywhere, it's not read past its end.
+    for (size_t k = 0; k < f.size(); k++) {
+      const Bytes c(f.begin(), f.begin() + k);
+      if (const uint8_t* q = RemoteId::inFrame(c.data(), (int)c.size(), n)) { EXPECT_LE(q + n, c.data() + c.size()); d.read(MAC2, q, n, 1000, r); }
+    }
+  }
+}
+
+TEST(RemoteId, NonsenseDoesNoHarm) {
+  std::mt19937 rnd(5);
+  RemoteId d;
+  Report r;
+  for (int i = 0; i < 200000; i++) {
+    Bytes b(rnd() % 260);
+    for (auto& c : b) c = (uint8_t)rnd();
+    if (b.size() > 40 && i % 2) { b[0] = i % 4 == 1 ? 0x80 : 0xD0; const uint8_t N[6] = { 4, 9, 0x50, 0x6F, 0x9A, 0x13 }; memcpy(&b[24], N, 6); }
+    int n = 0;
+    const uint8_t mac[6] = { (uint8_t)rnd() };
+    if (const uint8_t* p = RemoteId::inFrame(b.data(), (int)b.size(), n)) ASSERT_TRUE(n >= 0 && p + n <= b.data() + b.size());
+    if (const uint8_t* p = RemoteId::inAdvert(b.data(), (int)b.size(), n)) ASSERT_TRUE(n >= 0 && p + n <= b.data() + b.size());
+    if (d.read(mac, b.data(), (int)b.size(), i, r)) { ASSERT_LT(strlen(r.name), sizeof(r.name)); ASSERT_LE(abs(r.lat), 90000000); }
+  }
+}

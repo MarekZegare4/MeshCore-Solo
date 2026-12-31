@@ -68,6 +68,12 @@ constexpr bool hasSdr() { return HAS_SDR; }
 #define HAS_WIDE_RX 0
 #endif
 
+// Drones' Remote ID by its WiFi and Bluetooth (AirScreen.h, helpers/air/DroneRx.h).
+#ifndef HAS_DRONE_RX
+#define HAS_DRONE_RX 0
+#endif
+#define HAS_AIR (HAS_SDR || HAS_DRONE_RX)   // its screen: the drones alone without the LR2021
+
 enum KeyBit : uint8_t { PAD_UP = 1, PAD_DOWN = 2, PAD_LEFT = 4, PAD_RIGHT = 8, PAD_OK = 16, PAD_RETURN = 32 };
 
 // The device as crash reports and coverage uploads name it.

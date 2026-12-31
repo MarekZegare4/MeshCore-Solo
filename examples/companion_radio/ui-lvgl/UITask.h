@@ -526,16 +526,19 @@ public:
   void showSpectrum();
   void showSonde();        // SondeScreen.h
   void showScan();         // ScanScreen.h
-  void showAir();          // AirScreen.h
   void showUsbRx();        // UsbRxScreen.h
   bool iqCommand(const char* command, char* reply, int n);
-  void airMap();
-  void airGo();
   void sondeStep(int by);
   void sondeMap();
   void sondeGo();
   void sondeSave();
 #endif
+#endif
+#if HAS_SDR || HAS_DRONE_RX   // HAS_AIR (Board.h)
+  void showAir();          // AirScreen.h
+  void airMap();
+  void airGo();
+  void airPick(int key);
 #endif
 #if HAS_WIDE_RX
   void showWide();         // WideScreen.h
@@ -768,15 +771,8 @@ private:
   void sondeShow();
   void scanTick();         // ScanScreen.h
   void scanKey(uint8_t key);
-  void airTick();          // AirScreen.h
   void usbRxTick();        // UsbRxScreen.h
   bool usbRxAlive();
-  void airShow();
-  void airKey(uint8_t key);
-  void airMarks();
-  void airMark(int key);
-  bool airOnMap() const;
-  bool sondeFrom(int32_t& lat, int32_t& lon) const;
   bool sondePlace(int32_t& lat, int32_t& lon) const;
   bool sondeOnMap() const;
   void sondeLayer(lv_obj_t* marks);
@@ -790,6 +786,16 @@ private:
   bool sdrKeysOn(lv_obj_t* root) const;
 #else
   bool sdrOn() const { return false; }
+#endif
+#if HAS_SDR || HAS_DRONE_RX   // HAS_AIR (Board.h)
+  void airLoop();          // AirScreen.h
+  void airTick();
+  void airShow();
+  void airKey(uint8_t key);
+  void airMarks();
+  void airMark(int key);
+  bool airOnMap() const;
+  bool sondeFrom(int32_t& lat, int32_t& lon) const;   // HearParts.h
 #endif
 #if HAS_WIDE_RX
   void wideTick();         // WideScreen.h

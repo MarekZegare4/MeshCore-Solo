@@ -97,6 +97,7 @@ static bool s_chats_stale = false;   // Messages: a refresh waits for a held row
 #include "../ui-core/SiteQr.h"
 #include "Board.h"
 #include "Theme.h"
+#include "Shape.h"
 #include "Anim.h"
 #include "SdRoot.h"
 #include "CrashLog.h"   // after a crash: a report on the card, with the last things done
@@ -364,6 +365,9 @@ void UITask::loop() {
 #endif
 #if HAS_SDR
   sdrTick();
+#endif
+#if HAS_AIR
+  airLoop();
 #endif
 #if HAS_WIDE_RX
   wideTick();
@@ -1700,7 +1704,15 @@ void UITask::back() {
     case SCR_OTA:      otaLeave(); break;
     case SCR_COMPASS: case SCR_RECEIVER: showHome(); break;
 #if HAS_SDR
-    case SCR_FM: case SCR_SPECTRUM: case SCR_SONDE: case SCR_SCAN: case SCR_AIR: case SCR_USB_RX: showReceiver(); break;
+    case SCR_FM: case SCR_SPECTRUM: case SCR_SONDE: case SCR_SCAN: case SCR_USB_RX: showReceiver(); break;
+#endif
+#if HAS_AIR
+    case SCR_AIR:
+#if HAS_SDR
+      if (hasSdr()) { showReceiver(); break; }
+#endif
+      showHome();
+      break;
 #endif
 #if HAS_WIDE_RX
     case SCR_WIDE:
@@ -1780,6 +1792,8 @@ void UITask::back() {
       else if (_dl_overlay) mapDownloadClose();
 #if HAS_SDR
       else if (sondeOnMap()) showSonde();   // the balloon's
+#endif
+#if HAS_AIR
       else if (airOnMap()) showAir();
 #endif
       else if (_map_nodes) { _screen = SCR_NEARBY; buildNearby(); }   // opened from Nodes
@@ -1840,6 +1854,7 @@ static void onFactoryReset(lv_event_t* e) { s_ui->factoryResetStep((int)(uintptr
 #include "RouteMap.h"
 #include "GalleryScreen.h"
 #include "BandPicture.h"
+#include "HearParts.h"
 #include "SdrScreen.h"
 #include "SondeScreen.h"
 #include "ScanScreen.h"
@@ -1870,7 +1885,10 @@ bool UITask::showScreenNamed(const char* name) {
     { "scopes", &UITask::showScopes }, { "repeater", &UITask::showRepeater }, { "bot", &UITask::showBot },
     { "storage", &UITask::showStorage }, { "diag", &UITask::showDiag }, { "compass", &UITask::showCompass },
 #if HAS_SDR
-    { "receiver", &UITask::showReceiver }, { "fm", &UITask::showFm }, { "spectrum", &UITask::showSpectrum }, { "sonde", &UITask::showSonde }, { "scan", &UITask::showScan }, { "air", &UITask::showAir }, { "usbrx", &UITask::showUsbRx },
+    { "receiver", &UITask::showReceiver }, { "fm", &UITask::showFm }, { "spectrum", &UITask::showSpectrum }, { "sonde", &UITask::showSonde }, { "scan", &UITask::showScan }, { "usbrx", &UITask::showUsbRx },
+#endif
+#if HAS_AIR
+    { "air", &UITask::showAir },
 #endif
 #if HAS_WIDE_RX
     { "wide", &UITask::showWide },

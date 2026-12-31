@@ -18,8 +18,6 @@
 #if HAS_SDR
 #include <helpers/sdr/SdrReceiver.h>
 #include <helpers/sdr/SweepPlan.h>
-#include <helpers/sensors/GpsSky.h>
-namespace gpsview { static GpsSky* sky(); }   // GpsScreen.h
 #if defined(SIM_PLATFORM)
   #include <helpers/sdr/SdrFake.h>
 #endif
@@ -331,34 +329,12 @@ static const char* sdrGainOpts() {
   textfit::fmt(t, sizeof(t), "%s\n3\n6\n9\n12", TR("Auto"));
   return t;
 }
-// Out of sight, for the screen's options (Options.h) alone.
-static lv_obj_t* sdrOption(lv_obj_t* body, const char* opts, int sel, const char* name, lv_event_cb_t cb) {
-  lv_obj_t* c = choiceCreate(body, opts, sel, name);
-  lv_obj_set_ignore_layout(c, true);
-  lv_obj_add_event_cb(c, cb, LV_EVENT_VALUE_CHANGED, NULL);
-  toOptions(c, true, name);
-  return c;
-}
 static void sdrSleepOption(lv_obj_t* body) {
   static char opts[64];
   textfit::fmt(opts, sizeof(opts), "%s\n15 min\n30 min\n60 min", TR("Off"));
   sdrOption(body, opts, tuner::s_sleep, TR("Sleep timer"), fmview::onSleepTimer);
 }
 static lv_obj_t* sdrPaused(lv_obj_t* row) { return label(row, i18n::Join(UI_SYMBOL_RADIO "  ", TR("Mesh paused")), THEME_FONT_SMALL, theme::TEXT_MUTED); }
-
-
-// What the GPS says the sea's level is over the ellipsoid here (some 40 m in
-// Poland), kept for when it's off: others tell their height from the latter.
-static float geoidM() {
-  static int kept = -1;
-  if (kept < 0) kept = lvport::nvs::getU8("mc_sdr", "geoid", 110);
-  const GpsSky* g = gpsview::sky();
-  if (g && g->geoid_m != 0) {
-    const int v = LV_CLAMP(1, (int)lroundf(g->geoid_m) + 110, 250);
-    if (abs(v - kept) > 1) { kept = v; lvport::nvs::putU8("mc_sdr", "geoid", v); }
-  }
-  return kept - 110;
-}
 
 // lo..hi as it was swept: `db` over the noise, Receiver::COLS of them (null:
 // not yet), its scale along the foot, what is tuned to (0: nothing) marked.

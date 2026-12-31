@@ -66,14 +66,7 @@ static void onRoseDraw(lv_event_t* e) {
   ld.p1.x = cx - sx * (r * 0.35f); ld.p1.y = cy - sy * (r * 0.35f);
   ld.p2.x = cx + sx * base;        ld.p2.y = cy + sy * base;
   lv_draw_line(layer, &ld);
-  lv_draw_triangle_dsc_t tri;
-  lv_draw_triangle_dsc_init(&tri);
-  tri.color = lv_color_hex(theme::ACCENT);
-  tri.opa = LV_OPA_COVER;
-  tri.p[0].x = cx + sx * tip;               tri.p[0].y = cy + sy * tip;
-  tri.p[1].x = cx + sx * base + sy * 7;     tri.p[1].y = cy + sy * base - sx * 7;
-  tri.p[2].x = cx + sx * base - sy * 7;     tri.p[2].y = cy + sy * base + sx * 7;
-  lv_draw_triangle(layer, &tri);
+  shape::arrow(layer, cx - 0.5f, cy - 0.5f, s_bearing, tip, -base, 7, theme::ACCENT);
 }
 
 // You and the node filled in the accent, the repeaters between as rings,

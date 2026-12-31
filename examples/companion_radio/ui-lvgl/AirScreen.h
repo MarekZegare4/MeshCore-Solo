@@ -3,6 +3,9 @@
 // else says where they are (helpers/air/AirTraffic.h: ADS-B on 1090 MHz, ADS-L
 // and FANET on 868.2, in turns). By the chip's own modems, not the SDR, but the mesh waits here too.
 //
+// Drones say it over WiFi and Bluetooth (Remote ID: helpers/air/DroneRx.h), which the ESP32 hears beside
+// the rest. A board without the LR2021 has them alone, as an app of its own, and its mesh goes on.
+//
 // You are in the middle of the radar, north up, with a wedge where you look.
 // Beside it whoever is picked: how high over you, how far, which way. Left and
 // Right pick, Up and Down show less or more round you, OK opens the map with
@@ -11,32 +14,49 @@
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp after ScanScreen.h.
 
-#if HAS_SDR
+#if HAS_AIR
 #include <helpers/air/AirTraffic.h>
+#if HAS_DRONE_RX
+  #ifdef SIM_PLATFORM
+    #include <helpers/air/DroneFake.h>
+  #else
+    #include <helpers/air/DroneRx.h>
+  #endif
+#endif
 
 namespace airview {
 
+static const int DRONES = air::Turns::SETS;                      // of what is listened to: drones alone, the mesh goes on
 static PSRAM_BSS air::Table s_t;
 static air::Turns s_turns;
 static const uint8_t RANGES[] = { 1, 2, 5, 10, 20, 50, 100, 200 };   // km, or miles
 static const int RANGE_N = sizeof(RANGES);
-static uint8_t s_set = air::Turns::ALL, s_range = 0;            // 0: as far as it takes, else RANGES[s_range - 1]
+static uint8_t s_set = HAS_SDR ? air::Turns::ALL : DRONES, s_range = 0;            // 0: as far as it takes, else RANGES[s_range - 1]
 static uint8_t s_shown = 2;                                      // in RANGES
 static bool s_loaded = false, s_begun = false, s_map = false, s_chosen = false;
 static int s_sel = -1;                                           // key() of the one picked; -1 nobody
 static int s_goto = -1;                                          // navigated to: kept up to date
 static int32_t s_goto_lat, s_goto_lon;
 static uint32_t s_packets[air::PROTOS];                          // read
+#if HAS_DRONE_RX
+static air::DroneRx s_drones;
+static PSRAM_BSS air::RemoteId s_rid;
+static uint32_t s_rid_n = 0;                                     // read
+#endif
 static PSRAM_BSS int s_told[8];                                  // whose call for help was shown
 static uint8_t s_told_n = 0;
 static Every s_next_show, s_next_course;
 static int s_course = -1;                                        // where you look, drawn
-static lv_obj_t *s_box = nullptr, *s_radar = nullptr, *s_name = nullptr, *s_kind = nullptr, *s_big = nullptr, *s_dist = nullptr, *s_climb = nullptr, *s_speed = nullptr, *s_state = nullptr;
+static lv_obj_t *s_box = nullptr, *s_radar = nullptr, *s_name = nullptr, *s_kind = nullptr, *s_big = nullptr, *s_dist = nullptr, *s_climb = nullptr, *s_speed = nullptr, *s_state = nullptr, *s_paused = nullptr;
 
 static int key(const air::Craft& c) { return (int)(c.is.id | (c.is.random ? 1u << 24 : 0)); }
 static int find(int k) { return k < 0 ? -1 : s_t.find((uint32_t)k & 0xFFFFFF, k >> 24); }
 static air::Craft* picked() { const int i = find(s_sel); return i < 0 ? nullptr : &s_t.at(i); }
 
+#if HAS_SDR
+static bool lent() { return hasSdr() && s_set != DRONES; }       // the mesh's radio is
+static bool listening() { return !lent() || tuner::on(); }
+static bool broken() { return tuner::on() && tuner::s_rx.state() == sdr::FAILED; }
 static sdr::Config config() {
   sdr::Config c;
   c.mode = sdr::AIR;
@@ -44,10 +64,21 @@ static sdr::Config config() {
   c.hz = c.air == air::ADSB ? 1090000000 : 868200000;
   return c;
 }
+static void listen() {
+  if (!lent()) { s_ui->sdrStop(); return; }
+  s_turns.begin((air::Turns::Set)s_set, millis());
+  tuner::ask(config());
+}
+#else
+static bool lent() { return false; }
+static bool listening() { return true; }
+static bool broken() { return false; }
+static void listen() {}
+#endif
 static void load() {
   if (s_loaded) return;
   s_loaded = true;
-  s_set = (uint8_t)LV_CLAMP(0, lvport::nvs::getU8("mc_sdr", "air", 0), air::Turns::SETS - 1);
+  if (HAS_SDR) s_set = (uint8_t)LV_CLAMP(0, lvport::nvs::getU8("mc_sdr", "air", 0), HAS_DRONE_RX ? DRONES : DRONES - 1);
   s_range = (uint8_t)LV_CLAMP(0, lvport::nvs::getU8("mc_sdr", "airkm", 0), RANGE_N);
 }
 
@@ -59,7 +90,12 @@ static const char* kindName(air::Kind k) {
 }
 // What it calls itself, or else its number.
 static const char* nameOf(const air::Craft& c, char* b, size_t n) {
-  if (c.is.name[0]) textfit::copy(b, n, c.is.name); else snprintf(b, n, "%06lX", (unsigned long)c.is.id);
+  const char* s = c.is.name;
+  const size_t len = strlen(s);
+  // A drone's is a serial number of 20 letters: the end of it tells it from the others.
+  if (c.is.remote && len > 10) snprintf(b, n, "%s%s", strncmp(s, "1581", 4) ? "\xE2\x80\xA6" : "DJI ", s + len - 6);
+  else if (s[0]) textfit::copy(b, n, s);
+  else snprintf(b, n, "%06lX", (unsigned long)c.is.id);
   return b;
 }
 
@@ -96,17 +132,7 @@ static uint8_t fitRange() {
   while (k < RANGE_N - 1 && RANGES[k] * unitKm() < far * 1.04f) k++;
   return (uint8_t)k;
 }
-static void tri(lv_layer_t* l, float x, float y, float deg, float len, float half, uint32_t col, lv_opa_t opa) {
-  const float s = sinf(deg * (float)M_PI / 180), c = cosf(deg * (float)M_PI / 180);
-  lv_draw_triangle_dsc_t t;
-  lv_draw_triangle_dsc_init(&t);
-  t.color = lv_color_hex(col);
-  t.opa = opa;
-  t.p[0].x = x + s * len;             t.p[0].y = y - c * len;
-  t.p[1].x = x - s * len * 0.7f + c * half; t.p[1].y = y + c * len * 0.7f + s * half;
-  t.p[2].x = x - s * len * 0.7f - c * half; t.p[2].y = y + c * len * 0.7f - s * half;
-  lv_draw_triangle(l, &t);
-}
+static void tri(lv_layer_t* l, float x, float y, float deg, float len, float half, uint32_t col) { shape::arrow(l, x, y, deg, len, len * 0.7f, half, col); }
 static uint32_t colorOf(const air::Craft& c, uint32_t now) {
   if (c.is.trouble >= air::MEDICAL) return theme::FAIL;
   if (key(c) == s_sel) return theme::ACCENT;
@@ -136,7 +162,7 @@ static void onRadar(lv_event_t* e) {
   chart::text(l, t, cx - 30, cy + r - lh - 1, cx + 31, LV_TEXT_ALIGN_CENTER, theme::TEXT_MUTED);
   if (!s_placed) return;
   int c;
-  if (s_course >= 0) { c = s_course; tri(l, cx + 11 * sinf(c * (float)M_PI / 180), cy - 11 * cosf(c * (float)M_PI / 180), c, 5, 4, theme::TEXT_MUTED, LV_OPA_COVER); }
+  if (s_course >= 0) { c = s_course; tri(l, cx + 11 * sinf(c * (float)M_PI / 180), cy - 11 * cosf(c * (float)M_PI / 180), c, 5, 4, theme::TEXT_MUTED); }
   dot(cx, cy, 3, theme::TEXT_MUTED, 0);
   const float per = r / (RANGES[s_shown] * unitKm()), wide = cosf(s_me[0] * 1e-6f * (float)M_PI / 180);
   auto at = [&](int32_t lat, int32_t lon, float& x, float& y) {   // false: past the edge, put on it
@@ -151,6 +177,10 @@ static void onRadar(lv_event_t* e) {
     y += cy;
     return in;
   };
+  if (const air::Craft* f = picked()) {                             // a drone's pilot
+    float x, y;
+    if (f->is.pilot_lat != air::NOWHERE && at(f->is.pilot_lat, f->is.pilot_lon, x, y)) dot(x, y, 4, theme::ACCENT, 1);
+  }
   uint8_t order[air::Table::MAX];
   for (int i = sorted(order, s_me, nullptr) - 1; i >= 0; i--) {     // the nearest over the rest
     const air::Craft& f = s_t.at(order[i]);
@@ -163,18 +193,21 @@ static void onRadar(lv_event_t* e) {
       dot(x, y, 4, col, 1);
       if (f.is.wind_from >= 0 && f.is.wind >= 0.5f) {
         const float w = (f.is.wind_from + 180) * (float)M_PI / 180;
-        tri(l, x + 9 * sinf(w), y - 9 * cosf(w), f.is.wind_from + 180, 4, 3, col, LV_OPA_COVER);
+        tri(l, x + 9 * sinf(w), y - 9 * cosf(w), f.is.wind_from + 180, 4, 3, col);
       }
-    } else if (f.is.track >= 0 && !f.is.ground) tri(l, x, y, f.is.track, 8, 5, col, LV_OPA_COVER);
+    } else if (f.is.track >= 0 && !f.is.ground) tri(l, x, y, f.is.track, 8, 5, col);
     else dot(x, y, 4, col, 0);
   }
 }
 
 static void onSet(lv_event_t* e) {
-  s_set = (uint8_t)LV_CLAMP(0, choiceSelected(lv_event_get_target_obj(e)), air::Turns::SETS - 1);
+  s_set = (uint8_t)LV_CLAMP(0, choiceSelected(lv_event_get_target_obj(e)), DRONES);
   lvport::nvs::putU8("mc_sdr", "air", s_set);
-  s_turns.begin((air::Turns::Set)s_set, millis());
-  tuner::ask(config());
+  s_t.clear();               // those of the others would stand there for minutes
+  s_chosen = false;
+  listen();
+  if (s_paused) lv_obj_set_hidden(s_paused, !lent());
+  s_next_show.in(0);
 }
 static void setRange(int k) {   // 0: by itself
   s_range = (uint8_t)LV_CLAMP(0, k, RANGE_N);
@@ -185,6 +218,28 @@ static void setRange(int k) {   // 0: by itself
 static void onRange(lv_event_t* e) { setRange(choiceSelected(lv_event_get_target_obj(e))); }
 static void onMapBtn(lv_event_t*) { s_ui->airMap(); }
 static void onGo(lv_event_t*) { s_ui->airGo(); }
+static void onTouch(lv_event_t* e) {     // the one nearest to the finger
+  lv_indev_t* in = lv_indev_active();
+  if (!in || !s_placed) return;
+  lv_area_t a;
+  lv_obj_get_coords(lv_event_get_target_obj(e), &a);
+  lv_point_t p;
+  lv_indev_get_point(in, &p);
+  const int r = LV_MIN(lv_area_get_width(&a), lv_area_get_height(&a)) / 2 - 2;
+  const float per = r / (RANGES[s_shown] * unitKm()), wide = cosf(s_me[0] * 1e-6f * (float)M_PI / 180);
+  int best = -1;
+  float least = 34;
+  for (int i = 0; i < s_t.count(); i++) {
+    const air::Report& c = s_t.at(i).is;
+    if (!c.placed) continue;
+    float x = (c.lon - s_me[1]) * 1e-6f * 111.32f * wide * per, y = -(c.lat - s_me[0]) * 1e-6f * 111.32f * per;
+    const float far = hypotf(x, y);
+    if (far > r - 4) { x *= (r - 4) / far; y *= (r - 4) / far; }   // at the edge, as it's drawn
+    const float d = hypotf((a.x1 + a.x2) / 2 + x - p.x, (a.y1 + a.y2) / 2 + y - p.y);
+    if (d < least) { least = d; best = key(s_t.at(i)); }
+  }
+  if (best >= 0) s_ui->airPick(best);
+}
 
 }  // namespace airview
 
@@ -193,20 +248,21 @@ static void onOpenAir(lv_event_t*) { s_ui->showAir(); }
 void UITask::showAir() {
   using namespace airview;
   load();
-  tuner::stationsLoad();   // the sleep timer
   _screen = SCR_AIR;
   s_map = false;
   s_imp = _prefs && _prefs->units_imperial;
-  if (!tuner::on() || tuner::s_cfg.mode != sdr::AIR) {
-    s_begun = false;
-    s_chosen = false;
-    s_turns.begin((air::Turns::Set)s_set, millis());
-    tuner::ask(config());
+#if HAS_SDR
+  tuner::stationsLoad();   // the sleep timer
+  if (!lent() || !tuner::on() || tuner::s_cfg.mode != sdr::AIR) {
+    if (lent()) s_begun = s_chosen = false;
+    listen();
   }
+#endif
   s_t.expire(millis());
   s_placed = sondeFrom(s_me[0], s_me[1]);
   s_box = s_radar = s_name = s_kind = s_big = s_dist = s_climb = s_speed = s_state = nullptr;
-  lv_obj_t* body = newScreen(TR("Air traffic"), true);
+  s_paused = nullptr;
+  lv_obj_t* body = newScreen(hasSdr() ? TR("Air traffic") : TR("Drones"), true);
   lv_obj_set_scrollable(body, false);
   lv_obj_set_style_pad_row(body, 2, 0);
   lv_obj_set_style_pad_ver(body, 3, 0);
@@ -217,10 +273,14 @@ void UITask::showAir() {
   int k = (int)strlen(ranges);
   for (const uint8_t r : RANGES) k += snprintf(ranges + k, sizeof(ranges) - k, "\n%d %s", r, s_imp ? "mi" : "km");
   sdrOption(body, ranges, s_range, TR("Range"), onRange);
-  static char sets[48];
-  textfit::fmt(sets, sizeof(sets), "%s\nADS-L\nFANET\nADS-B", TR("All"));
-  sdrOption(body, sets, s_set, TR("Listen to"), onSet);
-  sdrSleepOption(body);
+#if HAS_SDR
+  if (hasSdr()) {
+    static char sets[80];
+    textfit::fmt(sets, sizeof(sets), "%s\nADS-L\nFANET\nADS-B%s%s", TR("All"), HAS_DRONE_RX ? "\n" : "", HAS_DRONE_RX ? TR("Drones") : "");
+    sdrOption(body, sets, s_set, TR("Listen to"), onSet);
+    sdrSleepOption(body);
+  }
+#endif
 
   const bool wide = lv_display_get_horizontal_resolution(NULL) > lv_display_get_vertical_resolution(NULL);
   lv_obj_t* main = flexBox(body, wide ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
@@ -230,7 +290,8 @@ void UITask::showAir() {
   lv_obj_set_flex_align(main, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   s_radar = lv_obj_create(main);
   lv_obj_remove_style_all(s_radar);
-  lv_obj_set_clickable(s_radar, false);
+  lv_obj_set_clickable(s_radar, !keysUi());
+  if (!keysUi()) lv_obj_add_event_cb(s_radar, onTouch, LV_EVENT_CLICKED, NULL);
   if (wide) lv_obj_set_size(s_radar, LV_PCT(56), LV_PCT(100)); else { lv_obj_set_width(s_radar, LV_PCT(100)); lv_obj_set_flex_grow(s_radar, 1); }
   lv_obj_add_event_cb(s_radar, onRadar, LV_EVENT_DRAW_MAIN, NULL);
   lv_obj_t* side = flexBox(main, LV_FLEX_FLOW_COLUMN);
@@ -256,7 +317,9 @@ void UITask::showAir() {
   lv_obj_set_width(low, LV_PCT(100));
   lv_obj_set_flex_align(low, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   s_state = label(low, "", THEME_FONT_SMALL, theme::TEXT_MUTED);
-  sdrPaused(low);
+#if HAS_SDR
+  if (hasSdr()) { s_paused = sdrPaused(low); lv_obj_set_hidden(s_paused, !lent()); }
+#endif
   s_box = body;
   lv_obj_add_event_cb(body, [](lv_event_t* e) {
     if (lv_event_get_target_obj(e) != s_box) return;   // the one before it, deleted once this is up
@@ -283,9 +346,9 @@ void UITask::airShow() {
   if (shown != s_shown) { s_shown = shown; lv_obj_invalidate(s_radar); }
   int flying = 0;
   for (int i = 0; i < n; i++) if (!s_t.at(order[i]).is.ground) flying++;
-  if (tuner::on() && tuner::s_rx.state() == sdr::FAILED) setText(s_state, TR("The receiver doesn't answer"));
+  if (broken()) setText(s_state, TR("The receiver doesn't answer"));
   else if (n) setTextFmt(s_state, TR("%d in the air"), flying);
-  else setText(s_state, tuner::on() ? TR("Listening") : "");
+  else setText(s_state, listening() ? TR("Listening") : "");
 
   char t[64], a[24];
   const air::Craft* c = picked();
@@ -293,7 +356,7 @@ void UITask::airShow() {
     setText(s_name, "");
     setText(s_kind, "");
     setText(s_big, "");
-    setText(s_dist, tuner::on() ? TR("Nobody so far") : "");
+    setText(s_dist, listening() ? TR("Nobody so far") : "");
     setText(s_climb, "");
     setText(s_speed, s_placed ? "" : TR("No GPS position"));
     return;
@@ -339,7 +402,10 @@ void UITask::airShow() {
   if (!isnan(r.speed) && !r.ground) k = snprintf(t, sizeof(t), "%.0f %s\n", r.speed * kmh, per);
   const uint32_t quiet = (now - c->ms) / 1000;
   if (quiet >= 15) textfit::fmt(t + k, sizeof(t) - k, TR("%d s ago"), (int)quiet);
-  else if (!isnan(c->rssi)) snprintf(t + k, sizeof(t) - k, "%d dBm", (int)lroundf(c->rssi));
+  else if (r.pilot_lat != air::NOWHERE && s_placed) {
+    geo::fmtDist(a, sizeof(a), geo::haversineKm(s_me[0], s_me[1], r.pilot_lat, r.pilot_lon), s_imp, true);
+    textfit::fmt(t + k, sizeof(t) - k, "%s %s %s", r.takeoff ? TR("Take-off") : TR("Pilot"), a, geo::bearingCardinal(geo::bearingDeg(s_me[0], s_me[1], r.pilot_lat, r.pilot_lon)));
+  } else if (!isnan(c->rssi)) snprintf(t + k, sizeof(t) - k, "%d dBm", (int)lroundf(c->rssi));
   setText(s_speed, s_placed ? t : TR("No GPS position"));
 }
 
@@ -351,7 +417,12 @@ void UITask::airKey(uint8_t key) {   // an arrow
   if (!n) return;
   int at = 0;
   for (int i = 0; i < n; i++) if (airview::key(s_t.at(order[i])) == s_sel) at = i;
-  s_sel = airview::key(s_t.at(order[(at + (key & PAD_RIGHT ? 1 : n - 1)) % n]));
+  airPick(airview::key(s_t.at(order[(at + (key & PAD_RIGHT ? 1 : n - 1)) % n])));
+}
+
+void UITask::airPick(int key) {
+  using namespace airview;
+  s_sel = key;
   s_chosen = true;
   if (s_radar) lv_obj_invalidate(s_radar);
   airShow();
@@ -396,6 +467,10 @@ void UITask::airMarks() {
     else b[0] = '\0';
     textfit::fmt(t, sizeof(t), "%s%s%s", a, b[0] ? "  " : "", b);
     addMapMark(mapview::MK_AIR, key(c), c.is.lat, c.is.lon, c.is.trouble >= air::MEDICAL ? theme::FAIL : key(c) == s_sel ? theme::ACCENT : mapstyle::ROUTE, t, c.is.trouble == air::DISTRESS);
+    if (c.is.pilot_lat != air::NOWHERE) {
+      textfit::fmt(t, sizeof(t), "%s  %s", c.is.takeoff ? TR("Take-off") : TR("Pilot"), a);
+      addMapMark(mapview::MK_AIR, key(c), c.is.pilot_lat, c.is.pilot_lon, theme::TEXT_MUTED, t, false);
+    }
   }
 }
 void UITask::airMark(int k) {   // picked there
@@ -407,17 +482,50 @@ void UITask::airMark(int k) {   // picked there
 }
 
 // ── Every pass of the loop, while it listens ────────────────────────────────
+// Drones by the ESP32's own radio, beside the others: with the screen on, it
+// takes as much as all the rest together. WiFi goes over the channels, or
+// stays with the network when the map's tiles need one.
+static void dronesHear(bool on, uint32_t now) {
+#if HAS_DRONE_RX
+  const int wifi = lvport::netHear(on);
+  airview::s_drones.tick(now, on, wifi == 2 ? air::DroneRx::HOP : wifi ? air::DroneRx::STAY : air::DroneRx::NO_WIFI);
+#endif
+}
+static bool airNext(air::Report& r, float& rssi, uint32_t now) {
+  using namespace airview;
+#if HAS_SDR
+  if (tuner::on() && tuner::s_rx.aircraft(r, rssi)) { s_packets[s_turns.proto()]++; return true; }
+#endif
+#if HAS_DRONE_RX
+  uint8_t mac[6];
+  static uint8_t data[air::RemoteId::PACK];
+  int n;
+  while (s_drones.take(mac, data, n, rssi)) if (s_rid.read(mac, data, n, now, r)) { s_rid_n++; return true; }
+#endif
+  return false;
+}
+void UITask::airLoop() {
+  using namespace airview;
+  if (_screen != SCR_MAP && _screen != SCR_AIR) s_map = false;
+  const bool here = _screen == SCR_AIR || s_map;
+  static bool was = false;
+  if (here || was) dronesHear(here && !_asleep && listening(), millis());
+  was = here;
+  if (here && listening()) airTick();
+}
+
 void UITask::airTick() {
   using namespace airview;
   const uint32_t now = millis();
-  if (!s_begun) { s_begun = true; s_turns.begin((air::Turns::Set)s_set, now); }
+#if HAS_SDR
+  if (!s_begun) { s_begun = true; if (lent()) s_turns.begin((air::Turns::Set)s_set, now); }
+#endif
   bool news = false;
   air::Report r;
   float rssi = NAN;
   int32_t me[2];
   const bool here = sondeFrom(me[0], me[1]);
-  while (tuner::s_rx.aircraft(r, rssi)) {
-    s_packets[s_turns.proto()]++;
+  while (airNext(r, rssi, now)) {
     const int who = s_t.add(r, now, rssi, geoidM(), here ? me : nullptr);
     if (who < 0) continue;
     air::Craft& c = s_t.at(who);
@@ -444,7 +552,9 @@ void UITask::airTick() {
       else { s_goto_lat = c.is.lat; s_goto_lon = c.is.lon; _core->locator.setTarget(0, nullptr, s_goto_lat, s_goto_lon, a); }
     }
   }
-  if (s_turns.tick(now)) { tuner::s_cfg = config(); tuner::s_rx.set(tuner::s_cfg); }
+#if HAS_SDR
+  if (lent() && s_turns.tick(now)) { tuner::s_cfg = config(); tuner::s_rx.set(tuner::s_cfg); }
+#endif
   if (_screen != SCR_AIR || _asleep) return;
   if (s_radar && s_next_course.due(150)) {   // where you look: the middle alone
     int c = -1;
@@ -465,4 +575,4 @@ void UITask::airTick() {
   if (s_radar && (news ? now - drawn > 400 : now - drawn > 5000)) { drawn = now; lv_obj_invalidate(s_radar); }
   airShow();
 }
-#endif  // HAS_SDR
+#endif  // HAS_AIR

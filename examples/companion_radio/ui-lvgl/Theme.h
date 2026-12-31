@@ -121,6 +121,7 @@ namespace theme {
   #define UI_SYMBOL_TURN    "\xEF\x8D\xA2"   // U+F362, a route the other way round
   #define UI_SYMBOL_BACK    "\xEF\x83\xA2"   // U+F0E2, Track back
   #define UI_SYMBOL_PING    "\xEF\x85\x80"   // U+F140, ping
+  #define UI_SYMBOL_HELI    "\xEF\x94\xB3"   // U+F533, Drones
   #define UI_SYMBOL_BULB    "\xEF\x83\xAB"   // U+F0EB, Flashlight
 
   // Accent choices: on the dark theme, and deeper on the light one, to read

@@ -125,8 +125,19 @@ void SerialBLEInterface::resume() {
   ble_svc_gap_init();
   ble_svc_gatt_init();
   if (_started) pService->start();
+  // ble_hs_synced() stays true from before the stop: only this callback tells
+  // that the controller has been reset, which would wipe what is set below.
+  static SemaphoreHandle_t up = xSemaphoreCreateBinary();
+  xSemaphoreTake(up, 0);
+  ble_hs_sync_fn* const theirs = ble_hs_cfg.sync_cb;
+  ble_hs_cfg.sync_cb = [] { xSemaphoreGive(up); };
   ble_hs_sched_start();
-  for (int i = 0; i < 100 && !ble_hs_synced(); i++) delay(5);
+  xSemaphoreTake(up, pdMS_TO_TICKS(1000));   // some 20 ms
+  ble_hs_cfg.sync_cb = theirs;
+  // The host goes by a random address of its own, too, that the controller has
+  // lost: it refused to scan (0x12) until the next start.
+  uint8_t random[6];
+  if (ble_hs_id_copy_addr(BLE_ADDR_RANDOM, random, nullptr) == 0) ble_hs_id_set_rnd(random);
   if (!_started) { ble_svc_gap_init(); ble_svc_gatt_init(); }   // waiting for the first enable(), as createServer() leaves them
   ble_svc_gap_device_name_set(BLEDevice::getDeviceName().c_str());   // told again it is "nimble"
   _suspended = false;

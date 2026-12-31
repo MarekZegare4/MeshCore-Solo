@@ -137,6 +137,7 @@ build flag it needs.
 | Screenshot (`ENABLE_SCREENSHOT`) | from the configurator | same | same | same | side + top button to SD, or from the configurator |
 | Receiver (`HAS_SDR`): FM radio, Spectrum, Scanner, Weather balloons, Air traffic, SDR over USB | — | — | — | — | X2 only |
 | 2.4 GHz band (`HAS_WIDE_RX`) | — | — | — | — | yes |
+| Drones by Remote ID (`HAS_DRONE_RX`) | — | — | — | — | yes; X2: in Air traffic |
 | SD card, USB drive | — | — | — | — | yes |
 | Coverage map (MatterMap recording and upload) | — | — | — | — | Settings › Coverage map, off by default |
 | Backup of the whole device | from the configurator | same | same | same | also to the SD card, Settings › System › Backup |

@@ -224,30 +224,13 @@ static void onDialDraw(lv_event_t* e) {
   lv_draw_line(layer, &ld);
 
   const float ang = s_dial_ang * (float)M_PI / 180.0f;
-  auto pt = [&](float off, float len, lv_point_precise_t& q) {   // len along the arrow, off turned from it
-    q.x = cx + len * sinf(ang + off);
-    q.y = cy - len * cosf(ang + off);
+  auto pt = [&](float off, float len) -> shape::P {   // len along the arrow, off turned from it
+    return { cx - 0.5f + len * sinf(ang + off), cy - 0.5f - len * cosf(ang + off) };
   };
-  lv_point_precise_t tip, left, right, notch;
-  // 19 long, +10 at the tip (a gap under the top mark) to -9 at the wings (they
-  // trail 11.3 at ~143 degrees): centred on the dial whichever way it turns.
-  pt(0, r - 9, tip);
-  pt(2.5f, r - 7.7f, left);     // a navigator's arrowhead
-  pt(-2.5f, r - 7.7f, right);
-  pt((float)M_PI, 4, notch);
-  lv_draw_triangle_dsc_t tri;
-  lv_draw_triangle_dsc_init(&tri);
-  tri.color = lv_color_hex(!s_dial_course ? theme::TEXT_MUTED : s_dial_ahead ? theme::OK : theme::ACCENT);
-  tri.opa = LV_OPA_COVER;
-  tri.p[0] = tip; tri.p[1] = left; tri.p[2] = notch;
-  lv_draw_triangle(layer, &tri);
-  tri.p[0] = tip; tri.p[1] = notch; tri.p[2] = right;
-  lv_draw_triangle(layer, &tri);
-  // The two halves meet on a line the anti-aliasing leaves dark: painted over.
-  ld.width = 2;
-  ld.color = tri.color;
-  ld.p1 = tip; ld.p2 = notch;
-  lv_draw_line(layer, &ld);
+  // A navigator's arrowhead: 19 long, +10 at the tip (a gap under the top mark) to -9 at the wings
+  // (they trail 11.3 at ~143 degrees): centred on the dial whichever way it turns.
+  const shape::P head[4] = { pt(0, r - 9), pt(2.5f, r - 7.7f), pt((float)M_PI, 4), pt(-2.5f, r - 7.7f) };
+  shape::fill(layer, head, 4, !s_dial_course ? theme::TEXT_MUTED : s_dial_ahead ? theme::OK : theme::ACCENT);
 }
 
 // `deg`: where the target lies, from the top (the course already taken off).
@@ -413,6 +396,8 @@ void UITask::rebuildNavMarkers() {
 
 #if HAS_SDR
   sondeMarks();
+#endif
+#if HAS_AIR
   airMarks();
 #endif
   navTrailSync();

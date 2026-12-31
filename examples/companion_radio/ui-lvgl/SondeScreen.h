@@ -194,15 +194,6 @@ static void onSave(lv_event_t*) { s_ui->sondeSave(); }
 
 static void onOpenSonde(lv_event_t*) { s_ui->showSonde(); }
 
-// Where you are, or else where the node was said to be.
-bool UITask::sondeFrom(int32_t& lat, int32_t& lon) const {
-  if (_core->course.currentLocation(lat, lon)) return true;
-  if (!_sensors || (_sensors->node_lat == 0 && _sensors->node_lon == 0)) return false;
-  lat = (int32_t)lround(_sensors->node_lat * 1e6);
-  lon = (int32_t)lround(_sensors->node_lon * 1e6);
-  return true;
-}
-
 void UITask::showSonde() {
   using namespace sondeview;
   if (!sdrRoom()) return;

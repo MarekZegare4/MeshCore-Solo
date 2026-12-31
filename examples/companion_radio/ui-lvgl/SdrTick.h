@@ -12,9 +12,8 @@ bool UITask::sdrOn() const { return tuner::wanted(); }
 void UITask::sdrTick() {
   using namespace tuner;
   if (_screen != SCR_MAP && _screen != SCR_SONDE) sondeview::s_map = false;
-  if (_screen != SCR_MAP && _screen != SCR_AIR) airview::s_map = false;
   const bool balloon = _screen == SCR_SONDE || sondeview::s_map;   // and on its map
-  const bool aircraft = _screen == SCR_AIR || airview::s_map;
+  const bool aircraft = _screen == SCR_AIR || (airview::s_map && _screen == SCR_MAP);
   const bool here = _screen == SCR_FM || _screen == SCR_SPECTRUM || _screen == SCR_SCAN || _screen == SCR_USB_RX || balloon || aircraft;
   const uint32_t now = millis();
   if (s_returning) {
@@ -65,7 +64,7 @@ void UITask::sdrTick() {
   else if (_buzzer.isStreaming()) _buzzer.stop();
 #endif
   if (balloon) { sondeTick(); return; }
-  if (aircraft) { airTick(); return; }
+  if (aircraft) return;   // airLoop()
   if (_screen == SCR_SCAN) { scanTick(); return; }
   if (_screen == SCR_USB_RX) { usbRxTick(); return; }
   if (_screen == SCR_FM) {

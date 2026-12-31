@@ -100,6 +100,12 @@ part = "the LR2021's raw I/Q: broadcast FM with RDS, spectra from 85 to 960 MHz;
 flags = ["HAS_SDR=1"]
 compiles = ["src/helpers/sdr/SdrReceiver.cpp"]
 
+[wireless.drones]
+status = "supported"
+part = "the ESP32-S3's WiFi and Bluetooth, listening: drones' Remote ID"
+flags = ["HAS_DRONE_RX=1"]
+compiles = ["src/helpers/air/DroneRx.cpp"]
+
 [wireless.band24]
 status = "supported"
 part = "the ESP32-S3's own radio as a receiver around 2.4 GHz; WiFi and Bluetooth off meanwhile, the mesh goes on"

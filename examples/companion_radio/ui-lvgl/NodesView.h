@@ -214,15 +214,7 @@ static void onRowArrowDraw(lv_event_t* e) {
   lv_area_t a;
   lv_obj_get_coords(o, &a);
   const float cx = a.x1 + ROW_ARROW_W / 2 - 1, cy = (a.y1 + a.y2) / 2.0f;
-  const float ang = b * (float)M_PI / 180.0f, sx = sinf(ang), sy = -cosf(ang);
-  lv_draw_triangle_dsc_t tri;
-  lv_draw_triangle_dsc_init(&tri);
-  tri.color = lv_obj_get_style_text_color(o, LV_PART_MAIN);
-  tri.opa = LV_OPA_COVER;
-  tri.p[0].x = cx + sx * 6;           tri.p[0].y = cy + sy * 6;                 // the tip
-  tri.p[1].x = cx - sx * 5 + sy * 4;  tri.p[1].y = cy - sy * 5 - sx * 4;
-  tri.p[2].x = cx - sx * 5 - sy * 4;  tri.p[2].y = cy - sy * 5 + sx * 4;
-  lv_draw_triangle(lv_event_get_layer(e), &tri);
+  shape::arrow(lv_event_get_layer(e), cx, cy, b, 6, 5, 4, lv_color_to_u32(lv_obj_get_style_text_color(o, LV_PART_MAIN)) & 0xFFFFFF);
 }
 
 void UITask::refreshNearbyList() {

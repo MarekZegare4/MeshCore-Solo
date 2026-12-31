@@ -727,14 +727,8 @@ static void drawMarks(lv_event_t* e) {
 static lv_obj_t* s_ahead = nullptr;
 static lv_obj_t* s_north = nullptr;
 static void tri(lv_layer_t* layer, uint32_t col, float x0, float y0, float x1, float y1, float x2, float y2) {
-  lv_draw_triangle_dsc_t t;
-  lv_draw_triangle_dsc_init(&t);
-  t.color = lv_color_hex(col);
-  t.opa = LV_OPA_COVER;
-  t.p[0] = { (lv_value_precise_t)x0, (lv_value_precise_t)y0 };
-  t.p[1] = { (lv_value_precise_t)x1, (lv_value_precise_t)y1 };
-  t.p[2] = { (lv_value_precise_t)x2, (lv_value_precise_t)y2 };
-  lv_draw_triangle(layer, &t);
+  const shape::P p[3] = { { x0, y0 }, { x1, y1 }, { x2, y2 } };
+  shape::fill(layer, p, 3, col);
 }
 static void drawAhead(lv_event_t* e) {
   lv_area_t a;
@@ -746,7 +740,7 @@ static void drawAhead(lv_event_t* e) {
 static void drawNorth(lv_event_t* e) {
   lv_area_t a;
   lv_obj_get_coords(lv_event_get_target_obj(e), &a);
-  const float cx = (a.x1 + a.x2 + 1) / 2.0f, cy = (a.y1 + a.y2 + 1) / 2.0f, L = 13, W = 5;
+  const float cx = (a.x1 + a.x2) / 2.0f, cy = (a.y1 + a.y2) / 2.0f, L = 13, W = 5;
   const float ux = -turn::s_s, uy = -turn::s_c;   // north on the screen
   lv_layer_t* layer = lv_event_get_layer(e);
   const float wx = -uy * W, wy = ux * W;
@@ -1624,6 +1618,8 @@ void UITask::mapOpenMarker(int idx) {
   if (m.kind == mapview::MK_WAYPOINT) { navWaypointMenu(m.idx); return; }
 #if HAS_SDR
   if (m.kind == mapview::MK_SONDE) { sondeMark(m.idx); return; }
+#endif
+#if HAS_AIR
   if (m.kind == mapview::MK_AIR) { airMark(m.idx); return; }
 #endif
   if (m.kind == mapview::MK_LIVE) { navPick(navmap::code(navmap::T_LIVE, m.idx)); return; }

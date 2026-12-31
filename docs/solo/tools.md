@@ -410,6 +410,17 @@ It needs your position (GPS) for the radar. **It isn't a collision warning**,
 and an empty radar isn't an empty sky: FLARM's own protocol is encrypted and
 isn't read, and older and military aircraft don't say where they are.
 
+**Drones** say it over WiFi and Bluetooth (Remote ID, which the law asks of most
+of them in Europe and the USA), a few hundred metres to a kilometre away. The
+device hears them beside the rest: the end of the serial number (DJI's by
+name), height, speed, and as a small ring on the radar where the pilot stands
+or the drone took off. They are listened to while the screen is on. The Wio
+Tracker L2 has them alone, as the **Drones** app: tap one on the radar to pick
+it, and the mesh goes on meanwhile. On the X2 the same is **OK held › Listen to
+› Drones**. A connected phone stays connected; WiFi goes over its channels, or
+stays with your network while the map is loading. Older and home-made drones,
+those of under 250 g and DJI's own older signal aren't seen.
+
 **SDR over USB** lends the receiver to a computer: a radio with a waterfall in
 its browser, and a receiver for SDR++, GQRX, SDR# and the like. On the
 computer, with the cable in:

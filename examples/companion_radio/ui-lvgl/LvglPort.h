@@ -942,9 +942,10 @@ static void netTick();
 // screen and the mesh with it. The loop says what it wants (the last word
 // counts), netTick() starts it once the one before is done; till then the
 // network is neither up nor failed. Nothing else touches WiFi meanwhile.
-enum NetWant : uint8_t { NW_NOTHING, NW_OFF, NW_JOIN, NW_PICK, NW_SCAN };   // PICK: the strongest saved one, by a scan
+enum NetWant : uint8_t { NW_NOTHING, NW_OFF, NW_JOIN, NW_PICK, NW_SCAN, NW_HEAR };   // PICK: the strongest saved one, by a scan; HEAR: the radio alone
 static NetWant s_net_want = NW_NOTHING, s_net_job = NW_NOTHING;   // job: the task's, the loop's again once `done`
 static volatile bool s_net_done = false;
+static bool s_net_hearing = false;   // on for netHear() alone
 static char s_job_ssid[33], s_job_pass[65];
 static bool netSwitching() { return s_net_want != NW_NOTHING || s_net_job != NW_NOTHING; }
 static void netWork() {
@@ -954,6 +955,7 @@ static void netWork() {
     return;
   }
   WiFi.mode(WIFI_STA);
+  if (s_net_job == NW_HEAR) return;
   if (s_net_job == NW_SCAN) { WiFi.scanNetworks(true /* async */); return; }
   ntpAskDhcp();
   if (s_net_job == NW_PICK) s_net_scanning = WiFi.scanNetworks(true /* async */) == WIFI_SCAN_RUNNING;
@@ -1052,6 +1054,7 @@ static void netTick() {   // from the loop, asleep or not
   if (s_net_job != NW_NOTHING) {
     if (!s_net_done) return;
     if (s_net_job == NW_OFF) { fetchFreeBuffer(); dmaAfterWifi(); }
+    s_net_hearing = s_net_job == NW_HEAR;
     s_net_job = NW_NOTHING;
   }
   if (s_net_want == NW_NOTHING || (s_net_want == NW_OFF && s_net_users > 0)) return;
@@ -1062,6 +1065,7 @@ static void netTick() {   // from the loop, asleep or not
   if (s_net_job == NW_OFF) crashlog::note("wifi off");
   else dmaForWifi();
   s_net_scanning = false;
+  s_net_hearing = false;
   snprintf(s_job_ssid, sizeof(s_job_ssid), "%s", s_fb_ssid);
   snprintf(s_job_pass, sizeof(s_job_pass), "%s", s_fb_pass);
   // An internal stack: the driver reads its calibration from the flash. 2.7 KB of it used.
@@ -1081,6 +1085,16 @@ static void netBar(bool on) {
   s_net_barred = on;
 }
 static bool netQuiet() { return !netSwitching() && WiFi.getMode() == WIFI_OFF; }   // the radio is off, all of it
+// The radio on with no network, for DroneRx: whoever wants a network takes it.
+// To be asked on every pass of the loop. 0: it's off or in somebody's hands,
+// 1: joined to a network, 2: free to go over the channels.
+static int netHear(bool on) {
+  if (!on) { if (s_net_hearing || s_net_want == NW_HEAR || s_net_job == NW_HEAR) netEnd(); return 0; }
+  if (netSwitching()) return 0;
+  if (s_net_hearing) return 2;
+  if (netQuiet()) netWanted(NW_HEAR);
+  return WiFi.getMode() != WIFI_OFF && WiFi.status() == WL_CONNECTED ? 1 : 0;
+}
 // The network joined (Settings > WiFi marks it), "" when not connected.
 static void netSsid(char* out, size_t n) {
   snprintf(out, n, "%s", !netSwitching() && WiFi.getMode() != WIFI_OFF && WiFi.status() == WL_CONNECTED ? WiFi.SSID().c_str() : "");
@@ -1447,6 +1461,7 @@ static int  netState() { return NET_UP; }
 static void netEnd() { s_net_on = false; }
 static void netBar(bool) {}
 static bool netQuiet() { return !s_net_on; }
+static int netHear(bool on) { return on ? 2 : 0; }
 static void netTick() {}
 static int  netRadio() { return s_net_on ? NET_UP : NET_OFF; }
 static void ntpStart() {}   // the browser's clock is the computer's already

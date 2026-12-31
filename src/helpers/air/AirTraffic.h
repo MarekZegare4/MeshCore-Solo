@@ -6,6 +6,7 @@
 //   adsl()      ADS-L 4 SRD-860 (EASA), 868.2 MHz: gliders, ultralights, drones
 //   fanet()     FANET, 868.2 MHz: paragliders and hang gliders, their names, people on
 //               the ground, weather stations at take-offs
+//   RemoteId    drones, by WiFi and Bluetooth (RemoteId.h)
 //   Table       everyone heard, one entry each
 //
 // FLARM's own protocol is encrypted, and not read.
@@ -49,6 +50,10 @@ struct Report {                 // one packet's
   int16_t over;                 // the ellipsoid's height less that one, m, NO_ALT
   uint8_t cpr;                  // 0 no place in it, 1 the even kind, 2 the odd
   uint32_t cpr_lat, cpr_lon;    // 17 bits
+  // Remote ID (RemoteId.h):
+  bool remote;
+  bool takeoff;                 // the pilot's place is where it took off
+  int32_t pilot_lat, pilot_lon; // degrees * 1e6, NOWHERE
 };
 
 static inline void blank(Report& r) {
@@ -56,6 +61,7 @@ static inline void blank(Report& r) {
   r.alt = NO_ALT;
   r.over = NO_ALT;
   r.track = r.wind_from = -1;
+  r.pilot_lat = r.pilot_lon = NOWHERE;
   r.speed = r.climb = r.wind = r.gust = r.celsius = NAN;
 }
 static inline int32_t sign24(uint32_t v) { return (int32_t)(v << 8) >> 8; }

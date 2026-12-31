@@ -2166,14 +2166,16 @@ def t_receiver(d, out):
         # Air traffic: the chip's own modems, the three protocols in turns.
         d.cli.run("screen on")
         check(d.cli.run("idle air") == "OK", "air traffic refused")
-        turns, end = set(), time.time() + 14
-        while time.time() < end and len(turns) < 3:
+        # What it listens to is the user's choice, kept: all in turn, else one of them.
+        only = {"1": {"1"}, "2": {"0"}, "3": {"2"}, "4": set()}.get(d.cli.get("sdr air").split("|")[0].split(",")[6])
+        turns, end = set(), time.time() + (14 if only is None else 5)
+        while time.time() < end and (only is not None or len(turns) < 3):
             v = d.cli.get("sdr air").split("|")[0].split(",")
             check(v[4] == "0", f"the modem refused a setting: {v}")
             if receiver_state(d)["state"]:
                 turns.add(v[0])
             time.sleep(0.3)
-        check(turns == {"0", "1", "2"}, f"FANET, ADS-L and ADS-B don't take turns: {turns}")
+        check(turns == ({"0", "1", "2"} if only is None else only), f"FANET, ADS-L and ADS-B don't take turns: {turns}, chosen {only}")
         d.cli.run("idle home")
         time.sleep(1.5)
         check(receiver_state(d)["state"] == 0, "the radio isn't back after air traffic")
@@ -2281,6 +2283,52 @@ def t_wide(d, out):
         d.cli.run("wide band 0")
         d.cli.run("idle home")
     return f"{min(rate):.0f} pictures a second and more; {left[-1] // 1024} KB of internal RAM after"
+
+
+@test("drones")
+def t_drones(d, out):
+    """Drones' Remote ID (HAS_DRONE_RX) on the Air traffic screen, or the L2's
+    Drones: Bluetooth's adverts and WiFi's frames keep coming over the
+    channels, both let go once it's left, and no memory is lost in four
+    rounds, each after the 2.4 GHz screen, which has Bluetooth off for itself.
+    Receives only; no drone needed."""
+    need_hooks(d)
+    if not d.knows("drones"):
+        raise Skip("no Remote ID in this build")
+
+    def heard():
+        return [int(x) for x in d.cli.get("drones").split(",")]   # read, adverts, frames, by BLE, by WiFi, lost, channel, scanning, WiFi
+    left, seen, channels = [], [0, 0], set()
+    try:
+        for i in range(4):
+            d.cli.run("screen on")
+            if d.knows("wide"):
+                check(d.cli.run("idle wide") == "OK", "the 2.4 GHz screen refused")
+                time.sleep(1.5)
+                d.cli.run("idle home")
+                time.sleep(0.5)
+            check(d.cli.run("idle air") == "OK", "the screen refused")
+            end = time.time() + 8
+            while time.time() < end and not (heard()[7] and heard()[8]):
+                time.sleep(0.2)
+            a = heard()
+            check(a[7] == 1 and a[8] == 1, f"not listening: {a}")
+            for _ in range(20):
+                time.sleep(0.2)
+                channels.add(heard()[6])
+            b = heard()
+            seen = [seen[0] + b[1] - a[1], seen[1] + b[2] - a[2]]
+            check(d.cli.run("idle home") == "OK", "home refused")
+            time.sleep(3)
+            c = heard()
+            check(c[6] == 0 and c[7] == 0 and c[8] == 0, f"still listening: {c}")
+            left.append(internal_ram(d)[0])
+        check(seen[0] > 0, "not one Bluetooth advert")
+        check(len(channels - {0}) >= 4 and 6 in channels, f"WiFi stays on channels {channels}")
+        check(left[1] - left[-1] < 1500, f"memory not given back: {left}")
+    finally:
+        d.cli.run("idle home")
+    return f"{seen[0]} adverts and {seen[1]} WiFi frames in 16 s; {left[-1] // 1024} KB of internal RAM after"
 
 
 @test("trackback")

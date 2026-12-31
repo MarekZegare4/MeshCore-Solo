@@ -43,11 +43,14 @@ static const App APP_LIST[] = {
 #if HAS_WIDE_RX && (!HAS_SDR || defined(SIM_PLATFORM))   // else one of the Receiver's
   { 'W', UI_SYMBOL_WAVES,    TRN("2.4 GHz"),     onOpenWide,      false },
 #endif
+#if HAS_DRONE_RX && (!HAS_SDR || defined(SIM_PLATFORM))   // else among the Receiver's Air traffic
+  { 'Y', UI_SYMBOL_HELI,     TRN("Drones"),      onOpenAir,       false },
+#endif
   { 'O', LV_SYMBOL_WARNING,  TRN("SOS"),         onOpenSos,       false },
 };
 static const int APPS_ALL = sizeof(APP_LIST) / sizeof(APP_LIST[0]);
 #if HAS_SDR && defined(SIM_PLATFORM)   // the simulator's boards don't all have the receiver
-#define APP_COUNT (APPS_ALL - 1)   // the Receiver, or 2.4 GHz
+#define APP_COUNT (APPS_ALL - (hasSdr() ? 2 : 1))   // the Receiver, or 2.4 GHz and Drones
 #else
 static const int APP_COUNT = APPS_ALL;
 #endif
@@ -65,7 +68,7 @@ static bool s_edit = false;   // Home's apps being arranged (every app shown, hi
 static int appById(char c) {
   c = toupper((unsigned char)c);
 #if HAS_SDR
-  if (c == (hasSdr() ? 'W' : 'V')) return -1;
+  if (hasSdr() ? c == 'W' || c == 'Y' : c == 'V') return -1;
 #endif
   for (int i = 0; i < APPS_ALL; i++) if (APP_LIST[i].id == c) return i;
   return -1;

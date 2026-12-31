@@ -1517,7 +1517,7 @@ TEST(LvglKeysUi, AirTraffic) {
       EXPECT_TRUE(there("A0B1C2")) << "the nearest";
       shot((pre + "-near").c_str());
       whole();
-      key(RIGHT);
+      for (int i = 0; i < 4 && !there("Ola K"); i++) key(RIGHT);
       EXPECT_TRUE(there("Ola K"));
       shot((pre + "-para").c_str());
       whole();
@@ -1565,6 +1565,67 @@ TEST(LvglKeysUi, AirTraffic) {
       key(RETURN);
       EXPECT_EQ(screen(), "receiver");
       EXPECT_EQ(split(hook("sdr"), ',')[0].back(), '0');
+      sim_sdr(0);
+    });
+  }
+}
+
+// An arrow is the same one whichever way it points (ui-lvgl/Shape.h): 44 pixels of it.
+TEST(LvglKeysUi, ArrowsKeepTheirShape) {
+  with("shape", [] {
+    const auto v = split(hook("shape"), ',');
+    EXPECT_NEAR(std::stoi(v[0]), 4400, 90);
+    EXPECT_NEAR(std::stoi(v[1]), 4400, 90);
+  });
+}
+
+// Drones by their Remote ID (helpers/air/DroneFake.h): beside the others with the
+// receiver, picked alone from its options with the mesh going on; an app of their
+// own on a board without it, picked with a finger.
+TEST(LvglKeysUi, Drones) {
+  for (bool polish : { false, true }) for (bool keys : { true, false }) {
+    with(keys ? polish ? "keys ui drones pl" : "keys ui drones" : polish ? "drones pl" : "drones", [&] {
+      const std::string pre = std::string("d-") + (keys ? "k" : "t") + (polish ? "-pl" : "");
+      inPolish(polish);
+      sim_keys_ui(keys);
+      sim_sdr(keys);
+      hook("fakegps 50.061430,19.936580,219");
+      openScreen("air");
+      pass(600, 20);
+      shot((pre + "-none").c_str());
+      whole();
+      pass(9000, 40); hook("screen on");
+      if (keys) for (int i = 0; i < 9 && !there("7ABC"); i++) key(RIGHT);
+      EXPECT_TRUE(there("DJI 0B7ABC"));
+      EXPECT_TRUE(there("Pilot"));
+      shot((pre + "-near").c_str());
+      whole();
+      if (keys) {
+        for (int i = 0; i < 12 && !there("204417"); i++) key(RIGHT);
+        key(OK, 700);
+        key(DOWN); key(DOWN); key(DOWN);
+        shot((pre + "-options").c_str());
+        for (int i = 0; i < 4; i++) key(RIGHT);
+        shot((pre + "-alone").c_str());
+        key(RETURN);
+        pass(3000, 20);
+        EXPECT_EQ(split(hook("sdr"), ',')[0].back(), '0') << "the mesh has its radio";
+        EXPECT_FALSE(there(polish ? "Mesh wstrzymany" : "Mesh paused"));
+        EXPECT_TRUE(there(polish ? "W powietrzu: 2" : "2 in the air")) << "the others have gone";
+        key(RIGHT);
+      } else hook("tap 146 170 80");
+      pass(600, 20);
+      EXPECT_TRUE(there("204417")) << "by Bluetooth, a bit at a time";
+      EXPECT_TRUE(there(polish ? "Start" : "Take-off"));
+      shot((pre + "-bt").c_str());
+      whole();
+      openScreen("home");
+      if (!keys) {
+        pass(500, 20);
+        for (int i = 0; i < 6 && !there(polish ? "Drony" : "Drones"); i++) { hook("swipe 290 130 30 130 200"); pass(900, 20); }
+        shot((pre + "-home").c_str());
+        EXPECT_TRUE(there(polish ? "Drony" : "Drones"));
+      }
       sim_sdr(0);
     });
   }

@@ -23,12 +23,38 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
              locked() ? 1 : 0, _display && _display->isOn() ? "on" : "off", (unsigned)_toast_seq);
     return true;
   }
+  // "shape": the least and the most a small arrow covers over all its angles, in hundredths of a pixel.
+  if (!strcmp(command, "shape")) {
+    static PSRAM_BSS uint8_t mask[shape::SIDE * shape::SIDE];
+    int least = INT_MAX, most = 0;
+    for (int deg = 0; deg < 360; deg++) {
+      const float d = deg * (float)M_PI / 180, si = sinf(d), co = cosf(d);
+      const shape::P at[3] = { { 18 + 6 * si, 18 - 6 * co }, { 18 - 5 * si + 4 * co, 18 + 5 * co + 4 * si }, { 18 - 5 * si - 4 * co, 18 + 5 * co - 4 * si } };
+      shape::make(mask, at, 3);
+      int sum = 0;
+      for (uint8_t v : mask) sum += v;
+      sum = sum * 100 / 255;
+      least = LV_MIN(least, sum);
+      most = LV_MAX(most, sum);
+    }
+    snprintf(reply, n, "> %d,%d", least, most);
+    return true;
+  }
 #ifdef BUZZER_I2S
   // "loud on|off": a test build's speaker stays off, whatever plays; this lets it be heard, from the next sound on.
   if (!strcmp(command, "loud on") || !strcmp(command, "loud off")) {
     extern bool g_test_loud;   // buzzer.cpp
     g_test_loud = command[6] == 'n';
     snprintf(reply, n, "OK");
+    return true;
+  }
+#endif
+#if HAS_DRONE_RX && !defined(SIM_PLATFORM)
+  // "drones": "> <read>,<adverts>,<WiFi frames>,<drones' by Bluetooth>,<by WiFi>,<lost>,<channel>,<scanning>,<WiFi>,<Bluetooth's error>".
+  if (!strcmp(command, "drones")) {
+    const air::DroneRx::Stats s = airview::s_drones.stats();
+    snprintf(reply, n, "> %lu,%lu,%lu,%lu,%lu,%lu,%d,%d,%d,%d", (unsigned long)airview::s_rid_n, (unsigned long)s.adverts, (unsigned long)s.frames, (unsigned long)s.ble,
+             (unsigned long)s.wifi, (unsigned long)s.lost, s.channel, s.scanning, lvport::s_net_hearing, s.error);
     return true;
   }
 #endif
@@ -91,10 +117,10 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     for (int i = 0; i < s_hit_n && k < n - 12; i++) k += snprintf(reply + k, n - k, "|%lu", (unsigned long)s_hit[i].hz);
     return true;
   }
-  // "sdr air": "> <now: 0 FANET, 1 ADS-L, 2 ADS-B>,<ADS-L read>,<FANET read>,<packets>,<error>,<ADS-B read>|<id>:<kind>...".
+  // "sdr air": "> <now: 0 FANET, 1 ADS-L, 2 ADS-B>,<ADS-L read>,<FANET read>,<packets>,<error>,<ADS-B read>,<listens to: 0 all in turn>|<id>:<kind>...".
   if (!strcmp(command, "sdr air")) {
     using namespace airview;
-    int k = snprintf(reply, n, "> %d,%lu,%lu,%lu,%d,%lu", s_turns.proto(), (unsigned long)s_packets[air::ADSL], (unsigned long)s_packets[air::FANET], (unsigned long)tuner::s_rx.stats().late, tuner::s_rx.stats().err, (unsigned long)s_packets[air::ADSB]);
+    int k = snprintf(reply, n, "> %d,%lu,%lu,%lu,%d,%lu,%d", s_turns.proto(), (unsigned long)s_packets[air::ADSL], (unsigned long)s_packets[air::FANET], (unsigned long)tuner::s_rx.stats().late, tuner::s_rx.stats().err, (unsigned long)s_packets[air::ADSB], s_set);
     for (int i = 0; i < s_t.count() && k < n - 14; i++) k += snprintf(reply + k, n - k, "|%06lX:%d", (unsigned long)s_t.at(i).is.id, s_t.at(i).is.kind);
     return true;
   }
@@ -403,6 +429,9 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     usbTap(false);
     if (showScreenNamed(w)) {}
     else if (!strcmp(w, "map")) showMap(false);
+#if HAS_AIR
+    else if (!strcmp(w, "airmap")) { airview::s_map = true; openMap(true); }   // with nobody heard, too
+#endif
     else if (!strcmp(w, "gps")) showGps(true);
     else if (!strcmp(w, "routes")) showRoutePick();   // the sim's "routes" is the popup
     else if (!strncmp(w, "page ", 5)) showSchemaSettings(atoi(w + 5));

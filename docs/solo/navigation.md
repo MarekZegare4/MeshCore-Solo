@@ -234,10 +234,10 @@ It is framed by the trail map's View. **Enter** opens the trail map;
 >   back as a USB drive:
 >
 >   ```
->   [Wikimedia]
->   url = https://maps.wikimedia.org/osm-intl/{z}/{x}/{y}.png
->   folder = maps-wikimedia
->   attribution = © OpenStreetMap contributors, Wikimedia Maps
+>   [CyclOSM]
+>   url = https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png
+>   folder = maps-cyclosm
+>   attribution = © OpenStreetMap contributors, CyclOSM
 >   maxzoom = 18
 >   ```
 >
@@ -247,7 +247,8 @@ It is framed by the trail map's View. **Enter** opens the trail map;
 >   `/sdcard/maps-live/<something>`. Tiles are 256 × 256 Web Mercator, PNG
 >   or JPEG. A layer that can't be used is left out; delete the file to get
 >   the list as it came. Check the server's terms before downloading areas
->   from it.
+>   from it. Some servers turn other programs away (Wikimedia's does): the map
+>   then says which one refuses.
 > - **Vector regions** (only in a build with `-D MAP_VECTOR`, unfinished):
 >   whole regions as packs made with `tools/maps/osm_vector.py`, copied to
 >   the card.

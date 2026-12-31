@@ -106,27 +106,13 @@ static void onCompassDraw(lv_event_t* e) {
 
   // You, in the middle, facing up the dial.
   if (s_have) {
-    lv_draw_triangle_dsc_t me;
-    lv_draw_triangle_dsc_init(&me);
-    me.color = lv_color_hex(theme::ACCENT);
-    me.opa = LV_OPA_COVER;
-    me.p[0].x = cx;      me.p[0].y = cy - 16;
-    me.p[1].x = cx - 11; me.p[1].y = cy + 12;
-    me.p[2].x = cx;      me.p[2].y = cy + 5;
-    lv_draw_triangle(layer, &me);
-    me.p[1].x = cx + 11;
-    lv_draw_triangle(layer, &me);
+    const shape::P me[4] = { { cx, cy - 16 }, { cx + 11, cy + 12 }, { cx, cy + 5 }, { cx - 11, cy + 12 } };
+    shape::fill(layer, me, 4, theme::ACCENT);
   }
 
   // Fixed pointer: points down at the ring, the heading always under it.
-  lv_draw_triangle_dsc_t tri;
-  lv_draw_triangle_dsc_init(&tri);
-  tri.color = lv_color_hex(theme::ACCENT);
-  tri.opa = LV_OPA_COVER;
-  tri.p[0].x = cx - 8; tri.p[0].y = cy - r - 12;
-  tri.p[1].x = cx + 8; tri.p[1].y = cy - r - 12;
-  tri.p[2].x = cx;     tri.p[2].y = cy - r + 2;
-  lv_draw_triangle(layer, &tri);
+  const shape::P top[3] = { { cx - 8, cy - r - 12 }, { cx + 8, cy - r - 12 }, { cx, cy - r + 2 } };
+  shape::fill(layer, top, 3, theme::ACCENT);
 }
 
 void UITask::showCompass() {
