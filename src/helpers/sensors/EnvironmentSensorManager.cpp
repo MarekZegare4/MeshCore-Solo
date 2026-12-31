@@ -802,7 +802,8 @@ void EnvironmentSensorManager::initBasicGPS() {
 // How long a fix from the receiver is given out: two pauses plus two
 // acquisitions, so one acquisition that finds no fix leaves no gap.
 // GPS_FIX_ACQUIRE_WINDOW_MS: MicroNMEALocationProvider's acquisition limit
-// (GPS_PERIODIC_ACQUISITION_TIMEOUT_MS). Unsigned subtraction: right across a
+// (GPS_PERIODIC_ACQUISITION_TIMEOUT_MS; one that goes on longer with a weak
+// signal can outlast it: a fix that old isn't given out). Unsigned subtraction: right across a
 // millis() wrap.
 #ifndef GPS_FIX_ACQUIRE_WINDOW_MS
   #define GPS_FIX_ACQUIRE_WINDOW_MS 300000UL

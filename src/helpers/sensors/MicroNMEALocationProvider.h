@@ -13,6 +13,11 @@
 #ifndef GPS_PERIODIC_ACQUISITION_TIMEOUT_MS
     #define GPS_PERIODIC_ACQUISITION_TIMEOUT_MS 300000UL
 #endif
+// The same with enough satellites received for a fix but none yet: a weak signal takes
+// longer to give the orbits, and a receiver put to sleep just before starts over (#98).
+#ifndef GPS_WEAK_ACQUISITION_TIMEOUT_MS
+    #define GPS_WEAK_ACQUISITION_TIMEOUT_MS 1200000UL
+#endif
 // default limit for the periodic window before the first fix since boot (a cold start
 // can take up to ~30 min with a weak sky view); 0 = keep searching until a fix.
 // Can be changed at runtime with `gps firstfix`.
@@ -72,6 +77,9 @@ class MicroNMEALocationProvider : public LocationProvider {
     bool _nmea_seen = false;
     uint8_t _gsa_fix_mode = 0;      // fix mode from the last GSA: 1 = none, 2 = 2D, 3 = 3D
     unsigned long _gsa_ms = 0;
+    uint8_t _tracked = 0;           // satellites with a signal in the GSVs since the last GGA (one round)
+    bool _enough_seen = false;      // a round had enough of them for a fix, last at _enough_ms
+    unsigned long _enough_ms = 0;
 
     static bool isGsa(const char* id) {   // GPGSA, GNGSA, BDGSA, ...
         const size_t n = strlen(id);
@@ -85,6 +93,24 @@ class MicroNMEALocationProvider : public LocationProvider {
             _gsa_fix_mode = s[1] - '0';
             _gsa_ms = millis();
         }
+    }
+    static bool isGsv(const char* id) {   // GPGSV, BDGSV, ...
+        const size_t n = strlen(id);
+        return n >= 3 && strcmp(id + n - 3, "GSV") == 0;
+    }
+    // $--GSV,<count>,<index>,<in view>,then <prn>,<elevation>,<azimuth>,<signal> up to 4 times [,<signal id>]*CS
+    void parseGsv(const char* s) {
+        int field = 0;
+        for (; *s && *s != '*'; s++) {
+            if (*s != ',') continue;
+            field++;
+            if (field >= 7 && field % 4 == 3 && s[1] >= '0' && s[1] <= '9' && _tracked < 255) _tracked++;
+        }
+        if (_tracked >= 4) { _enough_seen = true; _enough_ms = millis(); }
+    }
+    // A fix may still come of this search: the satellites for one are being received.
+    bool worthWaiting() const {
+        return _enough_seen && (uint32_t)(millis() - _enough_ms) <= 30000;
     }
     // 0 (unknown) if the receiver does not send GSA, or sent none recently
     uint8_t currentFixMode() const {
@@ -436,6 +462,8 @@ public:
 
                     const char* messageId = nmea.getMessageID();
                     if (isGsa(messageId)) parseGsa(nmea.getSentence());
+                    else if (isGsv(messageId)) parseGsv(nmea.getSentence());
+                    else if (strcmp(messageId, "GGA") == 0) _tracked = 0;
 #ifdef GPS_GUARD
                     if (parsed && !nmea.isValid() &&
                         (strcmp(messageId, "GGA") == 0 || strcmp(messageId, "RMC") == 0)) {
@@ -474,8 +502,9 @@ public:
 
         // a longer limit until a first fix has been obtained (cold start can be long)
         if (_acquiringPeriodically) {
-            const uint32_t limit = _lastFix.valid ? GPS_PERIODIC_ACQUISITION_TIMEOUT_MS
-                                                  : _firstFixTimeoutSeconds * 1000UL;
+            const uint32_t limit = !_lastFix.valid ? _firstFixTimeoutSeconds * 1000UL
+                                 : _firstFixInWindow == 0 && worthWaiting() ? GPS_WEAK_ACQUISITION_TIMEOUT_MS
+                                 : GPS_PERIODIC_ACQUISITION_TIMEOUT_MS;
             if (limit > 0 && (uint32_t)(millis() - _acquisitionStarted) >= limit) {
                 finishPeriodicAcquisition();
             }

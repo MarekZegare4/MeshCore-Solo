@@ -506,7 +506,8 @@ stayed at one height for 3 hours.
 
 **GPS pwr** in Settings › System turns the GPS off between fixes to save
 battery; anything that needs your position (the trail, live share, the
-locator) keeps it on.
+locator) keeps it on. Each search lasts up to 5 minutes, or up to 20 while
+the GPS receives enough satellites (4) but has no fix yet.
 
 With the GPS switched off, starting the trail, live share or track back, or
 sharing or marking your position, asks first (**GPS is off**): turning it on
