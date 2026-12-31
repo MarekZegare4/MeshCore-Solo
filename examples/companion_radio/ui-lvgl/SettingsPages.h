@@ -489,7 +489,7 @@ bool UITask::cliCommand(const char* command, char* reply, int n) {
     return true;
   }
 #ifdef SOLO_TEST_HOOKS
-  if (testCommand(command, reply, n)) return true;   // TestCommands.h
+  if (!the_mesh.cliIsRemote() && testCommand(command, reply, n)) return true;   // TestCommands.h
 #endif
 #if HAS_SDR
   if (iqCommand(command, reply, n)) return true;   // UsbRxScreen.h

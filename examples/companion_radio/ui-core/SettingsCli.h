@@ -780,6 +780,7 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
 }
 
 static void xOpts(NodePrefs* p, uint8_t id, char* reply, int n) {
+  if (id == XW_NETS && the_mesh.cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return; }
   const XKey& x = XKEYS[id];
   int o = snprintf(reply, n, "> %s/%s|%s|", settings::pageTitle(settings::sectionPage(x.section)),
                    settings::sectionTitle(x.section), x.label);

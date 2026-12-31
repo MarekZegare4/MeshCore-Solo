@@ -15,13 +15,16 @@ static bool cliEnds(const char* p) { return p[strspn(p, " ")] == 0; }
 static bool cliOnOff(const char* v) { return strncmp(v, "on", 2) == 0 || strcmp(v, "1") == 0; }
 
 // What a contact with remote access may not do over the mesh: learn a password,
-// or change who gets in (the PIN, the lock) and over what (Bluetooth, WiFi).
+// or change who gets in (the PIN, the lock) and over what (Bluetooth, WiFi),
+// or press the keys and touch the screen in the owner's place.
 // These are the beginnings of the commands. Reading and writing messages is
 // refused where it is done (ui-core/SettingsCli.h's chatHistory()).
 static bool ownerOnly(const char* command) {
   static const char* const ONLY[] = {
     "get pin", "set pin", "get room.pw.", "set room.pw", "set lock", "set bluetooth",
-    "get wifi.pwd", "get wifi.net.", "set wifi",
+    "get wifi.pwd", "get wifi.ssid", "get wifi.ip", "get wifi.net", "opts wifi.networks", "set wifi",
+    "set ble.name", "set display.off", "set storage.usb.ask",
+    "input", "key ", "btn ", "touch ", "tap ", "swipe ",
   };
   for (const char* begins : ONLY)
     if (strncmp(command, begins, strlen(begins)) == 0) return true;
@@ -226,7 +229,7 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
     if (!command[11]) snprintf(reply, n, "> %d", count);
     else if (i < 1 || i > count) snprintf(reply, n, "Error, room.pw.<1-%d>", count);
     else snprintf(reply, n, "> %02x%02x%02x%02x,%s", key[0], key[1], key[2], key[3], pw);
-    memset(pw, 0, sizeof(pw));
+    for (volatile char* p = pw; p < pw + sizeof(pw); p++) *p = 0;
     return true;
   }
   if (strncmp(command, "set room.pw ", 12) == 0) {

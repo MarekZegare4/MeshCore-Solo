@@ -177,6 +177,10 @@ int MyMesh::pruneStaleContacts() {
   return removed;
 }
 
+static void scrubRoomPw(void* p, size_t n) {
+  for (volatile uint8_t* q = (volatile uint8_t*)p; n--; ) *q++ = 0;
+}
+
 bool MyMesh::getRoomPassword(const uint8_t* pub_key, char* out_password, uint8_t max_len) {
   File f = DataStore::openSaved(_store->getPrimaryFS(), ROOM_PW_FILE, ROOM_PW_TMP);
   if (!f) return false;
@@ -192,6 +196,7 @@ bool MyMesh::getRoomPassword(const uint8_t* pub_key, char* out_password, uint8_t
     }
   }
   f.close();
+  scrubRoomPw(&rec, sizeof(rec));
   return found;
 }
 
@@ -207,6 +212,7 @@ int MyMesh::roomPasswordAt(int i, uint8_t* key4, char* out_password, uint8_t max
     snprintf(out_password, max_len, "%s", rec.pw);
   }
   f.close();
+  scrubRoomPw(&rec, sizeof(rec));
   return count;
 }
 
@@ -234,9 +240,11 @@ bool MyMesh::saveRoomPassword(const uint8_t* pub_key, const char* password) {
       }
     }
     rf.close();
+    scrubRoomPw(&rec, sizeof(rec));
   }
 
   RoomPwRec new_rec;
+  memset(&new_rec, 0, sizeof(new_rec));
   memcpy(new_rec.key, pub_key, 4);
   strncpy(new_rec.pw, password, sizeof(new_rec.pw) - 1);
   new_rec.pw[sizeof(new_rec.pw) - 1] = 0;
@@ -248,7 +256,10 @@ bool MyMesh::saveRoomPassword(const uint8_t* pub_key, const char* password) {
     recs[MAX_SAVED_ROOM_PASSWORDS - 1] = new_rec;
   }
 
-  return writeRoomPasswords(_store->getPrimaryFS(), recs, count);
+  const bool ok = writeRoomPasswords(_store->getPrimaryFS(), recs, count);
+  scrubRoomPw(&new_rec, sizeof(new_rec));
+  scrubRoomPw(recs, sizeof(recs));
+  return ok;
 }
 
 // pub_key nullptr: every password whose contact is gone (a prune's, in one pass).
@@ -268,7 +279,9 @@ void MyMesh::forgetRoomPassword(const uint8_t* pub_key) {
     }
   }
   rf.close();
-  if (!removed) return; // nothing to do, avoid a pointless rewrite
-
-  writeRoomPasswords(_store->getPrimaryFS(), recs, count);
+  if (removed) {
+    writeRoomPasswords(_store->getPrimaryFS(), recs, count);
+  }
+  scrubRoomPw(&rec, sizeof(rec));
+  scrubRoomPw(recs, sizeof(recs));
 }

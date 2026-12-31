@@ -2881,10 +2881,10 @@ void UITask::setFrontValue(uint8_t k, int v) {
 
 bool UITask::cliCommand(const char* command, char* reply, int n) {
 #ifdef SOLO_HWTEST
-  if (hwtestCli(command, reply, n)) return true;
+  if (!the_mesh.cliIsRemote() && hwtestCli(command, reply, n)) return true;
 #endif
 #ifdef SOLO_TEST_HOOKS
-  if (testCli(command, reply, n)) return true;
+  if (!the_mesh.cliIsRemote() && testCli(command, reply, n)) return true;
 #endif
   if (remoteInput(command, reply, n)) return true;
   if (_node_prefs && homePagesCli(_node_prefs, command, reply, n)) { _next_refresh = 0; return true; }
