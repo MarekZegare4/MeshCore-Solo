@@ -3,7 +3,7 @@
 **[solo.marekzegarek.com/configure.html](https://solo.marekzegarek.com/configure.html)**
 sets up a Solo device from a computer, over a USB cable or Bluetooth: the
 settings, Home's pages, quick messages, the melodies, routes to follow,
-waypoints, and a backup of all of it to a file.
+waypoints, the nodes on a map, and a backup of all of it to a file.
 
 It needs Chrome or Edge on a computer, or Chrome on Android (the browser
 talks to the device over Web Serial or Web Bluetooth), and Solo 2.3 or newer.
@@ -22,12 +22,13 @@ a change goes to the device straight away.
 
 | Tab | Does |
 | --- | ---- |
-| **Device** | The board, firmware and battery; the clock against the computer's, set from it with one press; the name, Bluetooth PIN, radio (frequency, bandwidth, spreading factor, coding rate), TX power, time zone, Bluetooth name and, for a device without GPS, its position |
+| **Device** | The board, firmware and battery; the clock against the computer's, set from it with one press; the name, Bluetooth PIN, radio (frequency, bandwidth, spreading factor, coding rate), TX power, time zone, Bluetooth name and, for a device without GPS, its position; the battery's curve, once learnt or set |
 | **Settings** | Every setting of the device's Settings, grouped the same way, with a search |
 | **Tools** | Since Solo 2.4: each tool's settings on a card of its own -- Trail, Live share, Locator, SOS, Repeater, Bot, the alarms, coverage (L2) and the GPIO pins (L1) -- so a device with one button is set up here |
 | **Home screen** | The pages Home turns through: drag them into order, untick the ones to hide. Not on the Wio Tracker L2, which arranges its home screen itself |
 | **Quick messages** | The ten messages a conversation offers to send with one press; `{loc}`, `{time}` and `{batt}` fill in when sent |
 | **Melodies** | The two melodies of **Tools › Melodies**, on a piano roll; play them, or start from a ringtone in RTTTL |
+| **Nodes** | The contacts, the last heard first, how far each is, and a map of those that send their position |
 | **Routes & trail** | A GPX to follow on the device, its waypoints, and the trails recorded on it ([Navigation](./navigation.md#planned-routes)) |
 | **Screenshots** | What's on the screen, as a PNG; and the **Live view** button at the top (below) |
 | **Console** | The same text commands as the phone app's console ([Settings](./settings.md)) |
