@@ -707,7 +707,7 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
       const long sf = e && *e == ',' ? strtol(e + 1, &e, 10) : 0;
       const long cr = e && *e == ',' ? strtol(e + 1, &e, 10) : 0;
       const int nl = c ? (int)(c - v) : 0;
-      if (!c || !nl || nl >= (int)sizeof(u.name) || *e || f < 100 || f > 1100 || b <= 0 || b > 1625 || sf < 5 || sf > 12 || cr < 5 || cr > 8) {
+      if (!c || !nl || nl >= (int)sizeof(u.name) || *e || !(f >= 100 && f <= 1100) || !(b > 0 && b <= 1625) || sf < 5 || sf > 12 || cr < 5 || cr > 8) {
         snprintf(reply, n, "Error, name,freq,bw,sf,cr (869.525,250,11,5), a name up to %d", (int)sizeof(u.name) - 1);
         return;
       }
@@ -725,8 +725,9 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
     else {
       char* e;
       const double la = strtod(v, &e);
-      const double lo = *e == ',' ? strtod(e + 1, &e) : 999;
-      if (*e || la < -90 || la > 90 || lo < -180 || lo > 180) { snprintf(reply, n, "Error, lat,lon in degrees or none"); return; }
+      const char* s2 = (e != v && *e == ',') ? e + 1 : nullptr;
+      const double lo = s2 ? strtod(s2, &e) : 999;
+      if (!s2 || e == s2 || *e || !(la >= -90 && la <= 90 && lo >= -180 && lo <= 180)) { snprintf(reply, n, "Error, lat,lon in degrees or none"); return; }
       p->cov_home_lat = (int32_t)(la * 1e6 + (la < 0 ? -0.5 : 0.5));
       p->cov_home_lon = (int32_t)(lo * 1e6 + (lo < 0 ? -0.5 : 0.5));
     }
@@ -842,15 +843,18 @@ static bool parse(const NodePrefs& p, const settings::Setting& st, const char* v
   }
   char* end;
   double d = strtod(v, &end);
-  if (end == v || *end) return false;
+  if (end == v || *end || !isfinite(d)) return false;
   if (!st.values) {   // a list: its index
     const int n = st.size == settings::LANG_LIST ? settings::choices(p, st) : st.count;   // Language: the languages there are
-    if (d < 0 || d >= n || d != (int)d) return false;
+    if (!(d >= 0 && d < n) || d != (int)d) return false;
     index = (int)d;
     return true;
   }
   // A table: one of its stored values (one between would read back as another).
-  int32_t raw = (int32_t)(st.size == settings::FLOAT_X100 ? d * 100 + (d < 0 ? -0.5 : 0.5) : d);
+  const double scaled = st.size == settings::FLOAT_X100 ? d * 100.0 + (d < 0 ? -0.5 : 0.5) : d;
+  if (!isfinite(scaled) || scaled < -2147483648.0 || scaled > 2147483647.0) return false;
+  const int32_t raw = (int32_t)scaled;
+  if (st.size != settings::FLOAT_X100 && (double)raw != d) return false;
   for (int i = 0; i < st.count; i++) if (st.values[i] == raw) { index = settings::choiceOf(p, st, (uint8_t)i); return true; }
   return false;
 }
@@ -866,10 +870,11 @@ static bool offMenu(const NodePrefs& p, const settings::Setting& st, const char*
   if (st.offset == offsetof(NodePrefsFields, gps_interval)) hi = 86400;
   if (st.offset == offsetof(NodePrefsFields, interference_threshold)) hi = 30;   // what DataStore keeps
   const double d = strtod(v, nullptr);
+  if (!isfinite(d)) return false;
   for (const int32_t unit : { 1, 60, 3600, 1000, 100 }) {   // as it is; min, h; V in mV; a float in hundredths
     if ((unit == 100) != (st.size == settings::FLOAT_X100)) continue;
     const double r = d * unit;
-    if (r < lo || r > hi) continue;
+    if (!(r >= lo && r <= hi)) continue;
     raw = (int32_t)(r + (r < 0 ? -0.5 : 0.5));
     char buf[24];
     settings::s_raw = raw;

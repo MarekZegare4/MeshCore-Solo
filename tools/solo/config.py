@@ -13,6 +13,7 @@ melody.N, msg.N, wpts, wpt.N) and ui-new UITask.cpp (pages, OLED boards only). N
 import base64
 import datetime
 import json
+import math
 import os
 import re
 import struct
@@ -266,21 +267,68 @@ def fit_label(name):
     return cut_utf8(re.sub(r"\s+", " ", name or "").strip(), WPT_LABEL).decode().strip()
 
 
+def _clean_str(v, allow_empty=True):
+    return (isinstance(v, str) and (allow_empty or bool(v))
+            and not any(ch in ("\x00", "\r", "\n") or 0xD800 <= ord(ch) <= 0xDFFF for ch in v))
+
+
+def _safe_text(s):
+    try:
+        t = str(s)
+    except ValueError:
+        t = "?"
+    return t.encode("utf-8", "replace").decode("utf-8")
+
+
+def _strict_unhex(s):
+    """Decode strict ASCII hex without whitespace (matches C++ bkUnhex)."""
+    if not isinstance(s, str) or len(s) % 2 != 0 or not re.fullmatch(r"[0-9a-fA-F]*", s):
+        return None
+    return bytes.fromhex(s)
+
+
+def _finite_num(v):
+    if not isinstance(v, (int, float)) or isinstance(v, bool):
+        return False
+    try:
+        return math.isfinite(v)
+    except OverflowError:
+        return False
+
+
+def _exact_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _exact_i32(v):
+    return _exact_int(v) and -2147483648 <= v <= 2147483647
+
+
 def add_waypoints(cli, wpts, report):
     """Append those not on the device yet (the same place, to a metre); counts (added, there, full)."""
     have, cap = get_waypoints(cli)
     added = there = full = 0
     for w in wpts:
-        if any(abs(h["lat"] - w["lat"]) < 1e-5 and abs(h["lon"] - w["lon"]) < 1e-5 for h in have):
+        if not isinstance(w, dict):
+            report("  invalid value")
+            continue
+        lat, lon = w.get("lat"), w.get("lon")
+        raw_name = w.get("name")
+        if (not _finite_num(lat) or not _finite_num(lon) or not (-90 <= lat <= 90 and -180 <= lon <= 180)
+                or ("name" in w and (not isinstance(raw_name, str)
+                                     or any(ch == "\x00" or 0xD800 <= ord(ch) <= 0xDFFF for ch in raw_name)))):
+            report("  invalid value")
+            continue
+        if any(abs(h["lat"] - lat) < 1e-5 and abs(h["lon"] - lon) < 1e-5 for h in have):
             there += 1
             continue
         if len(have) >= cap:
             full += 1
             continue
-        name = fit_label(w.get("name")) or f"WP{len(have) + 1}"
+        name = fit_label(raw_name) or f"WP{len(have) + 1}"
         try:
-            cli.put(f"set wpt.{len(have) + 1} {w['lat']:.6f},{w['lon']:.6f} {name}")
-            have.append({"lat": w["lat"], "lon": w["lon"], "name": name})
+            cli.put(f"set wpt.{len(have) + 1} {lat:.6f},{lon:.6f} {name}")
+            have.append({"lat": lat, "lon": lon, "name": name})
             added += 1
         except DeviceError as e:
             if e.code is None:
@@ -412,9 +460,28 @@ def get_list(cli, key, caps):
     return names
 
 
+def validate_list_values(want):
+    """Return an error reason if `want` is not a valid list of non-empty clean names."""
+    if not isinstance(want, list):
+        return "invalid value"
+    for x in want:
+        if not _clean_str(x):
+            return "invalid value"
+        trimmed = x.strip(" \t")
+        if not trimmed or trimmed.lower() == "none":
+            return "invalid value"
+        if trimmed == "...":
+            return "cut short in the file, left as it is"
+    return None
+
+
 def set_list(cli, key, want, caps):
     """A list put right by what's on it now: the missing names added, the extra ones taken
     off, a few a request; never cleared first, so a run cut short leaves no list empty."""
+    err = validate_list_values(want)
+    if err:
+        raise DeviceError(err, code="invalid")
+    want = [x.strip(" \t") for x in want]
     if not caps["parts"]:
         cli.put(f"set {key} {','.join(map(esc_name, want))}" if want else f"set {key} none")
         return
@@ -460,10 +527,17 @@ def seal(obj, password):
 
 def unseal(enc, password):
     from cryptography.exceptions import InvalidTag
-    aes = _aes(password, base64.b64decode(enc["kdf"]["salt"]), int(enc["kdf"]["iterations"]))
     try:
-        return json.loads(aes.decrypt(base64.b64decode(enc["cipher"]["iv"]), base64.b64decode(enc["data"]), None))
-    except InvalidTag:
+        if not isinstance(enc, dict):
+            return None
+        kdf, cipher = enc["kdf"], enc["cipher"]
+        iters = kdf["iterations"]
+        if not _exact_int(iters) or iters < 1 or iters > 10_000_000:
+            return None
+        aes = _aes(password, base64.b64decode(kdf["salt"]), iters)
+        inner = json.loads(aes.decrypt(base64.b64decode(cipher["iv"]), base64.b64decode(enc["data"]), None))
+        return inner if isinstance(inner, dict) else None
+    except (InvalidTag, KeyError, TypeError, ValueError):
         return None
 
 
@@ -826,7 +900,7 @@ def apply_steps(dev, cli, d, want, tally, args, board):
 
     def refused(e, label):
         tally["bad"] += 1
-        print(f"\r  {label}: {e}".ljust(50))
+        print(f"\r  {_safe_text(label)}: {_safe_text(e)}".ljust(50))
 
     def run(cmd, label=None):
         """A console command; a refusal is reported and the run goes on, a lost answer goes up
@@ -844,12 +918,18 @@ def apply_steps(dev, cli, d, want, tally, args, board):
     @add("checking the firmware")
     def _():
         caps.update(capabilities(cli))
+        caps["keys"] = set(list_keys(cli))
 
     if "key" in want:
         @add("identity key")
         def _():
+            raw = d["key"]
+            key_bytes = _strict_unhex(raw) or b""
+            if len(key_bytes) != 64:
+                refused("damaged in the file", "identity key")
+                return
             try:
-                f = with_pin(dev, bytes([CMD_IMPORT_KEY]) + bytes.fromhex(d["key"]), RESP_OK, args)
+                f = with_pin(dev, bytes([CMD_IMPORT_KEY]) + key_bytes, RESP_OK, args)
             except DeviceError as e:
                 if e.code is None:
                     raise
@@ -864,73 +944,136 @@ def apply_steps(dev, cli, d, want, tally, args, board):
         @add("name, PIN and time zone")
         def _():
             i = d["identity"]
-            if i.get("name"):
-                run(f"set name {i['name']}")
-            if i.get("pin"):
-                run(f"set pin {i['pin']}", "set pin")
+            if not isinstance(i, dict):
+                refused("invalid value", "identity")
+                return
+            if "name" in i:
+                if not _clean_str(i["name"]):
+                    refused("invalid value", "name")
+                elif i["name"]:
+                    run(f"set name {i['name']}")
+            if "pin" in i:
+                if not _clean_str(i["pin"]):
+                    refused("invalid value", "set pin")
+                elif i["pin"]:
+                    run(f"set pin {i['pin']}", "set pin")
             if "tz" in i:
-                run(f"set tz.offset {i['tz']}")
+                if not _finite_num(i["tz"]):
+                    refused("invalid value", "tz.offset")
+                else:
+                    run(f"set tz.offset {i['tz']}")
             if "ble" in i:
-                run(f"set ble.name {i['ble']}".strip(), "set ble.name")
+                if not _clean_str(i["ble"]):
+                    refused("invalid value", "set ble.name")
+                else:
+                    run(f"set ble.name {i['ble']}" if i["ble"] else "set ble.name", "set ble.name")
             for k in ("lat", "lon"):
                 if k in i:
-                    run(f"set {k} {i[k]:.6f}")
+                    if not _finite_num(i[k]):
+                        refused("invalid value", k)
+                    else:
+                        run(f"set {k} {i[k]:.6f}")
             # The battery reading's scale is the board's: not onto another kind.
-            if "adc" in i and (d.get("device") or {}).get("board") == board and number(cli, "adc.multiplier") not in (None, i["adc"]):
-                run(f"set adc.multiplier {i['adc']}")
+            dev_info = d.get("device")
+            if "adc" in i:
+                if not _finite_num(i["adc"]):
+                    refused("invalid value", "adc.multiplier")
+                elif isinstance(dev_info, dict) and dev_info.get("board") == board and number(cli, "adc.multiplier") not in (None, i["adc"]):
+                    run(f"set adc.multiplier {i['adc']}")
 
     if "radio" in want:
         @add("radio")
         def _():
             r = d["radio"]
-            run(f"set radio {r['freq']},{r['bw']},{r['sf']},{r['cr']}")
+            if not isinstance(r, dict):
+                refused("invalid value", "radio")
+                return
+            if any(k in r for k in ("freq", "bw", "sf", "cr")):
+                if all(_finite_num(r.get(k)) for k in ("freq", "bw")) and all(_exact_i32(r.get(k)) for k in ("sf", "cr")):
+                    run(f"set radio {r['freq']},{r['bw']},{r['sf']},{r['cr']}")
+                else:
+                    refused("invalid value", "radio")
             if "tx" in r:
-                run(f"set tx {r['tx']}")
+                if not _exact_i32(r["tx"]):
+                    refused("invalid value", "tx")
+                else:
+                    run(f"set tx {r['tx']}")
             for k, cmd in RADIO_REST:
                 if k in r:
-                    run(f"set {cmd} {r[k]}")
+                    valid = _exact_i32(r[k]) if k == "agc_reset" else _finite_num(r[k])
+                    if not valid:
+                        refused("invalid value", cmd)
+                    else:
+                        run(f"set {cmd} {r[k]}")
 
     if "channels" in want:
-        for c in d["channels"]:
-            def put_channel(c=c):
-                f = bytearray(50)
-                f[0], f[1] = CMD_SET_CHANNEL, c["idx"]
-                name = cut_utf8(c["name"], 31)
-                f[2:2 + len(name)] = name
-                f[34:50] = bytes.fromhex(c["secret"])[:16].ljust(16, b"\0")
-                try:
-                    dev.ask(bytes(f), RESP_OK)
-                    tally["ok"] += 1
-                except DeviceError as e:
-                    if e.code is None:
-                        raise
-                    refused("no such slot here", f"channel {c['idx'] + 1} {c['name']}")
-            s.append((f"channel {c['idx'] + 1}: {c['name']}", put_channel))
+        if not isinstance(d["channels"], list):
+            s.append(("channels", lambda: refused("invalid value", "channels")))
+        else:
+            for c in d["channels"]:
+                def put_channel(c=c):
+                    idx = c.get("idx") if isinstance(c, dict) else None
+                    name_str = c.get("name") if isinstance(c, dict) else None
+                    sec_str = c.get("secret") if isinstance(c, dict) else None
+                    sec = _strict_unhex(sec_str) or b""
+                    if (not _exact_int(idx) or idx < 0 or idx >= 256
+                            or not _clean_str(name_str, allow_empty=False)
+                            or len(sec) != 16 or not any(sec)):
+                        lbl_idx = idx if _exact_int(idx) and 0 <= idx < 256 else "?"
+                        refused("damaged in the file", f"channel {lbl_idx}")
+                        return
+                    f = bytearray(50)
+                    f[0], f[1] = CMD_SET_CHANNEL, idx
+                    name = cut_utf8(name_str, 31)
+                    f[2:2 + len(name)] = name
+                    f[34:50] = sec
+                    try:
+                        dev.ask(bytes(f), RESP_OK)
+                        tally["ok"] += 1
+                    except DeviceError as e:
+                        if e.code is None:
+                            raise
+                        refused("no such slot here", f"channel {idx + 1} {name_str}")
+                ch_idx = c.get("idx") if isinstance(c, dict) else None
+                ch_num = (ch_idx + 1) if _exact_int(ch_idx) and 0 <= ch_idx < 256 else "?"
+                ch_lbl = c.get("name", "") if isinstance(c, dict) and isinstance(c.get("name"), str) else ""
+                s.append((f"channel {ch_num}: {_safe_text(ch_lbl)}", put_channel))
 
     if "contacts" in want:
-        # Favourites first: when the device holds fewer, they're the ones kept.
-        fav = lambda h: int(h[66:68], 16) & 1
-        todo = [h for h in d["contacts"] if fav(h)] + [h for h in d["contacts"] if not fav(h)]
-        state = {"at": 0, "full": False}   # a step tried again goes on from where it was
+        if not isinstance(d["contacts"], list):
+            s.append(("contacts", lambda: refused("invalid value", "contacts")))
+        else:
+            # Favourites first: when the device holds fewer, they're the ones kept.
+            def _decode_contact(h):
+                b = _strict_unhex(h)
+                return b if b is not None and 35 <= len(b) <= 175 else None
+            decoded = [(h, _decode_contact(h)) for h in d["contacts"]]
+            todo = ([x for x in decoded if x[1] is not None and (x[1][33] & 1)]
+                    + [x for x in decoded if x[1] is None or not (x[1][33] & 1)])
+            state = {"at": 0, "full": False}   # a step tried again goes on from where it was
 
-        def put_contacts(end):
-            while state["at"] < end and not state["full"]:
-                body = bytes.fromhex(todo[state["at"]])
-                try:
-                    dev.ask(bytes([CMD_ADD_UPDATE_CONTACT]) + body, RESP_OK)
-                    tally["ok"] += 1
-                except DeviceError as e:
-                    if e.code is None:
-                        raise
-                    if e.code == ERR_TABLE_FULL:
-                        state["full"] = True
-                        refused(f"the device is full, {len(todo) - state['at']} left out", "contacts")
-                        return
-                    refused(e, f"contact {cstr(body[99:131])}")
-                state["at"] += 1
-        for i in range(0, len(todo), 25):
-            end = min(i + 25, len(todo))
-            s.append((f"contacts {i + 1}-{end} of {len(todo)}", lambda end=end: put_contacts(end)))
+            def put_contacts(end):
+                while state["at"] < end and not state["full"]:
+                    _, body = todo[state["at"]]
+                    if body is None:
+                        refused("damaged in the file", "a contact")
+                        state["at"] += 1
+                        continue
+                    try:
+                        dev.ask(bytes([CMD_ADD_UPDATE_CONTACT]) + body, RESP_OK)
+                        tally["ok"] += 1
+                    except DeviceError as e:
+                        if e.code is None:
+                            raise
+                        if e.code == ERR_TABLE_FULL:
+                            state["full"] = True
+                            refused(f"the device is full, {len(todo) - state['at']} left out", "contacts")
+                            return
+                        refused(e, f"contact {cstr(body[99:131])}")
+                    state["at"] += 1
+            for i in range(0, len(todo), 25):
+                end = min(i + 25, len(todo))
+                s.append((f"contacts {i + 1}-{end} of {len(todo)}", lambda end=end: put_contacts(end)))
 
     if "scopes" in want:
         @add("scopes")
@@ -939,144 +1082,276 @@ def apply_steps(dev, cli, d, want, tally, args, board):
                 refused("this firmware has no scope commands (Solo 2.5.1 or newer)", "scopes")
                 return
             sc = d["scopes"]
-            try:
-                set_list(cli, "scopes", sc["list"], caps)
-                tally["ok"] += 1
-            except DeviceError as e:
-                if e.code is None:
-                    raise
-                refused(e, "scopes")
-            run(f"set scope.default {sc['default']}")
-            for idx, v in (sc.get("channels") or {}).items():
-                run(f"set scope.ch.{idx} {v}")
+            if not isinstance(sc, dict):
+                refused("invalid value", "scopes")
+                return
+            err = validate_list_values(sc.get("list"))
+            if err:
+                refused(err, "scopes")
+            else:
+                try:
+                    set_list(cli, "scopes", sc["list"], caps)
+                    tally["ok"] += 1
+                except DeviceError as e:
+                    if e.code is None:
+                        raise
+                    refused(e, "scopes")
+            if "default" in sc:
+                dflt = sc["default"]
+                if not _clean_str(dflt):
+                    refused("invalid value", "scope.default")
+                elif dflt:
+                    run(f"set scope.default {dflt}")
+            if "channels" in sc:
+                chs = sc["channels"]
+                if not isinstance(chs, dict):
+                    refused("invalid value", "scope.ch")
+                else:
+                    for idx, v in chs.items():
+                        if not isinstance(idx, str) or not (idx.isascii() and idx.isdigit()) or not _clean_str(v):
+                            refused("invalid value", f"scope.ch.{_safe_text(idx)[:32]}")
+                            continue
+                        run(f"set scope.ch.{idx} {v}")
 
     if "settings" in want:
-        entries = list(d["settings"].items())
-        def put_settings(part):
-            for k, v in part:
-                if k == "wifi.networks":
-                    continue   # the networks come with their passwords (wifi below)
-                if k in WRITE_ONLY:
-                    continue   # an action, not a value (an older file's empty lock.pin: the lock off)
-                if isinstance(v, list):
-                    if v[-1:] == ["..."]:
-                        refused("cut short in the file, left as it is", k)
+        if not isinstance(d["settings"], dict):
+            s.append(("settings", lambda: refused("invalid value", "settings")))
+        else:
+            entries = list(d["settings"].items())
+            def put_settings(part):
+                for k, v in part:
+                    if not isinstance(k, str) or not re.fullmatch(r"[a-z0-9._]+", k):
+                        refused("invalid setting key", _safe_text(k)[:32])
                         continue
-                    try:
-                        set_list(cli, k, v, caps)
-                        tally["ok"] += 1
-                    except DeviceError as e:
-                        if e.code is None:
-                            raise
-                        refused(e, f"set {k}")
-                elif isinstance(v, str) and re.fullmatch(r"#(text|list|pick)(:\d+)?", v):
-                    continue   # an older config.py's file: a marker, not a value
-                else:
-                    run(f"set {k} {v}")
-        for i in range(0, len(entries), 10):
-            part = entries[i:i + 10]
-            s.append((f"settings {i + 1}-{i + len(part)} of {len(entries)}", lambda part=part: put_settings(part)))
+                    if k == "wifi.networks":
+                        continue   # the networks come with their passwords (wifi below)
+                    if k in WRITE_ONLY:
+                        continue   # write-only actions (such as lock.pin) are never restored
+                    if not caps.get("keys") or k not in caps["keys"]:
+                        refused("no such setting on this device", f"set {k}")
+                        continue
+                    if isinstance(v, list):
+                        err = validate_list_values(v)
+                        if err:
+                            refused(err, k if err.startswith("cut short") else f"set {k}")
+                            continue
+                        r = cli.run(f"opts {k}")
+                        is_list = r.startswith("> ") and r.count("|") >= 2 and parse_opts(k, r[2:])["kind"] == "list"
+                        if not is_list and (r.startswith("> ") or not re.search(r"(?i)unknown", r)):
+                            refused("invalid value", f"set {k}")
+                            continue
+                        try:
+                            set_list(cli, k, v, caps)
+                            tally["ok"] += 1
+                        except DeviceError as e:
+                            if e.code is None:
+                                raise
+                            refused(e, f"set {k}")
+                    elif isinstance(v, str):
+                        if re.fullmatch(r"#(text|list|pick)(:[0-9]+)?", v):
+                            continue   # an older config.py's file: a marker, not a value
+                        if not _clean_str(v):
+                            refused("invalid value", f"set {k}")
+                            continue
+                        run(f"set {k} {v}")
+                    elif _finite_num(v):
+                        run(f"set {k} {v}")
+                    else:
+                        refused("invalid value", f"set {k}")
+                        continue
+            for i in range(0, len(entries), 10):
+                part = entries[i:i + 10]
+                s.append((f"settings {i + 1}-{i + len(part)} of {len(entries)}", lambda part=part: put_settings(part)))
 
     if "home" in want:
-        s.append(("Home pages", lambda: run("set pages " + ", ".join(d["home"]["pages"]))))
+        @add("Home pages")
+        def _():
+            home = d["home"]
+            pages = home.get("pages") if isinstance(home, dict) else None
+            if not isinstance(pages, list) or not all(_clean_str(p, allow_empty=False) for p in pages):
+                refused("invalid value", "Home pages")
+                return
+            if pages:
+                run("set pages " + ", ".join(pages))
 
     if "messages" in want:
         @add("quick messages")
         def _():
-            for i, m in enumerate(d["messages"][:10], 1):
+            msgs = d["messages"]
+            if not isinstance(msgs, list):
+                refused("invalid value", "messages")
+                return
+            for i, m in enumerate(msgs[:10], 1):
+                if not _clean_str(m):
+                    refused("invalid value", f"set msg.{i}")
+                    continue
                 run(f"set msg.{i} {m}" if m else f"set msg.{i}", f"set msg.{i}")
 
     if "melodies" in want:
         @add("melodies")
         def _():
+            mels = d["melodies"]
+            if not isinstance(mels, dict):
+                refused("invalid value", "melodies")
+                return
             for sl in ("1", "2"):
-                m = d["melodies"].get(sl)
-                if m:
-                    run(f"set melody.{sl} {m['bpm']} {m.get('notes', '')}".strip(), f"set melody.{sl}")
+                if sl not in mels:
+                    continue
+                m = mels[sl]
+                if not isinstance(m, dict):
+                    refused("invalid value", f"set melody.{sl}")
+                    continue
+                bpm = m.get("bpm", 120)
+                notes = m.get("notes", "")
+                if not _exact_i32(bpm) or not _clean_str(notes):
+                    refused("invalid value", f"set melody.{sl}")
+                    continue
+                run(f"set melody.{sl} {bpm} {notes}" if notes else f"set melody.{sl} {bpm}", f"set melody.{sl}")
 
     if "waypoints" in want:
         @add("waypoints")
         def _():
+            if not isinstance(d["waypoints"], list):
+                refused("invalid value", "waypoints")
+                return
             added, there, full, cap = add_waypoints(cli, d["waypoints"], lambda t: refused(t.strip(), "waypoint"))
             tally["ok"] += added
             if full:
                 refused(f"{full} didn't fit (the device holds {cap})", "waypoints")
 
     if "routes" in want:
-        for r in d["routes"]:
-            def put_route(r=r):
-                info = dev.ask(bytes([CMD_ROUTE, R_INFO]), CMD_ROUTE)
-                slots, used, per = info[3], struct.unpack_from("<I", info, 6)[0], info[10] or 16
-                for sl in range(slots):   # already there (a run before this one broke later): left
-                    if used & (1 << sl):
-                        g = dev.ask(bytes([CMD_ROUTE, R_GET, sl]), CMD_ROUTE)
-                        if struct.unpack_from("<H", g, 3)[0] == len(r["points"]) and g[10:] == cut_utf8(r["name"], 23):
-                            return
-                n = len(r["points"])
-                try:
-                    dev.ask(bytes([CMD_ROUTE, R_BEGIN, 0xFF, n & 0xFF, n >> 8, r["flags"] & 1]) + cut_utf8(r["name"], 23), CMD_ROUTE)
-                except DeviceError as e:
-                    if e.code is None:
-                        raise
-                    refused("no room or no free slot" if e.code == ERR_TABLE_FULL else e, f"route {r['name']}")
-                    return
-                try:
-                    for i in range(0, n, per):
-                        chunk = r["points"][i:i + per]
-                        f = bytes([CMD_ROUTE, R_DATA, i & 0xFF, i >> 8, len(chunk)]) + b"".join(
-                            struct.pack("<iih", *p) for p in chunk)
-                        dev.ask(f, RESP_OK)
-                    dev.ask(bytes([CMD_ROUTE, R_END]), CMD_ROUTE)
-                    tally["ok"] += 1
-                except DeviceError as e:
+        if not isinstance(d["routes"], list):
+            s.append(("routes", lambda: refused("invalid value", "routes")))
+        else:
+            for r in d["routes"]:
+                def put_route(r=r):
+                    if not isinstance(r, dict):
+                        refused("invalid value", "route")
+                        return
+                    rname = r.get("name", "")
+                    rflags = r.get("flags", 0)
+                    pts = r.get("points")
+                    if (not _clean_str(rname) or not _exact_i32(rflags) or not isinstance(pts, list) or len(pts) < 2 or len(pts) > 65535
+                            or not all(isinstance(p, list) and len(p) >= 3 and all(_exact_int(c) for c in p[:3])
+                                       and -2147483648 <= p[0] <= 2147483647 and -2147483648 <= p[1] <= 2147483647
+                                       and -32768 <= p[2] <= 32767 for p in pts)):
+                        refused("invalid value", f"route {rname if isinstance(rname, str) else ''}".strip())
+                        return
+                    info = dev.ask(bytes([CMD_ROUTE, R_INFO]), CMD_ROUTE)
+                    slots, used, per = info[3], struct.unpack_from("<I", info, 6)[0], info[10] or 16
+                    for sl in range(slots):   # already there (a run before this one broke later): left
+                        if used & (1 << sl):
+                            g = dev.ask(bytes([CMD_ROUTE, R_GET, sl]), CMD_ROUTE)
+                            if struct.unpack_from("<H", g, 3)[0] == len(pts) and g[10:] == cut_utf8(rname, 23):
+                                return
+                    n = len(pts)
                     try:
-                        dev.ask(bytes([CMD_ROUTE, R_ABORT]), RESP_OK)
-                    except DeviceError:
-                        pass
-                    if e.code is None:
-                        raise
-                    refused("no room" if e.code == ERR_TABLE_FULL else e, f"route {r['name']}")
-            s.append((f"route {r['name']}", put_route))
+                        dev.ask(bytes([CMD_ROUTE, R_BEGIN, 0xFF, n & 0xFF, n >> 8, rflags & 1]) + cut_utf8(rname, 23), CMD_ROUTE)
+                    except DeviceError as e:
+                        if e.code is None:
+                            raise
+                        refused("no room or no free slot" if e.code == ERR_TABLE_FULL else e, f"route {rname}")
+                        return
+                    try:
+                        for i in range(0, n, per):
+                            chunk = pts[i:i + per]
+                            f = bytes([CMD_ROUTE, R_DATA, i & 0xFF, i >> 8, len(chunk)]) + b"".join(
+                                struct.pack("<iih", p[0], p[1], p[2]) for p in chunk)
+                            dev.ask(f, RESP_OK)
+                        dev.ask(bytes([CMD_ROUTE, R_END]), CMD_ROUTE)
+                        tally["ok"] += 1
+                    except DeviceError as e:
+                        try:
+                            dev.ask(bytes([CMD_ROUTE, R_ABORT]), RESP_OK)
+                        except DeviceError:
+                            pass
+                        if e.code is None:
+                            raise
+                        refused("no room" if e.code == ERR_TABLE_FULL else e, f"route {rname}")
+                rlabel = r.get("name", "") if isinstance(r, dict) and isinstance(r.get("name"), str) else "?"
+                s.append((f"route {_safe_text(rlabel)}", put_route))
 
     if "trails" in want:
-        for k, t in enumerate(d["trails"]):
-            def put_trail(t=t, name=f"saved trail {k + 1}"):
-                info = trail_info(dev)
-                if not info or not info["slots"]:
-                    refused("this firmware can't take one: Solo 2.6 or newer", name)
-                    return
-                for i in range(1, info["slots"] + 1):   # already there: left
-                    h = trail_head(dev, i)
-                    if h and (h["count"], h["from"], h["to"]) == (len(t["points"]), t["points"][0][2], t["points"][-1][2]):
+        if not isinstance(d["trails"], list):
+            s.append(("saved trails", lambda: refused("invalid value", "trails")))
+        else:
+            for k, t in enumerate(d["trails"]):
+                def put_trail(t=t, name=f"saved trail {k + 1}"):
+                    if not isinstance(t, dict) or not isinstance(t.get("points"), list):
+                        refused("invalid value", name)
                         return
-                if len(t["points"]) > info["max_points"]:
-                    refused(f"{len(t['points'])} points, this device holds {info['max_points']}", name)
-                    return
-                try:
-                    trail_put(dev, t["secs"], t["points"])
-                    tally["ok"] += 1
-                except DeviceError as e:
-                    if e.code is None:
-                        raise
-                    refused("the device holds two already, or no room" if e.code == ERR_TABLE_FULL else e, name)
-            if t["points"]:
-                s.append((f"saved trail {k + 1}", put_trail))
+                    secs = t.get("secs", 0)
+                    if not _finite_num(secs) or secs < 0:
+                        refused("invalid value", name)
+                        return
+                    pts = t["points"]
+                    if not pts:
+                        return
+                    if not all(isinstance(p, list) and len(p) >= 5 and all(_exact_int(c) for c in p[:5])
+                               and -2147483648 <= p[0] <= 2147483647 and -2147483648 <= p[1] <= 2147483647
+                               and 0 <= p[2] <= 0xFFFFFFFF and -32768 <= p[3] <= 32767 and 0 <= p[4] <= 255 for p in pts):
+                        refused("invalid value", name)
+                        return
+                    info = trail_info(dev)
+                    if not info or not info["slots"]:
+                        refused("this firmware can't take one: Solo 2.6 or newer", name)
+                        return
+                    for i in range(1, info["slots"] + 1):   # already there: left
+                        h = trail_head(dev, i)
+                        if h and (h["count"], h["from"], h["to"]) == (len(pts), pts[0][2], pts[-1][2]):
+                            return
+                    if len(pts) > info["max_points"]:
+                        refused(f"{len(pts)} points, this device holds {info['max_points']}", name)
+                        return
+                    try:
+                        trail_put(dev, min(int(round(secs)), 0xFFFFFFFF // 1000), [p[:5] for p in pts])
+                        tally["ok"] += 1
+                    except DeviceError as e:
+                        if e.code is None:
+                            raise
+                        refused("the device holds two already, or no room" if e.code == ERR_TABLE_FULL else e, name)
+                if (not isinstance(t, dict) or not isinstance(t.get("points"), list)
+                        or not _finite_num(t.get("secs", 0)) or t.get("secs", 0) < 0 or t["points"]):
+                    s.append((f"saved trail {k + 1}", put_trail))
 
     if "wifi" in want:
         @add("WiFi networks")
         def _():
+            if not isinstance(d["wifi"], list):
+                refused("invalid value", "WiFi")
+                return
             for w in d["wifi"]:
-                run(f"set wifi.add {esc_name(w['ssid'])},{w['pass']}", f"WiFi {w['ssid']}")
+                if not isinstance(w, dict) or not _clean_str(w.get("ssid"), allow_empty=False):
+                    refused("invalid value", "WiFi")
+                    continue
+                pw = w.get("pass", "")
+                if not _clean_str(pw):
+                    refused("invalid value", f"WiFi {w['ssid']}")
+                    continue
+                run(f"set wifi.add {esc_name(w['ssid'])},{pw}", f"WiFi {w['ssid']}")
 
     if "battery" in want:
-        s.append(("battery curve", lambda: run(f"set batt.curve {d['battery']['curve']}")))
+        @add("battery curve")
+        def _():
+            b = d["battery"]
+            if not isinstance(b, dict) or not _clean_str(b.get("curve"), allow_empty=False):
+                refused("invalid value", "battery curve")
+                return
+            run(f"set batt.curve {b['curve']}")
 
     if "rooms" in want:
         @add("room passwords")
         def _():
+            if not isinstance(d["rooms"], list):
+                refused("invalid value", "room password")
+                return
             for x in d["rooms"]:
-                run(f"set room.pw {x['key']},{x['pass']}", f"password of {x['key']}")
-    return s
+                if (not isinstance(x, dict) or not _clean_str(x.get("key"), allow_empty=False)
+                        or len(x["key"]) < 8 or not _clean_str(x.get("pass"))):
+                    refused("invalid value", "room password")
+                    continue
+                run(f"set room.pw {x['key'][:8]},{x['pass']}", f"password of {x['key']}")
+    return [(_safe_text(label), fn) for label, fn in s]
 
 
 def cmd_import(args, d=None):
@@ -1093,10 +1368,12 @@ def cmd_import(args, d=None):
     want = [p for p in PART_NAMES if p in want and p in have]
     if args.only and missing:
         print(f"Not in the file: {', '.join(missing)}.")
-    src = (d.get("identity") or {}).get("name") or "a device"
-    board = (d.get("device") or {}).get("board")
-    saved = str(d.get("saved") or "")[:10]
-    print(f"{args.file}: {src}{f' ({board})' if board else ''}{f', saved {saved}' if saved else ''}.")
+    ident = d.get("identity")
+    dev_info = d.get("device")
+    src = _safe_text((ident.get("name") if isinstance(ident, dict) else None) or "a device")
+    board = _safe_text(dev_info.get("board")) if isinstance(dev_info, dict) and dev_info.get("board") else None
+    saved = _safe_text(d.get("saved") or "")[:10]
+    print(f"{_safe_text(args.file)}: {src}{f' ({board})' if board else ''}{f', saved {saved}' if saved else ''}.")
     print("Putting back: " + ", ".join(f"{p}{f' ({len(d[p])})' if isinstance(d[p], list) else ''}" for p in want) + ".")
     if not want:
         sys.exit("Nothing to put back.")

@@ -257,7 +257,7 @@ inline Result open(char* text, size_t len, const char* password, char*& inner, s
   if (strcmp(name, "PBKDF2") != 0) return DAMAGED;
   enc["kdf"]["hash"].str(name, sizeof(name));
   if (strcmp(name, "SHA-256") != 0) return DAMAGED;
-  const long iterations = enc["kdf"]["iterations"].i32(0);
+  const long iterations = enc["kdf"]["iterations"].exactInt(0);
   if (iterations < 1 || iterations > 10000000) return DAMAGED;
   uint8_t salt[64], iv[bkcrypt::IV_LEN], key[bkcrypt::KEY_LEN];
   jsonr::Value vs = enc["kdf"]["salt"], vi = enc["cipher"]["iv"], vd = enc["data"];

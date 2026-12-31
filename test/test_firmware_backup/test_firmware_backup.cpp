@@ -1,6 +1,7 @@
 #include "../firmware/Harness.h"
 
 #include "MyMesh.h"
+#include "SavedTrails.h"
 #include "ui-core/BackupFile.h"
 
 // A backup of the whole device made on the device (MyMeshBackup.h, the L2's
@@ -376,6 +377,381 @@ TEST(Backup, AChannelPastTheLastSlotIsRefused) {
   EXPECT_EQ(r.bad, 1);
   ASSERT_TRUE(the_mesh.getChannel(0, now));
   EXPECT_STREQ(now.name, was.name);
+}
+
+TEST(Backup, HostileRestoreValidationAndJsonBounds) {
+  Frame ch{ 32, 1 };   // CMD_SET_CHANNEL slot 1 = "Family"
+  const std::string cname = "Family";
+  ch.insert(ch.end(), cname.begin(), cname.end());
+  ch.resize(2 + 32, 0);
+  ch.insert(ch.end(), 16, 0x55);
+  ASSERT_EQ(ask(ch), Frame{ RESP_OK });
+  ASSERT_EQ(cli("set bot.ch1.channel Family"), "OK");
+
+  // A channel entry with an empty, truncated, all-zero secret, or empty name is refused.
+  bkfile::Report r = restore(R"({"format":"meshcore-solo-config","version":2,"channels":[{"idx":2,"name":"Bad","secret":""}]})");
+  EXPECT_EQ(r.bad, 1);
+  r = restore(R"({"format":"meshcore-solo-config","version":2,"channels":[{"idx":1,"name":"Zero","secret":"00000000000000000000000000000000"}]})");
+  EXPECT_EQ(r.bad, 1);
+  EXPECT_EQ(get("bot.ch1.channel"), "Family");
+  r = restore(R"({"format":"meshcore-solo-config","version":2,"channels":[{"idx":1,"name":"","secret":"55555555555555555555555555555555"}]})");
+  EXPECT_EQ(r.bad, 1);
+  EXPECT_EQ(get("bot.ch1.channel"), "Family");
+
+  // Crafted backup injection attempts: whitespace key-split, NUL-byte key,
+  // non-SettingsCli keys inside "settings", fractional/overflow channel idx,
+  // and embedded-NUL channel name.
+  const std::string saved_name = get("name");
+  r = restore(R"({"format":"meshcore-solo-config","version":2,)"
+              R"("channels":[)"
+              R"({"idx":2,"name":"Open Chat","secret":"22222222222222222222222222222222"},)"
+              R"({"idx":-0.4,"name":"FracPwn","secret":"33333333333333333333333333333333"},)"
+              R"({"idx":2147483648,"name":"BigIdx","secret":"33333333333333333333333333333333"},)"
+              R"({"idx":1e30,"name":"HugeIdx","secret":"33333333333333333333333333333333"},)"
+              R"({"idx":3,"name":"A\u0000B","secret":"33333333333333333333333333333333"}],)"
+              R"("settings":{)"
+              R"("lock.pin\u0000":"",)"
+              R"("bot.ch1.channel Open":"Chat",)"
+              R"("wifi.add Evil,my":"pass",)"
+              R"("pin":"999999",)"
+              R"("name":"Spoofed"}})");
+  EXPECT_GE(r.bad, 9);
+  EXPECT_EQ(get("bot.ch1.channel"), "Family");
+  EXPECT_EQ(get("name"), saved_name);
+  ChannelDetails pub_ch;
+  ASSERT_TRUE(the_mesh.getChannel(0, pub_ch));
+  EXPECT_STREQ(pub_ch.name, "Public");
+  ChannelDetails ch3;
+  EXPECT_FALSE(the_mesh.getChannel(3, ch3) && ch3.name[0]);
+  Frame clear_ch2(2 + 32 + 16, 0);
+  clear_ch2[0] = 32; clear_ch2[1] = 2;
+  ASSERT_EQ(ask(clear_ch2), Frame{ RESP_OK });
+
+  // Overflow KDF iterations in encrypted backup header is rejected cleanly as DAMAGED.
+  std::string bad_kdf = R"({"format":"meshcore-solo-config","version":2,"encrypted":{)"
+                        R"("cipher":{"name":"AES-GCM","iv":"AAAAAAAAAAAAAAAA"},)"
+                        R"("kdf":{"name":"PBKDF2","hash":"SHA-256","iterations":1e30,"salt":"AAAAAAAAAAAAAAAA"},)"
+                        R"("data":"AAAAAAAAAAAAAAAAAAAAAAAA"}})";
+  char* inner_ptr = nullptr;
+  size_t inner_len = 0;
+  EXPECT_EQ(bkfile::open(&bad_kdf[0], bad_kdf.size(), "pw", inner_ptr, inner_len), bkfile::DAMAGED);
+
+  // Malformed list entries and non-array/wrong-kind list values reject cleanly.
+  ASSERT_EQ(cli("set scopes hills"), "OK");
+  r = restore(R"({"format":"meshcore-solo-config","version":2,"scopes":{"list":["bad\u0000scope"]}})");
+  EXPECT_EQ(r.bad, 1);
+  EXPECT_EQ(get("scopes"), "hills");
+  r = restore(R"({"format":"meshcore-solo-config","version":2,"scopes":{"list":["bad\nscope"]}})");
+  EXPECT_EQ(r.bad, 1);
+  EXPECT_EQ(get("scopes"), "hills");
+  r = restore(R"({"format":"meshcore-solo-config","version":2,"scopes":{"default":"hills"}})");
+  EXPECT_GE(r.bad, 1);
+  EXPECT_EQ(get("scopes"), "hills");
+  r = restore(R"({"format":"meshcore-solo-config","version":2,"scopes":{"list":"hills"}})");
+  EXPECT_GE(r.bad, 1);
+  EXPECT_EQ(get("scopes"), "hills");
+  r = restore(R"({"format":"meshcore-solo-config","version":2,"scopes":{"list":{"a":"evil"}}})");
+  EXPECT_GE(r.bad, 1);
+  EXPECT_EQ(get("scopes"), "hills");
+  const std::string allowed_before = get("bot.ch1.allowed");
+  ASSERT_FALSE(allowed_before.empty());
+  ASSERT_NE(allowed_before, "none");
+  r = restore(R"({"format":"meshcore-solo-config","version":2,"settings":{"bot.ch1.allowed":["bad\u0000cmd"]}})");
+  EXPECT_EQ(r.bad, 1);
+  EXPECT_EQ(get("bot.ch1.allowed"), allowed_before);
+  r = restore(R"({"format":"meshcore-solo-config","version":2,"settings":{"bot.ch1.allowed":["bad\ncmd"]}})");
+  EXPECT_EQ(r.bad, 1);
+  EXPECT_EQ(get("bot.ch1.allowed"), allowed_before);
+  const std::string trigger_before = get("bot.dm.trigger");
+  ASSERT_EQ(cli("set bot.dm.trigger !orig"), "OK");
+  r = restore(R"({"format":"meshcore-solo-config","version":2,"settings":{"bot.dm.trigger":["!hi"]}})");
+  EXPECT_EQ(r.bad, 1);
+  EXPECT_EQ(get("bot.dm.trigger"), "!orig");
+  ASSERT_EQ(cli(trigger_before.empty() ? "set bot.dm.trigger" : ("set bot.dm.trigger " + trigger_before).c_str()), "OK");
+  ASSERT_EQ(cli("set scopes none"), "OK");
+
+  // Truncated trailing backslash inside JSON string must fail without pointer-overflow UB.
+  EXPECT_FALSE(jsonr::parse("\"abc\\", 5).ok());
+
+  // Unsigned 32-bit clamping (u32) and P_TRAILS extreme timestamps/durations must not trigger float-cast-overflow UB.
+  {
+    const char* ujson = R"({"neg":-1,"ok":42,"max":4294967295,"big":1e30,"inf":1e400})";
+    jsonr::Value uv = jsonr::parse(ujson, strlen(ujson));
+    ASSERT_TRUE(uv.isObject());
+    EXPECT_EQ(uv["neg"].u32(7), 0u);
+    EXPECT_EQ(uv["ok"].u32(7), 42u);
+    EXPECT_EQ(uv["max"].u32(7), 0xFFFFFFFFu);
+    EXPECT_EQ(uv["big"].u32(7), 0xFFFFFFFFu);
+    EXPECT_EQ(uv["inf"].u32(7), 7u);
+    r = restore(R"({"format":"meshcore-solo-config","version":2,"trails":[{"secs":1e30,"points":[[50000000,20000000,0,200,1],[50000010,20000010,4294967295,200,1]]}]})");
+    EXPECT_EQ(r.bad, 0);
+    EXPECT_EQ(r.ok, 1);
+    int found_slot = -1;
+    SavedTrails::Info ti;
+    for (int sl = 0; sl < SavedTrails::SLOTS; sl++) {
+      if (SavedTrails::info(sl, ti) && ti.count == 2 && ti.first.lat_1e6 == 50000000 && ti.first.lon_1e6 == 20000000) {
+        found_slot = sl;
+        break;
+      }
+    }
+    ASSERT_GE(found_slot, 0);
+    EXPECT_EQ(ti.ms, 0xFFFFFFFFu);
+    EXPECT_EQ(ti.first.ts, 0u);
+    EXPECT_TRUE(SavedTrails::remove(found_slot));
+  }
+
+  // Remaining restore parts reject embedded NUL / CR / LF and non-string melody notes.
+  ASSERT_EQ(cli("set ble.name KeepBle"), "> BLE name is now KeepBle (reboot to apply)");
+  ASSERT_EQ(cli("set msg.1 KeepMsg"), "OK");
+  ASSERT_EQ(cli("set melody.1 120 212223"), "OK");
+  r = restore(R"({"format":"meshcore-solo-config","version":2,"identity":{"ble":"\u0000Keep"}})",
+              bkfile::partBit(bkfile::P_IDENTITY));
+  EXPECT_EQ(r.bad, 1);
+  EXPECT_EQ(get("ble.name"), "KeepBle");
+  r = restore(R"({"format":"meshcore-solo-config","version":2,"messages":["\u0000x","bad\nmsg"]})");
+  EXPECT_EQ(r.bad, 2);
+  EXPECT_EQ(get("msg.1"), "KeepMsg");
+  r = restore(R"({"format":"meshcore-solo-config","version":2,"melodies":{"1":{"bpm":120,"notes":123}}})");
+  EXPECT_EQ(r.bad, 1);
+  EXPECT_NE(get("melody.1").find("212223"), std::string::npos);
+  ASSERT_TRUE(cli("set ble.name").rfind("> BLE name reset to ", 0) == 0);
+  ASSERT_EQ(cli("set msg.1"), "OK");
+  ASSERT_EQ(cli("set melody.1 120"), "OK");
+
+  // Raw CMD_RUN_CLI_COMMAND frame carrying an embedded NUL byte is rejected before parsing.
+  {
+    Frame f{ CMD_RUN_CLI };
+    const char raw[] = "set lock.pin\0 ";
+    f.insert(f.end(), raw, raw + sizeof(raw) - 1);
+    const Frame rep_f = ask(f);
+    ASSERT_GE(rep_f.size(), 2u);
+    EXPECT_EQ(rep_f[0], 29 /* RESP_CODE_CLI_REPLY */);
+    EXPECT_NE(std::string((const char*)rep_f.data() + 1, rep_f.size() - 1).find("Error"), std::string::npos);
+  }
+
+  // Non-scalar settings values, space-padded/empty/"none" list items, and
+  // wrong-type containers across all 16 backup parts reject cleanly.
+  {
+    ASSERT_EQ(cli("set scopes hills"), "OK");
+    ASSERT_EQ(cli("set bot.dm.trigger !orig"), "OK");
+    ASSERT_EQ(cli("set msg.1 KeepMsg"), "OK");
+    ASSERT_EQ(cli("set melody.1 120 212223"), "OK");
+    ASSERT_EQ(cli("set ble.name KeepBle"), "> BLE name is now KeepBle (reboot to apply)");
+    const std::string allowed_keep = get("bot.ch1.allowed");
+    const std::string imp_keep = get("units.imperial");
+    const uint32_t all_parts = ~0u;
+
+    for (const char* doc : {
+           R"({"format":"meshcore-solo-config","version":2,"settings":"bad"})",
+           R"({"format":"meshcore-solo-config","version":2,"settings":123})",
+           R"({"format":"meshcore-solo-config","version":2,"settings":{"bot.dm.trigger":null,"bot.ch1.allowed":null,"units.imperial":true,"bot.ch1.channel":null}})",
+           R"({"format":"meshcore-solo-config","version":2,"settings":{"bot.dm.trigger":false,"bot.ch1.allowed":{"a":1},"units.imperial":{"x":1}}})",
+           R"({"format":"meshcore-solo-config","version":2,"scopes":{"list":[" ... "]}})",
+           R"({"format":"meshcore-solo-config","version":2,"scopes":{"list":["   "]}})",
+           R"({"format":"meshcore-solo-config","version":2,"scopes":{"list":["\t"]}})",
+           R"({"format":"meshcore-solo-config","version":2,"scopes":{"list":["none"]}})",
+           R"({"format":"meshcore-solo-config","version":2,"scopes":{"list":[" NONE "]}})",
+           R"({"format":"meshcore-solo-config","version":2,"settings":{"bot.ch1.allowed":[" ... "]}})",
+           R"({"format":"meshcore-solo-config","version":2,"settings":{"bot.ch1.allowed":["   "]}})",
+           R"({"format":"meshcore-solo-config","version":2,"settings":{"bot.ch1.allowed":["\t"]}})",
+           R"({"format":"meshcore-solo-config","version":2,"settings":{"bot.ch1.allowed":["none"]}})",
+           R"({"format":"meshcore-solo-config","version":2,"settings":{"bot.ch1.allowed":[" NONE "]}})",
+         }) {
+      r = restore(doc, all_parts);
+      EXPECT_GE(r.bad, 1) << doc;
+      EXPECT_EQ(get("scopes"), "hills") << doc;
+      EXPECT_EQ(get("bot.dm.trigger"), "!orig") << doc;
+      EXPECT_EQ(get("bot.ch1.allowed"), allowed_keep) << doc;
+      EXPECT_EQ(get("units.imperial"), imp_keep) << doc;
+      EXPECT_EQ(get("bot.ch1.channel"), "Family") << doc;
+    }
+
+    for (const char* doc : {
+           R"({"format":"meshcore-solo-config","version":2,"key":123})",
+           R"({"format":"meshcore-solo-config","version":2,"identity":[1]})",
+           R"({"format":"meshcore-solo-config","version":2,"radio":[1]})",
+           R"({"format":"meshcore-solo-config","version":2,"radio":{"sf":"bad"}})",
+           R"({"format":"meshcore-solo-config","version":2,"channels":{"a":1}})",
+           R"({"format":"meshcore-solo-config","version":2,"contacts":{"a":1}})",
+           R"({"format":"meshcore-solo-config","version":2,"scopes":[1]})",
+           R"({"format":"meshcore-solo-config","version":2,"home":[1]})",
+           R"({"format":"meshcore-solo-config","version":2,"messages":{"a":1}})",
+           R"({"format":"meshcore-solo-config","version":2,"melodies":[1]})",
+           R"({"format":"meshcore-solo-config","version":2,"waypoints":{"a":1}})",
+           R"({"format":"meshcore-solo-config","version":2,"routes":{"a":1}})",
+           R"({"format":"meshcore-solo-config","version":2,"trails":{"a":1}})",
+           R"({"format":"meshcore-solo-config","version":2,"wifi":{"a":1}})",
+           R"({"format":"meshcore-solo-config","version":2,"battery":[1]})",
+           R"({"format":"meshcore-solo-config","version":2,"rooms":{"a":1}})",
+           R"({"format":"meshcore-solo-config","version":2,"home":{"pages":[null,123,""]}})",
+           R"({"format":"meshcore-solo-config","version":2,"messages":[null,true,123]})",
+           R"({"format":"meshcore-solo-config","version":2,"melodies":{"1":{"bpm":"bad","notes":"21"}}})",
+           R"({"format":"meshcore-solo-config","version":2,"waypoints":[{"lat":"bad","lon":20,"name":"x"},{"lat":50,"lon":20,"name":null}]})",
+           R"({"format":"meshcore-solo-config","version":2,"routes":[{"name":null,"points":[[50000000,20000000,100],[50000100,20000100,100]]}]})",
+           R"({"format":"meshcore-solo-config","version":2,"routes":[{"name":"BadFlags","flags":true,"points":[[50000000,20000000,100],[50000100,20000100,100]]}]})",
+           R"({"format":"meshcore-solo-config","version":2,"routes":[{"name":"BadPt","points":[["x",20000000,100],[50000100,20000100,100]]}]})",
+           R"({"format":"meshcore-solo-config","version":2,"trails":[{"secs":"bad","points":[[50000000,20000000,1,100,1]]}]})",
+           R"({"format":"meshcore-solo-config","version":2,"trails":[{"secs":10,"points":[["x",20000000,1,100,1]]}]})",
+           R"({"format":"meshcore-solo-config","version":2,"wifi":[{"ssid":"S","pass":null}]})",
+           R"({"format":"meshcore-solo-config","version":2,"battery":{"curve":["bad"]}})",
+           R"({"format":"meshcore-solo-config","version":2,"rooms":[{"key":"03414243","pass":null}]})",
+         }) {
+      r = restore(doc, all_parts);
+      EXPECT_GE(r.bad, 1) << doc;
+      EXPECT_EQ(get("msg.1"), "KeepMsg") << doc;
+      EXPECT_NE(get("melody.1").find("212223"), std::string::npos) << doc;
+      EXPECT_EQ(get("ble.name"), "KeepBle") << doc;
+      EXPECT_EQ(get("bot.ch1.channel"), "Family") << doc;
+    }
+
+    ASSERT_TRUE(cli("set ble.name").rfind("> BLE name reset to ", 0) == 0);
+    ASSERT_EQ(cli("set msg.1"), "OK");
+    ASSERT_EQ(cli("set melody.1 120"), "OK");
+    ASSERT_EQ(cli(trigger_before.empty() ? "set bot.dm.trigger" : ("set bot.dm.trigger " + trigger_before).c_str()), "OK");
+    ASSERT_EQ(cli("set scopes none"), "OK");
+
+    // Hashtag channel names starting with #text/#list/#pick restore cleanly
+    // (only exact legacy markers like #text:31 / #list / #pick are skipped), and malformed
+    // JSON number tokens like "-" fail cleanly in Value::num() / waypoints.
+    {
+      Frame hch(2 + 32 + 16, 0);
+      hch[0] = 32; hch[1] = 2;
+      strcpy((char*)&hch[2], "#texting");
+      memset(&hch[34], 0x77, 16);
+      ASSERT_EQ(ask(hch), Frame{ RESP_OK });
+      ASSERT_EQ(cli("set bot.dm.trigger !orig2"), "OK");
+      r = restore(R"({"format":"meshcore-solo-config","version":2,"settings":{"bot.ch1.channel":"#texting","bot.dm.trigger":"#text me"}})");
+      EXPECT_EQ(r.bad, 0);
+      EXPECT_EQ(get("bot.ch1.channel"), "#texting");
+      EXPECT_EQ(get("bot.dm.trigger"), "#text me");
+      r = restore(R"({"format":"meshcore-solo-config","version":2,"settings":{"bot.ch1.channel":"#pick","bot.dm.trigger":"#text:31"}})");
+      EXPECT_EQ(r.bad, 0);
+      EXPECT_EQ(get("bot.ch1.channel"), "#texting");
+      EXPECT_EQ(get("bot.dm.trigger"), "#text me");
+      const char* bad_num = R"({"v":-})";
+      EXPECT_DOUBLE_EQ(jsonr::parse(bad_num, strlen(bad_num))["v"].num(999.0), 999.0);
+      r = restore(R"({"format":"meshcore-solo-config","version":2,"waypoints":[{"lat":-,"lon":20,"name":"BadNum"}]})");
+      EXPECT_GE(r.bad, 1);
+
+      // SettingsCli / MyMeshCli / MyMeshBackup reject NaN, Inf, overflow,
+      // non-integer, and malformed numeric tokens without float-cast-overflow UB.
+      const std::string saved_batt = get("batt.shutdown");
+      const std::string saved_off = get("display.off");
+      const std::string saved_tx = get("tx");
+      const std::string saved_agc = get("agc.reset.interval");
+      const std::string saved_txd = get("txdelay");
+      const std::string saved_dtxd = get("direct.txdelay");
+      const std::string saved_lat = get("lat");
+      const std::string saved_lon = get("lon");
+      ASSERT_EQ(cli("set tx 14"), "OK");
+      ASSERT_EQ(cli("set agc.reset.interval 40").rfind("OK", 0), 0u);
+      ASSERT_EQ(cli("set txdelay 1.5"), "OK");
+      ASSERT_EQ(cli("set direct.txdelay 0.75"), "OK");
+      ASSERT_EQ(cli("set melody.1 90 21"), "OK");
+      for (const char* bad_cmd : {
+             "set batt.shutdown nan",
+             "set batt.shutdown inf",
+             "set display.off 1e30",
+             "set display.off nan s",
+             "set map.view nan",
+             "set lat nan",
+             "set lon inf",
+             "set radio.preset1 Bad,nan,250,11,5",
+             "set tx 14junk",
+             "set txdelay -",
+             "set direct.txdelay nan",
+             "set agc.reset.interval 1e400",
+             "set agc.reset.interval 9999",
+             "set rxdelay nan",
+             "set dutycycle 10junk",
+             "set int.thresh -5",
+             "set int.thresh 999",
+             "set int.thresh 999999999999999999999",
+             "set path.hash.mode 1x",
+             "set multi.acks 9",
+           }) {
+        EXPECT_NE(cli(bad_cmd).rfind("OK", 0), 0u) << bad_cmd;
+      }
+      EXPECT_EQ(get("batt.shutdown"), saved_batt);
+      EXPECT_EQ(get("display.off"), saved_off);
+      EXPECT_EQ(get("tx"), "14");
+      EXPECT_EQ(get("agc.reset.interval"), "40");
+      EXPECT_EQ(get("txdelay"), "1.5");
+      EXPECT_EQ(get("direct.txdelay"), "0.75");
+      EXPECT_EQ(get("lat"), saved_lat);
+      EXPECT_EQ(get("lon"), saved_lon);
+
+      for (const char* bad_num_doc : {
+             R"({"format":"meshcore-solo-config","version":2,"settings":{"display.off":1e30,"batt.shutdown":"nan","map.view":"nan"}})",
+             R"({"format":"meshcore-solo-config","version":2,"settings":{"bot.dm.trigger":1e400}})",
+             R"({"format":"meshcore-solo-config","version":2,"radio":{"tx":1e400,"agc_reset":1e400,"txdelay":-,"direct_txdelay":-}})",
+             R"({"format":"meshcore-solo-config","version":2,"radio":{"tx":14.6,"freq":868.5,"bw":125,"sf":10.6,"cr":5.4}})",
+             R"({"format":"meshcore-solo-config","version":2,"melodies":{"1":{"bpm":1e400,"notes":"22"}}})",
+             R"({"format":"meshcore-solo-config","version":2,"melodies":{"1":{"bpm":120.4,"notes":"22"}}})",
+             R"({"format":"meshcore-solo-config","version":2,"routes":[{"name":"BadFlags","flags":1e400,"points":[[50000000,20000000,100],[50000100,20000100,100]]}]})",
+             R"({"format":"meshcore-solo-config","version":2,"routes":[{"name":"BadEle","flags":0,"points":[[50000000,20000000,100000],[50000100,20000100,100]]}]})",
+             R"({"format":"meshcore-solo-config","version":2,"routes":[{"name":"InfEle","flags":0,"points":[[50000000,20000000,100],[50000100,20000100,1e400]]}]})",
+             R"({"format":"meshcore-solo-config","version":2,"trails":[{"secs":1e400,"points":[[50000000,20000000,1,200,1]]}]})",
+             R"({"format":"meshcore-solo-config","version":2,"trails":[{"secs":-10,"points":[[50000000,20000000,1,200,1]]}]})",
+             R"({"format":"meshcore-solo-config","version":2,"trails":[{"secs":10,"points":[[50000000,20000000,1,100000,1]]}]})",
+             R"({"format":"meshcore-solo-config","version":2,"trails":[{"secs":10,"points":[[50000000,20000000,-1,200,1]]}]})",
+             R"({"format":"meshcore-solo-config","version":2,"trails":[{"secs":10,"points":[[50000000,20000000,1700000000.6,200,1]]}]})",
+             R"({"format":"meshcore-solo-config","version":2,"trails":[{"secs":10,"points":[[50000000,20000000,5000000000,200,1]]}]})",
+             R"({"format":"meshcore-solo-config","version":2,"trails":[{"secs":10,"points":[[50000000,20000000,1,200,256]]}]})",
+             R"({"format":"meshcore-solo-config","version":2,"routes":[{"name":"Line1\nLine2","flags":0,"points":[[50000000,20000000,100],[50000100,20000100,100]]}]})",
+             R"({"format":"meshcore-solo-config","version":2,"channels":[{"idx":3,"name":"Fam\nFake","secret":"11111111111111111111111111111111"}]})",
+             R"({"format":"meshcore-solo-config","version":2,"channels":[{"idx":3,"name":"Fam\rFake","secret":"11111111111111111111111111111111"}]})",
+             R"({"format":"meshcore-solo-config","version":2,"home":{"pages":["Messages","Messages","Messages","Messages","Messages","Messages","Messages","Messages","Messages","Messages","Messages","Messages","Messages","Messages","Messages","Messages","Messages","Messages","Messages","Messages","Messages"]}})",
+             R"({"format":"meshcore-solo-config","version":2,"scopes":{"list":[],"channels":{"000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}})",
+             R"({"format":"meshcore-solo-config","version":2,"channels":[{"idx":3,"name":"\uD800bad","secret":"11111111111111111111111111111111"}]})",
+             R"({"format":"meshcore-solo-config","version":2,"settings":{"bot.dm.trigger":"\uDFFFbad"}})",
+           }) {
+        r = restore(bad_num_doc);
+        EXPECT_GE(r.bad, 1) << bad_num_doc;
+        EXPECT_EQ(get("batt.shutdown"), saved_batt) << bad_num_doc;
+        EXPECT_EQ(get("display.off"), saved_off) << bad_num_doc;
+        EXPECT_EQ(get("tx"), "14") << bad_num_doc;
+        EXPECT_EQ(get("agc.reset.interval"), "40") << bad_num_doc;
+        EXPECT_EQ(get("txdelay"), "1.5") << bad_num_doc;
+        EXPECT_EQ(get("direct.txdelay"), "0.75") << bad_num_doc;
+        EXPECT_EQ(get("bot.dm.trigger"), "#text me") << bad_num_doc;
+        EXPECT_EQ(get("melody.1").rfind("90 ", 0), 0u) << bad_num_doc;
+      }
+
+      // Overlong multi-byte UTF-8 channel name (16 x 2B = 32B) must truncate on whole UTF-8 char (30B), never orphan lead byte.
+      {
+        const char* utf8_ch_doc =
+            "{\"format\":\"meshcore-solo-config\",\"version\":2,\"channels\":[{\"idx\":3,\"name\":"
+            "\"\xC4\x85\xC4\x85\xC4\x85\xC4\x85\xC4\x85\xC4\x85\xC4\x85\xC4\x85"
+            "\xC4\x85\xC4\x85\xC4\x85\xC4\x85\xC4\x85\xC4\x85\xC4\x85\xC4\x85\","
+            "\"secret\":\"22222222222222222222222222222222\"}]}";
+        r = restore(utf8_ch_doc);
+        EXPECT_EQ(r.bad, 0);
+        ChannelDetails ch3_u;
+        ASSERT_TRUE(the_mesh.getChannel(3, ch3_u));
+        EXPECT_EQ(strlen(ch3_u.name), 30u);
+        EXPECT_EQ((uint8_t)ch3_u.name[28], 0xC4u);
+        EXPECT_EQ((uint8_t)ch3_u.name[29], 0x85u);
+        Frame clr3(2 + 32 + 16, 0);
+        clr3[0] = 32; clr3[1] = 3;
+        ASSERT_EQ(ask(clr3), Frame{ RESP_OK });
+      }
+      ASSERT_EQ(cli(("set tx " + saved_tx).c_str()), "OK");
+      ASSERT_EQ(cli(("set agc.reset.interval " + saved_agc).c_str()).rfind("OK", 0), 0u);
+      ASSERT_EQ(cli(("set txdelay " + saved_txd).c_str()), "OK");
+      ASSERT_EQ(cli(("set direct.txdelay " + saved_dtxd).c_str()), "OK");
+      ASSERT_EQ(cli("set melody.1 120"), "OK");
+      ASSERT_EQ(cli(trigger_before.empty() ? "set bot.dm.trigger" : ("set bot.dm.trigger " + trigger_before).c_str()), "OK");
+      Frame clr2(2 + 32 + 16, 0);
+      clr2[0] = 32; clr2[1] = 2;
+      ASSERT_EQ(ask(clr2), Frame{ RESP_OK });
+    }
+  }
+
+  ASSERT_EQ(cli("set bot.ch1.channel none"), "OK");
+  Frame clear_ch(2 + 32 + 16, 0);
+  clear_ch[0] = 32; clear_ch[1] = 1;
+  ASSERT_EQ(ask(clear_ch), Frame{ RESP_OK });
 }
 
 FIRMWARE_TEST_MAIN()
