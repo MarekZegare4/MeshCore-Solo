@@ -155,7 +155,6 @@ extern "C" EMSCRIPTEN_KEEPALIVE int sim_buzzer_get_volume() { return s_ui ? (int
 #ifdef PERF_PROF
 #include "LvProf.h"
 #endif
-#include "GlyphCache.h"
 #include <src/widgets/buttonmatrix/lv_buttonmatrix_private.h>   // its keys, for tabsLook() and KeyNav.h
 #include "Widgets.h"
 #include "Options.h"

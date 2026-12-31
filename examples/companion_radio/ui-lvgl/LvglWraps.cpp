@@ -1,6 +1,9 @@
-#pragma once
-// Text on the L2, drawn with less work per letter (linker wraps, set in
-// [solo_color], platformio.ini; elsewhere LVGL as it is).
+// LVGL functions put in place of its own (linker wraps, -Wl,--wrap in
+// [solo_color], platformio.ini; elsewhere LVGL as it is). In a file of their own:
+// UITask.cpp calls the wrapped ones, and a __wrap_ in the file that calls it is
+// moved by the linker onto a constant (solo/color/check_wraps.py watches it).
+//
+// Text, drawn with less work per letter.
 //
 // Glyphs: the fonts are 4 bits a pixel in flash, which LVGL unpacks to 8 bits
 // into a scratch buffer every time a letter is drawn -- a quarter of a
@@ -18,13 +21,17 @@
 // freed in PSRAM (~20 us a label) though cached glyphs never touch it. The
 // last one is kept for the next.
 //
-// Single-TU fragment: included by ui-lvgl/UITask.cpp only.
+// Style refreshes: ui-lvgl/Widgets.h, styleBatchBegin().
 
 #ifdef ESP32
 #include <esp_heap_caps.h>
+#include <string.h>
+#include <lvgl.h>
 #include <src/misc/lv_text_private.h>
 #include <src/core/lv_global.h>
 #include <src/draw/lv_draw_buf_private.h>
+
+bool ui_style_batch_open();   // Widgets.h
 
 namespace glyphcache {
 
@@ -161,4 +168,10 @@ extern "C" void __wrap_lv_draw_buf_destroy(lv_draw_buf_t* b) {
   }
   __real_lv_draw_buf_destroy(b);
 }
+
+// LVGL switches refreshing off and back on around each object it creates (its
+// theme applied) and deletes, which would end a batch at the first
+// lv_obj_create(): it stays off while one is open.
+extern "C" void __real_lv_obj_enable_style_refresh(bool en);
+extern "C" void __wrap_lv_obj_enable_style_refresh(bool en) { __real_lv_obj_enable_style_refresh(en && !ui_style_batch_open()); }
 #endif

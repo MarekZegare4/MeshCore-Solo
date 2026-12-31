@@ -11,6 +11,8 @@
 //
 // A carrier with nothing on it (the device has its own) is passed over for a
 // while; the device's own clocks and what never() was said of for good.
+#include <string.h>
+#include <algorithm>
 #include "SdrReceiver.h"
 
 namespace sdr {
@@ -93,7 +95,26 @@ public:
   }
   bool changed() { const bool c = _changed; _changed = false; return c; }
   void picture(float* db) const { flat(_db, per(), db); }   // the sweep, dB over what is round it
-  static void flat(const float* in, float per, float* out) { for (int i = 0; i < COLS; i++) out[i] = in[i] - around(in, i, per); }
+  // Each column over the median of what is round it: 40 of them, 50 kHz at the
+  // least. The sorted ones are kept from column to column, one out and one in.
+  static void flat(const float* in, float per, float* out) {
+    int H = (int)(25000 / per);
+    H = H < 20 ? 20 : H > 40 ? 40 : H;
+    float v[81];
+    memcpy(v, in, (2 * H + 1) * sizeof(float));
+    std::sort(v, v + 2 * H + 1);
+    for (int i = 0; i < COLS; i++) {
+      if (i > H && i + H < COLS) {
+        const float old = in[i - H - 1], x = in[i + H];
+        int k = 0;
+        while (k < 2 * H && v[k] != old) k++;
+        for (; k < 2 * H && v[k + 1] < x; k++) v[k] = v[k + 1];
+        for (; k > 0 && v[k - 1] > x; k--) v[k] = v[k - 1];
+        v[k] = x;
+      }
+      out[i] = in[i] - v[H];
+    }
+  }
 
   // Every so often. `db`: a new picture, or null; `open`: the squelch, once
   // the receiver is where it was last sent; `level`: the sound's, 0..1.
@@ -165,31 +186,13 @@ private:
     _skip[k] = { hz, until, forever };
     return true;
   }
-  // The median of what is round a column, 40 of them and 50 kHz at the least.
-  static float around(const float* db, int i, float per) {
-    int H = (int)(25000 / per);
-    if (H < 20) H = 20;
-    if (H > 40) H = 40;
-    const int lo = i - H < 0 ? 0 : i + H >= COLS ? COLS - 2 * H - 1 : i - H;
-    float v[81];
-    int m = 0;
-    for (int n = 0; n <= 2 * H; n++) {
-      const float x = db[lo + n];
-      int k = m++;
-      for (; k > 0 && v[k - 1] > x; k--) v[k] = v[k - 1];
-      v[k] = x;
-    }
-    return v[H];
-  }
   int pick(uint32_t now) {   // the strongest that isn't passed over, -1: none
-    float top = _over, low = 1e9f;
+    float over[COLS], top = _over;
+    picture(over);
     int best = -1;
-    for (float v : _db) if (v < low) low = v;
     for (int i = 0; i < COLS; i++) {
-      if (_db[i] - low < top) continue;   // spares most of them the sorting
-      const float v = _db[i] - around(_db, i, per());
-      if (v < top || skips(_b.lo + (uint32_t)((i + 0.5f) * per()), now)) continue;
-      top = v;
+      if (over[i] < top || skips(_b.lo + (uint32_t)((i + 0.5f) * per()), now)) continue;
+      top = over[i];
       best = i;
     }
     return best;

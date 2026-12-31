@@ -52,7 +52,7 @@ extern "C" lv_result_t __wrap_lv_obj_send_event(lv_obj_t* o, lv_event_code_t c, 
 // labels costs in a full redraw, in CPU cycles, and how much of it is
 // blending letters in; -D PERF_GLYPH_TWICE also times each label drawn a
 // second time straight after, code and data cached. (Lookups, unpacking and
-// line breaks were measured the same way: GlyphCache.h.)
+// line breaks were measured the same way: LvglWraps.cpp.)
 #include <esp_cpu.h>
 #include <src/draw/lv_draw_label_private.h>
 #include <src/draw/sw/blend/lv_draw_sw_blend_private.h>

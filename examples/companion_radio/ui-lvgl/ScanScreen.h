@@ -45,6 +45,9 @@ static const uint32_t DIGIT[] = { 10000000, 1000000, 100000, 10000 };
 static bool s_strip_on = false, s_loaded = false, s_begun = false;
 static uint8_t s_band = 0, s_over = 1, s_gain = 0;
 static uint32_t s_seq = 0;
+#ifdef SOLO_TEST_HOOKS
+static uint32_t s_us = 0, s_us_max = 0, s_us_from = 0;   // scanTick()'s time in the loop ("sdr cost")
+#endif
 static int s_skip = 0;                   // pictures still from before the last tuning
 static Every s_next, s_next_show, s_next_draw;
 static lv_obj_t *s_box = nullptr, *s_big = nullptr, *s_what = nullptr, *s_sig = nullptr, *s_plot = nullptr, *s_state = nullptr, *s_vol = nullptr, *s_row[ROWS][2] = {};
@@ -309,6 +312,7 @@ void UITask::scanTick() {
   const uint32_t now = millis();
   if (!s_begun) { s_begun = true; s_seq = 0; restart(); }
   const sdr::ChannelScan::Phase was = s_scan.phase();
+  const bool unseen = _asleep || options::covered();
   static PSRAM_BSS float db[sdr::Receiver::COLS];
   const uint32_t seq = tuner::s_rx.spectrum(db);
   const float* pic = nullptr;
@@ -320,16 +324,19 @@ void UITask::scanTick() {
   if (pic && s_hand) {
     static bool caught = false;   // him, once: drawing is heard, as noise
     if (!s_scan.heard()) caught = false;
-    if (!caught && s_next_draw.due(600)) {
+    if (!unseen && !caught && s_next_draw.due(600)) {
       sdr::ChannelScan::flat(db, (float)sdr::RATE / sdr::Receiver::COLS, s_strip);
       s_strip_on = true;
       caught = s_scan.heard();
-      if (s_plot && !_asleep) lv_obj_invalidate(s_plot);
+      if (s_plot) lv_obj_invalidate(s_plot);
     }
   } else if (pic && was == sdr::ChannelScan::SWEEP) {
-    s_scan.picture(s_strip);
-    s_strip_on = true;
-    if (s_plot && !_asleep && s_next_draw.due(600)) lv_obj_invalidate(s_plot);   // seldom: drawing is heard, as noise
+    // Seldom: drawing is heard, as noise. And the one it stops at.
+    if (s_scan.phase() != was || (!unseen && s_next_draw.due(600))) {
+      s_scan.picture(s_strip);
+      s_strip_on = true;
+      if (s_plot && !unseen) lv_obj_invalidate(s_plot);
+    }
   }
   tuner::s_hush = !s_hand && !s_scan.heard();   // by hand the squelch does it
   if (s_scan.changed()) retune();

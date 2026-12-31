@@ -162,6 +162,22 @@ TEST(Scan, ADigitAtATime) {
   for (int i = 0; i < 5; i++) hz = ChannelScan::away(AIRBAND, hz, 10000);
   EXPECT_EQ(hz, 124341667u);
 }
+TEST(Scan, OverTheMedianRoundIt) {
+  std::mt19937 rnd{ 3 };
+  std::uniform_int_distribution<int> d(-120, -80);   // whole ones: many alike
+  for (const float per : { 781.0f, 976.0f, 74000.0f }) {
+    const int C = ChannelScan::COLS, H = per < 1000 ? (int)(25000 / per) : 20;
+    float in[ChannelScan::COLS], out[ChannelScan::COLS];
+    for (float& v : in) v = (float)d(rnd);
+    ChannelScan::flat(in, per, out);
+    for (int i = 0; i < C; i++) {
+      const int lo = std::max(0, std::min(i - H, C - 2 * H - 1));
+      std::vector<float> v(in + lo, in + lo + 2 * H + 1);
+      std::nth_element(v.begin(), v.begin() + H, v.end());
+      ASSERT_EQ(out[i], in[i] - v[H]) << per << " " << i;
+    }
+  }
+}
 TEST(Scan, FullOfSkips) {
   ChannelScan s;
   for (int i = 0; i < ChannelScan::SKIPS; i++) EXPECT_TRUE(s.never(446000000 + i * 12500));

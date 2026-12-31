@@ -65,7 +65,18 @@ void UITask::sdrTick() {
 #endif
   if (balloon) { sondeTick(); return; }
   if (aircraft) return;   // airLoop()
-  if (_screen == SCR_SCAN) { scanTick(); return; }
+  if (_screen == SCR_SCAN) {
+#ifdef SOLO_TEST_HOOKS
+    const uint32_t t = micros();
+    scanTick();
+    const uint32_t us = micros() - t;
+    scanview::s_us += us;
+    if (us > scanview::s_us_max) scanview::s_us_max = us;
+#else
+    scanTick();
+#endif
+    return;
+  }
   if (_screen == SCR_USB_RX) { usbRxTick(); return; }
   if (_screen == SCR_FM) {
     using namespace fmview;
@@ -92,7 +103,7 @@ void UITask::sdrTick() {
     if (!_asleep) show();
     return;
   }
-  if (_asleep || !specview::s_next_pic.due(50)) return;
+  if (_asleep || options::covered() || !specview::s_next_pic.due(50)) return;
   using namespace specview;
   const uint32_t seq = s_rx.spectrum(s_db);
   const bool fresh = seq != s_seq;

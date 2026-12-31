@@ -70,7 +70,7 @@ $CONV --bpp 4 --size 28 --no-compress --font "$CACHE/fa.woff" -r "$BIG" \
   --format lvgl --lv-include lvgl.h --lv-font-name ui_icons_28 -o "$HERE/ui_icons_28.c"
 sed -i.bak 's/\.fallback = NULL,/.fallback = \&ui_font_20,/' "$HERE/ui_icons_28.c" && rm "$HERE/ui_icons_28.c.bak"
 # Uncompressed, the bitmaps are static: LVGL may keep a pointer to them, and
-# GlyphCache.h hands it unpacked ones (lv_font_conv 1.5.3 leaves this out).
+# LvglWraps.cpp hands it unpacked ones (lv_font_conv 1.5.3 leaves this out).
 for f in "$HERE"/ui_font_*.c "$HERE"/ui_icons_*.c; do
   perl -0pi -e 's/(\n    \.user_data = NULL,)/\n    .static_bitmap = 1,$1/ unless /static_bitmap/' "$f"
 done

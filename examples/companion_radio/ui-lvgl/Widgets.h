@@ -754,15 +754,9 @@ static void rowsFit(lv_obj_t* root) {
 // switch, global) and the first layout or frame after does it once for
 // every object (styleBatchEnd()): the same steps, each object once.
 static lv_obj_t* s_style_batch = nullptr;
-#ifdef ESP32
-// LVGL switches refreshing off and back on around each object it creates
-// (its theme applied) and deletes, which would end the batch at the first
-// lv_obj_create(): -Wl,--wrap=lv_obj_enable_style_refresh (platformio.ini)
-// keeps it off while a batch is open. (The sim has no wrap: there the batch
-// ends at once and every style set refreshes, as LVGL does by default.)
-extern "C" void __real_lv_obj_enable_style_refresh(bool en);
-extern "C" void __wrap_lv_obj_enable_style_refresh(bool en) { __real_lv_obj_enable_style_refresh(en && !s_style_batch); }
-#endif
+// Kept off while a batch is open by a wrap in LvglWraps.cpp. (The sim has none:
+// there the batch ends at once and every style set refreshes, as LVGL does by default.)
+bool ui_style_batch_open() { return s_style_batch != nullptr; }
 static void styleRefreshTree(lv_obj_t* o) {
   lv_obj_update_layer_type(o);
   lv_obj_update_blur_status(o);

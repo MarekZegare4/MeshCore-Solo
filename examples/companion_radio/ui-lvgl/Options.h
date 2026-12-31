@@ -51,6 +51,9 @@ static bool any() {
   return false;
 }
 static bool isOpen() { return s_sheet != nullptr; }
+// This or the quick panel over the screen: what draws many times a second waits
+// under it, or the panel, drawn again each time, moves in jerks.
+static bool covered() { return s_sheet || s_ui->quickPanelOpen(); }
 static void close() {
   if (!s_sheet) return;
   lvport::deleteLater(s_sheet);   // may be closing from its own row

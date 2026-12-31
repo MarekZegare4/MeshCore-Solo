@@ -117,6 +117,15 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     for (int i = 0; i < s_hit_n && k < n - 12; i++) k += snprintf(reply + k, n - k, "|%lu", (unsigned long)s_hit[i].hz);
     return true;
   }
+  // "sdr cost": "> <what the scanner takes of the loop, in thousandths>,<its longest turn, us>" since the last ask.
+  if (!strcmp(command, "sdr cost")) {
+    using namespace scanview;
+    const uint32_t now = millis();
+    snprintf(reply, n, "> %lu,%lu", (unsigned long)(s_us / LV_MAX(now - s_us_from, 1u)), (unsigned long)s_us_max);
+    s_us = s_us_max = 0;
+    s_us_from = now;
+    return true;
+  }
   // "sdr air": "> <now: 0 FANET, 1 ADS-L, 2 ADS-B>,<ADS-L read>,<FANET read>,<packets>,<error>,<ADS-B read>,<listens to: 0 all in turn>|<id>:<kind>...".
   if (!strcmp(command, "sdr air")) {
     using namespace airview;
@@ -161,6 +170,27 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     }
     snprintf(reply, n, "> %lu,%lu,%lu,%lu|%d,%lu", (unsigned long)s_sent, (unsigned long)s_torn, (unsigned long)(s_sent ? s_send_us / s_sent : 0), (unsigned long)s_over_us, most, (unsigned long)(turns > 1 ? (t1 - t0) / (turns - 1) : 0));
     s_sent = s_torn = s_send_us = s_over_us = 0;
+    return true;
+  }
+#endif
+#if UI_WAKE_BUTTON && UI_TOUCH && !defined(SIM_PLATFORM)
+  // The I2C bus the top button and the touch share: "i2c" asks the expander and the
+  // panel 20 times each, "> <button's failures>,<touch's>"; "i2c touch <n>" and
+  // "i2c wire <n>": n reads of a chip that isn't there first, by the one's driver
+  // or the other's.
+  if (!strncmp(command, "i2c", 3)) {
+    int k = 0;
+    if (sscanf(command, "i2c touch %d", &k) == 1) { uint8_t b; for (; k > 0; k--) lgfx::i2c::transactionRead(0, 0x33, &b, 1, 400000); }
+    else if (sscanf(command, "i2c wire %d", &k) == 1) for (; k > 0; k--) Wire.requestFrom(0x33, 1);
+    int bad = 0, touch = 0;
+    for (int i = 0; i < 20; i++) {
+      Wire.beginTransmission(0x21);
+      Wire.write((uint8_t)0);
+      bad += Wire.endTransmission(false) != 0 || Wire.requestFrom(0x21, 1) != 1;
+      uint8_t reg[2] = { 0x81, 0x40 }, b;
+      touch += !lgfx::i2c::transactionWriteRead(0, 0x5D, reg, 2, &b, 1, 400000).has_value();
+    }
+    snprintf(reply, n, "> %d,%d", bad, touch);
     return true;
   }
 #endif

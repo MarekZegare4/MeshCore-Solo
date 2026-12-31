@@ -493,7 +493,7 @@ void UITask::sondeTick() {
   if (was == sdr::SondeHunt::SWEEP && pic) {
     if (s_hunt.phase() == was) s_hunt.picture(s_strip);
     s_strip_on = true;
-    if (s_plot && s_next_draw.due(900)) lv_obj_invalidate(s_plot);   // seldom: drawing is heard, as noise
+    if (s_plot && !options::covered() && s_next_draw.due(900)) lv_obj_invalidate(s_plot);   // seldom: drawing is heard, as noise
   }
   if (s_hunt.changed()) { retune(); if (s_plot) lv_obj_invalidate(s_plot); }
   if (_asleep) return;

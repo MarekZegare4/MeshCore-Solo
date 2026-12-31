@@ -217,7 +217,7 @@ void UITask::wideTick() {
     s_on = true;
     s_ask_ms = 0;
   }
-  if (!s_held && s_next.due(25)) {
+  if (!s_held && !options::covered() && s_next.due(25)) {
     const uint32_t seq = s_scan.picture(s_db, s_busy, s_quietest);
     if (seq && seq != s_seq) {
       for (int x = 0; x < W; x++) s_env[x] = LV_MAX(s_db[x], s_env[x] - 0.7f);

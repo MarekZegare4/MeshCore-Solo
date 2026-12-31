@@ -185,7 +185,7 @@ loops` counts the passes.
 - **With the screen off LVGL doesn't run,** nor do its timers. Delete an object
   with `lvport::deleteLater()`, not LVGL's own asynchronous delete, and don't
   wait for an LVGL timer with work that must happen.
-- **Drawing speed.** Letters and line breaks are cached (`GlyphCache.h`), fast
+- **Drawing speed.** Letters and line breaks are cached (`LvglWraps.cpp`), fast
   lines have their own code (`FastLine.h`). Measure before and after with
   [`UI_PERF_TEST`](./build-flags.md#tests-only--never-in-a-release).
 - **After a crash** a report is on the card (`CrashLog.h`).
