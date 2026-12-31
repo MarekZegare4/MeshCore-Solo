@@ -217,6 +217,10 @@ so its documentation applies:
 | `iq`, `iq on 100300000`, `iq on 100300000 7`, `iq off`, `iq test` | MeshPager X2, over USB only: the receiver's raw samples to the computer, from 85 to 960 MHz, with a gain of 1 to 13 (`0` by itself); for [`solo radio`](../../tools/README.md#a-radio-on-the-computer), which has to ask at least every 10 seconds |
 | `reboot`, `poweroff` (or `shutdown`) | Restart or turn off |
 
+A contact given remote access can send these over the mesh too,
+except what is the owner's alone: reading a PIN or a password, changing the PINs,
+the lock, Bluetooth, WiFi or a room's password, and reading or sending messages.
+
 Every other setting has a key: `keys` lists the ones this device has, a page
 at a time (`keys 2`, `keys 3` …), and [Settings keys](./settings-keys.md) says
 what each takes and which boards have it. The bot, the repeater, the SOS and

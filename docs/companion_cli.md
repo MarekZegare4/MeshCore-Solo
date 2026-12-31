@@ -471,7 +471,7 @@ Radio parameters are common to all roles and handled by `CommonRadioPrefs`.
 #### Set password
 **Usage:**
 - `set wifi.pwd <value>`
-- `get wifi.pwd`
+- `get wifi.pwd` (Solo: over USB only)
 
 **Parameters:**
 - `value`: password string

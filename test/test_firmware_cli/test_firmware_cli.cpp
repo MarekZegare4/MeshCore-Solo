@@ -1343,7 +1343,9 @@ TEST(CompanionCli, RemoteLoraCliBlocksSecretsAndSensitiveSettings) {
   EXPECT_EQ(remoteCli("set pin 111111"), "Error, only over USB or Bluetooth");
   EXPECT_EQ(cli("get pin"), "> 654321");
 
-  EXPECT_EQ(remoteCli("get room.pw.1"), "Error, over USB only");
+  EXPECT_EQ(remoteCli("get room.pw.1"), "Error, only over USB or Bluetooth");
+  EXPECT_EQ(remoteCli("ab|get room.pw.1"), "ab|Error, only over USB or Bluetooth");   // nor with a prefix
+  EXPECT_EQ(remoteCli("  get pin"), "Error, only over USB or Bluetooth");
   EXPECT_EQ(remoteCli("set room.pw " + room_hex + ",pwned"), "Error, only over USB or Bluetooth");
   EXPECT_EQ(cli("get room.pw.1"), "> " + room_hex + ",topsecret");
 

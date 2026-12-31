@@ -11,6 +11,20 @@
 
 static bool cliOnOff(const char* v) { return strncmp(v, "on", 2) == 0 || strcmp(v, "1") == 0; }
 
+// What a contact with remote access may not do over the mesh: learn a password,
+// or change who gets in (the PIN, the lock) and over what (Bluetooth, WiFi).
+// These are the beginnings of the commands. Reading and writing messages is
+// refused where it is done (ui-core/SettingsCli.h's chatHistory()).
+static bool ownerOnly(const char* command) {
+  static const char* const ONLY[] = {
+    "get pin", "set pin", "get room.pw.", "set room.pw", "set lock", "set bluetooth",
+    "get wifi.pwd", "get wifi.net.", "set wifi",
+  };
+  for (const char* begins : ONLY)
+    if (strncmp(command, begins, strlen(begins)) == 0) return true;
+  return false;
+}
+
 // A command whose save the flash didn't take (full) answers with an error,
 // whatever it had to say: the change is in RAM only.
 bool MyMesh::handleCliCommand(const char* command, char* reply, int n) {
@@ -34,6 +48,7 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
     *reply = 0;
     command += 3;
   }
+  if (cliIsRemote() && ownerOnly(command)) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
   if (_cli_batch) _batch_until = futureMillis(CLI_BATCH_IDLE_MS);
   // "batch on": the sets that follow are saved once, at "batch off" (or
   // CLI_BATCH_IDLE_MS after the last command). For a configurator's backup.
@@ -104,7 +119,6 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
     return true;
   }
   if (strncmp(command, "set pin ", 8) == 0) {
-    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     char* end;
     uint32_t pin = (uint32_t)strtoul(&command[8], &end, 10);
     if (end == &command[8] || *end || (pin != 0 && (pin < 100000 || pin > 999999))) {
@@ -118,7 +132,6 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
     return true;
   }
   if (strcmp(command, "get pin") == 0) {
-    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     if (_prefs.ble_pin) snprintf(reply, n, "> %06lu", (unsigned long)_prefs.ble_pin);
     else snprintf(reply, n, "> 0 (random each start)");
     return true;
@@ -154,14 +167,12 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
 #ifdef ENABLE_WIFI_INTERFACE
   // The app over WiFi (upstream's commands; applied at the next start).
   if (strncmp(command, "set wifi.ssid ", 14) == 0) {
-    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     StrHelper::strncpy(_prefs.wifi_ssid, &command[14], sizeof(_prefs.wifi_ssid));
     savePrefs();
     snprintf(reply, n, "> wifi.ssid is now %s (set wifi.pwd too, then reboot)", _prefs.wifi_ssid);
     return true;
   }
   if (strncmp(command, "set wifi.pwd ", 13) == 0) {
-    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     StrHelper::strncpy(_prefs.wifi_pwd, &command[13], sizeof(_prefs.wifi_pwd));
     savePrefs();
     snprintf(reply, n, "> wifi.pwd updated (reboot to apply)");
@@ -173,7 +184,6 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
     return true;
   }
   if (strcmp(command, "set wifi.clear") == 0) {
-    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     _prefs.wifi_ssid[0] = 0;
     _prefs.wifi_pwd[0] = 0;
     savePrefs();
@@ -185,7 +195,6 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
     return true;
   }
   if (strncmp(command, "set wifi.enabled ", 17) == 0) {
-    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     _prefs.wifi_enabled = atoi(&command[17]) ? 1 : 0;
     savePrefs();
     snprintf(reply, n, "> wifi.enabled is now %d (reboot to apply)", _prefs.wifi_enabled);
@@ -218,7 +227,6 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
     return true;
   }
   if (strncmp(command, "set room.pw ", 12) == 0) {
-    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     uint8_t key[4];
     char hex[9];
     snprintf(hex, sizeof(hex), "%s", &command[12]);
