@@ -720,9 +720,10 @@ static void sdrHints(bool fm, bool balloon, bool scan, bool aircraft) {
   hints(true);
   if (scan) {
     const bool heard = scanview::s_scan.heard();
-    hintSet(0, "OK", !heard ? TR("options") : scanview::s_scan.holding() ? TR("go on") : TR("stay"), heard ? TR("options") : nullptr);
-    if (now / 3000 & 1) hintSet(1, LV_SYMBOL_UP LV_SYMBOL_DOWN, TR("volume"));
-    else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, heard ? TR("next one") : TR("band"));
+    const bool hand = scanview::s_hand, digits = scanview::s_digit >= 0;
+    hintSet(0, "OK", digits ? TR("done") : hand ? TR("set MHz") : !heard ? TR("options") : scanview::s_scan.holding() ? TR("go on") : TR("stay"), heard || hand ? TR("options") : nullptr);
+    if (now / 3000 & 1) hintSet(1, LV_SYMBOL_UP LV_SYMBOL_DOWN, digits ? TR("change") : TR("volume"));
+    else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, digits ? TR("digit") : hand ? TR("channel") : heard ? TR("next one") : TR("band"));
     hintSet(2, LV_SYMBOL_NEW_LINE, TR("back"), TR("home"));
     hintsShow();
     return;
@@ -863,6 +864,9 @@ void UITask::keyReturn() {
   else if (powerMenuOpen()) powerMenuClose();
   else if (sosViewOpen()) sosButton();
   else if (pinReturn() || locked()) return;
+#if HAS_SDR
+  else if (_screen == SCR_SCAN && !quickPanelOpen() && scanview::digitDone()) return;
+#endif
   else if (flashlightOn()) flashlightClose();
   else if (_screen == SCR_HOME && home::s_edit && !quickPanelOpen()) homeEdit(false);
   else if (_screen == SCR_HOME && !_nav_overlay && !quickPanelOpen() && !options::isOpen() && !s_pick_overlay) {

@@ -124,6 +124,44 @@ TEST(Scan, NextHoldAndNever) {
   w.run(2000);
   EXPECT_TRUE(w.scan.heard());
 }
+TEST(Scan, ParkedOnAChannel) {
+  World w;
+  w.air = { { 446043750, 22, between(5000, 9000) }, { 446106250, 30, ALWAYS } };
+  w.scan.park(PMR, 446043750, 0);
+  w.run(4000);
+  EXPECT_FALSE(w.scan.heard()) << "nobody there; the other channel is another's";
+  w.run(3000);
+  EXPECT_TRUE(w.scan.heard());
+  w.run(3000);
+  EXPECT_FALSE(w.scan.heard());
+  w.run(20000);
+  EXPECT_EQ(w.scan.hz(), 446043750u) << "it stays";
+  w.start(PMR);
+  w.run(3000);
+  EXPECT_EQ(w.scan.hz(), 446106250u) << "round the band again";
+}
+TEST(Scan, ChannelsOfABand) {
+  EXPECT_EQ(ChannelScan::channel(PMR, 446006250, 1), 446018750u);
+  EXPECT_EQ(ChannelScan::channel(PMR, 446006250, -1), 446193750u) << "16, round the end";
+  EXPECT_EQ(ChannelScan::channel(PMR, 446193750, 1), 446006250u);
+  uint32_t hz = AIRBAND.first;
+  for (int i = 0; i < 2280; i++) { hz = ChannelScan::channel(AIRBAND, hz, 1); ASSERT_LE(hz, AIRBAND.hi); }
+  EXPECT_EQ(hz, AIRBAND.hi) << "no rounding adds up";
+}
+TEST(Scan, ADigitAtATime) {
+  const ChannelScan::Band sea = { 156000000, 162050000, 156000000, 25000, NFM };
+  EXPECT_EQ(ChannelScan::away(sea, 156800000, 1000000), 157800000u);
+  EXPECT_EQ(ChannelScan::away(sea, 156800000, -100000), 156700000u);
+  EXPECT_EQ(ChannelScan::away(sea, 156800000, 10000), 156825000u) << "less than a channel is the next one";
+  EXPECT_EQ(ChannelScan::away(sea, 156800000, -10000), 156775000u);
+  EXPECT_EQ(ChannelScan::away(sea, 156800000, -1000000), 156000000u) << "the end at most";
+  EXPECT_EQ(ChannelScan::away(sea, 161500000, 1000000), 162050000u);
+  uint32_t hz = AIRBAND.first;
+  for (int d : { 1, 1, 1, 1, 1, 1 }) hz = ChannelScan::away(AIRBAND, hz, d * 1000000);
+  for (int i = 0; i < 3; i++) hz = ChannelScan::away(AIRBAND, hz, 100000);
+  for (int i = 0; i < 5; i++) hz = ChannelScan::away(AIRBAND, hz, 10000);
+  EXPECT_EQ(hz, 124341667u);
+}
 TEST(Scan, FullOfSkips) {
   ChannelScan s;
   for (int i = 0; i < ChannelScan::SKIPS; i++) EXPECT_TRUE(s.never(446000000 + i * 12500));

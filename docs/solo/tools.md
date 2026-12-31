@@ -372,14 +372,17 @@ plays on if you are listening; otherwise the mesh gets its radio back until the
 screen is on again, and the Spectrum goes on where it was.
 
 **Scanner** goes round a band and stops where somebody talks: PMR446, 2 m and
-70 cm amateur, marine, air (AM), LPD433, or what the Spectrum shows. It stays
+70 cm amateur, marine, air (AM) or LPD433. It stays
 while he talks and 2.5 seconds after, for an answer. The band as it is on the
 air is in the middle, who was heard last under it. With nobody heard, Left /
 Right changes the band; with somebody, it goes on to the next, and OK stays
 there till pressed again. Up / Down is the volume. OK held: never stop on this
 one (kept over a restart, up to 24), the squelch (how much over the noise it
 stops at), gain and the sleep timer. A carrier with nobody on it is left after
-five seconds. It goes on with the screen off. Digital voice (DMR, TETRA)
+five seconds. OK held › **Tuning** › **By hand** stays on one channel instead:
+Left / Right the channel, held it runs on, and it is heard when somebody talks
+there. OK there sets the frequency by its digits: Left / Right which one,
+Up / Down changes it, OK when done. It goes on with the screen off. Digital voice (DMR, TETRA)
 isn't decoded.
 
 **Weather balloons** finds and follows the radiosondes the weather services

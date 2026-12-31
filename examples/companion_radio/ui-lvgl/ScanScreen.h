@@ -8,6 +8,11 @@
 // for the next, OK stays there till pressed again. Up and Down are the volume,
 // OK held the rest. It goes on with the screen off, up to the sleep timer.
 //
+// Tuning by hand (an option): it stays on one channel, heard when somebody talks
+// there. Left and Right are the channels, and the picture is what is round it. OK
+// takes the frequency by its digits: Left and Right which one, Up and Down more
+// or less of it, OK or Return done.
+//
 // Single-TU fragment: included by ui-lvgl/UITask.cpp after SondeScreen.h.
 
 #if HAS_SDR
@@ -23,7 +28,6 @@ static const Known BANDS[] = {
   { TRN("Marine"),        { 156000000, 162050000, 156000000, 25000, sdr::NFM } },
   { TRN("Airband"),       { 118000000, 137000000, 118000000, 25000 / 3.0f, sdr::AM } },
   { TRN("LPD433"),        { 433050000, 434800000, 433075000, 25000, sdr::NFM } },
-  { TRN("As in Spectrum"), {} },
 };
 static const int BAND_N = sizeof(BANDS) / sizeof(BANDS[0]);
 static const uint8_t OVER[] = { 8, 12, 18 };
@@ -34,6 +38,10 @@ static PSRAM_BSS Hit s_hit[HITS];        // the last first, each frequency once
 static int s_hit_n = 0;
 static PSRAM_BSS sdr::ChannelScan s_scan;
 static PSRAM_BSS float s_strip[sdr::Receiver::COLS];
+static bool s_hand = false, s_hand_new = false;   // tuned by hand; the channel not kept yet
+static uint32_t s_hand_hz = 0;
+static int8_t s_digit = -1;              // the one being changed, of DIGIT; -1: none
+static const uint32_t DIGIT[] = { 10000000, 1000000, 100000, 10000 };
 static bool s_strip_on = false, s_loaded = false, s_begun = false;
 static uint8_t s_band = 0, s_over = 1, s_gain = 0;
 static uint32_t s_seq = 0;
@@ -41,12 +49,7 @@ static int s_skip = 0;                   // pictures still from before the last 
 static Every s_next, s_next_show, s_next_draw;
 static lv_obj_t *s_box = nullptr, *s_big = nullptr, *s_what = nullptr, *s_sig = nullptr, *s_plot = nullptr, *s_state = nullptr, *s_vol = nullptr, *s_row[ROWS][2] = {};
 
-static sdr::ChannelScan::Band band() {
-  if (BANDS[s_band].band.hi) return BANDS[s_band].band;
-  specview::load();
-  const uint32_t half = LV_MAX(specview::SPANS[specview::s_span], 1000000u) / 2, mid = LV_CLAMP(sdr::MIN_HZ + half, specview::s_hz, sdr::MAX_HZ - half);
-  return { mid - half, mid + half, specview::s_hz, (float)specview::STEPS[specview::s_step], specview::s_mode == sdr::AM ? sdr::AM : sdr::NFM };
-}
+static const sdr::ChannelScan::Band& band() { return BANDS[s_band].band; }
 static sdr::Config config() {
   sdr::Config c = s_scan.config();
   c.gain = s_gain;
@@ -57,9 +60,18 @@ static void retune() {
   if (tuner::s_on) tuner::s_rx.set(tuner::s_cfg);
   s_skip = s_scan.phase() == sdr::ChannelScan::SWEEP ? 1 : 2;
 }
+// The digits worth changing on this band: a narrow one has the same MHz all over.
+static int firstDigit() {
+  const uint32_t w = BANDS[s_band].band.hi - BANDS[s_band].band.lo;
+  return w > 10000000 ? 0 : w > 1000000 ? 1 : 2;
+}
 static void restart() {
   s_strip_on = false;
-  s_scan.begin(band(), millis());
+  if (s_hand) {
+    const auto& b = band();
+    s_hand_hz = s_hand_hz < b.lo || s_hand_hz > b.hi ? b.first : sdr::ChannelScan::channel(b, s_hand_hz, 0);
+    s_scan.park(b, s_hand_hz, millis());
+  } else s_scan.begin(band(), millis());
   s_scan.changed();
   retune();
 }
@@ -77,6 +89,15 @@ static void load() {
     while (*p == ',') { const unsigned long hz = strtoul(p + 1, &p, 10); if (hz) s_scan.never(hz); }
   }
   s_scan.threshold(OVER[s_over]);
+  lvport::nvs::getStr("mc_sdr", "hand", t, sizeof(t));   // "0 or 1,Hz"
+  s_hand = t[0] == '1';
+  if (t[0] && t[1] == ',') s_hand_hz = strtoul(t + 2, nullptr, 10);
+}
+static void saveHand() {
+  char t[20];
+  snprintf(t, sizeof(t), "%d,%lu", s_hand, (unsigned long)s_hand_hz);
+  lvport::nvs::putStr("mc_sdr", "hand", t);
+  s_hand_new = false;
 }
 static void save() {
   char t[300];
@@ -107,14 +128,22 @@ static void show() {
   if (!s_big) return;
   char a[24], b[24];
   const uint32_t now = millis();
-  const bool heard = s_scan.heard();
-  if (heard) setText(s_big, tuner::fmtMhz(a, sizeof(a), s_scan.hz(), 3));
+  const bool heard = s_scan.heard(), one = heard || s_hand;
+  tuner::fmtMhz(a, sizeof(a), s_scan.hz(), 3);
+  const char* dot = strchr(a, '.');
+  if (s_hand && s_digit >= 0 && dot) {
+    static const int8_t FROM_DOT[] = { -2, -1, 1, 2 };
+    const int at = (int)(dot - a) + FROM_DOT[s_digit];
+    char t[48];
+    snprintf(t, sizeof(t), "%.*s#%06lX %c#%s", at, a, (unsigned long)theme::ACCENT, a[at], a + at + 1);
+    setText(s_big, t);
+  } else if (one) setText(s_big, a);
   else { const auto& d = s_scan.band(); setTextFmt(s_big, "%s-%s", tuner::fmtMhz(a, sizeof(a), d.lo, -1), tuner::fmtMhz(b, sizeof(b), d.hi, -1)); }
-  setTextColor(s_big, heard ? theme::TEXT : theme::TEXT_MUTED);
-  setText(s_what, heard ? channel(a, sizeof(a), s_scan.hz()) : "");
-  if (heard) setTextFmt(s_sig, "%d dB", (int)(tuner::s_rx.snr() + 0.5f)); else setText(s_sig, "");
+  setTextColor(s_big, one ? theme::TEXT : theme::TEXT_MUTED);
+  setText(s_what, one ? channel(a, sizeof(a), s_scan.hz()) : "");
+  if (one) setTextFmt(s_sig, "%d dB", (int)(tuner::s_rx.snr() + 0.5f)); else setText(s_sig, "");
   if (tuner::on() && tuner::s_rx.state() == sdr::FAILED) setText(s_state, TR("The receiver doesn't answer"));
-  else setText(s_state, !tuner::on() ? "" : !heard ? TR("Listening") : s_scan.holding() ? TR("Staying here") : TR("On the air"));
+  else setText(s_state, !tuner::on() ? "" : !heard ? TR("Listening") : s_scan.holding() && !s_hand ? TR("Staying here") : TR("Somebody talks"));
   setTextColor(s_state, heard ? theme::ACCENT : theme::TEXT_MUTED);
   if (tuner::s_muted || !tuner::s_vol) setText(s_vol, UI_SYMBOL_MUTE);
   else setTextFmt(s_vol, LV_SYMBOL_VOLUME_MAX " %d", tuner::s_vol);
@@ -132,11 +161,41 @@ static void show() {
 static void setBand(int i) {
   s_band = (uint8_t)((i + BAND_N) % BAND_N);
   tuner::s_key_ms = millis();
+  s_digit = -1;
   save();
   restart();
   s_ui->showScan();
 }
 static void onBand(lv_event_t* e) { setBand(choiceSelected(lv_event_get_target_obj(e))); }
+static void onTuning(lv_event_t* e) {
+  s_hand = choiceSelected(lv_event_get_target_obj(e)) == 1;
+  s_digit = -1;
+  if (s_hand) {   // where somebody is or was heard
+    const auto& b = band();
+    if (s_scan.heard()) s_hand_hz = s_scan.hz();
+    else if (s_hit_n && s_hit[0].hz >= b.lo && s_hit[0].hz <= b.hi) s_hand_hz = s_hit[0].hz;
+  }
+  saveHand();
+  restart();
+  s_ui->showScan();
+}
+static void handTo(uint32_t hz) {
+  if (hz == s_hand_hz) return;   // the band's end
+  s_hand_hz = hz;
+  s_hand_new = true;
+  restart();
+  if (s_plot) lv_obj_invalidate(s_plot);
+  show();
+}
+static void step(int by) { handTo(sdr::ChannelScan::channel(band(), s_hand_hz, by)); }
+static void more(int dir) { handTo(sdr::ChannelScan::away(band(), s_hand_hz, dir * (int32_t)DIGIT[s_digit])); }
+static void digit(int dir) { s_digit = (int8_t)LV_CLAMP(firstDigit(), s_digit + dir, 3); show(); }
+static bool digitDone() {
+  if (s_digit < 0) return false;
+  s_digit = -1;
+  show();
+  return true;
+}
 static void onOver(lv_event_t* e) {
   s_over = (uint8_t)LV_CLAMP(0, choiceSelected(lv_event_get_target_obj(e)), 2);
   s_scan.threshold(OVER[s_over]);
@@ -179,6 +238,7 @@ void UITask::showScan() {
     tuner::ask(config());
   }
   s_big = nullptr;
+  s_digit = -1;
   lv_obj_t* body = newScreen(i18n::tr(BANDS[s_band].name), true);
   lv_obj_set_scrollable(body, false);
   lv_obj_set_flex_align(body, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -188,8 +248,11 @@ void UITask::showScan() {
   int k = 0;
   for (int i = 0; i < BAND_N; i++) { textfit::fmt(bands + k, sizeof(bands) - k, "%s%s", i ? "\n" : "", i18n::tr(BANDS[i].name)); k = (int)strlen(bands); }
   sdrOption(body, bands, s_band, TR("Band"), onBand);
-  headerButton(_header, i18n::Join(LV_SYMBOL_CLOSE " ", TR("Never stop on this one")), onNever, 0, NULL);
-  if (s_scan.skipped()) {
+  static PSRAM_BSS char tuning[64];
+  textfit::fmt(tuning, sizeof(tuning), "%s\n%s", TR("Automatic"), TR("By hand"));
+  sdrOption(body, tuning, s_hand, TR("Tuning"), onTuning);
+  if (!s_hand) headerButton(_header, i18n::Join(LV_SYMBOL_CLOSE " ", TR("Never stop on this one")), onNever, 0, NULL);
+  if (!s_hand && s_scan.skipped()) {
     char t[48];
     textfit::fmt(t, sizeof(t), TR("Forget those left out (%d)"), s_scan.skipped());
     headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", t), onForget, 0, NULL);
@@ -206,6 +269,7 @@ void UITask::showScan() {
   };
   lv_obj_t* r = line();
   s_big = label(r, "", THEME_FONT_CLOCK, theme::TEXT);
+  lv_label_set_recolor(s_big, true);   // the digit being changed
   lv_obj_t* side = flexBox(r, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(side, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_row(side, 0, 0);
@@ -217,8 +281,9 @@ void UITask::showScan() {
   lv_obj_set_width(s_plot, LV_PCT(100));
   lv_obj_set_flex_grow(s_plot, 1);
   lv_obj_add_event_cb(s_plot, [](lv_event_t* e) {
-    const auto& b = s_scan.band();
-    sdrStrip(e, s_strip_on ? s_strip : nullptr, b.lo, b.hi, s_scan.hz());
+    uint32_t lo = s_scan.band().lo, hi = s_scan.band().hi;
+    if (s_hand) { lo = s_scan.hz() - sdr::RATE / 2; hi = lo + sdr::RATE; }
+    sdrStrip(e, s_strip_on ? s_strip : nullptr, lo, hi, s_scan.hz());
   }, LV_EVENT_DRAW_MAIN, NULL);
   for (auto& w : s_row) {
     r = line();
@@ -251,12 +316,22 @@ void UITask::scanTick() {
   const bool heard = s_scan.heard();
   s_scan.tick(now, pic, !s_skip && tuner::s_rx.open(), tuner::s_rx.level());
   if (s_scan.heard()) { if (!heard) hit(s_scan.hz(), now); else if (tuner::s_rx.open()) s_hit[0].ms = now; }
-  if (was == sdr::ChannelScan::SWEEP && pic) {
+  if (s_hand_new && now - tuner::s_key_ms > 3000) saveHand();
+  if (pic && s_hand) {
+    static bool caught = false;   // him, once: drawing is heard, as noise
+    if (!s_scan.heard()) caught = false;
+    if (!caught && s_next_draw.due(600)) {
+      sdr::ChannelScan::flat(db, (float)sdr::RATE / sdr::Receiver::COLS, s_strip);
+      s_strip_on = true;
+      caught = s_scan.heard();
+      if (s_plot && !_asleep) lv_obj_invalidate(s_plot);
+    }
+  } else if (pic && was == sdr::ChannelScan::SWEEP) {
     s_scan.picture(s_strip);
     s_strip_on = true;
     if (s_plot && !_asleep && s_next_draw.due(600)) lv_obj_invalidate(s_plot);   // seldom: drawing is heard, as noise
   }
-  tuner::s_hush = !s_scan.heard();
+  tuner::s_hush = !s_hand && !s_scan.heard();   // by hand the squelch does it
   if (s_scan.changed()) retune();
   if (_asleep) return;
   if (heard != s_scan.heard()) { if (s_plot) lv_obj_invalidate(s_plot); show(); }
@@ -267,6 +342,7 @@ void UITask::scanKey(uint8_t key) {   // an arrow, or OK let go
   using namespace scanview;
   const uint32_t now = millis();
   const bool heard = s_scan.heard();
+  if (s_hand) { if (!digitDone()) { s_digit = (int8_t)LV_MAX(firstDigit(), 1); show(); } return; }   // the arrows: SdrTick.h
   if (key & (PAD_LEFT | PAD_RIGHT)) {
     if (!heard) { setBand(s_band + (key & PAD_RIGHT ? 1 : -1)); return; }
     s_scan.next(now);

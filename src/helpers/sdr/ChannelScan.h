@@ -6,6 +6,9 @@
 //   LOOK    just where it is, on the band's channels
 //   HEAR    listened to while it lasts and a little after, then on
 //
+// Or parked on one channel, by hand: it stays there, heard while the squelch is
+// open.
+//
 // A carrier with nothing on it (the device has its own) is passed over for a
 // while; the device's own clocks and what never() was said of for good.
 #include "SdrReceiver.h"
@@ -26,7 +29,7 @@ public:
 
   void begin(const Band& b, uint32_t now) {
     _b = b;
-    _hold = false;
+    _hold = _parked = false;
     int n = 0;
     for (int i = 0; i < _skip_n; i++) if (_skip[i].forever) _skip[n++] = _skip[i];
     _skip_n = n;
@@ -34,6 +37,37 @@ public:
   }
   // What a signal has to be over the noise, dB.
   void threshold(uint8_t db) { _over = db; if (_phase == HEAR) _changed = true; }
+
+  // Tuned by hand: no going round until begin().
+  void park(const Band& b, uint32_t hz, uint32_t now) {
+    _b = b;
+    _hz = hz;
+    _phase = HEAR;
+    _hold = _parked = true;
+    _opened = _spoke = false;
+    _last = now;
+    fresh(now);
+  }
+  bool parked() const { return _parked; }
+  // Channel k's middle. A step is whole Hz or thirds of it (8.33 kHz), which a
+  // float has not quite: a thousand of them were a Hz short.
+  static uint32_t channelAt(const Band& b, int k) { return (uint32_t)(b.first + ((int64_t)k * lround(b.step * 3) + 1) / 3); }
+  // The band's channel `by` away from hz, round the band's ends.
+  static uint32_t channel(const Band& b, uint32_t hz, int by) {
+    const int n = (int)(((float)(b.hi - b.first)) / b.step + 0.01f) + 1;
+    const int k = (int)lround(((double)hz - b.first) / b.step) + by;
+    return channelAt(b, ((k % n) + n) % n);
+  }
+
+  // The channel nearest to `by` Hz away, another one at least, the band's ends at most.
+  static uint32_t away(const Band& b, uint32_t hz, int32_t by) {
+    const int n = (int)(((float)(b.hi - b.first)) / b.step + 0.01f) + 1;
+    const int was = (int)lround(((double)hz - b.first) / b.step);
+    int k = (int)lround(((double)hz + by - b.first) / b.step);
+    if (k == was) k += by > 0 ? 1 : -1;
+    k = k < 0 ? 0 : k >= n ? n - 1 : k;
+    return channelAt(b, k);
+  }
 
   Phase phase() const { return _phase; }
   uint32_t hz() const { return _phase == SWEEP ? 0 : _hz; }
@@ -58,7 +92,8 @@ public:
     return c;
   }
   bool changed() { const bool c = _changed; _changed = false; return c; }
-  void picture(float* db) const { for (int i = 0; i < COLS; i++) db[i] = _db[i] - around(_db, i); }   // the sweep, dB over what is round it
+  void picture(float* db) const { flat(_db, per(), db); }   // the sweep, dB over what is round it
+  static void flat(const float* in, float per, float* out) { for (int i = 0; i < COLS; i++) out[i] = in[i] - around(in, i, per); }
 
   // Every so often. `db`: a new picture, or null; `open`: the squelch, once
   // the receiver is where it was last sent; `level`: the sound's, 0..1.
@@ -96,7 +131,7 @@ public:
           if (!_opened) { _opened = true; _quiet = now; }
           _last = now;
           if (level > 0.02f) { _spoke = true; _quiet = now; }
-        }
+        } else if (_parked && now - _last > 500) _opened = false;
         if (_hold) return;
         if (!_opened && now - _from > 900) { pass(_hz, now + 5000, false); sweep(now); }
         else if (_opened && !_spoke && now - _quiet > BARE_MS) { pass(_hz, now + 120000, false); sweep(now); }
@@ -131,8 +166,8 @@ private:
     return true;
   }
   // The median of what is round a column, 40 of them and 50 kHz at the least.
-  float around(const float* db, int i) const {
-    int H = (int)(25000 / per());
+  static float around(const float* db, int i, float per) {
+    int H = (int)(25000 / per);
     if (H < 20) H = 20;
     if (H > 40) H = 40;
     const int lo = i - H < 0 ? 0 : i + H >= COLS ? COLS - 2 * H - 1 : i - H;
@@ -152,7 +187,7 @@ private:
     for (float v : _db) if (v < low) low = v;
     for (int i = 0; i < COLS; i++) {
       if (_db[i] - low < top) continue;   // spares most of them the sorting
-      const float v = _db[i] - around(_db, i);
+      const float v = _db[i] - around(_db, i, per());
       if (v < top || skips(_b.lo + (uint32_t)((i + 0.5f) * per()), now)) continue;
       top = v;
       best = i;
@@ -180,7 +215,7 @@ private:
       s += e * (i + 0.5 - mid);
     }
     const double f = _hz + s / p * per;
-    if (_b.step > 0) _hz = (uint32_t)lround(_b.first + lround((f - _b.first) / _b.step) * (double)_b.step);
+    if (_b.step > 0) _hz = channelAt(_b, (int)lround((f - _b.first) / _b.step));
     else _hz = (uint32_t)lround(f / 1000) * 1000;
     return true;
   }
@@ -192,7 +227,7 @@ private:
   int _skip_n = 0, _pics = 0;
   uint8_t _over = 12;
   float _db[COLS] = {}, _was[COLS] = {};
-  bool _changed = false, _quick = false, _opened = false, _spoke = false, _hold = false;
+  bool _changed = false, _quick = false, _opened = false, _spoke = false, _hold = false, _parked = false;
 };
 
 }  // namespace sdr

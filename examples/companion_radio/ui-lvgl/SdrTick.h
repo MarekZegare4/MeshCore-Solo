@@ -137,8 +137,10 @@ void UITask::sdrKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
   if (aircraft) { if (const uint8_t k = down & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) airKey(k); return; }
   const uint8_t a = held & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT);
   if (!a || (held & PAD_OK) || (a & (a - 1))) return;
-  if (scan && (a & (PAD_LEFT | PAD_RIGHT))) { if (down & a) scanKey(a); return; }
+  if (scan && !scanview::s_hand && (a & (PAD_LEFT | PAD_RIGHT))) { if (down & a) scanKey(a); return; }
   const bool side = a & (PAD_LEFT | PAD_RIGHT), first = down & a;
+  const bool digits = scan && scanview::s_digit >= 0;
+  if (digits && side) { if (first) scanview::digit(a & PAD_RIGHT ? 1 : -1); return; }
   if (first) since = step_ms = now;
   else {
     if (now - since < 400) return;
@@ -148,13 +150,15 @@ void UITask::sdrKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
   }
   if (side) {
     const int dir = a & PAD_RIGHT ? 1 : -1;
-    if (!fm) specview::tune(specview::s_hz + dir * (int32_t)specview::stepHz());
+    if (scan) scanview::step(now - since > 2500 ? dir * 5 : dir);
+    else if (!fm) specview::tune(specview::s_hz + dir * (int32_t)specview::stepHz());
     else if (fmview::s_scanning) return;
     else if (first || !s_st_n) fmview::tune(fmview::s_hz + dir * (int32_t)fmview::STEP);
     else fmview::station(dir);
     return;
   }
   const int dir = a & PAD_UP ? 1 : -1;
+  if (digits) { scanview::more(dir); return; }
   if (!fm && !scan) { specview::setSpan(specview::s_span - dir); return; }
   s_vol = (uint8_t)LV_CLAMP(0, s_vol + dir, VOL_MAX);
   s_muted = false;

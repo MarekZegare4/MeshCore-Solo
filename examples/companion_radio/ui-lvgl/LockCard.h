@@ -137,7 +137,7 @@ bool UITask::lockCardNow(void* out) {
     using namespace scanview;
     w.icon = UI_SYMBOL_DISH;
     w.live = s_scan.heard();
-    const uint32_t hz = w.live ? s_scan.hz() : s_hit_n ? s_hit[0].hz : 0;
+    const uint32_t hz = w.live || s_hand ? s_scan.hz() : s_hit_n ? s_hit[0].hz : 0;
     if (!hz) {
       const auto& d = s_scan.band();
       snprintf(w.main, sizeof(w.main), "%s-%s MHz", tuner::fmtMhz(a, sizeof(a), d.lo, -1), tuner::fmtMhz(b, sizeof(b), d.hi, -1));
@@ -145,7 +145,8 @@ bool UITask::lockCardNow(void* out) {
     } else {
       channel(b, sizeof(b), hz);
       textfit::fmt(w.main, sizeof(w.main), "%s%s%s", tuner::fmtMhz(a, sizeof(a), hz, 3), b[0] ? "  " : " MHz", b);
-      if (w.live) textfit::copy(w.sub, sizeof(w.sub), TR("On the air"));
+      if (w.live) textfit::copy(w.sub, sizeof(w.sub), TR("Somebody talks"));
+      else if (s_hand) textfit::copy(w.sub, sizeof(w.sub), TR("Listening"));
       else {
         const uint32_t quiet = now - s_hit[0].ms;
         chart::ago(quiet / 60000, b, sizeof(b));
