@@ -861,13 +861,6 @@ double UITask::mapCenterBias() const {
   return mapBottomH() / 2.0 / mapview::TILE_PX;
 }
 
-// The bar along the map's bottom edge: the target's (Navigation map, while
-// there is one) or the route pick's.
-int UITask::mapBottomH() const {
-  if (_route_pick || _route_show) return navmap::BAR_H;
-  return _nav_bar && !lv_obj_is_hidden(_nav_bar) ? navmap::BAR_H : 0;
-}
-
 // The controls along the bottom edge, clear of that bar.
 void UITask::mapPlaceBottom() {
   const int bottom = mapBottomH();
@@ -1241,7 +1234,7 @@ void UITask::layoutMap() {
     lv_obj_set_hidden(mapview::s_ahead, true);
   }
   followShown(_map_center_btn, _map_follow);
-  if (keysUi()) lv_obj_set_hidden(mapview::s_north, mapFramed() || !mapview::turn::s_want);
+  if (keysUi()) lv_obj_set_hidden(mapview::s_north, mapFramed() || mapWheelOpen() || !mapview::turn::s_want);
   layoutMapMarks(left, top, w, h);
   layoutNav();
 

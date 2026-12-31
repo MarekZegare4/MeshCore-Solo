@@ -90,6 +90,7 @@ static void go() {
   lv_anim_set_duration(&a, 3600000);   // starting over leaves a frame out
   lv_anim_set_path_cb(&a, [](const lv_anim_t*) -> int32_t { static int32_t n = 0; return n = (n + 1) & 0xFFFF; });   // another value, or it isn't called
   lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+  lv_anim_set_early_apply(&a, false);   // else run() is called inside lv_anim_start(), and with nothing left to go deletes what that still uses
   lv_anim_start(&a);
 }
 static void stop() {

@@ -211,7 +211,9 @@ It is framed by the trail map's View. **Enter** opens the trail map;
 > keeps it as the trail map's view.
 >
 > - **Download**: frame an area on the map and download its tiles over WiFi.
->   Downloaded areas can be renamed, refreshed or deleted.
+>   Downloaded areas can be renamed, refreshed or deleted. On the MeshPager
+>   X2: put the cross on one corner, OK, then on the opposite one, OK (hold OK
+>   to zoom).
 > - **Live tiles**: with WiFi on, tiles for where you look are fetched and
 >   cached, up to the size set in Settings › Storage.
 > - **Heading up** (Map tools › Layers, or the needle on the map): the map

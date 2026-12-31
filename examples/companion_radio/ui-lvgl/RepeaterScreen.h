@@ -110,13 +110,7 @@ void UITask::repeaterRelays() {
   s_scopes_sub = rowSub(listRow(g, TR("Extra scopes"), sub, onRptScopes, NULL));
 }
 
-// Rebuilds the screen where it was scrolled to.
-void UITask::rebuildRepeater() {
-  int32_t y = _body ? lv_obj_get_scroll_y(_body) : 0;
-  buildRepeater();
-  fillFlush();
-  if (_body) { layoutNow(_body); lv_obj_scroll_to_y(_body, y, LV_ANIM_OFF); }
-}
+void UITask::rebuildRepeater() { rebuildInPlace(&UITask::buildRepeater); }
 
 void UITask::repeaterSet(int which, int v) {
   using namespace rptview;

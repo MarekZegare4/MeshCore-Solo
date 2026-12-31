@@ -12,6 +12,11 @@
 // zoom range, the trails switch and Download; the areas already on the card
 // are outlined meanwhile.
 //
+// With keys (keysUi()) nothing is dragged: the cross is put on one corner, OK,
+// then on the opposite one, OK, the frame stretching to it meanwhile and the map
+// moving and zooming under it (MapKeys.h). Then the view shows the whole frame
+// and the keys are on the bar. Return goes back a step at a time.
+//
 // Single-TU fragment: included by ui-lvgl/UITask.cpp after NavMap.h.
 
 namespace areas {
@@ -36,7 +41,11 @@ static int       s_prev_z;
 static bool      s_prev_follow;
 static int       s_idx = -1;             // area in the open popup
 static lv_obj_t* s_del_lbl = nullptr;
-static const int BAR_H = 84;
+enum Step : uint8_t { FIRST, SECOND, SET };   // the corner the cross is to be put on (keys), or the frame is there
+static Step      s_step = SET;
+static double    s_cx0, s_cy0, s_cx1, s_cy1;   // the corners, as picked
+static int       s_pick_z;                 // the zoom the second was picked at
+static int barH() { return s_step == SET ? 84 : 54; }
 static const int HANDLE = 26;
 
 static double worldX(double lon) { return (lon + 180.0) / 360.0; }
@@ -63,6 +72,12 @@ static void fmtDate(char* out, size_t n, uint32_t t, const NodePrefs* p) {
   struct tm tm;
   if (!localTime(p, tm, t)) { out[0] = '\0'; return; }
   snprintf(out, n, "%d %s %d", tm.tm_mday, calmath::monthAbbr(tm.tm_mon), tm.tm_year + 1900);
+}
+
+// To what zoom, for a frame that fills the view at `view`: three closer.
+static void zoomTo(int view) {
+  const int src_max = mapview::s_dl.sourceMaxZ();
+  s_zmax = view + 3 > src_max ? src_max : view + 3;
 }
 
 static void onHandle(lv_event_t* e) {
@@ -114,7 +129,7 @@ static void drawLayer(lv_event_t* e) {
     d.border_opa = LV_OPA_COVER;
     lv_draw_rect(layer, &d, &r);
   }
-  if (!s_sel) return;
+  if (!s_sel || s_step == FIRST) return;
   lv_area_t f;
   rect(s_fx0, s_fy0, s_fx1, s_fy1, f);
   lv_draw_rect_dsc_init(&d);   // dim everything outside the frame
@@ -131,6 +146,15 @@ static void drawLayer(lv_event_t* e) {
   d.border_color = lv_color_hex(theme::ACCENT);
   d.border_opa = LV_OPA_COVER;
   lv_draw_rect(layer, &d, &f);
+  if (s_step != SECOND) return;
+  rect(s_cx0, s_cy0, s_cx0, s_cy0, r);   // the corner that stays
+  lv_area_increase(&r, 5, 5);
+  lv_draw_rect_dsc_init(&d);
+  d.radius = LV_RADIUS_CIRCLE;
+  d.bg_color = lv_color_hex(theme::ACCENT);
+  d.border_width = 2;
+  d.border_color = lv_color_hex(theme::BG);
+  lv_draw_rect(layer, &d, &r);
 }
 
 static lv_obj_t* barButton(lv_obj_t* row, const char* text, lv_event_cb_t cb, int w) {
@@ -169,10 +193,20 @@ static lv_obj_t* actButton(lv_obj_t* row, const char* icon, const char* text, ui
 
 int UITask::mapZoomLevel() const { return _map_z; }
 
+// Where the cross is on the ground.
+void UITask::crossWorld(double& x, double& y) const {
+  int px, py;
+  mapCross(px, py);
+  const double scale = (double)(1 << _map_z) * mapview::TILE_PX;
+  x = (mapview::s_left + px) / scale;
+  y = (mapview::s_top + py) / scale;
+}
+
 // From buildMap(): the layer and the handles, hidden until wanted.
 void UITask::areaBuildLayer(lv_obj_t* body) {
   using namespace areas;
   s_sel = false;
+  s_step = SET;
   s_bar = s_info = s_zoom = s_trails_btn = nullptr;
   s_layer = lv_obj_create(body);
   lv_obj_remove_style_all(s_layer);
@@ -199,16 +233,16 @@ void UITask::areaBuildLayer(lv_obj_t* body) {
   }
 }
 
-// Map tools > Download an area (or the Nodes map's download button): the
-// frame over the middle of the view.
-void UITask::frameToView() {
-  using namespace areas;
-  const int side = keysUi() ? 20 : 70, top = keysUi() ? 12 : 30, foot = keysUi() ? 12 : 22;
-  int w = lv_obj_get_width(_map_area), h = lv_obj_get_height(_map_area) - BAR_H;
-  double scale = (double)(1 << _map_z) * mapview::TILE_PX;
-  s_fx0 = (mapview::s_left + side) / scale; s_fx1 = (mapview::s_left + w - side) / scale;
-  s_fy0 = (mapview::s_top + top) / scale;  s_fy1 = (mapview::s_top + h - foot) / scale;
+// The bar along the map's bottom edge: the frame's, the route pick's or the
+// target's (Navigation map, while there is one).
+int UITask::mapBottomH() const {
+  if (areas::s_sel) return areas::barH();
+  if (_route_pick || _route_show) return navmap::BAR_H;
+  return _nav_bar && !lv_obj_is_hidden(_nav_bar) ? navmap::BAR_H : 0;
 }
+
+// Map tools > Download an area (or the Nodes map's download button): the
+// frame over the middle of the view, or the first corner to pick.
 void UITask::areaSelectBegin() {
   using namespace areas;
   if (_nav_overlay) navClosePopup();
@@ -216,23 +250,48 @@ void UITask::areaSelectBegin() {
   if (!_map_area || !s_layer || s_sel) return;
   s_sel = true;
   s_show = -1;
-  // Between the button columns and above the bar, the handles clear of the buttons.
-  frameToView();
-  int src_max = mapview::s_dl.sourceMaxZ();
-  s_zmax = _map_z + 3 > src_max ? src_max : _map_z + 3;
+  s_step = keysUi() ? FIRST : SET;
   s_trails = lvport::trailsOn();
+  if (keysUi()) _map_follow = false;   // the cross stays where it is put
+  else {   // between the button columns and above the bar, the handles clear of the buttons
+    const int w = lv_obj_get_width(_map_area), h = lv_obj_get_height(_map_area) - barH();
+    const double scale = (double)(1 << _map_z) * mapview::TILE_PX;
+    s_fx0 = (mapview::s_left + 70) / scale; s_fx1 = (mapview::s_left + w - 70) / scale;
+    s_fy0 = (mapview::s_top + 30) / scale;  s_fy1 = (mapview::s_top + h - 22) / scale;
+    zoomTo(_map_z);
+    for (lv_obj_t* c : s_handle) lv_obj_move_foreground(c);
+  }
+  areaBar();
+}
 
+// The bar of the step: what to do with the cross, or the frame's buttons.
+void UITask::areaBar() {
+  using namespace areas;
+  if (s_bar) { lv_obj_set_hidden(s_bar, true); lvport::deleteLater(s_bar); }
+  s_info = s_zoom = s_trails_btn = nullptr;
   s_bar = lv_obj_create(_map_area);
   lv_obj_remove_style_all(s_bar);
   lv_obj_set_scrollable(s_bar, false);
   lv_obj_set_clickable(s_bar, true);   // presses on it don't pan the map
-  lv_obj_set_size(s_bar, LV_PCT(100), BAR_H);
+  lv_obj_set_size(s_bar, LV_PCT(100), barH());
   lv_obj_align(s_bar, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_obj_set_style_bg_color(s_bar, lv_color_hex(theme::BG), 0);
   lv_obj_set_style_bg_opa(s_bar, LV_OPA_COVER, 0);
   lv_obj_set_style_pad_all(s_bar, 6, 0);
   lv_obj_set_style_pad_row(s_bar, 4, 0);
   lv_obj_set_flex_flow(s_bar, LV_FLEX_FLOW_COLUMN);
+  if (s_step != SET) {
+    if (navmap::s_scale_pill) lv_obj_set_hidden(navmap::s_scale_pill, false);
+    lv_obj_t* l = label(s_bar, s_step == FIRST ? TR("Put the cross on one corner") : TR("Now on the opposite corner"), THEME_FONT_SMALL, theme::TEXT);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_width(l, LV_PCT(100));
+    s_info = label(s_bar, s_step == FIRST ? TR("Hold OK to zoom") : "", THEME_FONT_SMALL, theme::TEXT_MUTED);
+    lv_label_set_long_mode(s_info, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_width(s_info, LV_PCT(100));
+    mapPlaceBottom();
+    areaLayout();
+    return;
+  }
   s_info = label(s_bar, "", THEME_FONT_SMALL, theme::TEXT);
   lv_label_set_long_mode(s_info, LV_LABEL_LONG_MODE_DOTS);
   lv_obj_set_width(s_info, LV_PCT(100));
@@ -252,18 +311,54 @@ void UITask::areaSelectBegin() {
   lv_obj_t* go = barButton(row, i18n::Join(LV_SYMBOL_DOWNLOAD " ", TR("Get")), onGo, 10);
   lv_obj_set_flex_grow(go, 1);
   stylePrimary(go);
-  mapCrossPlace();
+  mapPlaceBottom();
+  if (navmap::s_scale_pill) lv_obj_set_hidden(navmap::s_scale_pill, true);   // the frame's size is on the bar; the scale would lie on the frame
   areaLayout();
+}
+
+// OK with the cross on a corner.
+void UITask::areaCorner() {
+  using namespace areas;
+  if (!s_sel || s_step == SET) return;
+  if (s_step == FIRST) {
+    crossWorld(s_cx0, s_cy0);
+    s_step = SECOND;
+    areaBar();
+    return;
+  }
+  const double scale = (double)(1 << _map_z) * mapview::TILE_PX;
+  if ((s_fx1 - s_fx0) * scale < 16 || (s_fy1 - s_fy0) * scale < 16) { showToast(TR("Move further from the first corner")); return; }
+  crossWorld(s_cx1, s_cy1);
+  s_pick_z = _map_z;
+  s_step = SET;
+  areaBar();
+  const int w = lv_obj_get_width(_map_area), h = lv_obj_get_height(_map_area) - barH();
+  mapShowWorld((s_fx0 + s_fx1) / 2, (s_fy0 + s_fy1) / 2, mapview::fitZoom(s_fx1 - s_fx0, s_fy1 - s_fy0, w - 24, h - 16), mapCenterBias());
+  mapKeysToBar();
+}
+
+// Return while an area is picked: the corner before, false at the first.
+bool UITask::areaStepBack() {
+  using namespace areas;
+  if (!s_sel || !keysUi() || s_step == FIRST) return false;
+  const bool second = s_step == SET;
+  s_step = second ? SECOND : FIRST;
+  areaBar();
+  if (second) mapShowWorld(s_cx1, s_cy1, s_pick_z, mapCenterBias());
+  else mapShowWorld(s_cx0, s_cy0, _map_z, mapCenterBias());
+  return true;
 }
 
 void UITask::areaSelectEnd() {
   using namespace areas;
   s_sel = false;
+  s_step = SET;
   if (s_bar) lvport::deleteLater(s_bar);
   s_bar = s_info = s_zoom = s_trails_btn = nullptr;
   for (lv_obj_t* h : s_handle) if (h && _map_area) lv_obj_set_hidden(h, true);
   if (s_layer) lv_obj_invalidate(s_layer);
-  mapCrossPlace();
+  if (navmap::s_scale_pill) lv_obj_set_hidden(navmap::s_scale_pill, false);
+  mapPlaceBottom();
 }
 
 bool UITask::areaSelecting() const { return areas::s_sel; }
@@ -296,16 +391,21 @@ void UITask::areaLayout() {
   if (!s_layer || !_map_area) return;
   if (s_sel || s_show >= 0 || s_drawn) lv_obj_invalidate(s_layer);   // not a full-map redraw each refresh for nothing
   if (!s_sel) return;
-  if (keysUi()) frameToView();   // no corners to drag: the map moves and zooms under it
+  if (s_step == FIRST) return;
+  if (s_step == SECOND) {   // it stretches to the cross
+    double x, y;
+    crossWorld(x, y);
+    s_fx0 = fmin(s_cx0, x); s_fx1 = fmax(s_cx0, x);
+    s_fy0 = fmin(s_cy0, y); s_fy1 = fmax(s_cy0, y);
+    zoomTo(mapview::fitZoom(s_fx1 - s_fx0, s_fy1 - s_fy0, lv_obj_get_width(_map_area) - 24, lv_obj_get_height(_map_area) - 100));
+  }
   double scale = (double)(1 << _map_z) * mapview::TILE_PX;
   double xs[2] = { s_fx0 * scale - mapview::s_left, s_fx1 * scale - mapview::s_left };
   double ys[2] = { s_fy0 * scale - mapview::s_top, s_fy1 * scale - mapview::s_top };
   for (int i = 0; i < 4; i++) {
     lv_obj_set_pos(s_handle[i], (int)lround(xs[i & 1]) - HANDLE / 2, (int)lround(ys[i >> 1]) - HANDLE / 2);
     lv_obj_set_hidden(s_handle[i], keysUi());
-    lv_obj_move_foreground(s_handle[i]);
   }
-  if (s_bar) lv_obj_move_foreground(s_bar);
   if (!s_info) return;
   int w = lv_obj_get_width(_map_area), h = lv_obj_get_height(_map_area);
   mapview::TileArea a = frameArea(w, h);
@@ -324,8 +424,8 @@ void UITask::areaLayout() {
   bool too = n > mapview::TileDownloader::MAX_TILES;
   lv_label_set_text_fmt(s_info, TR("%s  -  z%d-%d  -  %lu tiles, %s%s"), dim, a.zmin, a.zmax, (unsigned long)n, size,
                         too ? TR("  -  too large") : "");
-  lv_obj_set_style_text_color(s_info, lv_color_hex(too ? theme::FAIL : theme::TEXT), 0);
-  lv_label_set_text_fmt(s_zoom, "z%d", a.zmax);
+  lv_obj_set_style_text_color(s_info, lv_color_hex(too ? theme::FAIL : s_step == SET ? theme::TEXT : theme::TEXT_MUTED), 0);
+  if (s_zoom) lv_label_set_text_fmt(s_zoom, "z%d", a.zmax);
   if (s_trails_btn) {
     lv_label_set_text(lv_obj_get_child(s_trails_btn, 0), s_trails ? i18n::Join(LV_SYMBOL_OK " ", TR("Trails")) : TR("Trails"));
     styleSelected(s_trails_btn, s_trails);

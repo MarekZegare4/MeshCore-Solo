@@ -377,7 +377,6 @@ static void stand(const Spot* s, bool far = false, bool up = false) {
 static const int SCREENS = 40;
 static lv_area_t s_left[SCREENS];        // by UITask::Screen; all 0: not yet
 static lv_obj_t* s_last_screen = nullptr;
-static bool s_back = false;
 static void look(int screen) {
   lv_obj_t* root = findRoot();
   const bool fresh = root != s_root || !s_cur.obj, plain = root == lv_screen_active();
@@ -679,7 +678,7 @@ static void hints(bool on, lv_obj_t* kbd = nullptr) {
     return;
   }
   if (s_ui->usbPanelUp() && lvport::usbDriveOn()) { hintSet(2, "", nullptr); return; }   // till the computer gives the card back
-  hintSet(2, LV_SYMBOL_NEW_LINE, s_given ? TR("done") : s_root == lv_screen_active() ? TR("back") : TR("close"), TR("home"));
+  hintSet(2, LV_SYMBOL_NEW_LINE, s_given ? TR("done") : s_root == lv_screen_active() || areas::s_sel ? TR("back") : TR("close"), TR("home"));
 }
 
 // Writing (KeyGrid.h).
@@ -704,7 +703,7 @@ static void mapHints() {
   s_root = lv_screen_active();
   hints(true);
   const char* name = areas::s_sel ? nullptr : s_ui->mapCrossName();
-  hintSet(0, "OK", wheel ? name ? name : mapkeys::bar() ? TR("bar") : TR("waypoints") : s_ui->mapPicksRoute() && name ? name : TR("zoom, tools"), wheel || areas::s_sel || s_ui->mapPicksRoute() ? nullptr : TR("waypoint"));
+  hintSet(0, "OK", mapkeys::corners() ? TR("corner") : wheel ? name ? name : mapkeys::bar() ? TR("bar") : TR("waypoints") : s_ui->mapPicksRoute() && name ? name : TR("zoom, tools"), wheel || s_ui->mapPicksRoute() ? nullptr : mapkeys::corners() ? TR("zoom") : TR("waypoint"));
   if (wheel) hintSet(1, "", nullptr); else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_UP LV_SYMBOL_DOWN LV_SYMBOL_RIGHT, TR("move"));
   hintSet(2, LV_SYMBOL_NEW_LINE, wheel ? TR("close") : TR("back"), TR("home"));
   hintsShow();
@@ -860,7 +859,7 @@ void UITask::keyReturn() {
   else if (keynav::s_given) { keynav::look(_screen); keynav::give(false); }
   else if (gallery::s_view && gallery::s_view_bar && !lv_obj_is_hidden(gallery::s_view_bar)) lv_obj_set_hidden(gallery::s_view_bar, true);
   else if (mapWheelOpen()) mapWheel(false);
-  else if (mapkeys::s_on_bar && mapkeys::bar()) mapkeys::s_on_bar = false;
+  else if (mapkeys::s_on_bar && mapkeys::bar() && !areaSelecting()) mapkeys::s_on_bar = false;
   else if (powerMenuOpen()) powerMenuClose();
   else if (sosViewOpen()) sosButton();
   else if (pinReturn() || locked()) return;
@@ -871,6 +870,7 @@ void UITask::keyReturn() {
     keynav::s_left[SCR_HOME] = {};
     goHome();
   }
+  else if (_screen == SCR_MAP && !_nav_overlay && !quickPanelOpen() && !options::isOpen() && !s_pick_overlay && areaStepBack()) return;
   else back();
 }
 

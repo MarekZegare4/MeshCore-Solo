@@ -10,7 +10,11 @@
 //   OK          what the cross stands on, else the list of places
 //
 // OK held on the map: that spot, as a finger held on it. While a route is
-// picked OK alone takes the repeater under the cross.
+// picked OK alone takes the repeater under the cross. While the corners of an
+// area are, OK alone is the corner under it, and held it opens the wheel.
+//
+// The wheel is alone on the map: the pills, the hint and the bar would stick
+// out from under it, so they are away while it is open.
 //
 // Single-TU fragment: included by ui-lvgl/UITask.cpp before KeyNav.h.
 
@@ -44,7 +48,11 @@ static void crossDraw(lv_event_t* e) {
 }
 
 // The bar along the bottom with buttons of its own, if there is one now.
-static lv_obj_t* bar() { return areas::s_sel ? areas::s_bar : s_ui->mapRouteBar(); }
+static lv_obj_t* bar() { return areas::s_sel ? (areas::s_step == areas::SET ? areas::s_bar : nullptr) : s_ui->mapRouteBar(); }
+static bool corners() { return areas::s_sel && areas::s_step != areas::SET; }   // of an area, being picked
+static void spotIcon(int x, int y) {
+  setText(s_spot_icon, corners() ? LV_SYMBOL_OK : mapview::hitMark(x, y) >= 0 ? LV_SYMBOL_EYE_OPEN : UI_SYMBOL_FLAG);
+}
 
 static void slot(const char* icon, const char* text, lv_align_t at, int dx, int dy) {
   lv_obj_t* c = lv_obj_create(s_wheel);
@@ -73,7 +81,7 @@ bool UITask::mapKeysOn(lv_obj_t* root) {
 // The cross in the middle of what shows of the map, and where that is on it.
 void UITask::mapCross(int& x, int& y) const {
   x = lv_obj_get_width(_map_area) / 2;
-  y = (lv_obj_get_height(_map_area) - (areas::s_sel ? areas::BAR_H : mapBottomH())) / 2;
+  y = (lv_obj_get_height(_map_area) - mapBottomH()) / 2;
 }
 void UITask::mapCrossPlace() {
   using namespace mapkeys;
@@ -90,14 +98,25 @@ void UITask::mapCrossPlace() {
   int x, y;
   mapCross(x, y);
   lv_obj_set_pos(s_cross, x - 13, y - 13);
-  lv_obj_set_hidden(s_cross, areas::s_sel || s_wheel);   // an area has its frame
+  lv_obj_set_hidden(s_cross, (areas::s_sel && !mapkeys::corners()) || s_wheel);   // a whole area has its frame
+}
+void UITask::mapKeysToBar() { mapkeys::s_on_bar = true; }
+
+// What lies on the map besides the wheel, away while it is open.
+void UITask::mapWheelAlone(bool on) {
+  for (lv_obj_t* o : { mapview::s_going, navmap::s_scale_pill, mapkeys::bar() ? mapkeys::bar() : mapkeys::corners() ? areas::s_bar : nullptr })
+    if (o) lv_obj_set_hidden(o, on);
+  if (on) lv_obj_set_hidden(mapview::s_north, true);
 }
 
 bool UITask::mapWheelOpen() const { return mapkeys::s_wheel != nullptr; }
 void UITask::mapWheel(bool open) {
   using namespace mapkeys;
   if (!open) {
-    if (s_wheel) lv_obj_delete(s_wheel);
+    if (!s_wheel) return;
+    lv_obj_delete(s_wheel);
+    mapWheelAlone(false);
+    layoutMap();
     mapCrossPlace();
     return;
   }
@@ -118,9 +137,10 @@ void UITask::mapWheel(bool open) {
   lv_obj_add_event_cb(s_wheel, gone, LV_EVENT_DELETE, NULL);
   slot(LV_SYMBOL_PLUS, TR("closer"), LV_ALIGN_TOP_MID, 0, 7);
   slot(LV_SYMBOL_MINUS, TR("further"), LV_ALIGN_BOTTOM_MID, 0, -7);
-  if (_map_follow) slot(LV_SYMBOL_REFRESH, mapview::turn::s_want ? TR("north up") : TR("heading"), LV_ALIGN_LEFT_MID, -2, 0);
+  if (_map_follow && !corners()) slot(LV_SYMBOL_REFRESH, mapview::turn::s_want ? TR("north up") : TR("heading"), LV_ALIGN_LEFT_MID, -2, 0);
   else             slot(LV_SYMBOL_GPS, TR("me"), LV_ALIGN_LEFT_MID, -2, 0);
-  if (bar()) slot(LV_SYMBOL_DOWN, TR("bar"), LV_ALIGN_RIGHT_MID, 2, 0);
+  if (corners()) slot(LV_SYMBOL_CLOSE, TR("cancel"), LV_ALIGN_RIGHT_MID, 2, 0);
+  else if (bar()) slot(LV_SYMBOL_DOWN, TR("bar"), LV_ALIGN_RIGHT_MID, 2, 0);
   else       slot(LV_SYMBOL_BARS, TR("tools"), LV_ALIGN_RIGHT_MID, 2, 0);
   lv_obj_t* mid = lv_obj_create(s_wheel);
   lv_obj_remove_style_all(mid);
@@ -134,7 +154,8 @@ void UITask::mapWheel(bool open) {
   lv_obj_align(label(mid, "OK", THEME_FONT_SMALL, theme::ON_ACCENT), LV_ALIGN_TOP_MID, 0, 6);
   s_spot_icon = label(mid, "", THEME_FONT_BODY, theme::ON_ACCENT);
   lv_obj_align(s_spot_icon, LV_ALIGN_BOTTOM_MID, 0, -5);
-  setText(s_spot_icon, mapview::hitMark(x, y) >= 0 ? LV_SYMBOL_EYE_OPEN : UI_SYMBOL_FLAG);
+  spotIcon(x, y);
+  mapWheelAlone(true);
   mapCrossPlace();
 }
 
@@ -153,13 +174,15 @@ void UITask::mapKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
   int x, y;
   mapCross(x, y);
   if (down & PAD_OK) { ok = true; ok_ms = now; glide::mapStop(); }   // what is under the cross now
-  if (ok && !s_wheel && (held & PAD_OK) && now - ok_ms >= HOLD_MS && !areas::s_sel) {
+  if (ok && !s_wheel && (held & PAD_OK) && now - ok_ms >= HOLD_MS && (!areas::s_sel || corners())) {
     ok = false;
+    if (corners()) { mapWheel(true); return; }
     mapLongPress(x, y);
     return;
   }
   if ((up & PAD_OK) && ok) {
     ok = false;
+    if (corners()) { mapWheel(false); areaCorner(); return; }
     const int k = areas::s_sel ? -1 : mapview::hitMark(x, y);
     if (s_wheel) {
       mapWheel(false);
@@ -177,14 +200,15 @@ void UITask::mapKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
       if (!(down & a) && now - move_ms < ZOOM_AGAIN_MS) return;
       move_ms = now;
       mapZoom(a & PAD_UP ? 1 : -1);
-      lv_obj_move_foreground(s_wheel);
-      setText(s_spot_icon, mapview::hitMark(x, y) >= 0 ? LV_SYMBOL_EYE_OPEN : UI_SYMBOL_FLAG);
+      spotIcon(x, y);
     } else if (down & PAD_LEFT) {
       mapWheel(false);
-      if (_map_follow) setHeadingUp(!mapview::turn::s_want); else mapCenterOnMe();
+      if (_map_follow && !corners()) setHeadingUp(!mapview::turn::s_want); else mapCenterOnMe();
     } else if (down & PAD_RIGHT) {
       mapWheel(false);
-      if (bar()) s_on_bar = true; else navToolsPopup();
+      if (corners()) areaSelectEnd();
+      else if (bar()) s_on_bar = true;
+      else navToolsPopup();
     }
     return;
   }

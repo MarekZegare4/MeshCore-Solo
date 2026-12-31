@@ -490,18 +490,29 @@ void UITask::accentRow(lv_obj_t* body) {   // a row of a group: the label over t
   label(card, TR("Accent colour"), THEME_FONT_BODY, theme::TEXT);
   lv_obj_t* row = lv_obj_create(card);
   lv_obj_remove_style_all(row);
-  lv_obj_set_size(row, LV_PCT(100), 36);
+  lv_obj_set_size(row, LV_PCT(100), 42);
   lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   for (int i = 0; i < theme::ACCENT_COUNT; i++) {
-    lv_obj_t* sw = lv_button_create(row);
+    lv_obj_t* cell = lv_button_create(row);   // the swatch lies on it: where the keys are, the grey shows round the colour (Lit.h)
+    lv_obj_set_height(cell, 42);
+    lv_obj_set_flex_grow(cell, 1);
+    lv_obj_set_style_pad_all(cell, 0, 0);
+    lv_obj_set_style_radius(cell, theme::RADIUS_SM, 0);
+    lv_obj_set_style_shadow_width(cell, 0, 0);
+    lv_obj_set_style_bg_opa(cell, LV_OPA_TRANSP, 0);
+    lv_obj_add_event_cb(cell, onAccent, LV_EVENT_CLICKED, (void*)(uintptr_t)i);
+    lv_obj_t* sw = lv_obj_create(cell);
+    lv_obj_remove_style_all(sw);
     lv_obj_set_size(sw, 32, 32);
+    lv_obj_center(sw);
+    lv_obj_set_clickable(sw, false);
     lv_obj_set_style_radius(sw, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(sw, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(sw, lv_color_hex(theme::s_light ? theme::ACCENTS[i].light : theme::ACCENTS[i].col), 0);
     bool cur = i == theme::s_accent;
     lv_obj_set_style_border_width(sw, cur ? 3 : 0, 0);
     lv_obj_set_style_border_color(sw, lv_color_hex(theme::TEXT), 0);
-    lv_obj_add_event_cb(sw, onAccent, LV_EVENT_CLICKED, (void*)(uintptr_t)i);
     if (cur) lv_obj_center(label(sw, LV_SYMBOL_OK, THEME_FONT_SMALL, theme::ON_ACCENT));
   }
 }

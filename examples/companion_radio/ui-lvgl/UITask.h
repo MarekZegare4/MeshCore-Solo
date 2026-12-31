@@ -231,8 +231,10 @@ public:
   // Map areas (MapAreas.h)
   void areaBuildLayer(lv_obj_t* body);
   void areaSelectBegin();
-  void frameToView();
   void areaSelectEnd();
+  void areaBar();
+  void areaCorner();
+  bool areaStepBack();
   bool areaSelecting() const;
   void areaSelectDownload();
   void areaSelectZmax(int d);
@@ -727,6 +729,7 @@ private:
   void buildRadio();
   void rebuildRadio();
   void rebuildSchemaSettings();
+  void rebuildInPlace(void (UITask::*build)());
   void rebuildSoon(void (UITask::*fn)());   // after the switch that asked for it has moved
   void radioGroup(int i);
   void buildRadioExtras(lv_obj_t* body);
@@ -765,6 +768,9 @@ private:
   void mapKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now);   // MapKeys.h
   bool mapKeysOn(lv_obj_t* root);
   void mapCross(int& x, int& y) const;
+  void crossWorld(double& x, double& y) const;
+  void mapKeysToBar();
+  void mapWheelAlone(bool on);
   void mapCrossPlace();
   bool mapWheelOpen() const;
 #if HAS_SDR

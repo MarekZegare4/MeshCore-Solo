@@ -1497,6 +1497,18 @@ static void mapObjsForget();   // RouteMap.h: the map's own objects, gone with i
 // A fresh screen below the status bar, loaded in place of the current one;
 // returns its content area (flex column). The old screen is deleted
 // asynchronously -- this usually runs from a click on one of its own widgets.
+namespace keynav { static bool s_back = false; }   // the next screen looked at: the keys stand where they stood on it (look(), KeyNav.h)
+
+// The screen built again for what changed on it: scrolled to where it was, the
+// keys on the same row.
+void UITask::rebuildInPlace(void (UITask::*build)()) {
+  const int32_t y = _body ? lv_obj_get_scroll_y(_body) : 0;
+  (this->*build)();
+  fillFlush();
+  if (_body) { layoutNow(_body); lv_obj_scroll_to_y(_body, y, LV_ANIM_OFF); }
+  keynav::s_back = true;
+}
+
 lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   quickPanelClose(false);
   s_fill_n = 0;   // what was still to be built goes with the screen

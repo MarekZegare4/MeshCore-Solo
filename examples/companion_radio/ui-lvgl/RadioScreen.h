@@ -149,13 +149,7 @@ void UITask::radioSet(int which, int v) {
   else rebuildRadio();   // preset name / hints follow
 }
 
-// Rebuilds the screen where it was scrolled to.
-void UITask::rebuildRadio() {
-  int32_t y = _body ? lv_obj_get_scroll_y(_body) : 0;
-  buildRadio();
-  fillFlush();
-  if (_body) { layoutNow(_body); lv_obj_scroll_to_y(_body, y, LV_ANIM_OFF); }
-}
+void UITask::rebuildRadio() { rebuildInPlace(&UITask::buildRadio); }
 
 void UITask::radioFreqPopup(bool repeater) {
   using namespace radioview;

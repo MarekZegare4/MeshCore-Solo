@@ -438,7 +438,7 @@ void UITask::clockSetApply() {
   navClosePopup();
   _core->setClock(_clock_pending);
   showToast(TR("Clock set"), 1500);
-  if (_screen == SCR_SETTINGS_NAV && _settings_page == PG_TIME) buildSchemaSettings();
+  if (_screen == SCR_SETTINGS_NAV && _settings_page == PG_TIME) rebuildSchemaSettings();
 }
 
 void UITask::factoryResetStep(int stage) {
@@ -723,12 +723,7 @@ void UITask::languagePackChanged() {
   showHome();
 }
 
-void UITask::rebuildSchemaSettings() {
-  int32_t y = _body ? lv_obj_get_scroll_y(_body) : 0;
-  buildSchemaSettings();
-  fillFlush();
-  if (_body) { layoutNow(_body); lv_obj_scroll_to_y(_body, y, LV_ANIM_OFF); }
-}
+void UITask::rebuildSchemaSettings() { rebuildInPlace(&UITask::buildSchemaSettings); }
 
 // A screen rebuilt for what a switch or segmented row changed (hints, rows
 // that come and go), once its knob has moved: rebuilt at once, the 80-130 ms

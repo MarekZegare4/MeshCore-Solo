@@ -428,6 +428,43 @@ TEST(LvglKeys, Screenshot) {
 
 // The side button held calls SOS with nothing else to press; with Return it is
 // the way to switch off.
+// The swatches of the accent: a colour a little lighter said nothing, so the
+// grey is round the one the keys are on, and the colour stays as it is.
+TEST(LvglKeysUi, AccentSwatches) {
+  with("accent swatches", [] {
+    sim_keys_ui(1);
+    openScreen("settings");
+    goTo("Display");
+    key(OK);
+    lv_obj_t* b = nullptr;
+    auto swatch = [&] {   // the lit thing, when it is a cell with a round colour on it
+      b = litIn(lv_screen_active());
+      lv_obj_t* s = b && lv_obj_get_child_count(b) == 1 ? lv_obj_get_child(b, 0) : nullptr;
+      return s && lv_obj_get_width(s) == 32 && lv_obj_get_style_radius(s, LV_PART_MAIN) == LV_RADIUS_CIRCLE ? s : nullptr;
+    };
+    for (int i = 0; i < 25 && !swatch(); i++) key(DOWN);
+    ASSERT_NE(swatch(), nullptr);
+    whole();
+    shot("x2-accent-first");
+    key(RIGHT);
+    key(RIGHT);
+    lv_obj_t* s = swatch();
+    ASSERT_NE(s, nullptr);
+    EXPECT_GT(lv_obj_get_width(b), 38);
+    const lv_color_t round = lv_obj_get_style_bg_color(b, LV_PART_MAIN), c = lv_obj_get_style_bg_color(s, LV_PART_MAIN);
+    EXPECT_EQ(lv_obj_get_style_bg_opa(b, LV_PART_MAIN), LV_OPA_COVER);
+    EXPECT_LT(abs(round.red - round.blue), 20) << "grey round it";
+    EXPECT_GT(LV_MAX3(c.red, c.green, c.blue), LV_MIN3(c.red, c.green, c.blue) + 60) << "its own colour";
+    shot("x2-accent-third");
+    key(OK);
+    whole();
+    shot("x2-accent-taken");
+    s = swatch();
+    ASSERT_NE(s, nullptr) << "still there after the page is built again";
+    EXPECT_EQ(lv_obj_get_child_count(s), 1u) << "on the one taken, with its tick";
+  });
+}
+
 TEST(LvglKeysUi, SosByTheSideButton) {
   for (bool polish : { false, true }) {
     const std::string pre = polish ? "x2-pl" : "x2";
@@ -742,6 +779,7 @@ TEST(LvglKeysUi, Map) {
       key(OK);
       shot((pre + "map-wheel").c_str());
       EXPECT_TRUE(there(LV_SYMBOL_BARS));
+      EXPECT_FALSE(there(polish ? "Brak mapy" : "No map on the SD card")) << "nothing sticks out from under it";
       key(UP);
       EXPECT_NE(hook("map"), at) << "closer";
       key(DOWN);
@@ -849,8 +887,7 @@ TEST(LvglKeysUi, Home) {
 }
 
 // What draws something of its own takes the arrows after OK: the battery's
-// curve, a chart. And the map's frame for a download, which stays while the
-// map moves under it.
+// curve, a chart. And a map area to download, picked corner by corner.
 TEST(LvglKeysUi, CurveChartAndArea) {
   for (bool polish : { false, true }) {
     with(polish ? "keys ui own pl" : "keys ui own", [&] {
@@ -887,18 +924,42 @@ TEST(LvglKeysUi, CurveChartAndArea) {
       goTo(polish ? "Nowy obszar" : "New area");
       key(OK);
       pass(300, 20);
-      shot((pre + "area").c_str());
-      key(OK);
+      // One corner under the cross, then the opposite one.
+      const char* first = polish ? "Ustaw krzyżyk na jednym rogu" : "Put the cross on one corner";
+      const char* second = polish ? "Teraz przeciwległy róg" : "Now on the opposite corner";
+      EXPECT_TRUE(there(first));
+      shot((pre + "area-1").c_str());
+      key(OK, 800);                   // held: closer
+      EXPECT_TRUE(there(polish ? "bliżej" : "closer"));
+      EXPECT_FALSE(there(first)) << "the wheel alone on the map";
       shot((pre + "area-wheel").c_str());
       key(UP);
-      key(RIGHT);                     // to its buttons
-      pass(300, 20);
-      ASSERT_TRUE(frame());
-      shot((pre + "area-bar").c_str());
       key(RETURN);
-      EXPECT_EQ(screen(), "map");
+      EXPECT_TRUE(there(first));
+      key(OK);
+      EXPECT_TRUE(there(second));
+      key(OK);
+      EXPECT_TRUE(there(second)) << "nothing framed yet";
+      key(RIGHT, 700); key(DOWN, 500);
+      pass(500, 20);
+      shot((pre + "area-2").c_str());
+      key(LEFT, 1500);                // past the first corner: the frame turns over
+      pass(500, 20);
+      shot((pre + "area-2-left").c_str());
+      const std::string at = hook("map");
+      key(OK);
+      pass(400, 20);
+      ASSERT_TRUE(frame()) << "on its buttons";
+      whole();
+      shot((pre + "area-bar").c_str());
+      key(RETURN);                    // the second corner again, where it was
+      EXPECT_TRUE(there(second));
+      EXPECT_EQ(hook("map"), at);
       EXPECT_FALSE(frame());
-      key(RETURN);                    // the frame put away before the map is left
+      key(RETURN);
+      EXPECT_TRUE(there(first));
+      key(RETURN);                    // put away before the map is left
+      EXPECT_FALSE(there(first));
       EXPECT_EQ(screen(), "map");
       key(RETURN);
       EXPECT_NE(screen(), "map");
