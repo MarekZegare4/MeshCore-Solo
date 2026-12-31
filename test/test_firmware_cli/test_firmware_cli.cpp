@@ -1,4 +1,5 @@
 #include "../firmware/Harness.h"
+#include "../firmware/FakeNode.h"
 
 #include <fstream>
 #include <map>
@@ -1252,6 +1253,121 @@ TEST(Sound, AQuickMuteGoesBackToAuto) {
   EXPECT_FALSE(b.isQuiet());
   soundctl::toggle(p.get(), b, false);
   EXPECT_TRUE(b.isQuiet()) << "quiet hours again";
+}
+
+// Remote LoRa CLI from a peer with Remote CLI permission must not disclose
+// secrets (even while USB is connected) or change BLE/WiFi/lock settings.
+TEST(CompanionCli, RemoteLoraCliBlocksSecretsAndSensitiveSettings) {
+  struct SeededRng : mesh::RNG {
+    uint32_t s = 919u;
+    void random(uint8_t* d, size_t n) override {
+      for (size_t i = 0; i < n; i++) { s = s * 1103515245u + 12345u; d[i] = (uint8_t)(s >> 16); }
+    }
+  } rng;
+  mesh::LocalIdentity peer(&rng);
+  const Frame dev_pub = devicePub();
+  ASSERT_EQ(dev_pub.size(), (size_t)PUB_KEY_SIZE);
+  uint8_t secret[PUB_KEY_SIZE];
+  peer.calcSharedSecret(secret, dev_pub.data());
+
+  // Add peer as a contact with flags = 0x10 (isRemoteCLIAllowed) and add a room contact.
+  Frame add_peer{ CMD_ADD_UPDATE_CONTACT };
+  add_peer.insert(add_peer.end(), peer.pub_key, peer.pub_key + PUB_KEY_SIZE);
+  add_peer.push_back(ADV_CHAT);
+  add_peer.push_back(0x10);   // isRemoteCLIAllowed()
+  add_peer.push_back(0xFF);
+  add_peer.insert(add_peer.end(), 64, 0);
+  char nm[32] = "RemotePeer";
+  add_peer.insert(add_peer.end(), nm, nm + 32);
+  add_peer.insert(add_peer.end(), 4, 0);
+  ASSERT_EQ(ask(add_peer), Frame{ RESP_OK });
+
+  FakeNode room(42, "SecretRoom");
+  ASSERT_EQ(room.add(ADV_ROOM), RESP_OK);
+  const std::string room_hex = room.hex(4);
+
+  // Local USB setup: BLE PIN, room password, screen lock + PIN, Bluetooth on.
+  ASSERT_EQ(cli("set pin 654321"), "> pin is now 654321");
+  ASSERT_EQ(cli("get pin"), "> 654321");
+  ASSERT_EQ(cli("set room.pw " + room_hex + ",topsecret"), "OK");
+  ASSERT_EQ(cli("get room.pw.1"), "> " + room_hex + ",topsecret");
+  ASSERT_EQ(cli("set lock.pin 4321"), "OK");
+  ASSERT_EQ(cli("set lock on"), "OK");
+  const std::string bt_r = cli("get bluetooth");
+  const bool has_bt = startsWith(bt_r, "> ");
+  const std::string bt_was = has_bt ? bt_r.substr(2) : "";
+  if (has_bt) ASSERT_EQ(cli("set bluetooth on"), "OK");
+  const std::string lclk_was = get("lock.clock");
+
+  uint32_t ts = deviceTime() + 10;
+  auto remoteCli = [&](const std::string& cmd) -> std::string {
+    sent();   // drain any prior TX
+    std::vector<uint8_t> plain(5);
+    ts += 2;
+    memcpy(plain.data(), &ts, 4);
+    plain[4] = TXT_TYPE_CLI_COMMAND << 2;
+    plain.insert(plain.end(), cmd.begin(), cmd.end());
+
+    mesh::Packet pkt;
+    pkt.header = (PAYLOAD_TYPE_TXT_MSG << PH_TYPE_SHIFT) | ROUTE_TYPE_DIRECT;
+    pkt.path_len = 0;
+    pkt.payload[0] = dev_pub[0];
+    pkt.payload[1] = peer.pub_key[0];
+    pkt.payload_len = 2 + mesh::Utils::encryptThenMAC(secret, &pkt.payload[2], plain.data(), (int)plain.size());
+    uint8_t raw[MAX_TRANS_UNIT + 8];
+    const int n = pkt.writeTo(raw);
+    hear(Frame(raw, raw + n));
+
+    for (int i = 0; i < 40; i++) {
+      pass(50, 50);
+      for (const Frame& tx : sent()) {
+        mesh::Packet rp;
+        if (!rp.readFrom(tx.data(), (uint8_t)tx.size())) continue;
+        if (rp.getPayloadType() != PAYLOAD_TYPE_TXT_MSG) continue;
+        if (rp.payload_len < 2 + CIPHER_MAC_SIZE || rp.payload[0] != peer.pub_key[0] || rp.payload[1] != dev_pub[0]) continue;
+        uint8_t dec[MAX_PACKET_PAYLOAD + 1] = {};
+        const int dn = mesh::Utils::MACThenDecrypt(secret, dec, &rp.payload[2], rp.payload_len - 2);
+        if (dn >= 5 && (dec[4] >> 2) == TXT_TYPE_CLI_DATA) {
+          return std::string((const char*)&dec[5], strnlen((const char*)&dec[5], dn - 5));
+        }
+      }
+    }
+    return "";
+  };
+
+  // Sanity: non-sensitive remote CLI works over the encrypted LoRa channel.
+  EXPECT_TRUE(startsWith(remoteCli("get name"), "> "));
+
+  // Sensitive secrets and settings must be rejected remotely, even with USB connected.
+  EXPECT_EQ(remoteCli("get pin"), "Error, only over USB or Bluetooth");
+  EXPECT_EQ(remoteCli("set pin 111111"), "Error, only over USB or Bluetooth");
+  EXPECT_EQ(cli("get pin"), "> 654321");
+
+  EXPECT_EQ(remoteCli("get room.pw.1"), "Error, over USB only");
+  EXPECT_EQ(remoteCli("set room.pw " + room_hex + ",pwned"), "Error, only over USB or Bluetooth");
+  EXPECT_EQ(cli("get room.pw.1"), "> " + room_hex + ",topsecret");
+
+  EXPECT_EQ(remoteCli("set lock.pin 9999"), "Error, only over USB or Bluetooth");
+  EXPECT_EQ(remoteCli("set lock.pin "), "Error, only over USB or Bluetooth");
+  EXPECT_EQ(remoteCli("set lock off"), "Error, only over USB or Bluetooth");
+  EXPECT_EQ(get("lock"), "on");
+  const std::string lclk_other = (lclk_was == "Big") ? "Compact" : "Big";
+  EXPECT_EQ(remoteCli("set lock.clock " + lclk_other), "Error, only over USB or Bluetooth");
+  EXPECT_EQ(get("lock.clock"), lclk_was);
+  if (has_bt) {
+    EXPECT_EQ(remoteCli("set bluetooth off"), "Error, only over USB or Bluetooth");
+    EXPECT_EQ(get("bluetooth"), "on");
+  }
+
+  // Clean up test state.
+  EXPECT_EQ(cli("set lock.pin "), "OK");
+  EXPECT_EQ(cli("set lock off"), "OK");
+  EXPECT_EQ(cli("set pin 0"), "> pin is now random each start");
+  if (has_bt) EXPECT_EQ(cli("set bluetooth " + bt_was), "OK");
+  room.remove();
+  Frame rem_peer{ CMD_REMOVE_CONTACT };
+  rem_peer.insert(rem_peer.end(), peer.pub_key, peer.pub_key + PUB_KEY_SIZE);
+  ask(rem_peer);
 }
 
 FIRMWARE_TEST_MAIN()

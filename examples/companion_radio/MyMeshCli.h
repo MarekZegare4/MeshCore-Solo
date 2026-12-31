@@ -104,6 +104,7 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
     return true;
   }
   if (strncmp(command, "set pin ", 8) == 0) {
+    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     char* end;
     uint32_t pin = (uint32_t)strtoul(&command[8], &end, 10);
     if (end == &command[8] || *end || (pin != 0 && (pin < 100000 || pin > 999999))) {
@@ -117,6 +118,7 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
     return true;
   }
   if (strcmp(command, "get pin") == 0) {
+    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     if (_prefs.ble_pin) snprintf(reply, n, "> %06lu", (unsigned long)_prefs.ble_pin);
     else snprintf(reply, n, "> 0 (random each start)");
     return true;
@@ -152,19 +154,26 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
 #ifdef ENABLE_WIFI_INTERFACE
   // The app over WiFi (upstream's commands; applied at the next start).
   if (strncmp(command, "set wifi.ssid ", 14) == 0) {
+    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     StrHelper::strncpy(_prefs.wifi_ssid, &command[14], sizeof(_prefs.wifi_ssid));
     savePrefs();
     snprintf(reply, n, "> wifi.ssid is now %s (set wifi.pwd too, then reboot)", _prefs.wifi_ssid);
     return true;
   }
   if (strncmp(command, "set wifi.pwd ", 13) == 0) {
+    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     StrHelper::strncpy(_prefs.wifi_pwd, &command[13], sizeof(_prefs.wifi_pwd));
     savePrefs();
     snprintf(reply, n, "> wifi.pwd updated (reboot to apply)");
     return true;
   }
-  if (strcmp(command, "get wifi.pwd") == 0) { snprintf(reply, n, "> %s", _prefs.wifi_pwd); return true; }
+  if (strcmp(command, "get wifi.pwd") == 0) {
+    if (!commandTrusted()) { snprintf(reply, n, "Error, over USB only"); return true; }
+    snprintf(reply, n, "> %s", _prefs.wifi_pwd);
+    return true;
+  }
   if (strcmp(command, "set wifi.clear") == 0) {
+    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     _prefs.wifi_ssid[0] = 0;
     _prefs.wifi_pwd[0] = 0;
     savePrefs();
@@ -176,6 +185,7 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
     return true;
   }
   if (strncmp(command, "set wifi.enabled ", 17) == 0) {
+    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     _prefs.wifi_enabled = atoi(&command[17]) ? 1 : 0;
     savePrefs();
     snprintf(reply, n, "> wifi.enabled is now %d (reboot to apply)", _prefs.wifi_enabled);
@@ -196,17 +206,19 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
   // "get room.pw" how many, "get room.pw.<n>" the n-th as "<first 4 bytes of its
   // key>,password", which "set room.pw" takes back. For a backup.
   if (strcmp(command, "get room.pw") == 0 || strncmp(command, "get room.pw.", 12) == 0) {
+    if (command[11] && !commandTrusted()) { snprintf(reply, n, "Error, over USB only"); return true; }
     uint8_t key[4];
     char pw[16];
     const int i = command[11] ? atoi(&command[12]) : 0;
     const int count = roomPasswordAt(i - 1, key, pw, sizeof(pw));
     if (!command[11]) snprintf(reply, n, "> %d", count);
-    else if (!commandTrusted()) snprintf(reply, n, "Error, over USB only");
     else if (i < 1 || i > count) snprintf(reply, n, "Error, room.pw.<1-%d>", count);
     else snprintf(reply, n, "> %02x%02x%02x%02x,%s", key[0], key[1], key[2], key[3], pw);
+    memset(pw, 0, sizeof(pw));
     return true;
   }
   if (strncmp(command, "set room.pw ", 12) == 0) {
+    if (cliIsRemote()) { snprintf(reply, n, "Error, only over USB or Bluetooth"); return true; }
     uint8_t key[4];
     char hex[9];
     snprintf(hex, sizeof(hex), "%s", &command[12]);
