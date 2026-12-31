@@ -13,6 +13,7 @@
 //
 // Pure; test/test_firmware_backup checks it.
 
+#include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -116,7 +117,7 @@ inline const char* skip(const char* p, const char* e, int depth = 0) {
   const char c = *p;
   if (c == '"') {
     for (p++; p < e; p++) {
-      if (*p == '\\') { p++; continue; }
+      if (*p == '\\') { if (++p >= e) return nullptr; continue; }
       if (*p == '"') return p + 1;
     }
     return nullptr;
@@ -178,6 +179,31 @@ inline int hex4(const char* p, const char* e) {
   return v;
 }
 
+inline bool isValidJsonNum(const char* p, size_t n) {
+  if (!p || !n) return false;
+  size_t i = 0;
+  if (p[i] == '-') { if (++i >= n) return false; }
+  if (p[i] == '0') {
+    i++;
+  } else if (p[i] >= '1' && p[i] <= '9') {
+    while (i < n && p[i] >= '0' && p[i] <= '9') i++;
+  } else {
+    return false;
+  }
+  if (i < n && p[i] == '.') {
+    i++;
+    if (i >= n || p[i] < '0' || p[i] > '9') return false;
+    while (i < n && p[i] >= '0' && p[i] <= '9') i++;
+  }
+  if (i < n && (p[i] == 'e' || p[i] == 'E')) {
+    i++;
+    if (i < n && (p[i] == '+' || p[i] == '-')) i++;
+    if (i >= n || p[i] < '0' || p[i] > '9') return false;
+    while (i < n && p[i] >= '0' && p[i] <= '9') i++;
+  }
+  return i == n;
+}
+
 class Iter;
 
 class Value {
@@ -221,19 +247,99 @@ public:
 
   // A string unescaped to UTF-8 into out (NUL-terminated, cut to cap - 1).
   // Its full length; -1 if not a string.
-  long str(char* out, size_t cap) const {
+  long str(char* out, size_t cap) const { return strImpl(out, cap, false); }
+  // Like str(), but also returns -1 if the JSON string contains an embedded NUL (\u0000).
+  long strClean(char* out, size_t cap) const { return strImpl(out, cap, true); }
+  double num(double fallback = 0) const {
+    if (kind() != NUMBER) return fallback;
+    char b[64];
+    const size_t n = textLen();
+    if (n == 0 || n >= sizeof(b) || !isValidJsonNum(_p, n)) return fallback;
+    memcpy(b, _p, n);
+    b[n] = '\0';
+    char* end = nullptr;
+    const double v = strtod(b, &end);
+    return (end == b || *end) ? fallback : v;
+  }
+  bool isFiniteNumber() const {
+    return kind() == NUMBER && isfinite(num(NAN));
+  }
+  long i32(long fallback = 0) const {
+    if (kind() != NUMBER) return fallback;
+    const double d = num(NAN);
+    if (!isfinite(d)) return fallback;
+    if (d >= 2147483647.0) return 2147483647L;
+    if (d <= -2147483647.0) return -2147483647L;
+    return d >= 0 ? (long)(d + 0.5) : -(long)(-d + 0.5);
+  }
+  uint32_t u32(uint32_t fallback = 0) const {
+    if (kind() != NUMBER) return fallback;
+    const double d = num(NAN);
+    if (!isfinite(d)) return fallback;
+    if (d <= 0.0) return 0;
+    if (d >= 4294967295.0) return 0xFFFFFFFFUL;
+    return (uint32_t)(d + 0.5);
+  }
+  // Exact signed 32-bit RFC-8259 integer token only (no leading zeros, decimals, exponents, or overflow).
+  bool tryExactInt(long& out) const {
+    if (kind() != NUMBER) return false;
+    const char* p = _p;
+    const char* end = _p + textLen();
+    bool neg = false;
+    if (p < end && *p == '-') { neg = true; p++; }
+    if (p >= end || *p < '0' || *p > '9') return false;
+    if (*p == '0' && p + 1 < end) return false;
+    uint32_t acc = 0;
+    const uint32_t limit = neg ? 2147483648UL : 2147483647UL;
+    while (p < end) {
+      if (*p < '0' || *p > '9') return false;
+      const uint32_t d = (uint32_t)(*p++ - '0');
+      if (acc > (limit - d) / 10) return false;
+      acc = acc * 10 + d;
+    }
+    out = neg ? (acc == 2147483648UL ? (-2147483647L - 1L) : -(long)acc) : (long)acc;
+    return true;
+  }
+  long exactInt(long fallback = 0) const {
+    long v = fallback;
+    return tryExactInt(v) ? v : fallback;
+  }
+  // Exact unsigned 32-bit RFC-8259 integer token only (0..4294967295, no sign/leading zeros/decimals/exponents).
+  bool tryExactU32(uint32_t& out) const {
+    if (kind() != NUMBER) return false;
+    const char* p = _p;
+    const char* end = _p + textLen();
+    if (p >= end || *p < '0' || *p > '9') return false;
+    if (*p == '0' && p + 1 < end) return false;
+    uint32_t acc = 0;
+    while (p < end) {
+      if (*p < '0' || *p > '9') return false;
+      const uint32_t d = (uint32_t)(*p++ - '0');
+      if (acc > (0xFFFFFFFFUL - d) / 10UL) return false;
+      acc = acc * 10UL + d;
+    }
+    out = acc;
+    return true;
+  }
+  bool boolean() const { return kind() == TRUE_; }
+
+private:
+  friend class Iter;
+  long strImpl(char* out, size_t cap, bool reject_nul) const {
     if (cap) out[0] = '\0';
     if (kind() != STRING) return -1;
     const char* p = _p + 1;
     size_t o = 0;
     while (p < _e && *p != '"') {
       if (*p != '\\') {
+        if (reject_nul && *p == '\0') { if (cap) out[0] = '\0'; return -1; }
         if (o + 1 < cap) out[o] = *p;
         o++; p++;
         continue;
       }
       if (++p >= _e) break;
       const char c = *p++;
+      if (reject_nul && c == '\0') { if (cap) out[0] = '\0'; return -1; }
       switch (c) {
         case 'n': putUtf8('\n', out, cap, o); break;
         case 'r': putUtf8('\r', out, cap, o); break;
@@ -244,6 +350,7 @@ public:
           int cp = hex4(p, _e);
           if (cp < 0) break;
           p += 4;
+          if (cp == 0 && reject_nul) { if (cap) out[0] = '\0'; return -1; }
           if (cp >= 0xD800 && cp < 0xDC00 && _e - p >= 6 && p[0] == '\\' && p[1] == 'u') {
             const int lo = hex4(p + 2, _e);
             if (lo >= 0xDC00 && lo < 0xE000) {
@@ -252,6 +359,7 @@ public:
               break;
             }
           }
+          if (reject_nul && cp >= 0xD800 && cp <= 0xDFFF) { if (cap) out[0] = '\0'; return -1; }
           putUtf8((uint32_t)cp, out, cap, o);
           break;
         }
@@ -261,24 +369,6 @@ public:
     if (cap) out[o < cap ? o : cap - 1] = '\0';
     return (long)o;
   }
-  double num(double fallback = 0) const {
-    if (kind() != NUMBER) return fallback;
-    char b[32];
-    size_t n = textLen();
-    if (n >= sizeof(b)) n = sizeof(b) - 1;
-    memcpy(b, _p, n);
-    b[n] = '\0';
-    return strtod(b, nullptr);
-  }
-  long i32(long fallback = 0) const {
-    if (kind() != NUMBER) return fallback;
-    const double d = num();
-    return d >= 0 ? (long)(d + 0.5) : -(long)(-d + 0.5);
-  }
-  bool boolean() const { return kind() == TRUE_; }
-
-private:
-  friend class Iter;
   const char* _p = nullptr;
   const char* _e = nullptr;
 };

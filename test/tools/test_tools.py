@@ -1499,5 +1499,138 @@ class HwTest(ToolsTest):
                     self.assertNotIn("SKIP", out)
 
 
+class BackupValidation(unittest.TestCase):
+    def test_config_apply_steps_hostile_value_matrix(self):
+        """Hostile JSON scalars/containers (309+ digit ints, lone UTF-16 surrogates, Unicode digits) must never crash or slip past config.apply_steps/unseal."""
+        class SafeHostileCli:
+            def __init__(self):
+                self.sent = []
+            def run(self, cmd):
+                companion.cli_frame(cmd)
+                if cmd.startswith("keys"):
+                    return "display.off units.imperial"
+                if cmd.startswith("opts "):
+                    return "> on|off"
+                if not cmd.startswith("get "):
+                    self.sent.append(cmd)
+                return "Error"
+            def get(self, cmd):
+                if cmd == "wpts":
+                    return "0/32"
+                return ""
+            def put(self, cmd):
+                companion.cli_frame(cmd)
+                self.sent.append(cmd)
+        class SafeHostileDev:
+            def __init__(self):
+                self.asked = 0
+            def ask(self, frame, expect):
+                self.asked += 1
+                raise companion.DeviceError("refused", code=1)
+
+        hostile = [
+            10 ** 308, 10 ** 309, -(10 ** 309), 10 ** 400, 10 ** 4000,
+            10 ** 4300 - 1, 10 ** 4300,
+            float("inf"), float("-inf"), float("nan"),
+            None, True, False, "", "a\nb", "a\rb", "a\x00b", "\ud800", "\udfff", [], {},
+        ]
+        all_parts = {
+            "key", "identity", "radio", "channels", "contacts", "scopes", "settings",
+            "home", "messages", "melodies", "waypoints", "routes", "trails", "wifi",
+            "battery", "rooms",
+        }
+        for val in hostile:
+            doc = {
+                "key": val,
+                "identity": {"name": val, "pin": val, "tz": val, "ble": val, "lat": val, "lon": val, "adc": val},
+                "radio": {"freq": val, "bw": val, "sf": val, "cr": val, "tx": val, "agc_reset": val, "txdelay": val, "direct_txdelay": val},
+                "channels": [{"idx": val, "name": val, "secret": val}],
+                "contacts": [val],
+                "scopes": {"list": [val], "default": val, "channels": {"0": val}},
+                "settings": {"units.imperial": val, "display.off": val},
+                "home": {"pages": [val]},
+                "messages": [val],
+                "melodies": {"1": {"bpm": val, "notes": val}},
+                "waypoints": [{"lat": val, "lon": val, "name": val}],
+                "routes": [{"name": val, "flags": val, "points": [[val, val, val], [val, val, val]]}],
+                "trails": [{"secs": val, "points": [[val, val, val, val, val]]}, {"secs": val, "points": []}],
+                "wifi": [{"ssid": val, "pass": val}],
+                "battery": {"curve": val},
+                "rooms": [{"key": val, "pass": val}],
+            }
+            tally = {"ok": 0, "bad": 0}
+            steps = config.apply_steps(
+                SafeHostileDev(), SafeHostileCli(), doc, all_parts, tally, types.SimpleNamespace(), "board"
+            )
+            for lbl, fn in steps:
+                lbl.encode("utf-8")
+                fn()
+            val_lbl = type(val).__name__ if isinstance(val, int) and abs(val) >= 10 ** 308 else repr(val)
+            if val != "":
+                self.assertEqual(tally["ok"], 0, f"Hostile value {val_lbl} unexpectedly succeeded: {tally}")
+            self.assertGreater(tally["bad"], 0, f"Hostile value {val_lbl} produced zero refusals: {tally}")
+            top_doc = {p: val for p in all_parts}
+            tally2 = {"ok": 0, "bad": 0}
+            steps2 = config.apply_steps(
+                SafeHostileDev(), SafeHostileCli(), top_doc, all_parts, tally2, types.SimpleNamespace(), "board"
+            )
+            for _, fn in steps2:
+                fn()
+            self.assertEqual(tally2["ok"], 0, f"Hostile container {val_lbl} unexpectedly succeeded: {tally2}")
+            self.assertIsNone(config.unseal(
+                {"format": "meshcore-solo-config", "sealed": True, "kdf": val, "cipher": val, "data": val}, "pw"
+            ))
+            self.assertIsNone(config.unseal(
+                {"format": "meshcore-solo-config", "sealed": True,
+                 "kdf": {"iterations": val, "salt": val}, "cipher": {"iv": val}, "data": val}, "pw"
+            ))
+
+        cli_p = SafeHostileCli()
+        dev_p = SafeHostileDev()
+        ptally = {"ok": 0, "bad": 0}
+        pdoc = {
+            "channels": [
+                {"idx": 1, "name": "\ud800", "secret": "11" * 16},
+                {"idx": 2, "name": "WsHex", "secret": "11 " * 16},
+            ],
+            "contacts": ["aa " * 35],
+            "key": "ab\n" * 64,
+            "scopes": {"list": ["bad\ud800"], "channels": {"\u00b2": "hills", "\u0661": "hills", "0": "a\ud800b"}},
+            "routes": [{"name": "R", "flags": 10 ** 4000, "points": [[50000000, 20000000, 100], [50000100, 20000100, 100]]}],
+            "melodies": {"1": {"bpm": 10 ** 4000, "notes": "22"}},
+            "radio": {"tx": 10 ** 4000, "agc_reset": 10 ** 4000, "freq": 868.5, "bw": 125, "sf": 10 ** 4000, "cr": 5},
+            "waypoints": [{"lat": 50.0, "lon": 20.0, "name": "wp\ud800"}],
+        }
+        for _, fn in config.apply_steps(dev_p, cli_p, pdoc, set(pdoc.keys()), ptally, types.SimpleNamespace(), "board"):
+            fn()
+        self.assertEqual(dev_p.asked, 0, "Hostile parity payload reached dev.ask()")
+        self.assertEqual(cli_p.sent, [], f"Hostile parity payload reached cli.put(): {cli_p.sent}")
+        self.assertEqual(ptally["ok"], 0)
+        self.assertGreaterEqual(ptally["bad"], 12, f"Expected all hostile parity entries refused: {ptally}")
+        mcli = SafeHostileCli()
+        mtally = {"ok": 0, "bad": 0}
+        for _, fn in config.apply_steps(dev_p, mcli, {"settings": {"display.off": "#text:\u0661"}}, {"settings"}, mtally, types.SimpleNamespace(), "board"):
+            fn()
+        self.assertEqual(mcli.sent, ["set display.off #text:\u0661"])
+        import io
+        buf = io.BytesIO()
+        strict_out = io.TextIOWrapper(buf, encoding="utf-8", errors="strict")
+        old_stdout = sys.stdout
+        try:
+            sys.stdout = strict_out
+            config.cmd_import(
+                types.SimpleNamespace(file="bad\ud800.json", only=None, identity=False, key=False, dry_run=True, yes=False, port=None),
+                d={"format": "meshcore-solo-config", "version": 2,
+                   "identity": {"name": "N\ud800"}, "device": {"board": "B\udfff"},
+                   "saved": 10 ** 4300, "settings": {"display.off": "30 s"}},
+            )
+            strict_out.flush()
+        finally:
+            sys.stdout = old_stdout
+        self.assertIn("Putting back: settings", buf.getvalue().decode("utf-8"))
+        with self.assertRaises(companion.DeviceError):
+            companion.cli_frame("set name bad\ud800")
+
+
 if __name__ == "__main__":
     unittest.main()

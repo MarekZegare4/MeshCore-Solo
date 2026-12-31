@@ -64,6 +64,8 @@ CLI_MAX = 160   # the longest console command the firmware takes, in bytes
 
 def cli_frame(cmd):
     """A console command's request. One too long is refused here: cut short, it would do something else."""
+    if any(ch in ("\x00", "\r", "\n") or 0xD800 <= ord(ch) <= 0xDFFF for ch in cmd):
+        raise DeviceError("invalid character in console command", "cli")
     b = cmd.encode()
     if len(b) > CLI_MAX:
         raise DeviceError(f"too long for the console: {len(b)} bytes, {CLI_MAX} at most", "cli")
