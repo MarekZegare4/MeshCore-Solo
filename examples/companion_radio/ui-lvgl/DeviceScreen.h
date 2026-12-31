@@ -282,7 +282,7 @@ void UITask::lockScreen() {
     s_lock_unread = label(say, "", THEME_FONT_BODY, theme::ACCENT);
     s_lock_date = nullptr;
     lockcard::make(say, true);
-    _pin_entry[0] = '\0';
+    scrubMem(_pin_entry, sizeof(_pin_entry));
     if (keysUi()) { flexFill(s_lock); lv_obj_set_style_pad_bottom(s_lock, 6, 0); lv_obj_set_style_pad_hor(s_lock, 4, 0); }
     pinPad(s_lock, false, 228, 124);
     showDots(_pin_entry);
@@ -323,7 +323,7 @@ void UITask::unlockScreen() {
     if (_body) anim::run(_body, anim::setTy, 12, 0, anim::UNLOCK_MS);
   }
   s_lock = s_lock_clock = s_lock_date = s_lock_unread = s_lock_slider = s_pin_dots = s_pin_msg = nullptr;
-  _pin_entry[0] = '\0';
+  scrubMem(_pin_entry, sizeof(_pin_entry));
   s_sb_lock = false;
   statusBarSync();
   if (_screen == SCR_HOME) refreshHome();
@@ -342,12 +342,19 @@ void UITask::lockPoll() {
   if (slidePoll(devview::s_lock_slider, s_drag)) unlockScreen();
 }
 
+void UITask::clearPinBuffers() {
+  scrubMem(_pin_entry, sizeof(_pin_entry));
+  scrubMem(_pin_new, sizeof(_pin_new));
+  if (devview::s_lock && devview::s_pin_dots) devview::showDots(_pin_entry);
+}
+
 void UITask::refreshLock() {
   using namespace devview;
   if (!s_lock) return;
   if (pinSet() == (s_lock_date != nullptr)) {   // the PIN set or taken off meanwhile, over USB: the other card
     lvport::deleteLater(s_lock);
     s_lock = s_lock_clock = s_lock_date = s_lock_unread = s_lock_slider = s_pin_dots = s_pin_msg = nullptr;
+    scrubMem(_pin_entry, sizeof(_pin_entry));
     lockScreen();
     return;
   }
@@ -398,7 +405,7 @@ void UITask::pinKey(const char* key) {
     return;
   }
   if (!n) return;
-  _pin_entry[0] = '\0';
+  scrubMem(_pin_entry, sizeof(_pin_entry));
   showDots(_pin_entry);
   if (_pin_tries.miss()) {
     refreshLock();
@@ -412,7 +419,8 @@ void UITask::pinKey(const char* key) {
 // set, "Remove" in the header too.
 void UITask::pinSetupPopup() {
   using namespace devview;
-  _pin_entry[0] = _pin_new[0] = '\0';
+  scrubMem(_pin_entry, sizeof(_pin_entry));
+  scrubMem(_pin_new, sizeof(_pin_new));
   lv_obj_t* panel = navPopupPanel(pinSet() ? TR("Change PIN") : TR("Set screen PIN"), true);
   lv_obj_set_flex_align(panel, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_row(panel, 2, 0);
@@ -440,13 +448,14 @@ void UITask::pinSetupKey(const char* key) {
   if (n < PIN_MIN) { lv_label_set_text(s_pin_msg, TR("At least 4 digits")); return; }
   if (!_pin_new[0]) {   // first entry: ask again
     strcpy(_pin_new, _pin_entry);
-    _pin_entry[0] = '\0';
+    scrubMem(_pin_entry, sizeof(_pin_entry));
     showDots(_pin_entry);
     lv_label_set_text(s_pin_msg, i18n::Join(TR("Once more to confirm, then"), " " LV_SYMBOL_OK));
     return;
   }
   if (strcmp(_pin_new, _pin_entry) != 0) {
-    _pin_new[0] = _pin_entry[0] = '\0';
+    scrubMem(_pin_new, sizeof(_pin_new));
+    scrubMem(_pin_entry, sizeof(_pin_entry));
     showDots(_pin_entry);
     lv_label_set_text(s_pin_msg, TR("Didn't match - new PIN again"));
     return;
@@ -455,7 +464,8 @@ void UITask::pinSetupKey(const char* key) {
     screenlock::set(*_prefs, _pin_new, the_mesh.getRNG());
     the_mesh.savePrefs();
   }
-  _pin_new[0] = _pin_entry[0] = '\0';
+  scrubMem(_pin_new, sizeof(_pin_new));
+  scrubMem(_pin_entry, sizeof(_pin_entry));
   navClosePopup();
   showToast(TR("PIN set - asked each time the screen wakes"), 3000);
   pinRowRefresh();

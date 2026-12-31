@@ -69,6 +69,12 @@ template <class T> static T* psramBuf(size_t n) {
   return (T*)calloc(n, sizeof(T));
 }
 
+// Volatile byte-wise zeroing so the compiler does not elide credential / PIN scrubs.
+static inline void scrubMem(void* p, size_t n) {
+  volatile uint8_t* v = (volatile uint8_t*)p;
+  while (n--) *v++ = 0;
+}
+
 static bool s_chats_stale = false;   // Messages: a refresh waits for a held row to be let go
 
 #include "../ui-core/UiCore.h"   // shared UI Core (header-only, this TU)
@@ -700,6 +706,7 @@ void UITask::sleep() {
   if (_display) _display->turnOff();
   prefsSaveSoon(0);   // nothing to stall now
   lvport::powerSave(true, _tap_wake);
+  clearPinBuffers();
   if ((_prefs && _prefs->auto_lock) || pinSet()) lockScreen();   // Lock screen, or a screen PIN
 }
 
@@ -1492,6 +1499,8 @@ int UITask::fillPending() const {
 
 #include "NodeViz.h"   // the node detail's rose and path (newScreen() drops its card)
 static void mapObjsForget();   // RouteMap.h: the map's own objects, gone with its screen
+namespace gallery { static void detach(); }   // GalleryScreen.h: detach departing grid / full view before deleteLater(prev)
+static void wifiTestClear();   // WifiScreen.h: scrub pending WiFi test credentials on screen change
 
 // A fresh screen below the status bar, loaded in place of the current one;
 // returns its content area (flex column). The old screen is deleted
@@ -1525,12 +1534,16 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   _scan_overlay = _scan_list = _scan_status = nullptr;   // the popup went with the old screen
   _map_area = _map_marks = _map_me = _map_zoom_lbl = _map_hint = _map_dl_pill = _map_center_btn = nullptr;
   mapObjsForget();
+  gallery::detach();
   _dl_overlay = _dl_info = _dl_sub = _dl_start_lbl = _dl_job_row = _dl_job_lbl = nullptr;
   _nav_bar = _nav_title = _nav_info = _nav_clear = nullptr;
   _nav_overlay = _nav_ta = _nav_kb = _nav_del_lbl = _nav_rec = _nav_avg_pill = nullptr;
   _nav_trail_lbl = _nav_trail_btn = _nav_reset_lbl = _nav_share_lbl = _nav_share_btn = _nav_tb_btn = nullptr;
+  scrubMem(_pin_new, sizeof(_pin_new));
+  if (!locked()) scrubMem(_pin_entry, sizeof(_pin_entry));
   _wifi_ssid = _wifi_pass = _wifi_kb = _wifi_list = _wifi_status = nullptr;
   if ((_wifi_scanning || s_wifi_test_ms) && !wifiInUse()) lvport::netEnd();   // left mid-scan / check: the radio goes off
+  if (s_wifi_test_ms) wifiTestClear();
   _wifi_scanning = false;
   s_wifi_test_ms = 0;
   _ota_status = _ota_bar = _ota_btn = _ota_btn_lbl = nullptr;
@@ -2172,5 +2185,44 @@ extern "C" EMSCRIPTEN_KEEPALIVE int sim_ui_show(const char* name) {
   else if (!strcmp(name, "channel")) u.openChannel(0);
   else return 0;
   return 1;
+}
+#endif
+
+#if defined(SIM_PLATFORM) && !defined(__EMSCRIPTEN__)
+bool UITask::simPinBuffersZero() const {
+  for (size_t i = 0; i < sizeof(_pin_entry); i++) if (_pin_entry[i] != 0) return false;
+  for (size_t i = 0; i < sizeof(_pin_new); i++) if (_pin_new[i] != 0) return false;
+  return true;
+}
+
+int UITask::simOtaLeaveCheck(int state, bool other_user) {
+  lvport::netBegin("home", "secret");
+  ota::storeState((uint8_t)state);
+  covup::storeState(other_user ? covup::UPLOADING : covup::IDLE);
+  otaLeave();
+  const int res = (lvport::netRadio() == lvport::NET_UP ? 1 : 0) | (ota::loadState() == ota::IDLE ? 2 : 0);
+  covup::storeState(covup::IDLE);
+  lvport::netEnd();
+  return res;
+}
+
+static bool allZero(const void* p, size_t n) {
+  const uint8_t* b = (const uint8_t*)p;
+  for (size_t i = 0; i < n; i++) if (b[i] != 0) return false;
+  return true;
+}
+
+extern "C" void sim_wifi_keep() { lvport::wifiKeep(); }
+extern "C" void sim_wifi_put_back() { lvport::wifiPutBack(); }
+extern "C" int sim_wifi_buffers_zero() {
+  const int n = lvport::wifiSavedCount();
+  const bool tail_zero = n >= lvport::WIFI_SAVED_MAX ||
+                         allZero(&lvport::s_nets[n], (size_t)(lvport::WIFI_SAVED_MAX - n) * sizeof(lvport::WifiNet));
+  const bool kept_zero = allZero(lvport::s_nets_kept, sizeof(lvport::s_nets_kept));
+  const bool pass_zero = allZero(s_wifi_test_pass, sizeof(s_wifi_test_pass));
+  return (tail_zero ? 1 : 0) | (kept_zero ? 2 : 0) | (lvport::s_nets_kept_valid ? 4 : 0) | (pass_zero ? 8 : 0);
+}
+extern "C" int sim_gallery_state() {
+  return (gallery::s_view ? 1 : 0) | (gallery::s_dec.active() ? 2 : 0) | (gallery::s_thumbs ? 4 : 0);
 }
 #endif

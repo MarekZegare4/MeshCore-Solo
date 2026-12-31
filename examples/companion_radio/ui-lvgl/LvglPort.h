@@ -187,20 +187,33 @@ static void saveWifi(const char* ssid, const char* pass) {
 // takes nothing with it, not the password it had nor the one it pushed out.
 static PSRAM_BSS WifiNet s_nets_kept[WIFI_SAVED_MAX];
 static int s_nets_kept_n = 0;
+static bool s_nets_kept_valid = false;
+static void wifiClearKept() {
+  scrubMem(s_nets_kept, sizeof(s_nets_kept));
+  s_nets_kept_n = 0;
+  s_nets_kept_valid = false;
+}
 static void wifiKeep() {
   s_nets_kept_n = wifiSavedCount();
   memcpy(s_nets_kept, s_nets, sizeof(s_nets));
+  if (s_nets_kept_n < WIFI_SAVED_MAX)
+    scrubMem(&s_nets_kept[s_nets_kept_n], (size_t)(WIFI_SAVED_MAX - s_nets_kept_n) * sizeof(WifiNet));
+  s_nets_kept_valid = true;
 }
 static void wifiPutBack() {
+  if (!s_nets_kept_valid) return;
   memcpy(s_nets, s_nets_kept, sizeof(s_nets));
   s_net_count = s_nets_kept_n;
+  wifiClearKept();
   wifiStoreWrite();
 }
 static void forgetWifi(int i) {
   int n = wifiSavedCount();
   if (i < 0 || i >= n) return;
   memmove(&s_nets[i], &s_nets[i + 1], (n - 1 - i) * sizeof(WifiNet));
+  scrubMem(&s_nets[n - 1], sizeof(WifiNet));
   s_net_count = n - 1;
+  wifiClearKept();
   wifiStoreWrite();
 }
 

@@ -276,6 +276,10 @@ public:
   void simSleep(bool on) { if (on) sleep(); else wake(); }
   void simLock(bool on) { if (on) lockScreen(); else unlockScreen(); }
   void simSend() { sendFromCompose(); } // the field, sent
+#if defined(SIM_PLATFORM) && !defined(__EMSCRIPTEN__)
+  bool simPinBuffersZero() const;
+  int  simOtaLeaveCheck(int state, bool other_user);
+#endif
   // Navigation map (NavMap.h)
   void navTargetsPopup();
   void navClosePopup();
@@ -754,6 +758,7 @@ private:
   void roomPoll();
   void lockScreen();
   void refreshLock();
+  void clearPinBuffers();
   bool lockCardNow(void* out);   // LockCard.h
   void lockCardShow();
   void lockPoll();

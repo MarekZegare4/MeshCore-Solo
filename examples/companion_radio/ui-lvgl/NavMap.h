@@ -846,6 +846,8 @@ void UITask::navClosePopup() {
   _nav_overlay = _nav_ta = _nav_kb = _nav_del_lbl = nullptr;
   _nav_trail_lbl = _nav_trail_btn = _nav_reset_lbl = _nav_share_lbl = _nav_share_btn = _nav_tb_btn = _nav_route_lbl = nullptr;
   navmap::s_tools_list = nullptr;
+  scrubMem(_pin_new, sizeof(_pin_new));
+  if (!locked()) scrubMem(_pin_entry, sizeof(_pin_entry));
 }
 
 lv_obj_t* UITask::navTextEntry(const TextEntry& t) {
