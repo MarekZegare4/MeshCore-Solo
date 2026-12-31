@@ -1475,6 +1475,18 @@ TEST(LvglScreens, PinBuffersScrubbedOnCloseAndSleep) {
     ui_task.showHome();
     EXPECT_TRUE(ui_task.simPinBuffersZero());
 
+    // The screen going off closes the setup: nothing left of it to go on from.
+    ui_task.pinSetupPopup();
+    enterSetup("1234", true);
+    enterSetup("12", false);
+    pass(100, 20);
+    ASSERT_TRUE(there("Set screen PIN"));
+    ui_task.simSleep(true);
+    ui_task.simSleep(false);
+    pass(100, 20);
+    EXPECT_FALSE(there("Set screen PIN"));
+    EXPECT_TRUE(ui_task.simPinBuffersZero());
+
     // Completing PIN setup scrubs both buffers.
     ui_task.pinSetupPopup();
     enterSetup("1234", true);
@@ -1498,6 +1510,19 @@ TEST(LvglScreens, PinBuffersScrubbedOnCloseAndSleep) {
     EXPECT_TRUE(ui_task.simPinBuffersZero());
     enterLock("1234", false);
     EXPECT_FALSE(ui_task.locked());
+    pass(100, 20);
+
+    // Changing the PIN, the screen off: the lock card's dots and message are
+    // its own then, so after unlocking the popup mustn't be left there, dead.
+    ui_task.pinSetupPopup();
+    pass(100, 20);
+    ASSERT_TRUE(there("Change PIN"));
+    ui_task.simSleep(true);
+    ui_task.simSleep(false);
+    enterLock("1234", false);
+    ASSERT_FALSE(ui_task.locked());
+    pass(100, 20);
+    EXPECT_FALSE(there("Change PIN"));
     EXPECT_TRUE(ui_task.simPinBuffersZero());
   });
 }

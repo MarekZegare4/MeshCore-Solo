@@ -284,7 +284,7 @@ msgstr "Ustaw zegar"
 
 #: examples/companion_radio/ui-core/AdminSession.h:70
 #: examples/companion_radio/ui-lvgl/BackupScreen.h:483
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:143
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:145
 #: examples/companion_radio/ui-lvgl/LvglPort.h:882
 #: examples/companion_radio/ui-lvgl/PowerMenu.h:124
 #: examples/companion_radio/ui-lvgl/PowerMenu.h:136
@@ -4131,7 +4131,7 @@ msgid "New message"
 msgstr "Nowa wiadomość"
 
 #: examples/companion_radio/ui-lvgl/ChatList.h:255
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:653
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:660
 msgid "CHANNELS"
 msgstr "KANAŁY"
 
@@ -5001,42 +5001,42 @@ msgstr "Usuń zapisane punkty"
 msgid "Everything on the SD card: waiting, being recorded and already sent. What the map has stays there."
 msgstr "Wszystko na karcie SD: czekające, zapisywane i już wysłane. To, co jest już na mapie, zostaje."
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:120
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:122
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:564
 #: examples/companion_radio/ui-new/SettingsScreen.h:1183
 msgid "Node name"
 msgstr "Nazwa węzła"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:121
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:123
 msgid "Shown to others in adverts"
 msgstr "Widoczna dla innych w ogłoszeniach"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:130
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:132
 #: examples/companion_radio/ui-lvgl/RadioExtras.h:128
 msgid "Name can't be empty"
 msgstr "Nazwa nie może być pusta"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:133
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:135
 msgid "Name saved - others see it with your next advert"
 msgstr "Nazwa zapisana - inni zobaczą ją w następnym ogłoszeniu"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:140
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:142
 msgid "Restart?"
 msgstr "Uruchomić ponownie?"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:140
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:142
 msgid "Power off?"
 msgstr "Wyłączyć?"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:141
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:143
 msgid "Restarts the device. Messages and settings are kept."
 msgstr "Uruchamia urządzenie ponownie. Wiadomości i ustawienia zostają."
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:142
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:144
 msgid "Turns the device off. Messages and settings are kept; no messages arrive while it is off."
 msgstr "Wyłącza urządzenie. Wiadomości i ustawienia zostają; gdy jest wyłączone, nie dochodzą wiadomości."
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:143
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:145
 #: examples/companion_radio/ui-lvgl/PowerMenu.h:123
 #: examples/companion_radio/ui-lvgl/PowerMenu.h:135
 #: examples/companion_radio/ui-lvgl/SettingsPages.h:849
@@ -5044,26 +5044,26 @@ msgstr "Wyłącza urządzenie. Wiadomości i ustawienia zostają; gdy jest wył�
 msgid "Power off"
 msgstr "Wyłącz"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:302
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:304
 msgid "Hold OK to unlock"
 msgstr "Przytrzymaj OK: odblokuj"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:302
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:304
 msgid "slide to unlock"
 msgstr "przesuń, by odblokować"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:375
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:380
 #, c-format
 msgid "Too many tries - wait %lu s"
 msgstr "Za dużo prób - odczekaj %lu s"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:376
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:377
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:404
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:381
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:382
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:409
 msgid "Enter PIN"
 msgstr "Wpisz PIN"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:386
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:391
 #, c-format
 msgid "%d new message"
 msgid_plural "%d new messages"
@@ -5071,7 +5071,7 @@ msgstr[0] "%d nowa wiadomość"
 msgstr[1] "%d nowe wiadomości"
 msgstr[2] "%d nowych wiadomości"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:414
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:419
 #, c-format
 msgid "Wrong PIN - %d try left"
 msgid_plural "Wrong PIN - %d tries left"
@@ -5079,99 +5079,99 @@ msgstr[0] "Zły PIN - została %d próba"
 msgstr[1] "Zły PIN - zostały %d próby"
 msgstr[2] "Zły PIN - zostało %d prób"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:424
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:429
 msgid "Change PIN"
 msgstr "Zmień PIN"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:424
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:429
 msgid "Set screen PIN"
 msgstr "Ustaw PIN ekranu"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:429
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:597
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:434
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:604
 #: examples/companion_radio/ui-new/NearbyScreen.h:70
 #: examples/companion_radio/ui-new/SettingsScreen.h:1340
 msgid "Remove"
 msgstr "Usuń"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:433
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:440
 msgid "New PIN, 4 to 8 digits, then"
 msgstr "Nowy PIN, 4 do 8 cyfr, potem"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:448
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:455
 msgid "At least 4 digits"
 msgstr "Co najmniej 4 cyfry"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:453
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:460
 msgid "Once more to confirm, then"
 msgstr "Jeszcze raz, by potwierdzić, potem"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:460
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:467
 msgid "Didn't match - new PIN again"
 msgstr "Nie zgadza się - wpisz nowy PIN od nowa"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:470
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:477
 msgid "PIN set - asked each time the screen wakes"
 msgstr "PIN ustawiony - pytany przy każdym wybudzeniu"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:480
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:487
 msgid "PIN removed"
 msgstr "PIN usunięty"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:500
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:507
 msgid "Accent colour"
 msgstr "Kolor wyróżnień"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:567
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:574
 #: examples/companion_radio/ui-lvgl/NodesView.h:348
 #: examples/companion_radio/ui-lvgl/RadioExtras.h:156
 #: examples/companion_radio/ui-lvgl/RouteScreen.h:163
 msgid "Add"
 msgstr "Dodaj"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:596
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:603
 msgid "Change"
 msgstr "Zmień"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:627
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:634
 msgid "  (room)"
 msgstr "  (pokój)"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:635
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:642
 #, c-format
 msgid "Only the first %d are shown: favourites come first"
 msgstr "Widać tylko pierwsze %d: ulubione są na początku"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:645
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:652
 #, c-format
 msgid "Slot %d"
 msgstr "Slot %d"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:659
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:666
 msgid "CONTACTS AND ROOMS"
 msgstr "KONTAKTY I POKOJE"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:678
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:685
 msgid "Pin to favourites"
 msgstr "Przypnij do ulubionych"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:690
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:697
 msgid "empty"
 msgstr "pusty"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:704
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:711
 msgid "Press its slot again to unpin."
 msgstr "Naciśnij jego slot ponownie, by odpiąć."
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:704
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:711
 msgid "A taken slot is replaced."
 msgstr "Zajęty slot zostanie zastąpiony."
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:713
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:720
 msgid "Unpinned"
 msgstr "Odpięto"
 
-#: examples/companion_radio/ui-lvgl/DeviceScreen.h:717
+#: examples/companion_radio/ui-lvgl/DeviceScreen.h:724
 #: examples/companion_radio/ui-new/MessagesScreen.h:868
 #: examples/companion_radio/ui-new/MessagesScreen.h:908
 #: examples/companion_radio/ui-new/NearbyScreen.h:509
