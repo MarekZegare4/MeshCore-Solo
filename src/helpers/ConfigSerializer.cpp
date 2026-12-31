@@ -1,5 +1,5 @@
 #include "ConfigSerializer.h"
-#include <stdlib.h>   // atoi/atol/atof (Arduino.h pulls this in on-device, native builds do not)
+#include <stdlib.h>   // atoi/atol/strtoul/atof (Arduino.h pulls this in on-device, native builds do not)
 
 bool ConfigSerializer::saveSerial(Stream& s) {
   Context context(&s, OP::WRITE);
@@ -212,7 +212,7 @@ void ConfigSerializer::def(const char* key, uint32_t& value) {
     _context->file()->print(value);
   } else {
     if (_context->keyMatch(_depth, key)) {
-      value = strtoul(_context->getToken(), nullptr, 10);
+      value = (uint32_t)strtoul(_context->getToken(), NULL, 10);
     }
   }
 }

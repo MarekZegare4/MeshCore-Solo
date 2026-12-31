@@ -1,5 +1,4 @@
 #include <gtest/gtest.h>
-#include <string>
 #include "helpers/ConfigSerializer.h"
 #include "helpers/DynamicConfigSerializer.h"
 
@@ -312,23 +311,43 @@ TEST(DynamicConfigSerializer, LoadCustom_Basic) {
     EXPECT_STREQ("Scott", tmp);
 }
 
-// ── the whole range of an unsigned number ───────────────────────────────────
+class TestUint32Struct : public ConfigSerializer {
+  protected:
+    void structure() override {
+        def("a", a);
+        def("b", b);
+        def("c", c);
+        def("d", d);
+        def("e", e);
+    }
+  public:
+    uint32_t a = 0, b = 0, c = 0, d = 0, e = 0;
+};
 
-// (On the devices a long has 32 bits, so a signed read stopped at 2147483647;
-// here it has 64, and this only holds the format.)
-TEST(ConfigSerializer, UnsignedOverTheSignedRange) {
-    struct Big : ConfigSerializer {
-        uint32_t n = 0;
-        void structure() override { def("n", n); }
-    } out, in;
-    out.n = 4294967295u;
-    MockPrintStream s;
-    ASSERT_TRUE(out.saveSerial(s));
-    const std::string text((const char*)s.getBytes(), s.getLength());
-    EXPECT_EQ(text, "{n:4294967295}");
-    MockInputStream i(text.c_str());
-    ASSERT_TRUE(in.loadSerial(i));
-    EXPECT_EQ(in.n, 4294967295u);
+TEST(ConfigSerializer, SaveAndLoad_Uint32HighBit) {
+    MockPrintStream out;
+    TestUint32Struct src;
+    src.a = 0u;
+    src.b = 0x7FFFFFFFu;
+    src.c = 0x80000000u;
+    src.d = 0xDEADBEEFu;
+    src.e = 0xFFFFFFFFu;
+
+    ASSERT_TRUE(src.saveSerial(out));
+    char serialized[256];
+    ASSERT_LT((size_t)out.getLength(), sizeof(serialized));
+    memcpy(serialized, out.getBytes(), out.getLength());
+    serialized[out.getLength()] = '\0';
+    EXPECT_STREQ("{a:0,b:2147483647,c:2147483648,d:3735928559,e:4294967295}", serialized);
+
+    MockInputStream in(serialized);
+    TestUint32Struct dst;
+    ASSERT_TRUE(dst.loadSerial(in));
+    EXPECT_EQ(src.a, dst.a);
+    EXPECT_EQ(src.b, dst.b);
+    EXPECT_EQ(src.c, dst.c);
+    EXPECT_EQ(src.d, dst.d);
+    EXPECT_EQ(src.e, dst.e);
 }
 
 // ── main ───────────────────────────────────────────────────────
