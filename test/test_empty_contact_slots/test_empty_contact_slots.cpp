@@ -116,6 +116,9 @@ public:
   using BaseChatMesh::resetContacts;
   using BaseChatMesh::searchPeersByHash;
   using BaseChatMesh::getPeerSharedSecret;
+  using BaseChatMesh::startConnection;
+  using BaseChatMesh::stopConnection;
+  using BaseChatMesh::hasConnectionTo;
   using mesh::Mesh::onRecvPacket;
 };
 
@@ -222,6 +225,33 @@ TEST(EmptyContactSlots, PopulatedTransientAnonSlotStillMatchesEvenWhenLastmodIsZ
   EXPECT_FALSE(anon.isEmptySlot());
   EXPECT_EQ(1, fx.chat.searchPeersByHash(&zero_hash));
   EXPECT_NE(nullptr, fx.chat.lookupContactByPubKey(anon.id.pub_key, PUB_KEY_SIZE));
+}
+
+TEST(BaseChatMeshConnections, StopConnectionSkipsTombstoneSlots) {
+  MeshFixture fx;
+  ContactInfo a, b;
+  memset(&a, 0, sizeof(a));
+  memset(&b, 0, sizeof(b));
+  a.id.pub_key[0] = 0x11;
+  b.id.pub_key[0] = 0x22;
+
+  // startConnection() picks the last free slot, so starting B then A places B
+  // in slot MAX_CONNECTIONS-1 and A in slot MAX_CONNECTIONS-2. Stopping both
+  // leaves a tombstone for A in the lower slot; restarting A then lands in
+  // MAX_CONNECTIONS-1 while the tombstone for A remains earlier in the table.
+  ASSERT_TRUE(fx.chat.startConnection(b, 60));
+  ASSERT_TRUE(fx.chat.startConnection(a, 60));
+  fx.chat.stopConnection(a.id.pub_key);
+  fx.chat.stopConnection(b.id.pub_key);
+  ASSERT_FALSE(fx.chat.hasConnectionTo(a.id.pub_key));
+  ASSERT_FALSE(fx.chat.hasConnectionTo(b.id.pub_key));
+
+  ASSERT_TRUE(fx.chat.startConnection(a, 60));
+  ASSERT_TRUE(fx.chat.hasConnectionTo(a.id.pub_key));
+
+  // Stopping A must skip the earlier tombstone and clear the active slot.
+  fx.chat.stopConnection(a.id.pub_key);
+  EXPECT_FALSE(fx.chat.hasConnectionTo(a.id.pub_key));
 }
 
 int main(int argc, char** argv) {

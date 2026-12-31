@@ -769,12 +769,11 @@ bool BaseChatMesh::startConnection(const ContactInfo& contact, uint16_t keep_ali
 
 void BaseChatMesh::stopConnection(const uint8_t* pub_key) {
   for (int i = 0; i < MAX_CONNECTIONS; i++) {
-    if (connections[i].server_id.matches(pub_key)) {
+    if (connections[i].keep_alive_millis > 0 && connections[i].server_id.matches(pub_key)) {
       connections[i].keep_alive_millis = 0;  // mark slot as now free
       connections[i].next_ping = 0;
       connections[i].expected_ack = 0;
       connections[i].last_activity = 0;
-      break;
     }
   }
 }
