@@ -22,7 +22,7 @@ a change goes to the device straight away.
 
 | Tab | Does |
 | --- | ---- |
-| **Device** | The board, firmware and battery; the clock against the computer's, set from it with one press; the name, Bluetooth PIN, radio (frequency, bandwidth, spreading factor, coding rate), TX power and time zone |
+| **Device** | The board, firmware and battery; the clock against the computer's, set from it with one press; the name, Bluetooth PIN, radio (frequency, bandwidth, spreading factor, coding rate), TX power, time zone, Bluetooth name and, for a device without GPS, its position |
 | **Settings** | Every setting of the device's Settings, grouped the same way, with a search |
 | **Tools** | Since Solo 2.4: each tool's settings on a card of its own -- Trail, Live share, Locator, SOS, Repeater, Bot, the alarms, coverage (L2) and the GPIO pins (L1) -- so a device with one button is set up here |
 | **Home screen** | The pages Home turns through: drag them into order, untick the ones to hide. Not on the Wio Tracker L2, which arranges its home screen itself |
@@ -32,6 +32,10 @@ a change goes to the device straight away.
 | **Screenshots** | What's on the screen, as a PNG; and the **Live view** button at the top (below) |
 | **Console** | The same text commands as the phone app's console ([Settings](./settings.md)) |
 | **Backup** | Everything above to a `.json` file, and back onto this device or another one |
+
+**Chats**, a page of its own, shows the device's conversations and sends from
+the computer's keyboard (Solo 2.4 or newer). **New conversation** lists its
+channels and contacts, to write to someone for the first time.
 
 ### Live view
 

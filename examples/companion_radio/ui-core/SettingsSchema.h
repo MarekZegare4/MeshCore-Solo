@@ -607,7 +607,11 @@ static const Setting ALL[] = {
   IDX("Actions by", "Favourites only: a channel name can be faked", SEC_BOT_OTHER, bot_actions_scope, 2, optAllFav, nullptr),
   IDX("Reply gap", "On the channel and in the room", SEC_BOT_OTHER, bot_gap_idx, NodePrefs::BOT_GAP_COUNT, optBotGap, nullptr),
 
+#ifdef MESHPAGER_X2
+  SW("Side button", "Hold 3 s to send SOS", SEC_SOS_START, sos_enabled, nullptr),
+#else
   SW("Top button", "Hold 5 s for the SOS slider", SEC_SOS_START, sos_enabled, nullptr),
+#endif
   IDX("Countdown", nullptr, SEC_SOS_START, sos_countdown_idx, NodePrefs::SOS_COUNTDOWN_COUNT, optSosCountdown, nullptr),
   IDX("Repeat", nullptr, SEC_SOS_RUN, sos_repeat_idx, NodePrefs::SOS_REPEAT_COUNT, optSosRepeat, nullptr),
   IDX("Advert", "With each send", SEC_SOS_RUN, sos_advert, NodePrefs::SOS_ADVERT_COUNT, optSosAdvert, nullptr),
