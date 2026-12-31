@@ -986,9 +986,11 @@ class App(Views):
         parts = {p: what[0].upper() + what[1:] + (f"  ({len(d[p])})" if isinstance(d[p], list) else "")
                  for p, what, _ in config.BACKUP_PARTS if config.has_part(d, p)}
         usual = {p for p, _, on in config.BACKUP_PARTS if on}
-        whose = clean((d.get("identity") or {}).get("name") or "a device")
+        ident = d.get("identity")
+        whose = clean(config._safe_text((ident.get("name") if isinstance(ident, dict) else None) or "a device"))
+        saved = clean(config._safe_text(d.get("saved") or ""))[:10]
         want = self.tick("Restore a backup", parts.values(), [parts[p] for p in parts if p in usual],
-                         f"From {whose}, saved {clean(str(d.get('saved') or ''))[:10]}. Goes onto {clean(self.about['name'])}.")
+                         f"From {whose}, saved {saved}. Goes onto {clean(self.about['name'])}.")
         if not want:
             return
         only = ",".join(p for p in parts if parts[p] in want)

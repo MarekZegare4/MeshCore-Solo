@@ -715,10 +715,12 @@ static void xSet(UiCore& core, NodePrefs* p, uint8_t id, const char* v, char* re
       u.freq = f; u.bw = b; u.sf = (uint8_t)sf; u.cr = (uint8_t)cr;
     }
   } else if (alarmTime(id)) {   // "7:30" / "07:30"
-    char* e;
-    const long h = strtol(v, &e, 10);
-    const long m = *e == ':' ? strtol(e + 1, &e, 10) : -1;
-    if (*e || h < 0 || h > 23 || m < 0 || m > 59) { snprintf(reply, n, "Error, a time as HH:MM"); return; }
+    char* e = nullptr;
+    const long h = (*v >= '0' && *v <= '9') ? strtol(v, &e, 10) : -1;
+    const char* s2 = (e && e != v && *e == ':') ? e + 1 : nullptr;
+    char* e2 = nullptr;
+    const long m = (s2 && *s2 >= '0' && *s2 <= '9') ? strtol(s2, &e2, 10) : -1;
+    if (!e2 || e2 == s2 || *e2 || h < 0 || h > 23 || m < 0 || m > 59) { snprintf(reply, n, "Error, a time as HH:MM"); return; }
     p->alarms[alarmKey(id)].hour = (uint8_t)h; p->alarms[alarmKey(id)].min = (uint8_t)m;
   } else if (id == XC_HOME) {   // "50.06143,19.93658" or none
     if (!strcasecmp(v, "none") || !*v) { p->cov_home_lat = p->cov_home_lon = 0; }
@@ -951,18 +953,21 @@ static bool melodies(NodePrefs* p, const char* cmd, char* reply, int n) {
   }
   memset(&m, 0, sizeof(m));
   char* end = nullptr;
-  const long bpm = a[1] ? strtol(a + 2, &end, 10) : -1;
+  const long bpm = (a[1] == ' ' && a[2] >= '0' && a[2] <= '9') ? strtol(a + 2, &end, 10) : -1;
   m.bpm_idx = 0xFF;
-  for (uint8_t i = 0; i < soundctl::BPM_COUNT; i++) if (soundctl::bpm(i) == bpm) m.bpm_idx = i;
+  if (end && end != a + 2 && (!*end || *end == ' '))
+    for (uint8_t i = 0; i < soundctl::BPM_COUNT; i++) if (soundctl::bpm(i) == bpm) m.bpm_idx = i;
   if (m.bpm_idx == 0xFF) { snprintf(reply, n, "Error, set melody.N <bpm 60/90/120/150/180> <hex notes>"); return true; }
   const char* h = end;
   while (*h == ' ') h++;
+  auto hexDig = [](char c) -> int {
+    return (c >= '0' && c <= '9') ? c - '0' : (c >= 'a' && c <= 'f') ? c - 'a' + 10 : (c >= 'A' && c <= 'F') ? c - 'A' + 10 : -1;
+  };
   for (; h[0] && h[1]; h += 2) {
     if (m.len >= soundctl::MAX_NOTES) { snprintf(reply, n, "Error, at most %d notes", soundctl::MAX_NOTES); return true; }
-    char b[3] = { h[0], h[1], 0 };
-    char* e;
-    const long v = strtol(b, &e, 16);
-    if (*e || v < 0 || v > 0x7F || ((v >> 3) & 3) > soundctl::OCT_MAX - 4) { snprintf(reply, n, "Error, notes are hex bytes 00-7f"); return true; }
+    const int hi = hexDig(h[0]), lo = hexDig(h[1]);
+    const int v = (hi >= 0 && lo >= 0) ? ((hi << 4) | lo) : -1;
+    if (v < 0 || v > 0x7F || ((v >> 3) & 3) > soundctl::OCT_MAX - 4) { snprintf(reply, n, "Error, notes are hex bytes 00-7f"); return true; }
     m.notes[m.len++] = (uint8_t)v;
   }
   if (*h) { snprintf(reply, n, "Error, notes are hex bytes 00-7f"); return true; }

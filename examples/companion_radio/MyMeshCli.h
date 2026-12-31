@@ -126,11 +126,12 @@ bool MyMesh::cliCommand(const char* command, char* reply, int n) {
   }
   if (strncmp(command, "set pin ", 8) == 0) {
     char* end;
-    uint32_t pin = (uint32_t)strtoul(&command[8], &end, 10);
-    if (end == &command[8] || *end || (pin != 0 && (pin < 100000 || pin > 999999))) {
+    const unsigned long raw = (command[8] >= '0' && command[8] <= '9') ? strtoul(&command[8], &end, 10) : 1000000UL;
+    if (raw > 999999UL || end == &command[8] || !cliEnds(end) || (raw != 0 && raw < 100000UL)) {
       snprintf(reply, n, "Error, 6 digits or 0");
       return true;
     }
+    const uint32_t pin = (uint32_t)raw;
     _prefs.ble_pin = pin;
     savePrefs();
     if (pin) snprintf(reply, n, "> pin is now %06lu", (unsigned long)pin);

@@ -94,7 +94,7 @@ def hex_notes(notes):
 # ── Settings ──────────────────────────────────────────────────────────────────
 def list_keys(cli):
     keys = []
-    for page in range(1, 20):
+    for page in range(1, 64):
         r = cli.run("keys" if page == 1 else f"keys {page}")
         if re.match(r"(?i)no more keys|error|unknown", r):
             break
@@ -460,10 +460,12 @@ def get_list(cli, key, caps):
     return names
 
 
-def validate_list_values(want):
+def validate_list_values(want, key=None):
     """Return an error reason if `want` is not a valid list of non-empty clean names."""
     if not isinstance(want, list):
         return "invalid value"
+    is_scopes = key == "scopes"
+    seen = set()
     for x in want:
         if not _clean_str(x):
             return "invalid value"
@@ -472,16 +474,32 @@ def validate_list_values(want):
             return "invalid value"
         if trimmed == "...":
             return "cut short in the file, left as it is"
+        if len(trimmed.encode("utf-8")) > 40:
+            return "invalid value"
+        if is_scopes and (trimmed == "*" or len(trimmed.encode("utf-8")) > 23):
+            return "invalid value"
+        low = trimmed.lower()
+        if low not in seen:
+            seen.add(low)
+            if is_scopes and len(seen) > 8:
+                return "too many scopes"
     return None
 
 
 def set_list(cli, key, want, caps):
     """A list put right by what's on it now: the missing names added, the extra ones taken
     off, a few a request; never cleared first, so a run cut short leaves no list empty."""
-    err = validate_list_values(want)
+    err = validate_list_values(want, key=key)
     if err:
         raise DeviceError(err, code="invalid")
-    want = [x.strip(" \t") for x in want]
+    dedup = []
+    seen = set()
+    for x in want:
+        t = x.strip(" \t")
+        if t.lower() not in seen:
+            seen.add(t.lower())
+            dedup.append(t)
+    want = dedup
     if not caps["parts"]:
         cli.put(f"set {key} {','.join(map(esc_name, want))}" if want else f"set {key} none")
         return
@@ -489,7 +507,10 @@ def set_list(cli, key, want, caps):
     low = lambda xs: {x.lower() for x in xs}
     add = [w for w in want if w.lower() not in low(have)]
     off = [h for h in have if h.lower() not in low(want)]
-    for sign, names in (("-", list(map(esc_name, off))), ("+", list(map(esc_name, add)))):
+    cap_limited = key == "scopes" or key.startswith("contacts.")
+    passes = (("-", list(map(esc_name, off))), ("+", list(map(esc_name, add)))) if cap_limited else (
+        ("+", list(map(esc_name, add))), ("-", list(map(esc_name, off))))
+    for sign, names in passes:
         i = 0
         while i < len(names):
             chunk = [names[i]]
@@ -531,11 +552,23 @@ def unseal(enc, password):
         if not isinstance(enc, dict):
             return None
         kdf, cipher = enc["kdf"], enc["cipher"]
+        if not isinstance(kdf, dict) or not isinstance(cipher, dict):
+            return None
+        if kdf.get("name") != "PBKDF2" or kdf.get("hash") != "SHA-256" or cipher.get("name") != "AES-GCM":
+            return None
         iters = kdf["iterations"]
         if not _exact_int(iters) or iters < 1 or iters > 10_000_000:
             return None
-        aes = _aes(password, base64.b64decode(kdf["salt"]), iters)
-        inner = json.loads(aes.decrypt(base64.b64decode(cipher["iv"]), base64.b64decode(enc["data"]), None))
+        salt_s, iv_s, data_s = kdf["salt"], cipher["iv"], enc["data"]
+        if not all(isinstance(x, str) and x.isascii() for x in (salt_s, iv_s, data_s)):
+            return None
+        salt = base64.b64decode(salt_s, validate=True)
+        iv = base64.b64decode(iv_s, validate=True)
+        data = base64.b64decode(data_s, validate=True)
+        if not (1 <= len(salt) <= 64) or len(iv) != 12 or len(data) < 16:
+            return None
+        aes = _aes(password, salt, iters)
+        inner = json.loads(aes.decrypt(iv, data, None))
         return inner if isinstance(inner, dict) else None
     except (InvalidTag, KeyError, TypeError, ValueError):
         return None
@@ -880,8 +913,11 @@ def open_backup(path, args):
         sys.exit(f"Can't read {path}: {e}")
     if not isinstance(d, dict) or d.get("format") != FORMAT:
         sys.exit(f"{path} isn't a Solo configurator backup.")
-    if d.get("encrypted"):
-        inner = unseal(d["encrypted"], ask_password(args, new=False))
+    enc = d.get("encrypted")
+    if "encrypted" in d and enc is not None and enc is not False:
+        if not isinstance(enc, dict) or not enc:
+            sys.exit("Wrong password (or the file is damaged).")
+        inner = unseal(enc, ask_password(args, new=False))
         if inner is None:
             sys.exit("Wrong password (or the file is damaged).")
         d = inner
@@ -918,7 +954,8 @@ def apply_steps(dev, cli, d, want, tally, args, board):
     @add("checking the firmware")
     def _():
         caps.update(capabilities(cli))
-        caps["keys"] = set(list_keys(cli))
+        if "settings" in want:
+            caps["keys"] = set(list_keys(cli))
 
     if "key" in want:
         @add("identity key")
@@ -1019,7 +1056,7 @@ def apply_steps(dev, cli, d, want, tally, args, board):
                     if (not _exact_int(idx) or idx < 0 or idx >= 256
                             or not _clean_str(name_str, allow_empty=False)
                             or len(sec) != 16 or not any(sec)):
-                        lbl_idx = idx if _exact_int(idx) and 0 <= idx < 256 else "?"
+                        lbl_idx = (idx + 1) if _exact_int(idx) and 0 <= idx < 256 else "?"
                         refused("damaged in the file", f"channel {lbl_idx}")
                         return
                     f = bytearray(50)
@@ -1085,7 +1122,7 @@ def apply_steps(dev, cli, d, want, tally, args, board):
             if not isinstance(sc, dict):
                 refused("invalid value", "scopes")
                 return
-            err = validate_list_values(sc.get("list"))
+            err = validate_list_values(sc.get("list"), key="scopes")
             if err:
                 refused(err, "scopes")
             else:
@@ -1131,7 +1168,7 @@ def apply_steps(dev, cli, d, want, tally, args, board):
                         refused("no such setting on this device", f"set {k}")
                         continue
                     if isinstance(v, list):
-                        err = validate_list_values(v)
+                        err = validate_list_values(v, key=k)
                         if err:
                             refused(err, k if err.startswith("cut short") else f"set {k}")
                             continue
@@ -1231,12 +1268,24 @@ def apply_steps(dev, cli, d, want, tally, args, board):
                     rname = r.get("name", "")
                     rflags = r.get("flags", 0)
                     pts = r.get("points")
-                    if (not _clean_str(rname) or not _exact_i32(rflags) or not isinstance(pts, list) or len(pts) < 2 or len(pts) > 65535
-                            or not all(isinstance(p, list) and len(p) >= 3 and all(_exact_int(c) for c in p[:3])
-                                       and -2147483648 <= p[0] <= 2147483647 and -2147483648 <= p[1] <= 2147483647
-                                       and -32768 <= p[2] <= 32767 for p in pts)):
+                    def _norm_route_pt(p):
+                        if not isinstance(p, list) or len(p) < 2:
+                            return None
+                        if not (_exact_int(p[0]) and -90_000_000 <= p[0] <= 90_000_000
+                                and _exact_int(p[1]) and -180_000_000 <= p[1] <= 180_000_000):
+                            return None
+                        ele = -32768
+                        if len(p) >= 3:
+                            if not (_exact_int(p[2]) and -32768 <= p[2] <= 32767):
+                                return None
+                            ele = p[2]
+                        return (p[0], p[1], ele)
+                    norm_pts = [_norm_route_pt(p) for p in pts] if isinstance(pts, list) else None
+                    if (not _clean_str(rname) or not _exact_i32(rflags) or norm_pts is None
+                            or len(norm_pts) < 2 or len(norm_pts) > 65535 or any(p is None for p in norm_pts)):
                         refused("invalid value", f"route {rname if isinstance(rname, str) else ''}".strip())
                         return
+                    pts = norm_pts
                     info = dev.ask(bytes([CMD_ROUTE, R_INFO]), CMD_ROUTE)
                     slots, used, per = info[3], struct.unpack_from("<I", info, 6)[0], info[10] or 16
                     for sl in range(slots):   # already there (a run before this one broke later): left
@@ -1287,11 +1336,33 @@ def apply_steps(dev, cli, d, want, tally, args, board):
                     pts = t["points"]
                     if not pts:
                         return
-                    if not all(isinstance(p, list) and len(p) >= 5 and all(_exact_int(c) for c in p[:5])
-                               and -2147483648 <= p[0] <= 2147483647 and -2147483648 <= p[1] <= 2147483647
-                               and 0 <= p[2] <= 0xFFFFFFFF and -32768 <= p[3] <= 32767 and 0 <= p[4] <= 255 for p in pts):
+                    def _norm_trail_pt(p):
+                        if not isinstance(p, list) or len(p) < 2:
+                            return None
+                        if not (_exact_int(p[0]) and -90_000_000 <= p[0] <= 90_000_000
+                                and _exact_int(p[1]) and -180_000_000 <= p[1] <= 180_000_000):
+                            return None
+                        ts = 0
+                        if len(p) >= 3:
+                            if not (_exact_int(p[2]) and 0 <= p[2] <= 0xFFFFFFFF):
+                                return None
+                            ts = p[2]
+                        alt = -32768
+                        if len(p) >= 4:
+                            if not (_exact_int(p[3]) and -32768 <= p[3] <= 32767):
+                                return None
+                            alt = p[3]
+                        fl = 0
+                        if len(p) >= 5:
+                            if not (_exact_int(p[4]) and 0 <= p[4] <= 255):
+                                return None
+                            fl = p[4]
+                        return [p[0], p[1], ts, alt, fl]
+                    norm_pts = [_norm_trail_pt(p) for p in pts]
+                    if any(p is None for p in norm_pts):
                         refused("invalid value", name)
                         return
+                    pts = norm_pts
                     info = trail_info(dev)
                     if not info or not info["slots"]:
                         refused("this firmware can't take one: Solo 2.6 or newer", name)
@@ -1321,11 +1392,12 @@ def apply_steps(dev, cli, d, want, tally, args, board):
                 refused("invalid value", "WiFi")
                 return
             for w in d["wifi"]:
-                if not isinstance(w, dict) or not _clean_str(w.get("ssid"), allow_empty=False):
+                if (not isinstance(w, dict) or not _clean_str(w.get("ssid"), allow_empty=False)
+                        or len(w["ssid"].encode("utf-8")) > 32):
                     refused("invalid value", "WiFi")
                     continue
                 pw = w.get("pass", "")
-                if not _clean_str(pw):
+                if not _clean_str(pw) or len(pw.encode("utf-8")) > 64:
                     refused("invalid value", f"WiFi {w['ssid']}")
                     continue
                 run(f"set wifi.add {esc_name(w['ssid'])},{pw}", f"WiFi {w['ssid']}")
@@ -1346,8 +1418,9 @@ def apply_steps(dev, cli, d, want, tally, args, board):
                 refused("invalid value", "room password")
                 return
             for x in d["rooms"]:
-                if (not isinstance(x, dict) or not _clean_str(x.get("key"), allow_empty=False)
-                        or len(x["key"]) < 8 or not _clean_str(x.get("pass"))):
+                kb = _strict_unhex(x.get("key")) if isinstance(x, dict) else None
+                if (not isinstance(x, dict) or kb is None or not (4 <= len(kb) <= 32)
+                        or not _clean_str(x.get("pass"))):
                     refused("invalid value", "room password")
                     continue
                 run(f"set room.pw {x['key'][:8]},{x['pass']}", f"password of {x['key']}")

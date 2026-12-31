@@ -143,7 +143,7 @@ inline bool seal(Buf& inner, const char* password, const Outer& o, jsonw::Put pu
   random(iv, sizeof(iv));
   bkcrypt::deriveKey(password, salt, sizeof(salt), bkcrypt::ITERATIONS, key, step);
   bkcrypt::seal(key, iv, (uint8_t*)inner.p, inner.n, tag);
-  memset(key, 0, sizeof(key));
+  for (volatile uint8_t* p = key; p < key + sizeof(key); p++) *p = 0;
 
   jsonw::Writer w(put, ctx);
   char b[64];
@@ -230,11 +230,13 @@ inline Result peek(const char* text, size_t len, Header& h) {
   d["saved"].str(h.saved, sizeof(h.saved));
   d["device"]["board"].str(h.board, sizeof(h.board));
   d["device"]["firmware"].str(h.firmware, sizeof(h.firmware));
-  if (d["encrypted"].isObject()) {
+  jsonr::Value enc = d["encrypted"];
+  if (enc.isObject() && enc.size() > 0) {
     h.encrypted = true;
     d["name"].str(h.name, sizeof(h.name));
     return NEED_PASSWORD;
   }
+  if (enc.ok() && enc.kind() != jsonr::NUL && enc.kind() != jsonr::FALSE_) return DAMAGED;
   d["identity"]["name"].str(h.name, sizeof(h.name));
   h.parts = partsOf(d);
   return OK;
@@ -248,7 +250,8 @@ inline Result open(char* text, size_t len, const char* password, char*& inner, s
   char f[32];
   if (!d.isObject() || d["format"].str(f, sizeof(f)) < 0 || strcmp(f, FORMAT) != 0) return NOT_BACKUP;
   jsonr::Value enc = d["encrypted"];
-  if (!enc.isObject()) { inner = text; inner_len = len; return OK; }
+  if (!enc.ok() || enc.kind() == jsonr::NUL || enc.kind() == jsonr::FALSE_) { inner = text; inner_len = len; return OK; }
+  if (!enc.isObject() || enc.size() == 0) return DAMAGED;
   if (!password || !*password) return NEED_PASSWORD;
   char name[16];
   enc["cipher"]["name"].str(name, sizeof(name));
@@ -273,7 +276,7 @@ inline Result open(char* text, size_t len, const char* password, char*& inner, s
   uint8_t tag[bkcrypt::TAG_LEN];
   memcpy(tag, at + body, sizeof(tag));
   const bool ok = bkcrypt::open(key, iv, (uint8_t*)at, body, tag);
-  memset(key, 0, sizeof(key));
+  for (volatile uint8_t* p = key; p < key + sizeof(key); p++) *p = 0;
   if (!ok) return WRONG_PASSWORD;
   inner = at;
   inner_len = body;

@@ -172,7 +172,7 @@ inline bool parseLatLon(const char* text, int32_t& lat_1e6, int32_t& lon_1e6,
     char* end2 = nullptr;
     double lo = strtod(q, &end2);
     if (end2 == q) continue;
-    if (la < -90.0 || la > 90.0 || lo < -180.0 || lo > 180.0) continue;
+    if (!(la >= -90.0 && la <= 90.0 && lo >= -180.0 && lo <= 180.0)) continue;
 
     lat_1e6 = (int32_t)(la * 1e6 + (la < 0 ? -0.5 : 0.5));   // round in double — float loses ~1m at 1e8
     lon_1e6 = (int32_t)(lo * 1e6 + (lo < 0 ? -0.5 : 0.5));

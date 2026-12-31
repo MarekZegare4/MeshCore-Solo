@@ -4,7 +4,7 @@ msgstr ""
 "Language: pl\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
-#: examples/companion_radio/MyMeshBackup.h:1209
+#: examples/companion_radio/MyMeshBackup.h:1310
 msgid "Saving"
 msgstr "Zapisywanie"
 
