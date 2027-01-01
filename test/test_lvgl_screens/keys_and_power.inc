@@ -491,7 +491,11 @@ TEST(LvglKeysUi, SosByTheSideButton) {
       EXPECT_FALSE(there(keep));
       sim_power_button(0);
       pass(300, 20);
-      key(RETURN);
+      EXPECT_TRUE(there(polish ? "SOS nie ma jeszcze odbiorcy" : "SOS has nobody to go to yet")) << "why";
+      whole();
+      shot((pre + "-side-nobody").c_str());
+      key(DOWN); key(DOWN); key(OK);
+      EXPECT_EQ(screen(), "sos") << "to choose them";
       ASSERT_EQ(cli("set sos.channels Public"), "OK");
 
       openScreen("settings");
@@ -2043,13 +2047,38 @@ TEST(LvglKeys, MapSheets) {
     tap(LV_SYMBOL_DOWNLOAD " Get");
     pass(60000, 50);
     sim_keys_ui(1);
-    auto sheet = [](const std::string& name) {
+    // A card along the bottom, the map above it still the arrows'; what can be done with it is among the options.
+    auto sheet = [](const std::string& name, const char* act, const std::string& back) {
       pass(900, 20);
       whole();
       lv_area_t a;
-      lv_obj_get_coords(lv_obj_get_child(lv_obj_get_child(lv_screen_active(), -1), -1), &a);
-      EXPECT_GE(a.y1, 22) << name << ": under the status bar";
+      lv_obj_get_coords(lv_obj_get_child(lv_screen_active(), -1), &a);
+      EXPECT_GE(a.y1, 120) << name << ": half the map is left";
+      EXPECT_FALSE(there(act)) << name;
+      EXPECT_TRUE(there("\xC2\xA9")) << name;
       shot("sheet-" + name);
+      const std::string at = hook("map");
+      key(RIGHT);
+      EXPECT_NE(hook("map"), at) << name << ": moved by the arrows";
+      key(OK);
+      shot("sheet-" + name + "-wheel");
+      key(RIGHT);
+      EXPECT_EQ(hook("map"), at) << name << ": the whole of it again";
+      key(OK, 700);
+      pass(300, 20);
+      EXPECT_TRUE(there(act)) << name;
+      whole();
+      shot("sheet-" + name + "-options");
+      key(RETURN);
+      pass(300, 20);
+      EXPECT_FALSE(there(act)) << name << ": put away";
+      key(OK); key(OK);
+      EXPECT_TRUE(there(act)) << name << ": OK in the wheel too";
+      key(RETURN);
+      key(RETURN);
+      EXPECT_EQ(screen(), back) << name;
+      if (back == "map") EXPECT_TRUE(there("km")) << name << ": the scale is back";
+      EXPECT_FALSE(there(name.rfind("area", 0) == 0 ? "Area 1" : name.rfind("route", 0) == 0 ? "Over the ridge" : "km  -  ")) << name;
     };
     for (int pl = 0; pl < 2; pl++) {
       inPolish(pl);
@@ -2058,18 +2087,159 @@ TEST(LvglKeys, MapSheets) {
       openScreen("gallery@1");
       tap(pl ? "punkt" : "points");
       ASSERT_EQ(screen(), "map");
-      sheet("trail" + to);
+      sheet("trail" + to, "GPX", "gallery");
       openScreen("map");
       openScreen("routes");
       tap("Over the ridge");
-      sheet("route" + to);
+      sheet("route" + to, pl ? "Prowadź" : "Follow", "map");
       openScreen("map");
       openScreen("areas");
       tap("Area 1");
-      sheet("area" + to);
+      sheet("area" + to, pl ? "Zmień nazwę" : "Rename", "map");
     }
     inPolish(0);
     sim_server() = nullptr;
+  });
+}
+
+// The wheel's Left is "me": held a moment too long, it doesn't move the map on.
+TEST(LvglKeysUi, WheelArrowIsSpent) {
+  with("wheel arrow", [] {
+    cli("gps on");
+    cli("fakegps 50.061430,19.936580,219");
+    sim_keys_ui(1);
+    openScreen("map@50.06143,19.93658,13");
+    pass(500, 20);
+    const std::string me = hook("map");
+    for (int i = 0; i < 4; i++) { key(RIGHT); }
+    EXPECT_NE(hook("map"), me);
+    key(OK);
+    key(LEFT, 900);
+    pass(600, 20);
+    const std::string there_ = hook("map");
+    for (int i = 0; i < 4; i++) key(RIGHT);
+    key(OK);
+    key(LEFT);
+    pass(600, 20);
+    EXPECT_EQ(hook("map"), there_) << "held or pressed, the same place";
+    key(LEFT);
+    EXPECT_NE(hook("map"), there_) << "pressed again: the map's";
+  });
+}
+
+// The pictures taken: gone through with the keys, looked at one by one, deleted.
+TEST(LvglKeysUi, Gallery) {
+  for (bool polish : { false, true }) {
+    with(polish ? "keys ui gallery pl" : "keys ui gallery", [&] {
+      const std::string pre = polish ? "k-pl-" : "k-";
+      inPolish(polish);
+      sim_keys_ui(1);
+      for (const char* s : { "home", "clock", "chats", "settings" }) { openScreen(s); hook("shot"); pass(300, 20); }
+      ASSERT_EQ(filesIn("/screenshots"), 4);
+      openScreen("gallery@0");
+      pass(6000, 20);
+      key(DOWN);
+      pass(300, 20);
+      shot(pre + "gallery");
+      key(OK);
+      const bool first = there("  4 / 4");
+      ASSERT_TRUE(first || there("  1 / 4"));
+      shot(pre + "gallery-view");
+      pass(3500, 20);
+      EXPECT_FALSE(there(" / 4")) << "the picture alone";
+      key(first ? LEFT : RIGHT);
+      EXPECT_TRUE(there(first ? "  3 / 4" : "  2 / 4"));
+      key(OK);
+      pass(300, 20);
+      EXPECT_TRUE(there(polish ? "Usuń" : "Delete"));
+      shot(pre + "gallery-options");
+      key(RETURN);
+      pass(300, 20);
+      EXPECT_TRUE(sim_gallery_state() & 1) << "the picture is still there";
+      key(RETURN);
+      pass(600, 20);
+      EXPECT_FALSE(sim_gallery_state() & 1);
+      EXPECT_EQ(screen(), "gallery");
+      shot(pre + "gallery-back");
+      key(OK);
+      EXPECT_TRUE(there(first ? "  3 / 4" : "  2 / 4")) << "the keys are on the one looked at last";
+      key(OK);
+      goTo(polish ? "Usuń" : "Delete");
+      key(OK);
+      key(OK);
+      pass(500, 20);
+      EXPECT_EQ(filesIn("/screenshots"), 3);
+    });
+  }
+}
+
+// The line of hints goes with the selection, not after the page has come to rest.
+TEST(LvglKeysUi, HintsGoWithTheKeys) {
+  with("hints at once", [] {
+    sim_keys_ui(1);
+    std::function<std::string(lv_obj_t*)> words = [&](lv_obj_t* o) {
+      if (lv_obj_is_hidden(o)) return std::string();
+      lv_area_t a;
+      lv_obj_get_coords(o, &a);
+      std::string all = lv_obj_check_type(o, &lv_label_class) && a.y1 >= 218 ? std::string(lv_label_get_text(o)) + "|" : "";
+      for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) all += words(lv_obj_get_child(o, i));
+      return all;
+    };
+    auto said = [&] { return words(lv_layer_top()) + words(lv_layer_sys()); };
+    openScreen("settings");
+    key(DOWN);
+    goTo("Sound");
+    key(OK);
+    pass(500, 20);
+    int changes = 0;
+    std::string was = said();
+    for (int i = 0; i < 12; i++) {
+      sim_keys(DOWN);
+      pass(60, 10);
+      sim_keys(0);
+      const std::string at_once = said();
+      pass(600, 10);
+      EXPECT_EQ(at_once, said()) << "row " << i;
+      changes += at_once != was;
+      was = at_once;
+    }
+    EXPECT_GT(changes, 2);
+  });
+}
+
+// A menu over the receiver: nothing under it is drawn, and no band swept.
+TEST(LvglKeysUi, ReceiverWaitsUnderAMenu) {
+  with("under a menu", [] {
+    static unsigned px = 0;   // the status bar, over the menu, aside
+    sim_keys_ui(1);
+    sim_sdr(1);
+    lv_display_add_event_cb(lv_display_get_default(), [](lv_event_t* e) { const lv_area_t* a = (const lv_area_t*)lv_event_get_param(e); if (a->y2 >= 40) px += lv_area_get_size(a); }, LV_EVENT_INVALIDATE_AREA, NULL);
+    for (const char* s : { "spectrum", "scan", "wide", "fm" }) {
+      openScreen(s);
+      pass(5000, 20);
+      auto seq = [&] { const std::string r = hook(!strcmp(s, "wide") ? "wide" : "sdr band"); return !strcmp(s, "wide") ? split(r, ',')[1] : r.substr(0, r.find(':')); };
+      const bool sweeps = !strcmp(s, "spectrum") || !strcmp(s, "wide");
+      std::string was = seq();
+      pass(300, 20);
+      if (sweeps) EXPECT_NE(seq(), was) << s;
+      key(OK, 700);
+      for (int i = 0; i < 2; i++) {
+        pass(1000, 20);
+        px = 0;
+        was = seq();
+        pass(6000, 20);
+        EXPECT_EQ(px, 0u) << s << (i ? ", further down" : "");
+        if (sweeps) EXPECT_EQ(seq(), was) << s;
+        key(DOWN);
+      }
+      key(RETURN);
+      pass(300, 20);
+      was = seq();
+      px = 0;
+      pass(1000, 20);
+      if (sweeps) { EXPECT_NE(seq(), was) << s << ": on it goes"; EXPECT_GT(px, 0u) << s; }
+    }
+    sim_sdr(0);
   });
 }
 

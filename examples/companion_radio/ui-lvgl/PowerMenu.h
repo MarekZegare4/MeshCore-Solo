@@ -137,6 +137,7 @@ void UITask::powerMenu() {
     if (sos) powerTile(row, LV_SYMBOL_WARNING, "SOS", theme::SURFACE_2, theme::FAIL, T_SOS);
   }
 
+  if (_prefs && _prefs->sos_enabled && !SosEngine::hasTargets(_prefs)) label(s_menu, TR("SOS has nobody to go to yet"), THEME_FONT_BODY, 0xFFFFFF);   // why it isn't SOS that came
   powerBar(s_menu, TR("Keep holding to switch off"));   // the hold that brought it, going on
 }
 
@@ -146,7 +147,10 @@ void UITask::powerMenuPick(int tile) {
   switch (tile) {
     case T_OFF:     shutdown(false); break;
     case T_RESTART: shutdown(true); break;
-    case T_SOS:     sosSheet(); break;
+    case T_SOS:
+      if (!SosEngine::hasTargets(_prefs) && !locked()) showSos();   // to choose them
+      else sosSheet();
+      break;
   }
 }
 

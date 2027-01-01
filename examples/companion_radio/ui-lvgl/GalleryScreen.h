@@ -20,6 +20,10 @@ static const char* const SHOTS_DIR = SD_ROOT "/screenshots";
 static const int SHOTS_MAX = 300;          // names kept, newest first
 static const int PAGE = 30;                // thumbnails on the grid at a time
 static const int TW = 96, TH = 72;         // a thumbnail: 3 to a row
+static const int TW_KEYS = 92, TH_KEYS = 69, MAT = 4;   // with keys, and the edge round it that shows where they are
+static int tw() { return keysUi() ? TW_KEYS : TW; }
+static int th() { return keysUi() ? TH_KEYS : TH; }
+static const uint32_t BAR_MS = 3000;       // with keys: a picture's name and the line of hints, after each key
 static const int SW = 320, SH = 240;       // the full view (what takeScreenshot() writes)
 static const int BMP_MAX_W = 640;          // wider files aren't ours: not shown
 
@@ -37,6 +41,7 @@ static bool s_listed = false;               // s_names read since the gallery op
 static uint16_t* s_thumbs = nullptr;
 static PSRAM_BSS lv_image_dsc_t s_tdsc[PAGE];
 static lv_obj_t* s_cell[PAGE];
+static uint32_t s_bar_ms = 0;
 static int s_cells = 0, s_next = 0;         // cells on the grid / the next to build
 
 // The full view, over the whole screen.
@@ -51,6 +56,10 @@ static int s_cur = 0;
 static bool s_changed = false;              // a delete from the view: the grid is rebuilt on closing it
 static lv_point_t s_press;
 static const int SWIPE_PX = 40;
+
+// The thumbnail of the picture shown last, if the grid has it.
+static lv_obj_t* lastCell() { const int k = s_cur - s_page * PAGE; return s_thumbs && k >= 0 && k < s_cells ? s_cell[k] : nullptr; }
+static bool isCell(lv_obj_t* o) { for (int i = 0; i < s_cells; i++) if (s_cell[i] == o) return true; return false; }
 
 static void scan() {
   s_n = 0;
@@ -367,7 +376,7 @@ void UITask::buildGallery() {
   const int first = s_page * PAGE;
   const int cells = s_n - first < PAGE ? s_n - first : PAGE;
 
-  uint16_t* px = bigBuf((size_t)cells * TW * TH);
+  uint16_t* px = bigBuf((size_t)cells * tw() * th());
   if (!px) { noteLabel(list, TR("Out of memory"), THEME_FONT_BODY); return; }
   s_thumbs = px;
   s_cells = cells;
@@ -380,7 +389,7 @@ void UITask::buildGallery() {
   // Edge to edge with the tabs above, the gap between thumbnails the same
   // both ways and under the tabs: evenly spread, they all but touched.
   lv_obj_set_flex_align(grid, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-  lv_obj_set_style_pad_row(grid, 8, 0);
+  lv_obj_set_style_pad_row(grid, keysUi() ? 2 : 8, 0);
   lv_obj_set_style_pad_top(grid, 4, 0);   // + the body's 4 under the tabs
   lv_obj_add_event_cb(grid, gallery::onGridDeleted, LV_EVENT_DELETE, px);
   for (int i = 0; i < cells; i++) {
@@ -388,7 +397,8 @@ void UITask::buildGallery() {
     styleSurface(c, theme::SURFACE);
     lv_obj_set_scrollable(c, false);
     lv_obj_set_clickable(c, true);
-    lv_obj_set_size(c, TW, TH);
+    lv_obj_set_size(c, keysUi() ? tw() + 2 * MAT : TW, keysUi() ? th() + 2 * MAT : TH);
+    if (keysUi()) lv_obj_set_style_bg_opa(c, LV_OPA_TRANSP, 0);   // lit, its edge is the grey (Lit.h)
     lv_obj_set_style_pad_all(c, 0, 0);
     lv_obj_add_event_cb(c, onGalleryShot, LV_EVENT_CLICKED, (void*)(intptr_t)(first + i));
     s_cell[i] = c;
@@ -408,13 +418,14 @@ void UITask::buildGallery() {
 // moves meanwhile, took a scroll for a tap on the picture under it.
 void UITask::galleryTick() {
   using namespace gallery;
+  if (keysUi() && s_view && !lv_obj_is_hidden(s_view_bar) && millis() - s_bar_ms > BAR_MS) lv_obj_set_hidden(s_view_bar, true);
   if (!s_thumbs || s_next >= s_cells || s_view) return;
   lv_indev_t* in = lv_indev_get_next(NULL);
   if (in && lv_indev_get_state(in) == LV_INDEV_STATE_PRESSED) return;
   if (lv_display_get_inactive_time(NULL) < 300 || lv_anim_count_running() > 0) return;   // a scroll coasting
   const int i = s_next;
-  uint16_t* px = s_thumbs + (size_t)i * TW * TH;
-  int r = s_dec.active() ? 0 : s_dec.begin(s_page * PAGE + i, px, TW, TH, true) ? 0 : -1;
+  uint16_t* px = s_thumbs + (size_t)i * tw() * th();
+  int r = s_dec.active() ? 0 : s_dec.begin(s_page * PAGE + i, px, tw(), th(), true) ? 0 : -1;
   if (r == 0) r = s_dec.step(8);   // a few rows a pass: the touch read in between
   if (r == 0) return;
   s_next++;
@@ -422,7 +433,7 @@ void UITask::galleryTick() {
     lv_obj_center(label(s_cell[i], "?", THEME_FONT_LARGE, theme::TEXT_MUTED));
     return;
   }
-  dscInit(s_tdsc[i], px, TW, TH);
+  dscInit(s_tdsc[i], px, tw(), th());
   lv_obj_t* img = lv_image_create(s_cell[i]);
   lv_obj_set_clickable(img, false);
   lv_image_set_src(img, &s_tdsc[i]);
@@ -433,11 +444,13 @@ void UITask::galleryTrail(int idx) {
   openMap(true);
   navmap::s_st_prof = false;   // on the map first
   savedTrailPopup(idx);
+  navmap::s_from_gallery = true;
 }
 
 void UITask::galleryRoute(int slot) {
   openMap(true);
   routePopup(slot);
+  navmap::s_from_gallery = true;
 }
 
 void UITask::galleryGpx(int idx) {
@@ -496,12 +509,23 @@ bool UITask::galleryOpen(int i) {
     lv_obj_t* del = pillButton(s_view_bar, i18n::Join(LV_SYMBOL_TRASH " ", TR("Delete")), theme::SURFACE_2, onGalleryViewBtn, V_DELETE);
     lv_obj_set_height(del, 32);
     s_del_lbl = lv_obj_get_child(del, 0);
-    lv_obj_set_height(pillButton(s_view_bar, LV_SYMBOL_CLOSE, theme::SURFACE_2, onGalleryViewBtn, V_CLOSE), 32);
-    lv_obj_set_hidden(s_view_bar, true);   // a tap brings it
+    if (keysUi()) {   // the name alone, for a while; OK brings what can be done
+      lv_obj_set_height(s_view_bar, 30);
+      options::clear();
+      toOptions(del, false, nullptr);
+    } else {
+      lv_obj_set_height(pillButton(s_view_bar, LV_SYMBOL_CLOSE, theme::SURFACE_2, onGalleryViewBtn, V_CLOSE), 32);
+      lv_obj_set_hidden(s_view_bar, true);   // a tap brings it
+    }
   }
   lv_image_set_src(s_view_img, &s_fdsc);
   lv_obj_invalidate(s_view_img);
   lv_label_set_text_fmt(s_view_title, "%.*s  %d / %d", (int)(strlen(s_names[i]) - 4), s_names[i], i + 1, s_n);
+  if (keysUi()) {
+    textfit::fmt(options::s_title, sizeof(options::s_title), "%.*s", (int)(strlen(s_names[i]) - 4), s_names[i]);
+    lv_obj_set_hidden(s_view_bar, false);
+    s_bar_ms = millis();
+  }
   return true;
 }
 
@@ -514,6 +538,7 @@ void UITask::galleryCloseView() {
   using namespace gallery;
   if (!s_view) return;
   lv_obj_t* v = s_view;
+  if (keysUi()) options::clear();   // its own
   detachView();
   lvport::deleteLater(v);   // may be closing from its own button; onViewDeleted frees the picture
   // Back on the page the one looked at last is on.

@@ -199,13 +199,15 @@ inline uint32_t Receiver::spectrum(float* db) {
       _state = LISTENING;
     }
   }
+  static uint32_t last = 0;
+  if (_held && s_cfg.span) return last;
   const uint32_t span = s_cfg.span ? s_cfg.span : RATE;
   for (int c = 0; c < COLS; c++) db[c] = -96 + at(s_cfg.hz - span / 2, (float)span / COLS, c) + 4 * noise();
   _snr = at(s_cfg.hz - 500, 1000, 0);
   _open = s_cfg.mode == WFM || !s_cfg.squelch || _snr > s_cfg.squelch;
   _level = _open && s_cfg.hz != 145600000 ? 0.2f : 0;   // one carrier has nothing on it
   _pilot = s_cfg.mode == WFM && _snr > 15;
-  return now / 50;
+  return last = now / 50;
 }
 inline void Receiver::rds(char name[9], char text[65]) {
   name[0] = text[0] = '\0';

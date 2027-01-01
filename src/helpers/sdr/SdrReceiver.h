@@ -68,6 +68,10 @@ public:
   bool giveBack();                     // then it's the mesh's again (waits for the start); false: it didn't start there
   void set(const Config& c);
   void scan();                         // broadcast FM, end to end; then listening again
+  // A sweep waits: nobody sees it, and its reader goes before the screen on their
+  // core, so a menu over it would move in jerks. What is listened to goes on.
+  void hold(bool on) { _held = on; }
+  bool held() const { return _held; }
   State state() const { return _state; }
   int progress() const { return _progress; }        // a scan's, %
 
@@ -110,6 +114,7 @@ public:
   }
 private:
   volatile State _state = OFF;
+  volatile bool _held = false;
   volatile int _progress = 0;
   volatile float _snr = 0, _level = 0;
   volatile bool _open = true, _pilot = false;

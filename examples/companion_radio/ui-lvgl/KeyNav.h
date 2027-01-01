@@ -353,7 +353,9 @@ static void framePlace() {
 
 // `far`: gone there by an arrow, so the page glides to it (Glide.h); `up`: from
 // below, so what is taller than the page shows its end.
+static bool s_stood = false;   // somewhere else: what the keys do there is said at once (pollKeys())
 static void stand(const Spot* s, bool far = false, bool up = false) {
+  s_stood = true;
   if (!s) { s_cur = { nullptr, -1, {}, 0, 0 }; frameHide(); return; }
   s_cur = *s;
   if (keysUi()) {   // lit first: its note unfolds, the one left folds up
@@ -457,6 +459,7 @@ static void pickStep(lv_obj_t* m, int dir, bool round) {
   if (i < 0 || i >= n) return;
   lv_buttonmatrix_set_button_ctrl(m, i, LV_BUTTONMATRIX_CTRL_CHECKED);
   lv_buttonmatrix_set_selected_button(m, i);
+  if (lv_obj_get_user_flag(m, FLAG_TABS)) lv_refr_now(NULL);   // its name lights up with the key, not once its page is built
   lv_obj_send_event(m, LV_EVENT_VALUE_CHANGED, NULL);   // may rebuild the screen: m is gone after this
 }
 // Left / Right on a row with a value. False: there's none.
@@ -637,6 +640,12 @@ static void hints(bool on, lv_obj_t* kbd = nullptr) {
   }
   setBgColor(s_hints, kbd ? theme::BG : theme::SURFACE);
   for (Hint& h : s_hint) if (!lv_color_eq(lv_obj_get_style_bg_color(h.mark, LV_PART_MAIN), lv_color_hex(theme::ACCENT))) setBgColor(h.mark, theme::ACCENT);
+  if (gallery::s_view && s_root == gallery::s_view) {
+    hintSet(0, "OK", TR("options"));
+    hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, gallery::s_n > 1 ? TR("browse") : nullptr);
+    hintSet(2, LV_SYMBOL_NEW_LINE, TR("back"), TR("home"));
+    return;
+  }
   lv_obj_t* o = s_cur.obj;
   lv_obj_t* v = valueIn(o);
   const bool wide = o && lv_area_get_width(&s_cur.at) > 200;
@@ -655,7 +664,7 @@ static void hints(bool on, lv_obj_t* kbd = nullptr) {
   else if (o && lv_obj_has_class(o, &lv_textarea_class)) ok = TR("write");
   else if (o && v == o) ok = isChoice(o) ? TR("list") : isPick(o) ? TR("next") : TR("on / off");
   else if (sw) ok = TR("switch"), hold = TR("settings");
-  else if (o) ok = wide ? TR("open") : TR("select");
+  else if (o) ok = wide || gallery::isCell(o) ? TR("open") : TR("select");
   else if (more) ok = TR("options");
   if (o && ok && !hold && !takesArrows(o) && !(v == o && isPick(o)) && ((holds(o) && taps(o)) || (more && (s_cur.btn >= 0 || !holds(o))))) hold = TR("options");   // as pollKeys() has it
   hintSet(0, "OK", ok, hold);
@@ -697,13 +706,14 @@ static void gridHints() {
 static void mapHints() {
   static uint32_t at = 0;
   const uint32_t now = millis();
-  const bool wheel = mapkeys::s_wheel != nullptr;
+  const bool wheel = mapkeys::s_wheel != nullptr, card = navmap::s_card;
   if (s_hints && !lv_obj_is_hidden(s_hints) && now - at < 120) return;
   at = now;
   s_root = lv_screen_active();
   hints(true);
   const char* name = areas::s_sel ? nullptr : s_ui->mapCrossName();
-  hintSet(0, "OK", mapkeys::corners() ? TR("corner") : wheel ? name ? name : mapkeys::bar() ? TR("bar") : TR("waypoints") : s_ui->mapPicksRoute() && name ? name : TR("zoom, tools"), wheel || s_ui->mapPicksRoute() ? nullptr : mapkeys::corners() ? TR("zoom") : TR("waypoint"));
+  if (card) hintSet(0, "OK", wheel ? TR("options") : TR("zoom"), wheel ? nullptr : TR("options"));
+  else hintSet(0, "OK", mapkeys::corners() ? TR("corner") : wheel ? name ? name : mapkeys::bar() ? TR("bar") : TR("waypoints") : s_ui->mapPicksRoute() && name ? name : TR("zoom, tools"), wheel || s_ui->mapPicksRoute() ? nullptr : mapkeys::corners() ? TR("zoom") : TR("waypoint"));
   if (wheel) hintSet(1, "", nullptr); else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_UP LV_SYMBOL_DOWN LV_SYMBOL_RIGHT, TR("move"));
   hintSet(2, LV_SYMBOL_NEW_LINE, wheel ? TR("close") : TR("back"), TR("home"));
   hintsShow();
@@ -798,7 +808,7 @@ void UITask::keyArrow(uint8_t key, bool fresh) {
     return;
   }
   const bool side = key == PAD_LEFT || key == PAD_RIGHT;
-  if (side && gallery::s_view && lv_obj_is_hidden(gallery::s_view_bar)) { galleryStep(key == PAD_RIGHT ? 1 : -1); return; }   // a picture, whole
+  if (side && gallery::s_view && (keysUi() || lv_obj_is_hidden(gallery::s_view_bar))) { galleryStep(key == PAD_RIGHT ? 1 : -1); return; }   // a picture, whole
   if (s_given) {
     uint32_t k = key == PAD_UP ? LV_KEY_UP : key == PAD_DOWN ? LV_KEY_DOWN : key == PAD_LEFT ? LV_KEY_LEFT : LV_KEY_RIGHT;
     s_key_taken = false;
@@ -858,6 +868,11 @@ void UITask::homeCarry(int by) {
 void UITask::keyReturn() {
   if (usbPanelUp()) { if (!lvport::usbDriveOn()) usbTap(false); }   // over every screen; lent, it stays till the card is back
   else if (keynav::s_given) { keynav::look(_screen); keynav::give(false); }
+  else if (gallery::s_view && keysUi()) {   // to the thumbnail of the one looked at last
+    if (options::isOpen()) { options::close(); return; }
+    galleryCloseView();
+    if (lv_obj_t* c = gallery::lastCell()) { lv_obj_update_layout(c); lv_obj_get_coords(c, &keynav::s_left[SCR_GALLERY]); keynav::s_on_tabs = false; }
+  }
   else if (gallery::s_view && gallery::s_view_bar && !lv_obj_is_hidden(gallery::s_view_bar)) lv_obj_set_hidden(gallery::s_view_bar, true);
   else if (mapWheelOpen()) mapWheel(false);
   else if (mapkeys::s_on_bar && mapkeys::bar() && !areaSelecting()) mapkeys::s_on_bar = false;
@@ -1047,6 +1062,7 @@ void UITask::pollKeys() {
     else setHomePage(home::APPS);
     return;
   }
+  if ((down & PAD_OK) && gallery::s_view && s_root == gallery::s_view && keysUi()) { swallow = true; options::open(); return; }
   if ((down & PAD_OK) && !s_cur.obj && gallery::s_view) { lv_obj_set_hidden(gallery::s_view_bar, false); return; }   // its bar
   if ((down & PAD_OK) && !s_cur.obj && keysUi() && s_root == lv_screen_active() && options::any()) {   // nothing to press but those
     swallow = true;
@@ -1101,9 +1117,11 @@ void UITask::pollKeys() {
 
   const uint8_t arrow = held & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT);
   if (arrow && !(arrow & (arrow - 1)) && !(held & PAD_OK)) {   // one of them
+    s_stood = false;
     if (down & arrow) { keyArrow(arrow, true); s_repeat_ms = now + REPEAT_AFTER_MS; }
     else if ((int32_t)(now - s_repeat_ms) >= 0) { look(_screen); keyArrow(arrow, false); s_repeat_ms = now + REPEAT_MS; }
     s_looked = false;
+    if (s_stood && findRoot() == s_root) { s_on_tabs = s_tabs && s_cur.obj == s_tabs; hints(hintsWanted()); hintsShow(); }   // not once the page has come to rest
   }
   if (glide::s_to && s_cur.obj) { if (!keysUi()) { lv_obj_get_coords(glide::s_to, &s_cur.at); framePlace(); } return; }   // on its way into view
   if (s_shown && s_cur.obj && shows(s_cur.at)) framePlace(); else frameHide();

@@ -314,6 +314,8 @@ void UITask::refreshRouteTools() {
 static void mapObjsForget() {
   navmap::s_trail = navmap::s_target_line = navmap::s_target_ring = navmap::s_target_dot = nullptr;
   navmap::pv::s_line = nullptr;
+  navmap::s_card = navmap::s_scale_pill = nullptr;
+  navmap::s_from_gallery = false;
   navmap::s_dial = nullptr;
   navmap::s_st_del_lbl = nullptr;
   navmap::s_tools_list = nullptr;

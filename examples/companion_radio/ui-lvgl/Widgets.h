@@ -1450,8 +1450,9 @@ static lv_obj_t* buttonBar(lv_obj_t* parent, bool sheet = false) {
   styleSurface(bar, keysUi() ? theme::SURFACE : theme::BG);
   lv_obj_set_scrollable(bar, false);
   lv_obj_set_size(bar, LV_PCT(100), LV_SIZE_CONTENT);
-  lv_obj_set_flex_flow(bar, !keysUi() ? LV_FLEX_FLOW_ROW : sheet ? LV_FLEX_FLOW_ROW_WRAP : LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_flex_flow(bar, !keysUi() ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
   if (keysUi()) {
+    if (sheet) lv_obj_set_hidden(bar, true);
     lv_obj_set_clickable(bar, false);
     lv_obj_set_style_pad_column(bar, 0, 0);
     lv_obj_set_style_radius(bar, theme::RADIUS, 0);
@@ -1469,8 +1470,7 @@ static void barButtonOn(lv_obj_t* b, bool on) {
 static lv_obj_t* barButton(lv_obj_t* bar, const char* text, lv_event_cb_t cb, uintptr_t user, bool accent = false, const char* name = nullptr) {
   lv_obj_t* b = lv_button_create(bar);
   if (keysUi() && lv_obj_get_user_flag(bar, FLAG_MENU)) {
-    const bool sheet = lv_obj_get_style_flex_flow(bar, LV_PART_MAIN) == LV_FLEX_FLOW_ROW_WRAP;
-    lv_obj_set_size(b, sheet ? LV_PCT(50) : LV_PCT(100), sheet ? 30 : 34);
+    lv_obj_set_size(b, LV_PCT(100), 34);
     lv_obj_set_style_pad_hor(b, theme::PAD, 0);
     lv_obj_set_style_pad_ver(b, 0, 0);
     lv_obj_set_style_radius(b, theme::RADIUS, 0);
@@ -1481,6 +1481,7 @@ static lv_obj_t* barButton(lv_obj_t* bar, const char* text, lv_event_cb_t cb, ui
     else lv_label_set_text(l, text);
     lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
     barButtonOn(b, accent);
+    if (lv_obj_is_hidden(bar)) toOptions(b, false, nullptr);
     return b;
   }
   lv_obj_set_height(b, 40);

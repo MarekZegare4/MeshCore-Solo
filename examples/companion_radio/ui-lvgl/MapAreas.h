@@ -236,6 +236,7 @@ void UITask::areaBuildLayer(lv_obj_t* body) {
 // The bar along the map's bottom edge: the frame's, the route pick's or the
 // target's (Navigation map, while there is one).
 int UITask::mapBottomH() const {
+  if (navmap::s_card) return navmap::s_card_h;
   if (areas::s_sel) return areas::barH();
   if (_route_pick || _route_show) return navmap::BAR_H;
   return _nav_bar && !lv_obj_is_hidden(_nav_bar) ? navmap::BAR_H : 0;
@@ -518,16 +519,19 @@ void UITask::mapAreaPopup(int idx) {
   s_del_lbl = actButton(r, LV_SYMBOL_TRASH, TR("Delete"), A_DELETE);
 
   // Framed in the map above the sheet: the view is kept to go back to.
-  layoutNow(panel);
-  int w = _map_area ? lv_obj_get_width(_map_area) : 320, h = _map_area ? lv_obj_get_height(_map_area) : 218;
-  int sheet = lv_obj_get_height(panel) + 8;   // its inset
-  int above = h - sheet;
-  if (above < 60) above = 60;
+  mapCardPlace(panel);
   s_prev_cx = _map_cx; s_prev_cy = _map_cy; s_prev_z = _map_z; s_prev_follow = _map_follow;
   s_preview = true;
-  double x0, y0, x1, y1;
-  boxWorld(m.box, x0, y0, x1, y1);
   s_show = idx;
+  areaPreviewFrame();
+}
+void UITask::areaPreviewFrame() {
+  using namespace areas;
+  if (s_idx < 0 || s_idx >= mapview::s_areas.count()) return;
+  const int w = _map_area ? lv_obj_get_width(_map_area) : 320, h = _map_area ? lv_obj_get_height(_map_area) : 218;
+  const int above = LV_MAX(60, h - navmap::s_card_h);
+  double x0, y0, x1, y1;
+  boxWorld(mapview::s_areas.at(s_idx).box, x0, y0, x1, y1);
   mapShowWorld((x0 + x1) / 2, (y0 + y1) / 2, mapview::fitZoom(x1 - x0, y1 - y0, w - 24, above - 16),
                (double)(h - above) / 2 / mapview::TILE_PX);   // centred in the part left showing
 }

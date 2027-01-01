@@ -13,6 +13,10 @@
 // picked OK alone takes the repeater under the cross. While the corners of an
 // area are, OK alone is the corner under it, and held it opens the wheel.
 //
+// A saved trail, a route or an area shown on the map (mapPreviewCard()): Right is
+// the whole of it again, OK in the wheel or held on the map what can be done
+// with it (Options.h).
+//
 // The wheel is alone on the map: the pills, the hint and the bar would stick
 // out from under it, so they are away while it is open.
 //
@@ -51,7 +55,7 @@ static void crossDraw(lv_event_t* e) {
 static lv_obj_t* bar() { return areas::s_sel ? (areas::s_step == areas::SET ? areas::s_bar : nullptr) : s_ui->mapRouteBar(); }
 static bool corners() { return areas::s_sel && areas::s_step != areas::SET; }   // of an area, being picked
 static void spotIcon(int x, int y) {
-  setText(s_spot_icon, corners() ? LV_SYMBOL_OK : mapview::hitMark(x, y) >= 0 ? LV_SYMBOL_EYE_OPEN : UI_SYMBOL_FLAG);
+  setText(s_spot_icon, navmap::s_card ? LV_SYMBOL_BARS : corners() ? LV_SYMBOL_OK : mapview::hitMark(x, y) >= 0 ? LV_SYMBOL_EYE_OPEN : UI_SYMBOL_FLAG);
 }
 
 static void slot(const char* icon, const char* text, lv_align_t at, int dx, int dy) {
@@ -98,13 +102,21 @@ void UITask::mapCrossPlace() {
   int x, y;
   mapCross(x, y);
   lv_obj_set_pos(s_cross, x - 13, y - 13);
-  lv_obj_set_hidden(s_cross, (areas::s_sel && !mapkeys::corners()) || s_wheel);   // a whole area has its frame
+  lv_obj_set_hidden(s_cross, navmap::s_card || (areas::s_sel && !mapkeys::corners()) || s_wheel);   // a whole area has its frame
+}
+// Back from what is shown on the map: to the Gallery it was picked in, else the map.
+bool UITask::mapCardBack() {
+  if (!navmap::s_card) return false;
+  const bool gallery = navmap::s_from_gallery;
+  navClosePopup();
+  if (gallery) { _screen = SCR_GALLERY; buildGallery(); }
+  return true;
 }
 void UITask::mapKeysToBar() { mapkeys::s_on_bar = true; }
 
 // What lies on the map besides the wheel, away while it is open.
 void UITask::mapWheelAlone(bool on) {
-  for (lv_obj_t* o : { mapview::s_going, navmap::s_scale_pill, mapkeys::bar() ? mapkeys::bar() : mapkeys::corners() ? areas::s_bar : nullptr })
+  for (lv_obj_t* o : { mapview::s_going, navmap::s_card ? navmap::s_card : navmap::s_scale_pill, mapkeys::bar() ? mapkeys::bar() : mapkeys::corners() ? areas::s_bar : nullptr })
     if (o) lv_obj_set_hidden(o, on);
   if (on) lv_obj_set_hidden(mapview::s_north, true);
 }
@@ -137,9 +149,11 @@ void UITask::mapWheel(bool open) {
   lv_obj_add_event_cb(s_wheel, gone, LV_EVENT_DELETE, NULL);
   slot(LV_SYMBOL_PLUS, TR("closer"), LV_ALIGN_TOP_MID, 0, 7);
   slot(LV_SYMBOL_MINUS, TR("further"), LV_ALIGN_BOTTOM_MID, 0, -7);
-  if (_map_follow && !corners()) slot(LV_SYMBOL_REFRESH, mapview::turn::s_want ? TR("north up") : TR("heading"), LV_ALIGN_LEFT_MID, -2, 0);
+  const bool card = navmap::s_card;
+  if (_map_follow && !corners() && !card) slot(LV_SYMBOL_REFRESH, mapview::turn::s_want ? TR("north up") : TR("heading"), LV_ALIGN_LEFT_MID, -2, 0);
   else             slot(LV_SYMBOL_GPS, TR("me"), LV_ALIGN_LEFT_MID, -2, 0);
-  if (corners()) slot(LV_SYMBOL_CLOSE, TR("cancel"), LV_ALIGN_RIGHT_MID, 2, 0);
+  if (card) slot(UI_SYMBOL_ROUTE, TR("whole"), LV_ALIGN_RIGHT_MID, 2, 0);
+  else if (corners()) slot(LV_SYMBOL_CLOSE, TR("cancel"), LV_ALIGN_RIGHT_MID, 2, 0);
   else if (bar()) slot(LV_SYMBOL_DOWN, TR("bar"), LV_ALIGN_RIGHT_MID, 2, 0);
   else       slot(LV_SYMBOL_BARS, TR("tools"), LV_ALIGN_RIGHT_MID, 2, 0);
   lv_obj_t* mid = lv_obj_create(s_wheel);
@@ -171,18 +185,23 @@ void UITask::mapKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
   using namespace mapkeys;
   static uint32_t ok_ms = 0, move_ms = 0, since = 0;
   static bool ok = false;
+  static uint8_t spent = 0;   // pressed in the wheel and it closed: no step of the map until let go
+  const bool card = navmap::s_card;
+  spent &= held;
   int x, y;
   mapCross(x, y);
   if (down & PAD_OK) { ok = true; ok_ms = now; glide::mapStop(); }   // what is under the cross now
   if (ok && !s_wheel && (held & PAD_OK) && now - ok_ms >= HOLD_MS && (!areas::s_sel || corners())) {
     ok = false;
     if (corners()) { mapWheel(true); return; }
+    if (card) { options::open(); return; }
     mapLongPress(x, y);
     return;
   }
   if ((up & PAD_OK) && ok) {
     ok = false;
     if (corners()) { mapWheel(false); areaCorner(); return; }
+    if (card) { if (s_wheel) { mapWheel(false); options::open(); } else mapWheel(true); return; }
     const int k = areas::s_sel ? -1 : mapview::hitMark(x, y);
     if (s_wheel) {
       mapWheel(false);
@@ -193,7 +212,7 @@ void UITask::mapKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
     else mapWheel(true);
     return;
   }
-  const uint8_t a = held & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT);
+  const uint8_t a = held & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT) & ~spent;
   if (!a || (held & PAD_OK)) return;
   if (s_wheel) {
     if (a & (PAD_UP | PAD_DOWN)) {
@@ -202,11 +221,14 @@ void UITask::mapKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
       mapZoom(a & PAD_UP ? 1 : -1);
       spotIcon(x, y);
     } else if (down & PAD_LEFT) {
+      spent = a;
       mapWheel(false);
-      if (_map_follow && !corners()) setHeadingUp(!mapview::turn::s_want); else mapCenterOnMe();
+      if (_map_follow && !corners() && !card) setHeadingUp(!mapview::turn::s_want); else mapCenterOnMe();
     } else if (down & PAD_RIGHT) {
+      spent = a;
       mapWheel(false);
-      if (corners()) areaSelectEnd();
+      if (card) { if (areas::s_preview) areaPreviewFrame(); else mapPreviewFrame(); }
+      else if (corners()) areaSelectEnd();
       else if (bar()) s_on_bar = true;
       else navToolsPopup();
     }

@@ -1,3 +1,4 @@
+#include <lvgl.h>
 #include <cstdlib>
 #include <functional>
 #include <vector>

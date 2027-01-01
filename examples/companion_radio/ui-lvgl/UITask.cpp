@@ -435,6 +435,7 @@ void UITask::pollButtons() {
   }
 #endif
   // Side button held + top button: a screenshot (and neither does its own thing).
+  // With the screen off the top one always wakes it, whatever the side one reads.
   // A long hold only arms the mute, which happens on letting go -- so holding
   // the side button a bit long before the top one doesn't mute as well.
   static bool mute_armed = false;
@@ -1813,6 +1814,7 @@ void UITask::back() {
       if (_node_from_scan) showScanPopup();
       break;
     case SCR_MAP:
+      if (mapCardBack()) break;
       if (_nav_overlay) { navClosePopup(); break; }   // a popup over the map first
       if (_route_pick) { routeMapDone(); break; }
       if (_route_show) { routeShowDone(); break; }

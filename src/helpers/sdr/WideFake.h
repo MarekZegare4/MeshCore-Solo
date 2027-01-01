@@ -10,6 +10,7 @@ void WideScan::begin(int band) { _band = band; _shown = -1; _seq = 0; _state = S
 void WideScan::end() { _state = OFF; }
 uint32_t WideScan::picture(float* db, float* busy, int& quietest) {
   if (_state != STARTING && _state != ON) return 0;
+  if (_held && _state == ON) return _shown == _band ? _seq : 0;
   static uint32_t rnd = 9;
   auto noise = [] { rnd = rnd * 1103515245u + 12345u; return (float)((rnd >> 16) & 0x7FFF) / 32768.0f; };
   const WideBand& b = WIDE_BANDS[_band];

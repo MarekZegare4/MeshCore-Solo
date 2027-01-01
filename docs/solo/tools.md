@@ -342,11 +342,17 @@ when you leave. Not on e-ink, which gives no light.
 ## Gallery
 
 > [!NOTE]
-> **Wio Tracker L2 only.** Two tabs. **Screenshots** shows the ones on the SD
+> **Wio Tracker L2 and MeshPager X2.** Three tabs. **Screenshots** shows the ones on the SD
 > card (side + top button takes one), newest first, as thumbnails, 30 to a
 > page. Tap one to see it on the whole screen: swipe for the next or the
 > previous, tap for its name, **Delete** and close. **Trails** lists the saved
-> trails; tap one to open it on the map with Load, GPX and Delete.
+> trails; tap one to open it on the map with Load, GPX and Delete. **Routes**
+> does the same for routes.
+>
+> On the X2 OK opens a picture, Left / Right goes through them, OK again brings
+> **Delete** and Back returns to the thumbnails. A trail, a route or a map area
+> shown on the map keeps the map under the arrows: OK zooms and brings the whole
+> of it back into view, OK held brings what can be done with it, Back closes it.
 
 ## FM radio, Spectrum, Scanner, Weather balloons and Air traffic
 

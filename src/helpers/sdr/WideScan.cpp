@@ -62,6 +62,7 @@ void WideScan::run(Work& w) {
   int band = -1, failed = 0, clean = 0;
   uint8_t gain = 0;
   while (!_quit) {
+    if (_held && _state == ON) { vTaskDelay(pdMS_TO_TICKS(10)); continue; }
     const uint32_t from = millis();
     if (band != _band) { band = _band; gain = WIDE_BANDS[band].gain; w.dsp.begin(WIDE_BANDS[band]); }
     int cut = 0;

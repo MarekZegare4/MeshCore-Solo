@@ -410,7 +410,7 @@ Experimental. No touch panel; seven buttons:
   On the home screen's clock page, Down goes to the clock and OK opens it.
 - **Side button**: a short press turns the screen off and locks. To unlock,
   hold OK. **Held for 3 seconds it calls SOS**, see
-  [SOS](./tools.md#on-the-meshpager-x2). Held **together with back** it brings
+  [SOS](./tools.md#on-the-meshpager-x2), once you have picked who gets it. Held **together with back** it brings
   Power off, Restart and SOS, and switches off after 5 seconds. Back held and
   the side button pressed: a screenshot.
   The screen gone off by itself locks too, unless Settings › Display ›

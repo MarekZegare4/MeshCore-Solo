@@ -63,6 +63,7 @@ void UITask::sdrTick() {
   if (audible()) { if (!_buzzer.isPlaying() && !_core->clock.isRinging()) _buzzer.stream(play); }
   else if (_buzzer.isStreaming()) _buzzer.stop();
 #endif
+  s_rx.hold((_screen == SCR_SPECTRUM || _screen == SCR_SCAN) && options::covered());
   if (balloon) { sondeTick(); return; }
   if (aircraft) return;   // airLoop()
   if (_screen == SCR_SCAN) {
@@ -100,7 +101,7 @@ void UITask::sdrTick() {
       trimmed(name);
       for (int i = 0; name[0] && i < s_st_n; i++) if (s_st[i].hz == s_hz && strcmp(s_st[i].name, name)) { strcpy(s_st[i].name, name); stationsSave(); pickFill(); }
     }
-    if (!_asleep) show();
+    if (!_asleep && !options::covered()) show();
     return;
   }
   if (_asleep || options::covered() || !specview::s_next_pic.due(50)) return;

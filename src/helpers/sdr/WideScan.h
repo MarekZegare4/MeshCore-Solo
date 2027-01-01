@@ -10,6 +10,7 @@ public:
   void begin(int band);                // WIDE_BANDS'
   void band(int i) { _band = i; }
   void end();                          // waits for the last picture: 0.1 s at most
+  void hold(bool on) { _held = on; }   // no pictures meanwhile: something else is on the screen
   State state() const { return _state; }
   // dB below full scale, WideDsp::COLS of them; how much each channel is in
   // use, 0..1; the best WiFi channel. Returns the picture's number, 0: none of
@@ -23,7 +24,7 @@ private:
   static void task(void* arg);
   void run(Work& w);
   volatile State _state = OFF;
-  volatile bool _quit = false;
+  volatile bool _quit = false, _held = false;
   volatile int _band = 0;
   void* volatile _task = nullptr;
   int _shown = -1;                     // the band the picture is of

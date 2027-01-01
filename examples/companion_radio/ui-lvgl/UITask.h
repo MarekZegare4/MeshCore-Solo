@@ -250,6 +250,10 @@ public:
   void mapAreaRenameDone(bool ok);
   void areaPreviewEnd();   // back to the view from before a map area's preview
   void mapPreviewShow(lv_obj_t* panel);   // a trail's / route's points (navmap::pv) framed above its card
+  void mapPreviewFrame();
+  bool mapCardBack();
+  void areaPreviewFrame();
+  lv_obj_t* mapPreviewCard(const char* title);
   void mapPreviewEnd();                   // ... gone, the view back
   int  mapZoomLevel() const;
   void setTapWake(bool on);
@@ -690,6 +694,7 @@ private:
   void mapShowWorld(double wx, double wy, int z, double bias = 0);
   int mapBottomH() const;
   void mapPlaceBottom();
+  void mapCardPlace(lv_obj_t* panel);
   void buildNavLayers();
   void buildNavControls(lv_obj_t* body);
   void rebuildNavMarkers();

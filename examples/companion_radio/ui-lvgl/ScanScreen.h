@@ -340,8 +340,11 @@ void UITask::scanTick() {
   }
   tuner::s_hush = !s_hand && !s_scan.heard();   // by hand the squelch does it
   if (s_scan.changed()) retune();
-  if (_asleep) return;
-  if (heard != s_scan.heard()) { if (s_plot) lv_obj_invalidate(s_plot); show(); }
+  static bool was_unseen = false;
+  const bool back = was_unseen && !unseen;
+  was_unseen = unseen;
+  if (unseen) return;
+  if (back || heard != s_scan.heard()) { if (s_plot) lv_obj_invalidate(s_plot); show(); }
   else if (s_next_show.due(500)) show();
 }
 

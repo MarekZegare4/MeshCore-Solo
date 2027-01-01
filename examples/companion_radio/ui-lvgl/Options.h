@@ -21,6 +21,7 @@ static const int MAX = 8;
 static Item s_item[MAX];
 static int s_n = 0;
 static lv_obj_t* s_sheet = nullptr;
+static char s_title[40] = "";      // whose they are, where it isn't the screen's (a picture, a trail on the map); empty: the screen's
 static lv_obj_t* s_start = nullptr;  // where the keys begin in the sheet
 static lv_obj_t* s_row[MAX];        // a button's text in the sheet: it may ask before it does something
 
@@ -45,6 +46,7 @@ static void add(lv_obj_t* o, bool choice, const char* name) {
 static void clear() {
   for (int i = 0; i < s_n; i++) lv_obj_remove_event_cb(s_item[i].o, onGone);
   s_n = 0;
+  s_title[0] = '\0';
 }
 static bool any() {
   for (int i = 0; i < s_n; i++) if (!lv_obj_has_state(s_item[i].o, LV_STATE_DISABLED)) return true;
@@ -111,7 +113,7 @@ static void open(bool at_options = true) {
   lv_obj_set_scroll_dir(panel, LV_DIR_VER);
   lv_obj_set_scrollbar_mode(panel, LV_SCROLLBAR_MODE_ACTIVE);
   qpanel::strip(panel);
-  lv_obj_t* card = any() ? group(panel, s_ui->onHome() ? TR("Home screen") : s_ui->shownTitle()) : nullptr;   // whose they are
+  lv_obj_t* card = any() ? group(panel, s_title[0] ? s_title : s_ui->onHome() ? TR("Home screen") : s_ui->shownTitle()) : nullptr;   // whose they are
   if (!card) at_options = false;
   if (card) styleSurface(card, theme::BG);
   for (int i = 0; i < s_n; i++) {

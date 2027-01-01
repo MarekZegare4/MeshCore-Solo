@@ -114,6 +114,10 @@ static int layoutLine(const float* nx, const float* ny, int n, double ox, double
 // (the Gallery, Map tools > Load / Routes) -- drawn dashed over the map and
 // framed above the card until the card closes; then the map goes back where
 // it was (as a map area's preview). Load / Follow draw the real one.
+static lv_obj_t* s_card = nullptr;     // what a preview shows, with keys (mapPreviewCard())
+static int s_card_h = 0;               // of the map's bottom, under its card
+static bool s_from_gallery = false;    // opened there: Back leads back
+
 namespace pv {
 static const int MAX = ROUTE_MAX_POINTS;   // a route whole; a longer trail every k-th point
 static float* s_x = nullptr;
@@ -733,17 +737,29 @@ void UITask::navFrameTrail() {
                mapview::fitView(x1 - x0, y1 - y0, w - 110, h - 60, mapview::MAX_Z - 1), mapCenterBias());   // clear of the buttons
 }
 
+// How much of the map `panel`, just made, covers from below: what lies along
+// the bottom goes over the card.
+void UITask::mapCardPlace(lv_obj_t* panel) {
+  layoutNow(panel);
+  navmap::s_card_h = lv_obj_get_height(panel) + 8;   // its inset
+  if (navmap::s_card) mapPlaceBottom();
+}
+
 // The preview's points (navmap::pv) framed above its card `panel`, the view
 // before kept to go back to.
 void UITask::mapPreviewShow(lv_obj_t* panel) {
   using namespace navmap;
   if (pv::s_n < 1 || !_map_area) return;
-  layoutNow(panel);
-  const int w = lv_obj_get_width(_map_area), h = lv_obj_get_height(_map_area);
-  int above = h - (lv_obj_get_height(panel) + 8);   // its inset
-  if (above < 60) above = 60;
+  mapCardPlace(panel);
   if (!pv::s_on) { pv::s_prev_cx = _map_cx; pv::s_prev_cy = _map_cy; pv::s_prev_z = _map_z; pv::s_prev_follow = _map_follow; }
   pv::s_on = true;
+  mapPreviewFrame();
+}
+// The whole of it in view: first, and again after the map was moved (MapKeys.h).
+void UITask::mapPreviewFrame() {
+  using namespace navmap;
+  if (!pv::s_on || !_map_area) return;
+  const int w = lv_obj_get_width(_map_area), h = lv_obj_get_height(_map_area), above = LV_MAX(60, h - s_card_h);
   mapShowWorld((pv::s_x0 + pv::s_x1) / 2, (pv::s_y0 + pv::s_y1) / 2,
                mapview::fitZoom(pv::s_x1 - pv::s_x0, pv::s_y1 - pv::s_y0, w - 40, above - 30, mapview::MAX_Z - 1),
                (double)(h - above) / 2 / mapview::TILE_PX);   // centred in the part left showing
@@ -824,6 +840,10 @@ void UITask::navToNode(const uint8_t* key, int32_t lat, int32_t lon, const char*
 lv_obj_t* UITask::navPopupPanel(const char* title, bool full, bool bottom) {
   crashlog::note("pop %.16s", title ? title : "");
   navClosePopup();
+  if (bottom && keysUi()) {
+    if (_screen != SCR_MAP || !_map_area) openMap(true);   // it is over the map, nowhere else
+    return mapPreviewCard(title);
+  }
   lv_obj_t* panel = popupOpen(screen(), bottom ? POP_BOTTOM : full ? POP_FULL : POP_FIT, _nav_overlay);
   lv_obj_set_style_pad_row(panel, 6, 0);
 
@@ -839,7 +859,49 @@ lv_obj_t* UITask::navPopupPanel(const char* title, bool full, bool bottom) {
   return panel;
 }
 
+// With keys: what is shown on the map named along the bottom, the map itself
+// still moved by the arrows (MapKeys.h). What can be done with it is among the
+// options, brought by OK and put away with Back: as buttons here they'd hide
+// half the map.
+lv_obj_t* UITask::mapPreviewCard(const char* title) {
+  using namespace navmap;
+  options::clear();
+  textfit::copy(options::s_title, sizeof(options::s_title), title);
+  s_card = lv_obj_create(screen());
+  styleSurface(s_card, theme::BG);
+  lv_obj_set_style_bg_opa(s_card, LV_OPA_COVER, 0);   // the map is under it
+  lv_obj_set_clickable(s_card, false);
+  lv_obj_set_scrollable(s_card, false);
+  lv_obj_set_size(s_card, lv_display_get_horizontal_resolution(NULL) - 16, LV_SIZE_CONTENT);
+  lv_obj_align(s_card, LV_ALIGN_BOTTOM_MID, 0, -8 - theme::hintsH());
+  lv_obj_set_style_radius(s_card, theme::RADIUS, 0);
+  lv_obj_set_style_border_width(s_card, 1, 0);
+  lv_obj_set_style_border_color(s_card, lv_color_hex(theme::EDGE), 0);
+  lv_obj_set_style_pad_hor(s_card, theme::PAD, 0);
+  lv_obj_set_style_pad_ver(s_card, 5, 0);
+  lv_obj_set_style_pad_row(s_card, 1, 0);
+  lv_obj_set_flex_flow(s_card, LV_FLEX_FLOW_COLUMN);
+  lv_obj_add_event_cb(s_card, [](lv_event_t* e) { if (lv_event_get_target_obj(e) == s_card) s_card = nullptr; }, LV_EVENT_DELETE, NULL);
+  lv_obj_t* t = label(s_card, title, THEME_FONT_BODY, theme::TEXT);
+  oneLine(t);
+  lv_obj_set_width(t, lv_display_get_horizontal_resolution(NULL) - 16 - 2 * theme::PAD - 2 - 18);   // beside the credit
+  lv_obj_t* c = label(s_card, "\xC2\xA9", THEME_FONT_SMALL, theme::TEXT_MUTED);   // the map data's credit, always on it; the scale would be louder than what is shown
+  lv_obj_set_ignore_layout(c, true);
+  lv_obj_align(c, LV_ALIGN_TOP_RIGHT, 0, 0);
+  if (s_scale_pill) lv_obj_set_hidden(s_scale_pill, true);
+  mapCrossPlace();
+  return s_card;
+}
+
 void UITask::navClosePopup() {
+  navmap::s_from_gallery = false;
+  if (lv_obj_t* card = navmap::s_card) {
+    navmap::s_card = nullptr;
+    options::clear();
+    mapWheel(false);
+    lvport::deleteLater(card);
+    if (_screen == SCR_MAP && _map_area) { lv_obj_set_hidden(navmap::s_scale_pill, false); mapPlaceBottom(); }
+  }
   areaPreviewEnd();   // a map area's popup: the map goes back where it was
   mapPreviewEnd();    // a trail's or route's, the same
   if (_nav_overlay) lvport::deleteLater(_nav_overlay);   // may be closing from its own button

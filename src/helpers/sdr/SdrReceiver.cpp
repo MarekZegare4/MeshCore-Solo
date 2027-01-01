@@ -591,6 +591,7 @@ static int sweep(Work* w, Config c, uint32_t seq) {
       c = n;
       plan.move(c.hz);
     }
+    if (w->r->held()) { vTaskDelay(pdMS_TO_TICKS(10)); continue; }
     const int64_t hz = plan.next();
     if (hz >= MIN_HZ && hz <= MAX_HZ) {
       int gain = c.gain ? -1 : 0;
