@@ -13,6 +13,11 @@ What changed since rc1. Everything new in 2.6 is in the [rc1 notes](https://gith
 - **Nodes sorted by name or by hops.**
 - **One bad battery reading no longer switches the device off**, and the level jumps about less.
 - **The same names everywhere**: one thing has one name in the menus, the docs and the computer program.
+- **GPS with a weak signal**: with power saving on, a search goes on for up to 20 minutes while enough satellites are heard, instead of giving up after 5. The satellite count no longer freezes when the fix is lost. (#98)
+- **Logging out of a room** really ends the connection. (#101, #103)
+- **Safer remote console**: a contact you let run commands over the mesh can no longer read or change the PIN, the screen lock and the room and WiFi passwords, or press keys and touch the screen. (#104)
+- **Safer restore**: a damaged or edited backup is checked line by line, and a wrong number is refused instead of becoming another one. (#105)
+- Thanks to @andrewmoroz, who sent in the fixes in #102 to #106.
 
 **Wio Tracker L2**
 - **Word suggestions** over the keyboard as you write a message, in English or Polish: Settings > Keyboard > Suggestions.
@@ -27,6 +32,8 @@ What changed since rc1. Everything new in 2.6 is in the [rc1 notes](https://gith
 - **2.4 GHz**, a new app: what is on the air where WiFi and Bluetooth are, how much each WiFi channel is in use and which is the least. WiFi and Bluetooth are off while it is open; the mesh goes on.
 - **Drones**, a new app: those nearby that broadcast Remote ID, on a radar and on the map, with their height and where the pilot stands. Not tried on a real drone yet.
 - **Arrows** in Nodes and on the map keep their shape as they turn.
+- **WiFi** is switched off only when nothing needs it any more: an update check, the map and a coverage upload no longer cut each other off. (#106)
+- **Gallery and PIN**: crashes on closing a picture or a PIN at the wrong moment are fixed, and a PIN left half typed is cleared when the screen goes off. (#106)
 
 **New board (experimental): Seeed MeshPager X2**
 - The L2's color interface made for keys: the line at the bottom always says what each key does.
@@ -37,6 +44,10 @@ What changed since rc1. Everything new in 2.6 is in the [rc1 notes](https://gith
 
 **New build: GAT562 30S T9**
 - The 30S with the 12-key pad: letters typed on the pad, Polish built in. No screenshots, BME680 or VL53L0X in this one. Thanks to @kocelll, who made and tested it (#97, #99).
+
+**E-ink**
+- **Full-refresh panels** (colour and wide-temperature) answer keys without waiting up to a minute for the next refresh. (#95)
+- **New build (experimental)**: Wio Tracker L1 with the wide-temperature 2.13" panel GDEM0213B74WT, for -25 to 50 °C. Not tried on the panel yet. (#95)
 
 **Good to know**
 - **L2 and X2: install this version by hand.** Settings > Firmware update offers only final releases.
