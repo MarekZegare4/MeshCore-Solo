@@ -22,6 +22,7 @@ What changed since rc1. Everything new in 2.6 is in the [rc1 notes](https://gith
 **Wio Tracker L2**
 - **Word suggestions** over the keyboard as you write a message, in English or Polish: Settings > Keyboard > Suggestions.
 - **The map can turn with the direction you walk**: Map tools > Heading up.
+- **The screen wakes again**: without an SD card, the buttons could stop answering after some time, until a restart.
 - **All contacts in Nodes**, not just the first 64.
 - **Smoother**: moving lists, maps and popups no longer show a torn picture, and tabs change without a jump.
 - **More free memory** for WiFi, Bluetooth and maps.

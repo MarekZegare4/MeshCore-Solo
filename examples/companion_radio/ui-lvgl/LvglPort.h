@@ -15,7 +15,6 @@ extern uint32_t g_loop_idle_us;   // main.cpp: tools/hwtest.py's "loops", the ti
 #endif
 
 #ifdef ESP32
-  #include <SD_MMC.h>
   #include <WiFi.h>
   #include <HTTPClient.h>
   #include <WiFiClientSecure.h>
@@ -28,11 +27,10 @@ extern uint32_t g_loop_idle_us;   // main.cpp: tools/hwtest.py's "loops", the ti
   #if CONFIG_PM_ENABLE
     #include <esp_pm.h>
   #endif
-  #if ESP_ARDUINO_VERSION_MAJOR >= 3
-    #include <esp_vfs_fat.h>
-    #include <driver/sdmmc_host.h>
-    #include <sdmmc_cmd.h>
-  #endif
+  #include <esp_vfs_fat.h>
+  #include <diskio_sdmmc.h>
+  #include <driver/sdmmc_host.h>
+  #include <sdmmc_cmd.h>
   #if ESP_ARDUINO_VERSION_MAJOR >= 3 && !ARDUINO_USB_MODE && CONFIG_TINYUSB_MSC_ENABLED
     #define LVPORT_USB_DRIVE 1   // the SD card lent to a computer (TinyUSB mass storage)
     #include <USB.h>
@@ -646,19 +644,20 @@ static void backlightFadeIn() { display.fadeIn(); }
 // microSD over SDMMC, 1-bit (PIN_SDMMC_CLK, _CMD, _D0); its power is switched
 // on in the board's begin(). Retried until it works --
 // at most every 5 s, a failed mount takes a while -- so a card inserted later
-// is picked up.
-#if ESP_ARDUINO_VERSION_MAJOR >= 3
-// The same wiring for the IDF driver itself (formatting, the USB drive).
+// is picked up. Through the IDF's driver, not Arduino's SD_MMC: that one drops
+// SDMMC_HOST_FLAG_DEINIT_ARG, so a failed mount (no card) lets go of whichever
+// slot number a register happens to hold. Slot 0, never set up, has "pin 0"
+// everywhere: GPIO0's input went off and the button on it read as held for good
+// (the L2's side button, the X2's Back).
 static void sdSlot(sdmmc_host_t& host, sdmmc_slot_config_t& slot) {
-  host.flags = SDMMC_HOST_FLAG_1BIT;
+  host.flags = SDMMC_HOST_FLAG_1BIT | SDMMC_HOST_FLAG_DEINIT_ARG;
   slot.width = 1;
   slot.clk = (gpio_num_t)PIN_SDMMC_CLK;
   slot.cmd = (gpio_num_t)PIN_SDMMC_CMD;
   slot.d0 = (gpio_num_t)PIN_SDMMC_D0;
   slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
 }
-#endif
-static bool s_sd_mounted = false;
+static sdmmc_card_t* s_sd_card = nullptr;   // the mounted card
 static uint32_t s_sd_last_try = 0;
 // Lent to a computer as a USB drive (usbDriveStart()): its driver owns the
 // card's host. Mounting it again here as well -- the map, the history and
@@ -666,23 +665,30 @@ static uint32_t s_sd_last_try = 0;
 static bool s_sd_lent = false;
 static bool mountStorage() {
   if (s_sd_lent) return false;
-  if (s_sd_mounted) return true;
+  if (s_sd_card) return true;
   if (s_sd_last_try && millis() - s_sd_last_try < 5000) return false;
   s_sd_last_try = (millis() - 1) | 1;   // never 0, never ahead of millis()
-  SD_MMC.setPins(PIN_SDMMC_CLK, PIN_SDMMC_CMD, PIN_SDMMC_D0);
-  s_sd_mounted = SD_MMC.begin(SD_ROOT, true /* 1-bit */);
-  return s_sd_mounted;
+  sdmmc_host_t host = SDMMC_HOST_DEFAULT();
+  sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
+  sdSlot(host, slot);
+  host.max_freq_khz = SDMMC_FREQ_HIGHSPEED;
+  esp_vfs_fat_mount_config_t mc = {};
+  mc.max_files = 5;
+  if (esp_vfs_fat_sdmmc_mount(SD_ROOT, &host, &slot, &mc, &s_sd_card) != ESP_OK) s_sd_card = nullptr;
+  return s_sd_card;
 }
-static bool storageMounted() { return s_sd_mounted; }
+static void unmountStorage() {
+  if (s_sd_card) esp_vfs_fat_sdcard_unmount(SD_ROOT, s_sd_card);   // frees it
+  s_sd_card = nullptr;
+}
+static bool storageMounted() { return s_sd_card; }
 // Settings > Storage > Format card: one FAT32 volume over the whole card
 // (16 KB clusters -- map tiles are small), readable or not. Blocks for a few
 // seconds to tens of seconds (the FATs of a big card). The caller restarts
 // afterwards: map, history and tile caches all hold state read off the card.
 static bool formatCard() {
-#if ESP_ARDUINO_VERSION_MAJOR >= 3
   watchdog::Pause hold;   // one call, past the loop watchdog's 30 s on a big card
-  SD_MMC.end();
-  s_sd_mounted = false;
+  unmountStorage();
   sdmmc_host_t host = SDMMC_HOST_DEFAULT();
   sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
   sdSlot(host, slot);
@@ -699,9 +705,6 @@ static bool formatCard() {
   s_sd_last_try = 0;
   mountStorage();
   return e == ESP_OK;
-#else
-  return false;   // IDF 4.4 can't format a mounted card: a computer can
-#endif
 }
 static void restart() { ESP.restart(); }
 
@@ -746,8 +749,7 @@ static bool usbHost() {
 static bool usbDriveOn() { return s_usb_drive; }
 static bool usbDriveStart() {
   if (s_usb_drive) return true;
-  SD_MMC.end();
-  s_sd_mounted = false;
+  unmountStorage();
   s_sd_lent = true;
   sdmmc_host_t host = SDMMC_HOST_DEFAULT();
   sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
@@ -856,26 +858,18 @@ static void wifiStoreWrite() {
 // size -- a card whose FAT partition is small (e.g. written by a Raspberry Pi
 // imager) shows both. The first free-space count on a big card takes a moment.
 // The FatFs drive the card is mounted on ("N:" in f_opendir paths), -1 if
-// not mounted. SD_MMC keeps it to itself; a pointer to the member, named
-// through a subclass, reads it without a cast.
+// not mounted.
 static int sdDrive() {
   if (!mountStorage()) return -1;
-  struct Pdrv : fs::SDMMCFS { static uint8_t of(const fs::SDMMCFS& s) { return s.*(&Pdrv::_pdrv); } };
-  const uint8_t d = Pdrv::of(SD_MMC);
+  const uint8_t d = ff_diskio_get_pdrv_card(s_sd_card);
   return d < FF_VOLUMES ? d : -1;
 }
 static bool sdInfo(uint64_t& total, uint64_t& used, uint64_t& card) {
   if (!mountStorage()) return false;
-  card = SD_MMC.cardSize();
-#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  card = (uint64_t)s_sd_card->csd.capacity * s_sd_card->csd.sector_size;
   uint64_t fs_free = 0;
-  if (esp_vfs_fat_info(SD_ROOT, &total, &fs_free) == ESP_OK) {   // asks the mounted volume, not drive 0:
-    used = total - fs_free;
-    return total > 0;
-  }
-#endif
-  total = SD_MMC.totalBytes();
-  used = SD_MMC.usedBytes();
+  if (esp_vfs_fat_info(SD_ROOT, &total, &fs_free) != ESP_OK) return false;
+  used = total - fs_free;
   return total > 0;
 }
 // Why the device last started (Diagnostics).

@@ -18,17 +18,6 @@ bool pngdecRef(const uint8_t* png, size_t len, uint16_t* out, int side);
 
 namespace sdbench {
 
-// The FatFs drive the card is on: the one whose size is the card's.
-static int cardDrive() {
-  const uint64_t want = SD_MMC.cardSize() / 512;
-  for (BYTE d = 0; d < FF_VOLUMES; d++) {
-    LBA_t n = 0;
-    if (ff_disk_ioctl(d, GET_SECTOR_COUNT, &n) == RES_OK && n && (uint64_t)n >= want - want / 64 && (uint64_t)n <= want + want / 64)
-      return d;
-  }
-  return -1;
-}
-
 // MB/s reading `total` bytes from sector `start` in transfers of `secs` sectors into `buf`.
 static float raw(int drv, uint8_t* buf, uint32_t start, int secs, uint32_t total) {
   uint32_t t = micros(), done = 0;
@@ -108,7 +97,7 @@ static void tiles(char* reply, int n, int z) {
 
 static void run(char* reply, int n) {
   if (!lvport::mountStorage()) { snprintf(reply, n, "Error: no card"); return; }
-  const int drv = cardDrive();
+  const int drv = lvport::sdDrive();
   uint8_t* dma = (uint8_t*)heap_caps_malloc(32 * 1024, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
   uint8_t* ps = (uint8_t*)heap_caps_malloc(32 * 1024, MALLOC_CAP_SPIRAM);
   if (drv < 0 || !dma || !ps) {

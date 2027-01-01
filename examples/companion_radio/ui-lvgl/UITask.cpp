@@ -442,7 +442,7 @@ void UITask::pollButtons() {
   bool shot = false, mute = false;
 #ifdef PIN_USER_BTN
   bool side_down = user_btn.isPressed();
-  if (wake_press && side_down) { user_btn.cancelClick(); shot = true; mute_armed = false; wake_used = true; }
+  if (wake_press && side_down && !_asleep) { user_btn.cancelClick(); shot = true; mute_armed = false; wake_used = true; }
   if (mute_armed && !side_down) { mute_armed = false; mute = true; }
 #elif defined(SIM_PLATFORM)
   shot = s_sim_shot;

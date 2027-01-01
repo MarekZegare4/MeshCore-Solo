@@ -1037,9 +1037,13 @@ TEST(CompanionCli, GpsPeriod) {
   EXPECT_NE(prefsFile().find("period:300"), std::string::npos) << prefsFile();
   EXPECT_NE(prefsFile().find("en:1"), std::string::npos) << prefsFile();
   EXPECT_EQ(cli("gps period 2x"), "Error, invalid gps period");
+  const int tx = the_mesh.getNodePrefs()->tx_power_dbm;
+  const std::string af = get("radio.airtime");
   EXPECT_EQ(cli("set tx 10 "), "OK");     // the space a phone's keyboard adds
   EXPECT_EQ(cli("set af 1.5  "), "OK");
   EXPECT_EQ(cli("set tx 10 x").rfind("Error", 0), 0u);
+  EXPECT_EQ(cli("set tx " + std::to_string(tx)), "OK");
+  EXPECT_EQ(cli("set radio.airtime " + af), "OK");   // an off-menu value is one more choice in the lists
   EXPECT_EQ(cli("gps period 2d"), "Error, invalid gps period");   // more than a day
   EXPECT_EQ(cli("gps period"), "> 300");
   EXPECT_EQ(cli("gps period 0"), "OK");

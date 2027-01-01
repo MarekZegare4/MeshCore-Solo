@@ -1043,6 +1043,20 @@ def t_contacts_prune(d, out):
                 pass
 
 
+@test("no-card")
+def t_no_card(d, out):
+    """(L2, X2) Mounting with no SD card in leaves the button on GPIO0 readable: a failed mount once
+    switched its input off, and it read as held until a restart."""
+    need_hooks(d)
+    r = d.cli.run("nocard")
+    if re.match(r"(?i)unknown", r):
+        raise Skip("no SD card slot of this kind on this board")
+    m = re.match(r"^> ([01]),([01])$", r)
+    check(m, f"nocard: {r!r}")
+    check(m[2] == "1", "the button on GPIO0 went dead after failed mounts")
+    return "a card is in: not tried" if m[1] == "1" else "10 failed mounts, the button still answers"
+
+
 @test("map-layers")
 def t_map_layers(d, out):
     """(L2) The map's layers from the card's /sdcard/layers.txt (map/MapLayers.h), written with the

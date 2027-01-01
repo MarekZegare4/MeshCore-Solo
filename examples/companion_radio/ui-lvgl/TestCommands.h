@@ -40,6 +40,18 @@ bool UITask::testCommand(const char* command, char* reply, int n) {
     snprintf(reply, n, "> %d,%d", least, most);
     return true;
   }
+#ifdef ESP32
+  // "nocard": ten mounts tried with no card in, then "> <mounted>,<GPIO0's input still on>": a
+  // failed one must not take the button on that pin along (lvport::sdSlot()).
+  if (!strcmp(command, "nocard")) {
+    for (int i = 0; i < 10 && !lvport::storageMounted(); i++) {
+      lvport::s_sd_last_try = 0;
+      lvport::mountStorage();
+    }
+    snprintf(reply, n, "> %d,%d", lvport::storageMounted(), (int)((REG_READ(GPIO_PIN_MUX_REG[0]) & FUN_IE) != 0));
+    return true;
+  }
+#endif
 #ifdef BUZZER_I2S
   // "loud on|off": a test build's speaker stays off, whatever plays; this lets it be heard, from the next sound on.
   if (!strcmp(command, "loud on") || !strcmp(command, "loud off")) {
