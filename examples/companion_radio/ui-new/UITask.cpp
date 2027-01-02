@@ -448,7 +448,7 @@ uint32_t UITask::autoOffMillis() const {
 }
 
 int UITask::battPercent() {
-  return _batt_mv ? battery::percent(_batt_mv, _node_prefs ? (int)_node_prefs->low_batt_mv : 0) : -1;
+  return battSettled() && _batt_mv ? battery::percent(_batt_mv, _node_prefs ? (int)_node_prefs->low_batt_mv : 0) : -1;
 }
 
 void UITask::onSosRunning(bool running) {
@@ -2180,14 +2180,7 @@ void UITask::loop() {
     }
     if (battSettled()) {
 #if BATT_LEARN
-      _core->battLearnTick(millis(), _batt_mv, board.isExternalPowered(), _display && _display->isOn());
-      if (_node_prefs && _node_prefs->batt_learn_note) {   // what the last run came to
-        const char* note = UiCore::battLearnNoteText(_node_prefs->batt_learn_note);
-        _node_prefs->batt_learn_note = 0;
-        bool dirty = true;
-        savePrefsIfDirty(dirty);
-        showAlert(note, 3000);
-      }
+      bool bl_dirty = _core->battLearnTick(millis(), _batt_mv, board.isExternalPowered(), _display && _display->isOn());
 #endif
       if (lowBatteryShutdownDue(_batt_mv, _node_prefs)) {
 #if BATT_LEARN
@@ -2209,8 +2202,19 @@ void UITask::loop() {
 #endif
         }
         shutdown();
+      } else {
+#if BATT_LEARN
+        if (_node_prefs && _node_prefs->batt_learn_note && _display && _display->isOn()) {   // what the last run came to
+          const char* note = UiCore::battLearnNoteText(_node_prefs->batt_learn_note);
+          _node_prefs->batt_learn_note = 0;
+          bl_dirty = true;
+          showAlert(note, 3000);
+          _next_refresh = 0;
+        }
+        savePrefsIfDirty(bl_dirty);
+#endif
+        _core->batteryTick(_batt_mv, board.isExternalPowered());
       }
-      _core->batteryTick(_batt_mv, board.isExternalPowered());
     }
 #ifdef SIM_PLATFORM
     // A real ADC read has a real cost, worth spacing out 8s apart; the sim's

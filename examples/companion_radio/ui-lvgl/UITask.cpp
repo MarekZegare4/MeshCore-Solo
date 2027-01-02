@@ -670,15 +670,21 @@ void UITask::checkLowBattery() {
   if (raw > 0) _batt_mv = _batt_smooth.add(raw);
   if (!_batt_smooth.settled()) return;
 #if BATT_LEARN
-  _core->battLearnTick(millis(), _batt_mv, _board->isExternalPowered(), !_asleep);
-  if (_prefs && _prefs->batt_learn_note) {   // what the last run came to
-    const char* note = UiCore::battLearnNoteText(_prefs->batt_learn_note);
-    _prefs->batt_learn_note = 0;
-    prefsSave();
-    showToast(note, 3000);
-  }
+  bool bl_dirty = _core->battLearnTick(millis(), _batt_mv, _board->isExternalPowered(), !_asleep);
 #endif
-  if (!lowBatteryShutdownDue(_batt_mv, _prefs)) { _core->batteryTick(_batt_mv, _board->isExternalPowered()); return; }
+  if (!lowBatteryShutdownDue(_batt_mv, _prefs)) {
+#if BATT_LEARN
+    if (_prefs && _prefs->batt_learn_note && !_asleep) {   // what the last run came to
+      const char* note = UiCore::battLearnNoteText(_prefs->batt_learn_note);
+      _prefs->batt_learn_note = 0;
+      bl_dirty = true;
+      showToast(note, 3000);
+    }
+    if (bl_dirty) { prefsSave(); if (_asleep) prefsSaveSoon(0); }
+#endif
+    _core->batteryTick(_batt_mv, _board->isExternalPowered());
+    return;
+  }
 #if BATT_LEARN
   _core->battLearnOnShutdown();   // saved with the prefs by shutdown()
 #endif

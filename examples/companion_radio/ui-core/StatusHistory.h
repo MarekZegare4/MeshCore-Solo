@@ -34,7 +34,10 @@ struct StatusHistory {
   // every packet received since boot; `last_snr` is the last packet's.
   void tick(unsigned long now, int noise_dbm, int batt_mv, uint32_t total_rx, float last_snr) {
     if (total_rx != _snr_rx) { snr.push((int16_t)(last_snr * 4)); _snr_rx = total_rx; version++; }
-    if (_next && (long)(now - _next) < 0) return;
+    if (_next && (long)(now - _next) < 0) {
+      if (batt.n == 0 && batt_mv > 0) { batt.push((int16_t)batt_mv); version++; }
+      return;
+    }
     _next = now + SAMPLE_MS;
     if (noise_dbm) noise.push((int16_t)noise_dbm);
     if (batt_mv > 0) batt.push((int16_t)batt_mv);
@@ -42,9 +45,10 @@ struct StatusHistory {
     _last_rx = total_rx;
     version++;
   }
-  // Would tick() do anything: a sample due, or a packet heard since?
-  bool due(unsigned long now, uint32_t total_rx) const {
-    return total_rx != _snr_rx || !_next || (long)(now - _next) >= 0;
+  // Would tick() do anything: a sample due, a packet heard since, or the first
+  // settled battery reading ready after an unsettled boot tick?
+  bool due(unsigned long now, uint32_t total_rx, bool want_batt = false) const {
+    return total_rx != _snr_rx || !_next || (long)(now - _next) >= 0 || (want_batt && batt.n == 0);
   }
   // After the packet counters are reset: the next interval counts from 0.
   void countersReset() { _last_rx = 0; _snr_rx = 0; }

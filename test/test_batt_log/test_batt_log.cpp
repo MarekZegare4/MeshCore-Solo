@@ -103,9 +103,19 @@ TEST(StatusHistory, SkipsUnreadyBatteryWithoutBlockingOtherSeries) {
   EXPECT_EQ(h.traffic.n, 2);
   EXPECT_EQ(h.snr.n, 2);
 
+  // As soon as the battery settles mid-interval, due(..., true) triggers a
+  // single seed push without disturbing noise/traffic or the next interval.
+  EXPECT_FALSE(h.due(90000, 7, false));
+  EXPECT_TRUE(h.due(90000, 7, true));
+  h.tick(90000, -109, 4035, 7, 5.0f);
+  EXPECT_EQ(h.noise.n, 2);
+  EXPECT_EQ(h.batt.n, 1);
+  EXPECT_EQ(h.batt.at(0), 4035);
+  EXPECT_FALSE(h.due(91000, 7, true));
+
   h.tick(121000, -109, 4040, 8, 5.0f);
-  ASSERT_EQ(h.batt.n, 1);
-  EXPECT_EQ(h.batt.at(0), 4040);
+  ASSERT_EQ(h.batt.n, 2);
+  EXPECT_EQ(h.batt.at(1), 4040);
 }
 
 TEST(BattLog, SettledGuardSkipsColdBootRcRamp) {

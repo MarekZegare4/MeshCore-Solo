@@ -277,7 +277,7 @@ TEST(BattSmooth, SettledGuardProtectsLowWarnAndBattLearnOnColdBoot) {
   battery::Smooth smooth;
   battery::LowWarn warn;
   battlearn::Learner next;
-  uint16_t out[11];
+  uint16_t out[11] = {};
   bool restored = false;
   battlearn::Learner::Restored res = battlearn::Learner::DROPPED;
   uint32_t now = 1000;
@@ -412,6 +412,61 @@ TEST(BattSmooth, EmptyCellOnRcDividerStillShutsDown) {
       mv = b.add(raw);
     }
     EXPECT_TRUE(b.settled());
+    EXPECT_LT(mv, 3400);
+  }
+  {
+    // Period-3 sawtooth dead cell must also settle and stay below cutoff.
+    battery::Smooth b;
+    uint16_t mv = 0;
+    for (uint16_t raw : { 3150, 3250, 3350, 3150, 3250, 3350 }) {
+      mv = b.add(raw);
+    }
+    EXPECT_TRUE(b.settled());
+    EXPECT_LT(mv, 3400);
+  }
+}
+
+// A single low ADC outlier on sample 3 or 4 of a cold-boot RC ramp must not
+// prematurely latch settled() below cutoff (extending OneBadReading to ramps).
+TEST(BattSmooth, LowOutlierDuringColdBootRcRampDoesNotFalseShutdown) {
+  const uint16_t s3_low[] = { 1070, 3220, 900, 3810, 3980, 4020, 4035, 4040 };
+  const uint16_t s3_mid[] = { 1070, 3220, 1100, 3810, 3980, 4020, 4035, 4040 };
+  const uint16_t s4_low[] = { 1070, 3220, 3810, 900, 3980, 4020, 4035, 4040 };
+  for (const auto* seq : { s3_low, s3_mid, s4_low }) {
+    battery::Smooth b;
+    uint16_t mv = 0;
+    for (int i = 0; i < 8; i++) {
+      mv = b.add(seq[i]);
+      if (b.settled()) EXPECT_GE(mv, 3900);
+    }
+    EXPECT_TRUE(b.settled());
+    EXPECT_GE(mv, 4000);
+  }
+}
+
+// Unplugging USB mid-ramp and slow discharge from 3.45 V across the 3.40 V
+// cutoff both settle cleanly without false boot shutdown and still trip once
+// the cell genuinely drops below cutoff.
+TEST(BattSmooth, UsbUnplugMidRampAndSlowDrainToCutoff) {
+  {
+    battery::Smooth b;
+    for (uint16_t raw : { 1070, 4180, 4040, 4035, 4030 }) {
+      const uint16_t mv = b.add(raw);
+      if (b.settled()) EXPECT_GE(mv, 4000);
+    }
+    EXPECT_TRUE(b.settled());
+  }
+  {
+    battery::Smooth b;
+    uint16_t mv = 0;
+    for (uint16_t raw : { 910, 2750, 3255, 3395, 3435, 3446, 3449 }) {
+      mv = b.add(raw);
+      if (b.settled()) EXPECT_GE(mv, 3400);
+    }
+    ASSERT_TRUE(b.settled());
+    for (uint16_t raw : { 3420, 3400, 3380, 3360, 3350, 3340, 3330 }) {
+      mv = b.add(raw);
+    }
     EXPECT_LT(mv, 3400);
   }
 }

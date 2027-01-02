@@ -512,10 +512,10 @@ public:
   void sample() {
     const unsigned long now = millis();
     const uint32_t rx = totalRx();
-    const bool settled = _task->battSettled();
-    const bool hist = _hist.due(now, rx), batt = settled && _batt.due(now);
-    if (hist) _hist.tick(now, (int)radio_driver.getNoiseFloor(), settled ? battMv() : 0, rx, radio_driver.getLastSNR());
-    if (batt) _batt.tick(now, battMv(), board.isExternalPowered());
+    const int mv = _task->battSettled() ? battMv() : 0;
+    const bool hist = _hist.due(now, rx, mv > 0), batt = mv > 0 && _batt.due(now);
+    if (hist) _hist.tick(now, (int)radio_driver.getNoiseFloor(), mv, rx, radio_driver.getLastSNR());
+    if (batt) _batt.tick(now, mv, board.isExternalPowered());
     if (_env.due(now)) {
       float t, p, h;
       readSensors();

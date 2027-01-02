@@ -220,13 +220,15 @@ public:
   // Every few seconds from the frontend's battery check, for tick(): the run
   // kept on flash as it goes, and at the first reading a run found there
   // taken up again or finished (BattLearn.h).
-  void battLearnTick(uint32_t now, int mv, bool external, bool screen_on) {
-    if (mv <= 0) return;
-    if (!_bl_restored) { _bl_restored = true; battLearnRestore(now, mv, external); }
+  bool battLearnTick(uint32_t now, int mv, bool external, bool screen_on) {
+    if (mv <= 0) return false;
+    bool dirty = false;
+    if (!_bl_restored) { _bl_restored = true; dirty = battLearnRestore(now, mv, external); }
     const bool was = batt_learn.state() == battlearn::RUNNING;
     batt_learn.tick(now, mv, external, screen_on);
-    if (batt_learn.state() != battlearn::RUNNING) { if (was) battLearnForget(); return; }
+    if (batt_learn.state() != battlearn::RUNNING) { if (was) battLearnForget(); return dirty; }
     if (batt_learn.saveDue() && battLearning()) battLearnSave(now);
+    return dirty;
   }
 #endif
   // The battery reading, every few seconds from the frontend's check of it:
@@ -850,27 +852,29 @@ private:
     DataStore* ds = the_mesh.getDataStore();
     if (ds) ds->removeFile(BATT_LEARN_FILE);
   }
-  void battLearnRestore(uint32_t now, int mv, bool external) {
+  bool battLearnRestore(uint32_t now, int mv, bool external) {
     DataStore* ds = the_mesh.getDataStore();
-    if (!ds) return;
+    if (!ds) return false;
     File f = DataStore::openSaved(ds->getPrimaryFS(), BATT_LEARN_FILE, BATT_LEARN_TMP);
-    if (!f) return;
+    if (!f) return false;
     battlearn::Learner::Saved& r = battLearnRec();
     const bool read = f.read((uint8_t*)&r, sizeof(r)) == sizeof(r);
     f.close();
+    bool dirty = false;
     if (read && battLearning()) {
       uint16_t old[battery::CURVE_PTS], out[battery::CURVE_PTS];
       const uint8_t runs = battLearnOld(old);
       switch (batt_learn.restore(now, r, mv, external, old, runs, out)) {
-        case battlearn::Learner::RESUMED: return;   // the record stays, the run goes on
-        case battlearn::Learner::LEARNED_DARK: battLearnApply(out, runs); break;
+        case battlearn::Learner::RESUMED: return false;   // the record stays, the run goes on
+        case battlearn::Learner::LEARNED_DARK: battLearnApply(out, runs); dirty = true; break;
         case battlearn::Learner::NOT_COUNTED:
-          if (batt_learn.lastTooShort()) _prefs->batt_learn_note = battlearn::NOTE_SHORT;
+          if (batt_learn.lastTooShort()) { _prefs->batt_learn_note = battlearn::NOTE_SHORT; dirty = true; }
           break;
         default: break;
       }
     }
     battLearnForget();
+    return dirty;
   }
 #endif
 

@@ -125,9 +125,8 @@ public:
     // and track the rising median directly until settled so stale cold-boot
     // samples do not pin the 4/5 EMA below the shutdown threshold.
     const bool was_settled = _settled;
-    if (!_settled && _n >= 3) {
-      const uint16_t lo = s0 < s1 ? s0 : s1;
-      if (raw <= (uint32_t)lo + RISE_MV) _settled = true;
+    if (!_settled && _n >= 3 && s1 <= (uint32_t)s0 + RISE_MV && raw <= (uint32_t)s0 + RISE_MV) {
+      _settled = true;
     }
     return _mv = !_mv || _n < 3 || (!was_settled && v > _mv) ? v : (uint16_t)((_mv * 4u + v) / 5u);
   }
