@@ -47,7 +47,7 @@ bool MuziBaseSensorManager::begin() {
   pwr_btn.begin();
 #endif
 #if HAS_COMPASS
-  Wire1.begin();   // the IMU's own bus (variant.h's PIN_WIRE1_*): nothing else on it
+  // Wire1 is started in MuziBaseBoard::begin() (shared with Super IO's RX8130CE RTC).
   imu.begin(Wire1);
 #endif
   return EnvironmentSensorManager::begin();
@@ -117,7 +117,11 @@ void MuziBaseSensorManager::loop() {
 #endif // USE_LR1121
 
 bool radio_init() {
-  //rtc_clock.begin(Wire);
+#ifdef MUZI_BASE_SUPERIO
+  rtc_clock.begin(Wire1);
+#else
+  rtc_clock.begin(Wire);
+#endif
 
 #if defined(USE_LR1121)
   #ifdef LR11X0_DIO3_TCXO_VOLTAGE

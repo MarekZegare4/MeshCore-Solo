@@ -68,6 +68,11 @@ static const uint8_t AREF = (PIN_AREF); // not used
 #define PIN_WIRE_SDA           (24)             // P0.24 OLED I2C
 #define PIN_WIRE_SCL           (25)             // P0.25 OLED I2C
 #define I2C_NO_RESCAN
+#ifdef MUZI_BASE_SUPERIO
+// Super IO shares Wire1 between the ICM-20948 IMU (0x68/0x69) and the RX8130CE RTC (0x32).
+// Skip the 0x68 DS3231 probe so the IMU is never mistaken for a clock.
+#define DISABLE_DS3231_PROBE
+#endif
 // #define I2C_NO_RESCAN
 // #define HAS_QMA6100P
 // #define QMA_6100P_INT_PIN       (34)             // P1.2

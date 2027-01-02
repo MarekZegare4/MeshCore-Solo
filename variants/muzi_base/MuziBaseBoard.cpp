@@ -50,6 +50,34 @@ void MuziBaseBoard::initiateShutdown(uint8_t reason) {
 }
 #endif // NRF52_POWER_MANAGEMENT
 
+#if defined(MUZI_BASE_SUPERIO) || (defined(HAS_COMPASS) && HAS_COMPASS)
+// Recover Wire1 (RX8130CE RTC + ICM-20948 IMU) after a soft/watchdog reset
+// caught mid-read (NRF52Board::begin() only clears Wire). Open-drain UM10204 3.1.16.
+static void clearWire1() {
+  digitalWrite(PIN_WIRE1_SCL, HIGH);   // preload OUT latch so OUTPUT_S0D1 cannot glitch SCL low
+  pinMode(PIN_WIRE1_SCL, OUTPUT_S0D1);
+  pinMode(PIN_WIRE1_SDA, INPUT_PULLUP);
+  delayMicroseconds(10);
+  for (int i = 0; i < 18 && digitalRead(PIN_WIRE1_SDA) == LOW; i++) {
+    digitalWrite(PIN_WIRE1_SCL, LOW);
+    delayMicroseconds(10);
+    digitalWrite(PIN_WIRE1_SCL, HIGH);
+    delayMicroseconds(10);
+  }
+  digitalWrite(PIN_WIRE1_SCL, LOW);
+  delayMicroseconds(10);
+  digitalWrite(PIN_WIRE1_SDA, LOW);    // preload OUT latch before open-drain STOP
+  pinMode(PIN_WIRE1_SDA, OUTPUT_S0D1);
+  delayMicroseconds(10);
+  digitalWrite(PIN_WIRE1_SCL, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(PIN_WIRE1_SDA, HIGH);
+  delayMicroseconds(10);
+  pinMode(PIN_WIRE1_SDA, INPUT);
+  pinMode(PIN_WIRE1_SCL, INPUT);
+}
+#endif
+
 void MuziBaseBoard::begin() {
   NRF52BoardDCDC::begin();
   pinMode(PIN_VBAT_READ, INPUT);
@@ -72,6 +100,10 @@ void MuziBaseBoard::begin() {
   digitalWrite(SCREEN_12V_ENABLE, LOW);
 #endif
   Wire.begin();
+#if defined(MUZI_BASE_SUPERIO) || (defined(HAS_COMPASS) && HAS_COMPASS)
+  clearWire1();
+  Wire1.begin();
+#endif
   // delay(1000); // wait for display to initialize. otherwise it doesn't come up on boot.
 
 #ifdef PIN_USER_BTN

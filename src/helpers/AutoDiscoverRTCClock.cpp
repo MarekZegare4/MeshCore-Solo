@@ -57,9 +57,9 @@ static const RtcId RV3028_ID =
 // PCF8563 (NXP Rev 11.1): unused bits are "not relevant", not 0, Table 4, p. 10; VL in
 // VL_seconds (02h) bit 7, Table 8, p. 13, and set at power-up, Table 27, p. 24
 static const RtcId PCF8563_ID = { 0x02, { 0 }, 3, 0x02, 0x80 };
-// RX8130CE (Epson ETM50E-10): read value always 0, 13.2.1, p. 22. No field check: its power-loss
-// flag VLF (1Dh bit 1) cannot vouch for the fields, as RTC_RX8130CE::begin() clears it on every
-// boot without setting the time.
+// RX8130CE (Epson ETM50E-10): read value always 0, 13.2.1, p. 22. No field check: keep
+// flag_bit=0 so boards upgrading from older firmware (which cleared VLF on boot without
+// setting the time) are still adopted; RTC_RX8130CE now preserves VLF until setTime().
 static const RtcId RX8130CE_ID =
   { 0x10, { 0x80, 0x80, 0xC0, 0x80, 0xC0, 0xE0, 0x00 }, 4, 0x1D, 0x00 };
 
@@ -133,9 +133,8 @@ void AutoDiscoverRTCClock::begin(TwoWire& wire) {
   if (i2c_probe(wire, RX8130CE_ADDRESS)
       && !rtcRuledOut(wire, RX8130CE_ADDRESS, RX8130CE_ID)) {
     MESH_DEBUG_PRINTLN("RX8130CE: Found");
-    rtc_8130.begin(&wire);
-    rtc_8130_success = true;
-    MESH_DEBUG_PRINTLN("RX8130CE: Initialized");
+    rtc_8130_success = rtc_8130.begin(&wire);
+    if (rtc_8130_success) { MESH_DEBUG_PRINTLN("RX8130CE: Initialized"); }
   }
 }
 
@@ -161,7 +160,12 @@ uint32_t AutoDiscoverRTCClock::getCurrentTime() {
 
   if (rtc_8130_success) {
     MESH_DEBUG_PRINTLN("RX8130CE: Reading time");
-    return rtc_8130.now().unixtime();
+    uint32_t t;
+    if (rtc_8130.getUnixtime(t) || rtc_8130.getUnixtime(t)) {
+      uint32_t fb = _fallback->getCurrentTime();
+      if ((t > fb ? t - fb : fb - t) > 1) _fallback->setCurrentTime(t);
+      return t;
+    }
   }
 
   return _fallback->getCurrentTime();
@@ -179,6 +183,7 @@ void AutoDiscoverRTCClock::setCurrentTime(uint32_t time) {
   } else if (rtc_8130_success) {
     MESH_DEBUG_PRINTLN("RX8130CE: Setting time");
     rtc_8130.adjust(DateTime(time));
+    _fallback->setCurrentTime(time);
   } else {
     _fallback->setCurrentTime(time);
   }
