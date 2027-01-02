@@ -627,7 +627,7 @@ void UITask::fillHistory() {
     setTextFmt(s_env_trend, TR("Trend over 3 h: %s"), t);
   }
   for (int k = 0; k < CHARTS; k++) if (s_ch_obj[k]) lv_obj_invalidate(s_ch_obj[k]);
-  const int batt_mv = _batt_mv ? _batt_mv : getBattMilliVolts();
+  const int batt_mv = displayBattMv();
   if (batt_mv) setTextFmt(s_ch_now[0], "%.2f V", batt_mv / 1000.0f); else setText(s_ch_now[0], "-");
   const auto est = s_batt.estimate(_prefs ? _prefs->low_batt_mv : 0);
   char left[16];

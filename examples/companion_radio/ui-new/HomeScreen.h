@@ -389,10 +389,15 @@ class HomeScreen : public UIScreen {
 #ifndef UI_NO_HIBERNATE   // a board with a power switch (the L1): a pocket can't hibernate it by mistake
       add(TR("Power off"), Q_VALUE, QA_HIBERNATE, 0);
       // The charge left, which is what you weigh before switching off.
-      const int mv = _task->getBattMilliVolts();
-      snprintf(rows[n - 1].value, sizeof(rows[0].value), "%d%%%s",
-               battery::percent(mv, _node_prefs ? (int)_node_prefs->low_batt_mv : 0),
-               board.isExternalPowered() ? " USB" : "");
+      const int mv = _task->displayBattMilliVolts();
+      if (mv > 0) {
+        snprintf(rows[n - 1].value, sizeof(rows[0].value), "%d%%%s",
+                 battery::percent(mv, _node_prefs ? (int)_node_prefs->low_batt_mv : 0),
+                 board.isExternalPowered() ? " USB" : "");
+      } else {
+        snprintf(rows[n - 1].value, sizeof(rows[0].value), "--%s",
+                 board.isExternalPowered() ? " USB" : "");
+      }
 #endif
     }
     return n;
@@ -584,7 +589,7 @@ class HomeScreen : public UIScreen {
   // 0, its clock sits under the bar. -1 = use the normal name reserve.
   int renderBatteryIndicator(DisplayDriver& display, uint16_t batteryMilliVolts, int reserve_left = -1) {
     int low_mv = _node_prefs ? (int)_node_prefs->low_batt_mv : 0;
-    int pct = battery::percent((int)batteryMilliVolts, low_mv);
+    int pct = batteryMilliVolts ? battery::percent((int)batteryMilliVolts, low_mv) : 0;
 
     uint8_t mode = battery::mode(_node_prefs ? _node_prefs->batt_display_mode : 0);
 
@@ -601,7 +606,12 @@ class HomeScreen : public UIScreen {
     const int ind_gap = display.pixelScale() > 1 ? 3 : 1;  // gap between indicator boxes
 
     int battLeftX;
-    if (mode == battery::PERCENT) {
+    if (!batteryMilliVolts) {
+      const char* unk = "--";
+      battLeftX = display.width() - display.getTextWidth(unk) - 1;
+      display.setCursor(battLeftX, text_y);
+      display.print(unk);
+    } else if (mode == battery::PERCENT) {
       char buf[6];
       snprintf(buf, sizeof(buf),"%d%%", pct);
       battLeftX = display.width() - display.getTextWidth(buf) - 1;
@@ -1088,7 +1098,7 @@ public:
   // One field's value without its noun (the label beside it names it); "-" when there is none.
   void clockFieldValue(uint8_t f, char* val, int n) {
     if (_task->core().sunField(f, val, n)) return;
-    formatDashVal(f, val, n, _task->getBattMilliVolts(), _node_prefs->low_batt_mv,
+    formatDashVal(f, val, n, _task->displayBattMilliVolts(), _node_prefs->low_batt_mv,
                   _task->getDMUnreadTotal() + _task->getChannelUnreadCount() + _task->getRoomUnreadCount(),
                   _task->getAnyUnreadOverflow(), _node_prefs->units_imperial, &sensors_lpp, false);
     if (!val[0]) snprintf(val, n, "-");
@@ -1377,14 +1387,19 @@ public:
     tile(1, 0, &ICON_GPS, -1, TR("No GPS"), "");
 #endif
 
-    const int mv = _task->getBattMilliVolts();
-    const int pct = battery::percent(mv, _node_prefs ? (int)_node_prefs->low_batt_mv : 0);
-    snprintf(h, sizeof(h), "%d%%", pct);
-    snprintf(t, sizeof(t), "%d.%02d V%s", mv / 1000, (mv % 1000) / 10, board.isExternalPowered() ? " USB" : "");
-    tile(0, 1, nullptr, pct / 100.0f, h, t);
+    const int mv = _task->displayBattMilliVolts();
+    const int pct = mv > 0 ? battery::percent(mv, _node_prefs ? (int)_node_prefs->low_batt_mv : 0) : -1;
+    if (mv > 0) {
+      snprintf(h, sizeof(h), "%d%%", pct);
+      snprintf(t, sizeof(t), "%d.%02d V%s", mv / 1000, (mv % 1000) / 10, board.isExternalPowered() ? " USB" : "");
+    } else {
+      snprintf(h, sizeof(h), "--");
+      snprintf(t, sizeof(t), "%s", board.isExternalPowered() ? "USB" : "--");
+    }
+    tile(0, 1, nullptr, mv > 0 ? pct / 100.0f : -1.0f, h, t);
     if (st && roomy) tileChart(0, 1, st->battHistory(), 20, false);
     else if (st) {   // the battery's trend beside its %
-      const int x0 = 1 + info::batteryW(d) + 2 * s + d.getTextWidth(h) + 3 * s, x1 = mid_x - 3;
+      const int x0 = 1 + (mv > 0 ? info::batteryW(d) + 2 * s : 0) + d.getTextWidth(h) + 3 * s, x1 = mid_x - 3;
       if (x1 - x0 >= 12) info::spark(d, x0, mid_y + 2, x1 - x0, lh - 1, st->battHistory(), 20);
     }
 
@@ -1437,7 +1452,7 @@ public:
       // The lock page has nothing on the left of the bar (its clock sits
       // below it), so the status icons may use the whole row.
       const int lock_reserve = _page == LOCK ? 0 : -1;
-      int rightEdge = renderBatteryIndicator(display, _task->getBattMilliVolts(), lock_reserve);
+      int rightEdge = renderBatteryIndicator(display, _task->displayBattMilliVolts(), lock_reserve);
       display.setColor(UIColor::primary_txt);
 
       if (_page != LOCK) {

@@ -303,6 +303,66 @@ TEST(BattSmooth, SettledGuardProtectsLowWarnAndBattLearnOnColdBoot) {
 
 // ── The low battery warnings (battery::LowWarn) ─────────────────────────────
 
+
+// displayMv() hides unsettled 0% (at-or-below-cutoff) readings as 0 ("--")
+// without delaying instant full readings on boards without an RC ramp.
+TEST(BattSmooth, DisplayMvHidesUnsettledZeroPctOnly) {
+  battery::useCurve(nullptr);
+
+  EXPECT_EQ(battery::displayMv(0, false, 3400), 0);
+  EXPECT_EQ(battery::displayMv(0, true, 3400), 0);
+
+  // Default low_mv == 0 ("Off" -> BATT_MIN_MILLIVOLTS).
+  EXPECT_EQ(battery::displayMv(1070, false, 0), 0);
+  EXPECT_EQ(battery::displayMv(4040, false, 0), 4040);
+
+  // Normal board with instant full voltage shows immediately on sample 1.
+  battery::Smooth instant;
+  uint16_t v = instant.add(4040);
+  EXPECT_FALSE(instant.settled());
+  EXPECT_EQ(battery::displayMv(v, instant.settled(), 3400), 4040);
+
+  // Cold-boot RC ramp hides 0% readings (1.07 V, 3.22 V) until above cutoff.
+  battery::Smooth ramp;
+  v = ramp.add(1070);
+  EXPECT_FALSE(ramp.settled());
+  EXPECT_EQ(battery::displayMv(v, ramp.settled(), 3400), 0);
+  v = ramp.add(3220);
+  EXPECT_FALSE(ramp.settled());
+  EXPECT_EQ(battery::displayMv(v, ramp.settled(), 3400), 0);
+  v = ramp.add(3810);   // median(1070, 3220, 3810) == 3220 (still 0%)
+  EXPECT_FALSE(ramp.settled());
+  EXPECT_EQ(battery::displayMv(v, ramp.settled(), 3400), 0);
+  v = ramp.add(4000);   // median(3220, 3810, 4000) == 3810 (above cutoff)
+  EXPECT_FALSE(ramp.settled());
+  EXPECT_EQ(battery::displayMv(v, ramp.settled(), 3400), 3810);
+  v = ramp.add(4040);   // median(3810, 4000, 4040) == 4000
+  v = ramp.add(4040);   // settled at 4040
+  EXPECT_TRUE(ramp.settled());
+  EXPECT_EQ(v, 4040);
+  EXPECT_EQ(battery::displayMv(v, ramp.settled(), 3400), 4040);
+
+  // Truly dead cell hides 0% while unsettled, then exposes it once settled.
+  battery::Smooth dead;
+  v = dead.add(3350);
+  EXPECT_EQ(battery::displayMv(v, dead.settled(), 3400), 0);
+  v = dead.add(3350);
+  EXPECT_EQ(battery::displayMv(v, dead.settled(), 3400), 0);
+  v = dead.add(3350);
+  EXPECT_TRUE(dead.settled());
+  EXPECT_EQ(battery::displayMv(v, dead.settled(), 3400), 3350);
+
+  // Custom low_mv cutoff (3600 mV) and custom cell curve are respected.
+  EXPECT_EQ(battery::displayMv(3500, false, 3600), 0);
+  EXPECT_EQ(battery::displayMv(3650, false, 3600), 3650);
+  EXPECT_EQ(battery::displayMv(3500, true, 3600), 3500);
+
+  battery::useCurve(LIPO);
+  EXPECT_EQ(battery::displayMv(3300, false, 3400), 0);
+  EXPECT_EQ(battery::displayMv(3900, false, 3400), 3900);
+  battery::useCurve(nullptr);
+}
+
 TEST(LowWarn, OnceAtEachLevelOnTheWayDown) {
   battery::LowWarn w;
   int told = 0;

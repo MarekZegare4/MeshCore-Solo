@@ -1120,7 +1120,7 @@ void UITask::refreshStatusBar() {
 
   // Battery: an icon, % or volts per Settings > Power > Battery display. The
   // smoothed reading (checkLowBattery): an ADC read blocks the loop for 10 ms.
-  uint16_t mv = _batt_mv ? _batt_mv : getBattMilliVolts();
+  uint16_t mv = displayBattMv();
   int pct = battery::percent(mv, _prefs ? _prefs->low_batt_mv : 0);
   const char* icon = pct > 80 ? LV_SYMBOL_BATTERY_FULL : pct > 55 ? LV_SYMBOL_BATTERY_3
                    : pct > 30 ? LV_SYMBOL_BATTERY_2 : pct > 10 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;

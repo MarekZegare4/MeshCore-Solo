@@ -418,6 +418,10 @@ public:
     return _batt_smooth.settled();
 #endif
   }
+  uint16_t displayBattMilliVolts() const {
+    return battery::displayMv(getBattMilliVolts(), battSettled(),
+                              _node_prefs ? (int)_node_prefs->low_batt_mv : 0);
+  }
   void gotoHomeScreen() { setCurrScreen(home); }
   void gotoSettingsScreen();
   void gotoMessagesScreen();

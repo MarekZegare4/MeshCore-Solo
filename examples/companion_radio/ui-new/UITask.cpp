@@ -2162,6 +2162,8 @@ void UITask::loop() {
 
   // Not during or just after a transmit: its sag isn't the charge (MainBoard::isBattReadSafe)
   if ((int32_t)(millis() - next_batt_chck) >= 0 && board.isBattReadSafe(millis())) {
+    const uint16_t prev_disp = battery::displayMv(_batt_mv, battSettled(),
+                                                  _node_prefs ? (int)_node_prefs->low_batt_mv : 0);
     uint16_t raw = UITaskBase::getBattMilliVolts();
     if (raw > 0) {
 #ifdef SIM_PLATFORM
@@ -2178,6 +2180,7 @@ void UITask::loop() {
       _batt_mv = _batt_smooth.add(raw);
 #endif
     }
+    if (!prev_disp && displayBattMilliVolts()) _next_refresh = 0;
     if (battSettled()) {
 #if BATT_LEARN
       bool bl_dirty = _core->battLearnTick(millis(), _batt_mv, board.isExternalPowered(), _display && _display->isOn());

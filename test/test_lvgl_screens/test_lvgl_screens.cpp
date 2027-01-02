@@ -1077,6 +1077,40 @@ TEST(LvglScreens, ABatteryNotReadIsNotEmpty) {
   SimMainBoard::setBattMilliVolts(4000);   // its usual one
 }
 
+// Cold-boot RC ramp starting below cutoff (e.g. 1.07 V -> 3.22 V -> 4.04 V):
+// unknown ("--"), not empty / 0%, until it climbs above cutoff.
+TEST(LvglScreens, ABatteryColdRampIsNotEmpty) {
+  SimMainBoard::setBattMilliVolts(1070);
+  with("battery cold ramp", [] {
+    // with() runs pass(9000) before the body: samples 1-2 are both 1070 mV.
+    openScreen("home");
+    EXPECT_FALSE(there(LV_SYMBOL_BATTERY_EMPTY));
+    EXPECT_TRUE(there("--"));
+    ASSERT_EQ(cli("set batt.display Percent"), "OK");
+    pass(1500, 20);
+    EXPECT_FALSE(there("0%"));
+    EXPECT_TRUE(there("--"));
+    SimMainBoard::setBattMilliVolts(3220);
+    pass(8500);   // sample 3: median(1070, 1070, 3220) == 1070 -> still "--"
+    cli("screen on");
+    pass(1100);
+    EXPECT_FALSE(there("0%"));
+    EXPECT_TRUE(there("--"));
+    SimMainBoard::setBattMilliVolts(4040);
+    pass(8500);   // sample 4: median(1070, 3220, 4040) == 3220 -> still "--"
+    cli("screen on");
+    pass(1100);
+    EXPECT_FALSE(there("0%"));
+    EXPECT_TRUE(there("--"));
+    pass(8500);   // sample 5: median(3220, 4040, 4040) == 4040 -> real % shown
+    cli("screen on");
+    pass(1100);
+    EXPECT_FALSE(there("--"));
+    EXPECT_TRUE(there("86%"));
+  });
+  SimMainBoard::setBattMilliVolts(4000);   // its usual one
+}
+
 // Clock > Daylight: the times, a day on and back to today, no position, the far
 // north; the clock page's fields open it.
 TEST(LvglScreens, TheDaylight) {

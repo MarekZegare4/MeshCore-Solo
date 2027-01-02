@@ -841,7 +841,7 @@ void UITask::homeFieldText(uint8_t f, char* v, int n) {
   if (_core->sunField(f, v, n)) return;
   static const telemetry::Style STYLE = { "\xC2\xB0", true, false, 3 };   // UTF-8 degree
   telemetry::Inputs in;
-  in.batt_mv = _batt_mv ? _batt_mv : getBattMilliVolts();
+  in.batt_mv = displayBattMv();
   in.low_batt_mv = _prefs ? _prefs->low_batt_mv : 0;
   in.nodes = the_mesh.getNumContacts();
   in.unread = unreadTotal();

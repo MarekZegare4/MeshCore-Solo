@@ -108,6 +108,15 @@ inline int percent(int mv, int low_mv) {
   return pct;
 }
 
+// Value shown in the UI: hides an unsettled 0% (at-or-below-cutoff) reading
+// during a cold-boot RC divider ramp so displays render "--" instead of a
+// false 0% / 1.07 V, while boards with instant full readings show immediately.
+inline uint16_t displayMv(uint16_t mv, bool settled, int low_mv) {
+  if (!mv) return 0;
+  if (!settled && percent((int)mv, low_mv) == 0) return 0;
+  return mv;
+}
+
 // The voltage as shown and acted on, a reading every few seconds. The middle
 // one of the last three, then smoothed (an ADC jitters under load): one reading
 // that went wrong, far off, never gets in -- it would switch a full device off.
