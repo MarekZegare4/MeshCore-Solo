@@ -133,9 +133,8 @@ void AutoDiscoverRTCClock::begin(TwoWire& wire) {
   if (i2c_probe(wire, RX8130CE_ADDRESS)
       && !rtcRuledOut(wire, RX8130CE_ADDRESS, RX8130CE_ID)) {
     MESH_DEBUG_PRINTLN("RX8130CE: Found");
-    rtc_8130.begin(&wire);
-    rtc_8130_success = true;
-    MESH_DEBUG_PRINTLN("RX8130CE: Initialized");
+    rtc_8130_success = rtc_8130.begin(&wire);
+    if (rtc_8130_success) { MESH_DEBUG_PRINTLN("RX8130CE: Initialized"); }
   }
 }
 

@@ -2,108 +2,119 @@
 #include "RTClib.h"
 
 
+static bool validBcdRange(uint8_t b, uint8_t lo, uint8_t hi) {
+    if ((b & 0x0F) > 9 || (b >> 4) > 9) return false;
+    uint8_t v = (uint8_t)((b >> 4) * 10 + (b & 0x0F));
+    return v >= lo && v <= hi;
+}
+
+bool RTC_RX8130CE::writeReg(uint8_t reg, uint8_t val) {
+    if (!i2c_dev) return false;
+    uint8_t buf[2] = { reg, val };
+    return i2c_dev->write(buf, sizeof(buf));
+}
+
 bool RTC_RX8130CE::stop(bool stop) {
-    write_register(0x1E, stop ? 0x040 : 0x00);
-    return true;
+    return writeReg(0x1E, stop ? 0x40 : 0x00);
 }
 
 bool RTC_RX8130CE::begin(TwoWire *wire) {
     if (i2c_dev) {
        delete i2c_dev;
+       i2c_dev = nullptr;
+    }
+    _time_invalid = false;
+    if (!wire) {
+       return false;
     }
 
     i2c_dev = new Adafruit_I2CDevice(this->_addr, wire);
     if (!i2c_dev->begin()) {
+       delete i2c_dev;
+       i2c_dev = nullptr;
        return false;
     }
 
-    /* 
-     * Digital offset register:
-     *   [7]   DET: 0 ->  disabled
+    // Dummy read then real read of Flag Register (0x1D) per Epson ETM50E-10 Fig. 42.
+    uint8_t flag_reg = 0x1D, dummy = 0, flags = 0;
+    bool ok = i2c_dev->write_then_read(&flag_reg, 1, &dummy, 1, false) &&
+              i2c_dev->write_then_read(&flag_reg, 1, &flags, 1, false);
+
+    // Preserve VLF (bit 1) in hardware via W0C until setTime() writes a valid clock,
+    // and reject reads in getTime() while VLF was set on boot.
+    _time_invalid = (flags & 0x02) != 0;
+
+    /*
+     * Digital offset register (0x30):
+     *   [7]   DTE: 0 -> disabled
      *   [6:0] L7-L1: 0 -> no offset
      */
-    write_register(0x30, 0x00);
+    ok = ok && writeReg(0x30, 0x00);
 
-    /* 
-     * Extension Register register:
-     *   [7:6]   FSEL: 0 ->  0
-     *   [5]     USEL: 0 -> 0
-     *   [4]     TE: 0 ->
-     *   [3]     WADA: 0 -> 0
-     *   [2-0]   TSEL: 0 -> 0
+    /*
+     * Extension Register (0x1C):
+     *   [7:6] FSEL: 0 -> 0
+     *   [5]   USEL: 0 -> 0
+     *   [4]   TE: 0 -> timer disabled
+     *   [3]   WADA: 0 -> 0
+     *   [2:0] TSEL: 0 -> 0
      */
-    write_register(0x1C, 0x00);
+    ok = ok && writeReg(0x1C, 0x00);
 
-    /* 
-     * Flag Register register:
-     *   [7]     VBLF: 0 ->  0
-     *   [6]     0: 0 -> 
-     *   [5]     UF: 0 -> 
-     *   [4]     TF: 0 ->
-     *   [3]     AF: 0 -> 0
-     *   [2]     RSF: 0 -> 0
-     *   [1]     VLF: 0 -> 0
-     *   [0]     VBFF: 0 -> 0
+    /*
+     * Flag Register (0x1D): W0C clear VBLF/UF/TF/AF/RSF/VBFF; keep VLF (bit 1)
+     * untouched until setTime() writes valid time registers.
      */
-    write_register(0x1D, 0x00);
+    ok = ok && writeReg(0x1D, 0x02);
 
-    /* 
-     * Control Register0 register:
-     *   [7]     TEST: 0 ->  0
-     *   [6]     STOP: 0 -> 
-     *   [5]     UIE: 0 -> 
-     *   [4]     TIE: 0 ->
-     *   [3]     AIE: 0 -> 0
-     *   [2]     TSTP: 0 -> 0
-     *   [1]     TBKON: 0 -> 0
-     *   [0]     TBKE: 0 -> 0
+    /*
+     * Control Register 0 (0x1E):
+     *   [7] TEST: 0, [6] STOP: 0, [5:0] interrupts/timestamp off
      */
-    write_register(0x1E, 0x00);
+    ok = ok && writeReg(0x1E, 0x00);
 
-    /* 
-     * Control Register1 register:
-     *   [7-6]   SMPTSEL: 0 ->  0
-     *   [5]     CHGEN: 0 -> 
-     *   [4]     INIEN: 0 -> 
-     *   [3]     0: 0 ->
-     *   [2]     RSVSEL: 0 -> 0
-     *   [1-0]   BFVSEL: 0 -> 0
+    /*
+     * Control Register 1 (0x1F):
+     *   [7:6] SMPTSEL: 0 -> 0
+     *   [5]   CHGEN: 0 -> backup charging off (safe for primary cells and VBAT rails)
+     *   [4]   INIEN: 1 -> enable automatic VDD -> VBAT backup power switchover
+     *   [3]   0
+     *   [2]   RSVSEL: 0
+     *   [1:0] BFVSEL: 0
      */
-    write_register(0x1F, 0x00);
+    ok = ok && writeReg(0x1F, 0x10);
 
-    this->stop(false); // clear STOP bit
-
-    /* 
-     * Function register:
-     *   [7]   100TH: 0 ->  disabled
-     *   [6:5] Periodic interrupt: 0 -> no periodic interrupt
-     *   [4]   RTCM: 0 -> real-time clock mode
-     *   [3]   STOPM: 0 -> RTC stop is controlled by STOP bit only
-     *   [2:0] Clock output frequency: 000 (Default value)
-     */
-    write_register(0x28, 0x00); 
-    
-    // Battery switch register
-    write_register(0x26, 0x00); // enable battery switch feature
+    if (!ok) {
+       delete i2c_dev;
+       i2c_dev = nullptr;
+       _time_invalid = false;
+       return false;
+    }
 
     return true;
 }
 
 bool RTC_RX8130CE::setTime(struct tm *t) {
+    if (!i2c_dev || !t) return false;
     uint8_t buf[8];
+    int yr = t->tm_year - 100;
+    if (yr < 0) yr = 0;
+    else if (yr > 99) yr = 99;
     buf[0] = 0x10;
     buf[1] = bin2bcd(t->tm_sec) & 0x7F;
     buf[2] = bin2bcd(t->tm_min) & 0x7F;
     buf[3] = bin2bcd(t->tm_hour) & 0x3F;
-    buf[4] = bin2bcd(t->tm_wday) & 0x07;
+    buf[4] = (unsigned)t->tm_wday < 7 ? (uint8_t)(1u << t->tm_wday) : 1u;  // one-hot weekday bitmap
     buf[5] = bin2bcd(t->tm_mday) & 0x3F;
     buf[6] = bin2bcd(t->tm_mon + 1) & 0x1F;
-    buf[7] = bin2bcd((t->tm_year - 100));
+    buf[7] = bin2bcd((uint8_t)yr);
 
-    this->stop(true);
-    i2c_dev->write(buf, sizeof(buf));
-    this->stop(false);
+    bool ok = this->stop(true) && i2c_dev->write(buf, sizeof(buf));
+    bool resumed = this->stop(false);
+    if (!ok || !resumed) return false;
 
+    if (!writeReg(0x1D, 0x00)) return false;   // clear VLF once valid time is running
+    _time_invalid = false;
     return true;
 }
 
@@ -113,6 +124,7 @@ void RTC_RX8130CE::adjust(DateTime dt) {
 
    utime = (time_t)dt.unixtime();
    atv = gmtime(&utime);
+   if (!atv) return;
 
    this->setTime(atv);
 }
@@ -123,7 +135,7 @@ void RTC_RX8130CE::adjust(DateTime dt) {
 // holds garbage) give DateTime(), the "no time set" 2000-01-01.
 DateTime RTC_RX8130CE::now() {
    struct tm atv;
-   this->getTime(&atv);
+   if (!this->getTime(&atv)) return DateTime();
 
    DateTime dt(atv.tm_year + 1900, atv.tm_mon + 1, atv.tm_mday,
                atv.tm_hour, atv.tm_min, atv.tm_sec);
@@ -135,19 +147,34 @@ uint32_t RTC_RX8130CE::unixtime() {
 }
 
 bool RTC_RX8130CE::getTime(struct tm *t) {
-    uint8_t buff[7];
+    if (!i2c_dev || !t || _time_invalid) return false;
+    uint8_t reg = 0x10;
+    uint8_t buff[7] = {};
 
-    buff[0] = 0x10;
+    if (!i2c_dev->write_then_read(&reg, 1, buff, 7, false)) {
+        return false;
+    }
 
-    i2c_dev->write_then_read(buff, 1, buff, 7);
+    uint8_t sec = buff[0] & 0x7F;
+    uint8_t min = buff[1] & 0x7F;
+    uint8_t hr  = buff[2] & 0x3F;
+    uint8_t wd  = buff[3] & 0x7F;
+    uint8_t day = buff[4] & 0x3F;
+    uint8_t mon = buff[5] & 0x1F;
+    uint8_t yr  = buff[6];
+    if (!validBcdRange(sec, 0, 59) || !validBcdRange(min, 0, 59) ||
+        !validBcdRange(hr, 0, 23)  || !validBcdRange(day, 1, 31) ||
+        !validBcdRange(mon, 1, 12) || !validBcdRange(yr, 0, 99)) {
+        return false;
+    }
 
-    t->tm_sec =  bcd2bin(buff[0] & 0x7F);
-    t->tm_min =  bcd2bin(buff[1] & 0x7F);
-    t->tm_hour = bcd2bin(buff[2] & 0x3F);
-    t->tm_wday = bcd2bin(buff[3] & 0x07);
-    t->tm_mday = bcd2bin(buff[4] & 0x3F);
-    t->tm_mon =  bcd2bin(buff[5] & 0x1F) - 1;
-    t->tm_year = bcd2bin(buff[6]) + 100;
+    t->tm_sec =  bcd2bin(sec);
+    t->tm_min =  bcd2bin(min);
+    t->tm_hour = bcd2bin(hr);
+    t->tm_wday = wd ? __builtin_ctz(wd) : 0;
+    t->tm_mday = bcd2bin(day);
+    t->tm_mon =  bcd2bin(mon) - 1;
+    t->tm_year = bcd2bin(yr) + 100;
 
     return true;
 }
@@ -159,7 +186,7 @@ bool RTC_RX8130CE::writeRAM(uint8_t address, uint8_t value) {
 // The user RAM is 4 bytes, registers 0x20-0x23: an address past it is refused
 // and a length running off its end is cut to what fits.
 size_t RTC_RX8130CE::writeRAM(uint8_t address, uint8_t *value, size_t len) {
-    if (address >= RAM_SIZE) {
+    if (!i2c_dev || !value || address >= RAM_SIZE || len == 0) {
         return 0;
     }
 
@@ -173,24 +200,25 @@ size_t RTC_RX8130CE::writeRAM(uint8_t address, uint8_t *value, size_t len) {
        buf[1 + i] = value[i];
     }
 
-    i2c_dev->write(buf, len + 1);
-
-    return len;
+    return i2c_dev->write(buf, len + 1) ? len : 0;
 }
 
 bool RTC_RX8130CE::readRAM(uint8_t address, uint8_t *value, size_t len) {
     uint8_t real_address = 0x20 + address;
 
-    if (address >= RAM_SIZE) {
+    if (!i2c_dev || !value || address >= RAM_SIZE) {
         return false;
+    }
+
+    if (len == 0) {
+        return true;
     }
 
     if (len > (size_t)(RAM_SIZE - address)) {
         len = RAM_SIZE - address;
     }
 
-    i2c_dev->write_then_read(&real_address, 1, value, len);
-    return true;
+    return i2c_dev->write_then_read(&real_address, 1, value, len, false);
 }
 
 uint8_t RTC_RX8130CE::readRAM(uint8_t address) {

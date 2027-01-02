@@ -11,6 +11,9 @@ class RTC_RX8130CE : RTC_I2C {
         const uint8_t _addr = 0x32;
         static const uint8_t RAM_SIZE = 4;   // user RAM, registers 0x20-0x23
 
+        bool _time_invalid = false;
+
+        bool writeReg(uint8_t reg, uint8_t val);
         bool stop(bool stop);
 
     protected:
