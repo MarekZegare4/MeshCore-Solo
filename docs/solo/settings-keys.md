@@ -30,6 +30,8 @@ take language packs](./hardware.md#features-only-some-boards-have).
 | `batt.display` | Battery display | `Icon`, `Percent`, `Voltage` |  |
 | `display.signal` | Signal bars | on / off |  |
 | `lock.pin` | Screen PIN | 4 to 8 digits, empty for none; reads back empty, as only a hash of it is kept |  |
+| `lock.kid` | Kid mode | on / off (requires a screen PIN and a kid channel) |  |
+| `lock.kid.channel` | Kid channel | a channel's name, or `none` |  |
 | `batt.shutdown` | Battery shutdown | `Off`, `3.0 V`, `3.1 V`, `3.2 V`, `3.3 V`, `3.4 V`, `3.5 V` |  |
 | `batt.learn` | Learn battery | on / off | the nRF52 boards, Wio Tracker L2 |
 | `gps.interval` | GPS power saving | `Always on`, `1 min`, `5 min`, `15 min`, `30 min`, `1 h` | with a GPS |

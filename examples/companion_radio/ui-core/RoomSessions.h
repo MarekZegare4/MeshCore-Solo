@@ -1,4 +1,8 @@
 #pragma once
+#include "../Features.h"
+#if FEAT_KID_MODE
+#include "KidMode.h"
+#endif
 // Room server sessions for the on-device messages screens (ui-new's
 // Messages > Room Servers, ui-lvgl's Messages > Rooms). Posting to a room needs
 // a login handshake first, even with a blank password; this keeps which rooms
@@ -55,6 +59,10 @@ public:
     if (_pending) the_mesh.cancelUiPendingLogin(_pending_key);
     _pending = false;
   }
+#if FEAT_KID_MODE
+  // Clear pending login, logged-in cache, and stale outcome (connections dropped by kidTeardown).
+  void clear() { _pending = false; _count = 0; _outcome = NONE; kidmode::scrub(_pw, sizeof(_pw)); }
+#endif
 
   // From UiCore::onRoomLoginResult (after the admin session passed on it).
   // True when it answers this session's login.

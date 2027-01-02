@@ -158,6 +158,9 @@ static void onLeave(lv_event_t*)  { s_ui->back(); }
 
 void UITask::showCompassCal() {
   using namespace compasscal;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_COMPASS_CAL;
   lv_obj_t* body = newScreen(TR("Calibrate compass"), true);
   if (!prepare() || !_core->compass.start(true, [] { the_mesh.savePrefs(); })) {

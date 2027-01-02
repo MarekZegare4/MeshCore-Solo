@@ -28,6 +28,9 @@ static void onScanClose(lv_event_t* e)  { (void)e; s_ui->closeScanPopup(); }
 static void onNodeAction(lv_event_t* e) { s_ui->nodeAction((uint8_t)(uintptr_t)lv_event_get_user_data(e)); }
 
 void UITask::showNearby() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_NEARBY;
   _scanning = false;
   namefind::endNodes(*_nearby);
@@ -157,6 +160,9 @@ void UITask::refreshScanPopup() {
 }
 
 void UITask::openScanNode(int row) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (row < 0 || row >= _scan->count()) return;
   s_node = _scan->at(row);
   _node_from_scan = true;
@@ -305,6 +311,9 @@ static void nodeStatusShow(UiCore& core, bool imperial) {
 // ── Node detail ───────────────────────────────────────────────────────────────
 
 void UITask::openNode(int row) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (row < 0 || row >= _nearby->count()) return;
   s_node = _nearby->at(row);
   _node_from_scan = false;

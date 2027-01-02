@@ -196,6 +196,9 @@ static void onOpenSonde(lv_event_t*) { s_ui->showSonde(); }
 
 void UITask::showSonde() {
   using namespace sondeview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!sdrRoom()) return;
   if (!s_h) s_h = psramBuf<Heard>(MAX_HEARD);
   if (!s_pts) s_pts = psramBuf<lv_point_precise_t>(TRACK + 8);
@@ -437,7 +440,9 @@ void UITask::sondeLayer(lv_obj_t* marks) {
   lv_obj_set_size(s_line, LV_PCT(100), LV_PCT(100));
   lv_obj_set_clickable(s_line, false);
   lv_obj_add_event_cb(s_line, onLineDraw, LV_EVENT_DRAW_MAIN, nullptr);
-  lv_obj_add_event_cb(s_line, [](lv_event_t*) { s_line = nullptr; }, LV_EVENT_DELETE, nullptr);
+  lv_obj_add_event_cb(s_line, [](lv_event_t* e) {
+    if (lv_event_get_target_obj(e) == s_line) s_line = nullptr;
+  }, LV_EVENT_DELETE, nullptr);
   s_pts_n = s_fall_n = 0;
 }
 void UITask::sondeLayout(double scale) { sondeview::layout(scale); }

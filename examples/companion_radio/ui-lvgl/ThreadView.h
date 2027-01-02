@@ -96,6 +96,9 @@ void UITask::threadOpenAt(int first) {
 // its first unread (the typed text kept, the keyboard down); else just the
 // fresh content.
 void UITask::reopenThreadIfUnread() {
+#if FEAT_KID_MODE
+  if (kidModeActive() && (!_thread_is_channel || !the_mesh.kidChannelAllowed(_thread_channel))) { showChats(); return; }
+#endif
   bool unread = _thread_is_channel ? _core->history.chUnread(_thread_channel) > 0 : _core->dmUnread(_thread_key) > 0;
   if (!unread || _nav_overlay) { refreshThread(); return; }
   char typed[MSG_TEXT_BUF] = "";
@@ -112,6 +115,9 @@ void UITask::reopenThread() {
 }
 
 void UITask::openChannel(uint8_t channel_idx) {
+#if FEAT_KID_MODE
+  if (kidModeActive() && !the_mesh.kidChannelAllowed(channel_idx)) return;
+#endif
   _thread_is_channel = true;
   _thread_channel = channel_idx;
   MessageHistory& h = _core->history;
@@ -122,6 +128,9 @@ void UITask::openChannel(uint8_t channel_idx) {
 }
 
 void UITask::openDM(const uint8_t* pub_key) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _thread_is_channel = false;
   memset(_thread_key, 0, sizeof(_thread_key));
   ContactInfo c;
@@ -149,6 +158,9 @@ void UITask::buildThread() {
   lv_obj_set_style_pad_all(body, 0, 0);
   lv_obj_set_style_pad_row(body, 0, 0);
   if (_header && (_thread_is_channel || can_send)) {   // channel / conversation options
+#if FEAT_KID_MODE
+    if (!kidModeActive())
+#endif
     headerButton(_header, LV_SYMBOL_SETTINGS, _thread_is_channel ? onChanThreadMenu : onConvThreadMenu, 4, NULL, TR("Conversation options"));
   }
 
@@ -477,6 +489,9 @@ static int noteMsgLocation(int r, const char* text, const char* sender) {
 }
 
 void UITask::messageLocationAction(int idx, bool save) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (idx < 0 || idx >= s_msg_loc_n) return;
   const MsgLoc& m = s_msg_locs[idx];
   if (save) {
@@ -666,7 +681,11 @@ void UITask::buildThreadRow(int i, bool room) {
       nrel = e.path_len & 63;
       st = LV_SYMBOL_OK; col = theme::OK;
     } else if (own) st = "";
+#if FEAT_KID_MODE
+    int loc = (own || kidModeActive()) ? -1 : noteMsgLocation(i, body, from);
+#else
     int loc = own ? -1 : noteMsgLocation(i, body, from);
+#endif
     m = { i, true, own, loc, "" };
     if (!own) textfit::copy(m.from, sizeof(m.from), from);
     row = bubble(_thread_list, own ? NULL : from, body, own, e.timestamp, st, col, loc >= 0, true, nrel, &age);
@@ -807,6 +826,9 @@ void UITask::rebuildThread(int n, bool room) {
 // To the open conversation (channel or DM). The caller refreshes the thread,
 // which then shows it.
 bool UITask::sendThreadText(const char* text) {
+#if FEAT_KID_MODE
+  if (kidModeActive() && (!_thread_is_channel || !the_mesh.kidChannelAllowed(_thread_channel))) return false;
+#endif
   bool ok;
   if (_thread_is_channel) {
     ok = _core->sendChannelText(_thread_channel, text);

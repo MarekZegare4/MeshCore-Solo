@@ -110,7 +110,7 @@ def read_settings(cli, progress, caps):
     "#text:<max>", "#list", "#pick" there). A list is a list of names, read whole in parts
     where the firmware can; one that can't be read whole is left out (in skipped)."""
     out, skipped = {}, []
-    keys = [k for k in list_keys(cli) if k not in WRITE_ONLY]
+    keys = [k for k in list_keys(cli) if k not in BACKUP_SKIP]
     for i, k in enumerate(keys):
         progress(f"settings {i + 1}/{len(keys)}")
         r = cli.run(f"opts {k}")
@@ -391,8 +391,10 @@ RADIO_REST = [("txdelay", "txdelay"), ("direct_txdelay", "direct.txdelay"), ("ag
 PART_NAMES = [p for p, _, _ in BACKUP_PARTS]
 # Settings that are actions, not values ("get" gives nothing back): never saved,
 # and skipped on a restore -- an older file's empty lock.pin would take the
-# screen lock off. As the firmware's (ui-core/BackupFile.h WRITE_ONLY).
+# screen lock off. lock.kid is readable via "get" (so load_settings() still
+# reads it on key-by-key fallback), but omitted from backups like BackupFile.h.
 WRITE_ONLY = {"lock.pin", "wifi.add"}
+BACKUP_SKIP = WRITE_ONLY | {"lock.kid"}
 
 
 def cstr(b):
@@ -1155,6 +1157,17 @@ def apply_steps(dev, cli, d, want, tally, args, board):
             s.append(("settings", lambda: refused("invalid value", "settings")))
         else:
             entries = list(d["settings"].items())
+            skip_kid_ch = {"on": False}
+            if any(k == "lock.kid.channel" for k, _ in entries):
+                @add("checking kid mode")
+                def _():
+                    try:
+                        skip_kid_ch["on"] = cli.get("get lock.kid").strip().lower() == "on"
+                    except DeviceError as e:
+                        if e.code is None:
+                            raise
+                        skip_kid_ch["on"] = True   # target lacks Kid mode (older / FEAT_KID_MODE=0)
+
             def put_settings(part):
                 for k, v in part:
                     if not isinstance(k, str) or not re.fullmatch(r"[a-z0-9._]+", k):
@@ -1162,8 +1175,10 @@ def apply_steps(dev, cli, d, want, tally, args, board):
                         continue
                     if k == "wifi.networks":
                         continue   # the networks come with their passwords (wifi below)
-                    if k in WRITE_ONLY:
-                        continue   # write-only actions (such as lock.pin) are never restored
+                    if k in BACKUP_SKIP:
+                        continue   # write-only / omitted actions (such as lock.pin, lock.kid) are never restored
+                    if k == "lock.kid.channel" and skip_kid_ch["on"]:
+                        continue
                     if not caps.get("keys") or k not in caps["keys"]:
                         refused("no such setting on this device", f"set {k}")
                         continue

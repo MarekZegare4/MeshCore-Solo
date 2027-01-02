@@ -313,7 +313,11 @@ void UITask::buildNavLayers() {
 
 void UITask::buildNavControls(lv_obj_t* body) {
   // The target list opens from the bar; the left column: back, mark the spot, tools.
+#if FEAT_KID_MODE
+  if (!keysUi() && !kidModeActive()) lv_obj_align(mapButton(body, UI_SYMBOL_FLAG, onNavMark), LV_ALIGN_TOP_LEFT, 6, 52);
+#else
   if (!keysUi()) lv_obj_align(mapButton(body, UI_SYMBOL_FLAG, onNavMark), LV_ALIGN_TOP_LEFT, 6, 52);
+#endif
 
   _nav_bar = lv_button_create(body);   // tap: the target list
   lv_obj_set_size(_nav_bar, LV_PCT(100), navmap::BAR_H);
@@ -381,7 +385,11 @@ void UITask::buildNavControls(lv_obj_t* body) {
 
 void UITask::rebuildNavMarkers() {
   const WaypointModel& wp = _core->waypoints;
+#if FEAT_KID_MODE
+  for (int i = 0; !kidModeActive() && i < wp.count(); i++) {
+#else
   for (int i = 0; i < wp.count(); i++) {
+#endif
     const Waypoint& w = wp.at(i);
     char t[WAYPOINT_LABEL_LEN + 8];
     textfit::fmt(t, sizeof(t), UI_SYMBOL_FLAG " %s", w.label[0] ? w.label : "?");
@@ -389,7 +397,11 @@ void UITask::rebuildNavMarkers() {
   }
   const LiveTrackStore& lt = _core->live_share.track();
   uint32_t now = rtc_clock.getCurrentTime();
+#if FEAT_KID_MODE
+  for (int i = 0; !kidModeActive() && i < LiveTrackStore::CAPACITY; i++) {
+#else
   for (int i = 0; i < LiveTrackStore::CAPACITY; i++) {
+#endif
     if (!lt.isActive(i, now)) continue;
     const LiveTrackStore::Entry& e = lt.slotAt(i);
     char age[8], t[LiveTrackStore::NAME_LEN + 12];
@@ -399,10 +411,10 @@ void UITask::rebuildNavMarkers() {
   }
 
 #if HAS_SDR
-  sondeMarks();
+  if (!kidModeActive()) sondeMarks();
 #endif
 #if HAS_AIR
-  airMarks();
+  if (!kidModeActive()) airMarks();
 #endif
   navTrailSync();
 }
@@ -413,6 +425,13 @@ void UITask::rebuildNavMarkers() {
 // its ring, full, dropped its oldest -- at most every 10 s then.
 bool UITask::navTrailSync() {
   using namespace navmap;
+#if FEAT_KID_MODE
+  if (kidModeActive()) {
+    const bool had = s_sync_n != 0;
+    s_segs = 0; s_sync_n = 0; s_sync_gen = _core->trail.store().gen() ^ 1u; s_sync_seq = 0;
+    return had;
+  }
+#endif
   TrailStore& ts = _core->trail.store();
   if (!s_pts) {
     s_nx = psramBuf<float>(TrailStore::CAPACITY);
@@ -523,7 +542,7 @@ void UITask::layoutNav() {
   layoutNavTrail(scale);
   navmap::pv::layout(scale);
 #if HAS_SDR
-  sondeLayout(scale);
+  if (!kidModeActive()) sondeLayout(scale);
 #endif
 
   int32_t tlat, tlon, mlat, mlon;
@@ -579,13 +598,17 @@ void UITask::refreshNavBar() {
     char t[96] = "";
     int o = 0;
     TrailStore& ts = _core->trail.store();
-    if (ts.isActive()) {
+    if (!kidModeActive() && ts.isActive()) {
       char d[12];
       geo::fmtDist(d, sizeof(d), ts.totalDistanceMeters() / 1000.0f, _prefs && _prefs->units_imperial);
       o += textfit::fmt(t + o, sizeof(t) - o, "#%06lX %s# %s %s", (unsigned long)(ts.isPaused() ? theme::ACCENT : theme::FAIL),
                         ts.isPaused() ? LV_SYMBOL_PAUSE : LV_SYMBOL_STOP, ts.isPaused() ? TR("PAUSED") : TR("REC"), d);
     }
+#if FEAT_KID_MODE
+    if (!kidModeActive() && _prefs && _prefs->loc_share_enabled) {
+#else
     if (_prefs && _prefs->loc_share_enabled) {
+#endif
       char left[12];
       navmap::fmtDuration(left, sizeof(left), _core->live_share.remainingSecs());
       o += textfit::fmt(t + o, sizeof(t) - o, "%s#%06lX " UI_SYMBOL_PIN "# %s %s", o ? "   " : "", (unsigned long)theme::ACCENT, TR("LIVE"), left);
@@ -653,6 +676,9 @@ void UITask::refreshNavBar() {
 // whether its position is known.
 bool UITask::navCurrentTarget(int32_t& lat, int32_t& lon, char* name, int n, bool& person, bool& set) {
   person = false;
+#if FEAT_KID_MODE
+  if (kidModeActive()) { set = false; return false; }
+#endif
   const RouteGuide& g = _core->guide;
   if (g.active()) {   // following a planned route: its next bend, or back to it
     set = true;
@@ -695,7 +721,12 @@ void UITask::navFitView() {
   const WaypointModel& wp = _core->waypoints;
   const LiveTrackStore& lt = _core->live_share.track();
   const uint32_t now = rtc_clock.getCurrentTime();
+#if FEAT_KID_MODE
+  const bool kid = kidModeActive();
+  const mapframe::Fit f = mapframe::fit(_prefs ? _prefs->map_view : 0, !kid && !ts.empty(), !kid && wp.count() > 0, !kid && lt.active(now) > 0);
+#else
   const mapframe::Fit f = mapframe::fit(_prefs ? _prefs->map_view : 0, !ts.empty(), wp.count() > 0, lt.active(now) > 0);
+#endif
   bool any = false;
   int32_t la0 = 0, la1 = 0, lo0 = 0, lo1 = 0;
   auto fold = [&](int32_t la, int32_t lo) {
@@ -703,15 +734,26 @@ void UITask::navFitView() {
     la0 = min(la0, la); la1 = max(la1, la); lo0 = min(lo0, lo); lo1 = max(lo1, lo);
   };
   int32_t a, b, c, d;
+#if FEAT_KID_MODE
+  if (!kid && f.trail && ts.boundingBox(a, b, c, d)) { fold(a, b); fold(c, d); }
+  for (int i = 0; !kid && f.waypoints && i < wp.count(); i++) fold(wp.at(i).lat_1e6, wp.at(i).lon_1e6);
+  for (int i = 0; !kid && f.people && i < LiveTrackStore::CAPACITY; i++)
+    if (lt.isActive(i, now)) fold(lt.slotAt(i).lat_1e6, lt.slotAt(i).lon_1e6);
+#else
   if (f.trail && ts.boundingBox(a, b, c, d)) { fold(a, b); fold(c, d); }
   for (int i = 0; f.waypoints && i < wp.count(); i++) fold(wp.at(i).lat_1e6, wp.at(i).lon_1e6);
   for (int i = 0; f.people && i < LiveTrackStore::CAPACITY; i++)
     if (lt.isActive(i, now)) fold(lt.slotAt(i).lat_1e6, lt.slotAt(i).lon_1e6);
+#endif
   if (f.route && _core->guide.slot() >= 0) { const RouteInfo& ri = _core->guide.info(); fold(ri.min_lat, ri.min_lon); fold(ri.max_lat, ri.max_lon); }
   int32_t la, lo;
   if (f.target && _core->locator.activeTargetPos(la, lo)) fold(la, lo);
   if (_core->course.currentLocation(la, lo)) fold(la, lo);
+#if FEAT_KID_MODE
+  else if (!kid && !ts.empty()) fold(ts.last().lat_1e6, ts.last().lon_1e6);
+#else
   else if (!ts.empty()) fold(ts.last().lat_1e6, ts.last().lon_1e6);
+#endif
   if (!any) { showToast(TR("Nothing to show yet")); return; }
   // At least ~200 m across: you alone, or all in one spot.
   if (la1 - la0 < 2000) { const int32_t mid = (la0 + la1) / 2; la0 = mid - 1000; la1 = mid + 1000; }
@@ -777,6 +819,9 @@ void UITask::mapPreviewEnd() {
 }
 
 void UITask::navSetTarget(uint8_t kind, const uint8_t* key, int32_t lat, int32_t lon, const char* name) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _core->guide.stop();   // a chosen target replaces following a route or the trail back
   _core->locator.setTarget(kind, key, lat, lon, name);
   prefsSave();
@@ -787,6 +832,9 @@ void UITask::navSetTarget(uint8_t kind, const uint8_t* key, int32_t lat, int32_t
 }
 
 void UITask::navPick(int code) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   uint8_t type = (uint8_t)(code >> 8);
   int idx = code & 0xFF;
   switch (type) {
@@ -970,6 +1018,9 @@ void UITask::placeCard(lv_obj_t* parent, int32_t lat, int32_t lon) {
 }
 
 void UITask::navWaypointMenu(int idx) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (idx < 0 || idx >= _core->waypoints.count()) return;
   const Waypoint& w = _nav_wp = _core->waypoints.at(idx);
   lv_obj_t* panel = navPopupPanel(w.label[0] ? w.label : TR("(unnamed)"), false);
@@ -1046,6 +1097,9 @@ void UITask::navRenameDone(bool ok) {
 // ── Adding waypoints ──────────────────────────────────────────────────────────
 
 void UITask::navAddWaypoint(int32_t lat, int32_t lon) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (_core->waypoints.full()) { showToast(waypointsFull()); return; }
   if (!_core->waypoints.add(lat, lon, rtc_clock.getCurrentTime(), "")) return;
   int i = _core->waypoints.count() - 1;
@@ -1057,6 +1111,9 @@ void UITask::navAddWaypoint(int32_t lat, int32_t lon) {
 }
 
 void UITask::navMarkHere() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   int32_t lat, lon;
   if (!ensureGps(GA_FIX) || !_core->course.currentLocation(lat, lon)) return;
   uint16_t secs = NodePrefs::gpsAvgSecs(_prefs ? _prefs->gps_avg_idx : 0);
@@ -1067,6 +1124,9 @@ void UITask::navMarkHere() {
 }
 
 void UITask::navAveragingCancel() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) { navmap::s_avg.cancel(); navAvgPill(false); return; }
+#endif
   navmap::s_avg.cancel();
   navAvgPill(false);
   showToast(TR("Mark cancelled"));
@@ -1081,6 +1141,12 @@ void UITask::navAvgPill(bool on) {
 
 // From mapLoop(): sample, update the pill, mark the mean when the window closes.
 void UITask::navPollAveraging() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) {
+    if (navmap::s_avg.active()) { navmap::s_avg.cancel(); navAvgPill(false); }
+    return;
+  }
+#endif
   if (!navmap::s_avg.active()) return;
   int32_t lat = 0, lon = 0, mlat, mlon;
   bool fix = _core->course.currentLocation(lat, lon);
@@ -1101,6 +1167,9 @@ void UITask::navPollAveraging() {
 
 // Long-press on the map: what to do with that spot (nothing is added until asked).
 void UITask::navDropAt(int x, int y) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   int32_t lat, lon;
   mapPointToLatLon(x, y, lat, lon);
   navSpotPopup(lat, lon);
@@ -1110,6 +1179,9 @@ void UITask::navDropAt(int x, int y) {
 
 // Pick a conversation; the text is waiting in its compose field.
 void UITask::shareToMessage(const char* text) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   textfit::copy(_share_text, sizeof(_share_text), text);
   showChats();
   showToast(TR("Pick a conversation to share it in"));
@@ -1271,6 +1343,9 @@ static lv_obj_t* toolButton(lv_obj_t* bar, const char* text, uint8_t act, bool a
 }
 
 void UITask::navToolsPopup(bool back) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (back) s_pop_still = true;   // it never went away, as far as the eye goes
   lv_obj_t* panel = navPopupPanel(TR("Map tools"), true);
   lv_obj_t* list = scrollList(panel);
@@ -1545,13 +1620,16 @@ void UITask::trailJournalRestore() {
   bool ok = ts.readFrom(io) && fseek(f, 5, SEEK_SET) == 0 && fread(&rec, 1, 1, f) == 1;
   fclose(f);
   if (!ok || ts.empty()) return;
-  if (rec & 1) ts.setActive(true);   // it was recording: carries on (a gap for the time off)
+  if ((rec & 1) && !kidModeActive()) ts.setActive(true);   // it was recording: carries on (a gap for the time off)
   s_j_gen = ts.gen(); s_j_seq = ts.seq(); s_j_n = ts.count(); s_j_rec = rec & 1;
 }
 
 // Map tools > Load, with a card or two trails on the device: the saved ones,
 // newest first, and the device's own (saves without a card, the low-battery auto-save).
 void UITask::savedTrailsPopup() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   lv_obj_t* panel = navPopupPanel(TR("Saved trails"), true);
   lv_obj_t* list = scrollList(panel);
   navmap::scanTrails();
@@ -1589,6 +1667,9 @@ void UITask::trailCard(const char* title, const char* act_text, uint8_t act, uin
 
 // The live trail's: after Stop, and Map tools > Summary.
 void UITask::trailSummaryPopup() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   const TrailStore& ts = _core->trail.store();
   profileview::s_prof = trailprofile::Sampler();
   profileview::s_prof.feedAll(ts);
@@ -1597,6 +1678,9 @@ void UITask::trailSummaryPopup() {
 
 // One saved trail: what it holds, Load / GPX / Delete.
 void UITask::savedTrailPopup(int idx) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (idx >= navmap::s_st_n) return;
   navmap::s_st_sel = idx;
   char title[32];
@@ -1643,6 +1727,9 @@ void UITask::savedTrailPopup(int idx) {
 }
 
 void UITask::savedTrailAction(uint8_t act) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   int idx = navmap::s_st_sel;
   if (idx >= navmap::s_st_n || idx < -SavedTrails::SLOTS) return;
   char path[64] = "";
@@ -1688,6 +1775,9 @@ void UITask::savedTrailAction(uint8_t act) {
 }
 
 void UITask::navToolAction(uint8_t act) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   crashlog::note("tool %u", (unsigned)act);
   if (act >= navmap::TL_ROUTE_BASE) { routeAction(act); return; }
   if (act >= navmap::TL_VIEW_BASE && act < navmap::TL_VIEW_BASE + mapframe::VIEW_COUNT) {
@@ -1847,6 +1937,9 @@ static void onNavCoordsKb(lv_event_t* e) { s_ui->navCoordsDone(lv_event_get_code
 // live -- to navigate to (a tap) or keep (a waypoint added here, by its
 // coordinates, or by holding the map). From the pin button and the target bar.
 void UITask::navTargetsPopup() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   const WaypointModel& wp = _core->waypoints;
   lv_obj_t* panel = navPopupPanel(TR("Waypoints"), true);
   lv_obj_t* r = buttonBar(panel);
@@ -1928,6 +2021,9 @@ void UITask::navWaypointsPopup() { navTargetsPopup(); }   // one list of places 
 // "50.06142, 19.93721 Name" (decimal degrees; comma or space between them; the
 // name is optional) -> a new waypoint.
 void UITask::navCoordsPopup() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (_core->waypoints.full()) { showToast(waypointsFull()); return; }
   TextEntry t = { TR("Add by coordinates"), onNavCoordsKb };
   t.hint = "50.06142, 19.93721 Name";
@@ -1971,6 +2067,9 @@ void UITask::navCoordsDone(bool ok) {
 }
 
 void UITask::navSpotPopup(int32_t lat, int32_t lon) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _nav_spot_lat = lat;
   _nav_spot_lon = lon;
   lv_obj_t* panel = navPopupPanel(TR("This spot"), false);

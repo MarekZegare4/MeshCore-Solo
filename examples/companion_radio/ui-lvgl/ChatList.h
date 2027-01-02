@@ -187,6 +187,18 @@ static lv_obj_t* sectionWithFilter(lv_obj_t* parent, const char* text, bool fav_
 static void chatTabsFresh();   // ChatTabs.h
 
 void UITask::showChats() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) {
+    const uint8_t ch = the_mesh.kidAllowedChannel();
+    if (ch != NodePrefs::NO_CHANNEL) { openChannel(ch); return; }
+    _thread_is_channel = true;
+    _thread_channel = NodePrefs::NO_CHANNEL;
+    _screen = SCR_THREAD;
+    lv_obj_t* body = newScreen(TR("Messages"), true);
+    noteLabel(body, TR("Kid mode: no channel"), THEME_FONT_BODY, theme::TEXT_MUTED);
+    return;
+  }
+#endif
   if (!_nav_back) chatTabsFresh();
   _screen = SCR_CHATS;
   buildChats();
@@ -374,6 +386,9 @@ void UITask::chatFold(int which) {
 // ── Contact picker (start a DM) ───────────────────────────────────────────────
 
 void UITask::showContacts() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_CONTACTS;
   namefind::s_contacts[0] = '\0';
   buildContacts();

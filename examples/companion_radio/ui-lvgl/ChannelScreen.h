@@ -66,6 +66,9 @@ static void onChanKb(lv_event_t* e) {
 // idx -1: the channel open in the thread.
 void UITask::channelMenu(int idx) {
   using namespace chanview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (idx < 0) idx = _thread_channel;
   ChannelDetails ch;
   if (!chanctl::exists(idx) || !the_mesh.getChannel(idx, ch)) return;
@@ -176,6 +179,9 @@ static lv_obj_t* chanField(lv_obj_t* parent, const char* placeholder) {
 }
 
 void UITask::showChannelEdit(int idx) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_CHANNEL_EDIT;
   chanview::s_idx = chanctl::exists(idx) ? idx : -1;
   chanview::s_hex = false;

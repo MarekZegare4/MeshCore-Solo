@@ -123,9 +123,17 @@ static void preview(UITask* ui, uint8_t b) {
 }
 
 static void onSoundMode(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   s_ui->setSoundMode((int)lv_buttonmatrix_get_selected_button((lv_obj_t*)lv_event_get_target(e)));
 }
-static void onMelodyRow(lv_event_t* e) { s_ui->showMelodies((int)(uintptr_t)lv_event_get_user_data(e)); }
+static void onMelodyRow(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
+  s_ui->showMelodies((int)(uintptr_t)lv_event_get_user_data(e));
+}
 static void onMelSlot(lv_event_t* e) {
   s_ui->melodySlot((int)lv_buttonmatrix_get_selected_button((lv_obj_t*)lv_event_get_target(e)));
 }
@@ -274,6 +282,9 @@ void UITask::buildSoundRows(lv_obj_t* body, bool top) {
 
 void UITask::showMelodies(int slot) {
   using namespace sndview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   stopMelody();
   s_slot = slot == 1 ? 1 : 0;
   soundctl::load(_prefs, s_slot, s_mel);

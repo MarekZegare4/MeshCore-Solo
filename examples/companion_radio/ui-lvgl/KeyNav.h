@@ -144,7 +144,7 @@ static lv_obj_tree_walk_res_t collectOne(lv_obj_t* o, void* root) {
   lv_obj_get_coords(o, &a);
   if (keysUi()) {
     if (lv_obj_check_type(o, &lv_buttonmatrix_class) && lv_obj_get_user_flag(o, FLAG_TABS)) { s_tabs = o; add(o, -1, a); return LV_OBJ_TREE_WALK_SKIP_CHILDREN; }
-    if (isPick(o)) { add(o, -1, a); return LV_OBJ_TREE_WALK_SKIP_CHILDREN; }
+    if (isPick(o)) { if (!lv_obj_has_state(o, LV_STATE_DISABLED)) add(o, -1, a); return LV_OBJ_TREE_WALK_SKIP_CHILDREN; }
     if (lv_obj_has_class(o, &lv_switch_class) && pressable(lv_obj_get_parent(o))) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;   // Left and Right on its row
   }
   if (lv_obj_has_class(o, &lv_buttonmatrix_class)) {
@@ -381,7 +381,8 @@ static lv_area_t s_left[SCREENS];        // by UITask::Screen; all 0: not yet
 static lv_obj_t* s_last_screen = nullptr;
 static void look(int screen) {
   lv_obj_t* root = findRoot();
-  const bool fresh = root != s_root || !s_cur.obj, plain = root == lv_screen_active();
+  const bool changed = root != s_root;
+  const bool fresh = changed || !s_cur.obj, plain = root == lv_screen_active();
   s_root = root;
   s_looked = true;
   collect();
@@ -390,7 +391,11 @@ static void look(int screen) {
     s_cur = { nullptr, -1, {}, 0, 0 };
     stand(again());
   } else if (fresh) {
+#if FEAT_KID_MODE
+    const bool kept = (!s_ui->kidModeActive() || changed) && plain && screen < SCREENS && s_left[screen].x2 && !s_on_tabs && (s_back || root == s_last_screen || s_ui->onHome());
+#else
     const bool kept = plain && screen < SCREENS && s_left[screen].x2 && !s_on_tabs && (s_back || root == s_last_screen || s_ui->onHome());   // Home is built again in place
+#endif
     s_cur = { nullptr, -1, kept ? s_left[screen] : lv_area_t{}, 0, 0 };
     stand(kept ? again() : first());
     if (plain) s_back = false;
@@ -409,7 +414,11 @@ static void look(int screen) {
 
 // Nothing further that way: the page behind it goes on instead, by a few lines.
 static bool scrollOn(uint8_t key) {
+#if FEAT_KID_MODE
+  lv_obj_t* o = s_cur.obj ? (s_ui->kidModeActive() ? scrollsOn(lv_obj_get_parent(s_cur.obj), key) : lv_obj_get_parent(s_cur.obj)) : nullptr;
+#else
   lv_obj_t* o = s_cur.obj ? lv_obj_get_parent(s_cur.obj) : nullptr;
+#endif
   if (!o) {   // nothing to press on it: the tallest thing that scrolls
     struct Tall { lv_obj_t* o; } t = { nullptr };
     lv_obj_tree_walk(s_root, [](lv_obj_t* c, void* u) -> lv_obj_tree_walk_res_t {
@@ -442,9 +451,13 @@ static bool toKeyboard() {
 
 // The value a row holds: itself, or what's in it.
 static lv_obj_t* valueIn(lv_obj_t* o) {
-  if (!o || (isValue(o) && (!isChoice(o) || rowOf(o) != o))) return o;   // a toolbar's choice stands beside others: its list only
+  if (!o || lv_obj_has_state(o, LV_STATE_DISABLED)) return nullptr;
+  if (isValue(o) && (!isChoice(o) || rowOf(o) != o)) return o;   // a toolbar's choice stands beside others: its list only
   if (lv_obj_get_width(o) <= 200 || lv_obj_get_height(o) >= 90) return nullptr;
-  for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) if (isValue(lv_obj_get_child(o, i))) return lv_obj_get_child(o, i);
+  for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+    lv_obj_t* c = lv_obj_get_child(o, i);
+    if (isValue(c) && !lv_obj_has_state(c, LV_STATE_DISABLED)) return c;
+  }
   return nullptr;
 }
 static int pickAt(lv_obj_t* m) {
@@ -453,6 +466,7 @@ static int pickAt(lv_obj_t* m) {
 }
 // The next one of a row of buttons, as a finger on it would; `round`: from the last to the first.
 static void pickStep(lv_obj_t* m, int dir, bool round) {
+  if (lv_obj_has_state(m, LV_STATE_DISABLED)) return;
   const int n = (int)((lv_buttonmatrix_t*)m)->btn_cnt;
   int i = pickAt(m) + dir;
   if (round) i = (i + n) % n;
@@ -646,14 +660,22 @@ static void hints(bool on, lv_obj_t* kbd = nullptr) {
     hintSet(2, LV_SYMBOL_NEW_LINE, TR("back"), TR("home"));
     return;
   }
+#if FEAT_KID_MODE
+  lv_obj_t* o = s_cur.obj && (!s_ui->kidModeActive() || inView(s_cur.at) || glide::s_to) ? s_cur.obj : nullptr;
+#else
   lv_obj_t* o = s_cur.obj;
+#endif
   lv_obj_t* v = valueIn(o);
   const bool wide = o && lv_area_get_width(&s_cur.at) > 200;
   const bool more = s_root == lv_screen_active() && options::any();   // Up at the top, or OK held where nothing else is
   if (s_hdr_grip) {
     const lv_color_t c = lv_color_hex(more ? theme::ACCENT : theme::LIT);
     if (!lv_color_eq(lv_obj_get_style_bg_color(s_hdr_grip, LV_PART_MAIN), c)) lv_obj_set_style_bg_color(s_hdr_grip, c, 0);
+#if FEAT_KID_MODE
+    show(s_hdr_grip, s_root == lv_screen_active() && !s_ui->kidModeActive());
+#else
     show(s_hdr_grip, s_root == lv_screen_active());
+#endif
   }
   const char *ok = nullptr, *hold = nullptr;
   const bool sw = qpanel::stripAt(o);
@@ -679,10 +701,10 @@ static void hints(bool on, lv_obj_t* kbd = nullptr) {
       hintSet(2, LV_SYMBOL_NEW_LINE, TR("done"));
       return;
     }
-    if (home::s_page == home::CLOCK && !o) hintSet(0, "OK", TR("apps"), TR("options"));
+    if (home::s_page == home::CLOCK && !o) hintSet(0, "OK", TR("apps"), s_ui->kidModeActive() ? nullptr : TR("options"));
     hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_RIGHT, TR("pages"));
-    if (home::s_page == home::CLOCK && !o && millis() / 3000 & 1) hintSet(2, LV_SYMBOL_DOWN, TR("clock"));   // room for one at a time
-    else if (home::s_page == home::CLOCK) hintSet(2, LV_SYMBOL_UP, TR("switches"));
+    if (!s_ui->kidModeActive() && home::s_page == home::CLOCK && !o && millis() / 3000 & 1) hintSet(2, LV_SYMBOL_DOWN, TR("clock"));   // room for one at a time
+    else if (home::s_page == home::CLOCK) hintSet(2, LV_SYMBOL_UP, s_ui->kidModeActive() ? nullptr : TR("switches"));
     else hintSet(2, LV_SYMBOL_NEW_LINE, TR("clock"));
     return;
   }
@@ -712,6 +734,15 @@ static void mapHints() {
   s_root = lv_screen_active();
   hints(true);
   const char* name = areas::s_sel ? nullptr : s_ui->mapCrossName();
+#if FEAT_KID_MODE
+  if (s_ui->kidModeActive()) {
+    hintSet(0, "OK", wheel ? nullptr : TR("zoom"), nullptr);
+    if (wheel) hintSet(1, "", nullptr); else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_UP LV_SYMBOL_DOWN LV_SYMBOL_RIGHT, TR("move"));
+    hintSet(2, LV_SYMBOL_NEW_LINE, wheel ? TR("close") : TR("back"), TR("home"));
+    hintsShow();
+    return;
+  }
+#endif
   if (card) hintSet(0, "OK", wheel ? TR("options") : TR("zoom"), wheel ? nullptr : TR("options"));
   else hintSet(0, "OK", mapkeys::corners() ? TR("corner") : wheel ? name ? name : mapkeys::bar() ? TR("bar") : TR("waypoints") : s_ui->mapPicksRoute() && name ? name : TR("zoom, tools"), wheel || s_ui->mapPicksRoute() ? nullptr : mapkeys::corners() ? TR("zoom") : TR("waypoint"));
   if (wheel) hintSet(1, "", nullptr); else hintSet(1, LV_SYMBOL_LEFT LV_SYMBOL_UP LV_SYMBOL_DOWN LV_SYMBOL_RIGHT, TR("move"));
@@ -845,7 +876,7 @@ void UITask::keyArrow(uint8_t key, bool fresh) {
     if (scrollOn(key)) return;
     if (key != PAD_UP || !plain || !fresh) return;   // held all the way up, it stops at the top
     if (keysUi()) { if (_header || _screen == SCR_HOME) options::open(false); }
-    else if (_screen == SCR_HOME) lvport::fakeTouch(160, 4, 160, 190, 220);   // the quick panel
+    else if (_screen == SCR_HOME && !kidModeActive()) lvport::fakeTouch(160, 4, 160, 190, 220);   // the quick panel
   } else if (plain && _screen == SCR_HOME) {
     s_cur.obj = nullptr;   // another page: its first thing
     s_left[SCR_HOME] = {};
@@ -1004,8 +1035,15 @@ void UITask::pollKeys() {
   if ((held & PAD_RETURN) && returning && now - return_ms >= 800) {   // held: Home, from anywhere
     returning = powermenu::s_return = false;
     if (now - _ui_started_ms < 8000) {   // in the first seconds: CLI rescue, as the other boards' button
+#if FEAT_KID_MODE
+      if (!kidModeActive()) {
+        the_mesh.enterCLIRescue();
+        showToast(TR("CLI rescue on the USB serial"), 4000);
+      }
+#else
       the_mesh.enterCLIRescue();
       showToast(TR("CLI rescue on the USB serial"), 4000);
+#endif
     } else if (!locked()) { powerMenuClose(); goHome(); s_looked = false; }
   }
   if ((up & PAD_RETURN) && returning) { returning = powermenu::s_return = false; s_back = true; keyReturn(); s_looked = false; }
@@ -1058,7 +1096,13 @@ void UITask::pollKeys() {
     const bool held_on = (held & PAD_OK) && now - ok_ms >= 500;
     if (!held_on && !(up & PAD_OK)) return;
     on_clock = false;
-    if (held_on) { swallow = true; options::open(); }
+    if (held_on) {
+#if FEAT_KID_MODE
+      if (!kidModeActive()) { swallow = true; options::open(); }
+#else
+      swallow = true; options::open();
+#endif
+    }
     else setHomePage(home::APPS);
     return;
   }

@@ -90,6 +90,8 @@ void UITask::mapCross(int& x, int& y) const {
 void UITask::mapCrossPlace() {
   using namespace mapkeys;
   if (!keysUi() || !_map_area) return;
+  if (s_cross && lv_obj_get_parent(s_cross) != _map_area) s_cross = nullptr;
+  if (s_wheel && lv_obj_get_parent(s_wheel) != _map_area) s_wheel = s_spot_icon = nullptr;
   if (!s_cross) {   // a map just built
     s_on_bar = false;
     s_cross = lv_obj_create(_map_area);
@@ -149,6 +151,14 @@ void UITask::mapWheel(bool open) {
   lv_obj_add_event_cb(s_wheel, gone, LV_EVENT_DELETE, NULL);
   slot(LV_SYMBOL_PLUS, TR("closer"), LV_ALIGN_TOP_MID, 0, 7);
   slot(LV_SYMBOL_MINUS, TR("further"), LV_ALIGN_BOTTOM_MID, 0, -7);
+#if FEAT_KID_MODE
+  if (kidModeActive()) {
+    slot(LV_SYMBOL_GPS, TR("me"), LV_ALIGN_LEFT_MID, -2, 0);
+    mapWheelAlone(true);
+    mapCrossPlace();
+    return;
+  }
+#endif
   const bool card = navmap::s_card;
   if (_map_follow && !corners() && !card) slot(LV_SYMBOL_REFRESH, mapview::turn::s_want ? TR("north up") : TR("heading"), LV_ALIGN_LEFT_MID, -2, 0);
   else             slot(LV_SYMBOL_GPS, TR("me"), LV_ALIGN_LEFT_MID, -2, 0);
@@ -193,6 +203,9 @@ void UITask::mapKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
   if (down & PAD_OK) { ok = true; ok_ms = now; glide::mapStop(); }   // what is under the cross now
   if (ok && !s_wheel && (held & PAD_OK) && now - ok_ms >= HOLD_MS && (!areas::s_sel || corners())) {
     ok = false;
+#if FEAT_KID_MODE
+    if (kidModeActive()) return;
+#endif
     if (corners()) { mapWheel(true); return; }
     if (card) { options::open(); return; }
     mapLongPress(x, y);
@@ -205,6 +218,9 @@ void UITask::mapKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
     const int k = areas::s_sel ? -1 : mapview::hitMark(x, y);
     if (s_wheel) {
       mapWheel(false);
+#if FEAT_KID_MODE
+      if (kidModeActive()) return;
+#endif
       if (k >= 0) mapOpenMarker(k);
       else if (bar()) s_on_bar = true;
       else navWaypointsPopup();
@@ -219,12 +235,19 @@ void UITask::mapKeys(uint8_t held, uint8_t down, uint8_t up, uint32_t now) {
       if (!(down & a) && now - move_ms < ZOOM_AGAIN_MS) return;
       move_ms = now;
       mapZoom(a & PAD_UP ? 1 : -1);
-      spotIcon(x, y);
+      lv_obj_move_foreground(s_wheel);
+      if (s_spot_icon) spotIcon(x, y);
     } else if (down & PAD_LEFT) {
       spent = a;
       mapWheel(false);
+#if FEAT_KID_MODE
+      if (kidModeActive()) { mapCenterOnMe(); return; }
+#endif
       if (_map_follow && !corners() && !card) setHeadingUp(!mapview::turn::s_want); else mapCenterOnMe();
     } else if (down & PAD_RIGHT) {
+#if FEAT_KID_MODE
+      if (kidModeActive()) return;
+#endif
       spent = a;
       mapWheel(false);
       if (card) { if (areas::s_preview) areaPreviewFrame(); else mapPreviewFrame(); }

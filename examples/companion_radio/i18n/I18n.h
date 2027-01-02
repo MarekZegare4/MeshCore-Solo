@@ -130,6 +130,16 @@ struct English {
   English& operator=(const English&) = delete;
 };
 
+// The UI's side when a CLI command synchronously rebuilds widgets: inside
+// this scope TR() uses the active language again, then restores English.
+struct Localized {
+  int prev;
+  Localized() : prev(englishDepth()) { englishDepth() = 0; }
+  ~Localized() { englishDepth() = prev; }
+  Localized(const Localized&) = delete;
+  Localized& operator=(const Localized&) = delete;
+};
+
 inline uint32_t offsetOf(const Lang* L, uint32_t i) {
   return L->pages ? word(*L->pages, L->pages->offsets + 4 * i) : L->offsets[i];
 }

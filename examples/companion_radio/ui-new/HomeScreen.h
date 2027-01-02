@@ -321,6 +321,9 @@ class HomeScreen : public UIScreen {
     // shortcuts after.
     if (page == SETTINGS) {
       add(TR("All settings"), Q_MORE, QA_MORE, 0);
+#if FEAT_KID_MODE
+      if (_task->kidModeActive()) return n;
+#endif
 #if FEAT_BRIGHTNESS_SETTING
       add(TR("Brightness"), Q_BAR, QA_BRIGHTNESS, _node_prefs ? _node_prefs->display_brightness + 1 : 0);
 #endif
@@ -352,6 +355,9 @@ class HomeScreen : public UIScreen {
       }
     } else if (page == QUICK_MSG) {
       add(TR("All messages"), Q_MORE, QA_MORE, 0);
+#if FEAT_KID_MODE
+      if (_task->kidModeActive()) return n;
+#endif
       n += recentChats(rows + n, quickFit() - 1);
     } else if (page == BLUETOOTH) {
       const bool on = _task->isBluetoothEnabled();
@@ -379,8 +385,13 @@ class HomeScreen : public UIScreen {
     } else if (page == TOOLS) {
       add(TR("All tools"), Q_MORE, QA_MORE, 0);
       const int shown = quickFit() - 1;   // as many recent tools as the screen has rows for
-      for (int i = 0; i < ToolsScreen::RECENT_MAX && i < shown; i++) {
-        const ToolsScreen::Action a = ToolsScreen::s_recent[i];
+      const ToolsScreen::Action* acts = ToolsScreen::s_recent;
+      int max_acts = ToolsScreen::RECENT_MAX;
+#if FEAT_KID_MODE
+      if (_task->kidModeActive()) { acts = ToolsScreen::KID_ACTS; max_acts = 3; }
+#endif
+      for (int i = 0; i < max_acts && i < shown; i++) {
+        const ToolsScreen::Action a = acts[i];
         add(ToolsScreen::labelOf(a), Q_VALUE, QA_TOOL, (uint8_t)a);
         toolState(a, rows[n - 1].value, sizeof(rows[0].value));
       }
@@ -464,6 +475,10 @@ class HomeScreen : public UIScreen {
   }
 
   void quickAct(int page, const QRow& r) {
+#if FEAT_KID_MODE
+    static constexpr uint16_t KID_QACT = (1u << QA_MORE) | (1u << QA_TOOL) | (1u << QA_LOCK);
+    if (_task->kidModeActive() && (r.act >= 16 || !((KID_QACT >> r.act) & 1u))) return;
+#endif
     switch (r.act) {
       case QA_NONE: break;
       case QA_MORE:
@@ -540,6 +555,10 @@ class HomeScreen : public UIScreen {
     int bit = pageBit(page);
     if (bit < 0) return true;
     uint16_t mask = (_node_prefs && _node_prefs->home_pages_mask) ? _node_prefs->home_pages_mask : NodePrefs::HP_ALL;
+#if FEAT_KID_MODE
+    if (_task->kidModeActive())
+      mask &= ~(NodePrefs::HP_FAVOURITES | NodePrefs::HP_BLUETOOTH | NodePrefs::HP_ADVERT | NodePrefs::HP_SHUTDOWN);
+#endif
     // Status stands in for the Radio, GPS and Sensors pages: shown if any was.
     if (page == STATUS) return (mask & (NodePrefs::HP_RADIO | NodePrefs::HP_GPS | NodePrefs::HP_SENSORS)) != 0;
     return (mask >> bit) & 1;
@@ -666,7 +685,7 @@ class HomeScreen : public UIScreen {
       { mute_on,                                                   &ICON_MUTE },
       { _node_prefs && _node_prefs->advert_auto_interval_sec > 0,  &ICON_ADVERT },
       { _task->trail().isActive(),                                 &ICON_TRAIL },
-      { _node_prefs && _node_prefs->loc_share_enabled,             &ICON_MAP_CONTACT },
+      { !_task->kidModeActive() && _node_prefs && _node_prefs->loc_share_enabled, &ICON_MAP_CONTACT },
       { the_mesh.repeating(),                                      &ICON_REPEATER },
     };
 
@@ -731,6 +750,9 @@ public:
   }
 
   void showMapPage() { _page = MAP; _quick_sel = 0; }   // sim tests
+#if FEAT_KID_MODE
+  void showClockPage() { _page = CLOCK; _prev_page = CLOCK; _slide_dir = 0; _quick_sel = 0; _quick_edit = false; _tile_menu.active = false; _shutdown_init = false; }
+#endif
   uint8_t page() const { return _page; }                  // tools/hwtest.py's "ui"
 
   void showGpsPage() {
@@ -743,7 +765,7 @@ public:
     if (locked) {
       if (_page != LOCK) _prev_page = _page;
       _page = LOCK;
-    } else {
+    } else if (_page == LOCK) {
       _page = _prev_page;
     }
   }
@@ -769,7 +791,7 @@ public:
   // cousin of TrailScreen's map (no grid/labels, no break markers) so the home
   // carousel stays light. Returns false (and draws nothing) when there's
   // nothing to show.
-  bool drawMapPreview(DisplayDriver& display, int ax, int ay, int aw, int ah) {
+  bool drawMapPreview(DisplayDriver& display, int ax, int ay, int aw, int ah, bool kid) {
     if (aw < 8 || ah < 8) return false;
     bool init = false;
     int32_t mnla = 0, mxla = 0, mnlo = 0, mxlo = 0;
@@ -785,20 +807,22 @@ public:
     // Framed as the Trail map is (its View, ui-core/MapFrame.h); what the
     // view leaves out is drawn only where it falls inside.
     TrailStore& tr = _task->trail();
+    const bool have_tr = !kid && !tr.empty();
     LiveTrackStore& lt = _task->liveTrack();
     uint32_t now = rtc_clock.getCurrentTime();
     WaypointStore& wp = _task->waypoints();
+    const int nwp = kid ? 0 : wp.count();
     const NodePrefs* np = _task->getNodePrefs();
-    const mapframe::Fit f = mapframe::fit(np ? np->map_view : 0, !tr.empty(), wp.count() > 0, lt.active(now) > 0);
+    const mapframe::Fit f = mapframe::fit(np ? np->map_view : 0, have_tr, nwp > 0, lt.active(now) > 0);
     int32_t a, b, c, d;
-    if (f.trail && tr.boundingBox(a, b, c, d)) { fold(a, b); fold(c, d); }
+    if (have_tr && f.trail && tr.boundingBox(a, b, c, d)) { fold(a, b); fold(c, d); }
     for (int i = 0; f.people && i < LiveTrackStore::CAPACITY; i++)
       if (lt.isActive(i, now)) fold(lt.slotAt(i).lat_1e6, lt.slotAt(i).lon_1e6);
-    for (int i = 0; f.waypoints && i < wp.count(); i++) fold(wp.at(i).lat_1e6, wp.at(i).lon_1e6);
+    for (int i = 0; f.waypoints && i < nwp; i++) fold(wp.at(i).lat_1e6, wp.at(i).lon_1e6);
     int32_t mla, mlo;
     bool have_gps = _task->currentLocation(mla, mlo);
     if (have_gps) fold(mla, mlo);
-    else if (!tr.empty()) fold(tr.last().lat_1e6, tr.last().lon_1e6);
+    else if (have_tr) fold(tr.last().lat_1e6, tr.last().lon_1e6);
     int32_t tla, tlo;
     bool have_tgt = _task->activeTargetPos(tla, tlo);   // active Locator/Nav target
     if (have_tgt && f.target) fold(tla, tlo);
@@ -842,8 +866,8 @@ public:
     int ex, ey;   // dashed under the trail; its end marked
     if (have_route && gfx::drawRoute(display, guide, project, ex, ey, clip) && inside(ex, ey)) miniIconDrawCentered(display, ex, ey, ICON_MAP_TARGET);
 #endif
-    gfx::drawTrail(display, tr, project, [](int, int, int, int) {}, clip);
-    for (int i = 0; f.waypoints && i < wp.count(); i++) {
+    if (have_tr) gfx::drawTrail(display, tr, project, [](int, int, int, int) {}, clip);
+    for (int i = 0; f.waypoints && i < nwp; i++) {
       int px, py; project(wp.at(i).lat_1e6, wp.at(i).lon_1e6, px, py);
       if (inside(px, py)) miniIconDrawCentered(display, px, py, ICON_MAP_WAYPOINT);
     }
@@ -853,7 +877,7 @@ public:
       if (inside(px, py)) miniIconDrawCentered(display, px, py, ICON_MAP_CONTACT);
     }
     if (have_gps) { int px, py; project(mla, mlo, px, py); drawOwnMarker(display, px, py, _task->ownHeading()); }
-    else if (!tr.empty()) { int px, py; project(tr.last().lat_1e6, tr.last().lon_1e6, px, py); miniIconDrawCentered(display, px, py, ICON_MAP_CURRENT); }
+    else if (have_tr) { int px, py; project(tr.last().lat_1e6, tr.last().lon_1e6, px, py); miniIconDrawCentered(display, px, py, ICON_MAP_CURRENT); }
     // Active target flag drawn last so it stays legible even atop a contact/own dot.
     if (have_tgt) { int px, py; project(tla, tlo, px, py); if (inside(px, py)) miniIconDrawCentered(display, px, py, ICON_MAP_TARGET); }
 
@@ -944,9 +968,10 @@ public:
     const int rows_h = tall ? 4 * (lh + lh / 2) : 0;
     const int ph = H - top - rows_h;
     const int pw = tall ? W : wide ? (ph < W * 3 / 5 ? ph : W * 3 / 5) : W / 2;   // map panel
+    const bool kid = _task->kidModeActive();
     d.setColor(UIColor::primary_txt);
     d.drawSoftRect(0, top, pw, ph);
-    if (!drawMapPreview(d, 2, top + 2, pw - 4, ph - 4)) {
+    if (!drawMapPreview(d, 2, top + 2, pw - 4, ph - 4, kid)) {
       // An empty sheet: a sparse dot grid with the reason over it.
       for (int gy = top + 4; gy < top + ph - 2; gy += 6 * s)
         for (int gx = 4; gx < pw - 2; gx += 6 * s) d.fillRect(gx, gy, s, s);
@@ -959,7 +984,7 @@ public:
       d.print(why);
     }
 
-    if (wide) { drawMapColumn(d, pw + 6, top, W - 2); return; }
+    if (wide) { drawMapColumn(d, pw + 6, top, W - 2, kid); return; }
 
     // The column: four rows, always, like the Status tiles.
     const int cx = tall ? 2 : pw + 3, cw = W - cx;
@@ -984,7 +1009,7 @@ public:
 #endif
     line(ICON_GPS, buf);
     TrailStore& tr = _task->trail();
-    if (tr.empty() && !tr.isActive()) textfit::copy(buf, sizeof(buf), TR("No trail"));
+    if (kid || (tr.empty() && !tr.isActive())) textfit::copy(buf, sizeof(buf), TR("No trail"));
     else geo::fmtDist(buf, sizeof(buf), tr.totalDistanceMeters() / 1000.0f, _task->useImperial(), true);
     line(ICON_TRAIL, buf);
     const float km = statusDistanceKm();
@@ -1001,7 +1026,7 @@ public:
       else         strcpy(buf, "-");
       line(ICON_MAP_TARGET, buf);
     } else {
-      textfit::fmt(buf, sizeof(buf), TR("%d wpts"), _task->waypoints().count());
+      textfit::fmt(buf, sizeof(buf), TR("%d wpts"), kid ? 0 : _task->waypoints().count());
       line(ICON_MAP_WAYPOINT, buf);
     }
   }
@@ -1009,7 +1034,7 @@ public:
   // The wide Map page's column, x0..x1 from top: GPS and the position, the
   // trail, then live contacts, the target and waypoints, each an icon, a
   // label and the value at the right, the groups split by a dotted rule.
-  void drawMapColumn(DisplayDriver& d, int x0, int top, int x1) {
+  void drawMapColumn(DisplayDriver& d, int x0, int top, int x1, bool kid) {
     const int lh = d.getLineHeight(), s = miniIconScale(d), step = d.lineStep() + 2;
     const int lx = x0 + PAGE_ICON_PX * s + 2 * s;   // labels clear of the widest icon
     int y = top + 1;
@@ -1039,10 +1064,11 @@ public:
 #endif
     rule();
     TrailStore& tr = _task->trail();
-    if (tr.empty() && !tr.isActive()) strcpy(buf, "-");
+    const bool have_tr = !kid && (!tr.empty() || tr.isActive());
+    if (!have_tr) strcpy(buf, "-");
     else geo::fmtDist(buf, sizeof(buf), tr.totalDistanceMeters() / 1000.0f, _task->useImperial(), true);
     row(&ICON_TRAIL, TR("Trail"), buf);
-    if (!tr.empty() || tr.isActive()) {
+    if (have_tr) {
       const uint32_t t = tr.elapsedSeconds();
       textfit::fmt(buf, sizeof(buf), TR("%luh %02lum"), (unsigned long)(t / 3600), (unsigned long)(t / 60 % 60));
       row(nullptr, tr.isActive() ? (tr.isPaused() ? TR("Paused") : TR("Rec")) : TR("Time"), buf);
@@ -1069,7 +1095,7 @@ public:
       else         strcpy(buf, "-");
       row(&ICON_MAP_TARGET, TR("Target"), buf);
     }
-    snprintf(buf, sizeof(buf), "%d", _task->waypoints().count());
+    snprintf(buf, sizeof(buf), "%d", _task->kidModeActive() ? 0 : _task->waypoints().count());
     row(&ICON_MAP_WAYPOINT, TR("Waypoints"), buf);
   }
 
@@ -1759,6 +1785,9 @@ public:
   EditMode editMode() override { return isQuickPage(_page) && _quick_edit ? EDIT_VALUE : EDIT_NONE; }
 
   bool handleInput(char c) override {
+#if FEAT_KID_MODE
+    if (!isPageVisible(_page)) _page = navPage(_page, +1);
+#endif
     // One button: a double click is back a page (Home has nowhere else to go back to).
     if (c == KEY_CANCEL && _task->oneButtonUi() && !_tile_menu.active && !_quick_edit) { turnPage(-1); return true; }
     // Map page: "GPS is off" before a share (the tile menu, free on this page).
@@ -1887,6 +1916,9 @@ public:
       _task->gotoMapScreen();
       return true;
     }
+#if FEAT_KID_MODE
+    if (_task->kidModeActive()) return false;
+#endif
     if (c == KEY_ENTER && _page == HomePage::CLOCK) {
       _task->gotoClockTools();   // Alarm / Timer / Stopwatch
       return true;

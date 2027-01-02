@@ -113,6 +113,14 @@ class UITask : public UITaskBase, public UiCoreHost {
   bool _lock_seq_used;             // true = suppress next back_btn CLICK (post-sequence release)
   // True while the lock screen shows the on-screen keyboard and waits for submission
   bool _unlock_kb = false;
+#if FEAT_KID_MODE
+  bool _unlock_for_kid = false;
+#if defined(EINK_DISPLAY_MODEL) || defined(Vision_Master_E213) || defined(Vision_Master_E290) || defined(HELTEC_WIRELESS_PAPER)
+  void wakeEink();
+#else
+  void wakeEink() {}
+#endif
+#endif
   screenlock::Attempts _pin_tries;
   char _alert[80];
   uint16_t _alert_seq = 0;   // each banner shown counts one (tools/hwtest.py's "ui")
@@ -134,6 +142,9 @@ class UITask : public UITaskBase, public UiCoreHost {
   // Settings > Message alert Compact: the alert is an envelope and a count
   // in the top-right corner instead of the banner (renderMsgBadge()).
   bool _alert_badge = false;
+#if FEAT_KID_MODE
+  bool _alert_is_alarm = false;
+#endif
   int  _alert_count = 0;          // messages in this run of the envelope
   bool _badge_in_bar = false;     // this frame's Home status bar drew it
   static const int BADGE_BLINK_MS = 350, BADGE_BLINK_FOR = 2100, BADGE_MS = 3000;
@@ -361,6 +372,9 @@ private:
   void pollHallSensor();
 
   void setCurrScreen(UIScreen* c);
+#if FEAT_KID_MODE
+  bool kidScreenAllowed(UIScreen* c) const;
+#endif
 
   // Mirror _locked into HomeScreen's LOCK page so the lock screen renders via
   // the normal home render() path (top-right status bar included) instead of a
@@ -391,6 +405,12 @@ public:
   // A new screen PIN (see ui-core/ScreenLock.h); "" clears it. The caller saves the prefs.
   void setNodeLockPassword(const char* plain);
   bool passwordLockEnabled() const;
+#if FEAT_KID_MODE
+  bool kidModeActive() const;
+  void beginKidUnlock() { if (kidModeActive()) { _unlock_for_kid = true; beginUnlockPrompt(); } }
+#else
+  static constexpr bool kidModeActive() { return false; }
+#endif
 
   UITask(mesh::MainBoard* board, MultiSerialInterface* serial) : UITaskBase(board, serial), _display(NULL), _sensors(NULL), _node_prefs(NULL) {
     next_batt_chck = _next_refresh = 0;
@@ -515,7 +535,12 @@ public:
   // Wake the display for an alarm/timer ring (force an immediate refresh).
   void wakeForAlarm();
   // Clear any active alert overlay early (alarm dismiss).
-  void clearAlert() { _alert_expiry = 0; }
+  void clearAlert() {
+    _alert_expiry = 0;
+#if FEAT_KID_MODE
+    _alert_is_alarm = false;
+#endif
+  }
   // How long loop() may sleep before its next pass (main.cpp, LoopNap.h).
   uint32_t napMillis();
   // Wrap-safe (millis() rolls over after ~49.7 days). _next_refresh 0 = draw
@@ -583,6 +608,9 @@ public:
   void onViewedHistoryGrew(bool channel) override;
   void onRoomLoginResult(const uint8_t* pub_key, bool success, uint8_t permissions) override;
   void onAdminStateChanged() override;
+#if FEAT_KID_MODE
+  void onKidModeChanged(bool on) override;
+#endif
   int  getDMUnreadTotal() const;
   int  getMsgCount() const;
   int  getChannelUnreadCount() const;
@@ -686,8 +714,14 @@ public:
   int battPercent() override;
   bool cliCommand(const char* command, char* reply, int n) override;
   bool remoteInput(const char* cmd, char* reply, int n);   // the live view's keys and gestures
+#if FEAT_KID_MODE
+  void clearPinBuf();
+#endif
 #ifdef SOLO_TEST_HOOKS
   bool testCli(const char* cmd, char* reply, int n);   // tools/hwtest.py's commands
+#if FEAT_KID_MODE
+  bool pinBuffersClean() const;
+#endif
   bool _test_btn = false;                               // its "btn down": the one button held
 #endif
   void setBuzzerVolumeLevel(uint8_t level);

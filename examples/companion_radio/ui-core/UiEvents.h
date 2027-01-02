@@ -1,4 +1,5 @@
 #pragma once
+#include "../Features.h"
 #include "../TextFit.h"   // texts kept cut on a whole character
 // Core → frontend events. Engines never call into the frontend (no drawing, no
 // sound, no display power); they push a tagged event here and the frontend
@@ -66,6 +67,28 @@ public:
     _count--;
     return true;
   }
+
+#if FEAT_KID_MODE
+  // Compact out pending non-kid UI events (DM/channel/SOS/route/locator/advert)
+  // on Kid Mode entry while keeping device/alarm/storage-error notices intact.
+  void purgeKidUnsafe(bool drop_clock_alert = false) {
+    static_assert((uint8_t)UiEventType::ClockAlert == 1 && (uint8_t)UiEventType::ClockRingEnded == 2 &&
+                  (uint8_t)UiEventType::BatteryLow == 15 && (uint8_t)UiEventType::SaveFailed == 16,
+                  "update purgeKidUnsafe range if UiEventType order changes");
+    int kept = 0;
+    for (int i = 0; i < _count; i++) {
+      const int from = (_head + i) % SIZE;
+      const uint8_t t = (uint8_t)_q[from].type;
+      const bool drop = (drop_clock_alert && t == (uint8_t)UiEventType::ClockAlert) ||
+                        (t > (uint8_t)UiEventType::ClockRingEnded && t < (uint8_t)UiEventType::BatteryLow);
+      if (drop) continue;
+      const int to = (_head + kept) % SIZE;
+      if (to != from) _q[to] = _q[from];
+      kept++;
+    }
+    _count = kept;
+  }
+#endif
 
 private:
   UiEvent _q[SIZE];

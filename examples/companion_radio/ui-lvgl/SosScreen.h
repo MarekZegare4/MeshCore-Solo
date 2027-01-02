@@ -118,6 +118,9 @@ static void sosFootButton(lv_obj_t* v, const char* text) {
 // The sheet: what will happen, and the slide that starts it.
 void UITask::sosSheet() {
   using namespace sosview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!_prefs || (!_core->sos.idle() && !_core->sos.trial())) { sosOpen(); return; }
   if (!SosEngine::hasTargets(_prefs)) { showToast(TR("SOS: no targets")); return; }
   flashlightClose();
@@ -142,6 +145,9 @@ void UITask::sosSheet() {
 // A trial (SosEngine.h): no slider, as it alarms nobody.
 void UITask::sosTest() {
   using namespace sosview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!_prefs || !_core->sos.idle()) { sosOpen(); return; }
   if (!SosEngine::hasTargets(_prefs)) { showToast(TR("SOS: no targets")); return; }
   _core->startSos(true);
@@ -238,6 +244,9 @@ void UITask::sosOpen() {
 
 // The top button held.
 void UITask::sosButtonHeld() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   const bool enabled = _prefs && _prefs->sos_enabled;
   if (!_core->sos.idle() && !(enabled && _core->sos.trial())) { sosOpen(); return; }   // a real one takes a trial's place
   if (!enabled || sosview::s_mode == sosview::SHEET) return;
@@ -249,6 +258,9 @@ void UITask::sosButtonHeld() {
 
 // Straight to the countdown: a hold that can't be a pocket's doing (PowerMenu.h).
 void UITask::sosStart() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   flashlightClose();
   quickPanelClose(false);
   _core->startSos();
@@ -331,6 +343,9 @@ void UITask::onSosRunning(bool running) {
 // ── Home > SOS ────────────────────────────────────────────────────────────────
 
 void UITask::showSos() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_SOS;
   buildSos();
 }

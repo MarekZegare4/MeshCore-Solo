@@ -503,6 +503,9 @@ public:
     _qr = QR_NONE;
     for (uint8_t i = 0; i < _count; i++) if (_tabs[i] == t) { _cur = i; _scroll = 0; }
   }
+#if FEAT_KID_MODE
+  void onShow() override { _reset_menu.active = false; }
+#endif
   // GPS stays awake while its live tabs are on screen.
   bool wantsLiveGps() const { return tab() == TAB_GPS || tab() == TAB_SKY; }
 
@@ -602,14 +605,14 @@ public:
     if (c == KEY_UP)   { if (_scroll > 0) _scroll--; return true; }
     if (c == KEY_DOWN) { if (_more) _scroll++; return true; }
 #if ENV_INCLUDE_GPS == 1
-    if (c == KEY_ENTER && tab() == TAB_GPS) { _task->toggleGPS(); return true; }
+    if (c == KEY_ENTER && tab() == TAB_GPS && !_task->kidModeActive()) { _task->toggleGPS(); return true; }
 #endif
     if (c == KEY_ENTER && tab() == TAB_SKY) { _signal = !_signal; return true; }
     if (c == KEY_ENTER && tab() == TAB_SYSTEM) {
       _qr = linkqr::contact() ? QR_CONTACT : QR_MANUAL;
       return true;
     }
-    if (c == KEY_CONTEXT_MENU && tab() == TAB_MESH) {
+    if (c == KEY_CONTEXT_MENU && tab() == TAB_MESH && !_task->kidModeActive()) {
       _reset_menu.beginConfirm(TR("Reset counters?"), TR("Reset"));
       return true;
     }

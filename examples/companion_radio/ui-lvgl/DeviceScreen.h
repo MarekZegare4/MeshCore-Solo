@@ -41,6 +41,10 @@ static uint8_t s_pin_ch = 0;
 static uint8_t s_pin_key[PUB_KEY_SIZE];
 
 enum : uint8_t { F_CHANGE, F_REMOVE };
+enum : uint8_t { PAD_LOCK = 0, PAD_SETUP = 1, PAD_KID = 2 };
+#if FEAT_KID_MODE
+static lv_obj_t* s_kid_unlock = nullptr;
+#endif
 
 }  // namespace devview
 
@@ -60,14 +64,23 @@ static void onPinPad(lv_event_t* e) {
   lv_obj_t* m = (lv_obj_t*)lv_event_get_target(e);
   const char* k = lv_buttonmatrix_get_button_text(m, lv_buttonmatrix_get_selected_button(m));
   if (!k) return;
-  if (lv_event_get_user_data(e)) s_ui->pinSetupKey(k); else s_ui->pinKey(k);
+  const uintptr_t mode = (uintptr_t)lv_event_get_user_data(e);
+#if FEAT_KID_MODE
+  if (mode == devview::PAD_KID) { s_ui->kidUnlockKey(k); return; }
+#endif
+  if (mode == devview::PAD_SETUP) s_ui->pinSetupKey(k); else s_ui->pinKey(k);
 }
 static void onPinSetup(lv_event_t* e)  { (void)e; s_ui->pinSetupPopup(); }
 static void onPinRemove(lv_event_t* e) { (void)e; s_ui->pinRemove(); }
+#if FEAT_KID_MODE
+static void onKidChannel(lv_event_t* e)     { (void)e; s_ui->kidChannelPopup(); }
+static void onKidChannelPick(lv_event_t* e) { s_ui->kidChannelPick((int)(intptr_t)lv_event_get_user_data(e)); }
+static void onKidModeRow(lv_event_t* e)     { (void)e; s_ui->kidModeRowTap(); }
+#endif
 
 namespace devview {
 // The digit keypad (1-9, backspace, 0, OK) under a row of dots.
-static lv_obj_t* pinPad(lv_obj_t* parent, bool setup, int w, int h) {
+static lv_obj_t* pinPad(lv_obj_t* parent, uint8_t mode, int w, int h) {
   s_pin_dots = label(parent, "", THEME_FONT_LARGE, theme::TEXT);
   lv_obj_set_style_text_letter_space(s_pin_dots, 6, 0);
   lv_obj_set_height(s_pin_dots, 22);
@@ -97,7 +110,7 @@ static lv_obj_t* pinPad(lv_obj_t* parent, bool setup, int w, int h) {
   lv_obj_set_style_text_color(m, lv_color_hex(theme::TEXT), LV_PART_ITEMS);
   lv_obj_set_style_radius(m, theme::RADIUS, LV_PART_ITEMS);
   lv_obj_set_style_shadow_width(m, 0, LV_PART_ITEMS);
-  lv_obj_add_event_cb(m, onPinPad, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)(setup ? 1 : 0));
+  lv_obj_add_event_cb(m, onPinPad, LV_EVENT_VALUE_CHANGED, (void*)(uintptr_t)mode);
   return m;
 }
 
@@ -122,6 +135,9 @@ static bool pinEdit(char* entry, const char* key) {
 // ── Node name, reboot, power off ──────────────────────────────────────────────
 
 void UITask::nodeNamePopup() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!_prefs) return;
   TextEntry t = { TR("Node name"), onNodeNameKb };
   t.hint = TR("Shown to others in adverts");
@@ -143,6 +159,9 @@ void UITask::nodeNameDone(bool ok) {
 }
 
 void UITask::powerPopup(bool restart) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   confirmBody(navPopupPanel(restart ? TR("Restart?") : TR("Power off?"), false),
               restart ? TR("Restarts the device. Messages and settings are kept.")
                       : TR("Turns the device off. Messages and settings are kept; no messages arrive while it is off."),
@@ -257,6 +276,9 @@ static lv_obj_t* lockRow(lv_obj_t* parent) {
 void UITask::lockScreen() {
   using namespace devview;
   if (s_lock) return;
+#if FEAT_KID_MODE
+  clearPinBuffers();
+#endif
   navClosePopup();
   s_pin_dots = s_pin_msg = nullptr;
   setKeyboardVisible(false);
@@ -274,7 +296,12 @@ void UITask::lockScreen() {
   lv_obj_set_flex_align(s_lock, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_top(s_lock, 18, 0);
   lv_obj_set_style_pad_row(s_lock, 4, 0);
-  if (pinSet()) {   // compact card: the time and unread on one line, the keypad below
+#if FEAT_KID_MODE
+  const bool need_pin = kidmode::screenUnlockNeedsPin(_prefs);
+#else
+  const bool need_pin = pinSet();
+#endif
+  if (need_pin) {   // compact card: the time and unread on one line, the keypad below
     lv_obj_set_style_pad_top(s_lock, 4, 0);
     lv_obj_set_style_pad_row(s_lock, 2, 0);
     lv_obj_t* top = lv_obj_create(s_lock);
@@ -291,9 +318,10 @@ void UITask::lockScreen() {
     lockcard::make(say, true);
     scrubMem(_pin_entry, sizeof(_pin_entry));
     if (keysUi()) { flexFill(s_lock); lv_obj_set_style_pad_bottom(s_lock, 6, 0); lv_obj_set_style_pad_hor(s_lock, 4, 0); }
-    pinPad(s_lock, false, 228, 124);
+    pinPad(s_lock, PAD_LOCK, 228, 124);
     showDots(_pin_entry);
     if (_toast) lv_obj_move_foreground(_toast);
+    if (clockview::s_ring && !lv_obj_is_hidden(clockview::s_ring)) lv_obj_move_foreground(clockview::s_ring);
     refreshLock();
     return;
   }
@@ -310,6 +338,7 @@ void UITask::lockScreen() {
   lv_obj_set_style_margin_bottom(s_lock_slider, keysUi() ? 12 : 44, 0);   // under a finger: clear of the toast below
 
   if (_toast) lv_obj_move_foreground(_toast);   // new-message toasts still show
+  if (clockview::s_ring && !lv_obj_is_hidden(clockview::s_ring)) lv_obj_move_foreground(clockview::s_ring);
   refreshLock();
 }
 
@@ -336,6 +365,9 @@ void UITask::unlockScreen() {
   if (_screen == SCR_HOME) refreshHome();
   else if (_screen == SCR_CHATS) refreshChats();   // counts moved on while locked
   else if (_screen == SCR_THREAD) reopenThreadIfUnread();   // on to what came in meanwhile
+#if FEAT_KID_MODE
+  else if (_map_live_defer && _screen == SCR_MAP && !_asleep) mapLiveBegin();
+#endif
 }
 
 bool UITask::locked() const { return devview::s_lock != nullptr; }
@@ -352,7 +384,13 @@ void UITask::lockPoll() {
 // The screen going off: a PIN half set is forgotten, and its popup with it --
 // the lock card takes over the dots and the message it writes to.
 void UITask::clearPinBuffers() {
-  if (!devview::s_lock && devview::s_pin_dots) navClosePopup();
+#if FEAT_KID_MODE
+  kidUnlockClose();
+#endif
+  if (!devview::s_lock && devview::s_pin_dots) {
+    navClosePopup();
+    devview::s_pin_dots = devview::s_pin_msg = nullptr;
+  }
   scrubMem(_pin_entry, sizeof(_pin_entry));
   scrubMem(_pin_new, sizeof(_pin_new));
   if (devview::s_lock && !devview::s_lock_date && devview::s_pin_dots) devview::showDots(_pin_entry);
@@ -360,8 +398,20 @@ void UITask::clearPinBuffers() {
 
 void UITask::refreshLock() {
   using namespace devview;
+#if FEAT_KID_MODE
+  if (s_kid_unlock && s_pin_msg) {
+    bool was = _pin_tries.block_until != 0;
+    if (_pin_tries.blocked()) setTextFmt(s_pin_msg, TR("Too many tries - wait %lu s"), (unsigned long)_pin_tries.secondsLeft());
+    else if (was) setText(s_pin_msg, TR("Enter PIN"));
+  }
+#endif
   if (!s_lock) return;
-  if (pinSet() == (s_lock_date != nullptr)) {   // the PIN set or taken off meanwhile, over USB: the other card
+#if FEAT_KID_MODE
+  const bool need_pin = kidmode::screenUnlockNeedsPin(_prefs);
+#else
+  const bool need_pin = pinSet();
+#endif
+  if (need_pin == (s_lock_date != nullptr)) {   // the PIN set or taken off meanwhile, over USB: the other card
     lvport::deleteLater(s_lock);
     s_lock = s_lock_clock = s_lock_date = s_lock_unread = s_lock_slider = s_pin_dots = s_pin_msg = nullptr;
     scrubMem(_pin_entry, sizeof(_pin_entry));
@@ -405,7 +455,11 @@ void UITask::refreshLock() {
 // don't match count a miss, and five misses pause entry for 30 s.
 void UITask::pinKey(const char* key) {
   using namespace devview;
+#if FEAT_KID_MODE
+  if (!s_lock || !kidmode::screenUnlockNeedsPin(_prefs)) return;
+#else
   if (!s_lock || !pinSet()) return;
+#endif
   if (_pin_tries.blocked()) return;
   bool ok = pinEdit(_pin_entry, key);
   size_t n = strlen(_pin_entry);
@@ -429,6 +483,9 @@ void UITask::pinKey(const char* key) {
 // set, "Remove" in the header too.
 void UITask::pinSetupPopup() {
   using namespace devview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   scrubMem(_pin_entry, sizeof(_pin_entry));
   scrubMem(_pin_new, sizeof(_pin_new));
   lv_obj_t* panel = navPopupPanel(pinSet() ? TR("Change PIN") : TR("Set screen PIN"), true);
@@ -439,7 +496,7 @@ void UITask::pinSetupPopup() {
     headerButton(lv_obj_get_child(panel, 0), i18n::Join(LV_SYMBOL_TRASH " ", TR("Remove")), onPinRemove, 44, &l);
     lv_obj_set_style_text_color(l, lv_color_hex(theme::FAIL), 0);
   }
-  pinPad(panel, true, 228, 116);
+  pinPad(panel, PAD_SETUP, 228, 116);
   lv_label_set_text(s_pin_msg, i18n::Join(TR("New PIN, 4 to 8 digits, then"), " " LV_SYMBOL_OK));
 }
 
@@ -482,14 +539,123 @@ void UITask::pinSetupKey(const char* key) {
 }
 
 void UITask::pinRemove() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (_prefs) {
     screenlock::clear(*_prefs);
+#if FEAT_KID_MODE
+    if (_core) _core->setKidMode(false);
+    kidScrubPin();
+#endif
     the_mesh.savePrefs();
   }
   navClosePopup();
   showToast(TR("PIN removed"));
   pinRowRefresh();
 }
+
+#if FEAT_KID_MODE
+void UITask::kidChannelPopup() {
+  if (kidModeActive() || !_prefs) return;
+  lv_obj_t* list = scrollList(navPopupPanel(TR("Kid channel"), true));
+  const uint8_t cur = the_mesh.kidAllowedChannel();
+  lv_obj_t* none = listRow(list, TR("(none)"), NULL, onKidChannelPick, (void*)(intptr_t)-1);
+  if (cur == NodePrefs::NO_CHANNEL) styleSelected(none, true);
+  for (int i = 0; i < MAX_GROUP_CHANNELS; i++) {
+    ChannelDetails ch;
+    if (!the_mesh.getChannel(i, ch) || !ch.name[0]) continue;
+    lv_obj_t* r = listRow(list, ch.name, NULL, onKidChannelPick, (void*)(intptr_t)i);
+    if (cur == (uint8_t)i) styleSelected(r, true);
+  }
+}
+
+void UITask::kidChannelPick(int idx) {
+  if (kidModeActive() || !_prefs) { navClosePopup(); return; }
+  if (!the_mesh.setKidChannel(idx < 0 ? -1 : idx)) { navClosePopup(); return; }
+  prefsSave();
+  navClosePopup();
+  pinRowRefresh();
+}
+
+void UITask::kidModeRowTap() {
+  if (!_core) return;
+  if (kidModeActive()) { kidUnlockPopup(); return; }
+  const kidmode::EnableErr err = _core->setKidMode(true);
+  if (err != kidmode::ENABLE_OK) {
+    showToast(err == kidmode::ENABLE_NO_PIN ? TR("Set screen PIN first") : TR("Pick kid channel first"), 2500);
+  }
+}
+
+bool UITask::kidUnlockOpen() const {
+  return devview::s_kid_unlock != nullptr;
+}
+
+void UITask::kidUnlockClose() {
+  using namespace devview;
+  if (!s_kid_unlock) return;
+  kidScrubPin();
+  if (_nav_overlay == s_kid_unlock) navClosePopup();
+  s_kid_unlock = nullptr;
+  s_pin_dots = s_pin_msg = nullptr;
+}
+
+void UITask::kidUnlockPopup() {
+  using namespace devview;
+  if (!kidModeActive() || !pinSet()) return;
+  kidScrubPin();
+  lv_obj_t* panel = navPopupPanel(TR("Unlock kid mode"), true);
+  lv_obj_set_flex_align(panel, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_row(panel, 2, 0);
+  s_kid_unlock = _nav_overlay;
+  lv_obj_add_event_cb(_nav_overlay, [](lv_event_t* e) {
+    if (lv_event_get_target(e) == devview::s_kid_unlock) {
+      devview::s_kid_unlock = nullptr;
+      devview::s_pin_dots = devview::s_pin_msg = nullptr;
+      if (s_ui) s_ui->kidScrubPin();
+    }
+  }, LV_EVENT_DELETE, NULL);
+  pinPad(panel, PAD_KID, 228, 116);
+  showDots(_pin_entry);
+  if (_pin_tries.blocked())
+    lv_label_set_text_fmt(s_pin_msg, TR("Too many tries - wait %lu s"), (unsigned long)_pin_tries.secondsLeft());
+  else
+    lv_label_set_text(s_pin_msg, TR("Enter PIN"));
+}
+
+void UITask::kidUnlockKey(const char* key) {
+  using namespace devview;
+  if (!s_kid_unlock || !kidModeActive() || !pinSet()) return;
+  if (_pin_tries.blocked()) {
+    if (s_pin_msg) lv_label_set_text_fmt(s_pin_msg, TR("Too many tries - wait %lu s"), (unsigned long)_pin_tries.secondsLeft());
+    return;
+  }
+  const bool ok = pinEdit(_pin_entry, key);
+  const size_t n = strlen(_pin_entry);
+  // Check only on explicit OK or PIN_MAX so shorter wrong guesses never act as a length oracle.
+  if (!ok && n < PIN_MAX) {
+    if (n && s_pin_msg) lv_label_set_text(s_pin_msg, TR("Enter PIN"));
+    return;
+  }
+  if (!n) return;
+  const bool match = n >= PIN_MIN && screenlock::check(*_prefs, _pin_entry);
+  kidScrubPin();
+  showDots(_pin_entry);
+  if (match) {
+    _pin_tries.ok();
+    navClosePopup();
+    _core->setKidMode(false);
+    showToast(TR("Kid mode off"));
+    return;
+  }
+  if (_pin_tries.miss()) {
+    if (s_pin_msg) lv_label_set_text_fmt(s_pin_msg, TR("Too many tries - wait %lu s"), (unsigned long)_pin_tries.secondsLeft());
+  } else if (s_pin_msg) {
+    int left = _pin_tries.left();
+    lv_label_set_text_fmt(s_pin_msg, TRP("Wrong PIN - %d try left", "Wrong PIN - %d tries left", left), left);
+  }
+}
+#endif
 
 // Settings > Display rebuilt (the Screen PIN row, the accent), where it was.
 void UITask::pinRowRefresh() {
@@ -498,7 +664,12 @@ void UITask::pinRowRefresh() {
 
 // ── Accent colour ─────────────────────────────────────────────────────────────
 
-static void onAccent(lv_event_t* e) { s_ui->setAccent((int)(uintptr_t)lv_event_get_user_data(e)); }
+static void onAccent(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
+  s_ui->setAccent((int)(uintptr_t)lv_event_get_user_data(e));
+}
 
 // A row of colour swatches; the current one ringed.
 void UITask::accentRow(lv_obj_t* body) {   // a row of a group: the label over the swatches
@@ -589,6 +760,9 @@ void UITask::favRefresh() {
 }
 
 void UITask::favTap(int slot) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   char name[33];
   ContactInfo c;
   if (!contactctl::favName(_prefs, slot, name, sizeof(name), &c)) { favPickPopup(slot); return; }
@@ -598,6 +772,9 @@ void UITask::favTap(int slot) {
 }
 
 void UITask::favHold(int slot) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   char name[33];
   if (!contactctl::favName(_prefs, slot, name, sizeof(name))) { favPickPopup(slot); return; }
   devview::s_fav_slot = slot;
@@ -650,6 +827,9 @@ static void pickContacts(lv_obj_t* list, bool rooms, lv_event_cb_t cb, int base,
 // What to put in a slot: channels, then contacts and rooms (favourites first).
 void UITask::favPickPopup(int slot) {
   using namespace devview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   s_fav_slot = slot;
   char title[24];
   textfit::fmt(title, sizeof(title), TR("Slot %d"), slot + 1);
@@ -682,6 +862,9 @@ void UITask::favPick(int code) {
 // "Pin" in an options popup: six slot buttons with who is in them now.
 void UITask::pinPopup(bool channel, uint8_t ch_idx, const uint8_t* pub_key) {
   using namespace devview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   s_pin_channel = channel;
   s_pin_ch = ch_idx;
   if (pub_key) memcpy(s_pin_key, pub_key, PUB_KEY_SIZE);

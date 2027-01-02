@@ -14,6 +14,9 @@ static void onTorchTap(lv_event_t* e) { (void)e; s_ui->flashlightClose(); }
 
 void UITask::showFlashlight() {
   using namespace torch;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (s_obj) return;
   quickPanelClose(false);
   s_obj = lv_obj_create(lv_layer_top());

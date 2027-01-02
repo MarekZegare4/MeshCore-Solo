@@ -39,6 +39,10 @@ public:
 
   // Opens a tool and moves it to the front of the recent list. from_home: the
   // tool's Back returns to Home instead of this list.
+#if FEAT_KID_MODE
+  static constexpr Action KID_ACTS[3] = { ACT_TRAIL, ACT_COMPASS, ACT_CLOCK };
+  static const char* const KID_LABELS[3];
+#endif
   static void run(UITask* task, Action a, bool from_home = false) {
     task->setToolFromHome(from_home);
     int k = 0;   // where it was, or the last place: what drops off
@@ -78,12 +82,18 @@ private:
   static const int SECTION_COUNT = 3;
 
   AccordionList _acc;
+#if FEAT_KID_MODE
+  uint8_t _kid_sel = 0;
+#endif
 
 public:
   ToolsScreen(UITask* task) : _task(task) {}
 
   // Open folded at the section list each time Tools is entered from Home.
   void onShow() override {
+#if FEAT_KID_MODE
+    _kid_sel = 0;
+#endif
     static uint8_t sizes[SECTION_COUNT];
     for (int i = 0; i < SECTION_COUNT; i++) sizes[i] = SECTIONS[i].count;
     _acc.begin(sizes, SECTION_COUNT);
@@ -93,6 +103,20 @@ public:
     display.setTextSize(1);
     display.setColor(UIColor::primary_txt);
     drawScreenHeader(display, TR("Tools"));
+
+#if FEAT_KID_MODE
+    if (_task->kidModeActive()) {
+      const int item_h = display.lineStep();
+      int y = display.listStart();
+      for (int i = 0; i < 3; i++, y += item_h) {
+        drawRowSelection(display, y, i == _kid_sel, 0);
+        display.setCursor(4, y);
+        display.print(i18n::tr(KID_LABELS[i]));
+      }
+      display.setColor(UIColor::primary_txt);
+      return 500;
+    }
+#endif
 
     const int cw = display.getCharWidth();
 
@@ -115,6 +139,17 @@ public:
 
   bool handleInput(char c) override {
     if (c == KEY_CANCEL) { _task->gotoHomeScreen(); return true; }
+#if FEAT_KID_MODE
+    if (_task->kidModeActive()) {
+      if (c == KEY_UP || c == KEY_DOWN) {
+        uint8_t s = _kid_sel + (c == KEY_DOWN ? 1 : 2);
+        _kid_sel = s >= 3 ? s - 3 : s;
+        return true;
+      }
+      if (c == KEY_ENTER) { run(_task, KID_ACTS[_kid_sel]); return true; }
+      return false;
+    }
+#endif
     switch (_acc.handleInput(c)) {
       case AccordionList::ACTIVATED: {
         const AccordionList::Row& r = _acc.selected();
@@ -163,3 +198,7 @@ const ToolsScreen::Section ToolsScreen::SECTIONS[] = {
   { TRN("Comms"),    COMMS_TOOLS,    (uint8_t)(sizeof(COMMS_TOOLS)/sizeof(COMMS_TOOLS[0])) },
   { TRN("System"),   SYSTEM_TOOLS,   (uint8_t)(sizeof(SYSTEM_TOOLS)/sizeof(SYSTEM_TOOLS[0])) },
 };
+#if FEAT_KID_MODE
+constexpr ToolsScreen::Action ToolsScreen::KID_ACTS[3];
+const char* const ToolsScreen::KID_LABELS[3] = { TRN("Trail"), TRN("Compass"), TRN("Clock") };
+#endif

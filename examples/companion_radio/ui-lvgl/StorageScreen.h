@@ -316,6 +316,9 @@ static void showFlash() {
 }
 
 void UITask::showStorage() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_STORAGE;
   buildStorage();
 }
@@ -551,7 +554,11 @@ void UITask::usbPoll() {
   }
   // Not over the lock screen (slider or PIN): a cable plugged in while locked
   // is noticed once the screen is unlocked.
+#if FEAT_KID_MODE
+  if (locked() || kidModeActive()) return;
+#else
   if (locked()) return;
+#endif
   bool host = lvport::usbHost();
   if (host == s_host) return;
   s_host = host;
@@ -568,6 +575,9 @@ void UITask::usbPoll() {
 }
 
 void UITask::usbLend() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!lvport::usbHost()) { showToast(TR("Plug the device into a computer first"), 3000); return; }
   usbTap(true);
 }
@@ -576,7 +586,11 @@ bool UITask::usbPanelUp() const { return usbview::s_overlay != nullptr; }
 void UITask::usbTap(bool drive) {
   using namespace usbview;
   if (s_overlay) { lvport::deleteLater(s_overlay); s_overlay = nullptr; }
+#if FEAT_KID_MODE
+  if (!drive || locked() || kidModeActive()) return;
+#else
   if (!drive || locked()) return;
+#endif
   if (const char* why = cardInUse()) { showToast(why, 3000); return; }
   cardRelease();
   if (!lvport::usbDriveStart()) { showToast(TR("No SD card to share"), 3000); return; }

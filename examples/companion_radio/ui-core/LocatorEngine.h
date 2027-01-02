@@ -109,6 +109,9 @@ public:
   // independent of whether the Locator alert is enabled, so a destination you
   // set still shows on the map.
   bool activeTargetPos(int32_t& lat, int32_t& lon) const {
+#if FEAT_KID_MODE
+    if (the_mesh.kidModeActive()) return false;
+#endif
     if (!_prefs || !_prefs->locator_has_target) return false;
     if (_prefs->locator_target_kind == 1)
       return resolvePersonPos(_prefs->locator_key, lat, lon);

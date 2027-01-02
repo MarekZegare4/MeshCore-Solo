@@ -1,4 +1,8 @@
 #pragma once
+#include "../Features.h"
+#if FEAT_KID_MODE
+#include "KidMode.h"
+#endif
 // Remote admin of a repeater / room server you have admin rights on -- the
 // on-device equivalent of the app's "repeater admin" (docs/cli_commands.md).
 // Shared by ui-new's Tools > Admin and ui-lvgl's Admin screen: the frontends
@@ -233,6 +237,9 @@ public:
     _purpose = P_PLAIN;
     _field = nullptr;
   }
+#if FEAT_KID_MODE
+  void clear() { _state = IDLE; _purpose = P_PLAIN; _field = nullptr; _outcome = NONE; _ok = false; memset(_ok_prefix, 0, sizeof(_ok_prefix)); kidmode::scrub(_pw, sizeof(_pw)); }
+#endif
 
   // Give up the current wait: a login ends the session, a text fetch still
   // opens the editor (blank), anything else is dropped.

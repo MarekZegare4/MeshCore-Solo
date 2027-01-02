@@ -1,4 +1,5 @@
 #pragma once
+#include "../Features.h"
 // What the UI Core needs from the frontend that hosts it. The Core is MyMesh's
 // Listener; everything it can decide on its own (history, unread, engines) it
 // does, and reports to the frontend through UiEventQueue. This interface is the
@@ -75,6 +76,12 @@ public:
   virtual void applySoundPrefs() {}
   // A companion CLI command MyMesh left over (its settings keys).
   virtual bool cliCommand(const char* command, char* reply, int n) { return false; }
+#if FEAT_KID_MODE
+  // Kid Mode entered or left (UiCore::setKidMode() or kid channel changed while
+  // active): stop non-alarm audio, tear down overlays/downloads/SDR, rebuild
+  // word suggestions, and snap to Home Clock when entering.
+  virtual void onKidModeChanged(bool on) { (void)on; }
+#endif
 
   // Controlled power-down / restart (flush state first). See
   // UITaskBase::shutdown().

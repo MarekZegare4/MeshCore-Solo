@@ -123,6 +123,9 @@ void UITask::routeKeep() {
 
 // Node detail > Route.
 void UITask::showRoute(const uint8_t* pub_key) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!_core->route.open(pub_key)) { showToast(TR("Not a contact")); return; }
   _route_pick = false;
   _screen = SCR_ROUTE;
@@ -415,8 +418,7 @@ void UITask::routeAct(uint8_t act) {
       break;
     case routeview::RT_MAP:
       R.cancelTrace();
-      _route_pick = true;
-      openMap(false);   // the nodes map: repeaters are tapped into the route
+      openMap(false, true);   // the nodes map: repeaters are tapped into the route
       routeMapFrame();
       break;
     case routeview::RT_TRACE:
@@ -456,6 +458,9 @@ void UITask::routeOp(int code) {
 // ── Picker: repeaters by distance ─────────────────────────────────────────────
 
 void UITask::showRoutePick() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_ROUTE_PICK;
   buildRoutePick();
 }
@@ -532,6 +537,9 @@ void UITask::routeMapTap(const uint8_t* pub_key, uint8_t type) {
 
 void UITask::routeMapDone() {
   _route_pick = false;
+#if FEAT_KID_MODE
+  if (kidModeActive()) { showHome(); return; }
+#endif
   _screen = SCR_ROUTE;
   _nav_back = true;
   buildRoute();

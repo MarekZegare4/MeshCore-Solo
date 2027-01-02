@@ -21,6 +21,7 @@
 #ifdef ESP32
 #include <esp_heap_caps.h>
 #endif
+#include "../Features.h"
 #include "../i18n/I18n.h"   // TRN: the part names, translated where shown
 #include "JsonText.h"
 #include "../TextFit.h"
@@ -57,7 +58,11 @@ static const uint32_t DEFAULT_PARTS = ((1u << P_COUNT) - 1) & ~((1u << P_KEY) | 
 // password). Never saved; skipped on a restore, also in a file that has them
 // empty -- an empty "set lock.pin" takes the screen lock off. (SettingsCli.h
 // XK_PIN, XW_ADD; tools/solo/config.py and the configurator skip the same.)
-static const char* const WRITE_ONLY[] = { "lock.pin", "wifi.add" };
+#if FEAT_KID_MODE
+static const char* const WRITE_ONLY[] = { "lock.pin", "lock.kid", "wifi.add" };
+#else
+static const char* const WRITE_ONLY[] = { "lock.pin", "lock.kid", "lock.kid.channel", "wifi.add" };
+#endif
 inline bool writeOnly(const char* key) {
   for (const char* k : WRITE_ONLY) if (!strcmp(k, key)) return true;
   return false;

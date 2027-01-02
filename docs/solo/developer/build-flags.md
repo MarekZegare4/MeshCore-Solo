@@ -175,6 +175,7 @@ The GAT562 30S uses the vendor-measured 869 MHz curve from
 | `EXTRAFS=1` | nRF52: the second filesystem, on a part of the chip's own flash unless `QSPIFLASH` puts it outside. |
 | `OTA_ASSET_SUFFIX='"…"'` | Wio Tracker L2: the end of the release file Settings > Firmware update takes. |
 | `GDFU_PROXY` | [GDFU proxy](https://github.com/MarekZegare4/MeshCore-Solo/pull/79): Tools and remote admin forward a firmware update to a node over the radio (`src/helpers/gdfu/`). Off in the releases. |
+| `FEAT_KID_MODE=1` | [Kid mode](../lock.md#kid-mode) (`ui-core/KidMode.h`): restricts on-device use to one chosen channel with read-only Settings and tools until unlocked with the screen PIN. On by default; set `-D FEAT_KID_MODE=0` to compile it out completely. |
 | `SOLO_TCXO_DELAY_US=<µs>` | The SX1262's TCXO start-up allowance on each wake, default 1600 (RadioLib's own is 5000). A board whose radio receives nothing, or fails to start, with a TCXO slower than that sets 5000. See [RX power save](./rx-power-save.md#tcxo-start-up). |
 | `MESHCORE_VERSION='"x.y"'` | The upstream MeshCore release Solo is based on, shown on the splash screen and in Diagnostics. Set once for every solo build, in `[solo]` of the root `platformio.ini`; changed with each upstream merge. |
 

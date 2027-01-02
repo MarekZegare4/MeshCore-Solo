@@ -10,16 +10,25 @@ static lv_obj_t* s_kb_alt_dd = nullptr;
 
 static void onKeyboardAlphabet(lv_event_t* e) {
   (void)e;
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   s_ui->setKeyboardAlphabets(choiceSelected(s_kb_main_dd), choiceSelected(s_kb_alt_dd));
 }
 
 static void onKeyboardType(lv_event_t* e) {   // a keyboard up later is of the new one
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   NodePrefs* p = the_mesh.getNodePrefs();
   p->keyboard_type = (uint8_t)choiceSelected((lv_obj_t*)lv_event_get_target(e));
   prefsSave();
 }
 
 static void onGpsSwitch(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   s_ui->setGps(lv_obj_has_state((lv_obj_t*)lv_event_get_target(e), LV_STATE_CHECKED));
 }
 
@@ -28,6 +37,9 @@ static void onGpsSwitch(lv_event_t* e) {
 // Settings > Display: ui-new's Message alert as a switch -- the banner, or
 // none (Normal / Off; the L2 has no corner for Compact's envelope).
 static void onMsgBannerSwitch(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   s_ui->setMsgBanner(lv_obj_has_state((lv_obj_t*)lv_event_get_target(e), LV_STATE_CHECKED));
 }
 void UITask::msgBannerRow(lv_obj_t* card) {
@@ -40,10 +52,16 @@ void UITask::setMsgBanner(bool on) {
 }
 
 static void onSchemaSwitch(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   s_ui->setSchemaValue((int)(uintptr_t)lv_event_get_user_data(e),
                        lv_obj_has_state((lv_obj_t*)lv_event_get_target(e), LV_STATE_CHECKED) ? 1 : 0);
 }
 static void onSchemaDropdown(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   s_ui->setSchemaValue((int)(uintptr_t)lv_event_get_user_data(e),
                        choiceSelected((lv_obj_t*)lv_event_get_target(e)));
 }
@@ -54,10 +72,17 @@ static void onOpenSchemaPage(lv_event_t* e) {
 static void onPruneContacts(lv_event_t* e) { (void)e; s_ui->pruneContacts(); }
 static void onOpenQuickMsgs(lv_event_t* e);
 static void onPinSetup(lv_event_t* e);   // DeviceScreen.h
+#if FEAT_KID_MODE
+static void onKidChannel(lv_event_t* e);
+static void onKidModeRow(lv_event_t* e);
+#endif
 static void onBattCurve(lv_event_t* e) { (void)e; s_ui->showBattCurve(); }
 static void onOpenOta(lv_event_t* e);    // OtaScreen.h
 static void bluetoothRow(lv_obj_t* body);
 static void onVolumeSlider(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   s_ui->setSoundVolume((int)lv_slider_get_value((lv_obj_t*)lv_event_get_target(e)));
 }
 
@@ -77,6 +102,9 @@ void UITask::showSchemaSettings(int page) {
 
 // Contacts > prune now: first tap shows how many, the second (within 3 s) removes them.
 void UITask::pruneContacts() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   int n = the_mesh.countStaleContacts();
   if (n == 0) {
     showToast(_prefs && _prefs->contact_expiry_idx == 0 ? TR("Contact expiry is off") : TR("No inactive contacts"));
@@ -111,6 +139,9 @@ static void brightApply(lv_timer_t* t) {   // once, BRIGHT_MS after a change
   if (s_bright_want >= 0) s_ui->setBrightnessPct((uint8_t)s_bright_want, false);
 }
 static void onBrightnessSlider(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   lv_obj_t* sl = (lv_obj_t*)lv_event_get_target(e);
   s_bright_want = lv_slider_get_value(sl);
   if (lv_event_get_code(e) == LV_EVENT_RELEASED) {
@@ -136,6 +167,9 @@ void UITask::setBrightnessPct(uint8_t pct, bool save) {
 
 // Every screen is built in the theme's colours: a new one starts afresh.
 static void onThemeChoice(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   const bool light = choiceSelected((lv_obj_t*)lv_event_get_target(e)) == 1;
   if (light == theme::s_light) return;
   lvport::saveLight(light);
@@ -143,6 +177,9 @@ static void onThemeChoice(lv_event_t* e) {
 }
 
 static void onTapWake(lv_event_t* e) {
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
   s_ui->setTapWake(lv_obj_has_state((lv_obj_t*)lv_event_get_target(e), LV_STATE_CHECKED));
 }
 
@@ -220,9 +257,17 @@ void UITask::buildSchemaSettings() {
   lv_obj_t* body = newScreen(title, true);
   _prune_lbl = nullptr;
   switch (_settings_page) {
-    case PG_KEYBOARD: buildKeyboardPage(body); return;
+    case PG_KEYBOARD: buildKeyboardPage(body);
+#if FEAT_KID_MODE
+      kidLockUi(body);
+#endif
+      return;
     case PG_ABOUT:    buildAboutPage(body); return;
-    case PG_COVERAGE: buildCoveragePage(body); return;
+    case PG_COVERAGE: buildCoveragePage(body);
+#if FEAT_KID_MODE
+      kidLockUi(body);
+#endif
+      return;
     case PG_DISPLAY: {
       lv_obj_t* g = group(body, TR("SCREEN"));
       schemaRow(g, SETTING(display_brightness));
@@ -234,10 +279,25 @@ void UITask::buildSchemaSettings() {
       g = group(body, TR("LOCK"));
       schemaRow(g, SETTING(auto_lock));
       listRow(g, TR("Screen PIN"), pinSet() ? TR("On  -  asked when the screen wakes") : TR("Off"), onPinSetup, NULL);
+#if FEAT_KID_MODE
+      lv_obj_t* kid_row = nullptr;
+      {
+        char ch_sub[40];
+        const uint8_t kc = the_mesh.kidAllowedChannel();
+        ChannelDetails cd;
+        if (kc != NodePrefs::NO_CHANNEL && the_mesh.getChannel(kc, cd) && cd.name[0]) textfit::copy(ch_sub, sizeof(ch_sub), cd.name);
+        else textfit::copy(ch_sub, sizeof(ch_sub), TR("(none)"));
+        listRow(g, TR("Kid channel"), ch_sub, onKidChannel, NULL);
+        kid_row = listRow(g, TR("Kid mode"), kidModeActive() ? TR("On  -  PIN to unlock") : TR("Off"), onKidModeRow, NULL);
+      }
+#endif
       g = group(body, TR("LOOK"));
       choiceRow(g, TR("Theme"), TR("Changing it restarts the device"), TR("Dark\nLight"), theme::s_light ? 1 : 0, onThemeChoice);
       accentRow(g);   // DeviceScreen.h
       schemaRow(g, SETTING(signal_show));
+#if FEAT_KID_MODE
+      kidLockUi(body, kid_row);
+#endif
       return;
     }
     case PG_POWER: {   // one group: the page title says it (the GPS's power saving is under GPS > Options)
@@ -245,11 +305,12 @@ void UITask::buildSchemaSettings() {
       schemaRow(g, SETTING(batt_display_mode));
       schemaRow(g, SETTING(low_batt_mv));
       static const char* SRC[] = { TRN("Built in"), TRN("Set by hand"), TRN("Learned") };
-      listRow(g, TR("Battery curve"), i18n::tr(SRC[_prefs ? battlearn::source(_prefs->batt_curve_mv, _prefs->batt_curve_src) : 0]),
+      lv_obj_t* bc = listRow(g, TR("Battery curve"), i18n::tr(SRC[_prefs ? battlearn::source(_prefs->batt_curve_mv, _prefs->batt_curve_src) : 0]),
               onBattCurve, NULL);
 #if BATT_LEARN
       schemaRow(g, SETTING(batt_learn));
 #endif
+      kidLockUi(body, bc);
       return;
     }
     case PG_TIME: {
@@ -262,6 +323,9 @@ void UITask::buildSchemaSettings() {
         }
         for (int i = 0; i < settings::COUNT; i++) if (settings::ALL[i].section == sec) schemaRow(g, i);
       }
+#if FEAT_KID_MODE
+      kidLockUi(body);
+#endif
       return;
     }
   }
@@ -289,6 +353,9 @@ void UITask::ownPositionText(char* sub, size_t n) {
 }
 
 void UITask::ownPositionPopup() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (_core->gpsEnabled()) { showToast(TR("The GPS sets your position while it's on"), 2500); return; }
   int32_t lat, lon;
   bool have = _core->fixedPosition(lat, lon);
@@ -349,6 +416,9 @@ void UITask::ownPositionDone(bool ok) {
 }
 
 void UITask::blePinPopup() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!_prefs) return;
   char cur[8] = "";
   if (_prefs->ble_pin) snprintf(cur, sizeof(cur), "%06lu", (unsigned long)_prefs->ble_pin);
@@ -389,6 +459,9 @@ void UITask::clockText(char* b, size_t n) {
 }
 
 void UITask::clockSetPopup() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   struct tm t;
   if (!_core->localNow(t)) { memset(&t, 0, sizeof(t)); t.tm_year = 126; t.tm_mday = 1; t.tm_hour = 12; }   // unset: 2026-01-01 12:00
   int y = t.tm_year + 1900 - 2024;
@@ -451,6 +524,9 @@ void UITask::clockSetApply() {
 }
 
 void UITask::factoryResetStep(int stage) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (stage == 1)
     confirmBody(navPopupPanel(TR("Factory reset?"), false),
                 TR("Erases contacts, channels, messages, settings and this node's keys. The SD card is left as it is."),
@@ -503,9 +579,16 @@ bool UITask::cliCommand(const char* command, char* reply, int n) {
 #if HAS_SDR
   if (iqCommand(command, reply, n)) return true;   // UsbRxScreen.h
 #endif
+#if FEAT_KID_MODE
+  const bool was_kid = kidModeActive();
+#endif
   if (!settingscli::handle(*_core, command, reply, n)) return false;
   // The open page shows the new value; a read ("get", "keys") changes nothing.
+#if FEAT_KID_MODE
+  if (_screen == SCR_SETTINGS_NAV && !strncmp(command, "set ", 4) && was_kid == kidModeActive()) rebuildSchemaSettings();
+#else
   if (_screen == SCR_SETTINGS_NAV && !strncmp(command, "set ", 4)) rebuildSchemaSettings();
+#endif
   return true;
 }
 
@@ -519,6 +602,9 @@ void UITask::schemaExtras(int page) {
     textfit::fmt(sub, sizeof(sub), TR("%d of %d set  -  sent with one press"), msgtext::quickUsed(_prefs), msgtext::QUICK_COUNT);
     if (lv_obj_t* m = s_sec_card[settings::SEC_MESSAGES]) listRow(m, TR("Quick messages"), sub, onOpenQuickMsgs, NULL);
   }
+#if FEAT_KID_MODE
+  kidLockUi(_body);
+#endif
 }
 
 // Settings > Keyboard: the two scripts the keyboard switches between.
@@ -667,6 +753,9 @@ void UITask::schemaSection(int i) {
       continue;   // the node types count only with "By type"
     schemaRow(card, k);
   }
+#if FEAT_KID_MODE
+  kidLockUi(card);
+#endif
 }
 
 // One schema setting as a row of `card`: a switch, a choice, or (brightness,
@@ -705,6 +794,9 @@ void UITask::schemaRow(lv_obj_t* card, int i) {
 }
 
 void UITask::setSchemaValue(int idx, int v) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!_prefs || idx < 0 || idx >= settings::COUNT) return;
   const settings::Setting& st = settings::ALL[idx];
   settings::set(*_prefs, st, (uint8_t)v);
@@ -791,15 +883,28 @@ void UITask::settingsGroup(int i) {
       snprintf(sub, sizeof(sub), "%s  -  %.3f MHz, %d dBm", pn, _prefs->freq, _prefs->tx_power_dbm);
       listRow(g, i18n::Join(UI_SYMBOL_RADIO "  ", TR("Radio")), sub, onOpenRadio, NULL);
     }
+#if FEAT_KID_MODE
+    kidLockUi(g);
+#endif
     break;
 
   case 1:   // the switch turns each on / off, the row opens its details
     g = group(body, TR("CONNECTIONS"));
     bluetoothRow(g);
     wifiRow(g);
-    if (_core->gpsAvailable())
-      switchRowOpens(switchRow(g, i18n::Join(LV_SYMBOL_GPS "  ", TR("GPS")), TR("Press for satellites and options"), _core->gpsEnabled(), onGpsSwitch),
-                     onOpenGpsFromSettings);
+    if (_core->gpsAvailable()) {
+      lv_obj_t* gps_sw = switchRow(g, i18n::Join(LV_SYMBOL_GPS "  ", TR("GPS")), TR("Press for satellites and options"), _core->gpsEnabled(), onGpsSwitch);
+      switchRowOpens(gps_sw, onOpenGpsFromSettings);
+#if FEAT_KID_MODE
+      if (kidModeActive()) {
+        kidLockUi(g, lv_obj_get_parent(gps_sw));
+        lv_obj_add_state(gps_sw, LV_STATE_DISABLED);
+        lv_obj_set_clickable(gps_sw, false);
+      }
+    } else {
+      kidLockUi(g);
+#endif
+    }
     break;
 
   case 2:
@@ -838,7 +943,10 @@ void UITask::settingsGroup(int i) {
       listRow(g, i18n::Join(UI_SYMBOL_HORN "  ", TR("Adverts & privacy")), TR("Auto-advert, position, telemetry"),
               onOpenSchemaPage, (void*)(uintptr_t)settings::PG_PRIVACY);
     }
-    listRow(g, i18n::Join(LV_SYMBOL_SD_CARD "  ", TR("Storage")), TR("SD card, message history"), onOpenStorage, NULL);
+    {
+      lv_obj_t* st_row = listRow(g, i18n::Join(LV_SYMBOL_SD_CARD "  ", TR("Storage")), TR("SD card, message history"), onOpenStorage, NULL);
+      if (kidModeActive()) kidDisableRow(st_row);
+    }
     if (_prefs) listRow(g, i18n::Join(UI_SYMBOL_BARS "  ", TR("Coverage map")), _prefs->cov_on ? TR("Recording for MatterMap") : TR("Off  -  help map the mesh (MatterMap)"),
                         onOpenSchemaPage, (void*)(uintptr_t)PG_COVERAGE);
     break;
@@ -849,7 +957,10 @@ void UITask::settingsGroup(int i) {
 #if FEAT_SD_BACKUP
     listRow(g, i18n::Join(LV_SYMBOL_SAVE "  ", TR("Backup")), TR("The whole device to the SD card, and back"), onOpenBackup, NULL);
 #endif
-    listRow(g, i18n::Join(UI_SYMBOL_INFO "  ", TR("About")), TR("Node, your contact QR, manual, credits"), onOpenSchemaPage, (void*)(uintptr_t)PG_ABOUT);
+    {
+      lv_obj_t* ab_row = listRow(g, i18n::Join(UI_SYMBOL_INFO "  ", TR("About")), TR("Node, your contact QR, manual, credits"), onOpenSchemaPage, (void*)(uintptr_t)PG_ABOUT);
+      kidLockUi(g, ab_row);
+    }
     break;
 
   case 5:
@@ -857,6 +968,9 @@ void UITask::settingsGroup(int i) {
     actionRow(g, i18n::Join(LV_SYMBOL_REFRESH "  ", TR("Restart")), onPowerRow, (void*)(uintptr_t)1);
     actionRow(g, i18n::Join(LV_SYMBOL_POWER "  ", TR("Power off")), onPowerRow, (void*)(uintptr_t)0, theme::FAIL);
     actionRow(g, i18n::Join(LV_SYMBOL_TRASH "  ", TR("Factory reset")), onFactoryReset, (void*)(uintptr_t)1, theme::FAIL);
+#if FEAT_KID_MODE
+    kidLockUi(g);
+#endif
     break;
   }
 }

@@ -283,6 +283,9 @@ static void onGalleryViewTouch(lv_event_t* e) {
 }
 
 void UITask::showGallery() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_GALLERY;
   gallery::s_page = 0;
   gallery::s_listed = false;
@@ -301,6 +304,9 @@ void UITask::galleryPage(int page) {
 }
 
 void UITask::buildGallery() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   using namespace gallery;
   lv_obj_t* body = newScreen(TR("Gallery"), true);
   lv_obj_set_style_pad_row(body, 4, 0);
@@ -542,7 +548,7 @@ void UITask::galleryCloseView() {
   detachView();
   lvport::deleteLater(v);   // may be closing from its own button; onViewDeleted frees the picture
   // Back on the page the one looked at last is on.
-  if (s_changed || s_cur / PAGE != s_page) { s_page = s_cur / PAGE; buildGallery(); }
+  if (s_changed || s_cur / PAGE != s_page) { s_page = s_cur / PAGE; if (!kidModeActive()) buildGallery(); }
 }
 
 void UITask::galleryBack() {

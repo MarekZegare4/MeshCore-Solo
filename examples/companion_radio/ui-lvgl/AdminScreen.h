@@ -75,6 +75,9 @@ static uint16_t* s_pick_raw = psramBuf<uint16_t>(PICK_MAX);   // their raw table
 // Home > Admin: every repeater and room server, favourites first (ui-new's
 // Tools > Admin picker); the session is the same as from node detail.
 void UITask::showAdminPick() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_ADMIN_PICK;
   buildAdminPick();
 }
@@ -125,6 +128,9 @@ void UITask::adminPick(int row) {
 
 // Node detail > Admin.
 void UITask::openAdmin(const uint8_t* pub_key) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   ContactInfo ci;
   if (!MessageHistory::contactByPrefix(pub_key, ci)) return;
   _core->admin.start(ci);

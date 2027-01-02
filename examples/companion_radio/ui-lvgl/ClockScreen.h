@@ -354,7 +354,13 @@ static lv_obj_t* colon(lv_obj_t* parent) { return label(parent, ":", THEME_FONT_
 
 static void onOpenClock(lv_event_t* e)   { (void)e; s_ui->showClock(); }
 static void onSunStep(lv_event_t* e) { s_ui->sunStep((int)(intptr_t)lv_event_get_user_data(e)); }
-static void onClockTab(lv_event_t* e)    { s_ui->clockTab((int)lv_buttonmatrix_get_selected_button((lv_obj_t*)lv_event_get_target(e))); }
+static void onClockTab(lv_event_t* e) {
+  int idx = (int)lv_buttonmatrix_get_selected_button((lv_obj_t*)lv_event_get_target(e));
+#if FEAT_KID_MODE
+  if (s_ui->kidModeActive()) idx += clockview::TAB_STOPWATCH;
+#endif
+  s_ui->clockTab(idx);
+}
 static void onClockAct(lv_event_t* e)    { s_ui->clockAction((uint8_t)(uintptr_t)lv_event_get_user_data(e)); }
 static void onRingDismiss(lv_event_t* e) { (void)e; s_ui->dismissRing(); }
 
@@ -402,6 +408,9 @@ void UITask::showClock() {
 }
 
 void UITask::clockTab(int tab) {
+#if FEAT_KID_MODE
+  if (kidModeActive() && tab < clockview::TAB_STOPWATCH) return;
+#endif
   if (tab < 0 || tab >= clockview::TAB_COUNT) return;
   clockview::s_tab = (uint8_t)tab;
   clockview::s_sun_off = 0;
@@ -410,12 +419,28 @@ void UITask::clockTab(int tab) {
 
 void UITask::buildClock() {
   using namespace clockview;
+#if FEAT_KID_MODE
+  const bool kid = kidModeActive();
+  if (kid && s_tab < TAB_STOPWATCH) s_tab = TAB_STOPWATCH;
+#endif
   lv_obj_t* body = newScreen(TR("Clock"), true);
   lv_obj_set_style_pad_row(body, 6, 0);
   lv_obj_set_scrollable(body, false);
   s_big = s_left = s_go_lbl = s_alarm_sw = s_alarm_pick = s_cal = s_sky = nullptr;
 
   // Tabs
+#if FEAT_KID_MODE
+  static const char* TABS_KID[] = { TRN("Stopwatch"), TRN("Calendar"), TRN("Daylight"), "" };
+  static const char* TABS[TAB_COUNT + 1] = { TRN("Alarm"), TRN("Timer"), TRN("Stopwatch"), TRN("Calendar"), TRN("Daylight"), "" };
+  const char** tmap = kid ? TABS_KID : TABS;
+  const int tcnt = kid ? (TAB_COUNT - TAB_STOPWATCH) : TAB_COUNT;
+  lv_obj_t* tabs = pageTabs(body, tmap, kid ? (s_tab - TAB_STOPWATCH) : s_tab, onClockTab);
+  for (int i = 0; i < tcnt && !keysUi(); i++) {   // five in the width: each as wide as its word
+    lv_point_t sz;
+    lv_text_get_size(&sz, i18n::tr(tmap[i]), THEME_FONT_SMALL, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    lv_buttonmatrix_set_button_width(tabs, i, 1 + (sz.x + 12) / 10);
+  }
+#else
   static const char* TABS[TAB_COUNT + 1] = { TRN("Alarm"), TRN("Timer"), TRN("Stopwatch"), TRN("Calendar"), TRN("Daylight"), "" };
   lv_obj_t* tabs = pageTabs(body, TABS, s_tab, onClockTab);
   for (int i = 0; i < TAB_COUNT && !keysUi(); i++) {   // five in the width: each as wide as its word
@@ -423,6 +448,7 @@ void UITask::buildClock() {
     lv_text_get_size(&sz, i18n::tr(TABS[i]), THEME_FONT_SMALL, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     lv_buttonmatrix_set_button_width(tabs, i, 1 + (sz.x + 12) / 10);
   }
+#endif
 
   if (s_tab == TAB_ALARM) {
     const NodePrefs::Alarm& a = _prefs->alarms[s_alarm];
@@ -730,6 +756,9 @@ void UITask::refreshClock() {
 void UITask::clockAction(uint8_t act) {
   using namespace clockview;
   if (s_tab == TAB_TIMER) {
+#if FEAT_KID_MODE
+    if (kidModeActive()) return;
+#endif
     if (_core->clock.isTimerRunning()) _core->clock.stopTimer();
     else {
       uint32_t ms = ((uint32_t)s_timer_h * 3600 + s_timer_m * 60 + s_timer_s) * 1000UL;
@@ -746,11 +775,17 @@ void UITask::clockAction(uint8_t act) {
 }
 
 void UITask::pickAlarm(int i) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (i < 0 || i >= NodePrefs::ALARM_COUNT) return;
   clockview::s_alarm = (uint8_t)i;
   buildClock();
 }
 void UITask::stopSnooze() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _core->clock.cancelSnooze();
   showToast(TR("Alarm stopped"));
   buildClock();
@@ -758,6 +793,9 @@ void UITask::stopSnooze() {
 
 // which: 0 hour, 1 minute, 2 on/off, 3 repeat preset, of the alarm shown; 4 Snooze.
 void UITask::setAlarm(int which, int v) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!_prefs) return;
   NodePrefs::Alarm& a = _prefs->alarms[clockview::s_alarm];
   switch (which) {

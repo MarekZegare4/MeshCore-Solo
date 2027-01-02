@@ -653,7 +653,7 @@ void MyMesh::queueMessage(const ContactInfo &from, uint8_t txt_type, mesh::Packe
     _serial->writeFrame(frame, 1);
   }
 
-  if (_listener) {
+  if (_listener && !kidModeActive()) {
     // Queue size first: the UI caps its room-unread count against it when the
     // message itself arrives (upstream sends it after; order is harmless there).
     _listener->onQueueSizeChanged(offline_queue_len);
@@ -819,7 +819,11 @@ bool MyMesh::isOpenChannel(const ChannelDetails& ch) const {
 // Off, it's a message like any other.
 void MyMesh::noteSos(const uint8_t* pub_key, const char* name, const char* body, bool verified, bool known, bool fresh) {
   int32_t lat, lon;
-  if (!_listener || _prefs.sos_receive == NodePrefs::SOS_RX_OFF) return;
+  if (!_listener || _prefs.sos_receive == NodePrefs::SOS_RX_OFF
+#if FEAT_KID_MODE
+      || kidModeActive()
+#endif
+  ) return;
   const bool ring = fresh && (known || _prefs.sos_receive == NodePrefs::SOS_RX_ALL);
   if (geo::parseSos(body, lat, lon)) _listener->onSosPosition(pub_key, name, lat, lon, verified, ring);
   else if (geo::isSos(body)) _listener->onSosNoPosition(name, ring);
@@ -843,6 +847,9 @@ void MyMesh::onMessageRecv(const ContactInfo &from, mesh::Packet *pkt, uint32_t 
   // is the number of repeaters traversed — the same value the mesh uses for flood
   // retransmit priority. 0 = heard directly. (Raw path_len is a size/count
   // bitfield for transport packets, so it must not be used directly.)
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   uint8_t hops = pkt ? pkt->getPathHashCount() : 0;
   setBotInbound(pkt, &from);
   if (!tryBotCommand(from, text, hops))  // commands take priority; fall through to trigger reply
@@ -859,7 +866,7 @@ void MyMesh::onCommandDataRecv(const ContactInfo &from, mesh::Packet *pkt, uint3
   // terminal), also hand the reply straight to the UI -- queueMessage() above
   // never displays TXT_TYPE_CLI_DATA on-device (see should_display), since that
   // path also serves the app's terminal, which must keep working unaffected.
-  if (_listener && ui_pending_admin_reply && memcmp(&ui_pending_admin_reply, from.id.pub_key, 4) == 0 &&
+  if (_listener && !kidModeActive() && ui_pending_admin_reply && memcmp(&ui_pending_admin_reply, from.id.pub_key, 4) == 0 &&
       tag == (_admin_tagged ? _admin_tag : 0)) {
     ui_pending_admin_reply = 0;
     _listener->onAdminReply(from.id.pub_key, text);
@@ -912,7 +919,11 @@ void MyMesh::onSignedMessageRecv(const ContactInfo &from, mesh::Packet *pkt, uin
   // behind the room's makes every post look new, which keeps today's behaviour.
   uint32_t now = getRTCClock()->getCurrentTime();
   bool replayed = now > sender_timestamp && now - sender_timestamp > BOT_ROOM_MAX_AGE_SECS;
-  if (from.type == ADV_TYPE_ROOM && !replayed) {
+  if (from.type == ADV_TYPE_ROOM && !replayed
+#if FEAT_KID_MODE
+      && !kidModeActive()
+#endif
+  ) {
     uint8_t hops = pkt ? pkt->getPathHashCount() : 0;
     setBotInbound(pkt, sender_prefix ? lookupContactByPubKey(sender_prefix, 4) : nullptr);
     if (!tryBotRoomCommand(from, sender_prefix, text, hops))  // commands take priority
@@ -962,7 +973,7 @@ void MyMesh::onChannelMessageRecv(const mesh::GroupChannel &channel, mesh::Packe
     frame[0] = PUSH_CODE_MSG_WAITING; // send push 'tickle'
     _serial->writeFrame(frame, 1);
   }
-  if (_listener) {
+  if (_listener && kidChannelAllowed(channel_idx)) {
     ChannelDetails channel_details;
     if (!getChannel(channel_idx, channel_details)) {
       strcpy(channel_details.name, "Unknown");
@@ -990,6 +1001,9 @@ void MyMesh::onChannelMessageRecv(const mesh::GroupChannel &channel, mesh::Packe
   }
 
   // hop count for !hops (see onMessageRecv); not the wire path_len above.
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   uint8_t ch_hops = pkt->getPathHashCount();
   if (botChSlotFor(channel_idx) >= 0) {   // a bot's channel: who's asking
     char sender[32];
@@ -1039,7 +1053,7 @@ void MyMesh::onChannelDataRecv(const mesh::GroupChannel &channel, mesh::Packet *
     frame[0] = PUSH_CODE_MSG_WAITING; // send push 'tickle'
     _serial->writeFrame(frame, 1);
   }
-  if (_listener) {
+  if (_listener && kidChannelAllowed(channel_idx)) {
     _listener->onChannelDataRecv(pkt, channel, data_type, data, data_len);
   }
 }
@@ -1102,7 +1116,7 @@ void MyMesh::onContactResponse(const ContactInfo &contact, const uint8_t *data, 
   // are known only by whose answer it is, and would take this one.
   if (_ui_request && len > 4 && tag == _ui_request && memcmp(_ui_request_key, contact.id.pub_key, sizeof(_ui_request_key)) == 0) {
     _ui_request = 0;
-    if (_answer_cb) _answer_cb(&data[4], len - 4);
+    if (_answer_cb && !kidModeActive()) _answer_cb(&data[4], len - 4);
     return;
   }
   // One the app's frame has no room for (8 bytes go before it): it could not
@@ -1152,6 +1166,7 @@ void MyMesh::onContactResponse(const ContactInfo &contact, const uint8_t *data, 
     _serial->writeFrame(out_frame, i);
   } else if (ui_pending_login && memcmp(&ui_pending_login, contact.id.pub_key, 4) == 0) { // check for on-device UI login response
     ui_pending_login = 0;
+    if (kidModeActive()) return;
 
     bool success;
     uint8_t permissions = 0;
@@ -1717,6 +1732,9 @@ MyMesh::MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMe
   _prefs.client_repeat = 0;
   // 0 dB is a real threshold, so "off" is its own sentinel.
   _prefs.repeat_min_snr = NodePrefs::REPEAT_SNR_DISABLED;
+#if FEAT_KID_MODE
+  _prefs.kid_channel_idx = NodePrefs::NO_CHANNEL;
+#endif
 #if defined(USE_SX1262) || defined(USE_SX1268)
 #ifdef SX126X_RX_BOOSTED_GAIN
   _prefs.rx_boosted_gain = SX126X_RX_BOOSTED_GAIN;
@@ -1827,6 +1845,9 @@ void MyMesh::begin() {
     ChannelDetails ch;
     if (!getChannel(*idx, ch) || !ch.name[0]) *idx = NodePrefs::NO_CHANNEL;
   }
+#if FEAT_KID_MODE
+  if (!kidChannelValid()) setKidChannel(-1);
+#endif
 
   applyRadioPrefs();
   board.attachDynamicPrefs(_prefs.getCustom());   // the board's own settings (FEM gains): read now, set by its CLI
@@ -1897,17 +1918,103 @@ static bool isAllZero(const uint8_t* buf, size_t n) {
   return true;
 }
 
+#if FEAT_KID_MODE
+bool MyMesh::kidModeActive() const {
+  return kidmode::active(&_prefs);
+}
+
+uint8_t MyMesh::kidAllowedChannel(ChannelDetails* out) const {
+  const uint8_t idx = kidmode::allowedChannel(&_prefs, true);
+  if (idx == NodePrefs::NO_CHANNEL) return NodePrefs::NO_CHANNEL;
+  ChannelDetails tmp;
+  ChannelDetails& ch = out ? *out : tmp;
+  if (!const_cast<MyMesh*>(this)->getChannel(idx, ch) || !ch.name[0] ||
+      !kidmode::secretMatches(&_prefs, ch.channel.secret))
+    return NodePrefs::NO_CHANNEL;
+  return idx;
+}
+
+bool MyMesh::kidChannelAllowed(int idx) const {
+  return kidmode::channelAllowed(&_prefs, idx, _prefs.kid_mode && kidAllowedChannel() != NodePrefs::NO_CHANNEL);
+}
+
+bool MyMesh::setKidChannel(int slot) {
+  if (slot < 0) {
+    _prefs.kid_channel_idx = NodePrefs::NO_CHANNEL;
+    _prefs.kid_channel_hash = 0;
+    return true;
+  }
+  if (slot >= MAX_GROUP_CHANNELS) return false;
+  ChannelDetails ch;
+  if (!getChannel(slot, ch) || !ch.name[0]) return false;
+  const uint32_t h = kidmode::secretHash(ch.channel.secret);
+  if (h == 0) return false;
+  _prefs.kid_channel_idx = (uint8_t)slot;
+  _prefs.kid_channel_hash = h;
+  return true;
+}
+
+void MyMesh::kidTeardown() {
+  ContactInfo c;
+  for (int idx = 0; getContactByIdx(idx, c); idx++) {
+    stopConnection(c.id.pub_key);
+  }
+  if (_loc_fix.active) {
+    _loc_fix.active = false;
+    if (_listener) _listener->botHoldGPS(false);
+  }
+  resetPendingBotActions();
+  ui_pending_login = 0;
+  ui_pending_admin_reply = 0;
+  cancelPathDiscovery();
+  _ui_request = 0;
+  _answer_cb = nullptr;
+  _pending_node_discover_tag = 0;
+  _pending_node_discover_until = 0;
+  memset(_ping_results, 0, sizeof(_ping_results));
+  _ping_callback = nullptr;
+}
+#endif
+
 // Shared by the BLE/USB CMD_SET_CHANNEL handler below and the on-device
 // Channels add/edit/delete UI (ChannelsView) -- one place computing "was this
 // a delete" so the two callers can't drift on the cleanup step.
 bool MyMesh::setChannelLocal(uint8_t idx, const ChannelDetails& ch) {
+#if FEAT_KID_MODE
+  ChannelDetails prev;
+  const bool had_prev = getChannel(idx, prev) && !isAllZero(prev.channel.secret, sizeof(prev.channel.secret));
+  const uint32_t new_h = kidmode::secretHash(ch.channel.secret);
+  const bool deleted = new_h == 0;
+  const bool secret_changed = had_prev && !deleted &&
+      memcmp(prev.channel.secret, ch.channel.secret, sizeof(prev.channel.secret)) != 0;
+  if (had_prev) kidmode::scrub(&prev.channel, sizeof(prev.channel));
+#endif
   if (!setChannel(idx, ch)) return false;
   saveChannels();
   // An all-zero secret is this codebase's "empty slot" sentinel (same check
   // loadChannels()/saveChannels() use) -- drop anything that referenced it by
   // index, the same way onContactRemoved() does for contacts.
+#if FEAT_KID_MODE
+  if (deleted) {
+    if (!_listener && idx == _prefs.kid_channel_idx) {
+      setKidChannel(-1);
+      savePrefs();
+    }
+    if (_listener) _listener->onChannelRemoved(idx);
+  } else {
+    bool kid_overwritten = false;
+    if (idx == _prefs.kid_channel_idx && (secret_changed || !ch.name[0] || new_h != _prefs.kid_channel_hash)) {
+      setKidChannel(-1);
+      savePrefs();
+      kid_overwritten = kidModeActive();
+    }
+    if (_listener && (secret_changed || kid_overwritten))
+      _listener->onChannelReplaced(idx, secret_changed, kid_overwritten);
+  }
+#else
   if (_listener && isAllZero(ch.channel.secret, sizeof(ch.channel.secret)))
     _listener->onChannelRemoved(idx);
+#endif
   return true;
 }
 
@@ -2045,7 +2152,11 @@ void MyMesh::handleCmdFrame(size_t len) {
         // uses); resends stays 0 -- the app already owns its own resend/retry
         // decision, so this only drives the on-screen status, never a second,
         // independent auto-resend from the device itself.
-        if (_listener && txt_type == TXT_TYPE_PLAIN) {
+        if (_listener && txt_type == TXT_TYPE_PLAIN
+#if FEAT_KID_MODE
+            && !kidModeActive()
+#endif
+        ) {
           uint32_t ack_deadline_ms = expected_ack ? (millis() + est_timeout + 4000) : 0;
           _listener->addDMMsg(recipient->id.pub_key, true, text, msg_timestamp, expected_ack, ack_deadline_ms, 0);
         }

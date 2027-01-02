@@ -1,6 +1,7 @@
 // How many bytes the settings' fields take without the padding between them
 // (test_companion_prefs_json.cpp). A second NodePrefs, packed, in a namespace of
 // its own; what NodePrefs.h includes comes first, as it is.
+#include "../../examples/companion_radio/Features.h"
 #include "../../examples/companion_radio/i18n/I18n.h"   // TRN: these labels are translated where they are shown
 #include <cstdint>
 #include <type_traits>

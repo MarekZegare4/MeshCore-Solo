@@ -723,6 +723,9 @@ bool MyMesh::isLocFixReady(LocationProvider* loc) {
 
 void MyMesh::tickLocFix() {
   if (!_loc_fix.active) return;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
 
   LocationProvider* loc = sensors.getLocationProvider();
   bool ready = isLocFixReady(loc);

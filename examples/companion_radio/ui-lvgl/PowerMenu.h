@@ -91,6 +91,9 @@ static void powerBar(lv_obj_t* parent, const char* text, const char* note = null
 // The button held alone: let go now, nothing has happened.
 void UITask::powerSos() {
   using namespace powermenu;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (_asleep) wake();
   lv_display_trigger_activity(NULL);
   s_menu = dimOverlay(lv_layer_top());
@@ -105,6 +108,9 @@ void UITask::powerSos() {
 
 void UITask::powerMenu() {
   using namespace powermenu;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (s_menu) return;
   if (_asleep) wake();
   lv_display_trigger_activity(NULL);
@@ -144,6 +150,9 @@ void UITask::powerMenu() {
 void UITask::powerMenuPick(int tile) {
   using namespace powermenu;
   powerMenuClose();
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   switch (tile) {
     case T_OFF:     shutdown(false); break;
     case T_RESTART: shutdown(true); break;
@@ -177,7 +186,13 @@ void UITask::pollPowerButton() {
       break;
     case PowerButton::SHORT:
       if (used) break;
-      if (both) takeScreenshot();
+      if (both) {
+#if FEAT_KID_MODE
+        if (!kidModeActive()) takeScreenshot();
+#else
+        takeScreenshot();
+#endif
+      }
       else if (powerMenuOpen()) powerMenuClose();
       else if (sosViewOpen()) sosButton();
       else {
@@ -186,12 +201,18 @@ void UITask::pollPowerButton() {
       }
       break;
     case PowerButton::MENU:
+#if FEAT_KID_MODE
+      if (kidModeActive()) break;
+#endif
       if (both || powerMenuOpen() || (_core->sos.idle() && !(_prefs && _prefs->sos_enabled && SosEngine::hasTargets(_prefs)))) { powerMenu(); to_off = true; }
       else if (!_core->sos.idle() && !_core->sos.trial()) sosOpen();   // back to it
       else powerSos();
       playMelody(soundctl::MEL_TICK);   // felt
       break;
     case PowerButton::OFF:
+#if FEAT_KID_MODE
+      if (kidModeActive()) break;
+#endif
       if (to_off) shutdown(false);
       break;
     default: break;
@@ -214,4 +235,5 @@ uint32_t UITask::powerButtonNap(uint32_t ms) const { return powermenu::s_button.
 void UITask::pollPowerButton() {}
 uint32_t UITask::powerButtonNap(uint32_t ms) const { return ms; }
 bool UITask::powerMenuOpen() const { return false; }
+void UITask::powerMenuClose() {}
 #endif

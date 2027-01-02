@@ -1,4 +1,5 @@
 #pragma once
+#include "Features.h"
 #include "i18n/I18n.h"   // TRN: these labels are translated where they are shown
 #include <cstdint>
 #include <type_traits>
@@ -733,6 +734,15 @@ struct NodePrefsFields {
   // ui-new: 0 = big clock + date + unread pill, 1 = compact clock with the
   // clock fields as rows below. The L2 has its own lock screen.
   uint8_t  lock_compact;
+#if FEAT_KID_MODE
+  // Kid mode (ui-core/KidMode.h): 1 = active (when a screen PIN is also set);
+  // kid_channel_idx = allowed channel slot (NO_CHANNEL = none) [del→onChannelRemoved];
+  // kid_channel_hash = non-zero 32-bit FNV-1a of that channel's 32-byte secret
+  // (fail-closed across reboots/backups if the slot was overwritten).
+  uint8_t  kid_mode;
+  uint8_t  kid_channel_idx;
+  uint32_t kid_channel_hash;
+#endif
   // Settings > Contacts > "Channel order": how the channel lists are sorted
   // (after favourites, when those go first): 0 = as the slots are (default),
   // 1 = latest message first, 2 = by name. See chanctl::order().
@@ -1175,7 +1185,12 @@ class NodePrefs : public NodePrefsFields, public ConfigSerializer {
     s.def("on", cov_on); s.def("home_r", cov_home_r); s.def("home_lat", cov_home_lat); s.def("home_lon", cov_home_lon);
     s.def("auto", cov_auto);
   }
-  void lockSolo(Section& s) { s.hex("hash", lock_screen_password); s.hex("salt", lock_screen_password_salt); }
+  void lockSolo(Section& s) {
+    s.hex("hash", lock_screen_password); s.hex("salt", lock_screen_password_salt);
+#if FEAT_KID_MODE
+    s.def("kid", kid_mode); s.def("kid_ch", kid_channel_idx); s.def("kid_hash", kid_channel_hash);
+#endif
+  }
 #ifdef ENABLE_WIFI_INTERFACE
   void wifiKeys(Section& s) {
     s.def("ssid", wifi_ssid, sizeof(wifi_ssid));

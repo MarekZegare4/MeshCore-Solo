@@ -58,3 +58,51 @@ A Hall or reed sensor wired to a free pin (`PIN_HALL_SENSOR`, see
 [Build flags](./developer/build-flags.md)) locks and blanks the screen when a
 magnetic cover closes and unlocks it when it opens (asking for the PIN, if
 one is set).
+
+## Kid mode
+
+Kid mode restricts on-device use to one chosen family channel while keeping
+Settings and non-mutating tools readable until unlocked with the screen PIN.
+
+### Setup
+
+1. Set a PIN in **Settings > Display > Screen PIN** (or `set lock.pin <digits>`).
+2. Choose the allowed channel in **Settings > Display > Kid channel** (or
+   `set lock.kid.channel <name>`).
+3. Switch **Settings > Display > Kid mode** on (or `set lock.kid on`).
+
+### What stays available
+
+- **Messages**: opens straight into the chosen channel; Back returns to Home.
+  Other channels, direct messages, rooms, contacts, and favourites are hidden
+  and blocked.
+- **Home**: keeps the read-only Clock page (no field editing or quick panel)
+  plus the allowed views (Messages, Map, Status, Tools, and Settings on
+  OLED/e-ink; Clock, Map, and the filtered Apps page on colour screens),
+  hiding Favourites, Bluetooth, Advert, and Shutdown.
+- **Settings**: browsable read-only. The Bluetooth PIN, saved WiFi networks,
+  and coverage home zone are masked as `Locked`. Selecting
+  **Settings > Display > Kid mode** opens the parent PIN prompt to unlock Kid
+  mode (5 wrong tries pause entry for 30 seconds).
+- **Tools**: Map and Trail (pan, zoom, center only), Status / Diagnostics
+  (read-only, no noise scan or resets), Clock (Stopwatch, Calendar, Daylight;
+  Alarms and Timer are blocked), Compass (no calibration), plus GPS and Battery
+  curve read-only on colour screens.
+
+Flashlight, SOS (including physical button holds), Bluetooth/WiFi/Radio/System
+actions, USB storage popups, Backup, OTA, Receiver/2.4 GHz/Drones, and all
+settings edits are blocked while Kid mode is active.
+
+### Screen lock and parent access
+
+- While Kid mode is active, pocket lock still sleeps and wakes the screen
+  without asking for the parent PIN (the PIN unlocks Kid mode itself).
+- Removing the screen PIN turns Kid mode off.
+- Configuration backups omit `lock.kid` (restoring a backup never re-enables
+  Kid mode). `lock.kid.channel` is saved in backups and skipped when restoring
+  while Kid mode is active or onto firmware built without Kid mode.
+- Local USB and Bluetooth configurator and companion app access keep working,
+  as do telemetry, auto-advert, and remote LoRa CLI (except `lock.pin`,
+  `lock.kid`, `lock.kid.channel`, and live-view UI input commands `input`,
+  `key`, `btn`, `touch`, `tap`, `swipe`, which are always refused over remote
+  LoRa).

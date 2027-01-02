@@ -391,6 +391,9 @@ static void onOpenSpectrum(lv_event_t*) { s_ui->showSpectrum(); }
 
 void UITask::showFm() {
   using namespace fmview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!sdrRoom()) return;
   load();
   _screen = SCR_FM;
@@ -603,6 +606,9 @@ static void onPeak(lv_event_t*)      { toPeak(W); }
 
 void UITask::showSpectrum() {
   using namespace specview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!sdrRoom()) return;
   load();
   if (!s_pic.make(PLOT_H, FALL_H)) { sdrStop(); showToast(TR("Not enough memory")); return; }

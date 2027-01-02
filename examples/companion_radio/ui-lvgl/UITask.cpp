@@ -306,7 +306,11 @@ void UITask::begin(DisplayDriver* display_drv, SensorManager* sensors, NodePrefs
   applyDisplayPrefs();   // a slider percentage overrides the level main.cpp set
   { char c[24]; lvport::crashSummary(c, sizeof(c)); }   // the dump in flash read now (~45 ms), not on the first Diagnostics
   showHome();
+#if FEAT_KID_MODE
+  if (kidmode::screenUnlockNeedsPin(_prefs)) lockScreen();   // a reboot doesn't get round the PIN (pocket lock only in Kid Mode)
+#else
   if (pinSet()) lockScreen();   // a reboot doesn't get round the PIN
+#endif
   showSplash();                // over both; fades out by itself
   if (s_crash_file[0]) {
     char t[80];
@@ -319,6 +323,9 @@ MyMesh::Listener* UITask::meshListener() { return _core; }
 
 // The USER button's hold: sound on / off, out of Auto and back to it.
 void UITask::toggleMute() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
 #ifdef PIN_BUZZER
   if (!_prefs) return;
   soundctl::toggle(_prefs, _buzzer, isClientConnected());
@@ -466,6 +473,9 @@ void UITask::pollButtons() {
   // Someone is there: no more of a sound that repeats until read.
   lv_indev_t* touch = lv_indev_get_next(NULL);
   if (btn_click || btn_hold || wake_press || (touch && lv_indev_get_state(touch) == LV_INDEV_STATE_PRESSED)) userInput();
+#if FEAT_KID_MODE
+  if (kidModeActive()) { shot = false; sos_hold = false; }
+#endif
   if (sos_hold) { wake_used = true; sosButtonHeld(); }
   if (wake_press && _core->clock.isRinging()) wake_used = true;
   const bool wake_now = wake_press && _asleep && !wake_used;
@@ -479,10 +489,23 @@ void UITask::pollButtons() {
   else if (wake_now) wake();
   else if (sleep_now) sleep();
   else if (btn_hold && millis() - _ui_started_ms < 8000) {   // held in the first 8 s: CLI rescue, as on the L1
+#if FEAT_KID_MODE
+    if (!kidModeActive()) {
+      the_mesh.enterCLIRescue();
+      showToast(TR("CLI rescue on the USB serial"), 4000);
+    }
+#else
     the_mesh.enterCLIRescue();
     showToast(TR("CLI rescue on the USB serial"), 4000);
+#endif
   }
-  else if (btn_hold) mute_armed = true;
+  else if (btn_hold) {
+#if FEAT_KID_MODE
+    if (!kidModeActive()) mute_armed = true;
+#else
+    mute_armed = true;
+#endif
+  }
   else if (mute) toggleMute();
   else if (btn_click) {   // the side button doesn't wake: pockets
     if (flashlightOn()) flashlightClose();
@@ -506,6 +529,9 @@ void UITask::autoSleep() {
     // Locked, nobody's using it: the lock screen goes dark after LOCK_OFF_MS
     // even with auto-off at Never (a woken-up pocket, a boot PIN, a message).
     uint32_t aoff = autoOffMillis();
+#if FEAT_KID_MODE
+    if (kidUnlockOpen() && lv_display_get_inactive_time(NULL) > LOCK_OFF_MS) kidUnlockClose();
+#endif
     if (locked() && (aoff == 0 || aoff > LOCK_OFF_MS)) aoff = LOCK_OFF_MS;
     if (aoff > 0 && lv_display_get_inactive_time(NULL) > aoff && !_core->clock.isRinging() && !otaBusy() && !flashlightOn() && !_core->sos.counting()) sleep();
   }
@@ -598,7 +624,7 @@ void UITask::pollScreen() {
   if (_screen == SCR_MELODY && _next_clock.due(30)) {    // the playing note's highlight keeps up
     refreshMelody();
   }
-  if (_screen == SCR_THREAD && _next_thread_check.due(500)) {
+  if (_screen == SCR_THREAD && _thread_list && _next_thread_check.due(500)) {
     uint32_t sig = threadSignature();
     if (_thread_dirty || sig != _thread_sig) refreshThread();
     else if (!_next_thread_ages.waiting()) refreshThreadAges();
@@ -711,7 +737,11 @@ void UITask::sleep() {
   prefsSaveSoon(0);   // nothing to stall now
   lvport::powerSave(true, _tap_wake);
   clearPinBuffers();
+#if FEAT_KID_MODE
+  if ((_prefs && _prefs->auto_lock) || kidmode::screenUnlockNeedsPin(_prefs)) lockScreen();   // Lock screen, or a screen PIN
+#else
   if ((_prefs && _prefs->auto_lock) || pinSet()) lockScreen();   // Lock screen, or a screen PIN
+#endif
 }
 
 void UITask::wake() {
@@ -723,6 +753,9 @@ void UITask::wake() {
   refreshStatusBar();
   if (_screen == SCR_HOME) refreshHome();
   if (_screen == SCR_THREAD) { if (locked()) refreshThread(); else reopenThreadIfUnread(); }   // locked: on unlocking
+#if FEAT_KID_MODE
+  if (_map_live_defer && _screen == SCR_MAP && !locked()) mapLiveBegin();
+#endif
   if (_core->sos.acked()) sosLive();   // who answered, and what: it mustn't be missed
   lv_obj_invalidate(lv_screen_active());
   lv_refr_now(NULL);
@@ -736,6 +769,9 @@ void UITask::drainCoreEvents() {
   while (_core->events.pop(ev)) {
     switch (ev.type) {
     case UiEventType::MessageArrived:
+#if FEAT_KID_MODE
+      if (kidModeActive() && (ev.kind != UIEventType::channelMessage || !the_mesh.kidChannelAllowed(ev.idx))) break;
+#endif
       onMessageArrived(ev);
       break;
     case UiEventType::SosSent:
@@ -799,6 +835,9 @@ void UITask::drainCoreEvents() {
       playMelody(soundctl::MEL_TICK);
       break;
     case UiEventType::MessageStillUnread:
+#if FEAT_KID_MODE
+      if (kidModeActive() && (ev.kind != UIEventType::channelMessage || !the_mesh.kidChannelAllowed(ev.idx))) break;
+#endif
       notifyMessage(ev);
       break;
     case UiEventType::AdvertHeard:
@@ -914,6 +953,13 @@ static void bannerShow(const char* icon, const char* title, const char* text) {
 
 void UITask::bannerOpen() {
   if (locked()) return;   // the lock screen first
+#if FEAT_KID_MODE
+  if (kidModeActive()) {
+    if (s_banner_kind == UIEventType::channelMessage && s_banner_ch >= 0 && the_mesh.kidChannelAllowed(s_banner_ch))
+      openChannel((uint8_t)s_banner_ch);
+    return;
+  }
+#endif
   if (s_banner_kind == UIEventType::channelMessage && s_banner_ch >= 0) openChannel((uint8_t)s_banner_ch);
   else if (s_banner_kind == UIEventType::contactMessage) openDM(s_banner_key);
   else showChats();   // a room post: the list
@@ -1174,7 +1220,7 @@ void UITask::refreshStatusBar() {
     setTextColor(_hdr_time, sos || (trial && _core->sos.acked()) ? 0xFFFFFF : trial ? theme::ON_ACCENT : theme::TEXT);
   }
   if (isBluetoothEnabled()) icons[n++] = { LV_SYMBOL_BLUETOOTH, hasConnection() ? theme::ACCENT : theme::TEXT_MUTED };
-  if (lvport::wifiAllowed())   // WiFi switched on: accent while connected (map tiles, update)
+  if (!kidModeActive() && lvport::wifiAllowed())   // WiFi switched on: accent while connected (map tiles, update)
     icons[n++] = { LV_SYMBOL_WIFI, lvport::netRadio() == lvport::NET_UP ? theme::ACCENT : theme::TEXT_MUTED };
   int32_t lat, lon;
   if (_core->gpsEnabled()) {   // switched off, the module still reports its last fix as valid
@@ -1186,10 +1232,10 @@ void UITask::refreshStatusBar() {
   if (_buzzer.isQuiet()) icons[n++] = { UI_SYMBOL_MUTE, theme::TEXT_MUTED };
 #endif
   if (_prefs && _prefs->advert_auto_interval_sec > 0) icons[n++] = { UI_SYMBOL_HORN, theme::ACCENT };
-  if (_core->trail.isActive()) icons[n++] = { UI_SYMBOL_ROUTE, theme::ACCENT };
-  if (_prefs && _prefs->loc_share_enabled) icons[n++] = { UI_SYMBOL_PIN, theme::ACCENT };
+  if (!kidModeActive() && _core->trail.isActive()) icons[n++] = { UI_SYMBOL_ROUTE, theme::ACCENT };
+  if (!kidModeActive() && _prefs && _prefs->loc_share_enabled) icons[n++] = { UI_SYMBOL_PIN, theme::ACCENT };
   if (the_mesh.repeating()) icons[n++] = { LV_SYMBOL_LOOP, theme::ACCENT };
-  if (_prefs && _prefs->locator_enabled && _prefs->locator_has_target) icons[n++] = { UI_SYMBOL_FLAG, theme::ACCENT };
+  if (!kidModeActive() && _prefs && _prefs->locator_enabled && _prefs->locator_has_target) icons[n++] = { UI_SYMBOL_FLAG, theme::ACCENT };
   char sig[sizeof(_status_sig)];
   int o = 0;
   for (int i = 0; i < n && o < (int)sizeof(sig) - 12; i++) o += snprintf(sig + o, sizeof(sig) - o, "%s%lx", icons[i].sym, (unsigned long)icons[i].col);
@@ -1505,6 +1551,7 @@ int UITask::fillPending() const {
 static void mapObjsForget();   // RouteMap.h: the map's own objects, gone with its screen
 namespace gallery { static void detach(); }   // GalleryScreen.h: detach departing grid / full view before deleteLater(prev)
 static void wifiTestClear();   // WifiScreen.h: scrub pending WiFi test credentials on screen change
+static void mapAreasForget();  // MapAreas.h: area-selection objects, gone with its screen
 
 // A fresh screen below the status bar, loaded in place of the current one;
 // returns its content area (flex column). The old screen is deleted
@@ -1539,6 +1586,10 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   _map_area = _map_marks = _map_me = _map_zoom_lbl = _map_hint = _map_dl_pill = _map_center_btn = nullptr;
   mapObjsForget();
   gallery::detach();
+  mapAreasForget();
+#if FEAT_KID_MODE
+  if (_screen != SCR_MAP) _map_live_defer = false;
+#endif
   _dl_overlay = _dl_info = _dl_sub = _dl_start_lbl = _dl_job_row = _dl_job_lbl = nullptr;
   _nav_bar = _nav_title = _nav_info = _nav_clear = nullptr;
   _nav_overlay = _nav_ta = _nav_kb = _nav_del_lbl = _nav_rec = _nav_avg_pill = nullptr;
@@ -1671,6 +1722,16 @@ lv_obj_t* UITask::newScreen(const char* title, bool with_back) {
   if (prev && !same && !_asleep) anim::screenIn(body, backward);
   statusBarSync();
   refreshStatusBar();   // the title bar's time and battery
+#if FEAT_KID_MODE
+  if (kidModeActive() && !kidScreenAllowed(_screen)) {
+    lv_obj_set_hidden(body, true);
+    lv_obj_set_clickable(body, false);
+    if (_header) lv_obj_set_hidden(_header, true);
+    lv_async_call([](void*) {
+      if (s_ui && s_ui->kidModeActive() && !UITask::kidScreenAllowed(s_ui->_screen)) s_ui->showHome();
+    }, nullptr);
+  }
+#endif
   return body;
 }
 
@@ -1712,7 +1773,15 @@ void UITask::back() {
   if (options::isOpen()) { options::close(); return; }
   _nav_back = true;   // the screen shown from here slides back
   switch (_screen) {
-    case SCR_THREAD:   if (_nav_overlay) navClosePopup(); else if (_direct == SCR_THREAD) showHome(); else showChats(); break;
+    case SCR_THREAD:
+      if (_nav_overlay) navClosePopup();
+#if FEAT_KID_MODE
+      else if (kidModeActive() || _direct == SCR_THREAD) showHome();
+#else
+      else if (_direct == SCR_THREAD) showHome();
+#endif
+      else showChats();
+      break;
     case SCR_CONTACTS:
       if (_nav_overlay) navClosePopup();
       else if (nameFindOn()) nameFind();   // the whole list again
@@ -1758,6 +1827,7 @@ void UITask::back() {
     case SCR_ADMIN:    if (_nav_overlay) navClosePopup(); else adminLeave(); break;
     case SCR_SETTINGS: if (_nav_overlay) navClosePopup(); else showHome(); break;
     case SCR_SETTINGS_NAV:   // the map's options go back to the map
+      if (_nav_overlay) { navClosePopup(); break; }
       if (_settings_page == settings::PG_NAV && s_opts_from_map) {
         // The map as it was left -- its mode and view, Map tools over it,
         // scrolled where it was.
@@ -1930,7 +2000,15 @@ bool UITask::showScreenNamed(const char* name) {
     { "backup", &UITask::showBackup },
 #endif
   };
-  for (const auto& s : SCREENS) if (!strcmp(s.n, name)) { (this->*s.fn)(); return true; }
+  for (const auto& s : SCREENS) if (!strcmp(s.n, name)) {
+#if FEAT_KID_MODE
+    if (kidModeActive() && strcmp(name, "home") && strcmp(name, "chats") && strcmp(name, "settings") &&
+        strcmp(name, "clock") && strcmp(name, "diag") && strcmp(name, "compass") &&
+        strcmp(name, "battery") && strcmp(name, "battcurve")) return false;
+#endif
+    (this->*s.fn)();
+    return true;
+  }
   return false;
 }
 
@@ -1967,6 +2045,173 @@ bool UITask::showScreenNamed(const char* name) {
 #include "BackupScreen.h"
 #endif
 #include "Splash.h"
+
+#if FEAT_KID_MODE
+bool UITask::kidModeActive() const { return _core && _core->kidModeActive(); }
+
+bool UITask::kidScreenAllowed(Screen s) {
+  switch (s) {
+    case SCR_HOME:
+    case SCR_THREAD:
+    case SCR_SETTINGS:
+    case SCR_SETTINGS_NAV:
+    case SCR_MAP:
+    case SCR_DIAG:
+    case SCR_CLOCK:
+    case SCR_COMPASS:
+    case SCR_GPS:
+    case SCR_BATT:
+      return true;
+    default:
+      return false;
+  }
+}
+
+void UITask::kidScrubPin() {
+  scrubMem(_pin_entry, sizeof(_pin_entry));
+  scrubMem(_pin_new, sizeof(_pin_new));
+}
+
+static bool kidIsInteractiveControl(lv_obj_t* o) {
+  if (lv_obj_has_class(o, &lv_switch_class) || lv_obj_has_class(o, &lv_slider_class) ||
+      lv_obj_has_class(o, &lv_button_class) || lv_obj_has_class(o, &lv_checkbox_class) ||
+      lv_obj_has_class(o, &lv_dropdown_class) || lv_obj_has_class(o, &lv_textarea_class) ||
+      lv_obj_has_class(o, &lv_roller_class)) return true;
+  if (lv_obj_check_type(o, &lv_obj_class) && lv_obj_get_user_flag(o, FLAG_CHOICE)) return true;
+  if (lv_obj_has_class(o, &lv_buttonmatrix_class) && !lv_obj_get_user_flag(o, FLAG_TABS)) return true;
+  return false;
+}
+
+static bool kidHasClickListener(lv_obj_t* o) {
+  if (!lv_obj_is_clickable(o)) return false;
+  for (uint32_t i = 0; i < lv_obj_get_event_count(o); i++) {
+    const int f = (int)lv_obj_get_event_dsc(o, i)->filter & ~LV_EVENT_PREPROCESS;
+    if (f == LV_EVENT_CLICKED || f == LV_EVENT_SHORT_CLICKED || f == LV_EVENT_LONG_PRESSED) return true;
+  }
+  return false;
+}
+
+static void kidDisableOne(lv_obj_t* o) {
+  lv_obj_add_state(o, LV_STATE_DISABLED);
+  lv_obj_set_clickable(o, false);
+  if (lv_obj_has_class(o, &lv_buttonmatrix_class))
+    lv_buttonmatrix_set_button_ctrl_all(o, LV_BUTTONMATRIX_CTRL_DISABLED);
+}
+
+void UITask::kidDisableRow(lv_obj_t* row) {
+  if (!row) return;
+  kidDisableOne(row);
+  kidDisableControls(row, nullptr);
+}
+
+void UITask::kidDisableControls(lv_obj_t* root, lv_obj_t* keep) {
+  if (!root) return;
+  struct Ctx { lv_obj_t *root, *keep; } ctx = { root, keep };
+  lv_obj_tree_walk(root, [](lv_obj_t* o, void* u) -> lv_obj_tree_walk_res_t {
+    const Ctx* c = (const Ctx*)u;
+    if (o == c->keep) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
+    if (o == c->root) return LV_OBJ_TREE_WALK_NEXT;
+    if (lv_obj_has_class(o, &lv_buttonmatrix_class) && lv_obj_get_user_flag(o, FLAG_TABS))
+      return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
+    if (keysUi() && lv_obj_check_type(o, &lv_label_class) && lv_obj_get_user_flag(o, FLAG_NOTE)) {
+      lv_obj_set_user_flag(o, FLAG_NOTE, false);
+      lv_obj_set_hidden(o, false);
+    }
+    if (kidIsInteractiveControl(o) || kidHasClickListener(o)) kidDisableOne(o);
+    return LV_OBJ_TREE_WALK_NEXT;
+  }, &ctx);
+}
+
+void UITask::kidLockUi(lv_obj_t* root, lv_obj_t* keep) {
+  if (kidModeActive()) kidDisableControls(root, keep);
+}
+
+void UITask::onKidModeChanged(bool on) {
+  i18n::Localized localized;
+  if (on) clearPinBuffers(); else kidUnlockClose();
+  kb::s_own_old = true;
+  ownWords();
+  if (on) {
+#if HAS_SDR
+    sondeview::s_map = false;
+    tuner::s_waits = false;
+    sdrStop();
+#endif
+#if HAS_AIR
+    airview::s_map = false;
+    dronesHear(false, millis());
+#endif
+#if HAS_WIDE_RX
+    wideStop();
+#endif
+    // Stop active WiFi work without clobbering the parent's persisted NVS WiFi preference.
+    if (mapview::s_dl.active()) mapDownloadStop();
+    _wifi_scanning = false;
+    wifiDropPending();
+    if (s_bright_tmr) { lv_timer_delete(s_bright_tmr); s_bright_tmr = nullptr; }
+    bannerDismiss();
+    if (_toast) { if (_toast_timer) lv_timer_pause(_toast_timer); lv_anim_delete(_toast, NULL); lv_obj_set_hidden(_toast, true); }
+    navClosePopup();
+    pickerClose();
+    options::close();
+    quickPanelClose(false);
+    flashlightClose();
+    powerMenuClose();
+    sosViewClose();
+    if (usbview::s_overlay && !lvport::usbDriveOn()) { lvport::deleteLater(usbview::s_overlay); usbview::s_overlay = nullptr; }
+    radioCloseFreq();
+    closeScanPopup();
+    storeview::stopWalk();
+#if FEAT_SD_BACKUP
+    bkview::dropOpened();
+#endif
+    gallery::s_dec.end();
+    galleryCloseView();
+    if (areaSelecting()) areaSelectEnd();
+    mapDownloadClose();
+    _route_pick = false;
+    _route_show = false;
+    _map_nodes = false;
+    _map_z = 0;
+    _map_cx = _map_cy = 0;
+    _map_follow = true;
+    trailJournalTick(true);
+    navTrailSync();
+    navmap::s_pts_n = 0;
+    navmap::s_avg.cancel();
+    navAvgPill(false);
+    if (!_core->clock.isRinging()) stopMelody();
+    home::leave();
+    home::s_page = home::CLOCK;
+    showHome();
+    refreshStatusBar();
+    refreshLock();
+    return;
+  }
+  switch (_screen) {
+    case SCR_SETTINGS_NAV: rebuildSchemaSettings(); break;
+    case SCR_SETTINGS:     buildSettings(); break;
+    case SCR_HOME:         buildHome(); break;
+    case SCR_CLOCK:        showClock(); break;
+    case SCR_GPS:          buildGps(); break;
+    case SCR_BATT:         showBattCurve(); break;
+    case SCR_DIAG:         showDiag(); break;
+    case SCR_COMPASS:      showCompass(); break;
+    case SCR_MAP:          showMap(false); break;
+    case SCR_THREAD:
+      if (_thread_is_channel) {
+        if (_thread_channel < MAX_GROUP_CHANNELS) buildThread();
+        else showChats();
+      }
+      break;
+    case SCR_CHATS:        showChats(); break;
+    default:               break;
+  }
+  refreshStatusBar();
+  if (_asleep && !devview::s_lock && kidmode::screenUnlockNeedsPin(_prefs)) lockScreen();
+  else refreshLock();
+}
+#endif
 
 // The screen on, the full CPU clock while it's worth having: touched in the
 // last CPU_IDLE_MS, something moving, map tiles to decode, a download or an
@@ -2200,6 +2445,11 @@ bool UITask::simPinBuffersZero() const {
   for (size_t i = 0; i < sizeof(_pin_new); i++) if (_pin_new[i] != 0) return false;
   return true;
 }
+
+#if FEAT_KID_MODE
+bool UITask::simMapLiveOn() const { return mapview::s_dl.liveOn(); }
+int  UITask::simTrailSyncCount() const { return navmap::s_sync_n; }
+#endif
 
 int UITask::simOtaLeaveCheck(int state, int hold_mode) {
   lvport::netBegin("home", "secret");

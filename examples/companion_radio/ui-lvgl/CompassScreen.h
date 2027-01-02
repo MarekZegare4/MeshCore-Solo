@@ -124,7 +124,12 @@ void UITask::buildCompass() {
   using namespace compassview;
   lv_obj_t* body = newScreen(TR("Compass"), true);
 #if HAS_COMPASS
-  if (_header && _core->compass.present()) headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Calibrate")), compasscal::onStart, 0, NULL);
+  if (_header && _core->compass.present()) {
+#if FEAT_KID_MODE
+    if (!kidModeActive())
+#endif
+    headerButton(_header, i18n::Join(LV_SYMBOL_REFRESH " ", TR("Calibrate")), compasscal::onStart, 0, NULL);
+  }
 #endif
   lv_obj_set_flex_flow(body, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(body, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);

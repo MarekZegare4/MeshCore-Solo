@@ -156,6 +156,9 @@ static void onBackupTap(lv_event_t* e) { s_ui->backupTap((int)(intptr_t)lv_event
 static void onOpenBackup(lv_event_t* e) { (void)e; s_ui->showBackup(); }
 
 void UITask::showBackup() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_BACKUP;
   buildBackup();
 }

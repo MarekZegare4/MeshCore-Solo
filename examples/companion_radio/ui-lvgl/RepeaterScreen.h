@@ -44,6 +44,9 @@ static void extraScopesSummary(const NodePrefs* p, char* b, int n) {
 }
 
 void UITask::showRepeater() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   _screen = SCR_REPEATER;
   buildRepeater();
 }

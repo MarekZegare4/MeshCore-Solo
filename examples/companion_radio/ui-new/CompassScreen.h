@@ -122,7 +122,8 @@ class CompassScreen : public UIScreen {
   // Why there's no heading, centred round mid in `max_w`.
   void drawNoHeading(DisplayDriver& d, const compassview::State& st, int cx, int mid, int max_w) {
     char t[64];
-    const char* more = st.status == compassview::NOT_CALIBRATED ? TR(": Enter to calibrate")
+    const char* more = _task->kidModeActive() ? ""
+                     : st.status == compassview::NOT_CALIBRATED ? TR(": Enter to calibrate")
                      : st.status == compassview::GPS_OFF        ? TR(", turn it on in Status > GPS") : "";
     textfit::fmt(t, sizeof(t), "%s%s", compassview::statusText(st.status), more);
     wrapCentered(d, cx, mid, max_w, t);
@@ -336,7 +337,14 @@ class CompassScreen : public UIScreen {
 
 public:
   CompassScreen(UITask* task) : _task(task) {}
-  void onShow() override {}
+  void onShow() override {
+#if HAS_COMPASS && FEAT_KID_MODE
+    if (_calibrating && (_task->kidModeActive() || !_task->core().compass.calibrating())) {
+      _cal.end();
+      _calibrating = false;
+    }
+#endif
+  }
 
   int render(DisplayDriver& display) override {
     display.setTextSize(1);
@@ -361,7 +369,7 @@ public:
       if (c == KEY_ENTER && _cal.done()) { _cal.restart(savePrefs); return true; }
       return true;
     }
-    if (c == KEY_ENTER && compass().present()) {
+    if (c == KEY_ENTER && compass().present() && !_task->kidModeActive()) {
       _cal.begin(compass(), savePrefs);
       _calibrating = true;
       return true;

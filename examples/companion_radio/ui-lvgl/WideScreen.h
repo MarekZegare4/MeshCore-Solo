@@ -126,6 +126,9 @@ static void onOpenWide(lv_event_t*) { s_ui->showWide(); }
 
 void UITask::showWide() {
   using namespace wideview;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (_screen != SCR_WIDE && wifiInUse()) { showToast(TR("WiFi busy (a download or an update) - try later."), 3000); return; }
   load();
   _screen = SCR_WIDE;

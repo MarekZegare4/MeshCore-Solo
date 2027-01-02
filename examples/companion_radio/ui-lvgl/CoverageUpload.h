@@ -226,6 +226,9 @@ void UITask::coverageBegin() {
 // "Upload now", or on its own (auto). False when it can't start (said why, when asked).
 bool UITask::coverageUpload(bool asked) {
   using namespace covup;
+#if FEAT_KID_MODE
+  if (kidModeActive()) return false;
+#endif
 #ifdef SOLO_TEST_HOOKS
   if (asked) showToast(TR("A test build uploads nothing"));
   return false;
@@ -287,6 +290,20 @@ void UITask::coverageStartTask() {
 void UITask::coverageTick() {
   using namespace covup;
   if (!_prefs || !_core->coverage.available()) return;
+#if FEAT_KID_MODE
+  if (kidModeActive()) {
+    const uint8_t state = loadState();
+    if (state == CONNECTING || state == DONE || state == FAILED) {
+      if (state == DONE || state == FAILED) {
+        crashlog::note("cov %s", state == DONE ? "sent" : "failed");
+        s_next_auto.in(state == FAILED ? COV_AUTO_RETRY_MS : 60000);
+      }
+      storeState(IDLE);
+      if (wifiCanStop()) lvport::netEnd();
+    }
+    return;
+  }
+#endif
   static Every next;
   if (!next.due(500)) return;
   const uint8_t state = loadState();
@@ -320,6 +337,9 @@ void UITask::coverageTick() {
 }
 
 void UITask::coverageStatusText(char* st, size_t n) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) { textfit::copy(st, n, TR("Locked")); return; }
+#endif
   using namespace covup;
   const uint8_t state = loadState();
   CoverageRecorder::Status s = _core->coverage.status();
@@ -360,6 +380,9 @@ static void onCovClear(lv_event_t* e)  { (void)e; s_ui->coverageClear(); }
 static lv_obj_t* s_cov_clear_lbl = nullptr;
 
 void UITask::coverageSet(int what, int v) {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (!_prefs) return;
   if (what == 0) { _prefs->cov_on = (uint8_t)v; _core->coverage.apply(); }
   else if (what == 1) _prefs->cov_auto = (uint8_t)v;
@@ -382,6 +405,9 @@ void UITask::coverageScrubHome() {
 
 // Delete everything recorded, after a second tap. What the map has stays.
 void UITask::coverageClear() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   if (coverageBusy()) { showToast(TR("Uploading - try again when it's done")); return; }
   if (!tapConfirmed(s_cov_clear_lbl, TR("Press again to delete"))) return;
   if (!_core->coverage.clearAll()) { showToast(TR("No SD card")); return; }
@@ -393,6 +419,9 @@ void UITask::coverageClear() {
 enum : int { COVHOME_HERE, COVHOME_CLEAR, COVHOME_WP0 = 100 };
 
 void UITask::coverageHomePopup() {
+#if FEAT_KID_MODE
+  if (kidModeActive()) return;
+#endif
   lv_obj_t* list = scrollList(navPopupPanel(TR("Home"), true));
   int32_t lat, lon;
   uint32_t age;
@@ -462,7 +491,13 @@ void UITask::buildCoveragePage(lv_obj_t* body) {
   }
   choiceRow(g, TR("Radius"), TR("Nothing recorded this close to home"), opts, _prefs->cov_home_r % NodePrefs::COV_HOME_COUNT, onCovRadius);
   char where[32];
-  if (_prefs->cov_home_lat || _prefs->cov_home_lon) geo::fmtLatLon(where, sizeof(where), _prefs->cov_home_lat, _prefs->cov_home_lon, true);
+  if (_prefs->cov_home_lat || _prefs->cov_home_lon) {
+#if FEAT_KID_MODE
+    if (kidModeActive()) textfit::copy(where, sizeof(where), TR("Locked"));
+    else
+#endif
+    geo::fmtLatLon(where, sizeof(where), _prefs->cov_home_lat, _prefs->cov_home_lon, true);
+  }
   else textfit::copy(where, sizeof(where), TR("Not set"));
   listRow(g, TR("Home"), where, onCovHome, NULL);
   groupNote(body, TR("Here, or a waypoint. Until one is picked there is no home zone. Points already recorded in it "

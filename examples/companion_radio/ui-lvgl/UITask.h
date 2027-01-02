@@ -95,6 +95,19 @@ public:
   void onSosRunning(bool running) override;
   int battPercent() override;
   bool cliCommand(const char* command, char* reply, int n) override;
+#if FEAT_KID_MODE
+  bool kidModeActive() const;
+  void onKidModeChanged(bool on) override;
+  void kidChannelPopup();
+  void kidChannelPick(int idx);
+  void kidModeRowTap();
+  void kidUnlockPopup();
+  void kidUnlockKey(const char* key);
+  bool kidUnlockOpen() const;
+  void kidUnlockClose();
+#else
+  constexpr bool kidModeActive() const { return false; }
+#endif
 #ifdef SOLO_TEST_HOOKS
   bool testCommand(const char* command, char* reply, int n);   // TestCommands.h
 #endif
@@ -181,7 +194,7 @@ public:
   void setMsgBanner(bool on);   // Settings > Display > Message banner
   void showNearby();
   void showMap(bool frame = true);   // in its current mode; frame: on the target, if there is one
-  void openMap(bool nav);          // the one map; false: from Nodes, with the nodes on it and Back to Nodes
+  void openMap(bool nav, bool pick = false);   // the one map; false: from Nodes; pick: Route > Map repeater picking
   void mapLongPress(int x, int y);
   void mapZoom(int delta);
   void mapCenterOnMe();
@@ -282,6 +295,11 @@ public:
   void simSend() { sendFromCompose(); } // the field, sent
 #if defined(SIM_PLATFORM) && !defined(__EMSCRIPTEN__)
   bool simPinBuffersZero() const;
+#if FEAT_KID_MODE
+  bool simMapLiveOn() const;
+  int  simTrailSyncCount() const;
+  bool simMapFollow() const { return _map_follow; }
+#endif
   int  simOtaLeaveCheck(int state, int hold_mode);
   int  simWifiOwnerHandoffCheck();
   int  simOtaDisableFinishSetup(int finish_state, bool forget_last = false);
@@ -613,6 +631,16 @@ private:
   void refreshStatusBar();
   void fitHeader();
   lv_obj_t* newScreen(const char* title, bool with_back);
+#if FEAT_KID_MODE
+  static bool kidScreenAllowed(Screen s);
+  static void kidDisableControls(lv_obj_t* root, lv_obj_t* keep = nullptr);
+  static void kidDisableRow(lv_obj_t* row);
+  void kidLockUi(lv_obj_t* root, lv_obj_t* keep = nullptr);
+  void kidScrubPin();
+#else
+  static void kidDisableRow(lv_obj_t*) {}
+  void kidLockUi(lv_obj_t*, lv_obj_t* = nullptr) {}
+#endif
   void firstFrame();
   void keysFirstLook();   // KeyNav.h
   bool hintsWanted();
@@ -926,6 +954,9 @@ private:
   lv_obj_t* _ota_btn = nullptr;
   lv_obj_t* _ota_btn_lbl = nullptr;
   uint32_t _map_left_ms = 0;          // when the map was left, for dropping live tiles' WiFi
+#if FEAT_KID_MODE
+  bool     _map_live_defer = false;   // mapLiveBegin() deferred while asleep or locked
+#endif
   bool     _admin_from_pick = false;   // Admin opened from its Home tile (back returns there)
   uint16_t _batt_mv = 0;         // smoothed, read every 8 s: the status bar and the low-battery shutdown
   Every _next_batt;

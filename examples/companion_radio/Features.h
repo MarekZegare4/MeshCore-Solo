@@ -83,6 +83,14 @@
   #endif
 #endif
 
+// Kid mode (ui-core/KidMode.h): locks the device to a single chosen family
+// channel while keeping Settings and non-mutating tools readable until unlocked
+// with the screen PIN. Enabled on all Solo builds; -D FEAT_KID_MODE=0 compiles
+// it out completely.
+#ifndef FEAT_KID_MODE
+  #define FEAT_KID_MODE 1
+#endif
+
 // The display rotation at which the joystick's own up reads as up. An e-ink
 // panel turned from it turns the joystick with it (UITask), on top of the
 // Joystick setting. Unset, the build's own rotation: only a flip turns it.

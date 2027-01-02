@@ -1,4 +1,5 @@
 #pragma once
+#include "../Features.h"
 // A repeater's neighbours, asked from this device (Nodes > a repeater > Its
 // neighbours; Admin > Routing): the repeaters it hears directly, how well and
 // how long ago. Any login on it will do, a guest's too; one that won't tell
@@ -53,6 +54,9 @@ public:
   }
 
   void loop() { if (_state == WAITING && millis() - _sent_ms > _timeout_ms) set(NO_REPLY); }
+#if FEAT_KID_MODE
+  void resetState() { _state = IDLE; }
+#endif
 
   bool  about(const uint8_t* pub_key) const { return _state != IDLE && memcmp(_key, pub_key, sizeof(_key)) == 0; }
   State state() const { return _state; }

@@ -111,7 +111,14 @@ static void dot(lv_layer_t* layer, int32_t x, int32_t y, int32_t r, uint32_t col
 
 static void onOpenGps(lv_event_t* e) { (void)e; s_ui->showGps(false); }
 static void onOpenGpsFromSettings(lv_event_t* e) { (void)e; s_ui->showGps(true); }
-static void onGpsTurnOn(lv_event_t* e) { (void)e; s_ui->setGps(true); s_ui->refreshGps(); }
+static void onGpsTurnOn(lv_event_t* e) {
+  (void)e;
+#if FEAT_KID_MODE
+  if (s_ui && s_ui->kidModeActive()) return;
+#endif
+  s_ui->setGps(true);
+  s_ui->refreshGps();
+}
 
 // ── "GPS is off" ──────────────────────────────────────────────────────────────
 // Something that needs the GPS while it's off asks first, as on the L1: Turn
@@ -126,6 +133,9 @@ static void onGpsAsk(lv_event_t* e) {
 
 bool UITask::gpsAsked(GpsAsk what) {
   if (!_core->gpsAvailable() || _core->gpsEnabled()) return false;
+#if FEAT_KID_MODE
+  if (kidModeActive()) { showToast(TR("GPS is off")); return true; }
+#endif
   static const char* const NEEDS[] = {
     TRN("The trail is recorded from the GPS."), TRN("Live share sends the GPS position."), TRN("Track back follows the GPS."),
     TRN("The map finds you by the GPS."), TRN("This needs a GPS fix."),
@@ -416,6 +426,9 @@ void UITask::buildGps() {
     ownPositionText(sub, sizeof(sub));
     listRow(g, TR("Fixed position"), sub, onOwnPos, NULL);
     groupNote(body, TR("The fixed position stands in for the GPS while it's off: on the map and in adverts."));
+#if FEAT_KID_MODE
+    kidLockUi(body);
+#endif
   } else {   // Details: a row once the receiver reports it
     lv_obj_t* g = infoCard(body);
     s_d_fix = infoRow(g, TR("Fix"), "");
@@ -502,7 +515,11 @@ void UITask::refreshGps() {
   if (off || !data) s_n = 0;
   else snapshot(*g);
   if (s_on_btn) {
+#if FEAT_KID_MODE
+    if (off && !kidModeActive()) lv_obj_set_hidden(s_on_btn, false);
+#else
     if (off) lv_obj_set_hidden(s_on_btn, false);
+#endif
     else lv_obj_set_hidden(s_on_btn, true);
   }
 
