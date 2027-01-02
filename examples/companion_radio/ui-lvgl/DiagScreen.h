@@ -663,9 +663,10 @@ void UITask::sampleHistory() {
     weatherReadings(home::s_lpp, t, p, h);
     s_env.tick(now, t, p, h);
   }
-  const bool hist = s_hist.due(now, rx), batt = s_batt.due(now);
+  const bool settled = _batt_smooth.settled();
+  const bool hist = s_hist.due(now, rx), batt = settled && s_batt.due(now);
   if (!hist && !batt) return;
-  const int mv = _batt_mv ? _batt_mv : getBattMilliVolts();
+  const int mv = settled ? (_batt_mv ? _batt_mv : getBattMilliVolts()) : 0;
   if (hist) s_hist.tick(now, (int)radio_driver.getNoiseFloor(), mv, rx, radio_driver.getLastSNR());
   if (batt) s_batt.tick(now, mv, board.isExternalPowered());
 }

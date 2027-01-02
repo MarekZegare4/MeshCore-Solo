@@ -30,14 +30,14 @@ struct StatusHistory {
   History<32> snr;      // dB x4, a sample a packet
   uint32_t version = 0; // counts every change, for a view to see one
 
-  // `noise_dbm` 0 = no reading (the sample is skipped); `total_rx` counts
+  // `noise_dbm` 0 or `batt_mv` <= 0 = not ready (skipped); `total_rx` counts
   // every packet received since boot; `last_snr` is the last packet's.
   void tick(unsigned long now, int noise_dbm, int batt_mv, uint32_t total_rx, float last_snr) {
     if (total_rx != _snr_rx) { snr.push((int16_t)(last_snr * 4)); _snr_rx = total_rx; version++; }
     if (_next && (long)(now - _next) < 0) return;
     _next = now + SAMPLE_MS;
     if (noise_dbm) noise.push((int16_t)noise_dbm);
-    batt.push((int16_t)batt_mv);
+    if (batt_mv > 0) batt.push((int16_t)batt_mv);
     if (_last_rx || total_rx) traffic.push((int16_t)(total_rx - _last_rx > 30000 ? 30000 : total_rx - _last_rx));
     _last_rx = total_rx;
     version++;

@@ -264,6 +264,41 @@ TEST(BattLearn, SourceAndMarks) {
   EXPECT_EQ(p.batt_learn_runs, 0);
 }
 
+// Gating LowWarn and battlearn::Learner::restore() on Smooth::settled() stops
+// cold-boot RC ramp samples (1.07 -> 3.22 V) from firing spurious 0% warnings
+// or falsely resuming and discarding a completed LEARNED_DARK run.
+TEST(BattSmooth, SettledGuardProtectsLowWarnAndBattLearnOnColdBoot) {
+  battery::useCurve(LIPO);
+  battlearn::Learner prev;
+  Drain d(prev, 1.0f);
+  d.until_mv(3460);
+
+  const uint16_t ramp[] = { 1070, 3220, 3810, 3980, 4020, 4035, 4040 };
+  battery::Smooth smooth;
+  battery::LowWarn warn;
+  battlearn::Learner next;
+  uint16_t out[11];
+  bool restored = false;
+  battlearn::Learner::Restored res = battlearn::Learner::DROPPED;
+  uint32_t now = 1000;
+  for (uint16_t raw : ramp) {
+    const uint16_t mv = smooth.add(raw);
+    if (smooth.settled()) {
+      if (!restored) {
+        restored = true;
+        res = next.restore(now, d.rec, mv, false, LIPO, 0, out);
+      }
+      const int pct = battery::percent(mv, LOW);
+      EXPECT_FALSE(warn.tick(pct, false)) << "spurious low-batt warning at " << mv << " mV";
+    }
+    now += 8000;
+  }
+  EXPECT_TRUE(smooth.settled());
+  EXPECT_TRUE(restored);
+  EXPECT_EQ(res, battlearn::Learner::LEARNED_DARK);
+  EXPECT_TRUE(battery::validCurve(out));
+}
+
 }  // namespace
 
 // ── The low battery warnings (battery::LowWarn) ─────────────────────────────
@@ -318,6 +353,67 @@ TEST(BattSmooth, FollowsARealFall) {
   uint16_t v = 0;
   for (int i = 0; i < 25; i++) v = b.add(3300);
   EXPECT_LT(v, 3310);
+}
+
+// Cold-boot RC-filtered divider ramp (e.g. Muzi Base P0.31, tau ~ 6.2 s):
+// readings climb 1.07 -> 3.22 -> 3.81 -> 3.98 -> 4.02 -> 4.04 V. Smooth must
+// not report settled() while climbing, and must not trip a 3.40 V cutoff.
+TEST(BattSmooth, ColdBootRcRampDoesNotFalseShutdown) {
+  battery::Smooth b;
+  const uint16_t ramp[] = { 1070, 3220, 3810, 3980, 4020, 4035, 4040 };
+  uint16_t mv = 0;
+  for (uint16_t raw : ramp) {
+    mv = b.add(raw);
+    if (b.settled()) EXPECT_GE(mv, 3900);
+  }
+  EXPECT_TRUE(b.settled());
+  EXPECT_GE(mv, 4000);
+}
+
+// Slow ramp (tau ~ 10 s) and tight headroom (3.45 V cell vs 3.40 V cutoff)
+// must also settle above cutoff without false shutdown.
+TEST(BattSmooth, SlowAndNearCutoffRcRamps) {
+  {
+    battery::Smooth b;
+    for (uint16_t raw : { 700, 2540, 3370, 3740, 3910, 3980, 4015, 4030 }) {
+      const uint16_t mv = b.add(raw);
+      if (b.settled()) EXPECT_GE(mv, 3900);
+    }
+    EXPECT_TRUE(b.settled());
+  }
+  {
+    battery::Smooth b;
+    for (uint16_t raw : { 910, 2750, 3255, 3395, 3435, 3446, 3449 }) {
+      const uint16_t mv = b.add(raw);
+      if (b.settled()) EXPECT_GE(mv, 3400);
+    }
+    EXPECT_TRUE(b.settled());
+  }
+}
+
+// A genuinely empty cell on an RC-filtered divider (3.25 V) still settles
+// below 3.40 V once its ramp levels off, and an oscillating noisy dead cell
+// still settles promptly rather than deferring shutdown indefinitely.
+TEST(BattSmooth, EmptyCellOnRcDividerStillShutsDown) {
+  {
+    battery::Smooth b;
+    uint16_t mv = 0;
+    for (uint16_t raw : { 860, 2590, 3070, 3200, 3235, 3245, 3250 }) {
+      mv = b.add(raw);
+    }
+    EXPECT_TRUE(b.settled());
+    EXPECT_LT(mv, 3400);
+    EXPECT_GT(mv, 3150);
+  }
+  {
+    battery::Smooth b;
+    uint16_t mv = 0;
+    for (uint16_t raw : { 3150, 3250, 3150, 3250 }) {
+      mv = b.add(raw);
+    }
+    EXPECT_TRUE(b.settled());
+    EXPECT_LT(mv, 3400);
+  }
 }
 
 int main(int argc, char** argv) {

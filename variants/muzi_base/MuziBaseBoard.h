@@ -37,6 +37,7 @@ public:
   uint16_t getBattMilliVolts() override {
     analogReadResolution(12);
     analogReference(AR_INTERNAL_3_0);
+    analogSampleTime(40);   // high-impedance divider: 40 us vs default 3 us (nRF52840 SAADC)
     delay(1);
 
     uint32_t raw = 0;

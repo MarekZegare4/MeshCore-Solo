@@ -2178,43 +2178,40 @@ void UITask::loop() {
       _batt_mv = _batt_smooth.add(raw);
 #endif
     }
+    if (battSettled()) {
 #if BATT_LEARN
-    _core->battLearnTick(millis(), _batt_mv, board.isExternalPowered(), _display && _display->isOn());
-    if (_node_prefs && _node_prefs->batt_learn_note) {   // what the last run came to
-      const char* note = UiCore::battLearnNoteText(_node_prefs->batt_learn_note);
-      _node_prefs->batt_learn_note = 0;
-      bool dirty = true;
-      savePrefsIfDirty(dirty);
-      showAlert(note, 3000);
-    }
-#endif
-#ifdef SIM_PLATFORM
-    const bool sure = true;
-#else
-    const bool sure = _batt_smooth.settled();
-#endif
-    if (sure && lowBatteryShutdownDue(_batt_mv, _node_prefs)) {
-#if BATT_LEARN
-      _core->battLearnOnShutdown();   // saved with the prefs by shutdown()
-#endif
-      if (_display != NULL) {
-        _display->startFrame();
-        _display->setTextSize(1);
-        _display->setColor(UIColor::primary_txt);
-        int mid = _display->height() / 2;
-        int step = _display->lineStep();
-        _display->drawTextCentered(_display->width() / 2, mid - step, TR("Low Battery"));
-        _display->drawTextCentered(_display->width() / 2, mid, TR("Shutting down"));
-        _display->endFrame();
-#ifdef SIM_PLATFORM
-        // Skip the pre-shutdown UX pause in the sim.
-#else
-        if (_display->isEink() == false) { delay(2000); }
-#endif
+      _core->battLearnTick(millis(), _batt_mv, board.isExternalPowered(), _display && _display->isOn());
+      if (_node_prefs && _node_prefs->batt_learn_note) {   // what the last run came to
+        const char* note = UiCore::battLearnNoteText(_node_prefs->batt_learn_note);
+        _node_prefs->batt_learn_note = 0;
+        bool dirty = true;
+        savePrefsIfDirty(dirty);
+        showAlert(note, 3000);
       }
-      shutdown();
+#endif
+      if (lowBatteryShutdownDue(_batt_mv, _node_prefs)) {
+#if BATT_LEARN
+        _core->battLearnOnShutdown();   // saved with the prefs by shutdown()
+#endif
+        if (_display != NULL) {
+          _display->startFrame();
+          _display->setTextSize(1);
+          _display->setColor(UIColor::primary_txt);
+          int mid = _display->height() / 2;
+          int step = _display->lineStep();
+          _display->drawTextCentered(_display->width() / 2, mid - step, TR("Low Battery"));
+          _display->drawTextCentered(_display->width() / 2, mid, TR("Shutting down"));
+          _display->endFrame();
+#ifdef SIM_PLATFORM
+          // Skip the pre-shutdown UX pause in the sim.
+#else
+          if (_display->isEink() == false) { delay(2000); }
+#endif
+        }
+        shutdown();
+      }
+      _core->batteryTick(_batt_mv, board.isExternalPowered());
     }
-    _core->batteryTick(_batt_mv, board.isExternalPowered());
 #ifdef SIM_PLATFORM
     // A real ADC read has a real cost, worth spacing out 8s apart; the sim's
     // "read" is just returning a JS-set integer, so there's no reason to sit

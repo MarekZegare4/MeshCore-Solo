@@ -89,6 +89,39 @@ TEST(BattLog, RisingLevelIsANegativeRate) {
   EXPECT_EQ(e.minutes_left, 0u);   // no drain, no time left to give
 }
 
+TEST(StatusHistory, SkipsUnreadyBatteryWithoutBlockingOtherSeries) {
+  uicore::StatusHistory<8, 60000UL> h;
+  h.tick(1000, -110, 0, 5, 4.0f);
+  EXPECT_EQ(h.batt.n, 0);
+  EXPECT_EQ(h.noise.n, 1);
+  EXPECT_EQ(h.traffic.n, 1);
+  EXPECT_EQ(h.snr.n, 1);
+
+  h.tick(61000, -111, -1, 7, 3.5f);
+  EXPECT_EQ(h.batt.n, 0);
+  EXPECT_EQ(h.noise.n, 2);
+  EXPECT_EQ(h.traffic.n, 2);
+  EXPECT_EQ(h.snr.n, 2);
+
+  h.tick(121000, -109, 4040, 8, 5.0f);
+  ASSERT_EQ(h.batt.n, 1);
+  EXPECT_EQ(h.batt.at(0), 4040);
+}
+
+TEST(BattLog, SettledGuardSkipsColdBootRcRamp) {
+  battery::Smooth smooth;
+  uicore::BattLog<64, 60000UL> log;
+  const uint16_t ramp[] = { 1070, 3220, 3810, 3980, 4020, 4035, 4040 };
+  unsigned long now = 1000;
+  for (uint16_t raw : ramp) {
+    const uint16_t mv = smooth.add(raw);
+    if (smooth.settled() && log.due(now)) log.tick(now, mv, false);
+    now += 8000;
+  }
+  ASSERT_EQ(log.mv.n, 1);
+  EXPECT_GE(log.mv.at(0), 4000);
+}
+
 TEST(BattLog, SpanText) {
   char b[16];
   uicore::spanText(45, b, sizeof(b)); EXPECT_STREQ(b, "45 min");

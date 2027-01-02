@@ -115,16 +115,28 @@ class Smooth {
 public:
   uint16_t add(uint16_t raw) {
     if (!raw) return _mv;            // not read
+    const uint16_t s0 = _last[(_n + 1) % 3], s1 = _last[(_n + 2) % 3];
     _last[_n % 3] = raw;
     if (++_n == 6) _n = 3;
     const uint16_t a = _last[0], b = _last[1], c = _last[2];
     const uint16_t v = _n == 1 ? a : _n == 2 ? (a > b ? a : b) : a > b ? (b > c ? b : a < c ? a : c) : (a > c ? a : b < c ? b : c);
-    return _mv = !_mv || _n < 3 ? v : (uint16_t)((_mv * 4u + v) / 5u);
+    // Hold off settled() while an RC-filtered voltage divider is still charging
+    // up after cold power-on (e.g. tau ~ 6 s: 1.07 -> 3.22 -> 3.81 -> 4.04 V),
+    // and track the rising median directly until settled so stale cold-boot
+    // samples do not pin the 4/5 EMA below the shutdown threshold.
+    const bool was_settled = _settled;
+    if (!_settled && _n >= 3) {
+      const uint16_t lo = s0 < s1 ? s0 : s1;
+      if (raw <= (uint32_t)lo + RISE_MV) _settled = true;
+    }
+    return _mv = !_mv || _n < 3 || (!was_settled && v > _mv) ? v : (uint16_t)((_mv * 4u + v) / 5u);
   }
-  bool settled() const { return _n >= 3; }   // enough of them to switch off by
+  bool settled() const { return _settled; }   // enough steady readings to switch off by
 private:
+  static constexpr uint16_t RISE_MV = 50;
   uint16_t _last[3] = {}, _mv = 0;
   uint8_t _n = 0;                    // readings taken; 3..5 once there were three
+  bool _settled = false;
 };
 
 // The warnings before the low-battery shutdown: one at each level passed on
