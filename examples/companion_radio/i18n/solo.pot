@@ -2182,7 +2182,7 @@ msgstr ""
 
 #: examples/companion_radio/ui-core/SettingsSchema.h:543
 #: examples/companion_radio/ui-core/SettingsSchema.h:568
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:709
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:717
 #: examples/companion_radio/ui-lvgl/NodesView.h:399
 #: examples/companion_radio/ui-new/StatusScreen.h:315
 #: examples/companion_radio/ui-new/StatusScreen.h:496
@@ -3764,7 +3764,7 @@ msgstr ""
 #: examples/companion_radio/ui-lvgl/BatteryScreen.h:238
 #: examples/companion_radio/ui-lvgl/ClockScreen.h:577
 #: examples/companion_radio/ui-lvgl/DiagScreen.h:471
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:689
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:697
 #: examples/companion_radio/ui-lvgl/NavMap.h:1290
 #: examples/companion_radio/ui-new/BatteryCurveScreen.h:72
 #: examples/companion_radio/ui-new/StatusScreen.h:617
@@ -5519,24 +5519,24 @@ msgstr ""
 msgid "Largest block %d KB, lowest free %lu KB"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:689
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:697
 #: examples/companion_radio/ui-new/StatusScreen.h:617
 msgid "Reset counters?"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:689
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:697
 msgid "Zeroes packet and error counts."
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:724
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:732
 msgid "On the bus"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:724
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:732
 msgid "none reading"
 msgstr ""
 
-#: examples/companion_radio/ui-lvgl/DiagScreen.h:727
+#: examples/companion_radio/ui-lvgl/DiagScreen.h:735
 msgid "The last day"
 msgstr ""
 

@@ -251,7 +251,7 @@ private:
     // The time left at the drain since unplugged (BattLog::estimate()).
     const NodePrefs* np = the_mesh.getNodePrefs();
     const auto est = _batt.estimate(np ? (int)np->low_batt_mv : 0);
-    if (est.charging) textfit::copy(a, sizeof(a), TR("charging"));
+    if (est.charging || board.isExternalPowered()) textfit::copy(a, sizeof(a), TR("charging"));
     else if (!est.ok) textfit::copy(a, sizeof(a), TR("after 30 min"));
     else if (!est.minutes_left) textfit::copy(a, sizeof(a), TR("no drain"));
     else { a[0] = '~'; uicore::spanText(est.minutes_left, a + 1, sizeof(a) - 1); }

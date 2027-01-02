@@ -297,6 +297,7 @@ TEST(BattSmooth, SettledGuardProtectsLowWarnAndBattLearnOnColdBoot) {
   EXPECT_TRUE(restored);
   EXPECT_EQ(res, battlearn::Learner::LEARNED_DARK);
   EXPECT_TRUE(battery::validCurve(out));
+  battery::useCurve(nullptr);
 }
 
 }  // namespace

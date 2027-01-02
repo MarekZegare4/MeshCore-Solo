@@ -1086,27 +1086,39 @@ TEST(LvglScreens, ABatteryColdRampIsNotEmpty) {
     openScreen("home");
     EXPECT_FALSE(there(LV_SYMBOL_BATTERY_EMPTY));
     EXPECT_TRUE(there("--"));
+    ASSERT_EQ(cli("set batt.display Voltage"), "OK");
+    pass(1100);
+    EXPECT_FALSE(there("1.07V"));
+    EXPECT_TRUE(there("--"));
     ASSERT_EQ(cli("set batt.display Percent"), "OK");
-    pass(1500, 20);
+    pass(1100);
     EXPECT_FALSE(there("0%"));
     EXPECT_TRUE(there("--"));
+    // Each step advances 6900 + 1100 = 8000 ms (matching checkLowBattery()'s
+    // 8000 ms poll) so sample boundaries stay locked without cumulative drift.
     SimMainBoard::setBattMilliVolts(3220);
-    pass(8500);   // sample 3: median(1070, 1070, 3220) == 1070 -> still "--"
+    pass(6900);   // sample 3 (~16 s): median(1070, 1070, 3220) == 1070 -> still "--"
     cli("screen on");
     pass(1100);
     EXPECT_FALSE(there("0%"));
     EXPECT_TRUE(there("--"));
     SimMainBoard::setBattMilliVolts(4040);
-    pass(8500);   // sample 4: median(1070, 3220, 4040) == 3220 -> still "--"
+    pass(6900);   // sample 4 (~24 s): median(1070, 3220, 4040) == 3220 -> still "--"
     cli("screen on");
     pass(1100);
     EXPECT_FALSE(there("0%"));
     EXPECT_TRUE(there("--"));
-    pass(8500);   // sample 5: median(3220, 4040, 4040) == 4040 -> real % shown
+    pass(6900);   // sample 5 (~32 s): median(3220, 4040, 4040) == 4040, unsettled -> "86%"
     cli("screen on");
     pass(1100);
     EXPECT_FALSE(there("--"));
     EXPECT_TRUE(there("86%"));
+    pass(6900);   // sample 6 (~40 s): settled at 4040 -> stays up, Voltage mode shows 4.04V
+    cli("screen on");
+    ASSERT_EQ(cli("set batt.display Voltage"), "OK");
+    pass(1100);
+    EXPECT_EQ(screen(), "home");
+    EXPECT_TRUE(there("4.04V"));
   });
   SimMainBoard::setBattMilliVolts(4000);   // its usual one
 }
