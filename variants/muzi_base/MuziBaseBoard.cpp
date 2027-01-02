@@ -64,8 +64,12 @@ static void clearWire1() {
     digitalWrite(PIN_WIRE1_SCL, HIGH);
     delayMicroseconds(10);
   }
+  digitalWrite(PIN_WIRE1_SCL, LOW);
+  delayMicroseconds(10);
   digitalWrite(PIN_WIRE1_SDA, LOW);    // preload OUT latch before open-drain STOP
   pinMode(PIN_WIRE1_SDA, OUTPUT_S0D1);
+  delayMicroseconds(10);
+  digitalWrite(PIN_WIRE1_SCL, HIGH);
   delayMicroseconds(10);
   digitalWrite(PIN_WIRE1_SDA, HIGH);
   delayMicroseconds(10);

@@ -14,6 +14,18 @@ bool RTC_RX8130CE::writeReg(uint8_t reg, uint8_t val) {
     return i2c_dev->write(buf, sizeof(buf));
 }
 
+bool RTC_RX8130CE::clearVlf(bool wait_for_osc) {
+    uint8_t flag_reg = 0x1D, flags = 0;
+    const int max_attempts = wait_for_osc ? 55 : 1; // up to ~1.1 s covering t_STA (1.0 s max)
+    for (int i = 0; i < max_attempts; i++) {
+       if (!writeReg(0x1D, 0x00)) return false;
+       if (!i2c_dev->write_then_read(&flag_reg, 1, &flags, 1, false)) return false;
+       if ((flags & 0x02) == 0) return true;
+       if (wait_for_osc && i + 1 < max_attempts) delay(20);
+    }
+    return false;
+}
+
 bool RTC_RX8130CE::stop(bool stop) {
     return writeReg(0x1E, stop ? 0x40 : 0x00);
 }
@@ -24,21 +36,22 @@ bool RTC_RX8130CE::begin(TwoWire *wire) {
        i2c_dev = nullptr;
     }
     _time_invalid = false;
+    _stopped = false;
     if (!wire) {
        return false;
     }
 
     i2c_dev = new Adafruit_I2CDevice(this->_addr, wire);
-    if (!i2c_dev->begin()) {
+    if (!i2c_dev->begin(false)) {
        delete i2c_dev;
        i2c_dev = nullptr;
        return false;
     }
 
-    // Dummy read then real read of Flag Register (0x1D) per Epson ETM50E-10 Fig. 42.
+    // Dummy read (ignoring ACK/NACK per Epson ETM50E-10 Fig. 42) then real read of Flag Register (0x1D).
     uint8_t flag_reg = 0x1D, dummy = 0, flags = 0;
-    bool ok = i2c_dev->write_then_read(&flag_reg, 1, &dummy, 1, false) &&
-              i2c_dev->write_then_read(&flag_reg, 1, &flags, 1, false);
+    (void)i2c_dev->write_then_read(&flag_reg, 1, &dummy, 1, false);
+    bool ok = i2c_dev->write_then_read(&flag_reg, 1, &flags, 1, false);
 
     // Preserve VLF (bit 1) in hardware via W0C until setTime() writes a valid clock,
     // and reject reads in getTime() while VLF was set on boot.
@@ -96,42 +109,57 @@ bool RTC_RX8130CE::begin(TwoWire *wire) {
 
 bool RTC_RX8130CE::setTime(struct tm *t) {
     if (!i2c_dev || !t) return false;
+    int sec = t->tm_sec == 60 ? 59 : t->tm_sec;  // clamp POSIX leap second
+    if (sec < 0 || sec > 59 || t->tm_min < 0 || t->tm_min > 59 ||
+        t->tm_hour < 0 || t->tm_hour > 23 || t->tm_mday < 1 || t->tm_mday > 31 ||
+        t->tm_mon < 0 || t->tm_mon > 11 || t->tm_year < 100 || t->tm_year > 199) {
+       return false;
+    }
+    uint8_t yr = (uint8_t)(t->tm_year - 100);
+
+    // Per Epson ETM50E-10 Fig. 42, after cold POR VLF ignores 0-writes until
+    // crystal startup completes (t_STA <= 1.0 s). Wait for VLF=0 and re-latch
+    // Control Register 1 (INIEN=1, CHGEN=0) before writing time registers.
+    if (_time_invalid) {
+       if (!clearVlf(true) || !writeReg(0x1F, 0x10)) return false;
+    }
+
     uint8_t buf[8];
-    int yr = t->tm_year - 100;
-    if (yr < 0) yr = 0;
-    else if (yr > 99) yr = 99;
     buf[0] = 0x10;
-    buf[1] = bin2bcd(t->tm_sec) & 0x7F;
-    buf[2] = bin2bcd(t->tm_min) & 0x7F;
-    buf[3] = bin2bcd(t->tm_hour) & 0x3F;
+    buf[1] = bin2bcd((uint8_t)sec) & 0x7F;
+    buf[2] = bin2bcd((uint8_t)t->tm_min) & 0x7F;
+    buf[3] = bin2bcd((uint8_t)t->tm_hour) & 0x3F;
     buf[4] = (unsigned)t->tm_wday < 7 ? (uint8_t)(1u << t->tm_wday) : 1u;  // one-hot weekday bitmap
-    buf[5] = bin2bcd(t->tm_mday) & 0x3F;
-    buf[6] = bin2bcd(t->tm_mon + 1) & 0x1F;
+    buf[5] = bin2bcd((uint8_t)t->tm_mday) & 0x3F;
+    buf[6] = bin2bcd((uint8_t)(t->tm_mon + 1)) & 0x1F;
     buf[7] = bin2bcd((uint8_t)yr);
 
     bool ok = this->stop(true) && i2c_dev->write(buf, sizeof(buf));
-    bool resumed = this->stop(false);
+    bool resumed = this->stop(false) || this->stop(false);
+    _stopped = !resumed;
     if (!ok || !resumed) return false;
 
-    if (!writeReg(0x1D, 0x00)) return false;   // clear VLF once valid time is running
+    if (!clearVlf(false)) return false;   // verify VLF stays clear once valid time is running
     _time_invalid = false;
     return true;
 }
 
 void RTC_RX8130CE::adjust(DateTime dt) {
-   struct tm *atv;
-   time_t utime;
+   if (!dt.isValid()) return;
+   struct tm atv = {};
+   atv.tm_year = dt.year() - 1900;
+   atv.tm_mon  = dt.month() - 1;
+   atv.tm_mday = dt.day();
+   atv.tm_wday = dt.dayOfTheWeek();
+   atv.tm_hour = dt.hour();
+   atv.tm_min  = dt.minute();
+   atv.tm_sec  = dt.second();
 
-   utime = (time_t)dt.unixtime();
-   atv = gmtime(&utime);
-   if (!atv) return;
-
-   this->setTime(atv);
+   this->setTime(&atv);
 }
 
-// The clock holds UTC (adjust() writes gmtime()), so the fields convert straight
-// to a DateTime -- no mktime(), which reads them as local time and pulls in the
-// libc time-zone code. Fields that cannot be a date (the clock lost power and
+// DateTime::isValid() checks that the decoded fields round-trip as a real date,
+// so a failed read or uninitialized chip (e.g. cold boot where the RX8130CE
 // holds garbage) give DateTime(), the "no time set" 2000-01-01.
 DateTime RTC_RX8130CE::now() {
    struct tm atv;
@@ -142,12 +170,28 @@ DateTime RTC_RX8130CE::now() {
    return dt.isValid() ? dt : DateTime();
 }
 
+bool RTC_RX8130CE::getUnixtime(uint32_t& out) {
+   struct tm atv;
+   if (!this->getTime(&atv)) return false;
+
+   DateTime dt(atv.tm_year + 1900, atv.tm_mon + 1, atv.tm_mday,
+               atv.tm_hour, atv.tm_min, atv.tm_sec);
+   if (!dt.isValid()) return false;
+   out = dt.unixtime();
+   return true;
+}
+
 uint32_t RTC_RX8130CE::unixtime() {
    return this->now().unixtime();
 }
 
 bool RTC_RX8130CE::getTime(struct tm *t) {
-    if (!i2c_dev || !t || _time_invalid) return false;
+    if (!i2c_dev || !t) return false;
+    if (_stopped) {
+       if (!this->stop(false)) return false;
+       _stopped = false;
+    }
+    if (_time_invalid) return false;
     uint8_t reg = 0x10;
     uint8_t buff[7] = {};
 
