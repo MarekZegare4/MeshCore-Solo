@@ -105,10 +105,10 @@ public:
   }
 private:
 
-  int battMv() const { return _task->getBattMilliVolts(); }
-  int battPct() const {
+  int battMv() const { return _task->displayBattMilliVolts(); }
+  int battPct(int mv) const {
     NodePrefs* p = the_mesh.getNodePrefs();
-    return battery::percent(battMv(), p ? (int)p->low_batt_mv : 0);
+    return battery::percent(mv, p ? (int)p->low_batt_mv : 0);
   }
   bool imperial() const {
     NodePrefs* p = the_mesh.getNodePrefs();
@@ -235,20 +235,23 @@ private:
 
   void tabPower(DisplayDriver& d, info::Flow& f, int rsv) {
     char a[24];
-    const int mv = battMv(), pct = battPct();
+    const int mv = battMv();
+    const int pct = mv > 0 ? battPct(mv) : 0;
     if (f.place(info::bigH(d) + 2)) {
-      snprintf(a, sizeof(a), "%d", pct);
-      const int w = info::big(d, 1, f.at, a, "%");
+      if (mv > 0) snprintf(a, sizeof(a), "%d", pct);
+      else snprintf(a, sizeof(a), "--");
+      const int w = info::big(d, 1, f.at, a, mv > 0 ? "%" : "");
       const int mx = 1 + w + 8, mh = d.getLineHeight() + 2;
-      info::meter(d, mx, f.at + info::bigH(d) - mh - 1, d.width() - rsv - 2 - mx, mh, pct / 100.0f);
+      if (mv > 0) info::meter(d, mx, f.at + info::bigH(d) - mh - 1, d.width() - rsv - 2 - mx, mh, pct / 100.0f);
     }
-    snprintf(a, sizeof(a), "%d.%02d V", mv / 1000, (mv % 1000) / 10);
+    if (mv > 0) snprintf(a, sizeof(a), "%d.%02d V", mv / 1000, (mv % 1000) / 10);
+    else snprintf(a, sizeof(a), "--");
     row(d, f, rsv, TR("Battery"), a);
     row(d, f, rsv, TR("Source"), board.isExternalPowered() ? TR("USB") : TR("Battery"));
     // The time left at the drain since unplugged (BattLog::estimate()).
     const NodePrefs* np = the_mesh.getNodePrefs();
     const auto est = _batt.estimate(np ? (int)np->low_batt_mv : 0);
-    if (est.charging) textfit::copy(a, sizeof(a), TR("charging"));
+    if (est.charging || board.isExternalPowered()) textfit::copy(a, sizeof(a), TR("charging"));
     else if (!est.ok) textfit::copy(a, sizeof(a), TR("after 30 min"));
     else if (!est.minutes_left) textfit::copy(a, sizeof(a), TR("no drain"));
     else { a[0] = '~'; uicore::spanText(est.minutes_left, a + 1, sizeof(a) - 1); }
@@ -512,9 +515,10 @@ public:
   void sample() {
     const unsigned long now = millis();
     const uint32_t rx = totalRx();
-    const bool hist = _hist.due(now, rx), batt = _batt.due(now);
-    if (hist) _hist.tick(now, (int)radio_driver.getNoiseFloor(), battMv(), rx, radio_driver.getLastSNR());
-    if (batt) _batt.tick(now, battMv(), board.isExternalPowered());
+    const int mv = _task->battSettled() ? _task->getBattMilliVolts() : 0;
+    const bool hist = _hist.due(now, rx, mv > 0), batt = mv > 0 && _batt.due(now);
+    if (hist) _hist.tick(now, (int)radio_driver.getNoiseFloor(), mv, rx, radio_driver.getLastSNR());
+    if (batt) _batt.tick(now, mv, board.isExternalPowered());
     if (_env.due(now)) {
       float t, p, h;
       readSensors();

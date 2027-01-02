@@ -108,6 +108,15 @@ inline int percent(int mv, int low_mv) {
   return pct;
 }
 
+// Value shown in the UI: hides an unsettled 0% (at-or-below-cutoff) reading
+// during a cold-boot RC divider ramp so displays render "--" instead of a
+// false 0% / 1.07 V, while boards with instant full readings show immediately.
+inline uint16_t displayMv(uint16_t mv, bool settled, int low_mv) {
+  if (!mv) return 0;
+  if (!settled && percent((int)mv, low_mv) == 0) return 0;
+  return mv;
+}
+
 // The voltage as shown and acted on, a reading every few seconds. The middle
 // one of the last three, then smoothed (an ADC jitters under load): one reading
 // that went wrong, far off, never gets in -- it would switch a full device off.
@@ -115,16 +124,27 @@ class Smooth {
 public:
   uint16_t add(uint16_t raw) {
     if (!raw) return _mv;            // not read
+    const uint16_t s0 = _last[(_n + 1) % 3], s1 = _last[(_n + 2) % 3];
     _last[_n % 3] = raw;
     if (++_n == 6) _n = 3;
     const uint16_t a = _last[0], b = _last[1], c = _last[2];
     const uint16_t v = _n == 1 ? a : _n == 2 ? (a > b ? a : b) : a > b ? (b > c ? b : a < c ? a : c) : (a > c ? a : b < c ? b : c);
-    return _mv = !_mv || _n < 3 ? v : (uint16_t)((_mv * 4u + v) / 5u);
+    // Hold off settled() while an RC-filtered voltage divider is still charging
+    // up after cold power-on (e.g. tau ~ 6 s: 1.07 -> 3.22 -> 3.81 -> 4.04 V),
+    // and track the rising median directly until settled so stale cold-boot
+    // samples do not pin the 4/5 EMA below the shutdown threshold.
+    const bool was_settled = _settled;
+    if (!_settled && _n >= 3 && s1 <= (uint32_t)s0 + RISE_MV && raw <= (uint32_t)s0 + RISE_MV) {
+      _settled = true;
+    }
+    return _mv = !_mv || _n < 3 || (!was_settled && v > _mv) ? v : (uint16_t)((_mv * 4u + v) / 5u);
   }
-  bool settled() const { return _n >= 3; }   // enough of them to switch off by
+  bool settled() const { return _settled; }   // enough steady readings to switch off by
 private:
+  static constexpr uint16_t RISE_MV = 50;
   uint16_t _last[3] = {}, _mv = 0;
   uint8_t _n = 0;                    // readings taken; 3..5 once there were three
+  bool _settled = false;
 };
 
 // The warnings before the low-battery shutdown: one at each level passed on

@@ -309,7 +309,7 @@ void UITask::sosTick() {
 }
 
 int UITask::battPercent() {
-  return _batt_mv ? battery::percent(_batt_mv, _prefs ? (int)_prefs->low_batt_mv : 0) : -1;
+  return _batt_smooth.settled() && _batt_mv ? battery::percent(_batt_mv, _prefs ? (int)_prefs->low_batt_mv : 0) : -1;
 }
 
 // The battery goes to the SOS: WiFi rests until it ends. Its switch is saved, so

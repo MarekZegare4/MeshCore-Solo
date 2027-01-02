@@ -411,6 +411,17 @@ public:
   // Global metric/imperial preference for distance/speed display.
   bool useImperial() const { return _node_prefs && _node_prefs->units_imperial; }
   uint16_t getBattMilliVolts() const { return _batt_mv > 0 ? _batt_mv : UITaskBase::getBattMilliVolts(); }
+  bool battSettled() const {
+#ifdef SIM_PLATFORM
+    return true;
+#else
+    return _batt_smooth.settled();
+#endif
+  }
+  uint16_t displayBattMilliVolts() const {
+    return battery::displayMv(getBattMilliVolts(), battSettled(),
+                              _node_prefs ? (int)_node_prefs->low_batt_mv : 0);
+  }
   void gotoHomeScreen() { setCurrScreen(home); }
   void gotoSettingsScreen();
   void gotoMessagesScreen();

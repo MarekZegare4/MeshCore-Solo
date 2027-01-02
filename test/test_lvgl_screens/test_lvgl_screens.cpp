@@ -1077,6 +1077,52 @@ TEST(LvglScreens, ABatteryNotReadIsNotEmpty) {
   SimMainBoard::setBattMilliVolts(4000);   // its usual one
 }
 
+// Cold-boot RC ramp starting below cutoff (e.g. 1.07 V -> 3.22 V -> 4.04 V):
+// unknown ("--"), not empty / 0%, until it climbs above cutoff.
+TEST(LvglScreens, ABatteryColdRampIsNotEmpty) {
+  SimMainBoard::setBattMilliVolts(1070);
+  with("battery cold ramp", [] {
+    // with() runs pass(9000) before the body: samples 1-2 are both 1070 mV.
+    openScreen("home");
+    EXPECT_FALSE(there(LV_SYMBOL_BATTERY_EMPTY));
+    EXPECT_TRUE(there("--"));
+    ASSERT_EQ(cli("set batt.display Voltage"), "OK");
+    pass(1100);
+    EXPECT_FALSE(there("1.07V"));
+    EXPECT_TRUE(there("--"));
+    ASSERT_EQ(cli("set batt.display Percent"), "OK");
+    pass(1100);
+    EXPECT_FALSE(there("0%"));
+    EXPECT_TRUE(there("--"));
+    // Each step advances 6900 + 1100 = 8000 ms (matching checkLowBattery()'s
+    // 8000 ms poll) so sample boundaries stay locked without cumulative drift.
+    SimMainBoard::setBattMilliVolts(3220);
+    pass(6900);   // sample 3 (~16 s): median(1070, 1070, 3220) == 1070 -> still "--"
+    cli("screen on");
+    pass(1100);
+    EXPECT_FALSE(there("0%"));
+    EXPECT_TRUE(there("--"));
+    SimMainBoard::setBattMilliVolts(4040);
+    pass(6900);   // sample 4 (~24 s): median(1070, 3220, 4040) == 3220 -> still "--"
+    cli("screen on");
+    pass(1100);
+    EXPECT_FALSE(there("0%"));
+    EXPECT_TRUE(there("--"));
+    pass(6900);   // sample 5 (~32 s): median(3220, 4040, 4040) == 4040, unsettled -> "86%"
+    cli("screen on");
+    pass(1100);
+    EXPECT_FALSE(there("--"));
+    EXPECT_TRUE(there("86%"));
+    pass(6900);   // sample 6 (~40 s): settled at 4040 -> stays up, Voltage mode shows 4.04V
+    cli("screen on");
+    ASSERT_EQ(cli("set batt.display Voltage"), "OK");
+    pass(1100);
+    EXPECT_EQ(screen(), "home");
+    EXPECT_TRUE(there("4.04V"));
+  });
+  SimMainBoard::setBattMilliVolts(4000);   // its usual one
+}
+
 // Clock > Daylight: the times, a day on and back to today, no position, the far
 // north; the clock page's fields open it.
 TEST(LvglScreens, TheDaylight) {

@@ -627,12 +627,12 @@ void UITask::fillHistory() {
     setTextFmt(s_env_trend, TR("Trend over 3 h: %s"), t);
   }
   for (int k = 0; k < CHARTS; k++) if (s_ch_obj[k]) lv_obj_invalidate(s_ch_obj[k]);
-  const int batt_mv = _batt_mv ? _batt_mv : getBattMilliVolts();
+  const int batt_mv = displayBattMv();
   if (batt_mv) setTextFmt(s_ch_now[0], "%.2f V", batt_mv / 1000.0f); else setText(s_ch_now[0], "-");
   const auto est = s_batt.estimate(_prefs ? _prefs->low_batt_mv : 0);
   char left[16];
   uicore::spanText(est.minutes_left, left, sizeof(left));
-  if (est.charging) setText(s_batt_est, TR("On USB power: no estimate while charging"));
+  if (est.charging || board.isExternalPowered()) setText(s_batt_est, TR("On USB power: no estimate while charging"));
   else if (!est.ok) setText(s_batt_est, TR("Time left: after 30 min on battery"));
   else if (!est.minutes_left) setText(s_batt_est, TR("Time left: no drain to measure"));
   else setTextFmt(s_batt_est, TR("About %s left, at %d.%d %% an hour"), left, est.pct_per_h_x10 / 10, est.pct_per_h_x10 % 10);
@@ -663,9 +663,9 @@ void UITask::sampleHistory() {
     weatherReadings(home::s_lpp, t, p, h);
     s_env.tick(now, t, p, h);
   }
-  const bool hist = s_hist.due(now, rx), batt = s_batt.due(now);
+  const int mv = _batt_smooth.settled() ? _batt_mv : 0;
+  const bool hist = s_hist.due(now, rx, mv > 0), batt = mv > 0 && s_batt.due(now);
   if (!hist && !batt) return;
-  const int mv = _batt_mv ? _batt_mv : getBattMilliVolts();
   if (hist) s_hist.tick(now, (int)radio_driver.getNoiseFloor(), mv, rx, radio_driver.getLastSNR());
   if (batt) s_batt.tick(now, mv, board.isExternalPowered());
 }
@@ -673,9 +673,17 @@ void UITask::sampleHistory() {
 // From loop(), once a second: the Live values in place.
 void UITask::refreshDiag() {
   using namespace diagview;
-  if (_screen == SCR_DIAG && s_tab == TAB_HISTORY && !_nav_overlay && (s_hist.version != s_hist_shown || s_batt.version != s_batt_shown || s_mem.version != s_mem_shown || s_env.version != s_env_shown)) {
-    if (s_env.present() != s_env_cards) { buildDiag(); return; }   // a sensor came or went
-    fillHistory();   // a new sample: the charts in place, the list stays where it was scrolled
+  if (_screen == SCR_DIAG && s_tab == TAB_HISTORY && !_nav_overlay) {
+    if (s_hist.version != s_hist_shown || s_batt.version != s_batt_shown || s_mem.version != s_mem_shown || s_env.version != s_env_shown) {
+      if (s_env.present() != s_env_cards) { buildDiag(); return; }   // a sensor came or went
+      fillHistory();   // a new sample: the charts in place, the list stays where it was scrolled
+      return;
+    }
+    if (s_ch_now[0] && _batt_mv) {
+      const int batt_mv = battMv();
+      if (batt_mv) setTextFmt(s_ch_now[0], "%.2f V", batt_mv / 1000.0f);
+      else setText(s_ch_now[0], "-");
+    }
     return;
   }
   if (_screen != SCR_DIAG || s_tab != TAB_LIVE || _nav_overlay) return;

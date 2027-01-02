@@ -575,7 +575,15 @@ public:
   bool flashlightOn() const;
   void showBattCurve();            // Settings > Power > Battery curve (BatteryScreen.h)
   void refreshBattCurve();
-  int  battMv() const { return _batt_mv; }   // smoothed cell voltage, 0 before the first read
+  // Cached smoothed cell voltage for UI draw callbacks (no ADC read; 0 if unread or unsettled 0%).
+  int  battMv() const {
+    return battery::displayMv(_batt_mv, _batt_smooth.settled(), _prefs ? (int)_prefs->low_batt_mv : 0);
+  }
+  // Display voltage for status/home/diag refreshes (falls back to ADC before first tick; 0 if unsettled 0%).
+  uint16_t displayBattMv() const {
+    const uint16_t mv = _batt_mv ? _batt_mv : getBattMilliVolts();
+    return battery::displayMv(mv, _batt_smooth.settled(), _prefs ? (int)_prefs->low_batt_mv : 0);
+  }
   NodePrefs* prefsMut() const { return _prefs; }   // for the free helpers that change a setting
   void favTap(int slot);
   void favHold(int slot);

@@ -43,14 +43,15 @@ public:
     display.setTextSize(1);
     display.setColor(UIColor::primary_txt);
     drawScreenHeader(display, TR("Battery curve"));
-    const int mv = _task->getBattMilliVolts();
+    const int mv = _task->displayBattMilliVolts();
     const bool custom = _prefs && battery::validCurve(_prefs->batt_curve_mv);
     drawList(display, ROWS, _sel, _scroll, [&](int i, int y, bool sel, int reserve) {
       drawRowSelection(display, y, sel, reserve);
       char l[12], v[20];
       if (i == 0) {
         textfit::copy(l, sizeof(l), TR("Now"));
-        textfit::fmt(v, sizeof(v), TR("%d mV %d%%"), mv, battery::rawPercent(mv));
+        if (mv > 0) textfit::fmt(v, sizeof(v), TR("%d mV %d%%"), mv, battery::rawPercent(mv));
+        else snprintf(v, sizeof(v), "--");
 #if BATT_LEARN
       } else if (i == 1) {
         static const char* SRC[] = { TRN("Built in"), TRN("Manual"), TRN("Learned") };

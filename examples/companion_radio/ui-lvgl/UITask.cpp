@@ -668,16 +668,23 @@ void UITask::checkLowBattery() {
   _next_batt.in(8000);
   uint16_t raw = getBattMilliVolts();
   if (raw > 0) _batt_mv = _batt_smooth.add(raw);
+  if (!_batt_smooth.settled()) return;
 #if BATT_LEARN
-  _core->battLearnTick(millis(), _batt_mv, _board->isExternalPowered(), !_asleep);
-  if (_prefs && _prefs->batt_learn_note) {   // what the last run came to
-    const char* note = UiCore::battLearnNoteText(_prefs->batt_learn_note);
-    _prefs->batt_learn_note = 0;
-    prefsSave();
-    showToast(note, 3000);
-  }
+  bool bl_dirty = _core->battLearnTick(millis(), _batt_mv, _board->isExternalPowered(), !_asleep);
 #endif
-  if (!_batt_smooth.settled() || !lowBatteryShutdownDue(_batt_mv, _prefs)) { _core->batteryTick(_batt_mv, _board->isExternalPowered()); return; }
+  if (!lowBatteryShutdownDue(_batt_mv, _prefs)) {
+#if BATT_LEARN
+    if (_prefs && _prefs->batt_learn_note && !_asleep) {   // what the last run came to
+      const char* note = UiCore::battLearnNoteText(_prefs->batt_learn_note);
+      _prefs->batt_learn_note = 0;
+      bl_dirty = true;
+      showToast(note, 3000);
+    }
+    if (bl_dirty) { prefsSave(); if (_asleep) prefsSaveSoon(0); }
+#endif
+    _core->batteryTick(_batt_mv, _board->isExternalPowered());
+    return;
+  }
 #if BATT_LEARN
   _core->battLearnOnShutdown();   // saved with the prefs by shutdown()
 #endif
@@ -1113,7 +1120,7 @@ void UITask::refreshStatusBar() {
 
   // Battery: an icon, % or volts per Settings > Power > Battery display. The
   // smoothed reading (checkLowBattery): an ADC read blocks the loop for 10 ms.
-  uint16_t mv = _batt_mv ? _batt_mv : getBattMilliVolts();
+  uint16_t mv = displayBattMv();
   int pct = battery::percent(mv, _prefs ? _prefs->low_batt_mv : 0);
   const char* icon = pct > 80 ? LV_SYMBOL_BATTERY_FULL : pct > 55 ? LV_SYMBOL_BATTERY_3
                    : pct > 30 ? LV_SYMBOL_BATTERY_2 : pct > 10 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY;

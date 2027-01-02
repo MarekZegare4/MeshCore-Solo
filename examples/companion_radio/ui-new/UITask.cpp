@@ -448,7 +448,7 @@ uint32_t UITask::autoOffMillis() const {
 }
 
 int UITask::battPercent() {
-  return _batt_mv ? battery::percent(_batt_mv, _node_prefs ? (int)_node_prefs->low_batt_mv : 0) : -1;
+  return battSettled() && _batt_mv ? battery::percent(_batt_mv, _node_prefs ? (int)_node_prefs->low_batt_mv : 0) : -1;
 }
 
 void UITask::onSosRunning(bool running) {
@@ -2162,6 +2162,8 @@ void UITask::loop() {
 
   // Not during or just after a transmit: its sag isn't the charge (MainBoard::isBattReadSafe)
   if ((int32_t)(millis() - next_batt_chck) >= 0 && board.isBattReadSafe(millis())) {
+    const uint16_t prev_disp = battery::displayMv(_batt_mv, battSettled(),
+                                                  _node_prefs ? (int)_node_prefs->low_batt_mv : 0);
     uint16_t raw = UITaskBase::getBattMilliVolts();
     if (raw > 0) {
 #ifdef SIM_PLATFORM
@@ -2178,43 +2180,45 @@ void UITask::loop() {
       _batt_mv = _batt_smooth.add(raw);
 #endif
     }
+    if (!prev_disp && displayBattMilliVolts()) _next_refresh = 0;
+    if (battSettled()) {
 #if BATT_LEARN
-    _core->battLearnTick(millis(), _batt_mv, board.isExternalPowered(), _display && _display->isOn());
-    if (_node_prefs && _node_prefs->batt_learn_note) {   // what the last run came to
-      const char* note = UiCore::battLearnNoteText(_node_prefs->batt_learn_note);
-      _node_prefs->batt_learn_note = 0;
-      bool dirty = true;
-      savePrefsIfDirty(dirty);
-      showAlert(note, 3000);
-    }
+      bool bl_dirty = _core->battLearnTick(millis(), _batt_mv, board.isExternalPowered(), _display && _display->isOn());
 #endif
-#ifdef SIM_PLATFORM
-    const bool sure = true;
-#else
-    const bool sure = _batt_smooth.settled();
-#endif
-    if (sure && lowBatteryShutdownDue(_batt_mv, _node_prefs)) {
+      if (lowBatteryShutdownDue(_batt_mv, _node_prefs)) {
 #if BATT_LEARN
-      _core->battLearnOnShutdown();   // saved with the prefs by shutdown()
+        _core->battLearnOnShutdown();   // saved with the prefs by shutdown()
 #endif
-      if (_display != NULL) {
-        _display->startFrame();
-        _display->setTextSize(1);
-        _display->setColor(UIColor::primary_txt);
-        int mid = _display->height() / 2;
-        int step = _display->lineStep();
-        _display->drawTextCentered(_display->width() / 2, mid - step, TR("Low Battery"));
-        _display->drawTextCentered(_display->width() / 2, mid, TR("Shutting down"));
-        _display->endFrame();
+        if (_display != NULL) {
+          _display->startFrame();
+          _display->setTextSize(1);
+          _display->setColor(UIColor::primary_txt);
+          int mid = _display->height() / 2;
+          int step = _display->lineStep();
+          _display->drawTextCentered(_display->width() / 2, mid - step, TR("Low Battery"));
+          _display->drawTextCentered(_display->width() / 2, mid, TR("Shutting down"));
+          _display->endFrame();
 #ifdef SIM_PLATFORM
-        // Skip the pre-shutdown UX pause in the sim.
+          // Skip the pre-shutdown UX pause in the sim.
 #else
-        if (_display->isEink() == false) { delay(2000); }
+          if (_display->isEink() == false) { delay(2000); }
 #endif
+        }
+        shutdown();
+      } else {
+#if BATT_LEARN
+        if (_node_prefs && _node_prefs->batt_learn_note && _display && _display->isOn()) {   // what the last run came to
+          const char* note = UiCore::battLearnNoteText(_node_prefs->batt_learn_note);
+          _node_prefs->batt_learn_note = 0;
+          bl_dirty = true;
+          showAlert(note, 3000);
+          _next_refresh = 0;
+        }
+        savePrefsIfDirty(bl_dirty);
+#endif
+        _core->batteryTick(_batt_mv, board.isExternalPowered());
       }
-      shutdown();
     }
-    _core->batteryTick(_batt_mv, board.isExternalPowered());
 #ifdef SIM_PLATFORM
     // A real ADC read has a real cost, worth spacing out 8s apart; the sim's
     // "read" is just returning a JS-set integer, so there's no reason to sit
